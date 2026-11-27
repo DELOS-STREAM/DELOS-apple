@@ -1,0 +1,96 @@
+import Testing
+@testable import DelosPlayStation
+
+struct VideoTests {
+    @Test func h264NonIDRSliceTypes() {
+        #expect(PSNAL.sliceType([0, 0, 1, 0x41, 0x88], hevc: false) == 2)
+        #expect(PSNAL.sliceType([0, 0, 1, 0x41, 0x98], hevc: false) == 0)
+    }
+    private func bits(_ fields: [(Int, Int)]) -> [UInt8] {
+        var result: [UInt8] = []
+        var position = 0
+        for (value, count) in fields {
+            for shift in (0..<count).reversed() {
+                if position % 8 == 0 { result.append(0) }
+                result[position / 8] |= UInt8((value >> shift) & 1) << (7 - position % 8)
+                position += 1
+            }
+        }
+        return result
+    }
+    @Test func hevcExplicitReferenceRewrite() {
+        // SPS: single temporal layer, 1x1 picture, four POC bits, no SPS RPS.
+        let sps = bits([(0, 4), (0, 3), (1, 1), (0, 32), (0, 32), (0, 32),
+                        (1, 1), (1, 1), (2, 3), (2, 3), (0, 1), (1, 1), (1, 1),
+                        (1, 1), (0, 1), (1, 1), (1, 1), (1, 1),
+                        (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1),
+                        (0, 1), (0, 1), (0, 1), (0, 1), (1, 1), (0, 1)])
+        var refs = PSHEVCReferences()
+        refs.parameterSet([0, 0, 1, 66, 1] + PSHEVCReferences.escape(sps), type: 33)
+        refs.parameterSet([0, 0, 1, 68, 1, 0xC0], type: 34)
+        #expect(refs.usable)
+        var intra: [[UInt8]] = [[0, 0, 1, 38, 1] + bits([(1, 1), (0, 1), (1, 1), (3, 3)])]
+        #expect(refs.process(&intra, number: 1))
+        // P picture 3 references missing picture 2, with picture 1 listed as an older candidate.
+        var picture: [[UInt8]] = [[0, 0, 1, 2, 1] + bits([(1, 1), (1, 1), (2, 3), (3, 4),
+                                                                        (0, 1), (3, 3), (1, 1),
+                                                                        (1, 1), (1, 1), (1, 1), (0, 1)])]
+        let original = picture
+        #expect(refs.process(&picture, number: 3))
+        #expect(refs.rewritten == 1)
+        #expect(picture != original)
+        #expect(!refs.process(&picture, number: 4))
+        #expect(refs.dropped == 1)
+    }
+    @Test func hevcFirstSliceTypes() {
+        #expect(PSNAL.sliceType([0, 0, 0, 1, 2, 1, 0xD8], hevc: true) == 2)
+        #expect(PSNAL.sliceType([0, 0, 0, 1, 2, 1, 0xD0], hevc: true) == 1)
+        #expect(PSNAL.sliceType([0, 0, 0, 1, 2, 1, 0x58], hevc: true) == nil)
+        #expect(PSNAL.sliceType([0, 0, 0, 1, 2, 1, 0xC6], hevc: true, extraBits: 2) == 2)
+        #expect(PSNAL.sliceType([], hevc: true) == nil)
+    }
+    @Test func emulationPrevention() {
+        #expect(PSNAL.rbsp([0x41, 0, 0, 3, 1, 0, 0, 3, 2], from: 1) == [0, 0, 1, 0, 0, 2])
+        let data: [UInt8] = [0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 4]
+        let escaped = PSHEVCReferences.escape(data)
+        #expect(PSHEVCReferences.unescape(escaped, from: 0, to: escaped.count) == data)
+    }
+    private func unit(_ data: [UInt8], size: Int) -> [UInt8] {
+        let padding = size - data.count - 2
+        return [UInt8(padding >> 8), UInt8(padding & 255)] + data + Array(repeating: 0, count: padding)
+    }
+    @Test func frameAndLoss() {
+        var a = PSVideoAssembler(hevc: false, fecDecoder: { _, _, _ in false })
+        let bytes: [UInt8] = [0, 0, 1, 0x65, 0x88]
+        let output = a.add(.init(frameIndex: 7, unitIndex: 0, unitsInFrame: 1, fecUnits: 0, payload: Array(unit(bytes, size: 12).prefix(7))), receiveTimeUs: 123)
+        guard case let .frame(frame) = output.first else { Issue.record("Missing frame"); return }
+        #expect(frame.data == bytes); #expect(frame.isIDRFrame); #expect(frame.receiveTimeUs == 123)
+        #expect(!a.needsKeyframe)
+        _ = a.add(.init(frameIndex: 10, unitIndex: 0, unitsInFrame: 1, fecUnits: 0, payload: unit([5], size: 4)))
+        let loss = a.takeLoss(); #expect(loss?.0 == 8); #expect(loss?.1 == 9); #expect(a.takeLoss() == nil)
+        #expect(a.needsKeyframe)
+    }
+    @Test func fecRecoveryHook() {
+        let contents: [[UInt8]] = [[0, 0, 0, 1, 0x40], [1, 2, 3, 4, 5, 6, 7], [9]]
+        let source = contents.map { unit($0, size: 12) }
+        var a = PSVideoAssembler(hevc: true, fecDecoder: { units, sources, parity in
+            #expect(sources == 3); #expect(parity == 2)
+            units[1] = source[1]; return true
+        })
+        _ = a.add(.init(frameIndex: 7, unitIndex: 0, unitsInFrame: 5, fecUnits: 2, payload: Array(source[0].prefix(7))))
+        _ = a.add(.init(frameIndex: 7, unitIndex: 2, unitsInFrame: 5, fecUnits: 2, payload: Array(source[2].prefix(3))))
+        let output = a.add(.init(frameIndex: 7, unitIndex: 3, unitsInFrame: 5, fecUnits: 2, payload: Array(repeating: 0, count: 12)))
+        guard case let .frame(frame) = output.first else { Issue.record("Missing recovered frame"); return }
+        #expect(frame.recovered); #expect(frame.data == contents.flatMap { $0 })
+    }
+    @Test func lostFrameAndMalformedHeaders() {
+        var a = PSVideoAssembler(hevc: false, fecDecoder: { _, _, _ in false })
+        _ = a.add(.init(frameIndex: 1, unitIndex: 0, unitsInFrame: 2, fecUnits: 0, payload: unit([1], size: 4)))
+        let output = a.add(.init(frameIndex: 2, unitIndex: 0, unitsInFrame: 1, fecUnits: 0, payload: [0]))
+        #expect(output == [.lost(from: 1, to: 1), .lost(from: 2, to: 2)])
+        var refs = PSHEVCReferences()
+        refs.parameterSet([], type: 33); #expect(!refs.usable)
+        var slices: [[UInt8]] = [[0, 0, 1, 2, 1]]
+        #expect(refs.process(&slices, number: 1))
+    }
+}
