@@ -574,15 +574,38 @@ public struct DelosRoot: View {
                     hostID: hostID, app: app, focus: entry.focus, navigator: navigator, actions: actions, profileID: profiles.current?.id ?? "")
             }
         case .stream(let hostID, let appID):
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
+                PlayStationMenuDemo(focus: entry.focus).environment(\.delosColors, .playStation)
+            } else {
             StreamScreen(
                 hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),
                 palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,
                 keepStatisticsOverlay: { actions.keepStatisticsOverlay($0) }, keepOnScreenOpacity: { actions.keepOnScreenOpacity($0) },
                 keepTouchMode: { actions.keepTouchMode($0) })
+            }
+            #else
+            StreamScreen(
+                hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),
+                palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,
+                keepStatisticsOverlay: { actions.keepStatisticsOverlay($0) }, keepOnScreenOpacity: { actions.keepOnScreenOpacity($0) },
+                keepTouchMode: { actions.keepTouchMode($0) })
+            #endif
         case .settings:
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo") {
+                    PlayStationSettingsScreen(focus: entry.focus, navigator: navigator)
+                        .environment(\.delosColors, .playStation).background(DelosColors.playStation.bg.color)
+            } else {
+                SettingsScreen(
+                    profileID: profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
+                    feedback: feedback, actions: actions, tab: settingsTab)
+            }
+            #else
             SettingsScreen(
                 profileID: profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
                 feedback: feedback, actions: actions, tab: settingsTab)
+            #endif
         case .oscPreview:
             OnScreenControlsPreview(
                 profileID: profiles.current?.id ?? "", palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,

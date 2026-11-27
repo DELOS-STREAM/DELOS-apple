@@ -115,6 +115,10 @@ enum DemoHarness {
         }
         let screen = UserDefaults.standard.string(forKey: "DelosScreen") ?? "start"
         switch screen {
+        case "psdock":
+            if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
+                navigator.openStream(hostID: hostID, appID: 1)
+            }
         case "home": navigator.openHome(hostID: hostID)
         case "devices": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.devices, focus: actions.devicesFocus())
         case "profile": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.profile, focus: "change-avatar")

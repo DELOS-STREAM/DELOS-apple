@@ -97,7 +97,7 @@ struct StreamMenu: View {
     static let resumeID = BarItem.resume.id
     private nonisolated static let space = "stream-menu"
 
-    private var tiles: [BarItem] { controller.capabilities.tiles }
+    private var tiles: [BarItem] { controller.capabilities.tiles(for: controller.menuVariant) }
     private var popOpen: Bool { open && controller.menu.isOpen }
 
     // MARK: Geometry
@@ -258,7 +258,11 @@ struct StreamMenu: View {
 
     /// The help of the tile that has the focus (the one that opened the page while the popover is open).
     private var caption: String {
-        StreamMenuText.caption(BarItem(id: focus.focused) ?? tiles.first ?? .resume, upscaler: controller.upscaler, capabilities: controller.capabilities)
+        if controller.menuVariant == .playStation {
+            if BarItem(id: focus.focused) == .quit { return L("ps_menu_help_rest") }
+            if BarItem(id: focus.focused) == .disconnect { return L("ps_menu_help_disconnect") }
+        }
+        return StreamMenuText.caption(BarItem(id: focus.focused) ?? tiles.first ?? .resume, upscaler: controller.upscaler, capabilities: controller.capabilities)
     }
 
     private func tilesRow(t: Double, exitT: Double, geometry: DockGeometry) -> some View {
@@ -327,7 +331,13 @@ struct StreamMenu: View {
         case .brightness, .bitrate, .upscaler, .more:
             if let page = item.page { controller.openMenuPage(page) }
         case .disconnect: Task { await controller.leave(quit: false, scene: true) }
-        case .quit: Task { await controller.leave(quit: true, scene: true) }
+        case .quit:
+            if controller.menuVariant == .playStation {
+                controller.playStationActions?.restMode()
+                Task { await controller.leave(quit: false, scene: true) }
+            } else {
+                Task { await controller.leave(quit: true, scene: true) }
+            }
         }
     }
 
@@ -350,7 +360,7 @@ struct StreamMenu: View {
                 on: controller.upscaler.requested, state: controller.upscaler.status.pill)
         case .more: DockTile.Spec(icon: Symbols.moreHoriz, label: L("stream_menu_tile_more"))
         case .disconnect: DockTile.Spec(icon: Symbols.logout, label: L("stream_menu_tile_disconnect"))
-        case .quit: DockTile.Spec(icon: Symbols.powerSettingsNew, label: L("stream_menu_tile_quit"))
+        case .quit: DockTile.Spec(icon: controller.menuVariant == .playStation ? Symbols.darkMode : Symbols.powerSettingsNew, label: L(controller.menuVariant == .playStation ? "ps_menu_rest" : "stream_menu_tile_quit"))
         }
     }
 }

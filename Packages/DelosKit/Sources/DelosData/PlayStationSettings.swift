@@ -1,0 +1,86 @@
+import Foundation
+import Observation
+
+/// Console preferences are isolated from PC profiles, with the protocol's original keys.
+@MainActor @Observable
+public final class PlayStationSettings {
+    @ObservationIgnored private let defaults: UserDefaults
+    private var revision = 0
+
+    public init(defaults: UserDefaults = UserDefaults(suiteName: "ps_settings")!) {
+        self.defaults = defaults
+        for key in SettingKey.allCases {
+            let value: Any = switch key.defaultValue {
+            case .bool(let value): value
+            case .int(let value): value
+            case .text(let value): value
+            }
+            defaults.register(defaults: [key.rawValue: value])
+        }
+        defaults.register(defaults: [
+            "list_resolution": "1920x1080", "list_fps": "60", "video_format": "forceh265",
+            "seekbar_bitrate_kbps": 20000, "ps_auto_bitrate": true, "ps_visible_loss": true,
+            "ps_audio_buffer": "low", "ps_video_queue": "few", "ps_gyro_aim": "off",
+            "ps_gyro_aim_h": 100, "ps_gyro_aim_v": 180, "ps_touchscreen_touchpad": true,
+            "frame_pacing": "balanced", "checkbox_enable_rumble": true, "list_rumble_feel": "ORIGINAL",
+            "checkbox_vibrate_fallback": true
+        ])
+        if let old = defaults.string(forKey: "ps_gyro_aim_sensitivity") {
+            let factor = old == "low" ? 0.5 : old == "high" ? 2.0 : 1.0
+            defaults.set(min(max(Int(100 * factor), 25), 300), forKey: "ps_gyro_aim_h")
+            defaults.set(min(max(Int(180 * factor), 25), 300), forKey: "ps_gyro_aim_v")
+            defaults.removeObject(forKey: "ps_gyro_aim_sensitivity")
+        }
+    }
+
+    public func bool(_ key: String) -> Bool { _ = revision; return defaults.bool(forKey: key) }
+    public func string(_ key: String) -> String { _ = revision; return defaults.string(forKey: key) ?? "" }
+    public func integer(_ key: String) -> Int { _ = revision; return defaults.integer(forKey: key) }
+    public func set(_ key: String, _ value: Bool) {
+        defaults.set(value, forKey: key)
+        if key == "ps_unlock_bitrate", !value, bitrateKbps > 50000 { defaults.set(50000, forKey: "seekbar_bitrate_kbps") }
+        revision &+= 1
+    }
+    public func set(_ key: String, _ value: String) { defaults.set(value, forKey: key); revision &+= 1 }
+    public func set(_ key: String, _ value: Int) { defaults.set(value, forKey: key); revision &+= 1 }
+
+    public var resolution: String { get { string("list_resolution") } set { set("list_resolution", newValue) } }
+    public var framesPerSecond: Int { get { Int(string("list_fps")) ?? 60 } set { set("list_fps", String(newValue)) } }
+    public var codec: String { get { string("video_format") } set { set("video_format", newValue) } }
+    public var hdr: Bool { get { bool("checkbox_enable_hdr") } set { set("checkbox_enable_hdr", newValue) } }
+    public var autoBitrate: Bool { get { bool("ps_auto_bitrate") } set { set("ps_auto_bitrate", newValue) } }
+    public var unlockBitrate: Bool { get { bool("ps_unlock_bitrate") } set { set("ps_unlock_bitrate", newValue) } }
+    public var maximumBitrateKbps: Int { unlockBitrate ? 200000 : 50000 }
+    public var bitrateKbps: Int {
+        get { min(max(integer("seekbar_bitrate_kbps"), 2000), maximumBitrateKbps) }
+        set { set("seekbar_bitrate_kbps", min(max(newValue, 2000), maximumBitrateKbps)) }
+    }
+    public var microphone: Bool { get { bool("ps_microphone") } set { set("ps_microphone", newValue) } }
+    public var gyroAim: String { get { string("ps_gyro_aim") } set { set("ps_gyro_aim", newValue) } }
+    public var gyroHorizontal: Int { get { min(max(integer("ps_gyro_aim_h"), 25), 300) } set { set("ps_gyro_aim_h", min(max(newValue, 25), 300)) } }
+    public var gyroVertical: Int { get { min(max(integer("ps_gyro_aim_v"), 25), 300) } set { set("ps_gyro_aim_v", min(max(newValue, 25), 300)) } }
+    public var audioBuffer: String { get { string("ps_audio_buffer") } set { set("ps_audio_buffer", newValue) } }
+    public var keyframeOnLoss: Bool { get { bool("ps_keyframe_on_loss") } set { set("ps_keyframe_on_loss", newValue) } }
+    public var height: Int { Int(resolution.split(separator: "x").last ?? "1080") ?? 1080 }
+    public var autoCeilingKbps: Int { Self.autoCeilingKbps(height: height) }
+    public var idealBitrateKbps: Int { Self.idealBitrateKbps(height: height) }
+    public static func autoCeilingKbps(height: Int) -> Int { height <= 360 ? 4000 : height <= 540 ? 8000 : height <= 720 ? 20000 : 50000 }
+    public static func idealBitrateKbps(height: Int) -> Int { height <= 360 ? 3000 : height <= 540 ? 6000 : height <= 720 ? 12000 : 30000 }
+}
+
+extension PlayStationSettings {
+    public var audioBufferFrames: (initial: Int, maximum: Int) {
+        switch audioBuffer {
+        case "normal": (3, 8)
+        case "high": (6, 12)
+        default: (2, 6)
+        }
+    }
+    public var videoQueueFrames: Int {
+        switch string("ps_video_queue") {
+        case "normal": 4
+        case "many": 8
+        default: 2
+        }
+    }
+}

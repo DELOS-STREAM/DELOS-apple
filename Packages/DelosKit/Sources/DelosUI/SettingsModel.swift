@@ -120,6 +120,13 @@ struct SettingRow: Identifiable, Equatable {
     var impact: SettingImpact? = nil
     /// A slider's text at its minimum instead of the number (`RowValue.Slider.minText`: Gyro smoothing's "0 % (off)").
     var sliderMinText: String? = nil
+    var sliderZones: [SliderZone] = []
+}
+
+/// A slider segment ends at this value; the next segment starts there.
+struct SliderZone: Equatable {
+    let limit: Int
+    let color: RGBA
 }
 
 extension Array where Element == SettingRow {
