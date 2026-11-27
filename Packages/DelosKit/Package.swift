@@ -124,7 +124,7 @@ let package = Package(
         .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput", "DelosPlayStation"], swiftSettings: strict),
         .target(
             name: "DelosUI",
-            dependencies: ["DelosData", "DelosInput", "DelosMedia"],
+            dependencies: ["DelosData", "DelosInput", "DelosMedia", "DelosPlayStation"],
             // The bundled artwork of DELOS's own entries is copied as it is (`process` would flatten the four folders of the same file names)
             resources: [.process("Resources"), .copy("Artwork")],
             swiftSettings: strict
