@@ -799,7 +799,7 @@ struct SettingRowView: View {
                 .frame(maxWidth: stage.px(stage.compact ? 260 + (row.swatch == nil ? 0 : 38) : row.swatch == nil ? 360 : 398), alignment: .trailing)
             }
         case let .slider(value, range, step, divisor, unit):
-            SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, focused: focused, onChange: onSlide)
+            SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones, focused: focused, onChange: onSlide)
         case .action(let label):
             labelled(label, arrows: arrows)
         case .text(let value):
@@ -942,6 +942,7 @@ private struct SettingSlider: View {
     let unit: String
     /// The text at the minimum instead of the number ("0 % (off)").
     var minText: String? = nil
+    var zones: [SliderZone] = []
     let focused: Bool
     let onChange: (Int) -> Void
     @Environment(\.delosColors) private var colors
@@ -960,9 +961,32 @@ private struct SettingSlider: View {
         HStack(spacing: stage.px(12)) {
             touchable(ZStack(alignment: .leading) {
                 Capsule().fill(colors.surface3.color).frame(height: stage.px(10))
-                Capsule()
-                    .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: stage.px(track * fraction), height: stage.px(10))
+                if zones.isEmpty {
+                    Capsule()
+                        .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: stage.px(track * fraction), height: stage.px(10))
+                } else {
+                    Canvas { context, size in
+                        var start = range.lowerBound
+                        for zone in zones {
+                            let end = min(max(zone.limit, start), range.upperBound)
+                            let x = Double(start - range.lowerBound) / span * size.width
+                            let width = Double(end - start) / span * size.width
+                            context.fill(Path(CGRect(x: x, y: 0, width: width, height: size.height)), with: .color(zone.color.color))
+                            start = end
+                        }
+                    }
+                    .frame(width: stage.px(track), height: stage.px(10))
+                    .clipShape(Capsule())
+                    ForEach(zones.indices, id: \.self) { index in
+                        let zone = zones[index]
+                        if zone.limit > range.lowerBound && zone.limit < range.upperBound {
+                            let x = Double(zone.limit - range.lowerBound) / span * track
+                            Rectangle().fill(colors.text.color.opacity(0.7))
+                                .frame(width: stage.px(2), height: stage.px(16)).offset(x: stage.px(x - 1))
+                        }
+                    }
+                }
                 // The knob (radius 14) inside a halo of 6 more, which exists only while the row is focused; both grow together
                 let scale = focused ? Self.knobFocusScale : 1
                 ZStack {
@@ -980,7 +1004,7 @@ private struct SettingSlider: View {
             .animation(dragging == nil && !reduceMotion ? Motion.out(160) : nil, value: number)
             Text(label(number))
                 .font(DelosFonts.figtree(stage.tpx(23)))
-                .foregroundStyle(colors.text2.color)
+                .foregroundStyle((zones.first(where: { number <= $0.limit })?.color ?? colors.text2).color)
                 .lineLimit(1)
                 .frame(width: stage.px(stage.compact ? 130 : 160), alignment: .trailing)
         }

@@ -110,6 +110,9 @@ final class StreamController {
     /// `StreamLoader`).
     private(set) var progress = 0.0
     private(set) var menuOpen = false
+    var menuVariant: StreamMenuVariant = .pc
+    var playStationActions: (any PlayStationStreamActions)?
+    var playStationSettings = PlayStationSettings()
     /// What the statistics overlay shows: nothing, the full panel or the compact line (the Overlay tile goes round them).
     private(set) var statisticsOverlay = StatisticsOverlay.off
     /// The popover of the stream menu: which page is open and what has the focus in it.
@@ -631,7 +634,7 @@ final class StreamController {
         case .main:
             return .rows([])
         case .more:
-            return .rows(moreRows)
+            return .rows(menuVariant == .playStation ? playStationMoreRows : moreRows)
         case .brightness:
             return .rows([
                 StreamMenuRow(
@@ -664,6 +667,51 @@ final class StreamController {
             }
             return .pills(pills, empty: commands.isEmpty ? L("stream_menu_no_commands") : nil)
         }
+    }
+
+    private var playStationMoreRows: [StreamMenuRow] {
+        var rows = [
+            StreamMenuRow(id: "ps-create", icon: Symbols.moreHoriz, label: L("ps_menu_create"), value: .action,
+                          help: L("ps_menu_help_create"), activate: { [self] in playStationActions?.create() }),
+            StreamMenuRow(id: "ps-microphone", icon: Symbols.graphicEq, label: L("ps_settings_microphone_title"),
+                          value: .toggle(playStationSettings.microphone), help: L("ps_settings_microphone_description"),
+                          activate: { [self] in
+                              playStationSettings.microphone.toggle()
+                              playStationActions?.setMicrophoneMuted(!playStationSettings.microphone)
+                          }),
+            StreamMenuRow(id: "ps-gyro", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_title"),
+                          value: .choice(label: L(playStationSettings.gyroAim == "off" ? "ps_settings_gyro_aim_off" : playStationSettings.gyroAim == "aim" ? "ps_settings_gyro_aim_l2" : "ps_settings_gyro_aim_always"),
+                                         options: [L("ps_settings_gyro_aim_off"), L("ps_settings_gyro_aim_l2"), L("ps_settings_gyro_aim_always")],
+                                         selected: ["off", "aim", "always"].firstIndex(of: playStationSettings.gyroAim) ?? 0),
+                          help: L("ps_settings_gyro_aim_description"), activate: { [self] in setPlayStationGyro(1) },
+                          set: { [self] in
+                              playStationSettings.gyroAim = ["off", "aim", "always"][min(max($0, 0), 2)]
+                              playStationActions?.setGyroAim(playStationSettings.gyroAim)
+                          }, step: { [self] in setPlayStationGyro($0) }),
+            StreamMenuRow(id: "ps-gyro-h", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_h_title"),
+                          value: .slider(value: playStationSettings.gyroHorizontal, range: 25...300, step: 5, unit: " %"),
+                          help: L("ps_settings_gyro_aim_h_description"), activate: {},
+                          set: { [self] in
+                              playStationSettings.gyroHorizontal = $0
+                              playStationActions?.setGyroAim(playStationSettings.gyroAim)
+                          }),
+            StreamMenuRow(id: "ps-gyro-v", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_v_title"),
+                          value: .slider(value: playStationSettings.gyroVertical, range: 25...300, step: 5, unit: " %"),
+                          help: L("ps_settings_gyro_aim_v_description"), activate: {},
+                          set: { [self] in
+                              playStationSettings.gyroVertical = $0
+                              playStationActions?.setGyroAim(playStationSettings.gyroAim)
+                          })
+        ]
+        rows += onScreenRows
+        return rows
+    }
+
+    private func setPlayStationGyro(_ direction: Int) {
+        let modes = ["off", "aim", "always"]
+        let index = modes.firstIndex(of: playStationSettings.gyroAim) ?? 0
+        playStationSettings.gyroAim = modes[(index + direction + modes.count) % modes.count]
+        playStationActions?.setGyroAim(playStationSettings.gyroAim)
     }
 
     /// The More page's rows in Android's order (StreamMenuRoot.kt:548-574): what this device does not have is left out (the
@@ -1026,6 +1074,16 @@ final class StreamController {
 
     /// An upscaler change of the page: kept for this game (`upscalerChanged`, StreamMenu.kt:405).
     private func upscalerChanged() {
+        if menuVariant == .playStation {
+            for (key, value) in UpscalerSave.values(upscaler) {
+                switch value {
+                case .bool(let value): playStationSettings.set(key.rawValue, value)
+                case .int(let value): playStationSettings.set(key.rawValue, value)
+                case .text(let value): playStationSettings.set(key.rawValue, value)
+                }
+            }
+            return
+        }
         menuSettingChanged(.upscaler)
     }
 
