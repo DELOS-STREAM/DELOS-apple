@@ -45,6 +45,11 @@ public struct PSVideoAssembler: Sendable {
     public init(hevc: Bool, fecDecoder: @escaping FECDecoder) { self.hevc = hevc; decode = fecDecoder }
     /// A decoder reset or loss requires a keyframe; the stream sends the keyframe request.
     public mutating func requestKeyframe() { needsKeyframe = true }
+    /// Units received, units missing and units of frames the picture lost since the last call (the congestion report, 5.8).
+    public mutating func takeStatistics() -> (received: Int, lost: Int, visible: Int) {
+        defer { unitsReceived = 0; unitsLost = 0; visibleLoss = 0 }
+        return (unitsReceived, unitsLost, visibleLoss)
+    }
     /// A missing frame-index range, consumed once.
     public mutating func takeLoss() -> (Int, Int)? { defer { pendingLoss = nil }; return pendingLoss }
     public mutating func add(_ p: Unit, receiveTimeUs: UInt64 = DispatchTime.now().uptimeNanoseconds / 1000) -> [Result] {

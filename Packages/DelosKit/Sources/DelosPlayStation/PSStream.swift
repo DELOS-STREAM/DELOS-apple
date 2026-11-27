@@ -1,0 +1,680 @@
+import Foundation
+import Network
+
+/// What a PlayStation stream reports. Called on the stream's own serial queue: hand work to other queues or actors from there.
+public protocol PSStreamListener: AnyObject, Sendable {
+    func psStreamStatus(_ text: String)
+    /// STREAMINFO: the first profile's size, its parameter sets and the audio header.
+    func psStreamInfo(width: Int, height: Int, videoHeader: [UInt8], audioHeader: [UInt8]?)
+    /// Frames of another adaptive profile follow: its size and parameter sets.
+    func psStreamProfile(width: Int, height: Int, videoHeader: [UInt8])
+    func psStreamVideo(_ unit: PSVideoAccessUnit)
+    /// A frame could not be rebuilt; a keyframe was requested.
+    func psStreamVideoLost()
+    func psStreamAudio(opus: [UInt8], frameIndex: Int)
+    func psStreamRumble(left: Int, right: Int)
+    /// DualSense trigger effects (data type 11): mode and 10 parameter bytes per trigger.
+    func psStreamTriggerEffects(leftMode: Int, rightMode: Int, left: [UInt8], right: [UInt8])
+    func psStreamPadInfo(red: Int, green: Int, blue: Int, motionReset: Bool)
+    func psStreamRtt(ms: Int, varianceMs: Int)
+    func psStreamEnded(reason: String)
+}
+
+public struct PSStreamError: Error, Sendable, CustomStringConvertible {
+    public let description: String
+    init(_ text: String) { description = text }
+}
+
+/// A received AV datagram after its MAC check and decryption (5.6).
+struct PSAVPacket: Sendable {
+    let video: Bool
+    let packetIndex: Int
+    let frameIndex: Int
+    let unitIndex: Int
+    let unitsInFrame: Int
+    let fecOrAudioDesc: Int
+    let codec: Int
+    let adaptiveIndex: Int
+    let audioMarker: Int
+    let payload: [UInt8]
+
+    /// Offset of the payload after the header, the AV header layout of Takion v9/v12 (5.6).
+    static func payloadOffset(_ d: [UInt8], v12: Bool) -> Int {
+        let nalu = d[0] & 0x10 != 0
+        if d[0] & 0x0F == 2 { return nalu ? 0x18 : 0x15 }
+        let base = nalu ? 0x16 : 0x13
+        return v12 ? base + 1 : base
+    }
+
+    /// Checks the MAC and decrypts in place; `crypt` nil means the keys do not exist yet. Nil on a bad MAC or a short datagram.
+    static func parse(_ d: inout [UInt8], v12: Bool, crypt: PSStreamCipher?, keyPosition: UInt64) -> PSAVPacket? {
+        let length = d.count
+        guard length >= 0x15 else { return nil }
+        func u16(_ at: Int) -> Int { Int(d[at]) << 8 | Int(d[at + 1]) }
+        func u32(_ at: Int) -> UInt32 { UInt32(d[at]) << 24 | UInt32(d[at + 1]) << 16 | UInt32(d[at + 2]) << 8 | UInt32(d[at + 3]) }
+        let video = d[0] & 0x0F == 2
+        let packetIndex = u16(1), frameIndex = u16(3)
+        let unit = u32(5)
+        let codec = Int(d[9])
+        let start = payloadOffset(d, v12: v12)
+        guard start <= length else { return nil }
+        if let crypt {
+            let mac = Array(d[0x0A..<0x0E])
+            for i in 0x0A..<0x0E { d[i] = 0 }
+            let expected = crypt.gmac(d, position: keyPosition)
+            for i in 0..<4 { d[0x0A + i] = mac[i] }
+            guard expected == mac else { return nil }
+            crypt.apply(&d, range: start..<length, position: keyPosition + 16)
+        }
+        let marker = !video && v12 ? Int(d[start - 1]) : 0
+        let payload = Array(d[start..<length])
+        if video {
+            return PSAVPacket(video: true, packetIndex: packetIndex, frameIndex: frameIndex, unitIndex: Int(unit >> 21),
+                              unitsInFrame: Int((unit >> 10) & 0x7FF) + 1, fecOrAudioDesc: Int(unit & 0x3FF), codec: codec,
+                              adaptiveIndex: Int(d[0x14]) >> 5, audioMarker: 0, payload: payload)
+        }
+        return PSAVPacket(video: false, packetIndex: packetIndex, frameIndex: frameIndex, unitIndex: Int(unit >> 24),
+                          unitsInFrame: Int((unit >> 16) & 0xFF) + 1, fecOrAudioDesc: Int(unit & 0xFFFF), codec: codec,
+                          adaptiveIndex: 0, audioMarker: marker, payload: payload)
+    }
+}
+
+/// The stream connection on UDP 9296 (sections 5 and 6): Takion handshake, BIG/BANG with ECDH, STREAMINFO, then AV packets,
+/// heartbeats, congestion reports and input feedback. One instance per session, as PsStream of DELOS for Android.
+///
+/// Concurrency: every mutable field is touched only on `queue` (the connection's callbacks, the timers and the public calls all
+/// hop onto it), so the class is `@unchecked Sendable`; no lock is needed and no actor hop costs time per video datagram.
+public final class PSStream: @unchecked Sendable {
+    public struct Options: Sendable {
+        /// Ask for a keyframe whenever frames go missing, not only when one cannot be rebuilt.
+        public var keyframeOnLoss = false
+        /// A fixed bitrate: the reported loss is held at 3 % so sporadic Wi-Fi loss does not lower it.
+        public var holdBitrate = true
+        /// Automatic bitrate that follows the picture: only the loss FEC could not repair goes out.
+        public var visibleLossOnly = false
+        public init() {}
+    }
+
+    private let host: String
+    private let target: PSTarget
+    private let sessionKey: String
+    private let rpCrypt: RPCrypt
+    private let request: PSStreamRequest
+    private let options: Options
+    private let v12: Bool
+    private let queue = DispatchQueue(label: "delos.ps.stream", qos: .userInteractive)
+    private var connection: NWConnection?
+    private var timers: [DispatchSourceTimer] = []
+    private weak var listenerRef: (any PSStreamListener)?
+
+    private let ownTag: UInt32 = { var t: UInt32 = 0; while t == 0 { t = UInt32.random(in: .min ... .max) }; return t }()
+    private var consoleTag: UInt32 = 0
+    private lazy var sendTsn: UInt32 = ownTag
+    private var expectedTsn: UInt32 = 0
+    private var sendPosition: UInt64 = 0
+    private var receivePosition: UInt64 = 0
+    private var gkSend: PSStreamCipher?
+    private var gkReceive: PSStreamCipher?
+    private let handshakeKey = PSControlSession.randomBytes(16)
+    private let ecdh = PSECDH()
+    private var unacked: [UInt32: (datagram: [UInt8], tries: Int)] = [:]
+    private var sentAt: [UInt32: UInt64] = [:]
+    private var rttMs: Double = -1, rttVarianceMs: Double = 0
+    private var running = false
+    private var reorder: [UInt32: PSTakionPacket.Control] = [:]
+    private var fragments: [UInt16: [UInt8]] = [:]
+    private var fragmentType: [UInt16: Int] = [:]
+    private var assembler: PSVideoAssembler
+    private var profiles: [PSProtoMessage] = []
+    private var profile = 0
+    private var pendingStreamInfo: PSProtoMessage?
+    private var feedbackSeq = 0, historySeq = 0
+    private var state = PSControllerState()
+    private var history: [[UInt8]] = []
+    private var stateSentNs: UInt64 = 0
+    private var audioUnits = 0
+    private var hapticAtNs: UInt64 = 0, hapticLeft = 0, hapticRight = 0
+    private var lastReceiveNs = DispatchTime.now().uptimeNanoseconds
+    private var micCounter = 0
+    private var micOneBack: [UInt8]?, micTwoBack: [UInt8]?
+    // The handshake's and BIG's waiters
+    private var connectWaiter: CheckedContinuation<Void, Error>?
+    private var handshakeStep: CheckedContinuation<Void, Error>?
+    private var bangWaiter: CheckedContinuation<PSProtoMessage, Error>?
+    private var bang: PSProtoMessage?
+    private var cookie: [UInt8]?
+
+    /// Frames FEC repaired and frames lost since the stream started, for the statistics.
+    public private(set) var repairedTotal = 0
+    public private(set) var lostTotal = 0
+
+    init(host: String, target: PSTarget, sessionKey: String, rpCrypt: RPCrypt, request: PSStreamRequest,
+                listener: any PSStreamListener, options: Options = Options()) {
+        self.host = host
+        self.target = target
+        self.sessionKey = sessionKey
+        self.rpCrypt = rpCrypt
+        self.request = request
+        self.options = options
+        v12 = target.takionVersion >= 12
+        assembler = PSVideoAssembler(hevc: request.codec != .h264) { units, sources, parities in
+            PSFEC.decode(&units, sources: sources, parities: parities)
+        }
+        listenerRef = listener
+    }
+
+    /// Replaces who gets the frames, sound and feedback (a parked session taken back); the current profile is announced again.
+    public func setListener(_ listener: any PSStreamListener) {
+        queue.async { self.listenerRef = listener; self.profile = -1 }
+    }
+
+    /// Milliseconds since the last datagram from the console.
+    public var quietMs: UInt64 { queue.sync { (DispatchTime.now().uptimeNanoseconds - lastReceiveNs) / 1_000_000 } }
+
+    private var listener: (any PSStreamListener)? { listenerRef }
+
+    // MARK: - Start
+
+    /// Connects, runs the Takion handshake and BIG/BANG, and starts the timers. Throws when the console does not answer.
+    public func start() async throws {
+        let params = NWParameters.udp
+        if request.dontFragment, let ip = params.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options {
+            ip.disableFragmentation = true
+        }
+        let c = NWConnection(host: NWEndpoint.Host(host), port: 9296, using: params)
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            queue.async {
+                self.connection = c
+                self.running = true
+                var waiter: CheckedContinuation<Void, Error>? = cont
+                c.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready: self.connectWaiter?.resume(); self.connectWaiter = nil
+                    case .failed(let e): self.connectWaiter?.resume(throwing: e); self.connectWaiter = nil
+                    default: break
+                    }
+                }
+                self.connectWaiter = waiter
+                waiter = nil
+                c.start(queue: self.queue)
+                self.receive()
+            }
+        }
+        try await handshake()
+        let json = PSControlSession.launchSpecJSON(target: target, request: request, handshakeKey: handshakeKey)
+        let big = PSControlSession.big(target: target, sessionKey: sessionKey,
+                                       launchSpec: PSControlSession.launchSpecEncrypted(crypt: rpCrypt, json: json),
+                                       ecdh: ecdh, handshakeKey: handshakeKey)
+        let b: PSProtoMessage = try await withCheckedThrowingContinuation { cont in
+            queue.async {
+                self.addTimer(every: .milliseconds(200)) { $0.resend() }
+                self.sendMessage(channel: 1, dataType: 0, big)
+                self.listener?.psStreamStatus("BIG sent, waiting for BANG")
+                if let bang = self.bang { cont.resume(returning: bang); return }
+                self.bangWaiter = cont
+                self.queue.asyncAfter(deadline: .now() + 5) {
+                    if let w = self.bangWaiter { self.bangWaiter = nil; w.resume(throwing: PSStreamError("no BANG from the console")) }
+                }
+            }
+        }
+        guard b.bool(3) == true, b.bool(4) == true else {
+            throw PSStreamError("the console refused BIG (key \(String(describing: b.bool(3))), version \(String(describing: b.bool(4))))")
+        }
+        guard let consolePublic = b.bytes(8), let secret = ecdh.sharedSecret(consolePublic) else {
+            throw PSStreamError("BANG without a valid public key")
+        }
+        queue.sync {
+            gkSend = PSStreamCipher(index: 2, handshakeKey: handshakeKey, secret: secret)
+            gkReceive = PSStreamCipher(index: 3, handshakeKey: handshakeKey, secret: secret)
+            listener?.psStreamStatus("BANG accepted, keys ready")
+            if let info = pendingStreamInfo { pendingStreamInfo = nil; onStreamInfo(info) }
+            addTimer(every: .seconds(1)) { $0.sendMessage(channel: 1, dataType: 0, PSMsg.simple(PSMsg.heartbeat)) }
+            addTimer(every: .milliseconds(200)) { $0.sendCongestion() }
+            // The state every 200 ms, and the button history with it, so a lost release cannot leave a button held (8.3)
+            addTimer(every: .milliseconds(200)) { s in s.sendFeedbackState(); if !s.history.isEmpty { s.sendHistory() } }
+            addTimer(every: .milliseconds(50)) { $0.stopIdleHaptics() }
+        }
+    }
+
+    private func addTimer(every interval: DispatchTimeInterval, _ body: @escaping @Sendable (PSStream) -> Void) {
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + interval, repeating: interval)
+        t.setEventHandler { [weak self] in if let self, self.running { body(self) } }
+        t.resume()
+        timers.append(t)
+    }
+
+    // MARK: - Takion
+
+    private func handshake() async throws {
+        for _ in 0..<3 where queue.sync(execute: { self.consoleTag }) == 0 {
+            try? await step(timeout: 1.7) { $0.send(PSTakionPacket.initialize(ownTag: $0.ownTag)) }
+        }
+        guard let cookie = queue.sync(execute: { self.consoleTag != 0 ? self.cookie : nil }) else { throw PSStreamError("no Takion INIT_ACK") }
+        var acked = false
+        for _ in 0..<3 where !acked {
+            do {
+                try await step(timeout: 1.7) { $0.send(PSTakionPacket.cookie(consoleTag: $0.consoleTag, cookie: cookie)) }
+                acked = true
+            } catch {}
+        }
+        guard acked else { throw PSStreamError("no Takion COOKIE_ACK") }
+    }
+
+    /// Sends a handshake datagram and waits until the receive path finishes the step (or `timeout` seconds pass).
+    private func step(timeout: Double, _ send: @escaping @Sendable (PSStream) -> Void) async throws {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            queue.async {
+                self.handshakeStep = cont
+                send(self)
+                self.queue.asyncAfter(deadline: .now() + timeout) {
+                    if let w = self.handshakeStep { self.handshakeStep = nil; w.resume(throwing: PSStreamError("timeout")) }
+                }
+            }
+        }
+    }
+
+    private func finishStep() {
+        if let w = handshakeStep { handshakeStep = nil; w.resume() }
+    }
+
+    private func send(_ d: [UInt8]) {
+        guard running, let connection else { return }
+        connection.send(content: Data(d), completion: .idempotent)
+    }
+
+    /// Advances the send key position by s + (s mod 16) and returns the position the packet uses (5.5).
+    private func takePosition(_ s: Int) -> UInt64 {
+        guard gkSend != nil else { return 0 }
+        defer { sendPosition += UInt64(s + s % 16) }
+        return sendPosition
+    }
+
+    /// Writes the GMAC of a CONTROL datagram (key position field zeroed for the computation).
+    private func macControl(_ d: inout [UInt8], position: UInt64) {
+        guard let gk = gkSend else { return }
+        var copy = d
+        for i in 5..<13 { copy[i] = 0 }
+        let mac = gk.gmac(copy, position: position)
+        for i in 0..<4 { d[5 + i] = mac[i] }
+    }
+
+    /// Sends a Takion message on `channel` (fragmented, reliable). Call on `queue`.
+    private func sendMessage(channel: UInt16, dataType: UInt8, _ message: [UInt8]) {
+        let parts = PSTakionPacket.fragments(message, mtu: min(request.mtuIn, request.mtuOut))
+        for (i, part) in parts.enumerated() {
+            let tsn = sendTsn
+            sendTsn &+= 1
+            let position = takePosition(part.data.count)
+            let payload = PSTakionPacket.dataPayload(tsn: tsn, channel: channel, dataType: i == 0 ? dataType : nil, data: part.data)
+            var d = PSTakionPacket.control(tag: consoleTag, keyPosition: UInt32(truncatingIfNeeded: position),
+                                           chunkType: PSTakionPacket.chunkData, flags: part.flags, payload: payload)
+            macControl(&d, position: position)
+            unacked[tsn] = (d, 0)
+            sentAt[tsn] = DispatchTime.now().uptimeNanoseconds
+            send(d)
+        }
+    }
+
+    private func resend() {
+        for (tsn, entry) in unacked {
+            if entry.tries >= 25 { unacked[tsn] = nil; sentAt[tsn] = nil; continue }
+            unacked[tsn] = (entry.datagram, entry.tries + 1)
+            send(entry.datagram)
+        }
+    }
+
+    private func receive() {
+        connection?.receiveMessage { [weak self] data, _, _, error in
+            guard let self else { return }
+            if let data, !data.isEmpty, self.running {
+                self.lastReceiveNs = DispatchTime.now().uptimeNanoseconds
+                var d = [UInt8](data)
+                switch d[0] & 0x0F {
+                case 0: self.onControl(d)
+                case 2, 3: self.onAV(&d)
+                default: break
+                }
+            }
+            if error == nil, self.running { self.receive() }
+        }
+    }
+
+    private static func extend(_ low: UInt32, _ last: UInt64) -> UInt64 {
+        var candidate = (last & ~0xFFFF_FFFF) | UInt64(low)
+        if candidate + 0x8000_0000 < last { candidate += 0x1_0000_0000 }
+        else if candidate > last + 0x8000_0000, candidate >= 0x1_0000_0000 { candidate -= 0x1_0000_0000 }
+        return candidate
+    }
+
+    private func onControl(_ d: [UInt8]) {
+        guard let c = PSTakionPacket.parseControl(d) else { return }
+        if consoleTag == 0 || cookie == nil, c.chunkType == PSTakionPacket.chunkInitAck, c.payload.count >= 48 {
+            consoleTag = UInt32(c.payload[0]) << 24 | UInt32(c.payload[1]) << 16 | UInt32(c.payload[2]) << 8 | UInt32(c.payload[3])
+            expectedTsn = consoleTag
+            cookie = Array(c.payload[16..<48])
+            finishStep()
+            return
+        }
+        if c.chunkType == PSTakionPacket.chunkCookieAck { finishStep(); return }
+        guard c.tag == ownTag else { return }
+        if let gk = gkReceive {
+            let position = Self.extend(c.keyPosition, receivePosition)
+            var copy = d
+            for i in 5..<13 { copy[i] = 0 }
+            guard gk.gmac(copy, position: position) == Array(d[5..<9]) else { return }
+            receivePosition = max(receivePosition, position)
+        }
+        switch c.chunkType {
+        case PSTakionPacket.chunkData: onData(c)
+        case PSTakionPacket.chunkDataAck where c.payload.count >= 4:
+            let acked = UInt32(c.payload[0]) << 24 | UInt32(c.payload[1]) << 16 | UInt32(c.payload[2]) << 8 | UInt32(c.payload[3])
+            let now = DispatchTime.now().uptimeNanoseconds
+            var sample: Double?
+            if let e = unacked[acked], e.tries == 0, let at = sentAt[acked] { sample = Double(now - at) / 1_000_000 }
+            for tsn in unacked.keys where Int32(bitPattern: acked &- tsn) >= 0 { unacked[tsn] = nil; sentAt[tsn] = nil }
+            if let sample { onRttSample(sample) }
+        default: break
+        }
+    }
+
+    /// Smoothed round trip and its mean deviation (RFC 6298 weights) from the acks of reliable messages.
+    private func onRttSample(_ ms: Double) {
+        if rttMs < 0 { rttMs = ms; rttVarianceMs = ms / 2 } else {
+            rttVarianceMs = rttVarianceMs * 0.75 + abs(rttMs - ms) * 0.25
+            rttMs = rttMs * 0.875 + ms * 0.125
+        }
+        listener?.psStreamRtt(ms: Int(rttMs.rounded()), varianceMs: Int(rttVarianceMs.rounded()))
+    }
+
+    private func onData(_ c: PSTakionPacket.Control) {
+        guard c.payload.count >= 8 else { return }
+        let tsn = UInt32(c.payload[0]) << 24 | UInt32(c.payload[1]) << 16 | UInt32(c.payload[2]) << 8 | UInt32(c.payload[3])
+        let ahead = Int32(bitPattern: tsn &- expectedTsn)
+        if ahead < 0 { sendAck(expectedTsn &- 1); return }
+        if ahead >= 16 { return }
+        reorder[tsn] = c
+        var delivered = false
+        while let next = reorder.removeValue(forKey: expectedTsn) {
+            deliver(next)
+            expectedTsn &+= 1
+            delivered = true
+        }
+        if delivered { sendAck(expectedTsn &- 1) }
+    }
+
+    private func sendAck(_ tsn: UInt32) {
+        let position = takePosition(29)
+        var d = PSTakionPacket.dataAck(consoleTag: consoleTag, keyPosition: UInt32(truncatingIfNeeded: position), cumulativeTsn: tsn)
+        macControl(&d, position: position)
+        send(d)
+    }
+
+    private func deliver(_ c: PSTakionPacket.Control) {
+        let channel = UInt16(c.payload[4]) << 8 | UInt16(c.payload[5])
+        let data: [UInt8]
+        if fragments[channel] == nil {
+            guard c.payload.count >= 9 else { return }
+            fragmentType[channel] = Int(c.payload[8])
+            data = Array(c.payload[9...])
+        } else {
+            data = Array(c.payload[8...])
+        }
+        if c.flags & 1 == 0 { fragments[channel, default: []].append(contentsOf: data); return }
+        let whole = (fragments.removeValue(forKey: channel) ?? []) + data
+        let dataType = fragmentType.removeValue(forKey: channel) ?? 0
+        switch dataType {
+        case 0: if let m = try? PSProtoMessage(whole) { onMessage(m) }
+        case 7 where whole.count >= 3: listener?.psStreamRumble(left: Int(whole[1]), right: Int(whole[2]))
+        case 9 where whole.count >= 25:
+            listener?.psStreamPadInfo(red: Int(whole[9]), green: Int(whole[10]), blue: Int(whole[11]), motionReset: whole[12] != 0)
+        case 9 where whole.count >= 17:
+            listener?.psStreamPadInfo(red: Int(whole[1]), green: Int(whole[2]), blue: Int(whole[3]), motionReset: whole[4] != 0)
+        case 11 where whole.count >= 25:
+            listener?.psStreamTriggerEffects(leftMode: Int(whole[1]), rightMode: Int(whole[2]), left: Array(whole[5..<15]),
+                                             right: Array(whole[15..<25]))
+        default: break
+        }
+    }
+
+    private func onMessage(_ m: PSProtoMessage) {
+        switch m.uint(1) {
+        case PSMsg.bang:
+            guard let b = try? m.message(3) else { return }
+            bang = b
+            if let w = bangWaiter { bangWaiter = nil; w.resume(returning: b) }
+        case PSMsg.streamInfo:
+            guard let info = try? m.message(15) else { return }
+            if gkReceive == nil { pendingStreamInfo = info } else { onStreamInfo(info) }
+        case PSMsg.disconnect:
+            let reason = (try? m.message(10))?.string(1) ?? "disconnected"
+            listener?.psStreamEnded(reason: reason)
+            closeOnQueue(sayGoodbye: false)
+        default: break
+        }
+    }
+
+    private func onStreamInfo(_ info: PSProtoMessage) {
+        guard let all = try? info.messages(1), let first = all.first else { return }
+        profiles = all
+        listener?.psStreamInfo(width: Int(first.uint(1) ?? 0), height: Int(first.uint(2) ?? 0),
+                               videoHeader: first.bytes(3) ?? [], audioHeader: info.bytes(2))
+        sendMessage(channel: 9, dataType: 0, PSMsg.simple(PSMsg.streamInfoAck))
+        let controller = PSProtoWriter().bool(2, true).uint(3, target.isPS5 ? 6 : 2)
+        sendMessage(channel: 1, dataType: 0, PSProtoWriter().uint(1, PSMsg.controllerConnection).message(22, controller).toByteArray())
+        let mic: [UInt8] = [1, 16, 0, 0, 0xBB, 0x80, 0, 0, 1, 0xE0, 0, 0, 0, 1]
+        sendMessage(channel: 1, dataType: 0,
+                    PSProtoWriter().uint(1, PSMsg.streamInfo).message(15, PSProtoWriter().bytes(2, mic)).toByteArray())
+    }
+
+    private func onAV(_ d: inout [UInt8]) {
+        guard d.count >= 0x12 else { return }
+        let low = UInt32(d[0x0E]) << 24 | UInt32(d[0x0F]) << 16 | UInt32(d[0x10]) << 8 | UInt32(d[0x11])
+        let position = Self.extend(low, receivePosition)
+        guard let packet = PSAVPacket.parse(&d, v12: v12, crypt: gkReceive, keyPosition: position) else { return }
+        receivePosition = max(receivePosition, position)
+        if packet.video {
+            let unit = PSVideoAssembler.Unit(frameIndex: packet.frameIndex, unitIndex: packet.unitIndex, unitsInFrame: packet.unitsInFrame,
+                                             fecUnits: packet.fecOrAudioDesc, adaptiveIndex: packet.adaptiveIndex, payload: packet.payload)
+            for result in assembler.add(unit) {
+                switch result {
+                case .frame(let frame):
+                    if frame.recovered { repairedTotal += 1 }
+                    if frame.adaptiveIndex != profile { switchProfile(frame.adaptiveIndex) }
+                    listener?.psStreamVideo(frame)
+                case .lost(let from, let to):
+                    lostTotal += 1
+                    requestIDR(from: from, to: to)
+                    listener?.psStreamVideoLost()
+                }
+            }
+            // Whole frames missing: CORRUPTFRAME tells the console not to reference them; with keyframe-on-loss it starts over
+            if let (a, b) = assembler.takeLoss() {
+                lostTotal += ((b - a) & 0xFFFF) + 1
+                if options.keyframeOnLoss { requestIDR(from: a, to: b); listener?.psStreamVideoLost() } else { corrupt(from: a, to: b) }
+            }
+        } else if packet.audioMarker == 2 {
+            onHaptics(packet.payload)
+        } else {
+            audioUnits += 1
+            let size = packet.fecOrAudioDesc >> 8, sources = packet.fecOrAudioDesc & 0xF
+            for i in 0..<sources {
+                let from = i * size
+                if size > 0, from + size <= packet.payload.count {
+                    listener?.psStreamAudio(opus: Array(packet.payload[from..<(from + size)]), frameIndex: packet.frameIndex + i)
+                }
+            }
+        }
+    }
+
+    /// Frames of another adaptive profile: its size and parameter sets go to the listener first (7.2).
+    private func switchProfile(_ index: Int) {
+        profile = index
+        guard profiles.indices.contains(index) else { return }
+        let p = profiles[index]
+        listener?.psStreamProfile(width: Int(p.uint(1) ?? 0), height: Int(p.uint(2) ?? 0), videoHeader: p.bytes(3) ?? [])
+    }
+
+    /// One haptics unit (signed 16-bit stereo PCM) as the two motors' strength, 0 to 255: the mean level, scaled up.
+    private func onHaptics(_ pcm: [UInt8]) {
+        var left = 0, right = 0, n = 0
+        var i = 0
+        while i + 4 <= pcm.count {
+            left += abs(Int(Int16(bitPattern: UInt16(pcm[i]) | UInt16(pcm[i + 1]) << 8)))
+            right += abs(Int(Int16(bitPattern: UInt16(pcm[i + 2]) | UInt16(pcm[i + 3]) << 8)))
+            n += 1
+            i += 4
+        }
+        guard n > 0 else { return }
+        hapticAtNs = DispatchTime.now().uptimeNanoseconds
+        let l = min(255, left * Self.hapticGain / n / 128), r = min(255, right * Self.hapticGain / n / 128)
+        if l != hapticLeft || r != hapticRight {
+            hapticLeft = l; hapticRight = r
+            listener?.psStreamRumble(left: l, right: r)
+        }
+    }
+
+    /// Haptics that stopped arriving stop the motors after 100 ms.
+    private func stopIdleHaptics() {
+        if hapticLeft != 0 || hapticRight != 0, DispatchTime.now().uptimeNanoseconds - hapticAtNs > 100_000_000 {
+            hapticLeft = 0; hapticRight = 0
+            listener?.psStreamRumble(left: 0, right: 0)
+        }
+    }
+
+    private func corrupt(from: Int, to: Int) {
+        sendMessage(channel: 2, dataType: 0, PSProtoWriter().uint(1, PSMsg.corruptFrame)
+            .message(6, PSProtoWriter().uint(1, UInt64(from)).uint(2, UInt64(to))).toByteArray())
+    }
+
+    private func requestIDR(from: Int, to: Int) {
+        corrupt(from: from, to: to)
+        sendMessage(channel: 2, dataType: 0, PSMsg.simple(PSMsg.idrRequest))
+    }
+
+    /// Asks the console for a keyframe now (the decoder lost its reference).
+    public func requestKeyframe() {
+        queue.async { if self.running, self.gkSend != nil { self.sendMessage(channel: 2, dataType: 0, PSMsg.simple(PSMsg.idrRequest)) } }
+    }
+
+    private func sendCongestion() {
+        guard let gk = gkSend else { return }
+        let stats = assembler.takeStatistics()
+        let received = stats.received + audioUnits
+        audioUnits = 0
+        let lost: Int
+        if options.holdBitrate { lost = min(stats.lost, received * 3 / 100) }
+        else if options.visibleLossOnly { lost = stats.visible }
+        else { lost = stats.lost }
+        let position = takePosition(15)
+        var d: [UInt8] = [5, 0, 0]
+        d += [UInt8(truncatingIfNeeded: min(received, 0xFFFF) >> 8), UInt8(truncatingIfNeeded: min(received, 0xFFFF))]
+        d += [UInt8(truncatingIfNeeded: min(lost, 0xFFFF) >> 8), UInt8(truncatingIfNeeded: min(lost, 0xFFFF))]
+        d += [0, 0, 0, 0, 0, 0, 0, 0]
+        let mac = gk.gmac(d, position: position)
+        for i in 0..<4 { d[7 + i] = mac[i] }
+        let p = UInt32(truncatingIfNeeded: position)
+        d[11] = UInt8(p >> 24); d[12] = UInt8(truncatingIfNeeded: p >> 16); d[13] = UInt8(truncatingIfNeeded: p >> 8); d[14] = UInt8(truncatingIfNeeded: p)
+        send(d)
+    }
+
+    // MARK: - Input
+
+    /// Sends the new controller state: buttons, triggers and touch as history events, sticks and motion as the state packet.
+    public func updateController(_ new: PSControllerState) {
+        queue.async { self.applyController(new) }
+    }
+
+    private func applyController(_ new: PSControllerState) {
+        let events = PSFeedback.events(old: state, new: new)
+        let sticksChanged = new.lx != state.lx || new.ly != state.ly || new.rx != state.rx || new.ry != state.ry
+        var a = new, b = state
+        a.buttons = 0; a.l2 = 0; a.r2 = 0; a.touches = []
+        b.buttons = 0; b.l2 = 0; b.r2 = 0; b.touches = []
+        let motionChanged = !sticksChanged && a != b
+        state = new
+        if !events.isEmpty {
+            for e in events { history.insert(e, at: 0); historySeq += 1 }
+            if history.count > 8 { history.removeLast(history.count - 8) }
+            sendHistory()
+        }
+        let now = DispatchTime.now().uptimeNanoseconds
+        if sticksChanged || (motionChanged && now - stateSentNs >= Self.motionSendNs) { stateSentNs = now; sendFeedbackState() }
+    }
+
+    private func sendFeedbackState() {
+        guard let gk = gkSend else { return }
+        sendFeedback(type: 6, seq: feedbackSeq & 0xFFFF, countMinusOne: 0, body: PSFeedback.state(state, v12: v12), gk: gk)
+        feedbackSeq += 1
+    }
+
+    private func sendHistory() {
+        guard let gk = gkSend, !history.isEmpty else { return }
+        sendFeedback(type: 1, seq: historySeq & 0xFFFF, countMinusOne: history.count - 1, body: history.flatMap { $0 }, gk: gk)
+    }
+
+    private func sendFeedback(type: UInt8, seq: Int, countMinusOne: Int, body: [UInt8], gk: PSStreamCipher) {
+        let position = takePosition(body.count + 16)
+        var enc = body
+        gk.apply(&enc, range: 0..<enc.count, position: position + 16)
+        let p = UInt32(truncatingIfNeeded: position)
+        var d: [UInt8] = [type, UInt8(truncatingIfNeeded: seq >> 8), UInt8(truncatingIfNeeded: seq), UInt8(truncatingIfNeeded: countMinusOne),
+                          UInt8(p >> 24), UInt8(truncatingIfNeeded: p >> 16), UInt8(truncatingIfNeeded: p >> 8), UInt8(truncatingIfNeeded: p),
+                          0, 0, 0, 0]
+        d += enc
+        let mac = gk.gmac(d, position: position)
+        for i in 0..<4 { d[8 + i] = mac[i] }
+        send(d)
+    }
+
+    /// One 40-byte Opus frame of the microphone as an AUDIO datagram (8.5): the newest frame, then the one two back and the one
+    /// before it, encrypted at key position + 16 and authenticated with the GMAC.
+    public func sendMicrophone(_ frame: [UInt8]) {
+        queue.async {
+            guard let gk = self.gkSend else { return }
+            let oneBack = self.micOneBack ?? frame, twoBack = self.micTwoBack ?? frame
+            self.micTwoBack = oneBack
+            self.micOneBack = frame
+            var payload = frame + twoBack + oneBack
+            let position = self.takePosition(payload.count + 16)
+            gk.apply(&payload, range: 0..<payload.count, position: position + 16)
+            let counter = self.micCounter
+            self.micCounter += 1
+            let p = UInt32(truncatingIfNeeded: position)
+            var d: [UInt8] = [3, UInt8(truncatingIfNeeded: counter >> 8), UInt8(truncatingIfNeeded: counter),
+                              UInt8(truncatingIfNeeded: (counter + 1) >> 8), UInt8(truncatingIfNeeded: counter + 1),
+                              0, 2, 0x28, 0x21, 5, 0, 0, 0, 0,
+                              UInt8(p >> 24), UInt8(truncatingIfNeeded: p >> 16), UInt8(truncatingIfNeeded: p >> 8), UInt8(truncatingIfNeeded: p), 0]
+            if self.v12 { d.append(0) }
+            d += payload
+            let mac = gk.gmac(d, position: position)
+            for i in 0..<4 { d[0x0A + i] = mac[i] }
+            self.send(d)
+        }
+    }
+
+    // MARK: - End
+
+    /// Says goodbye to the console and closes the connection.
+    public func close() { queue.async { self.closeOnQueue(sayGoodbye: true) } }
+
+    private func closeOnQueue(sayGoodbye: Bool) {
+        guard running else { return }
+        if sayGoodbye {
+            sendMessage(channel: 1, dataType: 0, PSProtoWriter().uint(1, PSMsg.disconnect)
+                .message(10, PSProtoWriter().string(1, "Client Disconnecting")).toByteArray())
+        }
+        running = false
+        timers.forEach { $0.cancel() }
+        timers.removeAll()
+        connection?.cancel()
+        connection = nil
+        if let w = bangWaiter { bangWaiter = nil; w.resume(throwing: PSStreamError("closed")) }
+        if let w = handshakeStep { handshakeStep = nil; w.resume(throwing: PSStreamError("closed")) }
+    }
+
+    /// Haptics PCM is quieter than a motor's full range: its mean level times this is the motor strength.
+    private static let hapticGain = 4
+    /// Motion-only controller state goes out at most this often.
+    private static let motionSendNs: UInt64 = 4_000_000
+}
