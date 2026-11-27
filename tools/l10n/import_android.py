@@ -12,6 +12,7 @@ Placeholders are converted to Apple's format (`%1$s` -> `%1$@`, `%s` -> `%@`; nu
 resolved (`\\'`, `\\"`, `\\n`, `\\@`, `\\?`), and a plural becomes a variation by plural category (a substitution
 when its forms do not show the number, which Apple's variations must). Every name must have an
 English text; a missing translation is left out (the app shows English) and listed on standard error.
+Apple-only strings come from tools/l10n/apple_only.json (key -> all ten language texts), merged after the imported keys.
 Standard library only. Tests: python3 -m unittest discover -s tools/l10n
 """
 from __future__ import annotations
@@ -25,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 KEYS = ROOT / "tools/l10n/keys.txt"
 CATALOG = ROOT / "Packages/DelosKit/Sources/DelosUI/Resources/Localizable.xcstrings"
+APPLE_ONLY = ROOT / "tools/l10n/apple_only.json"
 RES = "app/src/main/res"
 # Android resource qualifier -> Apple language code
 LANGUAGES = {"": "en", "cs": "cs", "de": "de", "es": "es", "fr": "fr", "ja": "ja", "ko": "ko",
@@ -43,6 +45,10 @@ def convert_text(text: str) -> str:
         c = text[i]
         if c == "\\" and i + 1 < len(text):
             nxt = text[i + 1]
+            if nxt == "u" and re.fullmatch(r"[0-9a-fA-F]{4}", text[i + 2:i + 6]):
+                out.append(chr(int(text[i + 2:i + 6], 16)))
+                i += 6
+                continue
             out.append({"n": "\n", "t": "\t"}.get(nxt, nxt))
             i += 2
             continue
@@ -118,6 +124,17 @@ def unit(text: str) -> dict:
     return {"stringUnit": {"state": "translated", "value": text}}
 
 
+def merge_apple_only(strings: dict, translations: dict) -> None:
+    """Adds explicit platform strings without silently replacing an imported resource."""
+    languages = set(LANGUAGES.values())
+    for key, texts in translations.items():
+        if key in strings:
+            raise ValueError(f"Apple-only key '{key}' is also imported")
+        if set(texts) != languages or not all(isinstance(text, str) for text in texts.values()):
+            raise ValueError(f"Apple-only key '{key}' must have text in all ten languages")
+        strings[key] = {"extractionState": "manual", "localizations": {language: unit(text) for language, text in texts.items()}}
+
+
 def plural(forms: dict[str, str]) -> dict:
     """A plural as a variation by plural category. Apple requires a plural variation to show its number; forms without
     one ("hour" / "hours", Android's getQuantityString for a unit beside a number) become a substitution that picks
@@ -166,6 +183,7 @@ def build(android: Path, keys: list[str], extra: tuple[Path, ...] = ()) -> tuple
             else:
                 localizations[language] = unit(value)
         strings[key] = {"extractionState": "manual", "localizations": localizations}
+    merge_apple_only(strings, json.loads(APPLE_ONLY.read_text(encoding="utf-8")))
     return {"sourceLanguage": "en", "strings": strings, "version": "1.0"}, problems
 
 

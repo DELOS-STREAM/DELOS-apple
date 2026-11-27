@@ -29,6 +29,8 @@ struct ScreenHints: Equatable, Sendable {
     var overviewViewer: OverviewViewerItem?
     /// The viewer's overlay (count, controls) shows; after ~3 s without input it hides, the hint bar with it.
     var overviewViewerControlsVisible = true
+    /// Console pairing is an in-screen flow of Start, with Select and Back rather than Connect and Menu.
+    var playStationPairing = false
 }
 
 /// The button hints of the shell (`hints` in DELOS for Android's `Shell.kt`, the prototype's `updateHints`): by screen and
@@ -116,6 +118,7 @@ enum ShellHints {
         case .dialog?: return [select, hint(.east, L("shell_hint_cancel"))]
         case nil: break
         }
+        if c.screenHints.playStationPairing { return [select, back] }
         let adjustHint = c.screenHints.adjustable ? [adjust] : []
         let optionsHint = c.hasContextMenu ? [options] : []
         switch c.screen {
