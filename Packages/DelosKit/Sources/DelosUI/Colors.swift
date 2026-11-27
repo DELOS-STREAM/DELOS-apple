@@ -111,6 +111,21 @@ public struct DelosColors: Equatable, Sendable {
     public let glow: RGBA
     public let scrim: RGBA
 
+    /// The fixed, always-dark console palette, independent of the current PC profile.
+    public static let playStation = DelosColors(playStation: ())
+
+    private init(playStation: Void) {
+        dark = true; materialYou = false
+        baseHue = 220; accentHue = 212; accent2Hue = 205; accent3Hue = 190
+        bg = hsl(220, 85, 7); bg2 = hsl(218, 80, 12)
+        surface = hsl(216, 60, 16, 0.72); surface2 = hsl(214, 62, 21, 0.84); surface3 = hsl(214, 58, 25, 0.94)
+        line = hsl(210, 80, 75, 0.16)
+        text = hsl(210, 40, 97); text2 = hsl(212, 45, 80); text3 = hsl(214, 30, 62)
+        accent = hsl(212, 100, 59); accent2 = hsl(205, 100, 72); accent3 = hsl(190, 85, 68)
+        onAccent = RGBA(red: 1, green: 1, blue: 1)
+        glow = hsl(212, 100, 58, 0.5); scrim = hsl(222, 80, 3, 0.62)
+    }
+
     /// Material You without a system color (Android 11 and older there, a gray accent here): Mint's main hue.
     static let fallbackSystemHue = 150.0
 

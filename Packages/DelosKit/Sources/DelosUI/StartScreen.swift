@@ -18,7 +18,31 @@ struct StartScreen: View {
     let onPair: @MainActor () -> Void
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
-    @Environment(\.statusBarEdges) private var statusEdges
+    @State private var playStation: PlayStationWorld
+    @State private var pairing: PlayStationPairing?
+
+    init(focus: FocusModel, profile: Profile?, defaultPC: String?, actions: ShellActions,
+         onPC: @escaping @MainActor (HostRecord) -> Void, onPair: @escaping @MainActor () -> Void,
+         playStation: PlayStationWorld? = nil) {
+        self.focus = focus; self.profile = profile; self.defaultPC = defaultPC; self.actions = actions
+        self.onPC = onPC; self.onPair = onPair
+        _playStation = State(initialValue: playStation ?? PlayStationWorld())
+    }
+
+    private func pickWorld(_ active: Bool) {
+        playStation.active = active
+        focus.focus(active ? playStation.store.consoles.first.map { "ps-\($0.id)" } ?? "ps-pair" : initialPC)
+    }
+
+    private func installWorldInput() {
+        actions.navigator.takeInput(focus) { command in
+            switch command {
+            case .previousTab: pickWorld(false); return true
+            case .nextTab: pickWorld(true); return true
+            default: return false
+            }
+        }
+    }
 
     private var initialPC: String {
         let paired = hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }
@@ -39,8 +63,31 @@ struct StartScreen: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            circles.frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let profile {
+            if let pairing {
+                PlayStationPairingScreen(model: pairing, focus: focus, actions: actions) {
+                    self.pairing = nil
+                    installWorldInput()
+                    focus.focus("ps-pair")
+                }
+            } else {
+                Group {
+                    if playStation.active {
+                        PlayStationStartContent(focus: focus, profileName: profile?.name, actions: actions) {
+                            pairing = PlayStationPairing()
+                        }
+                    } else {
+                        circles
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                TabRow(tabs: [
+                    TabSpec(id: false, icon: Symbols.desktopWindows, label: L("ps_mode_pc")),
+                    TabSpec(id: true, icon: Symbols.playstationMark, label: L("ps_mode_playstation"))
+                ], selected: playStation.active, focus: focus, focusID: { "world-\($0)" },
+                       left: 0, right: stage.width, onSelect: pickWorld)
+                    .padding(.top, stage.px(stage.safe.top + (stage.compact ? 116 : 19)))
+            }
+            if let profile, pairing == nil {
                 FocusItem(
                     id: "profile", model: focus, menu: { actions.profilesMenu() },
                     action: { actions.layers.openContextMenu(of: focus) }
@@ -48,11 +95,22 @@ struct StartScreen: View {
                     ProfileChip(profile: profile, focused: focused)
                 }
                 .tvFocusSection()
-                .modifier(ProfileChipPosition(stage: stage, rightStart: statusEdges?.rightStart))
+                .padding(.leading, stage.px(72 + stage.safe.leading))
+                .padding(.bottom, stage.px((stage.compact ? 12 : 22) + stage.safe.bottom))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
         }
-        .onAppear { hosts.startDiscovery() }
-        .onChange(of: initialPC) { _, next in focus.focus(next) }
+        .environment(playStation)
+        .onAppear {
+            hosts.startDiscovery()
+            installWorldInput()
+            if playStation.active { pickWorld(true) }
+            #if DEBUG
+            pairing = PlayStationPreview.pairing()
+            #endif
+        }
+        .onDisappear { actions.navigator.releaseInput(focus) }
+        .onChange(of: initialPC) { _, next in if !playStation.active { focus.focus(next) } }
         .task {
             let ids = hosts.paired.map(\.id)
             await withTaskGroup(of: Void.self) { group in
@@ -121,6 +179,7 @@ public struct DelosRoot: View {
     /// The battery and the network for the status bar.
     @State private var device = DeviceStatus()
     @State private var statusEdges = StatusBarEdges()
+    @State private var playStation = PlayStationWorld()
     private let appearances = AppearanceStore()
     private let streamSettings = StreamSettingsStore()
     /// The tab Settings opens with (debug builds: `-DelosSettings <tab>`).
@@ -214,7 +273,7 @@ public struct DelosRoot: View {
     private var sideProgress: Double? { router.sideDrag.engaged ? router.sideDrag.progress : nil }
 
     /// The palette's colors, or the system's with Material You colors (Mac).
-    private var colors: DelosColors { DelosColors(appearance) }
+    private var colors: DelosColors { playStation.active ? .playStation : DelosColors(appearance) }
 
     public var body: some View {
         StageReader(textScale: Double(appearance.uiScale) / 100) {
@@ -225,8 +284,12 @@ public struct DelosRoot: View {
                     // while the sheet is open) and the backdrop and the bar blur under it like the screen does
                     if !videoCoversBackdrop {
                         // An animated game background pauses while the portal into a PC is up (`animate`)
-                        ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil)
-                            .modifier(LayerBackdropBlur(active: librarySheetOpen))
+                        if playStation.active {
+                            PlayStationBackground().modifier(LayerBackdropBlur(active: librarySheetOpen))
+                        } else {
+                            ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil)
+                                .modifier(LayerBackdropBlur(active: librarySheetOpen))
+                        }
                     }
                     let entry = navigator.stack[navigator.stack.count - 1]
                     screen(entry)
@@ -237,9 +300,9 @@ public struct DelosRoot: View {
                         // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
                         // the back arrow closes the search the way B does
                         let search = navigator.screenHints.settingsSearch
-                        let capturesBack = search || navigator.screenHints.overview
+                        let capturesBack = search || navigator.screenHints.overview || navigator.screenHints.playStationPairing
                         TopBar(
-                            brand: navigator.current != .start, navigation: search ? nil : navigation(entry),
+                            brand: true, navigation: search ? nil : navigation(entry),
                             pc: navigator.current.showsNavigation && !search ? connectedPC : nil, wifi: device.wifi, battery: device.battery,
                             clock: appearance.clock,
                             onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: capturesBack) ? {
@@ -345,6 +408,7 @@ public struct DelosRoot: View {
         }
         #endif
         .environment(\.delosColors, colors)
+        .environment(playStation)
         .environment(\.reducedMotion, systemReduceMotion || appearance.reducedMotion)
         .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil)
         // Material You colors leave the game's colors out, as on Android
@@ -470,7 +534,8 @@ public struct DelosRoot: View {
             StartScreen(
                 focus: entry.focus, profile: profiles.current, defaultPC: profiles.startup.defaultPC, actions: actions,
                 onPC: { host in actions.connect(host.id) },
-                onPair: { go { navigator.push(.pair, focus: PairPCScreen.firstFocus(hosts.hosts)) } }
+                onPair: { go { navigator.push(.pair, focus: PairPCScreen.firstFocus(hosts.hosts)) } },
+                playStation: playStation
             )
         case .profile:
             if let profile = profiles.current {

@@ -17,6 +17,9 @@ class ConvertTextTest(unittest.TestCase):
         self.assertEqual(import_android.convert_text(r"Don\'t \"quote\"\nnext"), "Don't \"quote\"\nnext")
         self.assertEqual(import_android.convert_text(r"\@home \?"), "@home ?")
 
+    def test_android_unicode_escapes_are_resolved(self):
+        self.assertEqual(import_android.convert_text(r"Let\u2019s pair\u2026"), "Let’s pair…")
+
     def test_surrounding_quotes_keep_the_spaces(self):
         self.assertEqual(import_android.convert_text('"  padded "'), "  padded ")
 
@@ -102,6 +105,25 @@ class CheckUsageTest(unittest.TestCase):
             catalog = check_usage.json.loads(file.read_text(encoding="utf-8"))
             self.assertEqual(check_usage.incomplete(catalog, file.name), [])
             self.assertEqual(check_usage.android_only(catalog, file.name), [])
+
+
+class AppleOnlyTest(unittest.TestCase):
+    def test_platform_strings_are_merged_in_all_languages(self):
+        texts = {language: f"Native {language}" for language in import_android.LANGUAGES.values()}
+        strings = {"imported": {"localizations": {}}}
+        import_android.merge_apple_only(strings, {"apple_key": texts})
+        self.assertIn("imported", strings)
+        for language, text in texts.items():
+            self.assertEqual(strings["apple_key"]["localizations"][language], import_android.unit(text))
+
+    def test_incomplete_platform_translation_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "all ten languages"):
+            import_android.merge_apple_only({}, {"apple_key": {"en": "Native"}})
+
+    def test_platform_strings_cannot_silently_override_imported_keys(self):
+        texts = {language: "Native" for language in import_android.LANGUAGES.values()}
+        with self.assertRaisesRegex(ValueError, "also imported"):
+            import_android.merge_apple_only({"same": {}}, {"same": texts})
 
 
 if __name__ == "__main__":

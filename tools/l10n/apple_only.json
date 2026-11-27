@@ -1,0 +1,62 @@
+{
+  "ps_account_invalid": {
+    "cs": "ID účtu musí být 8 bajtů ve formátu base64.",
+    "de": "Die Konto-ID muss aus 8 als Base64 codierten Bytes bestehen.",
+    "en": "The account ID must be 8 bytes encoded as base64.",
+    "es": "El ID de cuenta debe contener 8 bytes codificados en base64.",
+    "fr": "L’ID du compte doit contenir 8 octets encodés en base64.",
+    "ja": "アカウントIDは8バイトのbase64形式で入力してください。",
+    "ko": "계정 ID는 base64로 인코딩된 8바이트여야 합니다.",
+    "pt-BR": "O ID da conta deve ter 8 bytes codificados em base64.",
+    "uk": "ID облікового запису має містити 8 байтів у форматі base64.",
+    "zh-Hans": "账户 ID 必须是以 base64 编码的 8 字节。"
+  },
+  "ps_account_manual": {
+    "cs": "Zadat ID účtu",
+    "de": "Konto-ID eingeben",
+    "en": "Enter account ID",
+    "es": "Introducir ID de cuenta",
+    "fr": "Saisir l’ID du compte",
+    "ja": "アカウントIDを入力",
+    "ko": "계정 ID 입력",
+    "pt-BR": "Inserir ID da conta",
+    "uk": "Ввести ID облікового запису",
+    "zh-Hans": "输入账户 ID"
+  },
+  "ps_account_manual_note": {
+    "cs": "Zadej ID účtu ve formátu base64 z DELOS v telefonu po přihlášení k PlayStation Network.",
+    "de": "Gib die Base64-Konto-ID aus DELOS auf deinem Telefon nach der PlayStation-Network-Anmeldung ein.",
+    "en": "Enter the base64 account ID shown in DELOS on your phone after signing in to PlayStation Network.",
+    "es": "Introduce el ID de cuenta base64 que muestra DELOS en tu teléfono tras iniciar sesión en PlayStation Network.",
+    "fr": "Saisis l’ID du compte en base64 affiché dans DELOS sur ton téléphone après la connexion à PlayStation Network.",
+    "ja": "スマートフォンのDELOSでPlayStation Networkにサインインした後に表示されるbase64のアカウントIDを入力してください。",
+    "ko": "휴대전화의 DELOS에서 PlayStation Network에 로그인한 후 표시되는 base64 계정 ID를 입력하세요.",
+    "pt-BR": "Digite o ID da conta em base64 exibido no DELOS do celular após entrar na PlayStation Network.",
+    "uk": "Введи ID облікового запису у форматі base64 із DELOS на телефоні після входу в PlayStation Network.",
+    "zh-Hans": "请输入手机上的 DELOS 在登录 PlayStation Network 后显示的 base64 账户 ID。"
+  },
+  "ps_broadcast_denied": {
+    "cs": "Apple bez oprávnění multicast nepovoluje plošné hledání. Zadej adresu konzole pro přímé hledání.",
+    "de": "Apple erlaubt die Broadcast-Suche nur mit Multicast-Berechtigung. Gib die Konsolenadresse für die direkte Suche ein.",
+    "en": "Apple does not allow broadcast discovery without the multicast entitlement. Enter the console’s address to search directly.",
+    "es": "Apple no permite la búsqueda por difusión sin el permiso multicast. Introduce la dirección de la consola para buscar directamente.",
+    "fr": "Apple n’autorise pas la recherche par diffusion sans le droit multicast. Saisis l’adresse de la console pour une recherche directe.",
+    "ja": "Appleのマルチキャスト権限がないため一斉検索できません。本体のアドレスを入力して直接検索してください。",
+    "ko": "멀티캐스트 권한 없이는 Apple에서 브로드캐스트 검색을 허용하지 않습니다. 콘솔 주소를 입력해 직접 검색하세요.",
+    "pt-BR": "A Apple não permite busca por broadcast sem a permissão multicast. Digite o endereço do console para buscar diretamente.",
+    "uk": "Apple не дозволяє широкомовний пошук без дозволу multicast. Введи адресу консолі для прямого пошуку.",
+    "zh-Hans": "Apple 不允许在没有多播权限时进行广播搜索。请输入主机地址以直接搜索。"
+  },
+  "ps_stream_not_ready": {
+    "cs": "Streamování PlayStation ještě není připravené.",
+    "de": "PlayStation-Streaming ist noch nicht bereit.",
+    "en": "PlayStation streaming is not ready yet.",
+    "es": "La transmisión de PlayStation aún no está lista.",
+    "fr": "Le streaming PlayStation n’est pas encore prêt.",
+    "ja": "PlayStationのストリーミングはまだ準備中です。",
+    "ko": "PlayStation 스트리밍은 아직 준비되지 않았습니다.",
+    "pt-BR": "O streaming do PlayStation ainda não está pronto.",
+    "uk": "Трансляція PlayStation ще не готова.",
+    "zh-Hans": "PlayStation 串流尚未准备就绪。"
+  }
+}

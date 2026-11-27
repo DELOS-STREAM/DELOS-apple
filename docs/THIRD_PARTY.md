@@ -32,8 +32,8 @@ from verified sources; the licence files are next to them in `Packages/DelosKit/
 |---|---|---|---|---|
 | `unbounded.ttf` | [google/fonts](https://github.com/google/fonts) `ofl/unbounded` | commit `e7db6ca603fd4862010383ff17ffd6cc4ffac1c0` | OFL-1.1 | `af82d541d5007a370b0fd6e05d573ae7214fb0b5c1ece3327c17ebd971bf19d1` |
 | `figtree.ttf` | google/fonts `ofl/figtree` | same commit | OFL-1.1 | `723c2843a782299a5473cbbe9ad44b685fe0994d17a4b7dc75e4644ae695e962` |
-| `phosphor_regular.ttf` (subset with input glyphs) | [phosphor-icons/web](https://github.com/phosphor-icons/web), original input artwork | `v2.1.2` plus approved local SVGs | MIT base, OFL-1.1 lettering, CC0-1.0 brand paths | `6df027230505c89b98f42f06b642f54f979c178ec48ad885610f5ea1e10d9002` |
-| `phosphor_fill.ttf` (subset with input glyphs) | same sources | same versions | same component licences | `bc536083b864815c6eb19f89c568d1a4d8d7c566e6a18aaabfd616a47061f925` |
+| `phosphor_regular.ttf` (subset with input glyphs) | [phosphor-icons/web](https://github.com/phosphor-icons/web), original input artwork | `v2.1.2` plus approved local SVGs | MIT base, OFL-1.1 lettering, CC0-1.0 brand paths | `46240b1c3758686c53477ac886b102d8c273b8372b31397e2548e84266bdbff3` |
+| `phosphor_fill.ttf` (subset with input glyphs) | same sources | same versions | same component licences | `1a4960e257eefada49fc7c2a24223685f94c60eebe80d066e087720ff00c4dfd` |
 
 The icon subsets add the approved Xbox, DualSense, DualShock 4, Joy-Con and Mac input controls
 from Android's `tools/fonts/controller/` and `tools/fonts/mac/`. Figtree-derived lettering retains
@@ -41,6 +41,11 @@ its OFL notice; the component is not relicensed as MIT. Authentic Guide marks us
 [Simple Icons 11.0.0](https://github.com/simple-icons/simple-icons/tree/11.0.0), with
 `Simple-Icons-CC0.txt` bundled beside the other notices. CC0 does not waive trademark rights.
 The source SHA-256 inventory remains in Android's `third_party/CHECKSUMS.sha256`.
+
+The icon fonts include the approved PS5 console and PlayStation mark. Both files were imported byte for byte from
+`DELOS-android` integration commit `cd146fc184b0bc2a58f5c60344b2e9098651499f`; all 693 previously bundled character
+mappings remain present (707 mappings in each updated font). The PlayStation mark remains a trademark of Sony
+Interactive Entertainment Inc.; DELOS is an unofficial community app and is not affiliated with or endorsed by Sony.
 
 
 ## Sounds
