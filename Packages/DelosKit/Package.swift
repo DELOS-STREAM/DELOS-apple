@@ -121,7 +121,7 @@ let package = Package(
         ),
         .target(name: "DelosMedia", dependencies: ["DelosCore", "COpus"], swiftSettings: strict),
         .target(name: "DelosInput", dependencies: ["DelosCore"], swiftSettings: strict),
-        .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput"], swiftSettings: strict),
+        .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput", "DelosPlayStation"], swiftSettings: strict),
         .target(
             name: "DelosUI",
             dependencies: ["DelosData", "DelosInput", "DelosMedia"],
