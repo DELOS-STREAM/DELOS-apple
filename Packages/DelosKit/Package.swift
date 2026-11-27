@@ -90,7 +90,7 @@ let package = Package(
                 "opus/celt/meson.build",
                 "opus/silk/meson.build",
             ],
-            sources: ["opus/src", "opus/celt", "opus/silk", "neon"],
+            sources: ["opus/src", "opus/celt", "opus/silk", "neon", "delos_opus_ctl.c"],
             cSettings: [
                 .headerSearchPath("config"),
                 .headerSearchPath("opus"),

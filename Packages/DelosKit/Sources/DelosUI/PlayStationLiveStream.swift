@@ -30,8 +30,13 @@ final class PlayStationLiveStream: StreamSteps {
     private let controls: PlayStationInput
     private let emit: AsyncStream<StreamEvent>.Continuation
 
+    /// The microphone for the console's voice chat (the PlayStation setting with the permission granted); nil without one.
+    private var microphone: MicrophoneCapture?
+    private let wantsMicrophone: Bool
+
     init(host: String, console: PSRegisteredConsole, name: String, request: PSStreamRequest, options: PSStream.Options,
-         audioBufferFrames: (start: Int, max: Int), renderer: any VideoRenderer) {
+         audioBufferFrames: (start: Int, max: Int), microphone: Bool, renderer: any VideoRenderer) {
+        wantsMicrophone = microphone
         self.host = host
         self.console = console
         self.request = request
@@ -87,9 +92,18 @@ final class PlayStationLiveStream: StreamSteps {
         // the sensors at 200 Hz as a PC host asks for them (LI_MOTION_TYPE_ACCEL 1, LI_MOTION_TYPE_GYRO 2)
         emit.yield(.motionEventState(controller: 0, motionType: 1, reportRateHz: 200))
         emit.yield(.motionEventState(controller: 0, motionType: 2, reportRateHz: 200))
+        if wantsMicrophone {
+            let capture = MicrophoneCapture { frame in stream.sendMicrophone(frame) }
+            if capture.start() {
+                microphone = capture
+                await session.connectMicrophone()
+            }
+        }
     }
 
     func stop() async {
+        microphone?.stop()
+        microphone = nil
         controls.stream = nil
         await session.close()
         receiver.cleanup()
@@ -105,7 +119,14 @@ final class PlayStationLiveStream: StreamSteps {
 
     /// Rest mode of the PlayStation stream menu.
     func restMode() async { await session.restMode() }
-    func toggleMicrophone() async { await session.toggleMicrophone() }
+    var microphoneAvailable: Bool { microphone != nil }
+    var microphoneMuted: Bool { microphone?.muted ?? true }
+    func setMicrophoneMuted(_ muted: Bool) async {
+        guard let microphone else { return }
+        microphone.muted = muted
+        await session.setMicrophoneMuted(muted)
+    }
+    func setGyroAim(mode: String, horizontal: Int, vertical: Int) { controls.setGyroAim(mode: mode, horizontal: horizontal, vertical: vertical) }
 }
 
 /// What the console sends, on the stream's queue: video into the decoder, audio through a jitter buffer into the audio output.

@@ -93,9 +93,14 @@ public actor PSSession {
         try? await control?.send(type: PSControlSession.gotoBed)
     }
 
-    /// The console's microphone switch for this client.
-    public func toggleMicrophone() async {
-        try? await control?.send(type: PSControlSession.micToggle, payload: [0, 1, 1, 0x59])
+    /// Tells the console a microphone is connected (MIC_CONNECT); frames then go through `stream.sendMicrophone`.
+    public func connectMicrophone() async {
+        try? await control?.send(type: PSControlSession.micConnect, payload: [0, 0])
+    }
+
+    /// Mutes or unmutes this client's microphone at the console (MIC_TOGGLE, 4.5).
+    public func setMicrophoneMuted(_ muted: Bool) async {
+        try? await control?.send(type: PSControlSession.micToggle, payload: [0, 1, muted ? 0 : 1, 0x59])
     }
 
     /// Ends the stream and the session; the game keeps running on the console.
