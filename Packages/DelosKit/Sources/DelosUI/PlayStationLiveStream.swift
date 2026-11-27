@@ -83,6 +83,10 @@ final class PlayStationLiveStream: StreamSteps {
         receiver.keyframe = { stream.requestKeyframe() }
         emit.yield(.stageComplete(.controlStreamStart))
         emit.yield(.connectionStarted)
+        // The console always takes the controller's motion (its state packet carries gyro and acceleration): the input sends
+        // the sensors at 200 Hz as a PC host asks for them (LI_MOTION_TYPE_ACCEL 1, LI_MOTION_TYPE_GYRO 2)
+        emit.yield(.motionEventState(controller: 0, motionType: 1, reportRateHz: 200))
+        emit.yield(.motionEventState(controller: 0, motionType: 2, reportRateHz: 200))
     }
 
     func stop() async {
