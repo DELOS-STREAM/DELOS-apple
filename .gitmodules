@@ -4,3 +4,6 @@
 [submodule "ThirdParty/delos-common-c"]
 	path = ThirdParty/delos-common-c
 	url = https://github.com/DELOS-STREAM/Delos-common-c.git
+[submodule "ThirdParty/secp256k1"]
+	path = ThirdParty/secp256k1
+	url = https://github.com/bitcoin-core/secp256k1.git

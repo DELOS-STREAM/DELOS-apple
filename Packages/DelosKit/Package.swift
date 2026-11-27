@@ -20,6 +20,7 @@ let package = Package(
         .library(name: "DelosCore", targets: ["DelosCore"]),
         .library(name: "DelosMedia", targets: ["DelosMedia"]),
         .library(name: "DelosInput", targets: ["DelosInput"]),
+        .library(name: "DelosPlayStation", targets: ["DelosPlayStation"]),
     ],
     dependencies: [
         .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "3.6.3000"),
@@ -105,6 +106,19 @@ let package = Package(
             ]
         ),
         .target(name: "DelosHost", dependencies: ["DelosCore"], swiftSettings: strict),
+        // PlayStation Remote Play: its own protocol next to the GameStream core (docs/PLAYSTATION.md)
+        .target(name: "DelosPlayStation", dependencies: ["DelosCore", "CSecp256k1"], swiftSettings: strict),
+        // bitcoin-core/secp256k1 for the PlayStation session's ECDH (no Apple API has the curve). `secp256k1` is a symlink to
+        // the submodule ThirdParty/secp256k1 at v0.8.0; only the library core and the ECDH module are built.
+        .target(
+            name: "CSecp256k1",
+            sources: ["secp256k1/src/secp256k1.c", "secp256k1/src/precomputed_ecmult.c", "secp256k1/src/precomputed_ecmult_gen.c"],
+            cSettings: [
+                .headerSearchPath("secp256k1"),
+                .define("ENABLE_MODULE_ECDH", to: "1"),
+                .unsafeFlags(["-Wno-shorten-64-to-32", "-Wno-unused-function"]),
+            ]
+        ),
         .target(name: "DelosMedia", dependencies: ["DelosCore", "COpus"], swiftSettings: strict),
         .target(name: "DelosInput", dependencies: ["DelosCore"], swiftSettings: strict),
         .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput"], swiftSettings: strict),
@@ -121,6 +135,9 @@ let package = Package(
             name: "DelosMediaTests", dependencies: ["DelosMedia", "COpus"], resources: [.copy("Fixtures")], swiftSettings: strict
         ),
         .testTarget(name: "DelosHostTests", dependencies: ["DelosHost"], swiftSettings: strict),
+        .testTarget(
+            name: "DelosPlayStationTests", dependencies: ["DelosPlayStation"], resources: [.copy("Fixtures")], swiftSettings: strict
+        ),
         .testTarget(name: "DelosInputTests", dependencies: ["DelosInput"], swiftSettings: strict),
         .testTarget(name: "DelosUITests", dependencies: ["DelosUI"], swiftSettings: strict),
     ]

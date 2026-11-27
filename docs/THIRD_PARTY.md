@@ -11,6 +11,7 @@ for binaries, checksum (rule of [ENGINEERING_RULES.md](ENGINEERING_RULES.md)).
 | ENet, fork for moonlight-common-c (submodule of delos-common-c) | `ThirdParty/delos-common-c/enet` | [cgutman/enet](https://github.com/cgutman/enet) | `98dbb897ac4a7208038e0782cddedf89dcf0723a` | MIT |
 | nanors, Reed-Solomon FEC (submodule of delos-common-c) | `ThirdParty/delos-common-c/nanors` | [sleepybishop/nanors](https://github.com/sleepybishop/nanors) | `a9b1636f9c98dbfdd0daeaf6982ccd24d1c30f29` | MIT |
 | libopus (submodule; built as `COpus`) | `ThirdParty/opus` | [xiph/opus](https://github.com/xiph/opus) | `v1.6.1`, `22244de5a79bd1d6d623c32e72bf1954b56235be` | BSD-3-Clause |
+| libsecp256k1 (submodule; built as `CSecp256k1`, library core and ECDH module only, for the PlayStation session's ECDH) | `ThirdParty/secp256k1` | [bitcoin-core/secp256k1](https://github.com/bitcoin-core/secp256k1) | `v0.8.0`, `6e2c8bc4ecdc6e71dbe7a368f360d8d453ce435d` | MIT |
 
 ## Derived code
 
@@ -68,6 +69,15 @@ kept with their checksums. Original to DELOS, project license.
 | `frames.hevc` | `5dec7f31032adf7be32d92ae91615ca25900db8ecfc22f921558c1970c6dd6a1` |
 | `frames.obu` | `af07a43a263e20c5514a74e2a66886b233eea5468bb9752df6cf22a2c654ec40` |
 | `frames-10bit.obu` | `0601e1db7791b230c89745325a100dd4392c8645ccf99478c2e5acfd41d5f2ac` |
+
+PlayStation Remote Play: copies of DELOS for Android's files at `865db2ea2` (project license); the interoperability constants
+were extracted from Sony's Remote Play client by third parties (owner decision 2026-11-21). `PsConstants.swift` is generated
+from the constants file by `tools/ps/gen_constants.py`, which checks each table's checksum.
+
+| File | SHA-256 |
+|---|---|
+| `Packages/DelosKit/Tests/DelosPlayStationTests/Fixtures/ps-remote-play-test-vectors.json` | `d6155537256905b98b5137f6d785997ecd4c2ddbbd795ff87fc5a018bf9001b8` |
+| `docs/research/ps-remote-play-constants.md` | `cc181b8768452803e4a4b28c32a73b2a3f3d5e03cdadfa817b8ca03132010eef` |
 
 ## Avatars
 
