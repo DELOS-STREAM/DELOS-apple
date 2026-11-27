@@ -9,6 +9,21 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **PlayStation Remote Play**: a PC | PlayStation switch on the start screen (L1 and R1) opens the PlayStation side with its
+  own blue look and starfield. Pairing finds the console on the home network or at a typed address, signs in to PlayStation
+  Network for the account and takes the 8-digit PIN the console shows; on Apple TV the account ID is typed in. The keys are
+  kept in the Keychain. Not verified with a real console yet.
+- **PlayStation streams**: a paired console streams in the same stream screen as a PC game, in HEVC up to 1080p at 60 fps
+  with HDR where the display supports it, or H.264. DELOS wakes the console, measures the network first and recovers lost
+  video with the console's error correction. The controller works as a DualSense, with motion, the touchpad, rumble from the
+  console's haptics, adaptive trigger effects and the light bar. Not verified with a real console yet.
+- **PlayStation settings and stream menu**: PlayStation streams have settings of their own (resolution, frame rate, codec,
+  HDR, automatic or fixed bitrate up to 50 or, unlocked, 200 Mbit/s with a slider coloured by what the resolution needs,
+  audio buffer, gyro aiming, microphone). The stream menu of a console has Rest mode and, on More, Create, the microphone
+  and gyro aiming; changes there are kept for the next stream.
+- **PlayStation voice chat and gyro aiming**: with the microphone on in the PlayStation settings, your voice goes to the
+  console's party chat and the stream menu mutes it (not on Apple TV). Gyro aiming adds the controller's turn to the right
+  stick, always or while L2 is held, with a sensitivity per axis.
 - **Game info**: press Down on a game's cover, swipe it up or tap Game info to continue from the dashboard into a page
   about the game. The cover flies into a header with its logo or title, ratings, age rating, Play, App settings and your
   streaming time; below are the summary and story, screenshots and trailers, details, links and similar games.

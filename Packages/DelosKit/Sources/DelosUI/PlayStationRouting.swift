@@ -1,0 +1,62 @@
+import DelosData
+import DelosPlayStation
+import Foundation
+
+/// Everything a PlayStation stream starts with: the console's address and keys and the request the PlayStation settings make
+/// (PsConnection.request of DELOS for Android).
+struct PlayStationStreamTarget {
+    let consoleID: String
+    let name: String
+    let host: String
+    let console: PSRegisteredConsole
+    let request: PSStreamRequest
+    let options: PSStream.Options
+    let audioBuffer: (start: Int, max: Int)
+    let microphone: Bool
+    let gyroAim: (mode: String, horizontal: Int, vertical: Int)
+
+    private static let resolutions = [(640, 360), (960, 540), (1280, 720), (1920, 1080)]
+
+    /// The request from the settings: the largest size not above the chosen height (1080p at most on a PS5, 720p on a PS4),
+    /// H.264 when chosen or on a PS4, else HEVC with or without HDR; automatic bitrate takes the ceiling of the size.
+    @MainActor static func request(settings: PlayStationSettings, target: PSTarget) -> PSStreamRequest {
+        let size = resolutions.last { $0.1 <= settings.height } ?? resolutions[0]
+        let maxHeight = target.isPS5 ? 1080 : 720
+        let (w, h) = size.1 > maxHeight ? resolutions.last { $0.1 <= maxHeight }! : size
+        let codec: PSCodec = settings.codec == "forceh264" || !target.isPS5 ? .h264 : settings.hdr ? .hevcHDR : .hevc
+        let bitrate = settings.autoBitrate ? PlayStationSettings.autoCeilingKbps(height: h) : settings.bitrateKbps
+        return PSStreamRequest(width: w, height: h, fps: settings.framesPerSecond >= 60 ? 60 : 30, bitrateKbps: bitrate, codec: codec)
+    }
+
+    @MainActor static func make(record: PSConsoleRecord, store: PSConsoleStore, settings: PlayStationSettings) -> PlayStationStreamTarget? {
+        guard let console = try? store.registration(for: record) else { return nil }
+        var options = PSStream.Options()
+        options.keyframeOnLoss = settings.keyframeOnLoss
+        options.holdBitrate = !settings.autoBitrate
+        options.visibleLossOnly = settings.bool("ps_visible_loss")
+        let buffer = settings.audioBufferFrames
+        return PlayStationStreamTarget(
+            consoleID: record.id, name: record.name, host: record.address, console: console,
+            request: request(settings: settings, target: console.target), options: options,
+            audioBuffer: (buffer.initial, buffer.maximum), microphone: settings.microphone,
+            gyroAim: (settings.gyroAim, settings.gyroHorizontal, settings.gyroVertical))
+    }
+}
+
+/// The console circle's Connect: the PlayStation stream screen.
+@MainActor struct NavigatorPlayStationLauncher: PlayStationLauncher {
+    let navigator: Navigator
+    func start(console: PSConsoleRecord) { navigator.push(.playStationStream(consoleID: console.id)) }
+}
+
+/// The stream menu's PlayStation actions on the running stream's steps.
+@MainActor final class PlayStationActionsBridge: PlayStationStreamActions {
+    weak var stream: PlayStationLiveStream?
+    func restMode() { let s = stream; Task { await s?.restMode() } }
+    func create() { stream?.tapCreate() }
+    func setMicrophoneMuted(_ muted: Bool) { let s = stream; Task { await s?.setMicrophoneMuted(muted) } }
+    func setGyroAim(_ mode: String) {
+        let settings = PlayStationSettings()
+        stream?.setGyroAim(mode: mode, horizontal: settings.gyroHorizontal, vertical: settings.gyroVertical)
+    }
+}

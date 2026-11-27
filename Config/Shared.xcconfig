@@ -31,6 +31,7 @@ GENERATE_INFOPLIST_FILE = YES
 // be written here; they are in this partial plist.
 INFOPLIST_FILE = Config/Info.plist
 INFOPLIST_KEY_NSLocalNetworkUsageDescription = DELOS uses the local network to find your gaming PC and stream from it.
+INFOPLIST_KEY_NSMicrophoneUsageDescription = DELOS uses the microphone for voice chat on your PlayStation when you turn it on in the PlayStation settings.
 INFOPLIST_KEY_CFBundleDisplayName = DELOS
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.games
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES

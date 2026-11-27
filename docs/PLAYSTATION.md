@@ -1,0 +1,31 @@
+# PlayStation Remote Play
+
+DELOS streams a PlayStation 5 (and, untested, a PlayStation 4) on the home network with the console's own Remote Play
+protocol. The protocol is described in `docs/research/ps-remote-play-constants.md` (interoperability constants) and covered by
+the cross-platform test vectors in `Packages/DelosKit/Tests/DelosPlayStationTests/Fixtures/`.
+
+## Layers
+
+| Target | Types | Role |
+|---|---|---|
+| `DelosPlayStation` | `PSCrypt`, `PSStreamCipher`, `PSECDH` | RP crypt (AES-CFB, HMAC IVs), stream keystream and GMAC, ECDH on secp256k1 (`CSecp256k1`) |
+| | `PSWire`, `PSTakionPacket`, `PSFEC`, `PSFeedback` | Protobuf messages, Takion packets, Reed-Solomon FEC, controller feedback |
+| | `PSDiscovery`, `PSRegistration`, `PSAccount` | Search and wake, PIN registration, PSN account id |
+| | `PSControlSession`, `PSSenkusha`, `PSStream`, `PSSession` | ctrl session, network test, Takion stream, the session from wake to stream |
+| | `PSVideoAssembler`, `PSHEVCReferences` | Frames from units with FEC, keyframe detection, HEVC references |
+| `DelosData` | `PSConsoleStore`, `PlayStationSettings` | Consoles (secrets in the Keychain), PlayStation settings |
+| `DelosMedia` | `VideoOutput.submit(annexB:)`, `MicrophoneCapture` | The console's access units into the decoder, the microphone as Opus |
+| `DelosUI` | `PlayStationLiveStream`, `PlayStationInput`, PlayStation shell, settings and menu | The stream steps, input mapping and screens |
+
+## Platform limits
+
+| Area | Apple | Reason |
+|---|---|---|
+| Broadcast search | Needs Apple's multicast networking entitlement; without it the search goes to a typed or stored address | Platform policy |
+| PSN sign-in on Apple TV | The account ID is typed in | tvOS has no web view |
+| Session in the background | Not kept for minutes | iOS suspends the app shortly after it leaves the foreground |
+| USB DualSense settings, sound on the device | Not offered | GameController owns the DualSense over USB and Bluetooth |
+| Frame generation | Not part of this port | Its own work item |
+| Microphone on Apple TV | Not offered | No microphone input for apps |
+
+Nothing here has been verified with a real console yet.

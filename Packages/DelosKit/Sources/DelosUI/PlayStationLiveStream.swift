@@ -119,6 +119,9 @@ final class PlayStationLiveStream: StreamSteps {
 
     /// Rest mode of the PlayStation stream menu.
     func restMode() async { await session.restMode() }
+    /// A press of Create from the stream menu (a handheld's controls may not have it): down, then up 120 ms later.
+    func tapCreate() { controls.tap(.share) }
+
     var microphoneAvailable: Bool { microphone != nil }
     var microphoneMuted: Bool { microphone?.muted ?? true }
     func setMicrophoneMuted(_ muted: Bool) async {

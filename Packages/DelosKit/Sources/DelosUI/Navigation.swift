@@ -22,6 +22,10 @@ public enum Screen: Hashable, Sendable {
     case home(hostID: String)
     /// A stream of the app [appID] of the PC [hostID].
     case stream(hostID: String, appID: Int)
+    /// A stream of the paired PlayStation console [consoleID].
+    case playStationStream(consoleID: String)
+    /// The PlayStation settings (the PlayStation tab's button).
+    case playStationSettings
     /// Settings: the tabs, the rows of the selected one and the help of the focused row.
     case settings
     /// The paired PCs and what can be done with each (Android's `Screen.Devices`).
@@ -39,7 +43,7 @@ public enum Screen: Hashable, Sendable {
     /// Full-screen screens without the top bar and the hint bar: the stream and the on-screen controls' preview.
     var hidesChrome: Bool {
         switch self {
-        case .stream, .oscPreview: true
+        case .stream, .playStationStream, .oscPreview: true
         default: false
         }
     }

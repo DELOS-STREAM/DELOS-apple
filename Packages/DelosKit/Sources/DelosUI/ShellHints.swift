@@ -156,7 +156,9 @@ enum ShellHints {
         case .createProfile: return [select, back]
         case .pair: return [select, back] + optionsHint
         case .pin, .pairCode: return [hint(.east, L("shell_hint_cancel"))]
-        case .stream:
+        case .playStationSettings:
+            return adjustHint + tabs + [hint(.south, L("shell_hint_change")), back]
+        case .stream, .playStationStream:
             return c.screenHints.streamResult
                 ? [select, hint(.east, L("shell_hint_back_to_library"), short: L("shell_hint_back"))] : []
         case .oscPreview: return []

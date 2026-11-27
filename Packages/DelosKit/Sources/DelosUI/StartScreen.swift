@@ -409,6 +409,9 @@ public struct DelosRoot: View {
         #endif
         .environment(\.delosColors, colors)
         .environment(playStation)
+        // The PlayStation tab's settings button and its console circles' Connect
+        .environment(\.openPlayStationSettings) { [navigator] in navigator.push(.playStationSettings) }
+        .environment(\.playStationLauncher, NavigatorPlayStationLauncher(navigator: navigator))
         .environment(\.reducedMotion, systemReduceMotion || appearance.reducedMotion)
         .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil)
         // Material You colors leave the game's colors out, as on Android
@@ -591,6 +594,19 @@ public struct DelosRoot: View {
                 keepStatisticsOverlay: { actions.keepStatisticsOverlay($0) }, keepOnScreenOpacity: { actions.keepOnScreenOpacity($0) },
                 keepTouchMode: { actions.keepTouchMode($0) })
             #endif
+        case .playStationStream(let consoleID):
+            if let record = playStation.store.consoles.first(where: { $0.id == consoleID }),
+               let target = PlayStationStreamTarget.make(record: record, store: playStation.store, settings: PlayStationSettings()) {
+                StreamScreen(
+                    hostID: "ps-\(consoleID)", appID: 0, profileID: nil, settings: actions.streamSettings(hostID: "ps-\(consoleID)", appID: 0),
+                    palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, playStation: target,
+                    keepStatisticsOverlay: { actions.keepStatisticsOverlay($0) }, keepOnScreenOpacity: { actions.keepOnScreenOpacity($0) },
+                    keepTouchMode: { actions.keepTouchMode($0) })
+                .environment(\.delosColors, .playStation)
+            }
+        case .playStationSettings:
+            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator)
+                .environment(\.delosColors, .playStation)
         case .settings:
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo") {

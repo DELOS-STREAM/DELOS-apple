@@ -28,6 +28,8 @@ struct StreamScreen: View {
     let keepTouchMode: @MainActor (TouchMode) -> Void
     /// The profile's palette: the on-screen controls' pressed colour (``OscStyle``).
     let palette: Palette
+    /// A PlayStation console's stream instead of a PC app's (nil: a PC).
+    let playStation: PlayStationStreamTarget?
     @Environment(HostStore.self) private var hosts
     @Environment(Navigator.self) private var navigator
     @Environment(Layers.self) private var layers: Layers?
@@ -36,6 +38,8 @@ struct StreamScreen: View {
     @State private var controller: StreamController?
     @State private var renderer: (any VideoRenderer)?
     @State private var shutdownID: UUID?
+    /// The PlayStation stream menu's actions on the running console stream.
+    @State private var bridge = PlayStationActionsBridge()
     #if !os(macOS)
     @Environment(\.scenePhase) private var scenePhase
     #else
@@ -44,6 +48,7 @@ struct StreamScreen: View {
 
     init(
         hostID: String, appID: Int, profileID: String? = nil, settings: StreamSettings, palette: Palette = .delos,
+        playStation: PlayStationStreamTarget? = nil,
         keepStatisticsOverlay: @escaping @MainActor (StatisticsOverlay) -> Void = { _ in },
         keepOnScreenOpacity: @escaping @MainActor (Int) -> Void = { _ in },
         keepTouchMode: @escaping @MainActor (TouchMode) -> Void = { _ in }
@@ -53,6 +58,7 @@ struct StreamScreen: View {
         self.profileID = profileID
         self.settings = settings
         self.palette = palette
+        self.playStation = playStation
         self.keepStatisticsOverlay = keepStatisticsOverlay
         self.keepOnScreenOpacity = keepOnScreenOpacity
         self.keepTouchMode = keepTouchMode
@@ -145,10 +151,22 @@ struct StreamScreen: View {
             brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, playtime: playtime,
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
             onScreenControls: makeOnScreenControls(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan)
-        ) { [hosts, hostID, appID, settings, toasts] in
-            LiveStream(hosts: hosts, hostID: hostID, appID: appID, settings: settings, renderer: renderer) { text, kind in
+        ) { [hosts, hostID, appID, settings, toasts, playStation, bridge] in
+            if let ps = playStation {
+                let steps = PlayStationLiveStream(
+                    host: ps.host, console: ps.console, name: ps.name, request: ps.request, options: ps.options,
+                    audioBufferFrames: ps.audioBuffer, microphone: ps.microphone, renderer: renderer)
+                steps.setGyroAim(mode: ps.gyroAim.mode, horizontal: ps.gyroAim.horizontal, vertical: ps.gyroAim.vertical)
+                bridge.stream = steps
+                return steps
+            }
+            return LiveStream(hosts: hosts, hostID: hostID, appID: appID, settings: settings, renderer: renderer) { text, kind in
                 toasts?.show(text, durationMs: ToastTiming.streamShortMs, kind: kind)
             }
+        }
+        if playStation != nil {
+            controller.menuVariant = .playStation
+            controller.playStationActions = bridge
         }
         controller.rumbleConfiguration = settings.rumble
         controller.pictureInPictureEnabled = pictureInPicture

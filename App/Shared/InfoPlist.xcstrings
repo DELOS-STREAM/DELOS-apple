@@ -198,6 +198,70 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS používá mikrofon pro hlasový chat na PlayStationu, když ho zapneš v nastavení PlayStationu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS nutzt das Mikrofon für den Sprachchat auf deiner PlayStation, wenn du es in den PlayStation-Einstellungen einschaltest."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS uses the microphone for voice chat on your PlayStation when you turn it on in the PlayStation settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS usa el micrófono para el chat de voz en tu PlayStation cuando lo activas en los ajustes de PlayStation."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS utilise le micro pour le chat vocal sur ta PlayStation quand tu l’actives dans les réglages PlayStation."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PlayStation 設定でオンにすると、DELOS は PlayStation のボイスチャットにマイクを使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PlayStation 설정에서 켜면 DELOS가 PlayStation 음성 채팅에 마이크를 사용해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DELOS usa o microfone para o chat de voz no seu PlayStation quando você o ativa nas configurações do PlayStation."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS використовує мікрофон для голосового чату на PlayStation, коли ти вмикаєш його в налаштуваннях PlayStation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 PlayStation 设置中开启后，DELOS 会将麦克风用于 PlayStation 语音聊天。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

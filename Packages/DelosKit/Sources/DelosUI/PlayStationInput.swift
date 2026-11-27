@@ -32,6 +32,12 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
         update { s in s.rx = self.aimed(self.baseRx, self.aimX); s.ry = self.aimed(self.baseRy, self.aimY) }
     }
 
+    /// A press of `button` that no controller made (the stream menu's Create): down now, up 120 ms later.
+    func tap(_ button: PSButton) {
+        update { $0.buttons |= button.mask }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.12) { [self] in update { $0.buttons &= ~button.mask } }
+    }
+
     private var aiming: Bool { gyroAim == "always" || (gyroAim == "aim" && aimHeld) }
     private func aimed(_ base: Int16, _ offset: Float) -> Int16 {
         Int16(max(-32768, min(32767, Float(base) + (aiming ? offset : 0))))
