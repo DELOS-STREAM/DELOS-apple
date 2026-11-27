@@ -53,7 +53,14 @@ public actor PSSession {
         try? await session.send(type: PSControlSession.displayDevices, payload: [0, 0, 0, 0])
         await opened()
         guard let crypt = await session.sessionCrypt else { throw Failure.noSession("ctrl closed") }
-        let s = PSStream(host: host, target: console.target, sessionKey: id, rpCrypt: crypt, request: request, listener: listener,
+        // The network test (6.4) once per console while the app runs; a reconnect reuses it
+        let network: PSNetworkMeasurement
+        if let known = await PSNetworkCache.shared.result(for: console.mac) { network = known } else {
+            network = await PSSenkusha.measure(address: host)
+            await PSNetworkCache.shared.store(network, for: console.mac)
+        }
+        let measured = network.applying(to: request)
+        let s = PSStream(host: host, target: console.target, sessionKey: id, rpCrypt: crypt, request: measured, listener: listener,
                          options: options)
         stream = s
         do {
@@ -105,4 +112,14 @@ public actor PSSession {
 extension PSControlSession {
     /// The session's RP crypt, which encrypts the stream's launch spec (BIG).
     var sessionCrypt: RPCrypt? { currentCrypt }
+}
+
+/// Senkusha's result per console (its MAC) for this process (PsConnection.NETWORK of DELOS for Android).
+public actor PSNetworkCache {
+    public static let shared = PSNetworkCache()
+    private var results: [[UInt8]: PSNetworkMeasurement] = [:]
+    func result(for console: [UInt8]) -> PSNetworkMeasurement? { results[console] }
+    func store(_ m: PSNetworkMeasurement, for console: [UInt8]) { results[console] = m }
+    /// A path that may have changed (a reconnect after silence): the next session measures again.
+    public func forget(_ console: [UInt8]) { results[console] = nil }
 }
