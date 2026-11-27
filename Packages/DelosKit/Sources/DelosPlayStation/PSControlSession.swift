@@ -252,6 +252,8 @@ public actor PSControlSession {
     private var receiving = false
     private var generation: UInt64 = 0
     public private(set) var serverType = -1
+    /// The session's RP crypt once ctrl is open (PSSession hands it to the stream).
+    var currentCrypt: RPCrypt? { crypt }
 
     public init(host: String, port: UInt16 = 9295, console: PSRegisteredConsole, codec: PSCodec = .hevc) {
         self.host = host
