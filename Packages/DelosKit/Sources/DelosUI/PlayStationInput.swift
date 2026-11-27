@@ -12,6 +12,30 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     private var state = PSControllerState()
     private var touches: [UInt32: PSTouch] = [:]
     private var streamRef: PSStream?
+    // Gyro aiming (Android F5): the device's turn added to the right stick, always or while L2 is held, any game
+    private var baseRx: Int16 = 0, baseRy: Int16 = 0
+    private var aimHeld = false
+    private var aimX: Float = 0, aimY: Float = 0
+    private var gyroAim = "off"
+    private var aimH: Float = 1, aimV: Float = 1.8
+    private var orientation: [Float] = [0, 0, 0, 1]
+    private var lastGyroNs: UInt64 = 0
+
+    /// Gyro aiming as the PlayStation settings have it: "off", "aim" (while L2 is held) or "always", and the two sensitivities
+    /// in percent (sideways, up and down). The stream menu changes them live.
+    func setGyroAim(mode: String, horizontal: Int, vertical: Int) {
+        lock.withLock {
+            gyroAim = ["off", "aim", "always"].contains(mode) ? mode : "off"
+            aimH = Float(horizontal) / 100
+            aimV = Float(vertical) / 100
+        }
+        update { s in s.rx = self.aimed(self.baseRx, self.aimX); s.ry = self.aimed(self.baseRy, self.aimY) }
+    }
+
+    private var aiming: Bool { gyroAim == "always" || (gyroAim == "aim" && aimHeld) }
+    private func aimed(_ base: Int16, _ offset: Float) -> Int16 {
+        Int16(max(-32768, min(32767, Float(base) + (aiming ? offset : 0))))
+    }
 
     var stream: PSStream? {
         get { lock.withLock { streamRef } }
@@ -50,8 +74,11 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
             // GameStream sticks are Y-up, the console's Y-down
             s.lx = c.leftStickX
             s.ly = c.leftStickY == .min ? .max : -c.leftStickY
-            s.rx = c.rightStickX
-            s.ry = c.rightStickY == .min ? .max : -c.rightStickY
+            baseRx = c.rightStickX
+            baseRy = c.rightStickY == .min ? .max : -c.rightStickY
+            aimHeld = c.leftTrigger > Self.aimTrigger
+            s.rx = aimed(baseRx, aimX)
+            s.ry = aimed(baseRy, aimY)
         }
     }
 
@@ -63,6 +90,24 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
             case .gyroscope:
                 let k = Float.pi / 180
                 s.gyroX = x * k; s.gyroY = y * k; s.gyroZ = z * k
+                let now = DispatchTime.now().uptimeNanoseconds
+                let dt = lastGyroNs == 0 ? 0 : min(0.1, Float(now - lastGyroNs) / 1e9)
+                lastGyroNs = now
+                integrate(s.gyroX, s.gyroY, s.gyroZ, dt)
+                s.orientX = orientation[0]; s.orientY = orientation[1]; s.orientZ = orientation[2]; s.orientW = orientation[3]
+                if gyroAim != "off" {
+                    // x is up tilt, z negative turning left, y positive rolling left: turning and rolling both aim sideways;
+                    // below 1.5 deg/s nothing moves, past it the stick starts at the games' usual dead zone
+                    let turn = z - y, tilt = -x
+                    if hypotf(turn, tilt) < Self.aimNoise { aimX = 0; aimY = 0 } else {
+                        let vx = turn * aimH, vy = tilt * aimV
+                        let speed = max(hypotf(vx, vy), 1e-3)
+                        let stick = min(32767, Self.aimDeadZone + max(0, speed - Self.aimNoise) * Self.aimScale)
+                        aimX = vx / speed * stick
+                        aimY = vy / speed * stick
+                    }
+                    if aiming { s.rx = aimed(baseRx, aimX); s.ry = aimed(baseRy, aimY) }
+                }
             // GameStream's accelerometer is in m/s², the console's in g
             case .accelerometer:
                 let g: Float = 9.80665
@@ -71,6 +116,29 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
             }
         }
     }
+
+    /// The orientation quaternion integrated from the gyro (the console wants one in its state packet).
+    private func integrate(_ gx: Float, _ gy: Float, _ gz: Float, _ dt: Float) {
+        let rate = (gx * gx + gy * gy + gz * gz).squareRoot()
+        let angle = rate * dt
+        guard angle > 0 else { return }
+        let sn = sin(angle / 2) / rate
+        let dq: [Float] = [gx * sn, gy * sn, gz * sn, cos(angle / 2)]
+        let q = orientation
+        let r: [Float] = [
+            q[3] * dq[0] + q[0] * dq[3] + q[1] * dq[2] - q[2] * dq[1],
+            q[3] * dq[1] - q[0] * dq[2] + q[1] * dq[3] + q[2] * dq[0],
+            q[3] * dq[2] + q[0] * dq[1] - q[1] * dq[0] + q[2] * dq[3],
+            q[3] * dq[3] - q[0] * dq[0] - q[1] * dq[1] - q[2] * dq[2],
+        ]
+        let n = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2] + r[3] * r[3]).squareRoot()
+        orientation = r.map { $0 / n }
+    }
+
+    private static let aimNoise: Float = 1.5
+    private static let aimDeadZone: Float = 6000
+    private static let aimScale: Float = 32767 / 40
+    private static let aimTrigger: UInt8 = 64
 
     func sendControllerBattery(number: UInt8, state: BatteryState, percentage: UInt8) throws(InputError) {}
 
