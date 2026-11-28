@@ -59,7 +59,7 @@ struct PlayStationStartContent: View {
                         (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
                     }) { focused in
                         CircleItem(icon: Symbols.consolePs5, label: console.name, meta: L("ps_console_meta"),
-                                   selected: console.id == world.store.consoles.first?.id, focused: focused)
+                                   selected: false, focused: focused)
                     }
                 }
                 FocusItem(id: "ps-pair", model: focus, action: onPair) { focused in

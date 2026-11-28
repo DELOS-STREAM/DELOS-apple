@@ -45,6 +45,22 @@ public struct PSVideoAssembler: Sendable {
     public init(hevc: Bool, fecDecoder: @escaping FECDecoder) { self.hevc = hevc; decode = fecDecoder }
     /// A decoder reset or loss requires a keyframe; the stream sends the keyframe request.
     public mutating func requestKeyframe() { needsKeyframe = true }
+    /// STREAMINFO's out-of-band parameter sets replace the old profile before its pictures are assembled.
+    public mutating func setParameterSets(_ header: [UInt8]) {
+        parameterSets.removeAll(keepingCapacity: true)
+        extraBits = 0
+        for nal in PSNAL.split(header) {
+            guard let type = PSNAL.type(nal, hevc: hevc),
+                  hevc ? (32...34).contains(type) : (type == 7 || type == 8) else { continue }
+            parameterSets[type] = nal
+            if hevc && type == 34 { extraBits = PSNAL.extraSliceBits(nal) }
+        }
+        needsKeyframe = true
+        // Incomplete units of the old profile cannot be decoded with the new profile's headers.
+        frameIndex = -1
+        received = 0
+        units.removeAll(keepingCapacity: true)
+    }
     /// Units received, units missing and units of frames the picture lost since the last call (the congestion report, 5.8).
     public mutating func takeStatistics() -> (received: Int, lost: Int, visible: Int) {
         defer { unitsReceived = 0; unitsLost = 0; visibleLoss = 0 }

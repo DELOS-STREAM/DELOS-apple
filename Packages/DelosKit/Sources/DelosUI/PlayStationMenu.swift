@@ -6,7 +6,9 @@ public enum StreamMenuVariant: Sendable {
 
 @MainActor
 public protocol PlayStationStreamActions: AnyObject {
-    func restMode()
+    func restMode() async
+    var microphoneAvailable: Bool { get }
+    var microphoneMuted: Bool { get }
     func create()
     func setMicrophoneMuted(_ muted: Bool)
     func setGyroAim(_ mode: String)

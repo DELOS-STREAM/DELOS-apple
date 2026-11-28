@@ -80,6 +80,7 @@ RowPopover.swift | shape.fill(.regularMaterial) | blur of the rows behind the po
 Components.swift | Circle().fill(colors.accent2.opacity(0.35).color) | the logo's moon halo
 GameOverview.swift | Rectangle().fill(colors.accent.opacity(0.7).color) | timeline tick
 GameOverview.swift | Rectangle().fill(colors.text3.opacity(0.4).color) | timeline tick
+SettingsScreen.swift | Rectangle().fill(colors.text.color.opacity(0.7)) | bitrate-zone tick on the slider track, not a surface
 MetadataChips.swift | Capsule().fill(text.opacity(0.55).color) | separator between facts
 MetadataChips.swift | Capsule().fill(colors.text3.opacity(0.55).color) | separator between facts and tags
 SideMenuHeader.swift | Circle().fill(colors.accent2.color).opacity( | the status dot's pulse

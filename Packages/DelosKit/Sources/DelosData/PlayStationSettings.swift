@@ -1,3 +1,5 @@
+import DelosInput
+import DelosMedia
 import Foundation
 import Observation
 
@@ -20,7 +22,7 @@ public final class PlayStationSettings {
         defaults.register(defaults: [
             "list_resolution": "1920x1080", "list_fps": "60", "video_format": "forceh265",
             "seekbar_bitrate_kbps": 20000, "ps_auto_bitrate": true, "ps_visible_loss": true,
-            "ps_audio_buffer": "low", "ps_video_queue": "few", "ps_gyro_aim": "off",
+            "ps_audio_buffer": "low", "ps_gyro_aim": "off",
             "ps_gyro_aim_h": 100, "ps_gyro_aim_v": 180, "ps_touchscreen_touchpad": true,
             "frame_pacing": "balanced", "checkbox_enable_rumble": true, "list_rumble_feel": "ORIGINAL",
             "checkbox_vibrate_fallback": true
@@ -66,6 +68,35 @@ public final class PlayStationSettings {
     public var idealBitrateKbps: Int { Self.idealBitrateKbps(height: height) }
     public static func autoCeilingKbps(height: Int) -> Int { height <= 360 ? 4000 : height <= 540 ? 8000 : height <= 720 ? 20000 : 50000 }
     public static func idealBitrateKbps(height: Int) -> Int { height <= 360 ? 3000 : height <= 540 ? 6000 : height <= 720 ? 12000 : 30000 }
+
+    /// The console's renderer, input and overlay settings never inherit a PC profile.
+    public var streamSettings: StreamSettings {
+        var stream = StreamSettings(fps: framesPerSecond, bitrateKbps: bitrateKbps)
+        let parts = resolution.split(separator: "x").compactMap { Int($0) }
+        if parts.count == 2 { stream.resolution = StreamResolution(width: parts[0], height: parts[1]) }
+        stream.codec = VideoCodec(rawValue: codec) ?? .hevc
+        stream.hdr = hdr && stream.codec != .h264
+        stream.framePacing = FramePacing(rawValue: string("frame_pacing")) ?? .balanced
+        stream.statisticsOverlay = bool("checkbox_enable_perf_overlay") ? (bool("checkbox_enable_perf_overlay_lite") ? .compact : .full) : .off
+        for key in SettingKey.allCases {
+            let value: StoredSetting = switch key.defaultValue {
+            case .bool: .bool(bool(key.rawValue))
+            case .int: .int(integer(key.rawValue))
+            case .text: .text(string(key.rawValue))
+            }
+            stream.set(key, value)
+        }
+        stream.rumble.enabled = bool("checkbox_enable_rumble")
+        stream.rumble.profile = RumblePreset(rawValue: string("list_rumble_feel")) ?? .original
+        stream.rumble.deviceFallback = bool("checkbox_vibrate_fallback")
+        stream.set(.touchMode, .text(String(TouchMode.multiTouch.rawValue)))
+        return stream
+    }
+
+    public func keepStatisticsOverlay(_ overlay: StatisticsOverlay) {
+        set("checkbox_enable_perf_overlay", overlay != .off)
+        set("checkbox_enable_perf_overlay_lite", overlay == .compact)
+    }
 }
 
 extension PlayStationSettings {
@@ -74,13 +105,6 @@ extension PlayStationSettings {
         case "normal": (3, 8)
         case "high": (6, 12)
         default: (2, 6)
-        }
-    }
-    public var videoQueueFrames: Int {
-        switch string("ps_video_queue") {
-        case "normal": 4
-        case "many": 8
-        default: 2
         }
     }
 }

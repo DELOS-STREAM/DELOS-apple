@@ -68262,6 +68262,21 @@
         }
       }
     },
+    "ps_microphone_denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": { "stringUnit": { "state": "translated", "value": "Přístup k mikrofonu je vypnutý. Povol ho v systémovém Nastavení pro DELOS." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Der Mikrofonzugriff ist deaktiviert. Erlaube ihn in den Systemeinstellungen für DELOS." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Microphone access is off. Allow it in system Settings for DELOS." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El acceso al micrófono está desactivado. Actívalo en los ajustes del sistema para DELOS." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "L’accès au microphone est désactivé. Autorisez-le dans les réglages système pour DELOS." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "マイクへのアクセスが無効です。システム設定でDELOSのマイクへのアクセスを許可してください。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "마이크 접근이 꺼져 있습니다. 시스템 설정에서 DELOS의 마이크 접근을 허용하세요." } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "O acesso ao microfone está desativado. Permita-o nos ajustes do sistema para DELOS." } },
+        "uk": { "stringUnit": { "state": "translated", "value": "Доступ до мікрофона вимкнено. Дозволь його в системних параметрах для DELOS." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "麦克风访问已关闭。请在系统设置中允许DELOS访问麦克风。" } }
+      }
+    },
     "ps_settings_microphone_description": {
       "extractionState": "manual",
       "localizations": {

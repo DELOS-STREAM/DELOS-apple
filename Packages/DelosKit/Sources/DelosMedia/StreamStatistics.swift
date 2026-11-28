@@ -304,7 +304,8 @@ struct RendererWindow {
 public actor StreamStatisticsSource {
     private let video: VideoStatistics
     private let renderer: any VideoRenderer
-    private let session: StreamSession
+    private let session: StreamSession?
+    private let roundTrip: (@Sendable () async -> (rtt: Duration, variance: Duration)?)?
     private let watchdog: WatchdogVideoRenderer
 
     public init(video: VideoStatistics, renderer: any VideoRenderer, session: StreamSession, watchdog: WatchdogVideoRenderer) {
@@ -312,6 +313,17 @@ public actor StreamStatisticsSource {
         self.renderer = renderer
         self.session = session
         self.watchdog = watchdog
+        roundTrip = nil
+    }
+
+    /// A console session supplies its measured reliable-message RTT without creating a PC streaming core.
+    public init(video: VideoStatistics, renderer: any VideoRenderer, watchdog: WatchdogVideoRenderer,
+                roundTrip: @escaping @Sendable () async -> (rtt: Duration, variance: Duration)?) {
+        self.video = video
+        self.renderer = renderer
+        self.watchdog = watchdog
+        self.roundTrip = roundTrip
+        session = nil
     }
 
     public func sample() async -> StreamStatistics? {
@@ -319,12 +331,12 @@ public actor StreamStatisticsSource {
         guard !Task.isCancelled else { return nil }
         // Reuse this always-on stream sampler and its actual presentation reading; no second timer or metric query.
         watchdog.observe(presentation, now: DispatchTime.now().uptimeNanoseconds)
-        let packets = session.videoStatistics()
+        let packets = session?.videoStatistics()
         // Nil once the session stops; the session orders this read before the core's teardown.
-        let roundTrip = await session.estimatedRoundTrip()
+        let roundTrip = if let session { await session.estimatedRoundTrip() } else { await roundTrip?() }
         var reading = video.sample(
-            renderer: presentation, roundTrip: roundTrip, videoPackets: packets.packets, fecPackets: packets.fecPackets)
-        reading?.encryption = await session.encryption
+            renderer: presentation, roundTrip: roundTrip, videoPackets: packets?.packets ?? 0, fecPackets: packets?.fecPackets ?? 0)
+        reading?.encryption = await session?.encryption
         return reading
     }
 }

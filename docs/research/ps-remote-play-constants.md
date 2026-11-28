@@ -1,7 +1,7 @@
 # PlayStation Remote Play: interoperability constants
 <!-- Copy of DELOS for Android docs/research/ps-remote-play-constants.md at 865db2ea2; regenerate PsConstants.swift with tools/ps/gen_constants.py after a change. -->
 
-Companion to [ps-remote-play-protocol.md](ps-remote-play-protocol.md). Untracked until the owner approves.
+These constants support the protocol layer described in [PlayStation Remote Play](../PLAYSTATION.md).
 
 **Legal status (owner decision required).** Every table below was extracted from Sony's official Remote Play client
 by third parties (published in the AGPL-licensed Chiaki/chiaki-ng projects, read at commit `43728af`, 2026-11-03).

@@ -36,7 +36,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         return queue
     }()
 
-    public init() {}
+    private let managesAudioSession: Bool
+
+    public init(managesAudioSession: Bool = true) { self.managesAudioSession = managesAudioSession }
 
     public func setup(configuration: AudioConfiguration, opus: OpusMultistreamConfiguration) -> Bool {
         guard let decoder = try? OpusMultistreamDecoder(configuration: opus) else { return false }
@@ -46,10 +48,12 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         decoding = Decoding(decoder: decoder, pcm: [Float](repeating: 0, count: opus.samplesPerFrame * channels * 2))
 
         #if !os(macOS)
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .moviePlayback)
-        try? session.setPreferredIOBufferDuration(0.005)
-        try? session.setActive(true)
+        if managesAudioSession {
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, mode: .moviePlayback)
+            try? session.setPreferredIOBufferDuration(0.005)
+            try? session.setActive(true)
+        }
         #endif
         // The engine's mixer takes the standard format only (non-interleaved float): an interleaved format made
         // AVAudioEngine.connect raise an exception and the app crash at the stream start (owner's iPad, 2026-11-16).
@@ -204,7 +208,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         engine?.stop()
         #if !os(macOS)
         // Give the sound back to what played before the stream
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if managesAudioSession { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         #endif
         engine = nil
         decoding = nil

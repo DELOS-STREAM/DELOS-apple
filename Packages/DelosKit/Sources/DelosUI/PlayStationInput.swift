@@ -20,6 +20,10 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     private var aimH: Float = 1, aimV: Float = 1.8
     private var orientation: [Float] = [0, 0, 0, 1]
     private var lastGyroNs: UInt64 = 0
+    private let touchscreenTouchpad: Bool
+    private var playStationController = true
+
+    init(touchscreenTouchpad: Bool = true) { self.touchscreenTouchpad = touchscreenTouchpad }
 
     /// Gyro aiming as the PlayStation settings have it: "off", "aim" (while L2 is held) or "always", and the two sensitivities
     /// in percent (sideways, up and down). The stream menu changes them live.
@@ -69,12 +73,19 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     }
 
     func sendControllerArrival(number: UInt8, activeGamepadMask: UInt16, type: ControllerType, supportedButtons: ControllerButtons,
-                               capabilities: ControllerCapabilities) throws(InputError) {}
+                               capabilities: ControllerCapabilities) throws(InputError) {
+        guard number == 0 else { return }
+        lock.withLock { playStationController = type == .playStation }
+    }
 
     func sendController(number: UInt8, activeGamepadMask: UInt16, state c: ControllerState) throws(InputError) {
         guard number == 0 else { return }
         update { s in
             s.buttons = Self.buttons(c.buttons)
+            if !playStationController, c.buttons.contains(.back) {
+                s.buttons &= ~PSButton.share.mask
+                s.buttons |= PSButton.touchpad.mask
+            }
             s.l2 = Int(c.leftTrigger)
             s.r2 = Int(c.rightTrigger)
             // GameStream sticks are Y-up, the console's Y-down
@@ -174,7 +185,10 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     func sendMousePosition(x: Int16, y: Int16, referenceWidth: Int16, referenceHeight: Int16) throws(InputError) {}
     func sendMouseMoveAsMousePosition(deltaX: Int16, deltaY: Int16, referenceWidth: Int16, referenceHeight: Int16) throws(InputError) {}
     func sendTouch(_ type: TouchEventType, pointerID: UInt32, x: Float, y: Float, pressureOrDistance: Float,
-                   contactAreaMajor: Float, contactAreaMinor: Float, rotation: UInt16?) throws(InputError) {}
+                   contactAreaMajor: Float, contactAreaMinor: Float, rotation: UInt16?) throws(InputError) {
+        guard touchscreenTouchpad else { return }
+        try sendControllerTouch(number: 0, type, pointerID: pointerID, x: x, y: y, pressure: pressureOrDistance)
+    }
     func sendPen(_ type: TouchEventType, tool: PenTool, buttons: PenButtons, x: Float, y: Float, pressureOrDistance: Float,
                  contactAreaMajor: Float, contactAreaMinor: Float, rotation: UInt16?, tilt: UInt8?) throws(InputError) {}
 }

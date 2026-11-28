@@ -18,6 +18,14 @@ public protocol PSStreamListener: AnyObject, Sendable {
     func psStreamPadInfo(red: Int, green: Int, blue: Int, motionReset: Bool)
     func psStreamRtt(ms: Int, varianceMs: Int)
     func psStreamEnded(reason: String)
+    func psStreamConnectionStatus(poor: Bool)
+    /// Console-reported quality; RTT units are unspecified, unlike psStreamRtt's measured milliseconds.
+    func psStreamConnectionQuality(rtt: Double, targetKbps: Int)
+}
+
+public extension PSStreamListener {
+    func psStreamConnectionStatus(poor: Bool) {}
+    func psStreamConnectionQuality(rtt: Double, targetKbps: Int) {}
 }
 
 public struct PSStreamError: Error, Sendable, CustomStringConvertible {
@@ -125,6 +133,8 @@ public final class PSStream: @unchecked Sendable {
     private var fragments: [UInt16: [UInt8]] = [:]
     private var fragmentType: [UInt16: Int] = [:]
     private var assembler: PSVideoAssembler
+    private var recovery: PSVideoRecovery
+    private var poorConnection = false
     private var profiles: [PSProtoMessage] = []
     private var profile = 0
     private var pendingStreamInfo: PSProtoMessage?
@@ -134,19 +144,38 @@ public final class PSStream: @unchecked Sendable {
     private var stateSentNs: UInt64 = 0
     private var audioUnits = 0
     private var hapticAtNs: UInt64 = 0, hapticLeft = 0, hapticRight = 0
+    private let receiveClock = NSLock()
     private var lastReceiveNs = DispatchTime.now().uptimeNanoseconds
+    private var lastMediaNs = DispatchTime.now().uptimeNanoseconds
     private var micCounter = 0
     private var micOneBack: [UInt8]?, micTwoBack: [UInt8]?
     // The handshake's and BIG's waiters
-    private var connectWaiter: CheckedContinuation<Void, Error>?
+    private let connectWaiter = PSStreamStartWaiter()
+    private var closed = false
+    private var handshakeToken: UInt64 = 0
     private var handshakeStep: CheckedContinuation<Void, Error>?
     private var bangWaiter: CheckedContinuation<PSProtoMessage, Error>?
     private var bang: PSProtoMessage?
     private var cookie: [UInt8]?
 
     /// Frames FEC repaired and frames lost since the stream started, for the statistics.
-    public private(set) var repairedTotal = 0
-    public private(set) var lostTotal = 0
+    private var repairedTotal = 0
+    private var lostTotal = 0
+
+    public func counters() async -> (repaired: Int, lost: Int) {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: (self.repairedTotal, self.lostTotal)) }
+        }
+    }
+
+    public func estimatedRoundTrip() async -> (rtt: Duration, variance: Duration)? {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                continuation.resume(returning: self.rttMs >= 0
+                    ? (.milliseconds(self.rttMs), .milliseconds(self.rttVarianceMs)) : nil)
+            }
+        }
+    }
 
     init(host: String, target: PSTarget, sessionKey: String, rpCrypt: RPCrypt, request: PSStreamRequest,
                 listener: any PSStreamListener, options: Options = Options()) {
@@ -157,6 +186,8 @@ public final class PSStream: @unchecked Sendable {
         self.request = request
         self.options = options
         v12 = target.takionVersion >= 12
+        rttMs = Double(request.rttMs)
+        recovery = PSVideoRecovery(hevc: request.codec != .h264)
         assembler = PSVideoAssembler(hevc: request.codec != .h264) { units, sources, parities in
             PSFEC.decode(&units, sources: sources, parities: parities)
         }
@@ -169,7 +200,9 @@ public final class PSStream: @unchecked Sendable {
     }
 
     /// Milliseconds since the last datagram from the console.
-    public var quietMs: UInt64 { queue.sync { (DispatchTime.now().uptimeNanoseconds - lastReceiveNs) / 1_000_000 } }
+    public var quietMs: UInt64 {
+        receiveClock.withLock { (DispatchTime.now().uptimeNanoseconds - lastReceiveNs) / 1_000_000 }
+    }
 
     private var listener: (any PSStreamListener)? { listenerRef }
 
@@ -177,28 +210,48 @@ public final class PSStream: @unchecked Sendable {
 
     /// Connects, runs the Takion handshake and BIG/BANG, and starts the timers. Throws when the console does not answer.
     public func start() async throws {
+        try await withTaskCancellationHandler {
+            do {
+                try Task.checkCancellation()
+                try await startOnConnection()
+                try Task.checkCancellation()
+            } catch {
+                await close()
+                throw error
+            }
+        } onCancel: {
+            self.queue.async { self.closeOnQueue(sayGoodbye: false) }
+        }
+    }
+
+    private func startOnConnection() async throws {
         let params = NWParameters.udp
         if request.dontFragment, let ip = params.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options {
             ip.disableFragmentation = true
         }
         let c = NWConnection(host: NWEndpoint.Host(host), port: 9296, using: params)
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            queue.async {
-                self.connection = c
-                self.running = true
-                var waiter: CheckedContinuation<Void, Error>? = cont
-                c.stateUpdateHandler = { state in
-                    switch state {
-                    case .ready: self.connectWaiter?.resume(); self.connectWaiter = nil
-                    case .failed(let e): self.connectWaiter?.resume(throwing: e); self.connectWaiter = nil
-                    default: break
-                    }
-                }
-                self.connectWaiter = waiter
-                waiter = nil
-                c.start(queue: self.queue)
-                self.receive()
+        try await connectWaiter.wait(on: queue, timeout: 5) {
+            guard !self.closed else {
+                self.connectWaiter.finish(.failure(CancellationError()))
+                return
             }
+            self.connection = c
+            self.running = true
+            c.stateUpdateHandler = { [weak stream = self] state in
+                guard let stream, stream.running else { return }
+                switch state {
+                case .ready: stream.connectWaiter.finish(.success(()))
+                case .failed(let error), .waiting(let error):
+                    stream.connectWaiter.finish(.failure(error))
+                    stream.endOnQueue(reason: "UDP connection failed: \(error)")
+                case .cancelled:
+                    stream.connectWaiter.finish(.failure(CancellationError()))
+                    stream.endOnQueue(reason: "UDP connection cancelled")
+                default: break
+                }
+            }
+            c.start(queue: self.queue)
+            self.receive()
         }
         try await handshake()
         let json = PSControlSession.launchSpecJSON(target: target, request: request, handshakeKey: handshakeKey)
@@ -207,6 +260,7 @@ public final class PSStream: @unchecked Sendable {
                                        ecdh: ecdh, handshakeKey: handshakeKey)
         let b: PSProtoMessage = try await withCheckedThrowingContinuation { cont in
             queue.async {
+                guard self.running else { cont.resume(throwing: CancellationError()); return }
                 self.addTimer(every: .milliseconds(200)) { $0.resend() }
                 self.sendMessage(channel: 1, dataType: 0, big)
                 self.listener?.psStreamStatus("BIG sent, waiting for BANG")
@@ -223,7 +277,8 @@ public final class PSStream: @unchecked Sendable {
         guard let consolePublic = b.bytes(8), let secret = ecdh.sharedSecret(consolePublic) else {
             throw PSStreamError("BANG without a valid public key")
         }
-        queue.sync {
+        try queue.sync {
+            guard running else { throw CancellationError() }
             gkSend = PSStreamCipher(index: 2, handshakeKey: handshakeKey, secret: secret)
             gkReceive = PSStreamCipher(index: 3, handshakeKey: handshakeKey, secret: secret)
             listener?.psStreamStatus("BANG accepted, keys ready")
@@ -233,6 +288,8 @@ public final class PSStream: @unchecked Sendable {
             // The state every 200 ms, and the button history with it, so a lost release cannot leave a button held (8.3)
             addTimer(every: .milliseconds(200)) { s in s.sendFeedbackState(); if !s.history.isEmpty { s.sendHistory() } }
             addTimer(every: .milliseconds(50)) { $0.stopIdleHaptics() }
+            addTimer(every: .milliseconds(100)) { $0.repeatKeyframeRequest() }
+            addTimer(every: .milliseconds(500)) { $0.watchdog() }
         }
     }
 
@@ -248,13 +305,15 @@ public final class PSStream: @unchecked Sendable {
 
     private func handshake() async throws {
         for _ in 0..<3 where queue.sync(execute: { self.consoleTag }) == 0 {
-            try? await step(timeout: 1.7) { $0.send(PSTakionPacket.initialize(ownTag: $0.ownTag)) }
+            try Task.checkCancellation()
+            try? await step(timeout: 5) { $0.send(PSTakionPacket.initialize(ownTag: $0.ownTag)) }
         }
         guard let cookie = queue.sync(execute: { self.consoleTag != 0 ? self.cookie : nil }) else { throw PSStreamError("no Takion INIT_ACK") }
         var acked = false
         for _ in 0..<3 where !acked {
             do {
-                try await step(timeout: 1.7) { $0.send(PSTakionPacket.cookie(consoleTag: $0.consoleTag, cookie: cookie)) }
+                try Task.checkCancellation()
+                try await step(timeout: 5) { $0.send(PSTakionPacket.cookie(consoleTag: $0.consoleTag, cookie: cookie)) }
                 acked = true
             } catch {}
         }
@@ -265,9 +324,13 @@ public final class PSStream: @unchecked Sendable {
     private func step(timeout: Double, _ send: @escaping @Sendable (PSStream) -> Void) async throws {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             queue.async {
+                guard self.running else { cont.resume(throwing: CancellationError()); return }
+                self.handshakeToken &+= 1
+                let token = self.handshakeToken
                 self.handshakeStep = cont
                 send(self)
                 self.queue.asyncAfter(deadline: .now() + timeout) {
+                    guard token == self.handshakeToken else { return }
                     if let w = self.handshakeStep { self.handshakeStep = nil; w.resume(throwing: PSStreamError("timeout")) }
                 }
             }
@@ -275,6 +338,7 @@ public final class PSStream: @unchecked Sendable {
     }
 
     private func finishStep() {
+        handshakeToken &+= 1
         if let w = handshakeStep { handshakeStep = nil; w.resume() }
     }
 
@@ -328,7 +392,7 @@ public final class PSStream: @unchecked Sendable {
         connection?.receiveMessage { [weak self] data, _, _, error in
             guard let self else { return }
             if let data, !data.isEmpty, self.running {
-                self.lastReceiveNs = DispatchTime.now().uptimeNanoseconds
+                self.receiveClock.withLock { self.lastReceiveNs = DispatchTime.now().uptimeNanoseconds }
                 var d = [UInt8](data)
                 switch d[0] & 0x0F {
                 case 0: self.onControl(d)
@@ -336,6 +400,7 @@ public final class PSStream: @unchecked Sendable {
                 default: break
                 }
             }
+            if let error, self.running { self.endOnQueue(reason: "UDP receive failed: \(error)") }
             if error == nil, self.running { self.receive() }
         }
     }
@@ -448,8 +513,11 @@ public final class PSStream: @unchecked Sendable {
             if gkReceive == nil { pendingStreamInfo = info } else { onStreamInfo(info) }
         case PSMsg.disconnect:
             let reason = (try? m.message(10))?.string(1) ?? "disconnected"
-            listener?.psStreamEnded(reason: reason)
-            closeOnQueue(sayGoodbye: false)
+            endOnQueue(reason: reason)
+        case PSMsg.connectionQuality:
+            if let quality = try? m.message(17) {
+                listener?.psStreamConnectionQuality(rtt: quality.double(5) ?? -1, targetKbps: Int(clamping: quality.uint(1) ?? 0))
+            }
         default: break
         }
     }
@@ -457,6 +525,10 @@ public final class PSStream: @unchecked Sendable {
     private func onStreamInfo(_ info: PSProtoMessage) {
         guard let all = try? info.messages(1), let first = all.first else { return }
         profiles = all
+        profile = 0
+        assembler.setParameterSets(first.bytes(3) ?? [])
+        recovery.parameterSets(first.bytes(3) ?? [])
+        lastMediaNs = DispatchTime.now().uptimeNanoseconds
         listener?.psStreamInfo(width: Int(first.uint(1) ?? 0), height: Int(first.uint(2) ?? 0),
                                videoHeader: first.bytes(3) ?? [], audioHeader: info.bytes(2))
         sendMessage(channel: 9, dataType: 0, PSMsg.simple(PSMsg.streamInfoAck))
@@ -472,18 +544,21 @@ public final class PSStream: @unchecked Sendable {
         let low = UInt32(d[0x0E]) << 24 | UInt32(d[0x0F]) << 16 | UInt32(d[0x10]) << 8 | UInt32(d[0x11])
         let position = Self.extend(low, receivePosition)
         guard let packet = PSAVPacket.parse(&d, v12: v12, crypt: gkReceive, keyPosition: position) else { return }
+        guard gkReceive != nil else { return }
         receivePosition = max(receivePosition, position)
         if packet.video {
+            if packet.adaptiveIndex != profile { switchProfile(packet.adaptiveIndex) }
             let unit = PSVideoAssembler.Unit(frameIndex: packet.frameIndex, unitIndex: packet.unitIndex, unitsInFrame: packet.unitsInFrame,
                                              fecUnits: packet.fecOrAudioDesc, adaptiveIndex: packet.adaptiveIndex, payload: packet.payload)
             for result in assembler.add(unit) {
                 switch result {
                 case .frame(let frame):
+                    lastMediaNs = DispatchTime.now().uptimeNanoseconds
                     if frame.recovered { repairedTotal += 1 }
-                    if frame.adaptiveIndex != profile { switchProfile(frame.adaptiveIndex) }
-                    listener?.psStreamVideo(frame)
+                    if let accepted = recovery.accept(frame) { listener?.psStreamVideo(accepted) }
                 case .lost(let from, let to):
                     lostTotal += 1
+                    recovery.requireKeyframe()
                     requestIDR(from: from, to: to)
                     listener?.psStreamVideoLost()
                 }
@@ -491,13 +566,18 @@ public final class PSStream: @unchecked Sendable {
             // Whole frames missing: CORRUPTFRAME tells the console not to reference them; with keyframe-on-loss it starts over
             if let (a, b) = assembler.takeLoss() {
                 lostTotal += ((b - a) & 0xFFFF) + 1
-                if options.keyframeOnLoss { requestIDR(from: a, to: b); listener?.psStreamVideoLost() } else { corrupt(from: a, to: b) }
+                if options.keyframeOnLoss {
+                    recovery.requireKeyframe()
+                    requestIDR(from: a, to: b)
+                    listener?.psStreamVideoLost()
+                } else { corrupt(from: a, to: b) }
             }
         } else if packet.audioMarker == 2 {
             onHaptics(packet.payload)
         } else {
             audioUnits += 1
             let size = packet.fecOrAudioDesc >> 8, sources = packet.fecOrAudioDesc & 0xF
+                    lastMediaNs = DispatchTime.now().uptimeNanoseconds
             for i in 0..<sources {
                 let from = i * size
                 if size > 0, from + size <= packet.payload.count {
@@ -512,6 +592,8 @@ public final class PSStream: @unchecked Sendable {
         profile = index
         guard profiles.indices.contains(index) else { return }
         let p = profiles[index]
+        assembler.setParameterSets(p.bytes(3) ?? [])
+        recovery.parameterSets(p.bytes(3) ?? [])
         listener?.psStreamProfile(width: Int(p.uint(1) ?? 0), height: Int(p.uint(2) ?? 0), videoHeader: p.bytes(3) ?? [])
     }
 
@@ -554,7 +636,39 @@ public final class PSStream: @unchecked Sendable {
 
     /// Asks the console for a keyframe now (the decoder lost its reference).
     public func requestKeyframe() {
-        queue.async { if self.running, self.gkSend != nil { self.sendMessage(channel: 2, dataType: 0, PSMsg.simple(PSMsg.idrRequest)) } }
+        queue.async {
+            guard self.running else { return }
+            if !self.recovery.needsKeyframe { self.recovery.requireKeyframe() }
+            self.assembler.requestKeyframe()
+            self.repeatKeyframeRequest()
+        }
+    }
+
+    private func repeatKeyframeRequest() {
+        guard gkSend != nil, recovery.shouldRequest(nowMs: DispatchTime.now().uptimeNanoseconds / 1_000_000) else { return }
+        sendMessage(channel: 2, dataType: 0, PSMsg.simple(PSMsg.idrRequest))
+    }
+
+    private func watchdog() {
+        let quiet = (DispatchTime.now().uptimeNanoseconds - lastMediaNs) / 1_000_000
+        let decision = PSStreamWatchdog.decision(quietMs: max(quietMs, quiet))
+        let poor = decision != .healthy
+        if poor != poorConnection {
+            poorConnection = poor
+            listener?.psStreamConnectionStatus(poor: poor)
+        }
+        if decision == .end { endOnQueue(reason: "No packets from the console for 10 seconds") }
+    }
+
+    /// Ends on ctrl failure as well as UDP failure; notification precedes listener teardown.
+    public func terminate(reason: String) {
+        queue.async { self.endOnQueue(reason: reason) }
+    }
+
+    private func endOnQueue(reason: String) {
+        guard running else { return }
+        listener?.psStreamEnded(reason: reason)
+        closeOnQueue(sayGoodbye: false)
     }
 
     private func sendCongestion() {
@@ -656,17 +770,28 @@ public final class PSStream: @unchecked Sendable {
     // MARK: - End
 
     /// Says goodbye to the console and closes the connection.
-    public func close() { queue.async { self.closeOnQueue(sayGoodbye: true) } }
+    public func close() async {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                self.closeOnQueue(sayGoodbye: true)
+                continuation.resume()
+            }
+        }
+    }
 
     private func closeOnQueue(sayGoodbye: Bool) {
-        guard running else { return }
-        if sayGoodbye {
+        closed = true
+        if running, sayGoodbye {
             sendMessage(channel: 1, dataType: 0, PSProtoWriter().uint(1, PSMsg.disconnect)
                 .message(10, PSProtoWriter().string(1, "Client Disconnecting")).toByteArray())
         }
         running = false
         timers.forEach { $0.cancel() }
         timers.removeAll()
+        listenerRef = nil
+        handshakeToken &+= 1
+        connectWaiter.finish(.failure(CancellationError()))
+        connection?.stateUpdateHandler = nil
         connection?.cancel()
         connection = nil
         if let w = bangWaiter { bangWaiter = nil; w.resume(throwing: PSStreamError("closed")) }

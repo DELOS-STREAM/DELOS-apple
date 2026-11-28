@@ -17,6 +17,8 @@ public actor PSSession {
     private var control: PSControlSession?
     private var reader: Task<Void, Never>?
     public private(set) var stream: PSStream?
+    private var generation: UInt64 = 0
+    private var controlFailure: String?
 
     public init(host: String, console: PSRegisteredConsole) {
         self.host = host
@@ -27,7 +29,11 @@ public actor PSSession {
     /// stream with `request` (Senkusha's results already in it). `opened` runs once the session id is there (the loader's next
     /// line). Throws ``Failure``.
     public func start(request: PSStreamRequest, options: PSStream.Options, listener: any PSStreamListener, ctrlTries: Int = 15,
-                      opened: @Sendable () async -> Void = {}) async throws {
+                      opened: @Sendable () async -> Void = {},
+                      configure: @Sendable (PSStream) -> Void = { _ in }) async throws {
+        generation &+= 1
+        let token = generation
+        controlFailure = nil
         let discovery = PSDiscovery()
         var lastError = "no answer"
         var session: PSControlSession?
@@ -35,10 +41,13 @@ public actor PSSession {
             try Task.checkCancellation()
             try? await discovery.wake(host: host, ps5: console.target.isPS5, registKey: console.registKey)
             let candidate = PSControlSession(host: host, console: console, codec: request.codec)
+            control = candidate
             do {
                 try await candidate.open()
+                guard token == generation else { await candidate.close(); throw CancellationError() }
                 session = candidate
             } catch {
+                guard token == generation, !Task.isCancelled else { await candidate.close(); throw CancellationError() }
                 lastError = "\(error)"
                 await candidate.close()
                 if attempt + 1 < ctrlTries { try await Task.sleep(for: .seconds(2)) }
@@ -46,45 +55,67 @@ public actor PSSession {
         }
         guard let session else { throw Failure.noSession(lastError) }
         control = session
-        let id = try await sessionID(session)
+        let id = try await sessionID(session, token: token)
         // The microphone switch twice and the display devices, as the console's own client does before the stream (4.5)
         try? await session.send(type: PSControlSession.micToggle, payload: [0, 1, 1, 0x59])
         try? await session.send(type: PSControlSession.micToggle, payload: [0, 1, 1, 0x59])
         try? await session.send(type: PSControlSession.displayDevices, payload: [0, 0, 0, 0])
         await opened()
         guard let crypt = await session.sessionCrypt else { throw Failure.noSession("ctrl closed") }
+        guard token == generation, controlFailure == nil else { throw Failure.noSession(controlFailure ?? "ctrl closed") }
         // The network test (6.4) once per console while the app runs; a reconnect reuses it
         let network: PSNetworkMeasurement
         if let known = await PSNetworkCache.shared.result(for: console.mac) { network = known } else {
             network = await PSSenkusha.measure(address: host)
             await PSNetworkCache.shared.store(network, for: console.mac)
         }
+        guard token == generation, controlFailure == nil else { throw Failure.noSession(controlFailure ?? "ctrl closed") }
         let measured = network.applying(to: request)
         let s = PSStream(host: host, target: console.target, sessionKey: id, rpCrypt: crypt, request: measured, listener: listener,
                          options: options)
         stream = s
+        configure(s)
         do {
             try await s.start()
         } catch {
-            s.close()
+            await s.close()
             stream = nil
             throw Failure.stream("\(error)")
         }
     }
 
     /// Reads ctrl until the session id arrives (10 s), then keeps reading in the background (heartbeats are answered there).
-    private func sessionID(_ session: PSControlSession) async throws -> String {
-        let found = AsyncStream<String>.makeStream()
+    private func sessionID(_ session: PSControlSession, token: UInt64) async throws -> String {
+        let found = AsyncThrowingStream<String, Error>.makeStream()
         reader = Task {
-            while !Task.isCancelled {
-                guard let m = try? await session.receiveMessage() else { break }
-                if m.type == PSControlSession.sessionID { found.continuation.yield(PSControlSession.sessionID(payload: m.payload)) }
+            do {
+                while !Task.isCancelled {
+                    let message = try await session.receiveMessage()
+                    guard token == generation else { break }
+                    switch message.type {
+                    case PSControlSession.sessionID:
+                        found.continuation.yield(PSControlSession.sessionID(payload: message.payload))
+                    case PSControlSession.loginPINRequest:
+                        throw PSStreamError("The console requires a login PIN; unlock the console before connecting")
+                    default:
+                        throw PSStreamError("Unsupported console control message: \(message.type)")
+                    }
+                }
+                found.continuation.finish()
+            } catch {
+                guard token == generation, !Task.isCancelled else { found.continuation.finish(); return }
+                let reason = "Console control session ended: \(error)"
+                controlFailure = reason
+                stream?.terminate(reason: reason)
+                found.continuation.finish(throwing: Failure.noSession(reason))
             }
-            found.continuation.finish()
         }
-        let timeout = Task { try? await Task.sleep(for: .seconds(10)); found.continuation.finish() }
+        let timeout = Task {
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            found.continuation.finish(throwing: Failure.noSessionID)
+        }
         defer { timeout.cancel() }
-        for await id in found.stream { return id }
+        for try await id in found.stream { return id }
         throw Failure.noSessionID
     }
 
@@ -105,12 +136,17 @@ public actor PSSession {
 
     /// Ends the stream and the session; the game keeps running on the console.
     public func close() async {
-        stream?.close()
+        generation &+= 1
+        let active = stream
+        let ctrl = control
+        let reading = reader
         stream = nil
-        reader?.cancel()
-        reader = nil
-        await control?.close()
         control = nil
+        reader = nil
+        reading?.cancel()
+        await ctrl?.close()
+        await active?.close()
+        await reading?.value
     }
 }
 

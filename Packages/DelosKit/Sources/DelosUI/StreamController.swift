@@ -113,6 +113,7 @@ final class StreamController {
     var menuVariant: StreamMenuVariant = .pc
     var playStationActions: (any PlayStationStreamActions)?
     var playStationSettings = PlayStationSettings()
+    private var playStationMicrophoneMuted = false
     /// What the statistics overlay shows: nothing, the full panel or the compact line (the Overlay tile goes round them).
     private(set) var statisticsOverlay = StatisticsOverlay.off
     /// The popover of the stream menu: which page is open and what has the focus in it.
@@ -384,6 +385,7 @@ final class StreamController {
             connected()
         case .terminated(let termination):
             guard phase == .streaming || phase == .connecting else { return }
+            if menuVariant == .playStation { endAttempt() }
             stopPlaytime()
             stopStatistics()
             stopInput()
@@ -672,13 +674,7 @@ final class StreamController {
     private var playStationMoreRows: [StreamMenuRow] {
         var rows = [
             StreamMenuRow(id: "ps-create", icon: Symbols.moreHoriz, label: L("ps_menu_create"), value: .action,
-                          help: L("ps_menu_help_create"), activate: { [self] in playStationActions?.create() }),
-            StreamMenuRow(id: "ps-microphone", icon: Symbols.graphicEq, label: L("ps_settings_microphone_title"),
-                          value: .toggle(playStationSettings.microphone), help: L("ps_settings_microphone_description"),
-                          activate: { [self] in
-                              playStationSettings.microphone.toggle()
-                              playStationActions?.setMicrophoneMuted(!playStationSettings.microphone)
-                          }),
+                          help: L("ps_menu_help_create"), activate: { [self] in closeMenu(); playStationActions?.create() }),
             StreamMenuRow(id: "ps-gyro", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_title"),
                           value: .choice(label: L(playStationSettings.gyroAim == "off" ? "ps_settings_gyro_aim_off" : playStationSettings.gyroAim == "aim" ? "ps_settings_gyro_aim_l2" : "ps_settings_gyro_aim_always"),
                                          options: [L("ps_settings_gyro_aim_off"), L("ps_settings_gyro_aim_l2"), L("ps_settings_gyro_aim_always")],
@@ -703,6 +699,16 @@ final class StreamController {
                               playStationActions?.setGyroAim(playStationSettings.gyroAim)
                           })
         ]
+        #if !os(tvOS)
+        if playStationActions?.microphoneAvailable == true {
+            rows.insert(StreamMenuRow(id: "ps-microphone", icon: Symbols.graphicEq, label: L("ps_settings_microphone_title"),
+                                      value: .toggle(!playStationMicrophoneMuted), help: L("ps_settings_microphone_description"),
+                                      activate: { [self] in
+                                          playStationMicrophoneMuted.toggle()
+                                          playStationActions?.setMicrophoneMuted(playStationMicrophoneMuted)
+                                      }), at: 1)
+        }
+        #endif
         rows += onScreenRows
         return rows
     }
@@ -1256,6 +1262,16 @@ final class StreamController {
     func enteredBackground() -> Task<Void, Never>? {
         inBackground = true
         guard phase == .connecting || phase == .streaming, !suspended, !pictureInPictureShown else { return nil }
+        if menuVariant == .playStation {
+            hideMenu()
+            stopPlaytime()
+            stopStatistics()
+            stopInput()
+            endPictureInPicture()
+            restoreBrightness()
+            phase = .ended
+            return endAttempt()
+        }
         guard pictureInPictureMayStart else { return suspend() }
         let grace = pictureInPictureGrace
         let task = Task { [weak self] in
@@ -1392,12 +1408,16 @@ final class StreamController {
         leavingScene = scene
         phase = .leaving(quit ? StreamText.quitting(appName: steps.appName) : L("stream_exit_disconnecting"))
         stopInput()
-        let stopped = endAttempt()
+        let psRest = quit && menuVariant == .playStation
+        let psActions = playStationActions
         let hold = scene ? leavingHold : .zero
         let task = Task { @MainActor [weak self] in
             let began = ContinuousClock.now
+            if psRest { await psActions?.restMode() }
+            guard let owner = self else { return }
+            let stopped = owner.endAttempt()
             await stopped.value
-            if quit {
+            if quit && !psRest {
                 guard await steps.quitApp() else {
                     self?.phase = .failed(StreamText.quitFailure(appName: steps.appName))
                     return

@@ -193,7 +193,6 @@ struct PlayStationPairingScreen: View {
                 CircleRow {
                     ForEach(model.hosts, id: \.address) { host in
                         FocusItem(id: "ps-found-\(host.address)", model: focus, action: {
-                            guard host.awake else { return }
                             model.selected = host; model.step = .account
                         }) { focused in
                             CircleItem(icon: Symbols.consolePs5, label: host.name ?? host.address,
@@ -270,7 +269,7 @@ struct PlayStationPairingScreen: View {
                             .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
                             .foregroundStyle((index < digits.count ? colors.text : colors.text3).color)
                             .frame(width: stage.px(72), height: stage.px(92))
-                            .background(colors.surface2.color, in: RoundedRectangle(cornerRadius: stage.px(18)))
+                            .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: colors.surface2) }
                             .overlay(RoundedRectangle(cornerRadius: stage.px(18)).strokeBorder(
                                 (next ? colors.accent : colors.line).color, lineWidth: stage.px(next ? 2 : 1)))
                     }
@@ -290,7 +289,7 @@ struct PlayStationPairingScreen: View {
                 }
             }
             .padding(stage.px(26))
-            .background(colors.surface.color, in: RoundedRectangle(cornerRadius: stage.px(36)))
+            .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(36)), tint: colors.surface) }
             .overlay(RoundedRectangle(cornerRadius: stage.px(36)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
     }
@@ -312,8 +311,7 @@ struct PlayStationPairingScreen: View {
                 }
             }
                 .frame(width: stage.px(136), height: stage.px(92))
-                .background((focused ? colors.accent : function ? colors.surface2 : colors.surface3).color,
-                            in: RoundedRectangle(cornerRadius: stage.px(18)))
+                .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: focused ? colors.accent : function ? colors.surface2 : colors.surface3) }
                 .overlay(RoundedRectangle(cornerRadius: stage.px(18)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                 .focusLook(focused, scale: 1, ring: 2, glowBlur: 0, glowY: 0)
         }

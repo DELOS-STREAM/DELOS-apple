@@ -56,12 +56,18 @@ struct StreamScreen: View {
         self.hostID = hostID
         self.appID = appID
         self.profileID = profileID
-        self.settings = settings
+        self.settings = playStation?.settings ?? settings
         self.palette = palette
         self.playStation = playStation
-        self.keepStatisticsOverlay = keepStatisticsOverlay
-        self.keepOnScreenOpacity = keepOnScreenOpacity
-        self.keepTouchMode = keepTouchMode
+        if playStation != nil {
+            self.keepStatisticsOverlay = { PlayStationSettings().keepStatisticsOverlay($0) }
+            self.keepOnScreenOpacity = { PlayStationSettings().set("seekbar_osc_opacity", $0) }
+            self.keepTouchMode = { _ in }
+        } else {
+            self.keepStatisticsOverlay = keepStatisticsOverlay
+            self.keepOnScreenOpacity = keepOnScreenOpacity
+            self.keepTouchMode = keepTouchMode
+        }
     }
 
     var body: some View {
@@ -76,6 +82,7 @@ struct StreamScreen: View {
         .onDisappear(perform: end)
         .onReceive(NotificationCenter.default.publisher(for: StreamSettingsStore.didSave)) { notification in
             guard let profileID, notification.object as? String == profileID else { return }
+            guard playStation == nil else { return }
             controller?.rumbleConfiguration = StreamSettingsStore().load(profile: profileID).rumble
         }
         .onChange(of: controller?.phase) { old, phase in
@@ -155,7 +162,8 @@ struct StreamScreen: View {
             if let ps = playStation {
                 let steps = PlayStationLiveStream(
                     host: ps.host, console: ps.console, name: ps.name, request: ps.request, options: ps.options,
-                    audioBufferFrames: ps.audioBuffer, microphone: ps.microphone, renderer: renderer)
+                    audioBufferFrames: ps.audioBuffer, microphone: ps.microphone, swapChannels: ps.swapChannels,
+                    touchscreenTouchpad: ps.touchscreenTouchpad, renderer: renderer)
                 steps.setGyroAim(mode: ps.gyroAim.mode, horizontal: ps.gyroAim.horizontal, vertical: ps.gyroAim.vertical)
                 bridge.stream = steps
                 return steps
@@ -201,7 +209,7 @@ struct StreamScreen: View {
         }
         controller.menuExitDuration = StreamDockLayout.closeTotal(count: controller.capabilities.tiles.count) / 1000
         // The menu's upscaler and gyro smoothing are kept for this game (MenuAutoSave, StreamMenu.kt:345-380), never the profile
-        if let profileID {
+        if let profileID, playStation == nil {
             controller.saveForGame = { [hostID, appID] values in
                 let store = GameSettingsStore()
                 var game = store.load(profile: profileID, hostID: hostID, appID: appID)

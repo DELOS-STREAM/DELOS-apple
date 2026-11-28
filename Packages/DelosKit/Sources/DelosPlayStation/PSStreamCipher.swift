@@ -153,5 +153,10 @@ struct PSECDH: Sendable {
     }
 
     /// One context for the process (the static one refuses public key creation); never mutated after creation.
-    nonisolated(unsafe) private static let context: OpaquePointer = secp256k1_context_create(UInt32(SECP256K1_CONTEXT_NONE))!
+    nonisolated(unsafe) private static let context: OpaquePointer = {
+        let context = secp256k1_context_create(UInt32(SECP256K1_CONTEXT_NONE))!
+        var seed = PSControlSession.randomBytes(32)
+        precondition(secp256k1_context_randomize(context, &seed) == 1)
+        return context
+    }()
 }

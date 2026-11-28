@@ -9,6 +9,7 @@ struct PlayStationSettingsScreen: View {
     let navigator: Navigator
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
+    @Environment(Toasts.self) private var toasts: Toasts?
     @State private var tab = 0
 
     private var tabs: [TabSpec<Int>] {
@@ -81,7 +82,9 @@ struct PlayStationSettingsScreen: View {
         switch command {
         case .previousTab, .nextTab: select(tab + (command == .nextTab ? 1 : -1)); return true
         case .left, .right:
-            if let focused { change(focused, command == .right ? 1 : -1) }; return true
+            guard let focused else { return false }
+            change(focused, command == .right ? 1 : -1)
+            return true
         default: return false
         }
     }
@@ -92,6 +95,7 @@ struct PlayStationSettingsScreen: View {
             if row.id == "ps_microphone", !value {
                 Task { @MainActor in
                     if await AVAudioApplication.requestRecordPermission() { settings.microphone = true }
+                    else { toasts?.show(L("ps_microphone_denied"), icon: Symbols.warning, kind: .warning) }
                 }
             } else { settings.set(row.id, !value) }
         case .choice(_, _, let selected):
@@ -104,7 +108,7 @@ struct PlayStationSettingsScreen: View {
     }
     private func choices(_ key: String) -> [String] {
         switch key {
-        case "list_resolution": ["640x360", "1280x720", "1920x1080"]
+        case "list_resolution": ["640x360", "960x540", "1280x720", "1920x1080"]
         case "list_fps": ["30", "60"]
         case "video_format": ["neverh265", "forceh265"]
         case "ps_audio_buffer": ["low", "normal", "high"]
@@ -137,7 +141,7 @@ struct PlayStationSettingsScreen: View {
         let keys = [
             ["list_resolution", "list_fps", "ps_auto_bitrate", "seekbar_bitrate_kbps", "ps_unlock_bitrate", "video_format", "checkbox_enable_hdr", "frame_pacing"],
             ["checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_video_scale_mode", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"],
-            ["checkbox_prevent_packet_loss", "checkbox_enable_pip"],
+            ["checkbox_enable_pip"],
             ["checkbox_enable_rumble", "list_rumble_feel", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons"], []
         ][tab]
         var result = keys.compactMap { key -> SettingRow? in
@@ -152,6 +156,7 @@ struct PlayStationSettingsScreen: View {
                 if key == "video_format" { labels = ["H.264", "HEVC"] }
                 else if key == "frame_pacing" { labels = [L("pacing_phase_lock"), L("pacing_balanced"), L("pacing_balanced_alt"), L("pacing_smoothness")] }
                 else if key == "list_rumble_feel" { labels = RumblePreset.allCases.map { L($0.labelKey) } }
+                else if key == "list_resolution" { labels = options }
                 else if case .choice(let catalog) = spec.kind { labels = catalog.map(\.label) }
                 else { labels = options }
                 let index = options.firstIndex(of: settings.string(key)) ?? 0
@@ -170,13 +175,18 @@ struct PlayStationSettingsScreen: View {
             return row
         }
         if tab == 2 {
-            result += [toggle("ps_keyframe_on_loss", "ps_settings_keyframe_title", "ps_settings_keyframe_description"), toggle("ps_visible_loss", "ps_settings_visible_loss_title", "ps_settings_visible_loss_description"), psChoice("ps_video_queue", "ps_settings_video_queue_title", "ps_settings_video_queue_description", [L("ps_settings_video_queue_few"), L("ps_settings_video_queue_normal"), L("ps_settings_video_queue_many")])]
+            result += [toggle("ps_keyframe_on_loss", "ps_settings_keyframe_title", "ps_settings_keyframe_description"), toggle("ps_visible_loss", "ps_settings_visible_loss_title", "ps_settings_visible_loss_description")]
         }
         if tab == 3 {
             result += [toggle("ps_touchscreen_touchpad", "ps_settings_touchscreen_touchpad_title", "ps_settings_touchscreen_touchpad_description"), psChoice("ps_gyro_aim", "ps_settings_gyro_aim_title", "ps_settings_gyro_aim_description", [L("ps_settings_gyro_aim_off"), L("ps_settings_gyro_aim_l2"), L("ps_settings_gyro_aim_always")])]
             for axis in ["h", "v"] { let key = "ps_gyro_aim_\(axis)"; result.append(SettingRow(id: key, tab: .controls, section: "", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_\(axis)_title"), value: .slider(value: settings.integer(key), range: 25...300, step: 5, divisor: 1, unit: " %"), help: L("ps_settings_gyro_aim_\(axis)_description"))) }
         }
-        if tab == 4 { result += [psChoice("ps_audio_buffer", "ps_settings_audio_buffer_title", "ps_settings_audio_buffer_description", [L("ps_settings_audio_buffer_low"), L("ps_settings_audio_buffer_normal"), L("ps_settings_audio_buffer_high")]), toggle("ps_swap_channels", "ps_settings_swap_channels_title", "ps_settings_swap_channels_description"), toggle("ps_microphone", "ps_settings_microphone_title", "ps_settings_microphone_description")] }
+        if tab == 4 {
+            result += [psChoice("ps_audio_buffer", "ps_settings_audio_buffer_title", "ps_settings_audio_buffer_description", [L("ps_settings_audio_buffer_low"), L("ps_settings_audio_buffer_normal"), L("ps_settings_audio_buffer_high")]), toggle("ps_swap_channels", "ps_settings_swap_channels_title", "ps_settings_swap_channels_description")]
+            #if !os(tvOS)
+            result.append(toggle("ps_microphone", "ps_settings_microphone_title", "ps_settings_microphone_description"))
+            #endif
+        }
         return result
     }
 }

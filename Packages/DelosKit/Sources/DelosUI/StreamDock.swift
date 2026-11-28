@@ -332,12 +332,7 @@ struct StreamMenu: View {
             if let page = item.page { controller.openMenuPage(page) }
         case .disconnect: Task { await controller.leave(quit: false, scene: true) }
         case .quit:
-            if controller.menuVariant == .playStation {
-                controller.playStationActions?.restMode()
-                Task { await controller.leave(quit: false, scene: true) }
-            } else {
-                Task { await controller.leave(quit: true, scene: true) }
-            }
+            Task { await controller.leave(quit: true, scene: true) }
         }
     }
 

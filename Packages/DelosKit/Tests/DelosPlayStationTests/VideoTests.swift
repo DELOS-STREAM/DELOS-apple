@@ -2,6 +2,28 @@ import Testing
 @testable import DelosPlayStation
 
 struct VideoTests {
+    @Test func streamInfoParameterSetsPrecedeEveryKeyframeAndSwitchProfiles() {
+        for hevc in [false, true] {
+            var assembler = PSVideoAssembler(hevc: hevc, fecDecoder: { _, _, _ in false })
+            let sets: [UInt8] = hevc
+                ? [0, 0, 1, 64, 1, 0, 0, 1, 66, 1, 0, 0, 1, 68, 1, 0xC0]
+                : [0, 0, 1, 0x67, 0x01, 0, 0, 1, 0x68, 0x02]
+            let key: [UInt8] = hevc ? [0, 0, 1, 38, 1, 0xAC] : [0, 0, 1, 0x65, 0x88]
+            let nonParameter: [UInt8] = hevc ? [0, 0, 1, 78, 1] : [0, 0, 1, 0x06, 0x01]
+            assembler.setParameterSets(sets + nonParameter)
+            for index in 1...2 {
+                let result = assembler.add(.init(frameIndex: index, unitIndex: 0, unitsInFrame: 1, fecUnits: 0,
+                                                 payload: [0, 0] + key))
+                guard case .frame(let frame) = result.first else { Issue.record("Missing keyframe"); return }
+                #expect(frame.data == sets + key)
+            }
+            let replacement: [UInt8] = hevc ? [0, 0, 1, 66, 1, 0x01] : [0, 0, 1, 0x67, 0x03]
+            assembler.setParameterSets(replacement)
+            let result = assembler.add(.init(frameIndex: 3, unitIndex: 0, unitsInFrame: 1, fecUnits: 0, payload: [0, 0] + key))
+            guard case .frame(let frame) = result.first else { Issue.record("Missing profile keyframe"); return }
+            #expect(frame.data == replacement + key)
+        }
+    }
     @Test func h264NonIDRSliceTypes() {
         #expect(PSNAL.sliceType([0, 0, 1, 0x41, 0x88], hevc: false) == 2)
         #expect(PSNAL.sliceType([0, 0, 1, 0x41, 0x98], hevc: false) == 0)

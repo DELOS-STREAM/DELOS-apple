@@ -1,3 +1,4 @@
+import AVFAudio
 import DelosCore
 import DelosInput
 import DelosMedia
@@ -15,7 +16,7 @@ final class PlayStationLiveStream: StreamSteps {
     let events: AsyncStream<StreamEvent>
     var input: (any StreamInputSink)? { controls }
     let serverCommands: [String] = []
-    let statisticsSource: StreamStatisticsSource? = nil
+    let statisticsSource: StreamStatisticsSource?
     var clipboard: ClipboardSync? { nil }
     var waiting: (@MainActor () -> Void)?
     let warnings: [String] = []
@@ -33,10 +34,16 @@ final class PlayStationLiveStream: StreamSteps {
     /// The microphone for the console's voice chat (the PlayStation setting with the permission granted); nil without one.
     private var microphone: MicrophoneCapture?
     private let wantsMicrophone: Bool
+    private let audioSession = PlayStationAudioSession()
 
     init(host: String, console: PSRegisteredConsole, name: String, request: PSStreamRequest, options: PSStream.Options,
-         audioBufferFrames: (start: Int, max: Int), microphone: Bool, renderer: any VideoRenderer) {
+         audioBufferFrames: (start: Int, max: Int), microphone: Bool, swapChannels: Bool = false,
+         touchscreenTouchpad: Bool = true, renderer: any VideoRenderer) {
+        #if os(tvOS)
+        wantsMicrophone = false
+        #else
         wantsMicrophone = microphone
+        #endif
         self.host = host
         self.console = console
         self.request = request
@@ -46,10 +53,14 @@ final class PlayStationLiveStream: StreamSteps {
         events = stream
         emit = continuation
         session = PSSession(host: host, console: console)
-        let video = VideoOutput(renderer: WatchdogVideoRenderer(renderer: renderer), supportedFormats: DecoderSupport.device)
-        receiver = Receiver(video: video, audio: AudioOutput(), hdr: request.hdr, hevc: request.codec != .h264,
-                            fps: request.fps, buffer: audioBufferFrames, events: continuation)
-        controls = PlayStationInput()
+        let watchdog = WatchdogVideoRenderer(renderer: renderer)
+        let video = VideoOutput(renderer: watchdog, supportedFormats: DecoderSupport.device)
+        let session = session
+        statisticsSource = StreamStatisticsSource(video: video.statistics, renderer: renderer, watchdog: watchdog,
+                                                  roundTrip: { await session.stream?.estimatedRoundTrip() })
+        receiver = Receiver(video: video, audio: AudioOutput(managesAudioSession: false), hdr: request.hdr, hevc: request.codec != .h264,
+                            fps: request.fps, buffer: audioBufferFrames, swapChannels: swapChannels, events: continuation)
+        controls = PlayStationInput(touchscreenTouchpad: touchscreenTouchpad)
     }
 
     /// The console's session: woken and opened (retried while a console in rest mode wakes), up to its session id.
@@ -67,25 +78,29 @@ final class PlayStationLiveStream: StreamSteps {
         emit.yield(.stageStarting(.controlStreamStart))
         let receiver = receiver
         do {
-            try await session.start(request: request, options: options, listener: receiver)
+            try audioSession.prepare(microphone: wantsMicrophone)
+            try await session.start(request: request, options: options, listener: receiver,
+                                    configure: { stream in receiver.keyframe = { stream.requestKeyframe() } })
         } catch PSSession.Failure.noSessionID {
             // A console just waking: one more try with a fresh session (PsConnection's SESSION_ID_TRIES)
             await session.close()
             do {
-                try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3)
+                try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3,
+                                        configure: { stream in receiver.keyframe = { stream.requestKeyframe() } })
             } catch {
+                DiagLog.e("PlayStation", "Connection retry failed: \(error)")
                 emit.yield(.stageFailed(.controlStreamStart, errorCode: -1))
                 throw .stageFailed(.controlStreamStart, errorCode: -1)
             }
         } catch is CancellationError {
             throw .cancelled
         } catch {
+            DiagLog.e("PlayStation", "Connection failed: \(error)")
             emit.yield(.stageFailed(.controlStreamStart, errorCode: -1))
             throw .stageFailed(.controlStreamStart, errorCode: -1)
         }
         guard let stream = await session.stream else { throw .stageFailed(.videoStreamStart, errorCode: -1) }
         controls.stream = stream
-        receiver.keyframe = { stream.requestKeyframe() }
         emit.yield(.stageComplete(.controlStreamStart))
         emit.yield(.connectionStarted)
         // The console always takes the controller's motion (its state packet carries gyro and acceleration): the input sends
@@ -94,9 +109,14 @@ final class PlayStationLiveStream: StreamSteps {
         emit.yield(.motionEventState(controller: 0, motionType: 2, reportRateHz: 200))
         if wantsMicrophone {
             let capture = MicrophoneCapture { frame in stream.sendMicrophone(frame) }
-            if capture.start() {
+            do {
+                guard try capture.start() else { throw NSError(domain: "PlayStationMicrophone", code: -1) }
                 microphone = capture
                 await session.connectMicrophone()
+            } catch {
+                DiagLog.e("PlayStation", "Microphone capture failed: \(error)")
+                await session.close()
+                throw .stageFailed(.audioStreamStart, errorCode: -1)
             }
         }
     }
@@ -107,6 +127,7 @@ final class PlayStationLiveStream: StreamSteps {
         controls.stream = nil
         await session.close()
         receiver.cleanup()
+        audioSession.restore()
         emit.finish()
     }
 
@@ -137,6 +158,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     private let video: VideoOutput
     private let audio: AudioOutput
     private let hdr: Bool
+    private let swapChannels: Bool
     private let hevc: Bool
     private let fps: Int
     private let events: AsyncStream<StreamEvent>.Continuation
@@ -146,13 +168,14 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     var keyframe: (@Sendable () -> Void)?
 
     init(video: VideoOutput, audio: AudioOutput, hdr: Bool, hevc: Bool, fps: Int, buffer: (start: Int, max: Int),
-         events: AsyncStream<StreamEvent>.Continuation) {
+         swapChannels: Bool = false, events: AsyncStream<StreamEvent>.Continuation) {
         self.video = video
         self.audio = audio
         self.hdr = hdr
         self.hevc = hevc
         self.fps = fps
         self.events = events
+        self.swapChannels = swapChannels
         jitter = PSAudioJitter(startFrames: buffer.start, maxFrames: buffer.max)
     }
 
@@ -161,19 +184,24 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     func psStreamInfo(width: Int, height: Int, videoHeader: [UInt8], audioHeader: [UInt8]?) {
         let format: VideoFormats = hevc ? (hdr ? .hevcMain10 : .hevc) : .h264
         videoReady = video.setup(format: format, width: width, height: height, frameRate: fps)
+        if !videoReady { events.yield(.terminated(.error(-1))) }
         if let h = audioHeader, h.count >= 10, !audioReady {
             let channels = max(1, Int(h[0]))
             let rate = Int(h[2]) << 24 | Int(h[3]) << 16 | Int(h[4]) << 8 | Int(h[5])
             let frame = Int(h[6]) << 24 | Int(h[7]) << 16 | Int(h[8]) << 8 | Int(h[9])
             let opus = OpusMultistreamConfiguration(sampleRate: rate, channelCount: channels, streams: 1,
                                                      coupledStreams: channels > 1 ? 1 : 0,
-                                                     samplesPerFrame: frame > 0 ? frame : 480, mapping: channels > 1 ? [0, 1] : [0])
+                                                     samplesPerFrame: frame > 0 ? frame : 480, mapping: channels > 1 ? (swapChannels ? [1, 0] : [0, 1]) : [0])
             audioReady = audio.setup(configuration: .stereo, opus: opus)
             if audioReady { audio.start() }
         }
     }
 
-    func psStreamProfile(width: Int, height: Int, videoHeader: [UInt8]) {}
+    func psStreamProfile(width: Int, height: Int, videoHeader: [UInt8]) {
+        let format: VideoFormats = hevc ? (hdr ? .hevcMain10 : .hevc) : .h264
+        videoReady = video.setup(format: format, width: width, height: height, frameRate: fps)
+        if !videoReady { events.yield(.terminated(.error(-1))) }
+    }
 
     func psStreamVideo(_ unit: PSVideoAccessUnit) {
         guard videoReady else { return }
@@ -207,14 +235,61 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     func psStreamRtt(ms: Int, varianceMs: Int) {}
 
+    func psStreamConnectionStatus(poor: Bool) { events.yield(.connectionStatus(poor ? .poor : .okay)) }
+
     func psStreamEnded(reason: String) {
-        events.yield(.terminated(.graceful))
+        DiagLog.e("PlayStation", reason)
+        events.yield(.terminated(.error(-1)))
     }
 
     func cleanup() {
         video.cleanup()
         audio.stop()
         audio.cleanup()
+    }
+}
+
+/// One owner prepares the category before the first STREAMINFO starts playback, and restores it after both engines stop.
+@MainActor private final class PlayStationAudioSession {
+    #if !os(macOS)
+    private var previous: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
+    #endif
+
+    func prepare(microphone: Bool) throws {
+        #if !os(macOS)
+        guard previous == nil else { return }
+        let session = AVAudioSession.sharedInstance()
+        previous = (session.category, session.mode, session.categoryOptions)
+        do {
+            #if os(iOS)
+            if microphone {
+                try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers])
+            } else {
+                try session.setCategory(.playback, mode: .moviePlayback)
+            }
+            #else
+            try session.setCategory(.playback, mode: .moviePlayback)
+            #endif
+            try session.setPreferredIOBufferDuration(0.005)
+            try session.setActive(true)
+        } catch {
+            DiagLog.e("PlayStation", "Audio session setup failed: \(error)")
+            restore()
+            throw error
+        }
+        #endif
+    }
+
+    func restore() {
+        #if !os(macOS)
+        guard let previous else { return }
+        self.previous = nil
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setActive(false, options: .notifyOthersOnDeactivation)
+            try session.setCategory(previous.0, mode: previous.1, options: previous.2)
+        } catch { DiagLog.e("PlayStation", "Audio session restore failed: \(error)") }
+        #endif
     }
 }
 

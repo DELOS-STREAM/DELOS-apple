@@ -15,8 +15,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   kept in the Keychain. Not verified with a real console yet.
 - **PlayStation streams**: a paired console streams in the same stream screen as a PC game, in HEVC up to 1080p at 60 fps
   with HDR where the display supports it, or H.264. DELOS wakes the console, measures the network first and recovers lost
-  video with the console's error correction. The controller works as a DualSense, with motion, the touchpad, rumble from the
-  console's haptics, adaptive trigger effects and the light bar. Not verified with a real console yet.
+  video with the console's error correction; after a loss it shows no broken pictures and asks for a fresh keyframe. A
+  connection that goes quiet shows the poor-connection notice after 2.5 s and ends the stream after 10 s, and leaving the
+  app ends a console stream cleanly instead of freezing it. The controller works as a DualSense, with motion, the touchpad,
+  rumble from the console's haptics, adaptive trigger effects and the light bar. Not verified with a real console yet.
 - **PlayStation settings and stream menu**: PlayStation streams have settings of their own (resolution, frame rate, codec,
   HDR, automatic or fixed bitrate up to 50 or, unlocked, 200 Mbit/s with a slider coloured by what the resolution needs,
   audio buffer, gyro aiming, microphone). The stream menu of a console has Rest mode and, on More, Create, the microphone

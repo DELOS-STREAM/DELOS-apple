@@ -14,6 +14,9 @@ struct PlayStationStreamTarget {
     let audioBuffer: (start: Int, max: Int)
     let microphone: Bool
     let gyroAim: (mode: String, horizontal: Int, vertical: Int)
+    let settings: StreamSettings
+    let swapChannels: Bool
+    let touchscreenTouchpad: Bool
 
     private static let resolutions = [(640, 360), (960, 540), (1280, 720), (1920, 1080)]
 
@@ -23,7 +26,7 @@ struct PlayStationStreamTarget {
         let size = resolutions.last { $0.1 <= settings.height } ?? resolutions[0]
         let maxHeight = target.isPS5 ? 1080 : 720
         let (w, h) = size.1 > maxHeight ? resolutions.last { $0.1 <= maxHeight }! : size
-        let codec: PSCodec = settings.codec == "forceh264" || !target.isPS5 ? .h264 : settings.hdr ? .hevcHDR : .hevc
+        let codec: PSCodec = settings.codec == "neverh265" || !target.isPS5 ? .h264 : settings.hdr ? .hevcHDR : .hevc
         let bitrate = settings.autoBitrate ? PlayStationSettings.autoCeilingKbps(height: h) : settings.bitrateKbps
         return PSStreamRequest(width: w, height: h, fps: settings.framesPerSecond >= 60 ? 60 : 30, bitrateKbps: bitrate, codec: codec)
     }
@@ -35,11 +38,19 @@ struct PlayStationStreamTarget {
         options.holdBitrate = !settings.autoBitrate
         options.visibleLossOnly = settings.bool("ps_visible_loss")
         let buffer = settings.audioBufferFrames
+        let request = request(settings: settings, target: console.target)
+        var snapshot = settings.streamSettings
+        snapshot.resolution = StreamResolution(width: request.width, height: request.height)
+        snapshot.fps = request.fps
+        snapshot.hdr = request.hdr
+        snapshot.codec = request.codec == .h264 ? .h264 : .hevc
         return PlayStationStreamTarget(
             consoleID: record.id, name: record.name, host: record.address, console: console,
-            request: request(settings: settings, target: console.target), options: options,
+            request: request, options: options,
             audioBuffer: (buffer.initial, buffer.maximum), microphone: settings.microphone,
-            gyroAim: (settings.gyroAim, settings.gyroHorizontal, settings.gyroVertical))
+            gyroAim: (settings.gyroAim, settings.gyroHorizontal, settings.gyroVertical),
+            settings: snapshot, swapChannels: settings.bool("ps_swap_channels"),
+            touchscreenTouchpad: settings.bool("ps_touchscreen_touchpad"))
     }
 }
 
@@ -52,7 +63,9 @@ struct PlayStationStreamTarget {
 /// The stream menu's PlayStation actions on the running stream's steps.
 @MainActor final class PlayStationActionsBridge: PlayStationStreamActions {
     weak var stream: PlayStationLiveStream?
-    func restMode() { let s = stream; Task { await s?.restMode() } }
+    func restMode() async { await stream?.restMode() }
+    var microphoneAvailable: Bool { stream?.microphoneAvailable ?? false }
+    var microphoneMuted: Bool { stream?.microphoneMuted ?? true }
     func create() { stream?.tapCreate() }
     func setMicrophoneMuted(_ muted: Bool) { let s = stream; Task { await s?.setMicrophoneMuted(muted) } }
     func setGyroAim(_ mode: String) {

@@ -19,6 +19,7 @@ public final class MicrophoneCapture: @unchecked Sendable {
     private var pending: [Int16] = []
     private let lock = NSLock()
     private var mutedFlag = false
+    private var tapInstalled = false
 
     /// Whether frames are dropped instead of sent (the stream menu's microphone mute).
     public var muted: Bool {
@@ -30,8 +31,8 @@ public final class MicrophoneCapture: @unchecked Sendable {
         self.send = send
     }
 
-    /// Starts capturing; false when the microphone or the encoder is not available.
-    public func start() -> Bool {
+    /// Starts capturing. The stream owns and prepares the audio session before playback or capture starts.
+    public func start() throws -> Bool {
         #if os(tvOS)
         return false
         #else
@@ -41,13 +42,8 @@ public final class MicrophoneCapture: @unchecked Sendable {
         }
         encoder = enc
         delos_opus_set_cbr(enc, Self.bitrate)
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers])
-        try? session.setActive(true)
-        #endif
         let input = engine.inputNode
-        try? input.setVoiceProcessingEnabled(true)
+        do { try input.setVoiceProcessingEnabled(true) } catch { stop(); throw error }
         let native = input.outputFormat(forBus: 0)
         guard let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Self.rate, channels: 1, interleaved: true),
               let conv = AVAudioConverter(from: native, to: target) else { stop(); return false }
@@ -56,7 +52,8 @@ public final class MicrophoneCapture: @unchecked Sendable {
             // On the tap's own thread: one 10 ms buffer converts and encodes in well under its duration
             self?.lock.withLock { self?.convertAndEncode(buffer, to: target) }
         }
-        do { try engine.start() } catch { stop(); return false }
+        tapInstalled = true
+        do { try engine.start() } catch { stop(); throw error }
         return true
         #endif
     }
@@ -85,7 +82,7 @@ public final class MicrophoneCapture: @unchecked Sendable {
     }
 
     public func stop() {
-        engine.inputNode.removeTap(onBus: 0)
+        if tapInstalled { engine.inputNode.removeTap(onBus: 0); tapInstalled = false }
         engine.stop()
         lock.withLock {
             if let encoder { opus_encoder_destroy(encoder) }

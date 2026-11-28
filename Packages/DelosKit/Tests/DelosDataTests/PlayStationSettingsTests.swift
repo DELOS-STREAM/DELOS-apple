@@ -4,6 +4,32 @@ import Testing
 
 @MainActor
 struct PlayStationSettingsTests {
+    @Test func consoleSnapshotLoadsPictureInputAndOverlayFromItsOwnSuite() {
+        let suite = "ps-settings-test-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = PlayStationSettings(defaults: defaults)
+        settings.codec = "neverh265"
+        settings.hdr = true
+        settings.set("checkbox_sgsr", true)
+        settings.set("list_sgsr_quality", "sharpen")
+        settings.set("seekbar_sgsr_sharpness", 75)
+        settings.set("frame_pacing", "smoothness")
+        settings.set("seekbar_deadzone", 15)
+        settings.set("checkbox_flip_face_buttons", true)
+        settings.set("checkbox_enable_rumble", false)
+        settings.keepStatisticsOverlay(.compact)
+        let snapshot = PlayStationSettings(defaults: defaults).streamSettings
+        #expect(snapshot.codec == .h264 && !snapshot.hdr)
+        #expect(snapshot.bool(.upscaler))
+        #expect(snapshot.text(.upscalerMode) == "sharpen")
+        #expect(snapshot.int(.upscalerSharpness) == 75)
+        #expect(snapshot.framePacing == .smoothness)
+        #expect(snapshot.statisticsOverlay == .compact)
+        #expect(snapshot.int(.deadzone) == 15)
+        #expect(snapshot.bool(.flipFaceButtons))
+        #expect(!snapshot.rumble.enabled)
+    }
     @Test func defaultsAndPersistence() {
         let suite = "ps-settings-test-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
@@ -46,11 +72,8 @@ struct PlayStationSettingsTests {
         #expect(defaults.object(forKey: "ps_gyro_aim_sensitivity") == nil)
         #expect(settings.audioBufferFrames.initial == 2)
         #expect(settings.audioBufferFrames.maximum == 6)
-        #expect(settings.videoQueueFrames == 2)
         settings.audioBuffer = "high"
         #expect(settings.audioBufferFrames.initial == 6)
         #expect(settings.audioBufferFrames.maximum == 12)
-        settings.set("ps_video_queue", "many")
-        #expect(settings.videoQueueFrames == 8)
     }
 }
