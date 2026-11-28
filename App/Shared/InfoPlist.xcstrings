@@ -1,6 +1,71 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "NSPhotoLibraryAddUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS ukládá pořízené snímky hry do Fotek."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS speichert deine Spiel-Screenshots in Fotos."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS saves the game screenshots you take to Photos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS guarda las capturas del juego que haces en Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS enregistre vos captures de jeu dans Photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOSで撮影したゲームのスクリーンショットを写真に保存します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS에서 촬영한 게임 스크린샷을 사진에 저장합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS salva as capturas de jogo que você faz no Fotos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS зберігає зроблені знімки гри у Фотографіях."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 将你拍摄的游戏截图保存到照片。"
+          }
+        }
+      }
+    },
     "CFBundleDisplayName": {
       "comment": "The app's name under its icon. DELOS is never translated. The catalog also gives the app bundle its languages, so iOS shows the package's strings in the user's language.",
       "extractionState": "manual",

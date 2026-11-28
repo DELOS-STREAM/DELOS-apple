@@ -257,6 +257,8 @@ final class MetalPipeline: @unchecked Sendable {
     /// The offscreen target's size when it is not the picture's (tests).
     private let offscreenSize = Mutex<(width: Int, height: Int)?>(nil)
     private let observers = Mutex(Observers())
+
+    func screenshotBuffer() -> CVPixelBuffer? { state.withLock { $0.lastFrame?.frame.pixelBuffer } }
     /// Debug builds: the per-second throughput line (``StreamPerf``).
     private let perf: StreamPerf?
     /// The pacing is phase lock: refreshes may wait for their frame, and drawing times are measured for that.

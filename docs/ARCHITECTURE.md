@@ -296,6 +296,24 @@ of the frame, `AV1.sequenceHeader` the sequence header), and writes it once, int
 `AVSampleBufferDisplayLayer` (decision L4, the default) and `MetalRenderer` decodes them itself (see
 [The Metal renderer](#the-metal-renderer)).
 
+### Stream screenshots
+
+`VideoRenderer.screenshotBuffer()` retains the current decoded game buffer, not a screenshot of the window. Metal uses
+its existing retained frame; the display-layer renderer uses `copyDisplayedPixelBuffer()`. Picture in Picture and the
+watchdog forward to the active renderer. No copy or conversion runs in the frame loop.
+
+`ScreenshotImage` converts that buffer off the main actor at its native dimensions. Core Image expands YCbCr without
+color management; explicit ST 2084 decoding and BT.2020-to-BT.709 conversion feed an extended Reinhard shoulder with SDR
+white at 203 nits and highlight white at 1000 nits, then an opaque sRGB PNG. The Photos transaction requests only add-only access. Album creation is
+best-effort: when Photos disallows it the asset is still saved to the library; existing albums can be reused only when
+the user already granted read access. DELOS never requests that broader access for a screenshot.
+
+The iPhone/iPad camera pill sits outside the tile order. Up remembers the originating tile and Down returns there;
+popover and picker pages fade the pill away. `ScreenshotEffect` bends a blurred copy only inside a moving lens band under
+the menu gradient; its flash and motes sit above the menu. Reduced motion skips those effects and switches to the check
+and “Saved” immediately after the Photos transaction succeeds. Apple TV has no camera.
+
+
 ## Frame pacing
 
 `FramePacer` (DelosMedia) times the frames on screen. Balanced (the default on Apple, unlike Android's Lowest latency,

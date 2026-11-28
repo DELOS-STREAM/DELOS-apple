@@ -85,3 +85,6 @@ MetadataChips.swift | Capsule().fill(colors.text3.opacity(0.55).color) | separat
 SideMenuHeader.swift | Circle().fill(colors.accent2.color).opacity( | the status dot's pulse
 StreamScreen.swift | Circle().fill(colors.accent.opacity(0.16).color) | the emblem's disc on the result scrim
 ToastHost.swift | with: .color(.black.opacity(ToastTiming.shadowPeak * opacity)) | the toast's drawn shadow
+StreamCamera.swift | Capsule().fill(Color(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28)) | the dock's dark backing underneath real GlassShape
+ScreenshotEffect.swift | with: .color(.white.opacity(0.16 * flash)) | a transient shutter flash, not an interface surface
+ScreenshotEffect.swift | with: .color(color.opacity(alpha)) | emissive capture motes, not surfaces holding content

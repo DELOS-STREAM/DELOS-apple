@@ -7,7 +7,7 @@ import UIKit
 
 /// The interface's sound and haptic cues.
 public enum Cue: String, CaseIterable, Sendable {
-    case move, select, back, open, error
+    case move, select, back, open, error, screenshot
 }
 
 /// Interface cues use media-volume playback. Audio-server work and WAV preparation stay off the main actor.
@@ -62,7 +62,7 @@ public final class Feedback {
         guard hapticsEnabled else { return }
         switch cue {
         case .move, .back: selection.selectionChanged()
-        case .select, .open: impact.impactOccurred()
+        case .select, .open, .screenshot: impact.impactOccurred()
         case .error: notification.notificationOccurred(.error)
         }
         #endif

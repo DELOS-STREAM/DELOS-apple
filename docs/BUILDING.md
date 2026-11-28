@@ -75,8 +75,11 @@ router's drag handling (to 70 % of the panel's width and released, to 30 % so it
 simulator takes no scripted touch drag. The input commands change only the kind of input: `touch` and `click` begin a touch of a finger or of
 the pointer through the recognizer the window holds (`InputKindProbe`), `pad` is a controller's button press (`-DelosDemoInput
 controller -DelosDemoCommands "w4 touch"` shows a touch with a pad connected). `sh tools/sim-walkthrough.sh ipad home /tmp/home.png -DelosDemoCommands "w3 menu"` builds, creates a
-fresh simulator, launches the demo on that screen, saves an upright screenshot and deletes the simulator. Not in the demo: a stream
-surface for the stream menu and the loader (they need a running stream).
+fresh simulator, launches the demo on that screen, saves an upright screenshot and deletes the simulator.
+The offline stream dock is `-DelosScreen psdock -DelosPlayStationDemo YES -DelosPlayStationDock YES`.
+Add `-DelosCameraDemo YES` for the PC camera layout over a generated picture; `-DelosCameraFrame 0.03`, `0.2`, or `0.65`
+freezes the capture effect at that fraction of its run. These are visual fixtures, not a claimed capture or Photos save.
+The real video decoder and loader still require a running stream.
 
 Real touches (taps, holds, swipes with their speed, a pull of a scroll view) come from [AXe](https://github.com/cameroncooke/AXe)
 (`brew tap cameroncooke/axe && brew install axe`), which drives a simulator's touch input: for example

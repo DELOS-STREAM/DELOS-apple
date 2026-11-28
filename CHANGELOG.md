@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Stream screenshots**: the camera pill at the top right of the stream menu saves only the game picture to Photos on
+  iPhone and iPad, at the decoded picture's resolution. HDR highlights roll off softly into an SDR PNG. A lens wave,
+  flash and motes accompany the capture, and the camera becomes a check with “Saved” after Photos accepts it; reduced
+  motion keeps only the immediate check and label. Apple TV does not show the camera.
 - **PlayStation Remote Play**: a PC | PlayStation switch on the start screen (L1 and R1) opens the PlayStation side with its
   own blue look and starfield. Pairing finds the console on the home network or at a typed address, signs in to PlayStation
   Network for the account and takes the 8-digit PIN the console shows; on Apple TV the account ID is typed in. The keys are

@@ -579,7 +579,9 @@ public struct DelosRoot: View {
         case .stream(let hostID, let appID):
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
-                PlayStationMenuDemo(focus: entry.focus).environment(\.delosColors, .playStation)
+                PlayStationMenuDemo(focus: entry.focus)
+                    .environment(\.delosColors, UserDefaults.standard.bool(forKey: "DelosCameraDemo")
+                        ? DelosColors(palette: .delos, dark: true) : .playStation)
             } else {
             StreamScreen(
                 hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),

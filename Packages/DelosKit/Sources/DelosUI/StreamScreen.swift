@@ -238,6 +238,7 @@ struct StreamScreen: View {
         // Fully External Display Mode: the window goes to a monitor or TV before the video surface is laid out
         ExternalDisplays.shared.streamBegan(controller, fullExternal: settings.bool(.externalDisplayFullscreen))
         self.renderer = renderer
+        controller.screenshot.renderer = renderer
         self.controller = controller
         navigator.takeInput(controller) { [navigator] command in
             // A row's popup takes the commands first; B closes it before the page goes back (StreamMenuRoot.kt:250-253)

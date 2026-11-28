@@ -90,6 +90,8 @@ struct StreamMenu: View {
     @State private var animating = true
     /// The horizontal center of each tile in the menu's space, stage pixels: the caret of the popover points at it.
     @State private var tileCenters: [BarItem: Double] = [:]
+    @State private var cameraReturnID = Self.resumeID
+    @Environment(Toasts.self) private var toasts: Toasts?
 
     private typealias D = StreamDockLayout
     private typealias M = StreamMenuLayout
@@ -125,8 +127,12 @@ struct StreamMenu: View {
                 let t = now.timeIntervalSince(openedAt) * 1000
                 let exitT = closedAt.map { now.timeIntervalSince($0) * 1000 } ?? 0
                 ZStack(alignment: .topLeading) {
+                    ScreenshotEffect(controller: controller)
                     backdrop(t: t, exitT: exitT)
                     dock(t: t, exitT: exitT)
+                    #if os(iOS)
+                    camera(t: t, exitT: exitT)
+                    #endif
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
@@ -146,6 +152,7 @@ struct StreamMenu: View {
                     },
                     onClose: { controller.closePicker() })
             }
+            ScreenshotEffect(controller: controller, burst: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .coordinateSpace(name: Self.space)
@@ -173,6 +180,7 @@ struct StreamMenu: View {
         }
         // A dimmed tile that opens no page takes no focus while a popover is open: the ring stays on the tile that opened it
         .onChange(of: focus.focused) { _, now in
+            if let item = BarItem(id: now) { cameraReturnID = item.id }
             guard controller.menu.isOpen, let item = BarItem(id: now), item.page == nil, let opener = controller.menu.page.barItem else { return }
             focus.focus(opener.id)
         }
@@ -182,6 +190,25 @@ struct StreamMenu: View {
             focus.focus(opener.id)
         }
     }
+
+    #if os(iOS)
+    private func camera(t: Double, exitT: Double) -> some View {
+        let p = min(1, max(0, Motion.progress(t, delay: 60, duration: D.enter, Motion.easeOut)))
+        let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
+        return StreamCamera(focus: focus, screenshot: controller.screenshot, returnID: cameraReturnID) {
+            controller.screenshot.capture(feedback: layers?.feedback) {
+                toasts?.show(L("stream_screenshot_failed"), icon: Symbols.error, kind: .error)
+            }
+        }
+        .fixedSize()
+        .frame(width: stage.px(stage.width - 218), alignment: .trailing)
+        .offset(x: stage.px(109), y: stage.px(109 - (reducedMotion ? 0 : 24 * (1 - p))))
+        .opacity(p * (1 - leaving) * (popOpen || controller.picker != nil ? 0 : 1))
+        .animation(reducedMotion ? nil : .easeOut(duration: Motion.fade / 1000), value: popOpen)
+        .allowsHitTesting(open && !popOpen && controller.picker == nil)
+        .accessibilityHidden(popOpen || controller.picker != nil)
+    }
+    #endif
 
     /// The center of the tile that opened the open page: its caret's point.
     private var anchorX: Double {
@@ -236,7 +263,7 @@ struct StreamMenu: View {
             tilesRow(t: t, exitT: exitT, geometry: geometry)
             DockHead(title: controller.appName, t: t, exitT: exitT, hidden: headHidden(geometry))
                 .offset(x: stage.px(geometry.tilesLeft))
-            DockCaption(text: caption, popOpen: popOpen, t: t, exitT: exitT)
+            DockCaption(text: caption, popOpen: popOpen || focus.focused == AnyHashable(StreamScreenshot.focusID), t: t, exitT: exitT)
                 .frame(width: stage.px(M.captionWidth), height: stage.px(M.captionHeight(textScale: stage.textScale)), alignment: .top)
                 .offset(x: stage.px((stage.width - M.captionWidth) / 2), y: stage.px(captionTop))
         }
@@ -269,6 +296,7 @@ struct StreamMenu: View {
         let focusedIndex = tiles.firstIndex { focus.focused == AnyHashable($0.id) }
         let row = ZStack(alignment: .topLeading) {
             DockRing(index: focusedIndex ?? 0, t: t, exitT: exitT, count: tiles.count)
+                .opacity(focus.focused == AnyHashable(StreamScreenshot.focusID) ? 0 : 1)
             ForEach(Array(tiles.enumerated()), id: \.element) { index, item in
                 tile(item, index: index, t: t, exitT: exitT)
                     .offset(x: stage.px(D.tileLeft(index)))
@@ -301,6 +329,9 @@ struct StreamMenu: View {
             if index == 0 { moves[.left] = AnyHashable(tiles[last].id) }
             if index == last { moves[.right] = AnyHashable(tiles[0].id) }
         }
+        #if os(iOS)
+        if !popOpen { moves[.up] = AnyHashable(StreamScreenshot.focusID) }
+        #endif
         let works = StreamMenuNavigation.tileWorks(opensPage: item.page != nil, popoverOpen: popOpen)
         return FocusItem(
             id: item.id, model: focus, moves: moves, clickCue: works ? cue(item) : nil, action: { activate(item) }

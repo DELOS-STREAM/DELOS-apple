@@ -59,6 +59,8 @@ public final class MetalRenderer: VideoRenderer {
         pipeline.enqueue(sample)
     }
 
+    public func screenshotBuffer() -> CVPixelBuffer? { pipeline.screenshotBuffer() }
+
     public func flush() {
         pipeline.flush()
     }

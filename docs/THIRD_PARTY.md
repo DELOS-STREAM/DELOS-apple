@@ -62,6 +62,16 @@ library. Original to DELOS, project license.
 | `ui_open.wav` | `6aaa9375991c24123c5f582bd3431acba8a6e0d691bb2aae2bf363641e2c769e` |
 | `ui_select.wav` | `c896cdcc6cf480adb352d6db7680b1f2068fd0eff364904b0db44c46baf7cc47` |
 
+The screenshot cue has four original DELOS synthesized takes, imported without conversion. Playback currently uses the
+first take unless the interface-sound player supports take selection.
+
+| File | SHA-256 |
+|---|---|
+| `ui_screenshot.wav` | `ca5e5e0021204914fffd2b106a4e6dca54098b2f62fa6e88f06ea9c08ec13333` |
+| `ui_screenshot_v2.wav` | `c97e4a0e984b3312da9f3b4321f22dc5b1daedbc6ecab9d944e28b814bff1154` |
+| `ui_screenshot_v3.wav` | `3de601415ca844661d75d14ea23ffda0c26fc361257a4a3d5cb81c9608e3b341` |
+| `ui_screenshot_v4.wav` | `08435ce53cc9ebfd5db8760fc503c133843e09f9a771793e86b730e26c071064` |
+
 ## Test fixtures
 
 Made by `tools/media/make_fixtures.sh` with FFmpeg 9.0.2 (libx264, libx265, SVT-AV1 4.3.0) from FFmpeg's built-in
