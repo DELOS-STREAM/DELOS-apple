@@ -89,8 +89,6 @@ struct StreamScreen: View {
             if phase == .ended {
                 // The PC ended the session on its own (a stream that was leaving or failed is not "closed by the PC")
                 if old == .streaming || old == .connecting { toasts?.show(L("stream_result_host_closed"), icon: Symbols.info) }
-                // Disconnect or Quit from the menu: the exit scene bursts into the library with SELECT (`Shell.kt`'s exit arrival)
-                if case .leaving? = old, controller?.leavingScene == true { layers?.feedback?.play(.select) }
                 navigator.back()
             }
             // The result overlay shows: OPEN, and the hint bar says Select and Back to library while it is up
@@ -176,6 +174,7 @@ struct StreamScreen: View {
             controller.menuVariant = .playStation
             controller.playStationActions = bridge
         }
+        controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
         controller.rumbleConfiguration = settings.rumble
         controller.pictureInPictureEnabled = pictureInPicture
         controller.controllerOptions = ControllerOptions(settings: settings)
@@ -308,7 +307,6 @@ struct StreamScreen: View {
             }
             if command == .back {
                 // One level up: a page goes back to its row or tile, the dock resumes
-                feedback?.play(.back)
                 controller.menuBack()
                 return true
             }
@@ -357,15 +355,13 @@ struct StreamScreen: View {
         case .up, .down:
             if menu.focus.handle(command) { feedback?.play(.move) }
         case .left, .right:
-            if controller.adjustFocusedRow(command == .right ? 1 : -1, repeatCount: repeatCount) {
-                feedback?.play(.move)
-            } else if menu.focus.handle(command) {
+            if !controller.adjustFocusedRow(command == .right ? 1 : -1, repeatCount: repeatCount), menu.focus.handle(command) {
                 feedback?.play(.move)
             }
         case .options:
             // The focused choice or slider row's popup, as a second tap opens it
             switch controller.openFocusedPicker() {
-            case true?: feedback?.play(.open)
+            case true?: feedback?.play(.menuOpen)
             case false?: feedback?.play(.error)
             case nil: break
             }
@@ -592,7 +588,9 @@ struct StreamContent: View {
 
     /// A launch scene for a new attempt; its first line is the stage told so far, if any.
     private func makeDirector() -> LaunchDirector {
-        LaunchDirector(line: controller.line.isEmpty ? nil : controller.line, reducedMotion: reducedMotion, renderer: renderer)
+        let director = LaunchDirector(line: controller.line.isEmpty ? nil : controller.line, reducedMotion: reducedMotion, renderer: renderer)
+        director.onOpening = { [layers] in layers?.feedback?.play(.streamStart) }
+        return director
     }
 
     /// The launch scene's words.

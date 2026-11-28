@@ -270,7 +270,7 @@ struct DebugInfoScreen: View {
             guard row.enabled else { return true }
             switch row.value {
             case .slider, .toggle:
-                if lab?.step(row.id, by: command == .right ? 1 : -1) == true { feedback?.play(.move) }
+                if lab?.step(row.id, by: command == .right ? 1 : -1) == true { feedback?.play(row.value.changeCue) }
             default: break
             }
             // Left and right never leave the row
@@ -287,7 +287,7 @@ struct DebugInfoScreen: View {
         switch RowTouch.of(row.value, wasFocused: wasFocused, enabled: row.enabled, canPopup: false) {
         case .focusOnly: feedback?.play(.move)
         case .activate, .pick:
-            if case .toggle = row.value { feedback?.play(.select) } else { feedback?.play(.open) }
+            if case .toggle = row.value { feedback?.play(.toggle) } else { feedback?.play(.open) }
             activate(row)
         case .error: feedback?.play(.error)
         case .adjust, .none: break
@@ -351,7 +351,7 @@ struct DebugInfoScreen: View {
                                     feedback?.play(.error)
                                     return
                                 }
-                                if lab?.step(row.id, by: direction) == true { feedback?.play(.move) }
+                                if lab?.step(row.id, by: direction) == true { feedback?.play(row.value.changeCue) }
                             })
                     }
                     .id(row.id)

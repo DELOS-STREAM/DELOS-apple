@@ -108,6 +108,35 @@ private func streaming(
 @Suite struct StreamMenuControllerTests {
     private let later = Date.now.addingTimeInterval(1)
 
+    @Test func popupNavigationKeepsCloseDistinctFromDeeperBack() async {
+        let (controller, _) = await streaming(brightness: FakeBrightness())
+        var cues: [Cue] = []
+        controller.playCue = { cues.append($0) }
+        controller.openMenu()
+        controller.openMenuPage(.brightness)
+        controller.menuBack()
+        controller.openMenuPage(.more)
+        controller.openMenuPage(.mouse)
+        controller.menuBack()
+        controller.menuBack()
+        #expect(cues == [.menuOpen, .menuClose, .menuOpen, .open, .back, .menuClose])
+        await controller.leave(quit: false)
+    }
+
+    @Test func sliderLimitsAreSilentAndARealStepSounds() async {
+        let (controller, _) = await streaming(brightness: FakeBrightness())
+        controller.openMenu()
+        controller.setBrightness(100)
+        controller.openMenuPage(.brightness)
+        var cues: [Cue] = []
+        controller.playCue = { cues.append($0) }
+        #expect(controller.adjustFocusedRow(1))
+        #expect(cues.isEmpty)
+        #expect(controller.adjustFocusedRow(-1))
+        #expect(cues == [.step])
+        await controller.leave(quit: false)
+    }
+
     @Test func theTilesAreTheDevicesAndBrightnessNeedsADeviceToSetItOn() async {
         let (phoneController, _) = await streaming(brightness: FakeBrightness())
         #expect(phoneController.capabilities.tiles == [.resume, .keyboard, .overlay, .brightness, .bitrate, .upscaler, .more, .disconnect, .quit])

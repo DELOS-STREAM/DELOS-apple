@@ -127,7 +127,7 @@ struct GameSettingsScreen: View {
     /// Another tab: the focus goes to its first row, unless the tab was chosen on the tab itself (tvOS).
     private func select(_ next: GameSettingsTab, sound: Cue, keepFocus: Bool = false) {
         guard next != current else { return }
-        actions.feedback?.play(sound)
+        actions.feedback?.play(.tab)
         tab = next
         if !keepFocus, let first = model.rows(next).first { focus.focus(AnyHashable(first.id)) }
     }
@@ -177,7 +177,7 @@ struct GameSettingsScreen: View {
                     FocusItem(
                         id: row.id, model: focus,
                         menu: { model.isCustom(row.id) ? resetMenu(row) : nil },
-                        action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
+                        clickCue: row.value.pressCue, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
                     ) { focused in
                         SettingRowView(row: row, focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap), onSlide: { value in
                             focus.focus(AnyHashable(row.id))
@@ -232,7 +232,7 @@ struct GameSettingsScreen: View {
         switch command {
         case .previousTab, .nextTab:
             guard tabs.count > 1 else { return false }
-            select(current.step(command == .nextTab ? 1 : -1, among: tabs), sound: .move)
+            select(current.step(command == .nextTab ? 1 : -1, among: tabs), sound: .tab)
             return true
         case .left, .right:
             guard let row = focusedRow else { return false }
@@ -241,7 +241,7 @@ struct GameSettingsScreen: View {
                 direction *= StreamSettingsForm.sliderAcceleration(steps: (range.upperBound - range.lowerBound) / step, repeatCount: navigator.commandRepeat)
             }
             if case .toggle = row.value { return true }
-            if model.step(row.id, by: direction) { actions.feedback?.play(.move) }
+            if model.step(row.id, by: direction) { actions.feedback?.play(.step) }
             return true
         case .up:
             // A held Up stops at the first row; only a new press there goes on to Reset all
@@ -252,7 +252,7 @@ struct GameSettingsScreen: View {
             guard let row = focusedRow else { return false }
             switch RowOptions.of(row, custom: model.isCustom(row.id)) {
             case .popup:
-                actions.feedback?.play(.open)
+                actions.feedback?.play(.menuOpen)
                 openPopup(row)
             case .refuse:
                 actions.feedback?.play(.error)
@@ -270,7 +270,7 @@ struct GameSettingsScreen: View {
             actions.feedback?.play(.error)
             return
         }
-        model.step(row.id, by: 1)
+        if model.step(row.id, by: 1) { actions.feedback?.play(row.value.changeCue) }
     }
 
     /// A tap on a row (rules in ``RowTouch/of(_:wasFocused:enabled:canPopup:)``): the first tap focuses it and shows its help, a
@@ -280,10 +280,9 @@ struct GameSettingsScreen: View {
         case .focusOnly:
             actions.feedback?.play(.move)
         case .activate:
-            if case .toggle = row.value { actions.feedback?.play(.select) } else { actions.feedback?.play(.open) }
             activate(row)
         case .pick, .adjust:
-            actions.feedback?.play(.open)
+            actions.feedback?.play(.menuOpen)
             popup = RowPopupState.open(row) { value in model.slide(row.id, to: value) }
         case .error:
             actions.feedback?.play(.error)
@@ -299,7 +298,7 @@ struct GameSettingsScreen: View {
             actions.feedback?.play(.error)
             return
         }
-        if model.step(row.id, by: direction) { actions.feedback?.play(.move) }
+        if model.step(row.id, by: direction) { actions.feedback?.play(row.value.changeCue) }
     }
 
     private func pick(_ id: String, _ index: Int) {
@@ -320,6 +319,7 @@ struct GameSettingsScreen: View {
     }
 
     private func closePopup() {
+        if popup != nil { actions.feedback?.play(.menuClose) }
         withAnimation(.easeOut(duration: 0.2)) { popup = nil }
     }
 

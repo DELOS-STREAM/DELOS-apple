@@ -32,6 +32,8 @@ final class Toasts {
     private(set) var actionPresses = 0
     @ObservationIgnored private var counter = 0
 
+    @ObservationIgnored weak var feedback: Feedback?
+    @ObservationIgnored var soundsAllowed: @MainActor () -> Bool = { true }
     /// Shows a toast and returns its id. One with an [action] stays for the Undo time unless a duration is given. Its kind
     /// is [kind], else read from the [icon] (``ToastKind/of(explicit:icon:hasAction:)``). A notice that tells more than a
     /// message gives more [maxLines].
@@ -42,6 +44,14 @@ final class Toasts {
     ) -> Int {
         counter += 1
         let shown = ToastKind.of(explicit: kind, icon: icon, hasAction: action != nil)
+        if soundsAllowed() {
+            switch shown {
+            case .info, .action: feedback?.play(.toastInfo, haptics: false)
+            case .warning: feedback?.play(.toastWarning, haptics: false)
+            case .success: feedback?.play(.toastSuccess, haptics: false)
+            case .error: feedback?.play(.error, haptics: false)
+            }
+        }
         // A toast that tells of a problem goes into the diagnostic log (`DiagLog.logToast`); the rest is not diagnostic
         switch shown {
         case .error: DiagLog.e("Toast", text)

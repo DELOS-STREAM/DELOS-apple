@@ -50,17 +50,91 @@ Interactive Entertainment Inc.; DELOS is an unofficial community app and is not 
 
 ## Sounds
 
-The five interface sounds in `Packages/DelosKit/Sources/DelosUI/Resources/Sounds/` are copied byte for byte from DELOS
-for Android (`app/src/main/res/raw/`), where `tools/sounds/make_ui_sounds.py` generates them with the Python standard
-library. Original to DELOS, project license.
+The interface sounds in `Packages/DelosKit/Sources/DelosUI/Resources/Sounds/` are original synthesis for DELOS by
+Meitoncz, released under the project license (GPL-3.0). Csound renders the chosen family at 48 kHz, 24-bit stereo;
+there are no recordings or third-party audio. `tools/sounds/make_ui_sounds.py` and `csound_family.py` preserve the
+source generator. The generator requires Python with NumPy and Csound (`brew install csound`), writes a comparison
+gallery under `build/sound-gallery/`, and installs the selected takes in the sound resource directory.
+`FeedbackTests.everyCueDecodesFourStereoTakes` checks that every cue decodes all four takes.
 
 | File | SHA-256 |
 |---|---|
-| `ui_back.wav` | `86bae9cbe479da868cf6618c91ccb54bdb235b6f637cd7eb59120f8b16893063` |
-| `ui_error.wav` | `f1f61cb7b44c6a890d523028c1496fdfe612bd6f9fca9cc0df1ae2ac7555ae16` |
-| `ui_move.wav` | `441a2145027ebbdf2a3730276f19523eee03b10af95d5b58d4fa68b05d011429` |
-| `ui_open.wav` | `6aaa9375991c24123c5f582bd3431acba8a6e0d691bb2aae2bf363641e2c769e` |
-| `ui_select.wav` | `c896cdcc6cf480adb352d6db7680b1f2068fd0eff364904b0db44c46baf7cc47` |
+| `ui_back.wav` | `7037a95d1a985104d27760ccf135853164597c181a6017d33d20a88156b9a6ce` |
+| `ui_back_v2.wav` | `0d84bcb74f253a8a74e2f8063e9a761d9c2cafdd54d5850f422d768c444a6421` |
+| `ui_back_v3.wav` | `233e06f1e4326237c37be06772af7107dd7d059af4ca04e5ed8ade5e292a00a7` |
+| `ui_back_v4.wav` | `bb75ccbc3509926d0534c0d395fbeb7743670723c34b8ed7992c91347b74034f` |
+| `ui_complete.wav` | `b7efa6713cfaf18c2ee85a4721a3be54105bb366dad06a59d82de000504a58e6` |
+| `ui_complete_v2.wav` | `0f44b683bdbf77771142e29a5ba9c745e49c17f4c05a386136943bea76171649` |
+| `ui_complete_v3.wav` | `dc6c0c5feb961e1d620596f1e51566e08cbd892e643450da889ec8973618a9a0` |
+| `ui_complete_v4.wav` | `5324f8cd076319b9a589bdb98dd51b4a9eca0f2bf20a4f3ccf2162be38b69948` |
+| `ui_error.wav` | `3ce7cd8113fe1f8814eb333e9d25f927eb8e7af53f5d9168bb3ff8693920d4dd` |
+| `ui_error_v2.wav` | `27c8da9cbe67001f19c34cb8d2dec53cd256125e0fdd1898a29daa399cd0b751` |
+| `ui_error_v3.wav` | `d5f52db6b7b6612c08337d893078227a2ab4bffe7a19c33bca372e0735021ba1` |
+| `ui_error_v4.wav` | `0b9566d797b328224cd10ac500449fee6fca0813ed17de7d7e4160c9d1823bf5` |
+| `ui_menu_close.wav` | `c0d3ea19145c726acde34a8ae14c0898035b34c63e5d99f5ec49829b9ba75340` |
+| `ui_menu_close_v2.wav` | `bb746e5557f94c6cecec503de61b813214c832fe3a74a5c309d44c56d6c08006` |
+| `ui_menu_close_v3.wav` | `1e03c1d5efea044d4ac66464345fec660c7b46a0d56a06d5fd82057ef5d7f529` |
+| `ui_menu_close_v4.wav` | `aca6432518f9d7ca4ce83b7684f2770246cc356ee3e8e6785f3dd02b92d48f06` |
+| `ui_menu_open.wav` | `77dcf0adc4a95c04264c8470c54d08a986206e33b6c9e36b3791f856aca55692` |
+| `ui_menu_open_v2.wav` | `66adf4a8bc5f8cf0b332faa325ad620407f6b0083ac655d77acdecbe795bc4b7` |
+| `ui_menu_open_v3.wav` | `7e5601d973ca2592221e590a510498dda532c69656be8fd37955d61a77bb50ac` |
+| `ui_menu_open_v4.wav` | `05135a6f59d5f6b350170cd41d98447a8f5277aecda795f89c2e03838be181ad` |
+| `ui_move.wav` | `5609fb4f6221f768b11e76bd15389176c07859221d4249648818c5fae23c1052` |
+| `ui_move_v2.wav` | `7f073da6d6f57e00dc33d7f93097bd1befbffdfd51748eaa3a055d8fe1cb7ee0` |
+| `ui_move_v3.wav` | `01772dcea2af19dae6c67f129afc306bf756429c606ec8f7af175d91ce0fb4fa` |
+| `ui_move_v4.wav` | `a4b773d5c03feeb2ae198cff1db095abc2703fe4fe925ac714df65ca00c3b6f3` |
+| `ui_open.wav` | `cd6fb9d3b2200ca276ff5475c21d0cee8bd63e36dd668359c540f0fd07268a8a` |
+| `ui_open_v2.wav` | `58dfe2e2c00358df97ac8bad2b20252e67bdfd951966050c855ae71bc7813a93` |
+| `ui_open_v3.wav` | `dd7595c33b876c89240762614513491f1538dea00f4f14cb2209133ff72be9e0` |
+| `ui_open_v4.wav` | `7813a55e650b636a4ce469aef5150c3a0d999f2df71ccc877e4ee504bc904fd1` |
+| `ui_pad_connect.wav` | `b873b6500897d8dda284acacd61c37d0ac94863d210fcf5f998c24c6063bb523` |
+| `ui_pad_connect_v2.wav` | `1b0e7e75a882cd00b3da421076adcc7c3cbd11434eefdc31f38517054e7dcff7` |
+| `ui_pad_connect_v3.wav` | `73603a258222fc8b8dfbfea5506869333318dd1f4b8782286305fb3f65710a87` |
+| `ui_pad_connect_v4.wav` | `745b16a51fa06194f253949825c99c2929e95390590b31708eb3e87866f123a2` |
+| `ui_pad_disconnect.wav` | `bde8b166c65dda38f29b0e1c03bcd8b617fae9347abff0bc7632ecfd1b22ecf5` |
+| `ui_pad_disconnect_v2.wav` | `8178c05b0244e993056db9a28869a83f1bbd5af0e668b94d7b009f6bee2d54d5` |
+| `ui_pad_disconnect_v3.wav` | `6a9cce185a3c35f6864f19a5061a8a5bc40036a55133be5477b7a912fdb2df3b` |
+| `ui_pad_disconnect_v4.wav` | `a99ad4d050c0bf102f6307f7e52bde84cdc4cbfde1c5eb345d0fb824e575b9a8` |
+| `ui_select.wav` | `fc972bc5504cceae58fd60185d04f2bbce635ea0bbc7cbc97cfe0fad876113be` |
+| `ui_select_v2.wav` | `1ec0f49e79e5ecd9974e69b0f50d12020851d5856af3ad98e6c6e8c059a71a14` |
+| `ui_select_v3.wav` | `46c7f7d04c748d674ffa15f1332b31e85a1c0146e12d369d7ad9c0037b1c158e` |
+| `ui_select_v4.wav` | `e8120222e1d8c28bfbb02cda1168051e41330d5e94f1c9e368bec04bd7ca0c45` |
+| `ui_step.wav` | `8fe1cb6542b805440366d73d50fc50ec86b491942f44e58b958b87fbae8f8f68` |
+| `ui_step_v2.wav` | `4f74a85732eed4150d9fb54070ff601dbcd49b0495b7b820de218d98c03eb174` |
+| `ui_step_v3.wav` | `1db3294a939da27c5fba75231aab0695f41678bdf921bc14b7e59d90d4deeabf` |
+| `ui_step_v4.wav` | `fa476c60768313e1762b532f19905d975fb3113fa34d4bbc2da6e53dee12a2b2` |
+| `ui_stream_end.wav` | `6283f95f8671325b2eaa59f7e166565541a8e3c5090cfbb15d7f6f04271a4db4` |
+| `ui_stream_end_v2.wav` | `f10523ce351cbbad80a8889360db45ae673208aabf86d8fe916347b3166a51b1` |
+| `ui_stream_end_v3.wav` | `e622cf2945e77371ec5cd45976d0a478558760fa18c1b4546d49d5c15344c935` |
+| `ui_stream_end_v4.wav` | `7247ecc99fa4e67c6225f6668e02a76b5478479be4e6dc6af84341452d80c2e4` |
+| `ui_stream_start.wav` | `de85b1f43bb63dfc769d8e60c0ab96bb47b995e484e3f3007ae418f4b152da2a` |
+| `ui_stream_start_v2.wav` | `2b9fb343dcea4a279834dd558e4f9151c6ffd273301c3e32581690c63e5d38a7` |
+| `ui_stream_start_v3.wav` | `91445acc28012826c5823c4680077724686ab68d5d5efd6b8c3b29a42bdceba6` |
+| `ui_stream_start_v4.wav` | `07707e8a0e5f26b708647863585bbde6f2c6b79b85ec1a8b3b825b98445089b1` |
+| `ui_tab.wav` | `7fb0e9b64b3d5de3c8d047f46ce7a13f03572c50a7adec186aab06aba0c5f82c` |
+| `ui_tab_v2.wav` | `3f20b2d52452ca1357e8024d17cc76378e3f213715de1e429eff3a26ff8325b3` |
+| `ui_tab_v3.wav` | `db26150ccdb978bcddda1882f1821db0be0ee52e053d7cae046906549c4ec742` |
+| `ui_tab_v4.wav` | `7ffa867f946d151e7e4850192fd2fa683fa5411157dfad9489293fb47f75a488` |
+| `ui_toast_info.wav` | `1981a2ee717cd185136bb41f5d52f9b8ff31e3bdd00a568363878342ee56ad9b` |
+| `ui_toast_info_v2.wav` | `b2e25fedfe5b1db5fe36d51656a29fad2b539eb080e524542de00897ff3d2039` |
+| `ui_toast_info_v3.wav` | `5fce7da391fca8937c546b6ba11c1ad5bbcfdf71f0f143827aa730e0097d7b46` |
+| `ui_toast_info_v4.wav` | `898b104a33c92e89c349362dd19923e41b6f1374296623531a6079d83a38cc95` |
+| `ui_toast_success.wav` | `f4abd4c29b9123511893b36cb9a969eb4cbf245ac27bb1ccffa3317e0656c8ed` |
+| `ui_toast_success_v2.wav` | `2ac343d093351ac3ef013c7ad8bbe77bef3c7904a40a61a64804926870a4ede9` |
+| `ui_toast_success_v3.wav` | `ca64147b158b4328cf5685555039d2cb1014b76fca5d0ebea00651e30d1ca40f` |
+| `ui_toast_success_v4.wav` | `2b6fae0fe4b9e1a0e788e11afd694d11415c051aac217ce30661340ce2b6b718` |
+| `ui_toast_warning.wav` | `3a56c7ae352b71063da24cf3a294ee67aa7f56446be617c1ffd4ab787941e580` |
+| `ui_toast_warning_v2.wav` | `f2f8741281c81a5bfad775b109d910e7ca0ce785b0062eed8ae4d5179ebe8348` |
+| `ui_toast_warning_v3.wav` | `c2a8e8d2c6958da6cd6f14ad96368efb017ffbc02615f3fa709f371aeca106da` |
+| `ui_toast_warning_v4.wav` | `4cd076c85949869af5a801a08c8cad71c7864090c18a2eef3250ec1aa34a1858` |
+| `ui_toggle.wav` | `7b9d55722e8ba86436e432b23a9257a5a92eab83c064cdd80cbf5fbad78d1ed7` |
+| `ui_toggle_v2.wav` | `b4c2d7081f1fa42f0ee8f0c09fb932fafbfb0846867ba03cc7c261be8ecbb9b2` |
+| `ui_toggle_v3.wav` | `a025d69d664578b33e01d18d0aac997fb9a19a8fc0786f9824a97eafc4bc7c0c` |
+| `ui_toggle_v4.wav` | `8fbb09581614c04bd60b56e0b8a7201b58b16e3206aac79dfe69d22bbac723d9` |
+| `ui_undo.wav` | `ad6bdd37e5a2bbd90ff81c4ba7ef526c503130fc2bce7cb41ba4827f08367edf` |
+| `ui_undo_v2.wav` | `cf769419863dbd69ac5452abf3795eaf7743da1813d5560621ae5fdfa12f9d21` |
+| `ui_undo_v3.wav` | `8155c52bf301a3726a8409ec852c8d34ad34c90255605126d84bbb8d51f5f956` |
+| `ui_undo_v4.wav` | `a4db58697a95cb840938f1171c5f36855e398905f9bb82f9497ebabd748741b2` |
 
 ## Test fixtures
 

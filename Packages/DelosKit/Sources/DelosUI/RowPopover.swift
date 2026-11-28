@@ -462,7 +462,7 @@ private struct HoldStepButton: View {
     }
 
     private func stepOnce(_ steps: Int) {
-        if model.step(direction * steps) { layers?.feedback?.play(.move) }
+        if model.step(direction * steps) { layers?.feedback?.play(.step) }
     }
 }
 
@@ -494,7 +494,7 @@ private struct SliderTrackView: View {
             .contentShape(Rectangle())
             .touching(onChanged: { location in
                 let f = Swift.min(Swift.max((location.x - knob / 2) / usable, 0), 1)
-                if model.apply(spec.min + Int((Double(spec.max - spec.min) * f).rounded())) { layers?.feedback?.play(.move) }
+                _ = model.apply(spec.min + Int((Double(spec.max - spec.min) * f).rounded()))
             })
         }
         .accessibilityElement()
@@ -533,24 +533,22 @@ struct RowPopupState {
     /// value is typed the keys are the field's, and B leaves the field.
     func capture(_ command: MenuCommand, navigator: Navigator, feedback: Feedback?, close: () -> Void) {
         if navigator.isEditingText {
-            if command == .back { navigator.isEditingText = false }
+            if command == .back { navigator.isEditingText = false; feedback?.play(.back) }
             return
         }
         switch (kind, command) {
         case (_, .back):
-            feedback?.play(.back)
             close()
         case (.options, .up), (.options, .down):
             if focus.handle(command) { feedback?.play(.move) }
         case (.options, .accept):
             if focus.handle(.accept) { feedback?.play(.select) }
         case (.slider, .accept):
-            feedback?.play(.back)
             close()
         case (.slider, .left), (.slider, .right):
             guard let slider else { return }
             let steps = HoldRepeat.steps(slider.spec, repeatCount: navigator.commandRepeat)
-            if slider.step((command == .right ? 1 : -1) * steps) { feedback?.play(.move) }
+            if slider.step((command == .right ? 1 : -1) * steps) { feedback?.play(.step) }
         default:
             break
         }

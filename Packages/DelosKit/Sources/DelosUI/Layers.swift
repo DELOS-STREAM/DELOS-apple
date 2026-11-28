@@ -140,7 +140,7 @@ final class Layers {
 
     private func open(_ next: Layer, focus first: AnyHashable) {
         openedAt = .now
-        feedback?.play(.open)
+        if case .context = next { feedback?.play(.menuOpen) } else { feedback?.play(.open) }
         menuPath = []
         focus = FocusModel(initial: first)
         if case .context(_, let anchor) = next { menuAnchor = anchor }
@@ -159,7 +159,7 @@ final class Layers {
 
     /// B: a submenu goes back to its parent, with the focus on the row that opened it; otherwise the layer closes.
     func back() {
-        feedback?.play(.back)
+        if case .context = layer, menuPath.isEmpty { feedback?.play(.menuClose) } else { feedback?.play(.back) }
         if case .context = layer, let last = menuPath.last {
             menuPath = MenuPath.back(menuPath)
             focus = FocusModel(initial: Self.rowID(last))
@@ -212,7 +212,7 @@ final class Layers {
             close()
             return
         }
-        feedback?.play(.back)
+        if case .context = layer { feedback?.play(.menuClose) } else { feedback?.play(.back) }
         close()
     }
 

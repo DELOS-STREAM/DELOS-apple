@@ -434,7 +434,7 @@ private struct ArtworkContent: View, Equatable {
 
     private func select(_ next: ArtworkTab, sound: Cue) {
         guard next != model.tab else { return }
-        actions.layers.feedback?.play(sound)
+        actions.layers.feedback?.play(.tab)
         if model.sheetOpen { model.sheetOpen = false }
         model.tab = next
     }

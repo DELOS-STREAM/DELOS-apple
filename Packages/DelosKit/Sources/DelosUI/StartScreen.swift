@@ -2,6 +2,7 @@ import DelosCore
 import DelosData
 import DelosHost
 import DelosInput
+import GameController
 import SwiftUI
 
 /// The start screen (`StartScreen` in DELOS for Android's DeviceScreens.kt): the greeting, the current profile's chip at
@@ -30,7 +31,9 @@ struct StartScreen: View {
     }
 
     private func pickWorld(_ active: Bool) {
+        let changed = playStation.active != active
         playStation.active = active
+        if changed { actions.feedback?.play(.tab) }
         focus.focus(active ? playStation.store.consoles.first.map { "ps-\($0.id)" } ?? "ps-pair" : initialPC)
     }
 
@@ -437,6 +440,21 @@ public struct DelosRoot: View {
         // "Skip the start screen": straight into the default PC, once, when DELOS opens
         .task { await actions.skipStartIfChosen() }
         // Links from outside the app (`art://`), once there is a profile: the first launch keeps them until then
+        .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { note in
+            guard scenePhase == .active, shellInFront, (note.object as? GCController)?.extendedGamepad != nil else { return }
+            feedback?.play(.padConnect)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { note in
+            guard scenePhase == .active, shellInFront, (note.object as? GCController)?.extendedGamepad != nil else { return }
+            feedback?.play(.padDisconnect)
+        }
+        .onChange(of: navigator.current) { old, next in
+            switch (old, next) {
+            case (.stream, .stream), (.playStationStream, .playStationStream): break
+            case (.stream, _), (.playStationStream, _): feedback?.play(.streamEnd)
+            default: break
+            }
+        }
         .onChange(of: links.pending, initial: true) { openLink() }
         .onChange(of: profiles.isFirstRun) { openLink() }
         #if os(iOS)
@@ -486,6 +504,13 @@ public struct DelosRoot: View {
     }
 
     /// The sounds, and the controllers' and keyboards' commands (on tvOS only the ones the system has no event for).
+    private var shellInFront: Bool {
+        switch navigator.current {
+        case .stream, .playStationStream: false
+        default: true
+        }
+    }
+
     private func startInput() {
         guard input == nil else { return }
         ControllerGlyphs.shared.start()
@@ -495,6 +520,13 @@ public struct DelosRoot: View {
         self.feedback = feedback
         layers.feedback = feedback
         router.feedback = feedback
+        toasts.feedback = feedback
+        toasts.soundsAllowed = { [navigator] in
+            switch navigator.current {
+            case .stream, .playStationStream: false
+            default: true
+            }
+        }
         router.stepQuickSetting = { id, direction in quickStep(id, by: direction) }
         router.problemCard = { [navigator, layers, actions, weak router] in
             ProblemOffers.shared.shown(

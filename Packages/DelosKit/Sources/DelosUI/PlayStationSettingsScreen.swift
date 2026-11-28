@@ -10,6 +10,7 @@ struct PlayStationSettingsScreen: View {
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(Toasts.self) private var toasts: Toasts?
+    @Environment(Layers.self) private var layers: Layers?
     @State private var tab = 0
 
     private var tabs: [TabSpec<Int>] {
@@ -50,7 +51,7 @@ struct PlayStationSettingsScreen: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(rows) { row in
-                    FocusItem(id: row.id, model: focus, action: { change(row, 1) }) { on in
+                    FocusItem(id: row.id, model: focus, clickCue: nil, action: { change(row, 1) }) { on in
                         SettingRowView(row: row, focused: on, compact: stage.compact, onSlide: { settings.set(row.id, $0) }, onStep: { change(row, $0) })
                     }.reportsRowFrame(row.id)
                 }
@@ -75,7 +76,10 @@ struct PlayStationSettingsScreen: View {
             .background(GlassShape(RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface, role: .panel))
     }
     private func select(_ value: Int) {
-        tab = (value + tabs.count) % tabs.count
+        let next = (value + tabs.count) % tabs.count
+        guard next != tab else { return }
+        layers?.feedback?.play(.tab)
+        tab = next
         if let first = rows.first { focus.focus(first.id) }
     }
     private func capture(_ command: MenuCommand) -> Bool {
@@ -94,15 +98,22 @@ struct PlayStationSettingsScreen: View {
         case .toggle(let value):
             if row.id == "ps_microphone", !value {
                 Task { @MainActor in
-                    if await AVAudioApplication.requestRecordPermission() { settings.microphone = true }
-                    else { toasts?.show(L("ps_microphone_denied"), icon: Symbols.warning, kind: .warning) }
+                    if await AVAudioApplication.requestRecordPermission() {
+                        settings.microphone = true
+                        layers?.feedback?.play(.toggle)
+                    } else { toasts?.show(L("ps_microphone_denied"), icon: Symbols.warning, kind: .warning) }
                 }
-            } else { settings.set(row.id, !value) }
+            } else { settings.set(row.id, !value); layers?.feedback?.play(.toggle) }
         case .choice(_, _, let selected):
             let values = choices(row.id)
             guard !values.isEmpty else { return }
             settings.set(row.id, values[((selected ?? 0) + direction + values.count) % values.count])
-        case let .slider(value, range, step, _, _): settings.set(row.id, min(max(value + direction * step, range.lowerBound), range.upperBound))
+            layers?.feedback?.play(.step)
+        case let .slider(value, range, step, _, _):
+            let next = min(max(value + direction * step, range.lowerBound), range.upperBound)
+            guard next != value else { return }
+            settings.set(row.id, next)
+            layers?.feedback?.play(.step)
         default: break
         }
     }
