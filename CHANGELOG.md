@@ -24,8 +24,13 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   iPhone and iPad, at the decoded picture's resolution. HDR highlights roll off softly into an SDR PNG. A lens wave,
   flash and motes accompany the capture, and the camera becomes a check with “Saved” after Photos accepts it; reduced
   motion keeps only the immediate check and label. Apple TV does not show the camera.
-- **DELOS Tide (beta)**: frame generation predicts extra pictures from motion in the latest video frames on the Metal renderer, in SDR and HDR. Choose 2×, 3× or 4× in Settings or App settings, or change it live from the stream menu. The display's refresh rate limits how many pictures can be shown; real-device smoothness and image quality still need testing.
-- **Stream menu and beta labels**: the PC dock now has Bitrate, Upscaler and Frame generation together; screen brightness is on More. Tide and the upscaler carry an outlined BETA label, and statistics separate real and shown frame rates while Tide is on.
+- **DELOS Tide (beta)**: frame generation predicts extra pictures from the motion in the latest video frames on the
+  Metal renderer, in SDR and HDR, without holding a frame back. Choose 2×, 3× or 4× in Settings or App settings, or
+  change it live from the stream menu; the display's refresh rate limits how many pictures can be shown. Smoothness and
+  image quality are not verified on a real device yet.
+- **Stream menu and beta labels**: the PC dock now has Bitrate, Upscaler and Frame generation together, and screen
+  brightness moved to More. Tide and the upscaler carry an outlined BETA label, and the statistics show the game's and
+  the shown frame rate while Tide is on.
 - **Welcome film**: glowing dust gathers into the DELOS mark on black, then a shockwave opens the animated background
   and the welcome line. The original soundtrack by Meitoncz drives the animation; interface sounds off keeps it silent,
   and reduced motion shows the finished welcome without the film. Existing installations see it once after updating;
