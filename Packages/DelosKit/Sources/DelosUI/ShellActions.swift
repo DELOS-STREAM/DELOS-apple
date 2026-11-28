@@ -489,8 +489,7 @@ final class ShellActions {
         }
     }
 
-    /// Settings → About → "Replay the welcome": the boot screen again above Settings (B returns to it). Profiles and paired
-    /// PCs are kept; going on creates one more profile and ends at the start screen.
+    /// Settings → About → Replay the welcome. Profiles and paired PCs are kept; finishing returns to Settings.
     func replayWelcome() {
         go { navigator.push(.boot, focus: "begin") }
     }

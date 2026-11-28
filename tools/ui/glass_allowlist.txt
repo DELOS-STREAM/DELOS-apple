@@ -87,3 +87,4 @@ ToastHost.swift | with: .color(.black.opacity(ToastTiming.shadowPeak * opacity))
 StreamCamera.swift | Capsule().fill(Color(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28)) | the dock's dark backing underneath real GlassShape
 ScreenshotEffect.swift | with: .color(.white.opacity(0.16 * flash)) | a transient shutter flash, not an interface surface
 ScreenshotEffect.swift | with: .color(color.opacity(alpha)) | emissive capture motes, not surfaces holding content
+WelcomeIntro.swift | context.fill(disc(9 * u * halo) | the logo's animated moon halo, not a content surface

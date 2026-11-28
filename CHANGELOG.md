@@ -26,6 +26,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   motion keeps only the immediate check and label. Apple TV does not show the camera.
 - **DELOS Tide (beta)**: frame generation predicts extra pictures from motion in the latest video frames on the Metal renderer, in SDR and HDR. Choose 2×, 3× or 4× in Settings or App settings, or change it live from the stream menu. The display's refresh rate limits how many pictures can be shown; real-device smoothness and image quality still need testing.
 - **Stream menu and beta labels**: the PC dock now has Bitrate, Upscaler and Frame generation together; screen brightness is on More. Tide and the upscaler carry an outlined BETA label, and statistics separate real and shown frame rates while Tide is on.
+- **Welcome film**: glowing dust gathers into the DELOS mark on black, then a shockwave opens the animated background
+  and the welcome line. The original soundtrack by Meitoncz drives the animation; interface sounds off keeps it silent,
+  and reduced motion shows the finished welcome without the film. Existing installations see it once after updating;
+  Settings → About → Replay the welcome plays it again without changing profiles or paired PCs.
 - **PlayStation Remote Play**: a PC | PlayStation switch on the start screen (L1 and R1) opens the PlayStation side with its
   own blue look and starfield. Pairing finds the console on the home network or at a typed address, signs in to PlayStation
   Network for the account and takes the 8-digit PIN the console shows; on Apple TV the account ID is typed in. The keys are

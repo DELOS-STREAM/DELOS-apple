@@ -1,6 +1,51 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "tutorial_press_a": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": { "stringUnit": { "state": "translated", "value": "Stiskni A nebo" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Drücke A oder" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Press A or" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Pulsa A o" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Appuie sur A ou" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Aを押すか" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "A를 누르거나" } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Pressione A ou" } },
+        "uk": { "stringUnit": { "state": "translated", "value": "Натисни A або" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "按 A 或" } }
+      }
+    },
+    "tutorial_tap_screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": { "stringUnit": { "state": "translated", "value": "začni klepnutím na obrazovku" } },
+        "de": { "stringUnit": { "state": "translated", "value": "tippe zum Starten auf den Bildschirm" } },
+        "en": { "stringUnit": { "state": "translated", "value": "tap the screen to begin" } },
+        "es": { "stringUnit": { "state": "translated", "value": "toca la pantalla para empezar" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "touche l’écran pour commencer" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "画面をタップして開始" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "화면을 터치해 시작하세요" } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "toque na tela para começar" } },
+        "uk": { "stringUnit": { "state": "translated", "value": "торкнися екрана, щоб почати" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "轻触屏幕开始" } }
+      }
+    },
+    "tutorial_welcome": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": { "stringUnit": { "state": "translated", "value": "Vítej v aplikaci" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Willkommen bei" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Welcome to" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Te damos la bienvenida a" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Bienvenue sur" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ようこそ" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "환영해요" } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Boas-vindas ao" } },
+        "uk": { "stringUnit": { "state": "translated", "value": "Вітаємо в" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "欢迎来到" } }
+      }
+    },
     "align_center": {
       "extractionState": "manual",
       "localizations": {
@@ -30445,61 +30490,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tvoje PC hry, streamované z Vibepollo přímo do tvých rukou"
+            "value": "Tvůj ostrov. Tvoje brána do světa her."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine PC-Spiele, per Vibepollo direkt in deine Hände gestreamt"
+            "value": "Deine Insel. Dein Tor zur Welt des Gamings."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your PC games, streamed from Vibepollo to your hands"
+            "value": "Your island. Your gateway to the world of gaming."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus juegos de PC, en streaming desde Vibepollo a tus manos"
+            "value": "Tu isla. Tu puerta al mundo de los videojuegos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tes jeux PC, streamés de Vibepollo jusqu’entre tes mains"
+            "value": "Ton île. Ta porte vers le monde du jeu vidéo."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "VibepolloからあなたのPCゲームを、手元にストリーミング"
+            "value": "あなただけの島。ゲームの世界への入り口。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vibepollo에서 내 손안으로 스트리밍되는 PC 게임"
+            "value": "나만의 섬. 게임의 세계로 향하는 관문."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seus jogos de PC, transmitidos do Vibepollo direto para suas mãos"
+            "value": "Sua ilha. Sua porta de entrada para o mundo dos games."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Твої ігри з ПК, які стрімить Vibepollo, просто в руках"
+            "value": "Твій острів. Твої ворота у світ ігор."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的 PC 游戏，从 Vibepollo 串流到你手中"
+            "value": "你的岛屿。通往游戏世界的大门。"
           }
         }
       }

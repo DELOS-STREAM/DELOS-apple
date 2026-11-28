@@ -174,6 +174,7 @@ public struct DelosRoot: View {
     @State private var appearance: Appearance
     @State private var input: MenuInput?
     @State private var feedback: Feedback?
+    @State private var introPlayback = IntroPlayback()
     /// The notice that the controller's Home button stays with the system (iOS, iPadOS and macOS 27).
     @State private var homeNotice: HomeButtonNotice?
     @State private var videoCoversBackdrop = false
@@ -231,7 +232,7 @@ public struct DelosRoot: View {
                                    metadata: metadata)
         _actions = State(initialValue: actions)
         _router = State(initialValue: ShellRouter(navigator: navigator, layers: layers, toasts: toasts, actions: actions))
-        if !profiles.isFirstRun { navigator.reset(to: .start, focus: actions.startFocus()) }
+        if !profiles.isFirstRun && !WelcomeIntroStore.needsIntro() { navigator.reset(to: .start, focus: actions.startFocus()) }
         #if DEBUG
         if DemoHarness.on { DemoHarness.navigate(navigator, actions: actions) }
         // -DelosDemoInput also works with the real data, for screenshots of the real library with the controller's hints
@@ -260,6 +261,7 @@ public struct DelosRoot: View {
         }
         // -DelosScreen create | profile opens the screen of a profile (Profile needs a profile): screenshots of its layout
         switch defaults.string(forKey: "DelosScreen") {
+        case "intro": navigator.reset(to: .boot, focus: "begin")
         case "create": navigator.push(.createProfile(editing: false), focus: CreateProfileScreen.avatarID(0))
         case "profile" where !profiles.isFirstRun: navigator.openFromNavigation(.profile, focus: "change-avatar")
         default: break
@@ -285,7 +287,7 @@ public struct DelosRoot: View {
                     // The game background shows only behind the library (`ShellBackdrop`'s heroShown)
                     // The library's filter sheet is a layer of Android's shell: its scrim covers the bar too (the screen is raised
                     // while the sheet is open) and the backdrop and the bar blur under it like the screen does
-                    if !videoCoversBackdrop {
+                    if !videoCoversBackdrop && navigator.current != .boot {
                         // An animated game background pauses while the portal into a PC is up (`animate`)
                         if playStation.active {
                             PlayStationBackground().modifier(LayerBackdropBlur(active: librarySheetOpen))
@@ -368,7 +370,7 @@ public struct DelosRoot: View {
                     artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
                 // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
                 // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
-                if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview {} else {
+                if navigator.current == .boot {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview {} else {
                     ShellHintBar(
                         hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
                         libraryRow: showsLibraryRow,
@@ -498,6 +500,7 @@ public struct DelosRoot: View {
         // An "up" of a key may never come after the app lost the keyboard
         .onChange(of: scenePhase, initial: true) { _, now in
             if now != .active { input?.forgetDown() }
+            if now != .active { introPlayback.stop() }
             // A process the system ends while the app is in front is an unclean exit (Apple TV's only signal of one)
             CrashReporter.setForeground(now == .active)
         }
@@ -555,10 +558,18 @@ public struct DelosRoot: View {
     @ViewBuilder private func screen(_ entry: Navigator.Entry) -> some View {
         switch entry.screen {
         case .boot:
-            BootScreen(
-                focus: entry.focus,
-                onBegin: { go { navigator.push(.createProfile(editing: false), focus: CreateProfileScreen.avatarID(0)) } },
-                onSkip: bootSkip)
+            WelcomeIntro(
+                focus: entry.focus, appearance: appearance, playback: introPlayback,
+                onBegin: {
+                    go {
+                        if profiles.isFirstRun { navigator.push(.createProfile(editing: false), focus: CreateProfileScreen.avatarID(0)) }
+                        else if navigator.canGoBack { navigator.back() }
+                        else { navigator.reset(to: .start, focus: actions.startFocus()) }
+                    }
+                    openLink()
+                    Task { await actions.skipStartIfChosen() }
+                },
+                onSkip: profiles.isFirstRun ? bootSkip : nil)
         case .createProfile(let editing):
             CreateProfileScreen(
                 editing: editing, initial: editing ? profiles.current : nil, focus: entry.focus, actions: actions
@@ -780,7 +791,7 @@ public struct DelosRoot: View {
 
     /// The link waiting in the inbox, handled once a profile exists (`Shell.kt`'s link effect).
     private func openLink() {
-        guard !profiles.isFirstRun, links.pending != nil, let link = links.take() else { return }
+        guard !profiles.isFirstRun, navigator.current != .boot, links.pending != nil, let link = links.take() else { return }
         actions.openLink(link)
     }
 

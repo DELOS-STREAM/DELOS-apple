@@ -40,10 +40,10 @@ public enum Screen: Hashable, Sendable {
     /// → Debug info).
     case debugInfo
 
-    /// Full-screen screens without the top bar and the hint bar: the stream and the on-screen controls' preview.
+    /// Full-screen experiences without the top bar and hint bar.
     var hidesChrome: Bool {
         switch self {
-        case .stream, .playStationStream, .oscPreview: true
+        case .boot, .stream, .playStationStream, .oscPreview: true
         default: false
         }
     }

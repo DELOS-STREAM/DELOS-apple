@@ -146,6 +146,15 @@ first take unless the interface-sound player supports take selection.
 | `ui_screenshot_v3.wav` | `3de601415ca844661d75d14ea23ffda0c26fc361257a4a3d5cb81c9608e3b341` |
 | `ui_screenshot_v4.wav` | `08435ce53cc9ebfd5db8760fc503c133843e09f9a771793e86b730e26c071064` |
 
+### Welcome soundtrack
+
+`Packages/DelosKit/Sources/DelosUI/Resources/Sounds/intro_fx.wav` is the original soundtrack made for DELOS by Meitoncz,
+copied without conversion (48 kHz, 24-bit PCM). Original to DELOS, project license. See [CREDITS.md](CREDITS.md).
+
+| File | SHA-256 |
+|---|---|
+| `intro_fx.wav` | `b1ba78bd7b0de44cc100fdb7159856c7185951c56ccebe9487e89d9c8fc6371d` |
+
 ## Test fixtures
 
 Made by `tools/media/make_fixtures.sh` with FFmpeg 9.0.2 (libx264, libx265, SVT-AV1 4.3.0) from FFmpeg's built-in

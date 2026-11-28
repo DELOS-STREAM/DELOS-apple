@@ -107,7 +107,9 @@ struct HarnessRoot: View {
     @ViewBuilder private func screen(_ entry: Navigator.Entry) -> some View {
         let navigator = fx.navigator
         switch entry.screen {
-        case .boot: BootScreen(focus: entry.focus, onBegin: {}, onSkip: {})
+        case .boot:
+            WelcomeIntro(focus: entry.focus, appearance: appearance, playback: IntroPlayback(), onBegin: {}, onSkip: {})
+                .environment(\.reducedMotion, true)
         case .createProfile(let editing):
             CreateProfileScreen(editing: editing, initial: editing ? fx.profiles.current : nil, focus: entry.focus, actions: fx.actions) { _, _ in }
         case .start:

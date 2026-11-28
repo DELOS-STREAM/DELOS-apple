@@ -1787,3 +1787,6 @@ stream_menu_tile_frame_gen
 stream_menu_row_multiplier
 stream_help_frame_generation
 stream_help_multiplier
+tutorial_welcome
+tutorial_press_a
+tutorial_tap_screen
