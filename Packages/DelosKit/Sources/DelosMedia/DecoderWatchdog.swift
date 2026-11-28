@@ -94,6 +94,9 @@ public final class WatchdogVideoRenderer: VideoRenderer {
     public var upscalerSettings: UpscalerSettings { renderer.upscalerSettings }
     public var upscalerStatus: UpscalerStatus { renderer.upscalerStatus }
     public var isSupersampling: Bool { renderer.isSupersampling }
+    public var supportsFrameGeneration: Bool { renderer.supportsFrameGeneration }
+    public var frameGenerationSettings: FrameGenerationSettings { renderer.frameGenerationSettings }
+    public func setFrameGeneration(_ settings: FrameGenerationSettings) { renderer.setFrameGeneration(settings) }
     public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) { renderer.observeUpscalerOverload(body) }
 
     func observe(_ counters: VideoPresentationCounters?, now: UInt64) {

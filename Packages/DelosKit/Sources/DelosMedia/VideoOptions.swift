@@ -121,6 +121,7 @@ public enum VariableRefreshRate: String, CaseIterable, Sendable {
 public struct VideoRenderOptions: Sendable, Equatable {
     public var scaleMode: VideoScaleMode
     public var upscaler: UpscalerSettings
+    public var frameGeneration: FrameGenerationSettings
     public var vrr: VariableRefreshRate
     /// `checkbox_reduce_refresh_rate`: Balanced prefers the lowest refresh rate that matches the stream.
     public var reduceRefreshRate: Bool
@@ -143,10 +144,12 @@ public struct VideoRenderOptions: Sendable, Equatable {
     public init(
         scaleMode: VideoScaleMode = .fit, upscaler: UpscalerSettings = UpscalerSettings(), vrr: VariableRefreshRate = .auto,
         reduceRefreshRate: Bool = false, enforceDisplayMode: Bool = false, streamWidth: Int = 0, streamHeight: Int = 0,
-        frameRate: Int = 0, hdr: Bool = false, topAligned: Bool = false, asyncDecode: Bool = false
+        frameRate: Int = 0, hdr: Bool = false, topAligned: Bool = false, asyncDecode: Bool = false,
+        frameGeneration: FrameGenerationSettings = FrameGenerationSettings()
     ) {
         self.scaleMode = scaleMode
         self.upscaler = upscaler
+        self.frameGeneration = frameGeneration
         self.vrr = vrr
         self.reduceRefreshRate = reduceRefreshRate
         self.enforceDisplayMode = enforceDisplayMode

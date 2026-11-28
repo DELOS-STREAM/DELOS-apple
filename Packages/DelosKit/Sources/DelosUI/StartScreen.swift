@@ -612,6 +612,8 @@ public struct DelosRoot: View {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosDemo"), UserDefaults.standard.string(forKey: "DelosScreen") == "stats" {
                 StatisticsHealthPreview()
+            } else if DemoHarness.on, UserDefaults.standard.string(forKey: "DelosScreen") == "tidedock" {
+                PlayStationMenuDemo(focus: entry.focus, variant: .pc)
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
                 PlayStationMenuDemo(focus: entry.focus)
                     .environment(\.delosColors, UserDefaults.standard.bool(forKey: "DelosCameraDemo")

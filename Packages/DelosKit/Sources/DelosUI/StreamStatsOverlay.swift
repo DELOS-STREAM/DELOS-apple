@@ -58,8 +58,14 @@ struct StreamStatsOverlay: View {
         VStack(alignment: .leading, spacing: stage.px(10)) {
             HStack(spacing: 0) {
                 Text(verbatim: "\(statistics.width) × \(statistics.height) · ")
-                figureText(number(statistics.renderingFPS), health: .fps(statistics.renderingFPS, sent: sentFPS), good: Self.fpsGreen.color)
-                Text(verbatim: " FPS" + (statistics.vrr ? " VRR" : ""))
+                if let game = statistics.gameFPS {
+                    figureText(number(game), health: .fps(game, sent: sentFPS), good: Self.fpsGreen.color)
+                    Text(verbatim: " / \(number(statistics.renderingFPS)) FPS" + (statistics.vrr ? " VRR" : ""))
+                        .foregroundStyle(Self.fpsGreen.color)
+                } else {
+                    figureText(number(statistics.renderingFPS), health: .fps(statistics.renderingFPS, sent: sentFPS), good: Self.fpsGreen.color)
+                    Text(verbatim: " FPS" + (statistics.vrr ? " VRR" : ""))
+                }
                 Text(verbatim: " · \(statistics.codec)\(statistics.hdr ? " HDR" : "")")
             }
             .font(DelosFonts.figtree(stage.tpx(20), .semibold))

@@ -1,201 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "stream_menu_screenshot": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Snímek obrazovky"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Screenshot"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Screenshot"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Captura de pantalla"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capture d’écran"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スクリーンショット"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "스크린샷"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Captura de tela"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Знімок екрана"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "截图"
-          }
-        }
-      }
-    },
-    "stream_menu_screenshot_saved": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uloženo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gespeichert"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardada"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrée"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存しました"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "저장했어요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salva"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Збережено"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已保存"
-          }
-        }
-      }
-    },
-    "stream_screenshot_failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Snímek se nepodařilo uložit"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Screenshot konnte nicht gespeichert werden"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not save screenshot"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo guardar la captura"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossible d’enregistrer la capture"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スクリーンショットを保存できませんでした"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "스크린샷을 저장하지 못했어요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível salvar a captura"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не вдалося зберегти знімок"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法保存截图"
-          }
-        }
-      }
-    },
     "align_center": {
       "extractionState": "manual",
       "localizations": {
@@ -31674,6 +31479,331 @@
         }
       }
     },
+    "frame_generation_2x": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2×"
+          }
+        }
+      }
+    },
+    "frame_generation_3x": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3×"
+          }
+        }
+      }
+    },
+    "frame_generation_4x": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4×"
+          }
+        }
+      }
+    },
+    "frame_generation_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vypnuto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끄기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desligada"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вимкнено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "frame_generation_unavailable_metal": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Při vykreslování přes zobrazovací vrstvu není dostupné. DELOS Tide vyžaduje Metal."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit dem Display-Layer-Renderer nicht verfügbar. DELOS Tide erfordert Metal."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable on the display-layer renderer. DELOS Tide requires Metal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No disponible con el renderizador de capa de pantalla. DELOS Tide requiere Metal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponible avec le moteur de couche d’affichage. DELOS Tide nécessite Metal."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディスプレイレイヤーレンダラーでは利用できません。DELOS TideにはMetalが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디스플레이 레이어 렌더러에서는 사용할 수 없습니다. DELOS Tide에는 Metal이 필요합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponível no renderizador de camada de exibição. DELOS Tide requer Metal."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недоступно з рендерером шару відображення. DELOS Tide потребує Metal."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示层渲染器不支持此功能。DELOS Tide 需要 Metal。"
+          }
+        }
+      }
+    },
     "game_menu_send_keys_alt_b": {
       "extractionState": "manual",
       "localizations": {
@@ -36224,6 +36354,71 @@
         }
       }
     },
+    "help_frame_generation_metal": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide odhaduje pohyb mezi posledními snímky videa a předpovídá další, aniž čeká na budoucí snímek. Nejlépe funguje s hrou při 60 fps; rychlý pohyb při 30 fps může mít artefakty. Vyžaduje vykreslování přes Metal. Počet zobrazených snímků omezuje obnovovací frekvence displeje."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide schätzt die Bewegung zwischen den letzten Videobildern und sagt zusätzliche Bilder voraus, ohne auf ein zukünftiges Bild zu warten. Am besten bei Spielen mit 60 fps; schnelle Bewegungen bei 30 fps können Artefakte zeigen. Erfordert den Metal-Renderer. Die Bildwiederholrate begrenzt die angezeigte Bildrate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide estimates motion between the latest video frames and predicts extra pictures without waiting for a future frame. Best with a game at 60 fps; fast motion at 30 fps can show artefacts. Requires the Metal renderer. The display refresh rate limits the shown frame rate."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide estima el movimiento entre los últimos fotogramas y predice imágenes adicionales sin esperar al siguiente fotograma. Funciona mejor a 60 fps; el movimiento rápido a 30 fps puede mostrar artefactos. Requiere el renderizador Metal. La frecuencia de la pantalla limita los fotogramas mostrados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide estime le mouvement entre les dernières images vidéo et prédit des images supplémentaires sans attendre une image future. Idéal pour un jeu à 60 fps ; les mouvements rapides à 30 fps peuvent présenter des artefacts. Nécessite le moteur Metal. La fréquence de l’écran limite le nombre d’images affichées."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tideは直近の映像フレーム間の動きを推定し、次のフレームを待たずに追加の画像を予測します。60 fpsのゲームに最適です。30 fpsの高速な動きでは乱れが生じる場合があります。Metalレンダラーが必要です。表示フレーム数は画面のリフレッシュレートに制限されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide는 최근 영상 프레임 사이의 움직임을 추정하고 다음 프레임을 기다리지 않고 추가 화면을 예측합니다. 60 fps 게임에서 가장 효과적이며 30 fps의 빠른 움직임에는 왜곡이 생길 수 있습니다. Metal 렌더러가 필요합니다. 표시 프레임 속도는 화면 주사율로 제한됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide estima o movimento entre os últimos quadros de vídeo e prevê imagens extras sem esperar por um quadro futuro. Funciona melhor em jogos a 60 fps; movimentos rápidos a 30 fps podem apresentar artefatos. Requer o renderizador Metal. A taxa de atualização da tela limita os quadros exibidos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide оцінює рух між останніми кадрами відео та прогнозує додаткові зображення, не чекаючи майбутнього кадру. Найкраще для гри при 60 fps; швидкий рух при 30 fps може мати артефакти. Потрібен рендерер Metal. Частота оновлення дисплея обмежує кількість показаних кадрів."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide 估算最近视频帧之间的运动，无需等待下一帧即可预测额外画面。最适合 60 fps 游戏；30 fps 下快速运动可能出现瑕疵。需要 Metal 渲染器。显示帧率受屏幕刷新率限制。"
+          }
+        }
+      }
+    },
     "help_frame_pacing": {
       "extractionState": "manual",
       "localizations": {
@@ -37065,6 +37260,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "PC 每秒发送的帧数。请与屏幕刷新率保持一致。"
+          }
+        }
+      }
+    },
+    "help_list_frame_generation_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukazují se jen snímky streamu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Bilder des Streams werden gezeigt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the frames of the stream are shown."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se muestran los fotogramas de la transmisión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seules les images du stream sont affichées."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームのフレームだけを表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림의 프레임만 보여 줍니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só os quadros da transmissão são mostrados."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показуються лише кадри трансляції."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只显示串流本身的帧。"
+          }
+        }
+      }
+    },
+    "help_list_frame_generation_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeden předpovězený snímek na snímek hry: 60 → 120 fps."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein vorhergesagtes Bild pro Spielbild: 60 → 120 fps."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One predicted frame per game frame: 60 → 120 fps."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fotograma previsto por fotograma del juego: 60 → 120 fps."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une image prédite par image du jeu : 60 → 120 fps."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲームの 1 フレームごとに予測フレーム 1 枚：60 → 120 fps。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 프레임마다 예측 프레임 1개: 60 → 120 fps."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um quadro previsto por quadro do jogo: 60 → 120 fps."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один передбачений кадр на кадр гри: 60 → 120 fps."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个游戏帧一个预测帧：60 → 120 fps。"
+          }
+        }
+      }
+    },
+    "help_list_frame_generation_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dva předpovězené snímky na snímek hry: 30 → 90 fps."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwei vorhergesagte Bilder pro Spielbild: 30 → 90 fps."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two predicted frames per game frame: 30 → 90 fps."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dos fotogramas predichos por fotograma del juego: 30 → 90 fps."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux images prédites par image du jeu : 30 → 90 fps."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲームの 1 フレームごとに予測フレーム 2 枚：30 → 90 fps。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 프레임마다 예측 프레임 2개: 30 → 90 fps."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dois quadros previstos por quadro do jogo: 30 → 90 fps."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Два передбачені кадри на кадр гри: 30 → 90 fps."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个游戏帧两个预测帧：30 → 90 fps。"
+          }
+        }
+      }
+    },
+    "help_list_frame_generation_4": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tři předpovězené snímky na snímek hry: 30 → 120 fps."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drei vorhergesagte Bilder pro Spielbild: 30 → 120 fps."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Three predicted frames per game frame: 30 → 120 fps."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tres fotogramas predichos por fotograma del juego: 30 → 120 fps."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trois images prédites par image du jeu : 30 → 120 fps."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲームの 1 フレームごとに予測フレーム 3 枚：30 → 120 fps。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 프레임마다 예측 프레임 3개: 30 → 120 fps."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Três quadros previstos por quadro do jogo: 30 → 120 fps."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Три передбачені кадри на кадр гри: 30 → 120 fps."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个游戏帧三个预测帧：30 → 120 fps。"
           }
         }
       }
@@ -66052,6 +66507,71 @@
         }
       }
     },
+    "ps_microphone_denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přístup k mikrofonu je vypnutý. Povol ho v systémovém Nastavení pro DELOS."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Mikrofonzugriff ist deaktiviert. Erlaube ihn in den Systemeinstellungen für DELOS."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone access is off. Allow it in system Settings for DELOS."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El acceso al micrófono está desactivado. Actívalo en los ajustes del sistema para DELOS."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accès au microphone est désactivé. Autorisez-le dans les réglages système pour DELOS."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイクへのアクセスが無効です。システム設定でDELOSのマイクへのアクセスを許可してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마이크 접근이 꺼져 있습니다. 시스템 설정에서 DELOS의 마이크 접근을 허용하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O acesso ao microfone está desativado. Permita-o nos ajustes do sistema para DELOS."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ до мікрофона вимкнено. Дозволь його в системних параметрах для DELOS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风访问已关闭。请在系统设置中允许DELOS访问麦克风。"
+          }
+        }
+      }
+    },
     "ps_mode_pc": {
       "extractionState": "manual",
       "localizations": {
@@ -68455,21 +68975,6 @@
             "value": "丢帧后请求关键帧"
           }
         }
-      }
-    },
-    "ps_microphone_denied": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": { "stringUnit": { "state": "translated", "value": "Přístup k mikrofonu je vypnutý. Povol ho v systémovém Nastavení pro DELOS." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Der Mikrofonzugriff ist deaktiviert. Erlaube ihn in den Systemeinstellungen für DELOS." } },
-        "en": { "stringUnit": { "state": "translated", "value": "Microphone access is off. Allow it in system Settings for DELOS." } },
-        "es": { "stringUnit": { "state": "translated", "value": "El acceso al micrófono está desactivado. Actívalo en los ajustes del sistema para DELOS." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "L’accès au microphone est désactivé. Autorisez-le dans les réglages système pour DELOS." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "マイクへのアクセスが無効です。システム設定でDELOSのマイクへのアクセスを許可してください。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "마이크 접근이 꺼져 있습니다. 시스템 설정에서 DELOS의 마이크 접근을 허용하세요." } },
-        "pt-BR": { "stringUnit": { "state": "translated", "value": "O acesso ao microfone está desativado. Permita-o nos ajustes do sistema para DELOS." } },
-        "uk": { "stringUnit": { "state": "translated", "value": "Доступ до мікрофона вимкнено. Дозволь його в системних параметрах для DELOS." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "麦克风访问已关闭。请在系统设置中允许DELOS访问麦克风。" } }
       }
     },
     "ps_settings_microphone_description": {
@@ -73213,6 +73718,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "剪贴板发送成功"
+          }
+        }
+      }
+    },
+    "setting_badge_beta": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bêta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ベータ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "베타"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бета"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测试版"
           }
         }
       }
@@ -95192,6 +95762,71 @@
         }
       }
     },
+    "stream_help_frame_generation": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide, generování snímků (beta). Nejlépe s hrou na 60 fps; na 30 fps má artefakty. Platí hned, pro tento stream."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide, Bildgenerierung (Beta). Am besten mit einem Spiel mit 60 fps; bei 30 fps zeigt sie Artefakte. Gilt sofort, für diesen Stream."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide, frame generation (beta). Best with a game at 60 fps; 30 fps shows artefacts. Applies at once, for this stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide, generación de fotogramas (beta). Mejor con un juego a 60 fps; a 30 fps muestra artefactos. Se aplica al instante, para esta transmisión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide, génération d’images (bêta). Idéal avec un jeu à 60 fps ; à 30 fps, des artefacts apparaissent. S’applique aussitôt, pour ce stream."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide（フレーム生成、ベータ版）。60 fps のゲームで最適です。30 fps ではアーティファクトが出ます。このストリームにすぐ適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide, 프레임 생성(베타). 60 fps 게임에서 가장 좋습니다. 30 fps에서는 아티팩트가 보입니다. 이 스트림에 즉시 적용됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide, geração de quadros (beta). Melhor com um jogo a 60 fps; a 30 fps mostra artefatos. Vale na hora, para esta transmissão."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide, генерація кадрів (бета). Найкраще з грою на 60 fps; на 30 fps є артефакти. Діє одразу, для цієї трансляції."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide，帧生成（测试版）。最适合 60 fps 的游戏；30 fps 时会有伪影。立即对本次串流生效。"
+          }
+        }
+      }
+    },
     "stream_help_get_clipboard": {
       "extractionState": "manual",
       "localizations": {
@@ -95643,6 +96278,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择触摸如何控制 PC：直接触摸、触控板或关闭。是否保留由记住鼠标模式决定。"
+          }
+        }
+      }
+    },
+    "stream_help_multiplier": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kolik snímků se ukáže na jeden snímek hry: 2× udělá z 30 fps 60, 4× 120."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie viele Bilder pro Spielbild gezeigt werden: 2× macht aus 30 fps 60, 4× 120."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How many frames are shown per game frame: 2× makes a 30 fps game 60, 4× makes it 120."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuántos fotogramas se muestran por fotograma del juego: 2× convierte 30 fps en 60, 4× en 120."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combien d’images sont affichées par image du jeu : 2× fait passer 30 fps à 60, 4× à 120."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲームの 1 フレームあたりに表示するフレーム数：2× で 30 fps が 60、4× で 120 になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 프레임 하나당 보여 주는 프레임 수: 2×는 30 fps를 60으로, 4×는 120으로 만듭니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantos quadros aparecem por quadro do jogo: 2× transforma 30 fps em 60, 4× em 120."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скільки кадрів показується на кадр гри: 2× робить із 30 fps 60, 4× — 120."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个游戏帧显示的帧数：2× 让 30 fps 变成 60，4× 变成 120。"
           }
         }
       }
@@ -100847,6 +101547,71 @@
         }
       }
     },
+    "stream_menu_row_multiplier": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Násobič"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faktor"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiplier"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiplicador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiplicateur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倍率"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "배수"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiplicador"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Множник"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倍数"
+          }
+        }
+      }
+    },
     "stream_menu_row_onscreen_controls": {
       "extractionState": "manual",
       "localizations": {
@@ -101822,6 +102587,136 @@
         }
       }
     },
+    "stream_menu_screenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snímek obrazovky"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captura de pantalla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture d’écran"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショット"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스크린샷"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captura de tela"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знімок екрана"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截图"
+          }
+        }
+      }
+    },
+    "stream_menu_screenshot_saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uloženo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeichert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장했어요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збережено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存"
+          }
+        }
+      }
+    },
     "stream_menu_tile_bitrate": {
       "extractionState": "manual",
       "localizations": {
@@ -102013,6 +102908,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "断开"
+          }
+        }
+      }
+    },
+    "stream_menu_tile_frame_gen": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gen. snímků"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildgen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame-gen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gen. fotogramas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gén. d’images"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フレーム生成"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프레임 생성"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ger. de quadros"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Генерація"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帧生成"
           }
         }
       }
@@ -105722,6 +106682,71 @@
         }
       }
     },
+    "stream_screenshot_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snímek se nepodařilo uložit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot konnte nicht gespeichert werden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save screenshot"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar la captura"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’enregistrer la capture"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットを保存できませんでした"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스크린샷을 저장하지 못했어요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar a captura"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося зберегти знімок"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存截图"
+          }
+        }
+      }
+    },
     "stream_stats_bandwidth": {
       "extractionState": "manual",
       "localizations": {
@@ -107148,6 +108173,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "此设备无法解码 PyroWave"
+          }
+        }
+      }
+    },
+    "subtitle_frame_generation": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generování snímků"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildgenerierung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame Generation"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generación de fotogramas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Génération d’images"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フレーム生成"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프레임 생성"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geração de quadros"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Генерація кадрів"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帧生成"
           }
         }
       }
@@ -113453,6 +114543,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "视频帧率"
+          }
+        }
+      }
+    },
+    "title_frame_generation": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Tide"
           }
         }
       }

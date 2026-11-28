@@ -727,6 +727,14 @@ struct SettingRowView: View {
                 MarqueeLabel(text: row.label, active: focused)
                     .font(DelosFonts.figtree(stage.tpx(26), .semibold))
                     .foregroundStyle(colors.text.color)
+                if row.id == "list_frame_generation" {
+                    Text(L("subtitle_frame_generation"))
+                        .font(DelosFonts.figtree(stage.tpx(19)))
+                        .foregroundStyle(colors.text3.color)
+                }
+                if row.id == "list_frame_generation" || row.id == "checkbox_sgsr" {
+                    BetaBadge().padding(.top, stage.px(2))
+                }
                 if let line = row.customLine {
                     HStack(spacing: stage.px(10)) {
                         CustomBadge()
@@ -836,7 +844,9 @@ extension SettingRow {
     /// What VoiceOver reads as the row's name: the label, then the line under it (a custom row's badge and the profile's
     /// value).
     var accessibilityLabel: String {
-        [label, customLine.map { _ in L("row_badge_custom") }, customLine ?? note].compactMap { $0 }.joined(separator: ", ")
+        [label, id == "list_frame_generation" ? L("subtitle_frame_generation") : nil,
+         (id == "list_frame_generation" || id == "checkbox_sgsr") ? L("setting_badge_beta") : nil,
+         customLine.map { _ in L("row_badge_custom") }, customLine ?? note].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// What VoiceOver reads as the row's value: what the row shows beside its name, a switch as On or Off.

@@ -45,7 +45,9 @@ enum StatisticsLine {
 
     /// The frame rate, which the overlay draws green and semibold: "60 FPS", "60 FPS VRR".
     static func head(_ statistics: StreamStatistics) -> String {
-        "\(frames(statistics)) FPS" + (statistics.vrr ? " VRR" : "")
+        let shown = frames(statistics)
+        let rate = statistics.gameFPS.map { "\(number($0)) / \(statistics.renderingFPS.map { number($0) } ?? "—")" } ?? shown
+        return "\(rate) FPS" + (statistics.vrr ? " VRR" : "")
     }
 
     /// What follows the frame rate, each part after a ``separator``. [low] is the catalog's `stream_stats_compact_low` (its

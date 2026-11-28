@@ -2,11 +2,13 @@
 import DelosCore
 import CoreGraphics
 import DelosInput
+import DelosMedia
 import SwiftUI
 
 /// An offline simulator scene; no console discovery, connection or input.
 struct PlayStationMenuDemo: View {
     let focus: FocusModel
+    var variant = StreamMenuVariant.playStation
     @State private var controller = StreamController(brightness: PlayStationDemoBrightness()) { PlayStationDemoSteps() }
     private var camera: Bool { UserDefaults.standard.bool(forKey: "DelosCameraDemo") }
     private let picture = CameraPreviewPicture.make()
@@ -23,7 +25,15 @@ struct PlayStationMenuDemo: View {
             }
             StreamMenu(focus: focus, controller: controller, open: true)
         }.onAppear {
-            controller.menuVariant = camera ? .pc : .playStation
+            controller.menuVariant = camera ? .pc : variant
+            if variant == .pc {
+                let page = UserDefaults.standard.string(forKey: "DelosTidePage")
+                if page == "tide" {
+                    controller.menu.open(.frameGeneration, focusing: StreamMenuState.rowID(MenuRowID.frameGenerationEnabled.rawValue))
+                } else if page == "upscaler" {
+                    controller.menu.open(.upscaler, focusing: StreamMenuState.rowID(MenuRowID.upscalerEnabled.rawValue))
+                }
+            }
         }
         .task {
             guard camera, let picture, let frame = UserDefaults.standard.string(forKey: "DelosCameraFrame"),

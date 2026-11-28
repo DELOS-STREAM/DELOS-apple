@@ -89,6 +89,7 @@ enum StreamMenuText {
         case .bitrate: L("stream_help_bitrate")
         case .upscaler:
             helpLine(upscaler.status.text + "\n\n" + L(upscaler.supersamplingMode ? "stream_help_supersampling" : "stream_help_upscaler"))
+        case .frameGeneration: L("stream_help_frame_generation")
         case .more: L("stream_help_more")
         case .disconnect: L("stream_help_disconnect")
         case .quit: L("stream_help_quit_game")

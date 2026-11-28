@@ -9,7 +9,7 @@ import Testing
     /// Every key of Android's preferences.xml, in its order.
     static let androidXMLKeys = """
         list_resolution list_fps seekbar_bitrate_kbps seekbar_metered_bitrate_kbps frame_pacing checkbox_async_decode checkbox_sgsr \
-        list_sgsr_quality seekbar_sgsr_sharpness list_sgsr_supersampling_level pref_low_latency_frame_balance checkbox_ultra_low_latency \
+        list_sgsr_quality seekbar_sgsr_sharpness list_sgsr_supersampling_level list_frame_generation pref_low_latency_frame_balance checkbox_ultra_low_latency \
         checkbox_use_virtual_display checkbox_auto_orientation checkbox_auto_invert_video_resolution checkbox_enable_view_top_center \
         seekbar_resolution_scale_factor list_video_scale_mode list_vrr edit_diy_w_h edit_diy_bitrate custom_refresh_rate \
         checkbox_enforce_display_mode checkbox_enable_hdr checkbox_enable_fullexdisplay list_audio_config checkbox_enable_audiofx \
@@ -62,6 +62,7 @@ import Testing
         let defaults: [SettingKey: StoredSetting] = [
             .meteredBitrate: .int(0), .asyncDecode: .bool(false), .upscaler: .bool(false), .upscalerMode: .text("standard"),
             .upscalerSharpness: .int(50), .upscalerSupersampling: .text("1"),
+            .frameGeneration: .text("0"),
             .resolutionScaleFactor: .int(100), .videoScaleMode: .text("fit"), .vrr: .text("auto"),
             .customResolution: .text("1920x1080"), .customBitrate: .text("20"), .customRefreshRate: .text("59.94"),
             .audioConfiguration: .text("2"), .deadzone: .int(5), .multiController: .bool(true), .mouseEmulation: .bool(true),
@@ -84,6 +85,7 @@ import Testing
         let display = SettingsCatalog.all.filter { $0.tab == .display }.map(\.id)
         #expect(display == [
             "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
+            "list_frame_generation",
             "checkbox_use_virtual_display",
             "checkbox_enable_view_top_center", "seekbar_resolution_scale_factor", "list_video_scale_mode", "list_vrr",
             "checkbox_enforce_display_mode", "checkbox_enable_hdr", "checkbox_enable_fullexdisplay",

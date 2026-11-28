@@ -93,6 +93,14 @@ enum SettingsCatalog {
                 CatalogChoice(value: "2", label: L("sgsr_supersampling_level_2"), help: L("help_list_sgsr_supersampling_level_2")),
             ]), dependency: "checkbox_sgsr"),
             CatalogSpec(
+                id: "list_frame_generation", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.frameGeneration,
+                label: L("title_frame_generation"), help: L("help_frame_generation_metal"), kind: .choice([
+                CatalogChoice(value: "0", label: L("frame_generation_off"), help: L("help_list_frame_generation_1")),
+                CatalogChoice(value: "2", label: L("frame_generation_2x"), help: L("help_list_frame_generation_2")),
+                CatalogChoice(value: "3", label: L("frame_generation_3x"), help: L("help_list_frame_generation_3")),
+                CatalogChoice(value: "4", label: L("frame_generation_4x"), help: L("help_list_frame_generation_4")),
+            ])),
+            CatalogSpec(
                 id: "checkbox_use_virtual_display", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.screenShare,
                 label: L("title_checkbox_use_virtual_display"), help: L("help_checkbox_use_virtual_display"), kind: .toggle),
             CatalogSpec(

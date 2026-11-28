@@ -3,6 +3,7 @@ import DelosData
 import DelosInput
 import enum DelosMedia.FramePacing
 import struct DelosMedia.MetalFXSupport
+import enum DelosMedia.RendererChoice
 import enum DelosMedia.UpscalerMode
 import struct DelosMedia.UpscalerSizes
 import enum DelosMedia.VideoScaleMode
@@ -678,6 +679,8 @@ struct StreamSettingsForm: Equatable {
         let pyro = settings.codec == .pyroWave
         switch spec.id {
         // PyroWave has its own decoder; the hardware decoder's options do not apply
+        case SettingKey.frameGeneration.rawValue:
+            if !device.upscaler || RendererChoice.current != .metal { return false }
         case SettingKey.asyncDecode.rawValue: if pyro { return false }
         case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.upscalerSharpness.rawValue:
             if !device.upscaler && !pyro { return false }
@@ -718,6 +721,8 @@ struct StreamSettingsForm: Equatable {
     private func contextNote(_ id: String) -> String? {
         let pyro = settings.codec == .pyroWave
         switch id {
+        case SettingKey.frameGeneration.rawValue where !device.upscaler || RendererChoice.current != .metal:
+            return L("frame_generation_unavailable_metal")
         case Self.bitrate:
             return settings.pyroWaveRecommendedKbps(displayResolution: device.defaultResolution)
                 .map { L("help_note_pyrowave_recommends", $0 / 1000) }

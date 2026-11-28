@@ -165,5 +165,8 @@ public final class PictureInPictureVideo: VideoRenderer {
     public var upscalerSettings: UpscalerSettings { main.upscalerSettings }
     public var upscalerStatus: UpscalerStatus { main.upscalerStatus }
     public var isSupersampling: Bool { main.isSupersampling }
+    public var supportsFrameGeneration: Bool { main.supportsFrameGeneration }
+    public var frameGenerationSettings: FrameGenerationSettings { main.frameGenerationSettings }
+    public func setFrameGeneration(_ settings: FrameGenerationSettings) { main.setFrameGeneration(settings) }
     public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) { main.observeUpscalerOverload(body) }
 }

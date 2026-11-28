@@ -19,6 +19,7 @@ public enum StoredSetting: Codable, Equatable, Hashable, Sendable {
 public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case meteredBitrate = "seekbar_metered_bitrate_kbps"
     case asyncDecode = "checkbox_async_decode"
+    case frameGeneration = "list_frame_generation"
     case upscaler = "checkbox_sgsr"
     case upscalerMode = "list_sgsr_quality"
     case upscalerSharpness = "seekbar_sgsr_sharpness"
@@ -95,6 +96,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     /// Android's default (`android:defaultValue`; a slider without one starts at its minimum).
     public var defaultValue: StoredSetting {
         switch self {
+        case .frameGeneration: .text("0")
         case .meteredBitrate: .int(0)
         case .asyncDecode: .bool(false)
         case .upscaler: .bool(false)
@@ -197,6 +199,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     /// The stored values a choice may have (`android:entryValues`); nil for a setting that is not a list.
     public var choices: [String]? {
         switch self {
+        case .frameGeneration: ["0", "2", "3", "4"]
         case .upscalerMode: ["standard", "temporal", "sharpen"]
         case .upscalerSupersampling: ["1", "2"]
         case .videoScaleMode: ["fit", "fill", "stretch"]

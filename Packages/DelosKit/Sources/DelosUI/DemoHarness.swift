@@ -116,7 +116,7 @@ enum DemoHarness {
         }
         let screen = UserDefaults.standard.string(forKey: "DelosScreen") ?? "start"
         switch screen {
-        case "stats": navigator.openStream(hostID: hostID, appID: 1)
+        case "stats", "tidedock": navigator.openStream(hostID: hostID, appID: 1)
         case "psdock":
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
                 navigator.openStream(hostID: hostID, appID: 1)

@@ -1,4 +1,28 @@
 {
+  "frame_generation_unavailable_metal": {
+    "cs": "Při vykreslování přes zobrazovací vrstvu není dostupné. DELOS Tide vyžaduje Metal.",
+    "de": "Mit dem Display-Layer-Renderer nicht verfügbar. DELOS Tide erfordert Metal.",
+    "en": "Unavailable on the display-layer renderer. DELOS Tide requires Metal.",
+    "es": "No disponible con el renderizador de capa de pantalla. DELOS Tide requiere Metal.",
+    "fr": "Indisponible avec le moteur de couche d’affichage. DELOS Tide nécessite Metal.",
+    "ja": "ディスプレイレイヤーレンダラーでは利用できません。DELOS TideにはMetalが必要です。",
+    "ko": "디스플레이 레이어 렌더러에서는 사용할 수 없습니다. DELOS Tide에는 Metal이 필요합니다.",
+    "pt-BR": "Indisponível no renderizador de camada de exibição. DELOS Tide requer Metal.",
+    "uk": "Недоступно з рендерером шару відображення. DELOS Tide потребує Metal.",
+    "zh-Hans": "显示层渲染器不支持此功能。DELOS Tide 需要 Metal。"
+  },
+  "help_frame_generation_metal": {
+    "cs": "DELOS Tide odhaduje pohyb mezi posledními snímky videa a předpovídá další, aniž čeká na budoucí snímek. Nejlépe funguje s hrou při 60 fps; rychlý pohyb při 30 fps může mít artefakty. Vyžaduje vykreslování přes Metal. Počet zobrazených snímků omezuje obnovovací frekvence displeje.",
+    "de": "DELOS Tide schätzt die Bewegung zwischen den letzten Videobildern und sagt zusätzliche Bilder voraus, ohne auf ein zukünftiges Bild zu warten. Am besten bei Spielen mit 60 fps; schnelle Bewegungen bei 30 fps können Artefakte zeigen. Erfordert den Metal-Renderer. Die Bildwiederholrate begrenzt die angezeigte Bildrate.",
+    "en": "DELOS Tide estimates motion between the latest video frames and predicts extra pictures without waiting for a future frame. Best with a game at 60 fps; fast motion at 30 fps can show artefacts. Requires the Metal renderer. The display refresh rate limits the shown frame rate.",
+    "es": "DELOS Tide estima el movimiento entre los últimos fotogramas y predice imágenes adicionales sin esperar al siguiente fotograma. Funciona mejor a 60 fps; el movimiento rápido a 30 fps puede mostrar artefactos. Requiere el renderizador Metal. La frecuencia de la pantalla limita los fotogramas mostrados.",
+    "fr": "DELOS Tide estime le mouvement entre les dernières images vidéo et prédit des images supplémentaires sans attendre une image future. Idéal pour un jeu à 60 fps ; les mouvements rapides à 30 fps peuvent présenter des artefacts. Nécessite le moteur Metal. La fréquence de l’écran limite le nombre d’images affichées.",
+    "ja": "DELOS Tideは直近の映像フレーム間の動きを推定し、次のフレームを待たずに追加の画像を予測します。60 fpsのゲームに最適です。30 fpsの高速な動きでは乱れが生じる場合があります。Metalレンダラーが必要です。表示フレーム数は画面のリフレッシュレートに制限されます。",
+    "ko": "DELOS Tide는 최근 영상 프레임 사이의 움직임을 추정하고 다음 프레임을 기다리지 않고 추가 화면을 예측합니다. 60 fps 게임에서 가장 효과적이며 30 fps의 빠른 움직임에는 왜곡이 생길 수 있습니다. Metal 렌더러가 필요합니다. 표시 프레임 속도는 화면 주사율로 제한됩니다.",
+    "pt-BR": "DELOS Tide estima o movimento entre os últimos quadros de vídeo e prevê imagens extras sem esperar por um quadro futuro. Funciona melhor em jogos a 60 fps; movimentos rápidos a 30 fps podem apresentar artefatos. Requer o renderizador Metal. A taxa de atualização da tela limita os quadros exibidos.",
+    "uk": "DELOS Tide оцінює рух між останніми кадрами відео та прогнозує додаткові зображення, не чекаючи майбутнього кадру. Найкраще для гри при 60 fps; швидкий рух при 30 fps може мати артефакти. Потрібен рендерер Metal. Частота оновлення дисплея обмежує кількість показаних кадрів.",
+    "zh-Hans": "DELOS Tide 估算最近视频帧之间的运动，无需等待下一帧即可预测额外画面。最适合 60 fps 游戏；30 fps 下快速运动可能出现瑕疵。需要 Metal 渲染器。显示帧率受屏幕刷新率限制。"
+  },
   "ps_account_invalid": {
     "cs": "ID účtu musí být 8 bajtů ve formátu base64.",
     "de": "Die Konto-ID muss aus 8 als Base64 codierten Bytes bestehen.",

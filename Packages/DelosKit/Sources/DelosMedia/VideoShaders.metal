@@ -83,3 +83,18 @@ fragment float4 arrivalFragment(VideoVertex in [[stage_in]],
     }
     return float4(rgb, 1.0);
 }
+
+// VideoMotion points backward (current pixel → previous). Inverse sampling therefore adds it to extrapolate forward.
+// Unreliable flow, disocclusions and scene cuts keep the real pixel rather than smearing HUD or newly revealed areas.
+fragment float4 tideFragment(VideoVertex in [[stage_in]],
+                             texture2d<float> source [[texture(0)]],
+                             texture2d<float> motion [[texture(1)]],
+                             texture2d<float> reactive [[texture(2)]],
+                             constant float &phase [[buffer(0)]]) {
+    constexpr sampler linearClamp(filter::linear, address::clamp_to_edge);
+    float2 uv = in.coordinate;
+    float2 size = float2(source.get_width(), source.get_height());
+    float confidence = 1.0 - saturate(reactive.sample(linearClamp, uv).r);
+    float2 offset = motion.sample(linearClamp, uv).rg * phase * confidence / size;
+    return source.sample(linearClamp, clamp(uv + offset, 0.5 / size, 1.0 - 0.5 / size));
+}

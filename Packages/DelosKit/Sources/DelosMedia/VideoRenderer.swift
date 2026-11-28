@@ -49,6 +49,10 @@ public protocol VideoRenderer: Sendable {
     var upscalerStatus: UpscalerStatus { get }
     /// Whether the upscaler supersamples (the stream has the view's size): the menu then names its tile Supersampling.
     var isSupersampling: Bool { get }
+    /// Tide is available only on a renderer that owns a Metal presentation pipeline.
+    var supportsFrameGeneration: Bool { get }
+    var frameGenerationSettings: FrameGenerationSettings { get }
+    func setFrameGeneration(_ settings: FrameGenerationSettings)
     /// Called once per stream and mode when the upscaler could not keep up with the frame rate for about two seconds,
     /// with the mode and whether it was supersampling (Android shows a toast; nothing is switched off).
     func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?)
@@ -68,6 +72,9 @@ extension VideoRenderer {
     public var upscalerSettings: UpscalerSettings { UpscalerSettings() }
     public var upscalerStatus: UpscalerStatus { .off }
     public var isSupersampling: Bool { false }
+    public var supportsFrameGeneration: Bool { false }
+    public var frameGenerationSettings: FrameGenerationSettings { FrameGenerationSettings() }
+    public func setFrameGeneration(_ settings: FrameGenerationSettings) {}
     public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) {}
 }
 

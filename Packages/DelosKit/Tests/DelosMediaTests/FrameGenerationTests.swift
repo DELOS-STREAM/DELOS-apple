@@ -1,0 +1,99 @@
+import CoreVideo
+import Metal
+import Testing
+@testable import DelosMedia
+
+@Suite struct FrameGenerationTests {
+    @Test func storedMultipliersRoundTripAndUnknownValuesStayOff() {
+        for value in ["0", "2", "3", "4"] { #expect(FrameGenerationSettings(value: value).storedValue == value) }
+        #expect(!FrameGenerationSettings(value: "1").enabled)
+        #expect(!FrameGenerationSettings(value: "unknown").enabled)
+        #expect(FrameGenerationSettings(enabled: true, multiplier: 99).multiplier == 4)
+    }
+
+    @Test(arguments: [2, 3, 4]) func generatedStepsUseDistinctRefreshesAndStopAtTheNextPicture(_ multiplier: Int) {
+        var pacer = FrameGenerationPacer(fps: 30)
+        pacer.real(source: 0, presentedAt: 1)
+        #expect(pacer.step(at: 1.0 + 1.0 / 120, refresh: 1.0 / 120, multiplier: multiplier) == nil)
+        pacer.real(source: 1.0 / 30, presentedAt: 2)
+        var phases: [Float] = []
+        for slot in 1...4 {
+            if let phase = pacer.step(at: 2 + Double(slot) / 120, refresh: 1.0 / 120, multiplier: multiplier) { phases.append(phase) }
+        }
+        #expect(phases.count == multiplier - 1)
+        #expect(phases == phases.sorted() && phases.allSatisfy { $0 > 0 && $0 < 1 })
+        #expect(pacer.step(at: 2.2, refresh: 1.0 / 120, multiplier: multiplier) == nil)
+    }
+
+    @Test func sixtyFPSOnProMotionHasOnlyOneSpareRefreshEvenAtFourTimes() {
+        var pacer = FrameGenerationPacer(fps: 60)
+        pacer.real(source: 1, presentedAt: 1)
+        pacer.real(source: 1 + 1.0 / 60, presentedAt: 2)
+        let phase = pacer.step(at: 2 + 1.0 / 120, refresh: 1.0 / 120, multiplier: 4)
+        #expect(abs((phase ?? 0) - 0.5) < 0.001)
+        #expect(pacer.step(at: 2 + 1.0 / 60, refresh: 1.0 / 120, multiplier: 4) == nil)
+        pacer.reset()
+        #expect(pacer.step(at: 3, refresh: 1.0 / 120, multiplier: 4) == nil)
+    }
+
+    @Test func aLongGapOrOutOfOrderSourceStartsANewPair() {
+        var pacer = FrameGenerationPacer(fps: 30)
+        pacer.real(source: 1, presentedAt: 1)
+        pacer.real(source: 2, presentedAt: 2)
+        #expect(pacer.step(at: 2.01, refresh: 1.0 / 120, multiplier: 4) == nil)
+        pacer.real(source: 1, presentedAt: 3)
+        #expect(pacer.step(at: 3.01, refresh: 1.0 / 120, multiplier: 4) == nil)
+        #expect(pacer.step(at: 3.01, refresh: .nan, multiplier: 4) == nil)
+    }
+
+    @Test(arguments: [false, true]) func encoderRepeatsDoNotCountAsGamePictures(_ hdr: Bool) throws {
+        var cadence = FramePictureCadence()
+        let format = hdr ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let scale = hdr ? 4 : 1
+        func picture(_ level: Int) throws -> CVPixelBuffer {
+            try PixelBuffers.make(width: 64, height: 64, format: format,
+                                  luma: { _, _ in level * scale }, chroma: { _, _ in (128 * scale, 128 * scale) })
+        }
+        #expect(cadence.isNew(try picture(40)))
+        #expect(!cadence.isNew(try picture(40)))
+        #expect(!cadence.isNew(try picture(42)))
+        #expect(cadence.isNew(try picture(100)))
+        cadence.reset()
+        #expect(cadence.isNew(try picture(100)))
+    }
+
+    @Test func generatedFramesAreCountedOnlyAfterSuccessfulPresentation() {
+        var ledger = FramePresentationLedger()
+        let generated = ledger.submitted(sequence: 1, due: 1, decodedAt: 0.98, generated: true)!
+        ledger.gpuCompleted(ticket: generated, succeeded: true)
+        #expect(ledger.generated == 0)
+        ledger.complete(ticket: generated, at: 1.01)
+        ledger.complete(ticket: generated, at: 1.01)
+        #expect(ledger.generated == 1 && ledger.shown == 1)
+        let skipped = ledger.submitted(sequence: 1, due: 1.02, decodedAt: 0.98, generated: true)!
+        ledger.gpuCompleted(ticket: skipped, succeeded: false)
+        #expect(ledger.generated == 1 && ledger.dropped == 1)
+    }
+
+    @Test(arguments: [MTLPixelFormat.bgra8Unorm, .rgba16Float]) func tideWarpsRealPixelsWithoutChangingTheirFormat(_ format: MTLPixelFormat) throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let tide = MetalTide(cache: drawer.cache)
+        let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: 64, height: 64, mipmapped: false)
+        description.usage = [.renderTarget, .shaderRead]
+        let target = try #require(drawer.device.makeTexture(descriptor: description))
+        let real = try #require(tide.target(like: target))
+        #expect(real.pixelFormat == format)
+        for frame in 0..<2 {
+            let command = try #require(drawer.queue.makeCommandBuffer())
+            let pass = MetalPipelineCache.pass(into: real)
+            pass.colorAttachments[0].clearColor = MTLClearColor(red: 0.7, green: 0.2, blue: 0.1, alpha: 1)
+            let encoder = try #require(command.makeRenderCommandEncoder(descriptor: pass))
+            encoder.endEncoding()
+            #expect(tide.real(timestamp: 1 + Double(frame) / 30, hdr: format == .rgba16Float, commandBuffer: command))
+            #expect(tide.present(into: target, phase: frame == 0 ? 0 : 0.5, commandBuffer: command))
+            command.commit()
+            command.waitUntilCompleted()
+            #expect(command.status == .completed)
+        }
+    }
+}

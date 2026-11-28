@@ -43,6 +43,8 @@ public struct VideoPresentationCounters: Sendable, Equatable {
     public var gpuBusySkipped: Int?
     /// Variable refresh rate is active for this stream.
     public var vrr = false
+    public var generatedFrames = 0
+    public var frameGeneration = false
 
     public init(
         totalFrames: Int, droppedFrames: Int, accumulatedDelaySeconds: Double, decodedFrames: Int? = nil,
@@ -71,6 +73,8 @@ public struct StreamStatistics: Sendable, Equatable {
     public var incomingFPS: Double
     /// Pictures shown per second.
     public var renderingFPS: Double?
+    /// Real pictures shown per second, without Tide's generated pictures. Nil when Tide is off.
+    public var gameFPS: Double? = nil
     public var bandwidthKiBPerSecond: Double
     /// Missing reassembled video frames, not RTP packet loss or renderer drops.
     public var lostFramesPercent: Double?
@@ -236,6 +240,7 @@ public final class VideoStatistics: Sendable {
                 queueWaitingPeak: extra.queueWaitingPeak, repeatedRefreshesPerSecond: extra.repeatedRefreshesPerSecond,
                 lateRefreshesPerSecond: extra.lateRefreshesPerSecond)
             if let renderer {
+                result.gameFPS = extra.gameFPS
                 result.onePercentLowFPS = renderer.onePercentLowFPS
                 result.renderLatency = renderer.renderLatency
                 result.upscalingMilliseconds = renderer.upscalingMilliseconds
@@ -260,6 +265,7 @@ public final class VideoStatistics: Sendable {
 /// What the renderer's counters say about one sampling window (the difference of two cumulative readings).
 struct RendererWindow {
     var decodedFPS: Double?
+    var gameFPS: Double?
     var decodeMilliseconds: Double?
     var droppedFramesPerSecond: Double?
     var queueWaitingAverage: Double?
@@ -271,6 +277,9 @@ struct RendererWindow {
     init() {}
 
     init(_ now: VideoPresentationCounters, since before: VideoPresentationCounters, total: Int, dropped: Int, seconds: Double) {
+        if now.frameGeneration {
+            gameFPS = Double(max(0, total - dropped - (now.generatedFrames - before.generatedFrames))) / seconds
+        }
         droppedFramesPerSecond = Double(dropped) / seconds
         if let decoded = now.decodedFrames, let earlier = before.decodedFrames, decoded >= earlier {
             decodedFPS = Double(decoded - earlier) / seconds

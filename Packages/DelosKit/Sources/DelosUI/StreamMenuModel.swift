@@ -4,10 +4,9 @@ import Foundation
 /// dock a page belongs to, where the focus goes when a page closes, and where the popover with its caret sits. Sizes are
 /// stage pixels.
 
-/// The tiles of the dock, in Android's order (`BarItem`, StreamMenuLayout.kt:20). Brightness exists only where the device
-/// has it (``StreamMenuCapabilities``); Keyboard (the Delos full keyboard) is on every device.
+/// The tiles of the dock. Brightness stays a tile for console streams and moves to More for PC streams.
 enum BarItem: Int, CaseIterable, Sendable {
-    case resume, keyboard, overlay, brightness, bitrate, upscaler, more, disconnect, quit
+    case resume, keyboard, overlay, brightness, bitrate, upscaler, frameGeneration, more, disconnect, quit
 
     /// The tile's focus id.
     var id: String {
@@ -18,6 +17,7 @@ enum BarItem: Int, CaseIterable, Sendable {
         case .brightness: "stream-brightness"
         case .bitrate: "stream-bitrate"
         case .upscaler: "stream-upscaler"
+        case .frameGeneration: "stream-frame-generation"
         case .more: "stream-more"
         case .disconnect: "stream-disconnect"
         case .quit: "stream-quit"
@@ -35,6 +35,7 @@ enum BarItem: Int, CaseIterable, Sendable {
         case .brightness: .brightness
         case .bitrate: .bitrate
         case .upscaler: .upscaler
+        case .frameGeneration: .frameGeneration
         case .more: .more
         default: nil
         }
@@ -61,25 +62,20 @@ struct StreamMenuCapabilities: Equatable, Sendable {
 
     /// The tiles of the dock for these capabilities, in Android's order.
     var tiles: [BarItem] {
-        BarItem.allCases.filter { item in
-            switch item {
-            case .brightness: brightness
-            default: true
-            }
-        }
+        BarItem.allCases.filter { $0 != .brightness }
     }
 }
 
 /// What the popover above the dock shows; ``main`` is no popover (the dock alone). `MenuPage` of StreamMenuLayout.kt:26.
 enum MenuPage: Equatable, Sendable {
-    case main, more, keys, commands, brightness, bitrate, upscaler, mouse, rumble
+    case main, more, keys, commands, brightness, bitrate, upscaler, frameGeneration, mouse, rumble
 
     /// The page B goes back to: the dock for the pages of a tile, More for the pages that More opens.
     var parent: MenuPage? {
         switch self {
         case .main: nil
         case .keys, .commands, .mouse, .rumble: .more
-        case .more, .brightness, .bitrate, .upscaler: .main
+        case .more, .brightness, .bitrate, .upscaler, .frameGeneration: .main
         }
     }
 
@@ -91,6 +87,7 @@ enum MenuPage: Equatable, Sendable {
         case .brightness: .brightness
         case .bitrate: .bitrate
         case .upscaler: .upscaler
+        case .frameGeneration: .frameGeneration
         }
     }
 
@@ -128,6 +125,8 @@ enum MenuRowID: String, Sendable {
     case supersamplingQuality = "upscaler-quality"
     case upscalerMode = "upscaler-mode"
     case sharpness = "upscaler-sharpness"
+    case frameGenerationEnabled = "frame-generation-enabled"
+    case frameGenerationMultiplier = "frame-generation-multiplier"
     case touchscreenMode = "mouse-touchscreen-mode"
     case localCursor = "mouse-local-cursor"
 }
@@ -261,6 +260,7 @@ enum StreamMenuLayout {
         case .brightness: 780.0
         case .bitrate: 860.0
         case .upscaler: 980.0
+        case .frameGeneration: 920.0
         case .more, .keys, .commands, .mouse, .rumble: 920.0
         }
         // A stage narrower than the card keeps its margins and the card gets what is left
