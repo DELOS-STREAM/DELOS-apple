@@ -56,7 +56,8 @@ struct StreamStatsOverlay: View {
         VStack(alignment: .leading, spacing: stage.px(10)) {
             HStack(spacing: 0) {
                 Text(verbatim: "\(statistics.width) × \(statistics.height) · ")
-                Text(verbatim: "\(number(statistics.renderingFPS)) FPS" + (statistics.vrr ? " VRR" : ""))
+                Text(verbatim: (statistics.gameFPS.map { "\(number($0)) / " } ?? "")
+                     + "\(number(statistics.renderingFPS)) FPS" + (statistics.vrr ? " VRR" : ""))
                     .foregroundStyle(Self.fpsGreen.color)
                 Text(verbatim: " · \(statistics.codec)\(statistics.hdr ? " HDR" : "")")
             }

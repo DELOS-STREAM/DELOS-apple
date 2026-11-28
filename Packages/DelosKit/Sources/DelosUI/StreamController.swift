@@ -221,6 +221,7 @@ final class StreamController {
     @ObservationIgnored var onScreenOpacityChosen: (@MainActor (Int) -> Void)?
     /// The upscaler of the stream's renderer (the Upscaler tile and page).
     let upscaler: any UpscalerControl
+    let frameGeneration: StreamFrameGeneration
     /// The bitrate the Bitrate page's slider asks for, kbps.
     private(set) var bitrateRequested = 20_000
     static let bitrateRange = 1000...1_000_000
@@ -234,6 +235,7 @@ final class StreamController {
         values: { [unowned self] setting in
             switch setting {
             case .upscaler: UpscalerSave.values(upscaler)
+            case .frameGeneration: frameGeneration.saveValues
             case .gyroSmoothing: [.gyroSmoothing: .int(min(max(controllerOptions.gyroSmoothing, 0), 100))]
             }
         },
@@ -244,7 +246,7 @@ final class StreamController {
         capabilities: StreamMenuCapabilities = .platform, brightness: (any ScreenBrightness)? = nil,
         statisticsOverlay: StatisticsOverlay = .off, playtime: PlaytimeTracker? = nil, playtimeFlushInterval: Duration = .seconds(30),
         menuButtons: Set<ShortcutButton> = [], menuSwipe: Bool = true, onScreenControls: OnScreenControls? = nil,
-        upscaler: (any UpscalerControl)? = nil,
+        upscaler: (any UpscalerControl)? = nil, frameGeneration: StreamFrameGeneration = StreamFrameGeneration(),
         fullKeyboard: FullKeyboardState = FullKeyboardState(),
         makeSteps: @escaping @MainActor () -> any StreamSteps
     ) {
@@ -262,6 +264,7 @@ final class StreamController {
         if let brightness { brightnessPercent = Self.rounded(brightness.percent) }
         onScreen = onScreenControls
         self.upscaler = upscaler ?? NoUpscaler()
+        self.frameGeneration = frameGeneration
         steps = makeSteps()
         greeting = L("stream_loader_greeting", steps.pcName)
         onScreen?.output.send = { [weak self] state in self?.onScreenSent(state) }
@@ -646,6 +649,8 @@ final class StreamController {
             return .rows(bitrateRows)
         case .upscaler:
             return .rows(upscalerRows)
+        case .frameGeneration:
+            return .rows(frameGenerationRows)
         case .mouse:
             return .rows(mouseRows)
         case .rumble:
@@ -755,6 +760,10 @@ final class StreamController {
             id: MenuRowID.rumble.rawValue, icon: Symbols.vibration, label: L("stream_menu_row_rumble_feel"),
             value: .text(L(rumbleConfiguration.profile.labelKey)), help: L("stream_help_rumble_feel", "B"),
             activate: { [self] in openMenuPage(.rumble) }))
+        // Screen brightness left the dock for More, after Rumble (StreamMenuRoot.kt's SCREEN_BRIGHTNESS row)
+        if capabilities.brightness {
+            if case .rows(let brightnessRows) = menuContent(.brightness) { rows += brightnessRows }
+        }
         // Applies at once and is kept for this game, never the profile (the Settings slider's); usable while a gyroscope source is on
         let gyroOn = controllerOptions.motionSensors || controllerOptions.motionFallbackToDevice
         rows.append(StreamMenuRow(
@@ -1067,6 +1076,14 @@ final class StreamController {
             case .accepted(let applied)?, .limited(let applied)?: self.bitrateRequested = applied
             default: break
             }
+        }
+    }
+
+    func frameGenerationChanged() {
+        if menuVariant == .playStation {
+            playStationSettings.set(SettingKey.frameGeneration.rawValue, frameGeneration.settings.storedValue)
+        } else {
+            menuSettingChanged(.frameGeneration)
         }
     }
 

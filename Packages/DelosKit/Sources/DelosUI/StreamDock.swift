@@ -317,7 +317,7 @@ struct StreamMenu: View {
     private func cue(_ item: BarItem) -> Cue {
         switch item {
         case .resume: .back
-        case .brightness, .bitrate, .upscaler, .more: .open
+        case .brightness, .bitrate, .upscaler, .frameGeneration, .more: .open
         default: .select
         }
     }
@@ -328,7 +328,7 @@ struct StreamMenu: View {
         case .resume: controller.closeMenu()
         case .keyboard: controller.toggleFullKeyboard()
         case .overlay: controller.cycleStatistics()
-        case .brightness, .bitrate, .upscaler, .more:
+        case .brightness, .bitrate, .upscaler, .frameGeneration, .more:
             if let page = item.page { controller.openMenuPage(page) }
         case .disconnect: Task { await controller.leave(quit: false, scene: true) }
         case .quit:
@@ -358,6 +358,11 @@ struct StreamMenu: View {
             DockTile.Spec(
                 icon: Symbols.upscaler, label: L(controller.upscaler.supersamplingMode ? "stream_menu_tile_supersampling" : "stream_menu_tile_upscaler"),
                 on: controller.upscaler.requested, state: controller.upscaler.status.pill)
+        case .frameGeneration:
+            DockTile.Spec(
+                icon: Symbols.frameGeneration, label: L("stream_menu_tile_frame_gen"),
+                on: controller.frameGeneration.settings.enabled,
+                state: L(controller.frameGeneration.settings.enabled ? "common_on" : "common_off"))
         case .more: DockTile.Spec(icon: Symbols.moreHoriz, label: L("stream_menu_tile_more"))
         case .disconnect: DockTile.Spec(icon: Symbols.logout, label: L("stream_menu_tile_disconnect"))
         case .quit: DockTile.Spec(icon: controller.menuVariant == .playStation ? Symbols.darkMode : Symbols.powerSettingsNew, label: L(controller.menuVariant == .playStation ? "ps_menu_rest" : "stream_menu_tile_quit"))

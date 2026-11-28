@@ -37,11 +37,12 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         case upscalerMode = "list_sgsr_quality"
         case upscalerSharpness = "seekbar_sgsr_sharpness"
         case upscalerSupersampling = "list_sgsr_supersampling_level"
+        case frameGeneration = "list_frame_generation"
 
         /// The keys of the Display tab (`DISPLAY_KEYS`); the others are the Stream tab's.
         public static let display: [Key] = [
             .hdr, .fullRange, .videoScaleMode, .vrr, .resolutionScaleFactor, .useVirtualDisplay, .enforceDisplayMode,
-            .upscaler, .upscalerMode, .upscalerSharpness, .upscalerSupersampling,
+            .upscaler, .upscalerMode, .upscalerSharpness, .upscalerSupersampling, .frameGeneration,
         ]
 
         /// The catalog setting behind the key, nil for the ones with a field of their own.

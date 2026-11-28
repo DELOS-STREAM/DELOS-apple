@@ -145,7 +145,7 @@ import Testing
             "checkbox_async_decode", "checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion",
             "seekbar_gyro_smoothing", "checkbox_host_audio", "checkbox_enable_hdr", "checkbox_full_range", "list_video_scale_mode",
             "list_vrr", "seekbar_resolution_scale_factor", "checkbox_use_virtual_display", "checkbox_enforce_display_mode",
-            "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
+            "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
         ])
     }
 

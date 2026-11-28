@@ -25,6 +25,8 @@ public final class MetalRenderer: VideoRenderer {
     private let options: VideoRenderOptions
     /// Created and stopped on the main actor.
     private nonisolated(unsafe) var ticker: MetalDisplayLinkTicker?
+    /// The display the link runs on, so a live DELOS Tide change can pick the link's rate again.
+    private nonisolated(unsafe) var display: VideoDisplay?
 
     @MainActor public var hostLayer: CALayer { layer }
 
@@ -80,6 +82,17 @@ public final class MetalRenderer: VideoRenderer {
     public var upscalerSettings: UpscalerSettings { pipeline.upscaler }
     public var upscalerStatus: UpscalerStatus { pipeline.upscalerStatus }
     public var isSupersampling: Bool { pipeline.isSupersampling }
+    public var supportsFrameGeneration: Bool { true }
+    public var frameGenerationSettings: FrameGenerationSettings { pipeline.frameGeneration }
+    public func setFrameGeneration(_ settings: FrameGenerationSettings) {
+        let changed = settings.enabled != pipeline.frameGeneration.enabled
+        pipeline.setFrameGeneration(settings)
+        // Generated frames need the display's fastest refresh; without them the plan's own rate saves power again.
+        guard changed else { return }
+        Task { @MainActor [self] in
+            if let display { _ = attached(to: display) }
+        }
+    }
     public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) {
         pipeline.observeUpscalerOverload(body)
     }
@@ -104,7 +117,15 @@ public final class MetalRenderer: VideoRenderer {
     /// stream divides, the stream's own rate when the refresh rate may be reduced, or with VRR. ProMotion screens slow down
     /// when nothing asks for more.
     @MainActor public func attached(to display: VideoDisplay) -> DisplayRefreshPlanner.Plan {
-        let plan = options.refreshPlan(for: display, pacing: pacing, fps: fps)
+        self.display = display
+        var plan = options.refreshPlan(for: display, pacing: pacing, fps: fps)
+        // DELOS Tide shows generated frames between the stream's: the link runs at the display's fastest refresh.
+        if pipeline.frameGeneration.enabled {
+            let fastest = display.supportedModes.filter {
+                $0.width == display.currentMode.width && $0.height == display.currentMode.height
+            }.map(\.refreshRate).max() ?? display.currentMode.refreshRate
+            plan.surfaceFrameRate = min(max(plan.surfaceFrameRate, fastest), display.refreshRateCeiling)
+        }
         pipeline.setVRR(plan.vrr)
         // The host streams the plan's rate (Cap FPS at the refresh rate the display really runs): pace at it
         pipeline.retime(fps: Int(plan.streamFrameRate.rounded()))
@@ -120,6 +141,7 @@ public final class MetalRenderer: VideoRenderer {
     }
 
     @MainActor public func detached() {
+        display = nil
         ticker?.stop()
         ticker = nil
         pipeline.endWaitingRefresh()

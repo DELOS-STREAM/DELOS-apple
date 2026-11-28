@@ -110,13 +110,13 @@ private func streaming(
 
     @Test func theTilesAreTheDevicesAndBrightnessNeedsADeviceToSetItOn() async {
         let (phoneController, _) = await streaming(brightness: FakeBrightness())
-        #expect(phoneController.capabilities.tiles == [.resume, .keyboard, .overlay, .brightness, .bitrate, .upscaler, .more, .disconnect, .quit])
-        // Brightness is a tile only where there is a screen to set it on
+        #expect(phoneController.capabilities.tiles == [.resume, .keyboard, .overlay, .bitrate, .upscaler, .frameGeneration, .more, .disconnect, .quit])
+        // PC brightness is a More row only where there is a screen to set it on.
         let (withoutScreen, _) = await streaming(brightness: nil)
-        #expect(withoutScreen.capabilities.tiles == [.resume, .keyboard, .overlay, .bitrate, .upscaler, .more, .disconnect, .quit])
+        #expect(withoutScreen.capabilities.tiles == [.resume, .keyboard, .overlay, .bitrate, .upscaler, .frameGeneration, .more, .disconnect, .quit])
         // The Keyboard tile is the Delos full keyboard: on every device
         let (desktop, _) = await streaming(capabilities: StreamMenuCapabilities(systemKeyboard: false, brightness: false))
-        #expect(desktop.capabilities.tiles == [.resume, .keyboard, .overlay, .bitrate, .upscaler, .more, .disconnect, .quit])
+        #expect(desktop.capabilities.tiles == [.resume, .keyboard, .overlay, .bitrate, .upscaler, .frameGeneration, .more, .disconnect, .quit])
     }
 
     @Test func aPageOpensFromItsTileAndItsOwnTileClosesIt() async {
@@ -349,7 +349,7 @@ private func streaming(
         // Android's order (StreamMenuRoot.kt:484-501); no touchscreen here: no Zoom, Touch sensitivity or on-screen controls
         #expect(more.map(\.id) == [
             "more-keys", "more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager", "more-mouse-mode",
-            "more-system-keyboard", "more-rumble", "more-gyro-smoothing",
+            "more-system-keyboard", "more-rumble", "brightness-screen", "more-gyro-smoothing",
         ])
         guard case let .pills(keys, _) = controller.menuContent(.keys) else { Issue.record("Keys has pills"); return }
         #expect(keys.count == 14 && keys.first?.label == L("game_menu_send_keys_esc"))

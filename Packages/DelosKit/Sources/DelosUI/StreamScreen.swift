@@ -127,9 +127,12 @@ struct StreamScreen: View {
         // The Metal renderer unless the debug switch asks for the display layer (RendererChoice); the Display settings
         // (scale mode, upscaler, refresh rate) go with it
         let device = StreamDevice.current
-        let options = settings.videoRenderOptions(
+        var options = settings.videoRenderOptions(
             displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, decodable: device.decodable,
             displaySupportsHDR: device.hdrDisplay)
+        if playStation != nil {
+            options.frameGeneration = FrameGenerationSettings(value: PlayStationSettings().string(SettingKey.frameGeneration.rawValue))
+        }
         let made = RendererChoice.current.makeRenderer(
             pacing: settings.framePacing, fps: settings.streamFPS(refreshRate: device.maxFramesPerSecond), options: options)
         // Picture in Picture (`checkbox_enable_pip`) where the device has it: the renderer with the layer it shows
@@ -150,7 +153,8 @@ struct StreamScreen: View {
         let controller = StreamController(
             brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, playtime: playtime,
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
-            onScreenControls: makeOnScreenControls(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan)
+            onScreenControls: makeOnScreenControls(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
+            frameGeneration: StreamFrameGeneration(renderer: renderer)
         ) { [hosts, hostID, appID, settings, toasts, playStation, bridge] in
             if let ps = playStation {
                 let steps = PlayStationLiveStream(

@@ -4,7 +4,7 @@ import Foundation
 /// The stream menu's settings that are kept for the running game as the player sets them (`MenuSavedSetting`,
 /// settings/MenuAutoSave.kt:4).
 enum MenuSavedSetting: Sendable {
-    case upscaler, gyroSmoothing
+    case upscaler, frameGeneration, gyroSmoothing
 }
 
 /// Keeps what the stream menu sets as the game's own settings (`MenuAutoSave` of DELOS for Android,

@@ -175,6 +175,7 @@ private struct PopoverContent: View {
         case .brightness: L("stream_menu_title_brightness")
         case .bitrate: L("stream_menu_title_bitrate")
         case .upscaler: controller.upscaler.supersamplingMode ? L("stream_menu_title_supersampling") : L("stream_menu_title_upscaler")
+        case .frameGeneration: L("title_frame_generation")
         case .mouse: L("stream_menu_title_mouse")
         case .rumble: L("stream_menu_title_rumble")
         case .main: ""
@@ -200,9 +201,22 @@ private struct PopoverContent: View {
                 BackCircle(focused: focused)
             }
             // Scrolls whenever it does not fit (StreamMenuPopover.kt:337-345)
-            MarqueeLabel(text: title, active: true)
-                .font(DelosFonts.unbounded(stage.px(M.popoverTitle)))
-                .foregroundStyle(colors.text.color)
+            VStack(alignment: .leading, spacing: stage.px(4)) {
+                HStack(spacing: stage.px(14)) {
+                    MarqueeLabel(text: title, active: true)
+                        .font(DelosFonts.unbounded(stage.px(M.popoverTitle)))
+                        .foregroundStyle(colors.text.color)
+                    if page == .upscaler { BetaBadge() }
+                }
+                if page == .frameGeneration {
+                    HStack(spacing: stage.px(12)) {
+                        Text(L("subtitle_frame_generation"))
+                            .font(DelosFonts.figtree(stage.tpx(19)))
+                            .foregroundStyle(colors.text3.color)
+                        BetaBadge()
+                    }
+                }
+            }
         }
         .frame(height: stage.px(M.popoverHead))
     }

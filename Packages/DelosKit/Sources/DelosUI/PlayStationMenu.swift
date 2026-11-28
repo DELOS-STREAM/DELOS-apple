@@ -14,6 +14,6 @@ public protocol PlayStationStreamActions: AnyObject {
 
 extension StreamMenuCapabilities {
     func tiles(for variant: StreamMenuVariant) -> [BarItem] {
-        variant == .pc ? tiles : [.resume, .overlay, .brightness, .upscaler, .more, .disconnect, .quit].filter { $0 != .brightness || brightness }
+        variant == .pc ? tiles : [.resume, .overlay, .brightness, .upscaler, .frameGeneration, .more, .disconnect, .quit].filter { $0 != .brightness || brightness }
     }
 }

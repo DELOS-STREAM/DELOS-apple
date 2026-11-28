@@ -82,6 +82,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
     let cache: MetalPipelineCache
     private let textureCache: CVMetalTextureCache
     private let upscaler: MetalUpscaler
+    private var tide: MetalTide?
     /// Neural's session (``NeuralScaler``), kept while the upscaler is on.
     private let neural = NeuralScaler()
     private struct NeuralPlanKey: Equatable {
@@ -158,11 +159,24 @@ final class MetalFrameDrawer: @unchecked Sendable {
     func draw(
         _ pixelBuffer: CVPixelBuffer, conversion: ColorConversion, into target: any MTLTexture,
         commandBuffer: any MTLCommandBuffer, arrival: ArrivalPose? = nil, scaleMode: VideoScaleMode = .fit,
-        topAligned: Bool = false, upscale: UpscaleRequest? = nil
+        topAligned: Bool = false, upscale: UpscaleRequest? = nil, generation: (time: Double, phase: Float)? = nil
     ) -> Bool {
         lastReport = nil
         passTimer?.begin()
         defer { lastPasses = passTimer?.end() }
+        let output = target
+        let target: any MTLTexture
+        if let generation {
+            if tide == nil { tide = MetalTide(cache: cache) }
+            guard let tide, let real = tide.target(like: output) else { return false }
+            if generation.phase > 0 {
+                return tide.present(into: output, phase: generation.phase, commandBuffer: commandBuffer)
+            }
+            target = real
+        } else {
+            tide = nil
+            target = output
+        }
         let wide = conversion.bitDepth > 8
         let width = CVPixelBufferGetWidth(pixelBuffer), height = CVPixelBufferGetHeight(pixelBuffer)
         let geometry = PictureGeometry.make(
@@ -179,10 +193,16 @@ final class MetalFrameDrawer: @unchecked Sendable {
                 commandBuffer: commandBuffer, arrival: arrival)
         }
         guard drew else { return false }
+        if let generation, let tide {
+            guard tide.real(timestamp: generation.time, hdr: conversion.isHDR, commandBuffer: commandBuffer),
+                  tide.present(into: output, phase: 0, commandBuffer: commandBuffer) else { return false }
+        }
         drawn += 1
         if drawn % 60 == 0 { CVMetalTextureCacheFlush(textureCache, 0) }
         return true
     }
+
+    func resetFrameGeneration() { tide?.reset() }
 
     private func drawDirect(
         _ pixelBuffer: CVPixelBuffer, conversion: ColorConversion, size: (width: Int, height: Int), wide: Bool,
