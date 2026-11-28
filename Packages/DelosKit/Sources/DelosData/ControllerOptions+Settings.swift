@@ -6,6 +6,7 @@ extension ControllerOptions {
         self.init()
         deadzonePercent = settings.int(.deadzone)
         multiController = settings.bool(.multiController)
+        backGameBar = settings.bool(.backGameBar)
         mouseEmulation = settings.bool(.mouseEmulation)
         scrollStick = ScrollStick(rawValue: settings.text(.analogScrolling)) ?? .right
         flipFaceButtons = settings.bool(.flipFaceButtons)

@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Host utility artwork**: Virtual Display, Terminate, Resume, Disconnect, Playnite and Xbox now have bundled covers and
+  backgrounds. Fixed host identifiers keep renamed utilities out of online game-art searches.
+- **Windows Back shortcuts**: an optional Controls switch makes a Back/View tap open Game Bar and a 0.3-second hold open
+  Task View. Guide opens the stream menu on a tap and reaches the PC while held; PlayStation controls are unchanged.
+- **Network warning**: a debounced line below the status bar warns about mobile data, a missing route or repeated Wi-Fi
+  drops. On iPhone and cellular iPad, the status cluster also shows the available mobile network technology.
+- **Apple TV first look**: the first profile starts with a still background, no hero blur and reduced motion.
+  Later profiles inherit the current profile's appearance, including any changes you have made.
 - **PlayStation Remote Play**: a PC | PlayStation switch on the start screen (L1 and R1) opens the PlayStation side with its
   own blue look and starfield. Pairing finds the console on the home network or at a typed address, signs in to PlayStation
   Network for the account and takes the 8-digit PIN the console shows; on Apple TV the account ID is typed in. The keys are

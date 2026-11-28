@@ -281,9 +281,10 @@ struct StreamSettingsForm: Equatable {
 
     // MARK: The shell's own rows of the profile
 
-    /// The stream menu's rows of Settings → Controls (`ui_stream_menu_buttons`, `ui_stream_menu_swipe`).
+    /// The stream menu's rows of Settings → Controls (`ui_stream_menu_buttons`, `ui_stream_menu_swipe`, and the Windows Back
+    /// shortcuts that NativeSettings.kt lists in the same section).
     func streamMenuRows(_ tab: SettingsTab) -> [SettingRow] {
-        tab == .controls ? [menuButtonsRow, menuSwipeRow] : []
+        tab == .controls ? [menuButtonsRow, menuSwipeRow, backGameBarRow] : []
     }
 
     func nativeRows(_ tab: SettingsTab) -> [SettingRow] {
@@ -630,7 +631,7 @@ struct StreamSettingsForm: Equatable {
             id: Self.menuButtons, tab: .controls, section: L("settings_native_section_stream_menu"), icon: Symbols.streamMenuButtons,
             label: L("settings_native_menu_buttons_title"),
             value: .choice(label: label, options: [L("row_not_set"), L("settings_native_menu_buttons_record")], selected: buttons.isEmpty ? 0 : nil),
-            help: AppearanceForm.details(value: label, explanation: nil, about: L("settings_native_menu_buttons_description")))
+            help: AppearanceForm.details(value: label, explanation: nil, about: L(settings.bool(.backGameBar) ? "settings_menu_buttons_guide_only_description" : "settings_native_menu_buttons_description")))
     }
 
     private var menuSwipeRow: SettingRow {
@@ -638,6 +639,13 @@ struct StreamSettingsForm: Equatable {
             id: Self.menuSwipe, tab: .controls, section: L("settings_native_section_stream_menu"), icon: Symbols.swipeUp,
             label: L("settings_native_menu_swipe_title"), value: .toggle(settings.streamMenuSwipe),
             help: L("settings_native_menu_swipe_description"))
+    }
+
+    private var backGameBarRow: SettingRow {
+        SettingRow(
+            id: SettingKey.backGameBar.rawValue, tab: .controls, section: L("settings_native_section_stream_menu"),
+            icon: Symbols.desktopWindows, label: L("settings_back_game_bar_title"), value: .toggle(settings.bool(.backGameBar)),
+            help: L("settings_back_game_bar_description"))
     }
 
     private func framePacingRow(_ spec: CatalogSpec) -> SettingRow {
@@ -763,6 +771,7 @@ struct StreamSettingsForm: Equatable {
         case Self.perfOverlayLite where settings.statisticsOverlay.isShown:
             settings.statisticsOverlay = settings.statisticsOverlay == .compact ? .full : .compact
         case Self.menuSwipe: settings.streamMenuSwipe.toggle()
+        case SettingKey.backGameBar.rawValue: settings.set(.backGameBar, .bool(!settings.bool(.backGameBar)))
         case Self.oscOpacity: setSlider(.oscOpacity, settings.int(.oscOpacity) + direction * Self.oscOpacityStep, step: Self.oscOpacityStep)
         case Self.statsPosition:
             settings.set(.statsPosition, .text(Self.next(settings.statsPosition, in: StatsPosition.allCases, direction).rawValue))

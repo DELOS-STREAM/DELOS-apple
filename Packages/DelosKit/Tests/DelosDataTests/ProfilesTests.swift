@@ -10,6 +10,30 @@ private final class TestDefaults {
 
 @MainActor
 @Suite struct ProfileStoreTests {
+    @Test func televisionDefaultsAreLightAndRoundTrip() throws {
+        let value = Appearance.televisionDefaults
+        #expect(value.background == .still)
+        #expect(value.heroBlur == 0)
+        #expect(value.reducedMotion)
+        #expect(try JSONDecoder().decode(Appearance.self, from: JSONEncoder().encode(value)) == value)
+    }
+    @Test func firstProfileAppearanceIsStoredAndInherited() throws {
+        let suite = TestDefaults()
+        let store = ProfileStore(suiteName: suite.name)
+        let appearance = AppearanceStore(suiteName: suite.name)
+        let first = try #require(store.create(name: "First", avatar: 0))
+        let initial = appearance.load(profile: first.id)
+        #if os(tvOS)
+        #expect(initial.background == .still)
+        #expect(initial.heroBlur == 0)
+        #expect(initial.reducedMotion)
+        #else
+        #expect(initial == Appearance())
+        #endif
+        let second = try #require(store.create(name: "Second", avatar: 1))
+        #expect(appearance.load(profile: second.id) == initial)
+        #expect(appearance.load(profile: first.id) == initial)
+    }
     @Test func theFirstRunLastsUntilAProfileExists() {
         let suite = TestDefaults()
         let store = ProfileStore(suiteName: suite.name)

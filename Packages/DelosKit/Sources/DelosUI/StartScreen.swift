@@ -305,6 +305,7 @@ public struct DelosRoot: View {
                             brand: true, navigation: search ? nil : navigation(entry),
                             pc: navigator.current.showsNavigation && !search ? connectedPC : nil, wifi: device.wifi, battery: device.battery,
                             clock: appearance.clock,
+                            cellularName: device.cellularName, networkProblem: device.networkProblem,
                             onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: capturesBack) ? {
                                 if capturesBack { _ = navigator.commandCapture?(.back) }
                                 else { feedback?.play(.back); go { navigator.back() } }

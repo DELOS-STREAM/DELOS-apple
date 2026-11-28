@@ -186,7 +186,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
     @Test func theStreamMenuRowsSayNotSetByDefaultAndShowTheRecordedButtons() throws {
         var form = StreamSettingsForm(settings: StreamSettings(), device: iPhone)
         let rows = form.streamMenuRows(.controls)
-        #expect(rows.map(\.id) == ["ui_stream_menu_buttons", "ui_stream_menu_swipe"])
+        #expect(rows.map(\.id) == ["ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar"])
         #expect(Set(rows.map(\.section)) == ["Stream menu"])
         #expect(form.streamMenuRows(.stream).isEmpty)
         let buttons = try #require(rows.first)
