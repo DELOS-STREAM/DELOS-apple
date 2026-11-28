@@ -37,6 +37,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case audioConfiguration = "list_audio_config"
     case deadzone = "seekbar_deadzone"
     case multiController = "checkbox_multi_controller"
+    case backGameBar = "checkbox_back_game_bar"
     case mouseEmulation = "checkbox_mouse_emulation"
     case analogScrolling = "analog_scrolling"
     case flipFaceButtons = "checkbox_flip_face_buttons"
@@ -116,6 +117,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .audioConfiguration: .text("2")
         case .deadzone: .int(5)
         case .multiController: .bool(true)
+        case .backGameBar: .bool(false)
         case .mouseEmulation: .bool(true)
         case .analogScrolling: .text("right")
         case .flipFaceButtons: .bool(false)

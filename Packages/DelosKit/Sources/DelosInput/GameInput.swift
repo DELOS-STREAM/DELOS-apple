@@ -158,7 +158,13 @@ public final class GameInput {
         /// Home's tap or hold, whether it is down now, and the timer of its hold.
         var guide = GuideTapHold()
         var homeDown = false
+        var homeDownAt: Int64 = 0
         var guideTimer: Task<Void, Never>?
+        var windowsBack = WindowsBackGesture()
+        var backDown = false
+        var backTimer: Task<Void, Never>?
+        var guidePulse = false
+        var pulseTimer: Task<Void, Never>?
         /// Start's hold (mouse emulation, double Start).
         var start = StartButtonHold()
         var startDown = false
@@ -192,6 +198,13 @@ public final class GameInput {
             guideTimer?.cancel()
             guideTimer = nil
             guide.reset()
+            backTimer?.cancel()
+            backTimer = nil
+            pulseTimer?.cancel()
+            pulseTimer = nil
+            windowsBack.reset()
+            backDown = false
+            guidePulse = false
             start.reset()
             startDown = false
             combos.reset()
@@ -596,9 +609,15 @@ public final class GameInput {
         ShortcutButton.remove(swallowed, from: &state, flippedFaceButtons: options.flipFaceButtons)
         home(snapshot.home && !swallowed.contains(.home), on: pad, id: id)
         startButton(snapshot.menu && !swallowed.contains(.start) && padCapture == nil, on: pad)
+        if options.backGameBar {
+            windowsBack(snapshot.options && !swallowed.contains(.select), on: pad, id: id)
+            state.buttons.remove(.back)
+        }
         // Home reaches the PC only as Guide, once it was held
         state.buttons.remove(.special)
-        if pad.guide.isGuideDown { state.buttons.insert(.special) }
+        if pad.guide.isGuideDown || pad.guidePulse || (options.backGameBar && pad.homeDown) {
+            state.buttons.insert(.special)
+        }
         state.buttons = pad.combos.apply(state.buttons, now: clock())
         pad.state = state
         if open { onMenu() }
@@ -647,6 +666,11 @@ public final class GameInput {
         guard down != pad.homeDown else { return }
         pad.homeDown = down
         Self.logger.info("home \(down ? "down" : "up", privacy: .public)")
+        if options.backGameBar {
+            if down { pad.homeDownAt = clock() }
+            if !down, !paused, clock() - pad.homeDownAt < GuideTapHold.holdMilliseconds { onMenu() }
+            return
+        }
         if down {
             guard !paused, pad.guide.onDown(clock()) else { return }
             pad.guideTimer = Task { [weak self] in
@@ -666,6 +690,41 @@ public final class GameInput {
         pad.guideTimer = nil
         guard !paused, pad.guide.onHoldTimeout(clock()) == .guideDown else { return }
         send(pad.last, from: id)
+    }
+
+    private func windowsBack(_ down: Bool, on pad: Pad, id: ObjectIdentifier) {
+        guard down != pad.backDown else { return }
+        pad.backDown = down
+        guard !paused else { return }
+        if down {
+            guard pad.windowsBack.press(at: clock()) else { return }
+            pad.backTimer = Task { [weak self, weak pad] in
+                do { try await Task.sleep(for: .milliseconds(WindowsBackGesture.holdMilliseconds)) } catch { return }
+                guard let self, let pad, !self.paused else { return }
+                self.performWindowsBack(pad.windowsBack.timeout(at: self.clock()), on: pad, id: id)
+            }
+        } else {
+            pad.backTimer?.cancel()
+            pad.backTimer = nil
+            performWindowsBack(pad.windowsBack.release(at: clock()), on: pad, id: id)
+        }
+    }
+
+    private func performWindowsBack(_ action: WindowsBackGesture.Action, on pad: Pad, id: ObjectIdentifier) {
+        switch action {
+        case .none: break
+        case .taskView:
+            send(KeyCombo([KeyboardMapping.leftWindows, VirtualKey.tab]))
+        case .guideTap:
+            pad.pulseTimer?.cancel()
+            pad.guidePulse = true
+            pad.pulseTimer = Task { [weak self, weak pad] in
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                guard let self, let pad else { return }
+                pad.guidePulse = false
+                self.send(pad.last, from: id)
+            }
+        }
     }
 
     /// Start went down or up (``StartButtonHold``): a long press toggles the mouse emulation, a double Start opens the menu.

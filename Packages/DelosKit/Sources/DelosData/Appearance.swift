@@ -39,6 +39,14 @@ public struct Appearance: Codable, Equatable, Sendable {
     public var haptics = true
 
     public init() {}
+    /// Persisted only when the first profile is created on Apple TV; existing profiles are untouched.
+    static var televisionDefaults: Appearance {
+        var value = Appearance()
+        value.background = .still
+        value.heroBlur = 0
+        value.reducedMotion = true
+        return value
+    }
 
     /// Reads stored settings leniently: a missing or unknown value (an option removed in a later version) falls back to
     /// its default instead of discarding all settings, and numbers are clamped to their ranges.

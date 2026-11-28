@@ -229,6 +229,27 @@ the same file names). Original to DELOS, project license.
 | `steam-big-picture/cover.jpg` | `f1e958ff4b59b06e1544898f523109ef933576a575f12d2e5308a1a73c498a6d` |
 | `steam-big-picture/wide.jpg` | `a45de44370bac2c9e87e8e7b178e3bc121eda70829db4f60656b420d070a56ac` |
 | `steam-big-picture/hero.jpg` | `04b4f6837638e273a6ae9aae8a3eb7ec29843fa07eedfb5bc805b1674a181916` |
+| `virtual-display/cover.jpg` | `5a3c4e5960cd1a721293de15c2d05582629940427ab459a556b4453abd081a5b` |
+| `virtual-display/hero.jpg` | `fc8835b49309e8a984d2286137915d4dff165e0fab228f97b7c764b650bc8047` |
+| `virtual-display/wide.jpg` | `51da164d5ef28a560c1a9d65d97c62fd8efb358c7920df702d490184134f8784` |
+| `terminate/cover.jpg` | `8cd691b00501925f8a717e8fa4bdb5ec3de2f35ea76be01de95d1cd2649c082b` |
+| `terminate/hero.jpg` | `68ea44b4181d4dbb9f0b534fd24612cb41c0c1f0971a988b5c8d2139cd5d34bb` |
+| `terminate/wide.jpg` | `5eef99b5290a6c8d5ed66605dc169aeb544c06e6349a4efc7fc0f1db80f97336` |
+| `resume/cover.jpg` | `2f1355c2fa26929b2d9de3146c26b57c6ef15945058e3bb62cc7f7b32e66f063` |
+| `resume/hero.jpg` | `34c92dd908878f6be33c0cb1bebf9ec4e9cd76db72a50607090ced90c39afedb` |
+| `resume/wide.jpg` | `d7b57be5d5590042bfe614622bda627a029a4bdc91faf61645510bc06103893d` |
+| `disconnect/cover.jpg` | `60b5deef05250530bb73d64dd053edf047160f5e7e18c6cdc4ed94f7e8e0ef9c` |
+| `disconnect/hero.jpg` | `3f04a89b1d9863da8ef8b8517a90c68b569d1f19a85a221240f4020bfb973fe1` |
+| `disconnect/wide.jpg` | `6e5f36cd05efa9670e8eafbae7d23038efba402902901f3055db64821cea38d2` |
+| `playnite/cover.jpg` | `6a4fab1a5458725d5f34f92e0afb80350b69401b50972f58e77c5dd43d0eb9f4` |
+| `playnite/hero.jpg` | `855b91649b098a8164b8eef3c90a5877cd788b1337fd79237043a7974323730c` |
+| `playnite/wide.jpg` | `ee61cfceac3d9b48daa3e2b1d7025a2be842083a245287adc94a1594383f7530` |
+| `xbox/cover.jpg` | `bd0a5cdfd92add2aed57b263d65aea663af2baff223be2fb14d933d03a44419c` |
+| `xbox/hero.jpg` | `0b3e832bb499771bebb01a5810a560a239082cf1965de8387e0c6c13ef3ea831` |
+| `xbox/wide.jpg` | `aed9643d94f9c475b767ae22059009546cb0fe685cbd956704179216d3d74d19` |
+
+Virtual Display, Terminate, Resume, Disconnect, Playnite and Xbox use the same local source,
+`app/src/main/assets/artwork/`, copied without resizing or recompression.
 
 ## Game metadata services
 

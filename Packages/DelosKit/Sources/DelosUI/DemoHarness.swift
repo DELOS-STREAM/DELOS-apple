@@ -35,9 +35,11 @@ enum DemoHarness {
     static var appCount: Int { UserDefaults.standard.object(forKey: "DelosDemoApps") != nil ? UserDefaults.standard.integer(forKey: "DelosDemoApps") : 16 }
 
     static var apps: [HostApp] {
-        let titles = ["Desktop", "Starfall Odyssey: Definitive Edition", "Hades", "Celeste", "Portal 2", "Hollow Knight: Silksong",
-                      "Stardew Valley", "Disco Elysium - The Final Cut", "Control", "Outer Wilds", "Tunic", "Cyberpunk 2077",
-                      "Doom Eternal", "Baldur's Gate 3", "Elden Ring", "Remote Input"]
+        let titles = UserDefaults.standard.bool(forKey: "DelosDemoUtilities")
+            ? ["Virtual Display", "Terminate", "Resume", "Disconnect Monitor", "Playnite", "Xbox Game", "Desktop", "Remote Input"]
+            : ["Desktop", "Starfall Odyssey: Definitive Edition", "Hades", "Celeste", "Portal 2", "Hollow Knight: Silksong",
+               "Stardew Valley", "Disco Elysium - The Final Cut", "Control", "Outer Wilds", "Tunic", "Cyberpunk 2077",
+               "Doom Eternal", "Baldur's Gate 3", "Elden Ring", "Remote Input"]
         return titles.prefix(appCount).enumerated().map { HostApp(id: $0.offset + 1, title: $0.element, isHDRSupported: $0.offset % 3 == 0) }
     }
 

@@ -1790,3 +1790,9 @@ stream_help_multiplier
 tutorial_welcome
 tutorial_press_a
 tutorial_tap_screen
+settings_back_game_bar_title
+settings_back_game_bar_description
+settings_menu_buttons_guide_only_description
+signal_mobile
+signal_pill_none
+signal_pill_unstable

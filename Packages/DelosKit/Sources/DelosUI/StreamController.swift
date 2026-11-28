@@ -437,7 +437,9 @@ final class StreamController {
         loader.connected()
         progress = 1
         if let sink = steps.input, input == nil {
-            let input = GameInput(sink: sink, menuButtons: menuButtons, options: controllerOptions) { [weak self] in self?.openMenu() }
+            var options = controllerOptions
+            if menuVariant == .playStation { options.backGameBar = false }
+            let input = GameInput(sink: sink, menuButtons: menuButtons, options: options) { [weak self] in self?.openMenu() }
             input.rumbleConfiguration = rumbleConfiguration
             input.onEvent = { [weak self] event in self?.inputEvent(event) }
             inputGrabbed = true

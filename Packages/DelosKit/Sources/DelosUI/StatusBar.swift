@@ -6,6 +6,9 @@ import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
+#if os(iOS)
+import CoreTelephony
+#endif
 #if os(macOS)
 import IOKit.ps
 #endif
@@ -82,6 +85,13 @@ extension BatteryStatus {
 @MainActor @Observable final class DeviceStatus {
     private(set) var battery: BatteryStatus?
     private(set) var wifi = WifiStatus.none
+    private(set) var cellularName: String?
+    private(set) var networkProblem: NetworkRouteWarning.Problem?
+    @ObservationIgnored private var routeWarning = NetworkRouteWarning()
+    @ObservationIgnored private var networkTask: Task<Void, Never>?
+    #if os(iOS)
+    @ObservationIgnored private let telephony = CTTelephonyNetworkInfo()
+    #endif
     @ObservationIgnored private var monitor: NWPathMonitor?
     #if os(macOS)
     @ObservationIgnored private var batteryTask: Task<Void, Never>?
@@ -91,6 +101,15 @@ extension BatteryStatus {
     @ObservationIgnored private let debugBattery: BatteryStatus? = UserDefaults.standard.string(forKey: "DelosBattery").flatMap { text in
         Double(text.trimmingCharacters(in: CharacterSet(charactersIn: "c"))).map { level in
             BatteryStatus(level: level / 100, charging: text.hasSuffix("c"))
+        }
+    }
+    /// Debug-only visual coverage without changing the device network.
+    private var previewProblem: NetworkRouteWarning.Problem? {
+        switch UserDefaults.standard.string(forKey: "DelosNetworkPreview") {
+        case "none": .noRoute
+        case "cellular": .cellular
+        case "wifi": .unstableWifi
+        default: nil
         }
     }
     #endif
@@ -106,11 +125,32 @@ extension BatteryStatus {
             let wired = false
             #endif
             let wifi = WifiStatus(satisfied: path.status == .satisfied, usesWifi: path.usesInterfaceType(.wifi), wired: wired)
-            Task { @MainActor in self?.wifi = wifi }
+            let route: NetworkRouteWarning.Route = path.status != .satisfied ? .none :
+                path.usesInterfaceType(.wifi) ? .wifi : path.usesInterfaceType(.cellular) ? .cellular : .other
+            Task { @MainActor in
+                guard let self else { return }
+                self.wifi = wifi
+                self.routeWarning.update(route, now: ProcessInfo.processInfo.systemUptime)
+                self.networkProblem = self.routeWarning.problem
+                self.readCellularName()
+                self.scheduleNetworkCheck()
+                #if DEBUG
+                if let previewProblem = self.previewProblem {
+                    self.networkProblem = previewProblem
+                    self.cellularName = "5G"
+                }
+                #endif
+            }
         }
         monitor.start(queue: .main)
         self.monitor = monitor
         #if os(iOS)
+        NotificationCenter.default.addObserver(
+            forName: .CTServiceRadioAccessTechnologyDidChange,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.readCellularName() }
+        }
         UIDevice.current.isBatteryMonitoringEnabled = true
         for name in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -123,6 +163,38 @@ extension BatteryStatus {
         #endif
         #if DEBUG
         if let debugBattery { battery = debugBattery }
+        #endif
+    }
+
+    private func scheduleNetworkCheck() {
+        networkTask?.cancel()
+        networkTask = Task { [weak self] in
+            while let due = self?.routeWarning.nextCheck {
+                let delay = max(0.001, due - ProcessInfo.processInfo.systemUptime)
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                guard let self else { return }
+                self.routeWarning.tick(now: ProcessInfo.processInfo.systemUptime)
+                self.networkProblem = self.routeWarning.problem
+                #if DEBUG
+                if let previewProblem = self.previewProblem { self.networkProblem = previewProblem }
+                #endif
+            }
+        }
+    }
+
+    private func readCellularName() {
+        #if os(iOS)
+        let technology = telephony.dataServiceIdentifier.flatMap { telephony.serviceCurrentRadioAccessTechnology?[$0] }
+            ?? telephony.serviceCurrentRadioAccessTechnology?.values.first
+        cellularName = switch technology {
+        case CTRadioAccessTechnologyNR, CTRadioAccessTechnologyNRNSA: "5G"
+        case CTRadioAccessTechnologyLTE: "LTE"
+        case CTRadioAccessTechnologyWCDMA, CTRadioAccessTechnologyHSDPA, CTRadioAccessTechnologyHSUPA,
+             CTRadioAccessTechnologyCDMAEVDORev0, CTRadioAccessTechnologyCDMAEVDORevA,
+             CTRadioAccessTechnologyCDMAEVDORevB, CTRadioAccessTechnologyeHRPD: "3G"
+        case CTRadioAccessTechnologyGPRS, CTRadioAccessTechnologyEdge, CTRadioAccessTechnologyCDMA1x: "2G"
+        default: nil
+        }
         #endif
     }
 
@@ -307,6 +379,8 @@ struct TopBar: View {
     var wifi = WifiStatus.none
     var battery: BatteryStatus?
     var clock = ClockFormat.system
+    var cellularName: String?
+    var networkProblem: NetworkRouteWarning.Problem?
     /// Shown on iPhone, iPad and Mac when the screen can go back: a touch or mouse user has no B button and the system has
     /// no back gesture of its own (on Android the system's back does it, so DELOS for Android has no such button).
     var onBack: (() -> Void)?
@@ -338,7 +412,7 @@ struct TopBar: View {
                         }
                         .animation(Self.backAnimation(backMotion, reduced: reduced), value: onBack != nil)
                         if let navigation { TopNav(buttons: navigation.buttons, focus: navigation.focus).tvFocusSection() }
-                        StatusCluster(wifi: wifi, battery: battery, clock: clock)
+                        StatusCluster(wifi: wifi, battery: battery, clock: clock, cellularName: cellularName)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .padding(.leading, stage.px(StatusBarLayout.side + stage.safe.leading))
@@ -349,6 +423,19 @@ struct TopBar: View {
             .padding(.top, stage.px(stage.safe.top))
             Spacer()
         }
+        .overlay(alignment: .topTrailing) {
+            if let networkProblem {
+                NetworkWarningPill(problem: networkProblem, cellularName: cellularName)
+                    .padding(.top, stage.px(stage.safe.top + 111))
+                    .padding(.trailing, stage.px(StatusBarLayout.side + stage.safe.trailing))
+                    .padding(.leading, stage.px(StatusBarLayout.side + stage.safe.leading))
+                    .transition(reduced ? .identity : .asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: stage.px(8))).combined(with: .scale(scale: 0.98, anchor: .trailing)).animation(Motion.out(Motion.popIn)),
+                        removal: .opacity.combined(with: .offset(y: stage.px(-6))).animation(.easeIn(duration: Motion.exit / 1000))))
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(reduced ? nil : Motion.out(Motion.fade), value: networkProblem != nil)
     }
 }
 
@@ -438,7 +525,7 @@ private struct CompactStatusBar: View {
 
     private func cluster(_ step: StatusBarStep) -> some View {
         StatusCluster(
-            wifi: bar.wifi, battery: bar.battery, clock: bar.clock,
+            wifi: bar.wifi, battery: bar.battery, clock: bar.clock, cellularName: bar.cellularName,
             gap: step.tight ? StatusBarLayout.statusGapTight : StatusBarLayout.statusGap,
             batteryGap: step.tight ? StatusBarLayout.batteryGapTight : StatusBarLayout.batteryGap, percent: step.percent)
     }
@@ -455,6 +542,7 @@ private struct StatusCluster: View {
     let wifi: WifiStatus
     let battery: BatteryStatus?
     let clock: ClockFormat
+    var cellularName: String?
     var gap = StatusBarLayout.statusGap
     var batteryGap = StatusBarLayout.batteryGap
     var percent = true
@@ -464,6 +552,11 @@ private struct StatusCluster: View {
     var body: some View {
         HStack(spacing: stage.px(gap)) {
             if let icon = wifi.icon { SymbolView(symbol: icon, size: 30, color: colors.text) }
+            if let cellularName {
+                Text(verbatim: cellularName)
+                    .font(DelosFonts.figtree(stage.tpx(22), .semibold))
+                    .foregroundStyle(colors.text.color)
+            }
             if let battery {
                 HStack(spacing: stage.px(batteryGap)) {
                     BatteryIndicator(battery: battery)
