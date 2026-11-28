@@ -124,6 +124,9 @@ public final class PictureInPictureVideo: VideoRenderer {
     }
 
     public var name: String { main.name }
+    public func screenshotBuffer() -> CVPixelBuffer? {
+        route.withLock { $0.target == .main } ? main.screenshotBuffer() : source.screenshotBuffer()
+    }
 
     public func setHDR(_ active: Bool) {
         main.setHDR(active)

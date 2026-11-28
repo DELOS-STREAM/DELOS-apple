@@ -18,6 +18,8 @@ public protocol VideoRenderer: Sendable {
     func flush()
     /// The renderer's cumulative frame counters; nil when it has none yet.
     func presentationCounters() async -> VideoPresentationCounters?
+    /// A decoded game picture at its native size, without overlays or view scaling.
+    func screenshotBuffer() -> CVPixelBuffer?
 
     /// The layer the video view hosts.
     @MainActor var hostLayer: CALayer { get }
@@ -54,6 +56,7 @@ public protocol VideoRenderer: Sendable {
 
 extension VideoRenderer {
     public func setHDR(_ active: Bool) {}
+    public func screenshotBuffer() -> CVPixelBuffer? { nil }
     @MainActor public func attached(to display: VideoDisplay) -> DisplayRefreshPlanner.Plan {
         VideoRenderOptions().refreshPlan(for: display, pacing: .phaseLock, fps: Int(display.currentMode.refreshRate.rounded()))
     }
@@ -92,6 +95,8 @@ public final class DisplayLayerRenderer: VideoRenderer {
     public var name: String { "AVSampleBufferDisplayLayer" }
 
     @MainActor public var hostLayer: CALayer { layer }
+
+    public func screenshotBuffer() -> CVPixelBuffer? { renderer.displayedPixelBuffer() }
 
     @MainActor
     public init(pacing: FramePacing = .phaseLock, fps: Int = 60, options: VideoRenderOptions = VideoRenderOptions()) {

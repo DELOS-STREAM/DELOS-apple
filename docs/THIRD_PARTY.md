@@ -136,6 +136,16 @@ gallery under `build/sound-gallery/`, and installs the selected takes in the sou
 | `ui_undo_v3.wav` | `8155c52bf301a3726a8409ec852c8d34ad34c90255605126d84bbb8d51f5f956` |
 | `ui_undo_v4.wav` | `a4db58697a95cb840938f1171c5f36855e398905f9bb82f9497ebabd748741b2` |
 
+The screenshot cue has four original DELOS synthesized takes, imported without conversion. Playback currently uses the
+first take unless the interface-sound player supports take selection.
+
+| File | SHA-256 |
+|---|---|
+| `ui_screenshot.wav` | `ca5e5e0021204914fffd2b106a4e6dca54098b2f62fa6e88f06ea9c08ec13333` |
+| `ui_screenshot_v2.wav` | `c97e4a0e984b3312da9f3b4321f22dc5b1daedbc6ecab9d944e28b814bff1154` |
+| `ui_screenshot_v3.wav` | `3de601415ca844661d75d14ea23ffda0c26fc361257a4a3d5cb81c9608e3b341` |
+| `ui_screenshot_v4.wav` | `08435ce53cc9ebfd5db8760fc503c133843e09f9a771793e86b730e26c071064` |
+
 ## Test fixtures
 
 Made by `tools/media/make_fixtures.sh` with FFmpeg 9.0.2 (libx264, libx265, SVT-AV1 4.3.0) from FFmpeg's built-in

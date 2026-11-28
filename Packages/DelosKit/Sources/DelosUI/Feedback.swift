@@ -7,7 +7,7 @@ import UIKit
 
 /// The interface's sound and haptic cues.
 public enum Cue: String, CaseIterable, Sendable {
-    case move, select, back, open, error, toggle, step, tab, complete, undo
+    case move, select, back, open, error, toggle, step, tab, complete, undo, screenshot
     case toastInfo = "toast_info", toastWarning = "toast_warning", toastSuccess = "toast_success"
     case padConnect = "pad_connect", padDisconnect = "pad_disconnect"
     case streamStart = "stream_start", streamEnd = "stream_end"

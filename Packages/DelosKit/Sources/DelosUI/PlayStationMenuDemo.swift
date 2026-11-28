@@ -1,5 +1,6 @@
 #if DEBUG
 import DelosCore
+import CoreGraphics
 import DelosInput
 import SwiftUI
 
@@ -7,17 +8,58 @@ import SwiftUI
 struct PlayStationMenuDemo: View {
     let focus: FocusModel
     @State private var controller = StreamController(brightness: PlayStationDemoBrightness()) { PlayStationDemoSteps() }
+    private var camera: Bool { UserDefaults.standard.bool(forKey: "DelosCameraDemo") }
+    private let picture = CameraPreviewPicture.make()
     var body: some View {
         ZStack {
-            LinearGradient(colors: [.indigo, .black, .blue.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            if camera, let picture {
+                GeometryReader { proxy in
+                    Image(decorative: picture, scale: 1).resizable().scaledToFit()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .blur(radius: 50 * proxy.size.width / 1920)
+                }
+            } else {
+                LinearGradient(colors: [.indigo, .black, .blue.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
             StreamMenu(focus: focus, controller: controller, open: true)
-        }.onAppear { controller.menuVariant = .playStation }
+        }.onAppear {
+            controller.menuVariant = camera ? .pc : .playStation
+        }
+        .task {
+            guard camera, let picture, let frame = UserDefaults.standard.string(forKey: "DelosCameraFrame"),
+                  let progress = Double(frame) else { return }
+            try? await Task.sleep(for: .seconds(2))
+            focus.focus(StreamScreenshot.focusID)
+            controller.screenshot.preview(image: picture, progress: progress)
+        }
+    }
+}
+
+private enum CameraPreviewPicture {
+    static func make() -> CGImage? {
+        guard let context = CGContext(data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let colors = [CGColor(red: 0.05, green: 0.18, blue: 0.28, alpha: 1),
+                      CGColor(red: 0.22, green: 0.42, blue: 0.48, alpha: 1),
+                      CGColor(red: 0.7, green: 0.42, blue: 0.2, alpha: 1)] as CFArray
+        if let gradient = CGGradient(colorsSpace: context.colorSpace, colors: colors, locations: [0, 0.6, 1]) {
+            context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 1920, y: 1080), options: [])
+        }
+        for i in 0..<20 {
+            let x = CGFloat(i) * 120 - 200
+            context.setFillColor(CGColor(red: 0.06, green: 0.14, blue: 0.17, alpha: 0.8))
+            context.fill(CGRect(x: x, y: 0, width: 60, height: CGFloat(180 + (i * 137) % 440)))
+            context.setFillColor(CGColor(red: 0.9, green: 0.75, blue: 0.4, alpha: 0.7))
+            context.fill(CGRect(x: x + 16, y: 100, width: 9, height: 50))
+        }
+        return context.makeImage()
     }
 }
 
 @MainActor private final class PlayStationDemoSteps: StreamSteps {
     let pcName = "PlayStation 5"
-    let appName = "PlayStation 5"
+    var appName: String { UserDefaults.standard.bool(forKey: "DelosCameraDemo") ? "Game picture preview" : "PlayStation 5" }
     let events = AsyncStream<StreamEvent> { $0.finish() }
     var input: (any StreamInputSink)? { nil }
     func launch(display: DisplayInfo) async throws(LaunchFailure) {}

@@ -613,7 +613,9 @@ public struct DelosRoot: View {
             if UserDefaults.standard.bool(forKey: "DelosDemo"), UserDefaults.standard.string(forKey: "DelosScreen") == "stats" {
                 StatisticsHealthPreview()
             } else if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo"), UserDefaults.standard.bool(forKey: "DelosPlayStationDock") {
-                PlayStationMenuDemo(focus: entry.focus).environment(\.delosColors, .playStation)
+                PlayStationMenuDemo(focus: entry.focus)
+                    .environment(\.delosColors, UserDefaults.standard.bool(forKey: "DelosCameraDemo")
+                        ? DelosColors(palette: .delos, dark: true) : .playStation)
             } else {
             StreamScreen(
                 hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),

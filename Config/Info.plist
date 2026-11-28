@@ -21,6 +21,8 @@ this file with the keys it generates from the INFOPLIST_KEY_* settings in Shared
 	<true/>
 	<key>GCSupportsGameMode</key>
 	<true/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>DELOS saves the game screenshots you take to Photos.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_nvstream._tcp</string>
