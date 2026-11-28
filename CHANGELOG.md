@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Welcome film**: glowing dust gathers into the DELOS mark on black, then a shockwave opens the animated background
+  and the welcome line. The original soundtrack by Meitoncz drives the animation; interface sounds off keeps it silent,
+  and reduced motion shows the finished welcome without the film. Existing installations see it once after updating;
+  Settings → About → Replay the welcome plays it again without changing profiles or paired PCs.
 - **PlayStation Remote Play**: a PC | PlayStation switch on the start screen (L1 and R1) opens the PlayStation side with its
   own blue look and starfield. Pairing finds the console on the home network or at a typed address, signs in to PlayStation
   Network for the account and takes the 8-digit PIN the console shows; on Apple TV the account ID is typed in. The keys are

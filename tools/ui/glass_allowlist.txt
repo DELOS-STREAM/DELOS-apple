@@ -85,3 +85,4 @@ MetadataChips.swift | Capsule().fill(colors.text3.opacity(0.55).color) | separat
 SideMenuHeader.swift | Circle().fill(colors.accent2.color).opacity( | the status dot's pulse
 StreamScreen.swift | Circle().fill(colors.accent.opacity(0.16).color) | the emblem's disc on the result scrim
 ToastHost.swift | with: .color(.black.opacity(ToastTiming.shadowPeak * opacity)) | the toast's drawn shadow
+WelcomeIntro.swift | context.fill(disc(9 * u * halo) | the logo's animated moon halo, not a content surface

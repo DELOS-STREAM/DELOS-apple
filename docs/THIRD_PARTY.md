@@ -62,6 +62,15 @@ library. Original to DELOS, project license.
 | `ui_open.wav` | `6aaa9375991c24123c5f582bd3431acba8a6e0d691bb2aae2bf363641e2c769e` |
 | `ui_select.wav` | `c896cdcc6cf480adb352d6db7680b1f2068fd0eff364904b0db44c46baf7cc47` |
 
+### Welcome soundtrack
+
+`Packages/DelosKit/Sources/DelosUI/Resources/Sounds/intro_fx.wav` is the original soundtrack made for DELOS by Meitoncz,
+copied without conversion (48 kHz, 24-bit PCM). Original to DELOS, project license. See [CREDITS.md](CREDITS.md).
+
+| File | SHA-256 |
+|---|---|
+| `intro_fx.wav` | `b1ba78bd7b0de44cc100fdb7159856c7185951c56ccebe9487e89d9c8fc6371d` |
+
 ## Test fixtures
 
 Made by `tools/media/make_fixtures.sh` with FFmpeg 9.0.2 (libx264, libx265, SVT-AV1 4.3.0) from FFmpeg's built-in

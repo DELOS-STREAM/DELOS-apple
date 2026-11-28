@@ -1772,3 +1772,6 @@ stream_loader_lines_ps_session_2
 stream_loader_lines_ps_wake_0
 stream_loader_lines_ps_wake_1
 stream_loader_lines_ps_wake_2
+tutorial_welcome
+tutorial_press_a
+tutorial_tap_screen

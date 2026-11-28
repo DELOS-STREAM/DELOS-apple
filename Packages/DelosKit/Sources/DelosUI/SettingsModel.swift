@@ -965,8 +965,8 @@ enum DevicesSetting {
     }
 }
 
-/// Android's About → Delos rows: the version, what DELOS is based on, and replaying the welcome (the boot screen again;
-/// profiles and paired PCs are kept), then About → Diagnostics: Keep diagnostic logs (device-wide, docs/DIAGNOSTICS.md).
+/// About → Delos rows: version, attribution and replaying the welcome film without changing profiles or paired PCs,
+/// then About → Diagnostics: Keep diagnostic logs (device-wide, docs/DIAGNOSTICS.md).
 /// Android's update rows are left out: an App Store app does not update itself (App Review guideline 2.5.2).
 enum AboutSetting {
     static let versionID = "about_version"

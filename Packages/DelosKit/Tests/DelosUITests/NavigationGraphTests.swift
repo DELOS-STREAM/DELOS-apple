@@ -63,10 +63,12 @@ import Testing
 
     @Test(arguments: TestDevice.all) func theFirstRunScreens(_ d: TestDevice) async {
         report(await audit(Case(name: "boot", initial: "begin", minItems: 2), on: d, build: { _ in FocusModel(initial: "begin") }) { _, focus in
-            BootScreen(focus: focus, onBegin: {}, onSkip: {})
+            WelcomeIntro(focus: focus, appearance: Appearance(), playback: IntroPlayback(), onBegin: {}, onSkip: {})
+                .environment(\.reducedMotion, true)
         })
         report(await audit(Case(name: "boot without skip", initial: "begin"), on: d, build: { _ in FocusModel(initial: "begin") }) { _, focus in
-            BootScreen(focus: focus, onBegin: {}, onSkip: nil)
+            WelcomeIntro(focus: focus, appearance: Appearance(), playback: IntroPlayback(), onBegin: {}, onSkip: nil)
+                .environment(\.reducedMotion, true)
         })
         for editing in [false, true] {
             report(await audit(
