@@ -8,6 +8,7 @@ enum SettingsReadingMotion {
     static let gap = 56.0
     static let helpFirstPause = 3.0
     static let helpEndPause = 2.5
+    static let helpTouchPause = 2.5
     /// The compact dock's first pause (`AutoScrollingHelp.edgeFade`): time to read the text whole.
     static let dockFirstPause = 8.0
 
@@ -129,7 +130,7 @@ private struct MarqueeTrack<Key: Equatable, Content: View>: View {
     }
 }
 
-/// Passive help loops at reading speed; reduced motion leaves a still, manually scrollable panel (`AutoScrollingHelp`).
+/// Help loops at reading speed and always accepts finger scrolling; reduced motion leaves it manually scrollable.
 /// [edgeFade] (stage px) is the compact dock's look: no padding above or below, and each edge fades only as far as the
 /// content continues behind it (nothing at rest at the top, growing with the first pixels scrolled), and the first
 /// pause is 8 s, to read the text whole.
@@ -143,6 +144,9 @@ struct AutoScrollingHelp<Content: View>: View {
     @Environment(\.reducedMotion) private var reduced
     @State private var position = ScrollPosition(y: 0)
     @State private var extent = Extent()
+    @State private var offset = 0.0
+    @State private var interacting = false
+    @State private var touched = false
 
     private struct Extent: Equatable, Hashable {
         var content = 0.0
@@ -155,6 +159,8 @@ struct AutoScrollingHelp<Content: View>: View {
         let extent: Extent
         let scale: Double
         let reduced: Bool
+        let interacting: Bool
+        let touched: Bool
     }
 
     var body: some View {
@@ -163,28 +169,56 @@ struct AutoScrollingHelp<Content: View>: View {
                 .padding(.vertical, stage.px(edgeFade == nil ? inset : 0))
         }
         .scrollPosition($position)
-        .scrollDisabled(!reduced)
+        .onScrollGeometryChange(for: Double.self) { max(0, $0.contentOffset.y) } action: { _, value in offset = value }
+        .onScrollPhaseChange { _, phase, context in
+            if phase == .tracking || phase == .interacting || phase == .decelerating {
+                touched = true
+                interacting = true
+                if phase == .tracking {
+                    var reset = Transaction(animation: nil)
+                    reset.disablesAnimations = true
+                    withTransaction(reset) { position.scrollTo(y: max(0, context.geometry.contentOffset.y)) }
+                }
+            } else if phase == .idle {
+                interacting = false
+            }
+        }
         .onScrollGeometryChange(for: Extent.self) { geometry in
             Extent(content: geometry.contentSize.height, viewport: geometry.containerSize.height)
         } action: { _, value in extent = value }
         // Each edge fades as far as the text continues behind it: over [inset] (which is padding at rest), or in the dock over
         // [edgeFade]
         .scrollEdgeFade(.vertical, FadeEdges(edgeFade ?? inset), outset: 0)
-        .task(id: Run(identity: identity, extent: extent, scale: stage.scale, reduced: reduced)) {
+        .onChange(of: identity) { _, _ in
+            touched = false
+            interacting = false
+            offset = 0
             var reset = Transaction(animation: nil)
             reset.disablesAnimations = true
             withTransaction(reset) { position.scrollTo(y: 0) }
-            guard extent.overflow > 0, !reduced else { return }
-            let duration = SettingsReadingMotion.helpDuration(overflow: extent.overflow / stage.scale)
-            var firstPause = edgeFade == nil ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.dockFirstPause
+        }
+        .onChange(of: reduced) { _, value in
+            if value {
+                var reset = Transaction(animation: nil)
+                reset.disablesAnimations = true
+                withTransaction(reset) { position.scrollTo(y: offset) }
+            }
+        }
+        .task(id: Run(identity: identity, extent: extent, scale: stage.scale, reduced: reduced, interacting: interacting, touched: touched)) {
+            guard extent.overflow > 0, !reduced, !interacting else { return }
+            var pause = touched ? SettingsReadingMotion.helpTouchPause
+                : edgeFade == nil ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.dockFirstPause
+            var down = offset < extent.overflow - 1
             do {
                 while !Task.isCancelled {
-                    try await Task.sleep(for: .seconds(firstPause))
-                    firstPause = SettingsReadingMotion.helpFirstPause
-                    withAnimation(.linear(duration: duration)) { position.scrollTo(y: extent.overflow) }
-                    try await Task.sleep(for: .seconds(duration + SettingsReadingMotion.helpEndPause))
-                    withAnimation(.linear(duration: duration)) { position.scrollTo(y: 0) }
+                    try await Task.sleep(for: .seconds(pause))
+                    try Task.checkCancellation()
+                    let target = down ? extent.overflow : 0
+                    let duration = min(max(abs(target - offset) / (20 * stage.scale), 0.3), 120)
+                    withAnimation(.linear(duration: duration)) { position.scrollTo(y: target) }
                     try await Task.sleep(for: .seconds(duration))
+                    pause = down ? SettingsReadingMotion.helpEndPause : SettingsReadingMotion.helpFirstPause
+                    down.toggle()
                 }
             } catch is CancellationError {
                 // A new selection, size, reduced-motion setting or disappearance cancels the reading cycle.

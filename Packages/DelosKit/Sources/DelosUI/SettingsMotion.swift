@@ -41,8 +41,7 @@ struct SettingsFocusPlate: View {
     var body: some View {
         Group {
             if let frame = target ?? previous {
-                RoundedRectangle(cornerRadius: stage.px(24))
-                    .fill(colors.surface2.color)
+                GlassShape(RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2, role: .panel)
                     .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder(colors.accent.color, lineWidth: stage.px(3)))
                     .background { PlateGlow(size: frame.size) }
                     .frame(width: frame.width, height: frame.height)

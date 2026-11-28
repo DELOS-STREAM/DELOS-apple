@@ -563,11 +563,13 @@ private struct PageHelp: View {
     @State private var shown = false
 
     var body: some View {
-        Text(text)
-            .font(DelosFonts.figtree(stage.tpx(StreamMenuLayout.helpSize), .medium))
-            .lineSpacing(stage.tpx(StreamMenuLayout.helpSize) * (StreamMenuLayout.helpLineHeight - 1.2))
-            .foregroundStyle(colors.text2.color)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        AutoScrollingHelp(identity: text, inset: 0, edgeFade: 12) {
+            Text(text)
+                .font(DelosFonts.figtree(stage.tpx(StreamMenuLayout.helpSize), .medium))
+                .lineSpacing(stage.tpx(StreamMenuLayout.helpSize) * (StreamMenuLayout.helpLineHeight - 1.2))
+                .foregroundStyle(colors.text2.color)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
             .id(text)
             .transition(reducedMotion ? .opacity : .opacity.combined(with: .offset(y: stage.px(8))))
             .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.3), value: text)

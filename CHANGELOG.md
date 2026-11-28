@@ -13,6 +13,13 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   repeating the previous take. Switches, slider steps, tabs, popups, notifications, controllers and stream transitions
   have dedicated sounds. Popup closing and the returning focus mix instead of cutting one another off; automatic
   notifications, Undo and the end of a stream do not vibrate.
+- **Statistics health**: the compact line and full panel warn when network delay, frame loss or frame rate need attention.
+  Only the figures change colour, leaving labels and units easy to read.
+- **Stream end messages**: when the host ends a stream, the message names the PC or PlayStation console.
+  If its name is unavailable, the message uses the ordinary PC label.
+- **Settings glass and help**: the focused settings row now uses Liquid Glass to blur the background.
+  Help in Settings, App settings, Debug info and the stream menu can be scrolled by finger at any time; automatic
+  reading resumes from that position after a 2.5-second pause, unless motion is reduced.
 - **PlayStation Remote Play**: a PC | PlayStation switch on the start screen (L1 and R1) opens the PlayStation side with its
   own blue look and starfield. Pairing finds the console on the home network or at a typed address, signs in to PlayStation
   Network for the account and takes the 8-digit PIN the console shows; on Apple TV the account ID is typed in. The keys are

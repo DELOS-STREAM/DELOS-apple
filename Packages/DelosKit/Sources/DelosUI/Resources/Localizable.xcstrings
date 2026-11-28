@@ -104363,61 +104363,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC ukončilo stream"
+            "value": "Stream ukončilo zařízení %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der PC hat den Stream beendet"
+            "value": "%1$@ hat den Stream beendet"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The PC ended the stream"
+            "value": "%1$@ ended the stream"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El PC ha terminado el stream"
+            "value": "%1$@ ha terminado el stream"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le PC a mis fin au stream"
+            "value": "%1$@ a mis fin au stream"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCがストリームを終了しました"
+            "value": "%1$@がストリームを終了しました"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC가 스트림을 종료했어요"
+            "value": "%1$@에서 스트림을 종료했어요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O PC encerrou o stream"
+            "value": "%1$@ encerrou o stream"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "ПК завершив стрім"
+            "value": "Пристрій %1$@ завершив стрім"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电脑已结束串流"
+            "value": "%1$@ 已结束串流"
           }
         }
       }

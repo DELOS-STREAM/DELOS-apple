@@ -75,7 +75,7 @@ struct StreamScreen: View {
             if let controller, let renderer {
                 StreamContent(
                     controller: controller, renderer: renderer, focus: navigator.focus, hostID: hostID, appID: appID, settings: settings,
-                    palette: palette)
+                    palette: palette, sentFPS: Double(playStation?.request.fps ?? settings.streamFPS(refreshRate: StreamDevice.current.maxFramesPerSecond)))
             }
         }
         .onAppear(perform: begin)
@@ -88,7 +88,10 @@ struct StreamScreen: View {
         .onChange(of: controller?.phase) { old, phase in
             if phase == .ended {
                 // The PC ended the session on its own (a stream that was leaving or failed is not "closed by the PC")
-                if old == .streaming || old == .connecting { toasts?.show(L("stream_result_host_closed"), icon: Symbols.info) }
+                if old == .streaming || old == .connecting {
+                    let name = StreamEndMessage.name(playStation?.name ?? hosts.host(hostID)?.name, fallback: L("stream_result_default_pc"))
+                    toasts?.show(L("stream_result_host_closed", name), icon: Symbols.info)
+                }
                 navigator.back()
             }
             // The result overlay shows: OPEN, and the hint bar says Select and Back to library while it is up
@@ -409,6 +412,7 @@ struct StreamContent: View {
     let appID: Int
     let settings: StreamSettings
     let palette: Palette
+    var sentFPS: Double = 0
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(HomeArt.self) private var art: HomeArt?
@@ -506,7 +510,7 @@ struct StreamContent: View {
                 }
                 // Over the menu's backdrop, sharp (Android moves it into the menu's window, DelosStreamActivity.java:2046)
                 if controller.statisticsOverlay.isShown, let statistics = controller.statistics {
-                    StreamStatsOverlay(statistics: statistics, overlay: controller.statisticsOverlay, position: settings.statsPosition)
+                    StreamStatsOverlay(statistics: statistics, overlay: controller.statisticsOverlay, position: settings.statsPosition, sentFPS: sentFPS)
                 }
                 if let notice = controller.connectionNotice {
                     StreamConnectionNotice(text: notice)
