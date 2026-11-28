@@ -8,6 +8,36 @@ enum StatisticsLine {
     /// What separates the parts of the line, in every language of the catalog.
     static let separator = "  ·  "
 
+    enum Metric: Equatable { case fps, low, network, loss }
+    struct Run: Equatable {
+        var text: String
+        var metric: Metric?
+    }
+
+    /// Keep labels, units and separators neutral, even when a translation puts a figure before its label.
+    static func runs(_ statistics: StreamStatistics, tail: String, low: String) -> [Run] {
+        var result = [Run(text: frames(statistics), metric: .fps),
+                      Run(text: " FPS" + (statistics.vrr ? " VRR" : ""))]
+        func append(_ template: String, value: String, metric: Metric?) {
+            guard let match = template.firstMatch(of: /%\d\$[@d]/) else { return }
+            result.append(Run(text: separator + template[..<match.range.lowerBound].replacingOccurrences(of: "%%", with: "%")))
+            result.append(Run(text: value, metric: metric))
+            result.append(Run(text: template[match.range.upperBound...].replacingOccurrences(of: "%%", with: "%")))
+        }
+        if let fps = statistics.onePercentLowFPS { append(low, value: String(Int(fps)), metric: .low) }
+        result.append(Run(text: separator + bandwidth(kibPerSecond: statistics.bandwidthKiBPerSecond)))
+        for part in tail.components(separatedBy: separator) {
+            switch placeholder(of: part) {
+            case 1?: if let value = statistics.networkMilliseconds { append(part, value: String(Int(value.rounded())), metric: .network) }
+            case 2?: if let value = statistics.decodeMilliseconds { append(part, value: number(value), metric: nil) }
+            case 3?: if let value = statistics.totalMilliseconds { append(part, value: number(value), metric: nil) }
+            case 4?: if let value = statistics.lostFramesPercent { append(part, value: number(value), metric: .loss) }
+            default: break
+            }
+        }
+        return result
+    }
+
     /// The line: ``head(_:)`` and ``rest(_:tail:low:)``.
     static func text(_ statistics: StreamStatistics, tail: String, low: String = "1%% low %1$d") -> String {
         head(statistics) + rest(statistics, tail: tail, low: low)
@@ -86,5 +116,38 @@ enum StatisticsLine {
     private static func placeholder(of part: String) -> Int? {
         guard let match = part.firstMatch(of: /%(\d)\$/) else { return nil }
         return Int(match.1)
+    }
+}
+
+/// The same health thresholds in both statistics presentations. Missing measurements are neutral.
+enum StatisticsHealth: Equatable {
+    case good, warning, error
+
+    static func network(_ milliseconds: Double?) -> Self {
+        guard let milliseconds else { return .good }
+        return milliseconds >= 100 ? .error : milliseconds >= 60 ? .warning : .good
+    }
+
+    static func loss(_ percent: Double?) -> Self {
+        guard let percent else { return .good }
+        return percent >= 5 ? .error : percent >= 1.5 ? .warning : .good
+    }
+
+    static func fps(_ rendered: Double?, sent: Double) -> Self {
+        guard sent > 0, let rendered, rendered >= 0 else { return .good }
+        let ratio = rendered / sent
+        return ratio < 0.6 ? .error : ratio < 0.85 ? .warning : .good
+    }
+
+    static func low(_ low: Double?, sent: Double) -> Self {
+        guard sent > 0, let low, low >= 0 else { return .good }
+        return low / sent < 0.6 ? .warning : .good
+    }
+}
+
+enum StreamEndMessage {
+    static func name(_ name: String?, fallback: String) -> String {
+        guard let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return fallback }
+        return name
     }
 }

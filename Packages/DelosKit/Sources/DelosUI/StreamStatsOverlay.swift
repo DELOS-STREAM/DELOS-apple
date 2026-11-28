@@ -11,6 +11,7 @@ struct StreamStatsOverlay: View {
     let statistics: StreamStatistics
     let overlay: StatisticsOverlay
     var position = StatsPosition.topLeft
+    var sentFPS: Double = 0
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
@@ -30,11 +31,12 @@ struct StreamStatsOverlay: View {
     /// separator.
     private var compactLine: some View {
         let wraps = stage.compact
-        let head = StatisticsLine.head(statistics)
-        let rest = StatisticsLine.rest(statistics, tail: L("stream_stats_compact_tail"), low: L("stream_stats_compact_low"))
+        let runs = StatisticsLine.runs(statistics, tail: L("stream_stats_compact_tail"), low: L("stream_stats_compact_low"))
         let shape = Capsule()
         func figures(_ text: String) -> String { wraps ? StatisticsLine.keepingFiguresTogether(text) : text }
-        return (Text(verbatim: figures(head)).foregroundStyle(Self.fpsGreen.color).fontWeight(.semibold) + Text(verbatim: figures(rest)))
+        return runs.reduce(Text(verbatim: "")) { text, run in
+            text + Text(verbatim: figures(run.text)).foregroundStyle(color(run.metric))
+        }
             .font(DelosFonts.figtree(stage.tpx(StreamMenuLayout.statsCompactTextSize)))
             .lineSpacing(stage.tpx(StreamMenuLayout.statsCompactTextSize) * (StreamMenuLayout.statsCompactLineHeight - 1.2))
             .multilineTextAlignment(.center)
@@ -56,8 +58,8 @@ struct StreamStatsOverlay: View {
         VStack(alignment: .leading, spacing: stage.px(10)) {
             HStack(spacing: 0) {
                 Text(verbatim: "\(statistics.width) × \(statistics.height) · ")
-                Text(verbatim: "\(number(statistics.renderingFPS)) FPS" + (statistics.vrr ? " VRR" : ""))
-                    .foregroundStyle(Self.fpsGreen.color)
+                figureText(number(statistics.renderingFPS), health: .fps(statistics.renderingFPS, sent: sentFPS), good: Self.fpsGreen.color)
+                Text(verbatim: " FPS" + (statistics.vrr ? " VRR" : ""))
                 Text(verbatim: " · \(statistics.codec)\(statistics.hdr ? " HDR" : "")")
             }
             .font(DelosFonts.figtree(stage.tpx(20), .semibold))
@@ -71,7 +73,7 @@ struct StreamStatsOverlay: View {
                 ForEach(readings.indices, id: \.self) { index in
                     GridRow {
                         Text(readings[index].label).foregroundStyle(colors.text2.color)
-                        Text(verbatim: readings[index].value).foregroundStyle(colors.text.color)
+                        figureText(readings[index].value, health: rowHealth(readings[index].label))
                     }
                     .frame(minHeight: stage.px(25.5), alignment: .leading)
                 }
@@ -173,4 +175,64 @@ struct StreamStatsOverlay: View {
         guard let value else { return "—" }
         return String(format: "%.*f", locale: Locale(identifier: "en_US_POSIX"), places, value)
     }
+
+    private func health(_ metric: StatisticsLine.Metric?) -> StatisticsHealth {
+        switch metric {
+        case .fps: .fps(statistics.renderingFPS, sent: sentFPS)
+        case .low: .low(statistics.onePercentLowFPS, sent: sentFPS)
+        case .network: .network(statistics.networkMilliseconds)
+        case .loss: .loss(statistics.lostFramesPercent)
+        case nil: .good
+        }
+    }
+
+    private func color(_ metric: StatisticsLine.Metric?) -> Color {
+        healthColor(health(metric), good: metric == .fps ? Self.fpsGreen.color : colors.text.color)
+    }
+
+    private func healthColor(_ health: StatisticsHealth, good: Color) -> Color {
+        switch health {
+        case .good: good
+        case .warning: Color(.sRGB, red: 1, green: 0xD0 / 255, blue: 0x8A / 255)
+        case .error: Color(.sRGB, red: 1, green: 0xCD / 255, blue: 0xD4 / 255)
+        }
+    }
+
+    private func rowHealth(_ label: String) -> StatisticsHealth {
+        switch label {
+        case L("stream_stats_rendering"): health(.fps)
+        case L("stream_stats_one_percent_low", 1): health(.low)
+        case L("stream_stats_network"): health(.network)
+        case L("stream_stats_lost_frames"): health(.loss)
+        default: .good
+        }
+    }
+
+    /// Only the figures change colour; units and punctuation retain the panel's ordinary text colour.
+    private func figureText(_ value: String, health: StatisticsHealth, good: Color? = nil) -> Text {
+        let tint = healthColor(health, good: good ?? colors.text.color)
+        var result = Text(verbatim: "")
+        var start = value.startIndex
+        for match in value.matches(of: /\d+(?:\.\d+)?/) {
+            result = result + Text(verbatim: String(value[start..<match.range.lowerBound]))
+                + Text(verbatim: String(value[match.range])).foregroundStyle(tint)
+            start = match.range.upperBound
+        }
+        return result + Text(verbatim: String(value[start...]))
+    }
 }
+
+#if DEBUG
+/// `-DelosDemo YES -DelosScreen stats -DelosStatsPreview compact|full`: an offline UI fixture, not a stream.
+struct StatisticsHealthPreview: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.black, Color(red: 0.04, green: 0.12, blue: 0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
+            StreamStatsOverlay(statistics: .healthPreview,
+                               overlay: UserDefaults.standard.string(forKey: "DelosStatsPreview") == "full" ? .full : .compact,
+                               sentFPS: 60)
+        }
+    }
+}
+#endif
