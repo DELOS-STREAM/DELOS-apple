@@ -515,6 +515,7 @@ final class ShellActions {
         let another = profiles.delete(profile.id)
         let undo = ToastAction(label: L("profile_undo")) { [self] in
             if profiles.undoDelete(profile.id) {
+                feedback?.play(.undo)
                 toasts.show(L("profile_restored", profile.name), icon: Symbols.checkCircle)
                 // The first-run screens make no sense with a profile again
                 switch navigator.current {

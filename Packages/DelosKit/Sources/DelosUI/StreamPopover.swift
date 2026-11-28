@@ -258,7 +258,7 @@ private struct PopoverContent: View {
     }
 
     private func cue(_ row: StreamMenuRow) -> Cue {
-        if case .action = row.value { .open } else if case .text = row.value { .open } else { .select }
+        if case .toggle = row.value { .toggle } else if case .action = row.value { .open } else if case .text = row.value { .open } else { .step }
     }
 
     /// A tap on a row (StreamMenuPopover.kt:474-482): a choice or slider row's first tap focuses it, the next opens its popup;
@@ -272,7 +272,7 @@ private struct PopoverContent: View {
             menu.focus.focus(StreamMenuState.rowID(row.id))
             layers?.feedback?.play(.move)
         case .popup:
-            layers?.feedback?.play(.open)
+            layers?.feedback?.play(.menuOpen)
             controller.openPicker(row.id)
         case .activate:
             menu.focus.focus(StreamMenuState.rowID(row.id))

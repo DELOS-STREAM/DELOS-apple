@@ -159,7 +159,7 @@ final class ShellRouter {
     /// Left or right on the side menu's focused row: a quick setting takes the next or the previous value.
     private func adjustQuickSetting(of menu: FocusModel, _ direction: Int) {
         guard let id = menu.focused as? String, stepQuickSetting(id, direction) else { return }
-        feedback?.play(.move)
+        feedback?.play(.step)
     }
 
     #if os(tvOS)

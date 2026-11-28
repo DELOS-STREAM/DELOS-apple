@@ -222,7 +222,6 @@ struct StreamMenu: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard controller.menuOpen else { return }
-            layers?.feedback?.play(.back)
             controller.tapOutside()
         }
     }
@@ -317,7 +316,7 @@ struct StreamMenu: View {
     private func cue(_ item: BarItem) -> Cue {
         switch item {
         case .resume: .back
-        case .brightness, .bitrate, .upscaler, .more: .open
+        case .brightness, .bitrate, .upscaler, .more: controller.menu.page == item.page ? .menuClose : .menuOpen
         default: .select
         }
     }

@@ -7,7 +7,48 @@ import UIKit
 
 /// The interface's sound and haptic cues.
 public enum Cue: String, CaseIterable, Sendable {
-    case move, select, back, open, error
+    case move, select, back, open, error, toggle, step, tab, complete, undo
+    case toastInfo = "toast_info", toastWarning = "toast_warning", toastSuccess = "toast_success"
+    case padConnect = "pad_connect", padDisconnect = "pad_disconnect"
+    case streamStart = "stream_start", streamEnd = "stream_end"
+    case menuOpen = "menu_open", menuClose = "menu_close"
+
+    var haptic: CueHaptic {
+        switch self {
+        case .move, .back, .step, .tab, .menuOpen, .menuClose: .tick
+        case .error: .reject
+        case .undo, .toastInfo, .toastWarning, .toastSuccess, .padConnect, .padDisconnect, .streamEnd: .none
+        default: .confirm
+        }
+    }
+}
+
+enum CueHaptic: Equatable { case none, tick, confirm, reject }
+
+/// Independent random selection per cue. Drawing from the other indices avoids retries and fixed cycles.
+struct CueTakeSelection {
+    static let count = 4
+    private var last: [Cue: Int] = [:]
+
+    mutating func next<R: RandomNumberGenerator>(_ cue: Cue, using random: inout R) -> Int {
+        let previous = last[cue]
+        let draw = Int.random(in: 0..<(previous == nil ? Self.count : Self.count - 1), using: &random)
+        let selected = previous.map { draw >= $0 ? draw + 1 : draw } ?? draw
+        last[cue] = selected
+        return selected
+    }
+}
+
+/// A duplicate report within one frame is not another press; different cues must still mix.
+struct CueRepeatGuard {
+    static let interval = 0.035
+    private var last: [Cue: Double] = [:]
+
+    mutating func accepts(_ cue: Cue, at now: Double) -> Bool {
+        if let previous = last[cue], now - previous < Self.interval { return false }
+        last[cue] = now
+        return true
+    }
 }
 
 /// Interface cues use media-volume playback. Audio-server work and WAV preparation stay off the main actor.
@@ -55,15 +96,16 @@ public final class Feedback {
         return true
     }
 
-    public func play(_ cue: Cue) {
+    public func play(_ cue: Cue, haptics: Bool = true) {
         playedCount += 1
         if soundsEnabled, !Self.debugMuted { sounds.play(cue) }
         #if os(iOS)
-        guard hapticsEnabled else { return }
-        switch cue {
-        case .move, .back: selection.selectionChanged()
-        case .select, .open: impact.impactOccurred()
-        case .error: notification.notificationOccurred(.error)
+        guard hapticsEnabled, haptics else { return }
+        switch cue.haptic {
+        case .tick: selection.selectionChanged()
+        case .confirm: impact.impactOccurred()
+        case .reject: notification.notificationOccurred(.error)
+        case .none: break
         }
         #endif
     }
@@ -81,41 +123,80 @@ protocol CueSoundPlaying: Sendable {
     func play(_ cue: Cue)
 }
 
-/// All mutable AVAudioPlayer state belongs to this serial queue, not to the caller's actor.
-private final class MediaCueSounds: CueSoundPlaying, @unchecked Sendable {
+/// WAVs decode once, off the main actor. A bounded voice pool mixes cues without cutting off a popup's closing tail
+/// when focus returns. No player or decoded PCM allocation occurs on a press.
+final class MediaCueSounds: CueSoundPlaying, @unchecked Sendable {
     private static let logger = Logger(subsystem: "io.github.meitoncz.delos", category: "InterfaceAudio")
     private let queue = DispatchQueue(label: "io.github.meitoncz.delos.interface-audio", qos: .userInitiated)
-    private var players: [Cue: AVAudioPlayer] = [:]
+    private lazy var engine = AVAudioEngine()
+    private var buffers: [Cue: [AVAudioPCMBuffer]] = [:]
+    private var voices: [AVAudioPlayerNode] = []
+    private var busyUntil = Array(repeating: 0.0, count: 8)
+    private var selection = CueTakeSelection()
+    private var random = SystemRandomNumberGenerator()
+    private var repeatGuard = CueRepeatGuard()
 
     init() {
         queue.async { [self] in
-            do { try configureSession(activate: false) }
-            catch { Self.logger.error("Interface audio preparation session failed: \(error.localizedDescription, privacy: .public)") }
-            for cue in Cue.allCases {
-                guard let url = Bundle.module.url(forResource: "ui_\(cue.rawValue)", withExtension: "wav") else {
-                    Self.logger.error("Missing interface cue: \(cue.rawValue, privacy: .public)")
-                    continue
+            do {
+                try configureSession(activate: false)
+                buffers = try Self.loadBuffers()
+                guard let format = buffers[.move]?.first?.format else { return }
+                for _ in busyUntil.indices {
+                    let voice = AVAudioPlayerNode()
+                    engine.attach(voice)
+                    engine.connect(voice, to: engine.mainMixerNode, format: format)
+                    voices.append(voice)
                 }
-                do {
-                    let player = try AVAudioPlayer(contentsOf: url)
-                    player.prepareToPlay()
-                    players[cue] = player
-                } catch {
-                    Self.logger.error("Interface cue preparation failed: \(error.localizedDescription, privacy: .public)")
-                }
+                engine.prepare()
+            } catch {
+                Self.logger.error("Interface audio preparation failed: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
 
+    /// Kept reachable by tests so the bundled resources are actually decoded, not just counted by filename.
+    static func loadBuffers() throws -> [Cue: [AVAudioPCMBuffer]] {
+        var loaded: [Cue: [AVAudioPCMBuffer]] = [:]
+        for cue in Cue.allCases {
+            var takes: [AVAudioPCMBuffer] = []
+            for take in 1...CueTakeSelection.count {
+                let suffix = take == 1 ? "" : "_v\(take)"
+                guard let url = Bundle.module.url(forResource: "ui_\(cue.rawValue)\(suffix)", withExtension: "wav") else {
+                    throw CocoaError(.fileNoSuchFile)
+                }
+                let file = try AVAudioFile(forReading: url)
+                guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else {
+                    throw CocoaError(.coderInvalidValue)
+                }
+                try file.read(into: buffer)
+                takes.append(buffer)
+            }
+            loaded[cue] = takes
+            logger.info("Interface cue \(cue.rawValue, privacy: .public): \(takes.count) decoded takes")
+        }
+        return loaded
+    }
+
     func play(_ cue: Cue) {
+        let requestedAt = ProcessInfo.processInfo.systemUptime
         queue.async { [self] in
+            guard repeatGuard.accepts(cue, at: requestedAt), let takes = buffers[cue], !voices.isEmpty else { return }
             do {
                 try configureSession(activate: true)
-                guard let player = players[cue] else { return }
-                player.currentTime = 0
-                if !player.play() { Self.logger.error("Interface cue playback did not start: \(cue.rawValue, privacy: .public)") }
+                if !engine.isRunning { try engine.start() }
+                let now = ProcessInfo.processInfo.systemUptime
+                let index = busyUntil.firstIndex(where: { $0 <= now })
+                    ?? busyUntil.indices.min(by: { busyUntil[$0] < busyUntil[$1] })!
+                let voice = voices[index]
+                // Only steal a voice when every voice is busy. Ordinary focus return never interrupts menuClose.
+                if busyUntil[index] > now { voice.stop() }
+                let buffer = takes[selection.next(cue, using: &random)]
+                voice.scheduleBuffer(buffer)
+                if !voice.isPlaying { voice.play() }
+                busyUntil[index] = now + Double(buffer.frameLength) / buffer.format.sampleRate
             } catch {
-                Self.logger.error("Interface audio session failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("Interface audio playback failed: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
@@ -123,8 +204,7 @@ private final class MediaCueSounds: CueSoundPlaying, @unchecked Sendable {
     private func configureSession(activate: Bool) throws {
         #if os(iOS) || os(tvOS)
         let session = AVAudioSession.sharedInstance()
-        // Preparation can activate the session too. Never prepare under the default solo-ambient category.
-        // AudioOutput owns moviePlayback during a stream, so an existing playback session is left unchanged.
+        // The stream owns moviePlayback and the output route; leave an existing playback session unchanged.
         if session.category != .playback {
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         }

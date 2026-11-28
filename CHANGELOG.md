@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Interface sound cues**: the interface uses synthesized Csound sounds with four random takes per action, without
+  repeating the previous take. Switches, slider steps, tabs, popups, notifications, controllers and stream transitions
+  have dedicated sounds. Popup closing and the returning focus mix instead of cutting one another off; automatic
+  notifications, Undo and the end of a stream do not vibrate.
 - **PlayStation Remote Play**: a PC | PlayStation switch on the start screen (L1 and R1) opens the PlayStation side with its
   own blue look and starfield. Pairing finds the console on the home network or at a typed address, signs in to PlayStation
   Network for the account and takes the 8-digit PIN the console shows; on Apple TV the account ID is typed in. The keys are

@@ -85,6 +85,17 @@ enum SettingValue: Equatable {
 }
 
 extension SettingValue {
+    var changeCue: Cue {
+        if case .toggle = self { .toggle } else { .step }
+    }
+    var pressCue: Cue? {
+        switch self {
+        case .toggle, .choice, .slider: nil
+        default: .open
+        }
+    }
+
+
     /// What a row that opens a dialog holds (`RowValue.Text`): the API key's state, a typed value.
     var heldText: String? {
         switch self {

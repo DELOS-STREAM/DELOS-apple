@@ -124,6 +124,7 @@ final class StreamController {
     /// The screen's brightness in percent, in steps of 5 (the Brightness page's slider).
     private(set) var brightnessPercent = 100
     /// The system keyboard is wanted over the stream (More's Open system keyboard): it is raised while the menu is closed.
+    @ObservationIgnored var playCue: (@MainActor (Cue) -> Void)?
     private(set) var systemKeyboardShown = false
     /// The Delos full keyboard (the Keyboard tile): over the stream, it takes the controllers while it is up.
     let fullKeyboard: FullKeyboardState
@@ -611,6 +612,7 @@ final class StreamController {
 
     func closePicker() {
         picker = nil
+        playCue?(.menuClose)
     }
 
     /// The picker's choice or slider value for the row [id] of the open page.
@@ -921,6 +923,7 @@ final class StreamController {
             return
         }
         picker = nil
+        playCue?(page.parent == .main ? .menuOpen : .open)
         menu.open(page, focusing: firstFocus(page))
         // GameMenu.java:144: a custom key file that could not be read
         if page == .keys, specialKeysFailed { toast?(L("wrong_import_format"), .warning, ToastTiming.streamShortMs) }
@@ -935,15 +938,18 @@ final class StreamController {
             return
         }
         guard let exit = StreamMenuNavigation.afterBack(menu.page) else {
+            playCue?(.back)
             closeMenu()
             return
         }
+        playCue?(exit.page == .main ? .menuClose : .back)
         go(exit)
     }
 
     /// A tap outside the popover closes it and never resumes the stream.
     func dismissPopover() {
         guard menuOpen, let exit = StreamMenuNavigation.afterDismiss(menu.page) else { return }
+        playCue?(.menuClose)
         go(exit)
     }
 
@@ -951,8 +957,8 @@ final class StreamController {
     /// menu's alone: the game gets no click (the menu paused its input, and a release without a press is not sent).
     func tapOutside() {
         switch StreamMenuNavigation.afterOutsideTap(menu.page, closing: menuClosing() || !menuOpen) {
-        case .dismissPopover(let exit): go(exit)
-        case .closeMenu: closeMenu()
+        case .dismissPopover(let exit): playCue?(.menuClose); go(exit)
+        case .closeMenu: playCue?(.back); closeMenu()
         case .none: break
         }
     }
@@ -972,10 +978,13 @@ final class StreamController {
         else { return false }
         if case .choice = row.value, let step = row.step {
             step(direction)
+            playCue?(.step)
             return true
         }
         guard let set = row.set, let next = row.stepped(direction, steps: row.acceleration(repeatCount: repeatCount)) else { return false }
+        if row.sliderSpec?.value == next { return true }
         set(next)
+        playCue?(.step)
         return true
     }
 

@@ -274,7 +274,7 @@ struct SettingsScreen: View {
                         SectionHeading(label: row.section)
                     }
                     FocusItem(
-                        id: row.id, model: focus, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
+                        id: row.id, model: focus, clickCue: row.value.pressCue, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
                     ) { focused in
                         SettingRowView(
                             row: row, focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
@@ -323,7 +323,7 @@ struct SettingsScreen: View {
         if let popup { popup.capture(command, navigator: navigator, feedback: feedback, close: closePopup); return true }
         switch command {
         case .previousTab, .nextTab:
-            select(tab.step(command == .nextTab ? 1 : -1), sound: .move)
+            select(tab.step(command == .nextTab ? 1 : -1), sound: .tab)
             return true
         case .left, .right:
             // Left and right change the focused row's value and never leave the row
@@ -335,7 +335,7 @@ struct SettingsScreen: View {
                 direction *= StreamSettingsForm.sliderAcceleration(steps: (range.upperBound - range.lowerBound) / step, repeatCount: navigator.commandRepeat)
             }
             if case .toggle = row.value { return true }
-            if step(row.id, by: direction) { feedback?.play(.move) }
+            if step(row.id, by: direction) { feedback?.play(.step) }
             return true
         case .up:
             // A held Up stops at the first row; only a new press there goes on to the top navigation
@@ -350,7 +350,7 @@ struct SettingsScreen: View {
             guard let row = focusedRow else { return false }
             switch RowOptions.of(row) {
             case .popup:
-                feedback?.play(.open)
+                feedback?.play(.menuOpen)
                 popup = RowPopupState.open(row) { value in slide(row.id, to: value) }
             case .refuse:
                 feedback?.play(.error)
@@ -413,7 +413,7 @@ struct SettingsScreen: View {
                 }
                 return
             }
-            step(row.id, by: 1)
+            if step(row.id, by: 1) { feedback?.play(row.value.changeCue) }
         }
     }
 
@@ -526,10 +526,9 @@ struct SettingsScreen: View {
         case .focusOnly:
             feedback?.play(.move)
         case .activate:
-            if case .toggle = row.value { feedback?.play(.select) } else { feedback?.play(.open) }
-            activate(row)
+            if let feedback { feedback.activate(row.value.pressCue) { activate(row); return true } } else { activate(row) }
         case .pick, .adjust:
-            feedback?.play(.open)
+            feedback?.play(.menuOpen)
             popup = RowPopupState.open(row) { value in slide(row.id, to: value) }
         case .error:
             feedback?.play(.error)
@@ -545,7 +544,7 @@ struct SettingsScreen: View {
             feedback?.play(.error)
             return
         }
-        if step(row.id, by: direction) { feedback?.play(.move) }
+        if step(row.id, by: direction) { feedback?.play(row.value.changeCue) }
     }
 
     private func pick(_ id: String, _ index: Int) {
@@ -573,13 +572,14 @@ struct SettingsScreen: View {
     }
 
     private func closePopup() {
+        if popup != nil { feedback?.play(.menuClose) }
         withAnimation(.easeOut(duration: 0.2)) { popup = nil }
     }
 
     /// [keepFocus]: the tab was chosen on the tab itself (tvOS), so the focus stays there.
     private func select(_ next: SettingsTab, sound: Cue, keepFocus: Bool = false) {
         guard next != tab else { return }
-        feedback?.play(sound)
+        feedback?.play(.tab)
         tab = next
         if !keepFocus, let first = rows.first { focus.focus(AnyHashable(first.id)) }
     }

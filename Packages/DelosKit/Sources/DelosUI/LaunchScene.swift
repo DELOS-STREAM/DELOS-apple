@@ -23,6 +23,7 @@ final class LaunchDirector {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     /// Draws the picture's arrival when the exit begins (``LaunchTimeline/arrivalSeconds(since:)``).
     @ObservationIgnored private let renderer: (any VideoRenderer)?
+    @ObservationIgnored var onOpening: (@MainActor () -> Void)?
 
     /// Seconds on the clock the scene runs on.
     nonisolated static func now() -> Double { ProcessInfo.processInfo.systemUptime }
@@ -45,6 +46,7 @@ final class LaunchDirector {
     private func tick() {
         let previous = timeline.phase
         timeline.update(at: Self.now())
+        if case .opening = timeline.phase, case .finishing = previous { onOpening?() }
         if let seconds = timeline.arrivalSeconds(since: previous) { renderer?.startArrival(duration: seconds) }
         if line != timeline.currentLine { line = timeline.currentLine }
         if !timeline.isActive { stop() }
