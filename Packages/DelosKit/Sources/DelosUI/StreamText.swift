@@ -160,6 +160,8 @@ enum StageLines {
         case platform, nameResolution, rtsp, controlStream, videoStream, audioStream, inputStream
         /// The PC did not answer the launch yet and is asked again (`unlocking_or_starting`, DelosStreamActivity.java:1663).
         case unlocking
+        /// A console: woken and asked for its session (Android `PsConnection.STAGE_WAKE`), then the stream opened (`STAGE_STREAM`).
+        case playStationWake, playStationSession
     }
 
     private static var told: [Group: Int] = [:]
@@ -173,6 +175,13 @@ enum StageLines {
         case .videoStreamInit, .videoStreamStart: .videoStream
         case .audioStreamInit, .audioStreamStart: .audioStream
         case .inputStreamInit, .inputStreamStart: .inputStream
+        }
+    }
+
+    static func group(_ stage: ConsoleStage) -> Group {
+        switch stage {
+        case .wake: .playStationWake
+        case .session: .playStationSession
         }
     }
 
@@ -199,6 +208,11 @@ enum StageLines {
              L("stream_loader_lines_input_stream_2", pc)]
         case .unlocking:
             [L("stream_loader_lines_unlocking_0", pc), L("stream_loader_lines_unlocking_1", pc)]
+        case .playStationWake:
+            [L("stream_loader_lines_ps_wake_0", pc), L("stream_loader_lines_ps_wake_1", pc), L("stream_loader_lines_ps_wake_2", pc)]
+        case .playStationSession:
+            [L("stream_loader_lines_ps_session_0", pc), L("stream_loader_lines_ps_session_1", pc),
+             L("stream_loader_lines_ps_session_2", pc)]
         }
     }
 

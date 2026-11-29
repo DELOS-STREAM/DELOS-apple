@@ -51,11 +51,21 @@ public enum StreamTermination: Sendable, Equatable {
     }
 }
 
+/// The steps of a PlayStation console's start (Android `PsConnection.STAGE_WAKE`, `STAGE_STREAM`).
+public enum ConsoleStage: Sendable, Equatable {
+    /// Waking the console and opening its control session, up to the session id.
+    case wake
+    /// The network test and the Remote Play stream's handshake, up to the first picture's format.
+    case session
+}
+
 /// One report of the core, in the order the core made them.
 public enum StreamEvent: Sendable, Equatable {
     case stageStarting(StreamStage)
     case stageComplete(StreamStage)
     case stageFailed(StreamStage, errorCode: Int32)
+    /// A console stream's own step (it has no core stages): the loader's next line.
+    case consoleStage(ConsoleStage)
     /// All stages are done; video and audio flow.
     case connectionStarted
     case connectionStatus(ConnectionStatus)

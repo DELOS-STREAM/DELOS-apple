@@ -19,6 +19,8 @@ private final class FakeSteps: StreamSteps {
     var connectFailure: StreamError?
     /// Reported while connecting, before `connect` waits for ``finishConnect()``.
     var stages: [StreamStage] = []
+    /// A console's steps, reported after ``stages``.
+    var consoleStages: [ConsoleStage] = []
     var quitSucceeds = true
     /// `launch` waits for ``finishLaunch()``, `stop` for ``finishStop()``.
     var holdsLaunch = false
@@ -49,6 +51,7 @@ private final class FakeSteps: StreamSteps {
 
     func connect() async throws(StreamError) {
         for stage in stages { continuation.yield(.stageStarting(stage)) }
+        for stage in consoleStages { continuation.yield(.consoleStage(stage)) }
         await withCheckedContinuation { gate = $0 }
         if let connectFailure { throw connectFailure }
         continuation.yield(.connectionStarted)
@@ -181,6 +184,23 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
         steps.finishConnect()
         await eventually { controller.phase == .streaming }
         #expect(controller.phase == .streaming)
+        #expect(controller.progress == 1)
+    }
+
+    @Test func aConsolesStepsTellTheWakeThenTheSessionLine() async {
+        let steps = FakeSteps()
+        steps.consoleStages = [.wake]
+        let controller = StreamController { steps }
+        controller.start(display: iPhone)
+        await eventually { steps.isConnecting && controller.progress > 0.05 }
+        #expect(abs(controller.progress - 0.08) < 0.001)
+        #expect(StageLines.options(.playStationWake, pcName: "Gaming-PC").contains(controller.line))
+        steps.continuation.yield(.consoleStage(.session))
+        await eventually { controller.progress > 0.1 }
+        #expect(abs(controller.progress - 0.16) < 0.001)
+        #expect(StageLines.options(.playStationSession, pcName: "Gaming-PC").contains(controller.line))
+        steps.finishConnect()
+        await eventually { controller.phase == .streaming }
         #expect(controller.progress == 1)
     }
 

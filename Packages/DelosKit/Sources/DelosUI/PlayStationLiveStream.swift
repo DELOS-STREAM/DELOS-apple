@@ -63,29 +63,35 @@ final class PlayStationLiveStream: StreamSteps {
         controls = PlayStationInput(touchscreenTouchpad: touchscreenTouchpad)
     }
 
-    /// The console's session: woken and opened (retried while a console in rest mode wakes), up to its session id.
+    /// Nothing to do before the connect: the console is woken and its session opened there (Android's PsConnection starts
+    /// with the wake too), so the loader tells the real steps instead of an instant platform step.
     func launch(display: DisplayInfo) async throws(LaunchFailure) {
-        emit.yield(.stageStarting(.platformInit))
-        // The stream starts in connect(); launch only proves the console answers ctrl (stop() closes it again if needed)
         launched = true
-        emit.yield(.stageComplete(.platformInit))
     }
 
     private var launched = false
 
+    /// Wakes the console and opens its session (loader: wake), then measures the network once per console and starts the
+    /// Takion stream (loader: session), as Android's `STAGE_WAKE` and `STAGE_STREAM`.
     func connect() async throws(StreamError) {
         guard launched else { throw .cancelled }
-        emit.yield(.stageStarting(.controlStreamStart))
+        let started = ContinuousClock.now
+        emit.yield(.consoleStage(.wake))
         let receiver = receiver
+        let emit = emit
+        let opened: @Sendable () async -> Void = {
+            DiagLog.i("PlayStation", "Console session open after \(Int(started.duration(to: .now) / .milliseconds(1))) ms")
+            emit.yield(.consoleStage(.session))
+        }
         do {
             try audioSession.prepare(microphone: wantsMicrophone)
-            try await session.start(request: request, options: options, listener: receiver,
+            try await session.start(request: request, options: options, listener: receiver, opened: opened,
                                     configure: { stream in receiver.keyframe = { stream.requestKeyframe() } })
         } catch PSSession.Failure.noSessionID {
             // A console just waking: one more try with a fresh session (PsConnection's SESSION_ID_TRIES)
             await session.close()
             do {
-                try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3,
+                try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3, opened: opened,
                                         configure: { stream in receiver.keyframe = { stream.requestKeyframe() } })
             } catch {
                 DiagLog.e("PlayStation", "Connection retry failed: \(error)")
@@ -100,8 +106,8 @@ final class PlayStationLiveStream: StreamSteps {
             throw .stageFailed(.controlStreamStart, errorCode: -1)
         }
         guard let stream = await session.stream else { throw .stageFailed(.videoStreamStart, errorCode: -1) }
+        DiagLog.i("PlayStation", "Stream started after \(Int(started.duration(to: .now) / .milliseconds(1))) ms")
         controls.stream = stream
-        emit.yield(.stageComplete(.controlStreamStart))
         emit.yield(.connectionStarted)
         // The console always takes the controller's motion (its state packet carries gyro and acceleration): the input sends
         // the sensors at 200 Hz as a PC host asks for them (LI_MOTION_TYPE_ACCEL 1, LI_MOTION_TYPE_GYRO 2)

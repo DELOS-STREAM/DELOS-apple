@@ -398,6 +398,10 @@ final class StreamController {
             guard phase == .connecting else { return }
             line = StageLines.line(StageLines.group(stage), pcName: steps.pcName)
             progress = min(progress + 0.08, 0.92)
+        case .consoleStage(let stage):
+            guard phase == .connecting else { return }
+            line = StageLines.line(StageLines.group(stage), pcName: steps.pcName)
+            progress = min(progress + 0.08, 0.92)
         case .connectionStarted:
             connected()
         case .terminated(let termination):
