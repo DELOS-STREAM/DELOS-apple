@@ -48,9 +48,9 @@ struct RumbleSettingsTests {
         let store = StreamSettingsStore(suiteName: suite)
         let console = PlayStationSettings(defaults: defaults, profileID: "player", streamStore: store)
         #expect(console.integer("controller_rumble_intensity") == 100)
-        console.set("controller_rumble_intensity", 175)
-        #expect(store.load(profile: "player").rumble.controllerIntensity == 175)
-        #expect(console.streamSettings.rumble.controllerIntensity == 175)
+        console.set("controller_rumble_intensity", 75)
+        #expect(store.load(profile: "player").rumble.controllerIntensity == 75)
+        #expect(console.streamSettings.rumble.controllerIntensity == 75)
         var pc = store.load(profile: "player")
         pc.rumble.controllerIntensity = 40
         store.save(pc, profile: "player")
