@@ -1068,8 +1068,9 @@ enum SettingsLayout {
     /// The tab row's height, the room between its R1 badge and the compact search circle (the circle's focus growth, its ring and
     /// 12 px), and what the compact search keeps at the right of its field for the count of the results.
     static let tabsHeight = 66.0, searchGap = 26.0, searchCountRoom = 300.0
-    /// The Search pill's top, level with the title.
-    static let searchY = 122.0
+    /// The Search pill's top: centred with the title between the status bar and the tabs (owner, 2026-11-29: at 122 it sat
+    /// right on the tab row, over the About tab when the row is collapsed).
+    static let searchY = 108.0
     /// On tvOS the tabs are items of the focus right under the Search pill (``FocusSpacing``): between the pill's reach
     /// (76 px growing by 8 % with its 4 px ring 4 px out, inside its scale: 11.68) and a tab's (66 px growing by 6 % with its
     /// 3 px ring 3 px out, inside its scale: 8.34) there is the clearance, so the row comes down to ``tvTabsY`` there; the
