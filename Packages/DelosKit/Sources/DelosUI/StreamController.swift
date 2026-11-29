@@ -829,7 +829,7 @@ final class StreamController {
             activate: { [self] in openMenuPage(.rumble) }))
         rows.append(StreamMenuRow(
             id: "controller_rumble_intensity", icon: Symbols.strength, label: L("title_controller_rumble_intensity"),
-            value: .slider(value: rumbleConfiguration.controllerIntensity, range: 0...200, step: 5, unit: "%"),
+            value: .slider(value: rumbleConfiguration.controllerIntensity, range: RumbleConfiguration.intensityRange, step: 5, unit: "%"),
             enabled: rumbleConfiguration.enabled, help: L("help_controller_rumble_intensity"), activate: {},
             set: { [self] in setRumbleIntensity($0) }))
         // Screen brightness left the dock for More, after Rumble (StreamMenuRoot.kt's SCREEN_BRIGHTNESS row)
@@ -1216,7 +1216,7 @@ final class StreamController {
     }
 
     func setRumbleIntensity(_ value: Int) {
-        rumbleConfiguration.controllerIntensity = min(200, max(0, value / 5 * 5))
+        rumbleConfiguration.controllerIntensity = value / 5 * 5
         rumbleIntensityChosen?(rumbleConfiguration.controllerIntensity)
     }
 

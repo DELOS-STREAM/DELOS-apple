@@ -61,11 +61,11 @@ struct RumbleSettingsTests {
     @Test func intensityRowStepsAndSlidesWithIndependentDeviceStrength() {
         let device = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 120, decodable: [.h264], haptics: true)
         var form = StreamSettingsForm(settings: StreamSettings(), device: device)
-        let stepped = form.step(StreamSettingsForm.rumbleIntensity, by: 1)
+        let stepped = form.step(StreamSettingsForm.rumbleIntensity, by: -1)
         #expect(stepped)
-        #expect(form.settings.rumble.controllerIntensity == 105)
+        #expect(form.settings.rumble.controllerIntensity == 95)
         form.slide(StreamSettingsForm.rumbleIntensity, to: 200)
-        #expect(form.settings.rumble.controllerIntensity == 200)
+        #expect(form.settings.rumble.controllerIntensity == 100)
         #expect(form.settings.rumble.deviceStrength == 100)
     }
 }

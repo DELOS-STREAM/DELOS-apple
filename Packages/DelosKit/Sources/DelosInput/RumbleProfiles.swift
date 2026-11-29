@@ -38,7 +38,11 @@ public struct RumbleConfiguration: Codable, Equatable, Sendable {
     public var custom: RumbleCustom?
     /// Percent, including amplification up to 200%; the output is saturated, never wrapped.
     public var deviceStrength = 100 { didSet { deviceStrength = min(200, max(1, deviceStrength)) } }
-    public var controllerIntensity = 100 { didSet { controllerIntensity = min(200, max(0, controllerIntensity)) } }
+    /// Controller rumble intensity, 0 to 100 % of the feel's level (owner, 2026-11-29: 100 % is the most anyone needs).
+    public static let intensityRange = 0...100
+    public var controllerIntensity = 100 {
+        didSet { controllerIntensity = min(Self.intensityRange.upperBound, max(Self.intensityRange.lowerBound, controllerIntensity)) }
+    }
     public var deviceFallback = false
     public var deviceEnabled = false
     public var adaptiveTriggers = true
@@ -56,7 +60,7 @@ public struct RumbleConfiguration: Codable, Equatable, Sendable {
         profile = value(.profile, .original)
         custom = try? c.decodeIfPresent(RumbleCustom.self, forKey: .custom)
         deviceStrength = min(200, max(1, value(.deviceStrength, 100)))
-        controllerIntensity = min(200, max(0, value(.controllerIntensity, 100)))
+        controllerIntensity = min(Self.intensityRange.upperBound, max(Self.intensityRange.lowerBound, value(.controllerIntensity, 100)))
         deviceFallback = value(.deviceFallback, false)
         deviceEnabled = value(.deviceEnabled, false)
         adaptiveTriggers = value(.adaptiveTriggers, true)

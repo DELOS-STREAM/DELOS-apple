@@ -28,7 +28,7 @@ extension StreamSettingsForm {
                 enabled: config.enabled),
             SettingRow(id: Self.rumbleIntensity, tab: .controls, section: L("category_gamepad_settings"), icon: Symbols.strength,
                 label: L("title_controller_rumble_intensity"),
-                value: .slider(value: config.controllerIntensity, range: 0...200, step: 5, divisor: 1, unit: "%"),
+                value: .slider(value: config.controllerIntensity, range: RumbleConfiguration.intensityRange, step: 5, divisor: 1, unit: "%"),
                 help: L("help_controller_rumble_intensity"), enabled: config.enabled),
             toggle(Self.rumbleFallback, icon: Symbols.deviceVibration, title: "title_checkbox_vibrate_fallback", help: "help_checkbox_vibrate_fallback",
                 value: config.deviceFallback, enabled: config.enabled),

@@ -22,7 +22,7 @@ struct RumbleProfilesTests {
         config.controllerIntensity = -5
         #expect(config.controllerIntensity == 0)
         config.controllerIntensity = 300
-        #expect(config.controllerIntensity == 200)
+        #expect(config.controllerIntensity == 100)
         #expect(config.deviceStrength == 100)
         #expect(try JSONDecoder().decode(RumbleConfiguration.self, from: JSONEncoder().encode(config)) == config)
     }
