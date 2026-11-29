@@ -35645,61 +35645,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nabídne snímkové frekvence nad rámec toho, co displej hlásí. PC se víc zapotí; obnovovací frekvence se nemění."
+            "value": "Přidá do volby „Snímková frekvence videa“ i frekvence nad možnosti displeje. PC se víc zapotí; obnovovací frekvence displeje se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bietet Bildraten über dem an, was der Bildschirm meldet. Der PC arbeitet mehr; die Bildwiederholrate bleibt gleich."
+            "value": "Fügt „Video-Bildrate“ Bildraten über der Bildschirmfrequenz hinzu. Der PC arbeitet mehr; die Bildwiederholrate bleibt gleich."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offers frame rates above what the screen reports. The PC works harder; the refresh rate is unchanged."
+            "value": "Adds frame rates above what the screen shows to “Video frame rate”. The PC works harder; the screen's refresh rate stays the same."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ofrece tasas de fotogramas por encima de lo que indica la pantalla. El PC trabaja más; la frecuencia de actualización no cambia."
+            "value": "Añade a «Tasa de fotogramas del vídeo» tasas por encima de la pantalla. El PC trabaja más; la frecuencia de la pantalla no cambia."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Propose des fréquences d’images au-delà de ce que l’écran annonce. Le PC travaille plus ; la fréquence d’écran ne change pas."
+            "value": "Ajoute à « Fréquence d’images vidéo » des fréquences au-delà de l’écran. Le PC travaille plus ; la fréquence de l’écran ne change pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面が報告する値を超えるフレームレートも選べます。PCの負荷は上がりますが、リフレッシュレートは変わりません。"
+            "value": "「ビデオフレームレート」に画面を超えるフレームレートを追加します。PCの負荷は増えますが、画面のリフレッシュレートは変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면이 알려 주는 것보다 높은 프레임 레이트도 고를 수 있어요. PC 부하가 커지지만 주사율은 그대로예요."
+            "value": "‘비디오 프레임 레이트’에 화면보다 높은 프레임 레이트를 추가합니다. PC 부담이 커지며 화면 주사율은 그대로입니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Oferece taxas de quadros acima do que a tela informa. O PC trabalha mais; a taxa de atualização não muda."
+            "value": "Adiciona a “Taxa de quadros do vídeo” taxas acima da tela. O PC trabalha mais; a taxa de atualização da tela não muda."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пропонує частоти кадрів, вищі за ті, що повідомляє екран. ПК працює більше; частота оновлення не змінюється."
+            "value": "Додає до «Частота кадрів відео» частоти, вищі за екран. ПК працює більше; частота оновлення екрана не змінюється."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提供高于屏幕报告值的帧率。PC 负载更高；刷新率不变。"
+            "value": "在“视频帧率”中加入高于屏幕的帧率。PC 负载更高；屏幕刷新率不变。"
           }
         }
       }
@@ -120273,61 +120273,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vyšší snímkové frekvence"
+            "value": "Všechny snímkové frekvence"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Höhere Bildraten"
+            "value": "Alle Bildraten anzeigen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Higher frame rates"
+            "value": "Show all frame rates"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tasas de fotogramas más altas"
+            "value": "Mostrar todas las tasas de fotogramas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fréquences d’images plus élevées"
+            "value": "Afficher toutes les fréquences d’images"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "より高いフレームレート"
+            "value": "すべてのフレームレートを表示"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "더 높은 프레임 레이트"
+            "value": "모든 프레임 레이트 표시"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Taxas de quadros mais altas"
+            "value": "Mostrar todas as taxas de quadros"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вищі частоти кадрів"
+            "value": "Усі частоти кадрів"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更高帧率"
+            "value": "显示所有帧率"
           }
         }
       }

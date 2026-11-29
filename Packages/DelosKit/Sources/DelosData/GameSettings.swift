@@ -57,8 +57,8 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
 
         /// `STREAM_KEYS`: Video, Timing, Network.
         public static let stream: [Key] = [
-            .resolution, Key("edit_diy_w_h"), .frameRate, Key("checkbox_unlock_fps"), Key("custom_refresh_rate"), .codec, .bitrate,
-            Key("seekbar_metered_bitrate_kbps"), Key("edit_diy_bitrate"),
+            .resolution, .frameRate, .bitrate, .codec, Key("edit_diy_w_h"), Key("custom_refresh_rate"), Key("edit_diy_bitrate"),
+            Key("seekbar_metered_bitrate_kbps"), Key("checkbox_unlock_fps"),
             .framePacing, Key("checkbox_async_decode"),
             Key("checkbox_prevent_packet_loss"),
         ]

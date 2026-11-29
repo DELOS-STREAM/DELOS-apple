@@ -163,7 +163,7 @@ import Testing
         #expect(list.map(\.fps) == expected)
         // Only a rate the presets do not have is the display's own
         let natives = list.filter { if case .native = $0 { true } else { false } }
-        #expect(natives.map(\.fps) == ([30, 60, 90, 120].contains(maxFPS) ? [] : [maxFPS]))
+        #expect(natives.map(\.fps) == (StreamChoices.presetFrameRates.contains(maxFPS) ? [] : [maxFPS]))
     }
 
     @Test func onlyDecodableCodecsAreOffered() {

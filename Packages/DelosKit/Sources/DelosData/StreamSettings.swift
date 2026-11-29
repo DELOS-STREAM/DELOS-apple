@@ -340,7 +340,8 @@ public enum StreamChoices {
         }
     }
 
-    public static let presetFrameRates = [30, 60, 90, 120]
+    /// arrays.xml `fps_values`: 144, 165 and 240 show only with Show all frame rates on a screen below them.
+    public static let presetFrameRates = [30, 60, 90, 120, 144, 165, 240]
 
     /// The custom resolution of [settings] when it was typed and reads `<width>x<height>` (Android's
     /// `[1-9][0-9]*x[1-9][0-9]*`).

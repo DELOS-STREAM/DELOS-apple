@@ -10,10 +10,12 @@ enum SettingsSections {
     }
 
     static let sections: [Section] = [
+        // SettingsLayout.kt:14-29 (owner's order, 2026-11-29): the four basics, the link test and its advice, the custom
+        // values in the same order, then the rest
         Section(titleKey: "settings_section_video", keys: [
-            "list_resolution", "edit_diy_w_h", "list_fps", "checkbox_unlock_fps", "custom_refresh_rate", "video_format",
-            "list_pyrowave_chroma", "seekbar_bitrate_kbps", "link_test", "link_use_recommended", "seekbar_metered_bitrate_kbps",
-            "edit_diy_bitrate",
+            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "list_pyrowave_chroma", "link_test",
+            "link_use_recommended", "edit_diy_w_h", "custom_refresh_rate", "edit_diy_bitrate", "seekbar_metered_bitrate_kbps",
+            "checkbox_unlock_fps",
         ]),
         Section(titleKey: "settings_section_timing", keys: [
             "frame_pacing", "pref_low_latency_frame_balance", "checkbox_ultra_low_latency", "checkbox_async_decode",
