@@ -64,7 +64,9 @@ import Testing
         }
         #expect(cadence.isNew(try picture(40)))
         #expect(!cadence.isNew(try picture(40)))
+        #expect(!cadence.showsLastPicture)
         #expect(!cadence.isNew(try picture(42)))
+        #expect(!cadence.showsLastPicture)
         #expect(cadence.isNew(try picture(100)))
         cadence.reset()
         #expect(cadence.isNew(try picture(100)))
@@ -81,6 +83,8 @@ import Testing
         #expect(cadence.isNew(try picture(left: 100, right: 100)))
         // A fifth of the cells change right after the whole picture moved: the encoder refining the same picture
         #expect(!cadence.isNew(try picture(left: 160, right: 100)))
+        // ...yet it is still drawn: only an identical picture is skipped (FrameGenerator.java:232-241 UPDATE)
+        #expect(cadence.showsLastPicture)
         // Right after a repeat the same small change counts as a new picture (FrameGenerator.java:807-809)
         #expect(cadence.isNew(try picture(left: 100, right: 100)))
     }

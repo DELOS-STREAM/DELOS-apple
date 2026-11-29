@@ -418,9 +418,11 @@ final class MetalPipeline: @unchecked Sendable {
     private func decoded(_ frame: DecodedFrame) {
         let now = clock()
         let generation = state.withLock { $0.frameGeneration.enabled }
+        // Identical pictures are skipped; a repeat with changed cells is still drawn (FramePictureCadence.showsLastPicture)
         let unique = !generation || pictureCadence.withLock {
             if $0 == nil { $0 = FramePictureCadence() }
-            return $0!.isNew(frame.pixelBuffer)
+            let new = $0!.isNew(frame.pixelBuffer)
+            return new || $0!.showsLastPicture
         }
         let overflowed = state.withLock { s -> Int? in
             guard s.accepting else { return nil }
