@@ -325,10 +325,20 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **DELOS Tide on PlayStation and 60 fps games**: Tide judged every other frame of some 60 fps games an encoder repeat
   and replaced real frames with predicted ones, costing GPU time without smoother motion. Only pictures that almost
   did not change count as repeats now, and the statistics log how many were set aside.
-- **PlayStation controller rumble**: the console's haptics are quiet and change every few milliseconds, and averaging
-  them with the PC rumble feel could leave the DualSense still while only the adaptive triggers worked. Console
-  rumble now uses the strongest level of each haptic unit, a felt minimum and an 80 ms hold per level, and changes the
-  running vibration instead of restarting it. Over Bluetooth this is rumble, not the controller's fine haptics.
+- **PlayStation controller rumble**: during a console stream the DualSense never vibrated, while the adaptive triggers
+  worked, because the controller's vibration engine failed to start next to the stream's sound. It now starts for
+  vibration only. Console rumble also uses the strongest level of each haptic unit, a felt minimum and an 80 ms hold per
+  level. Over Bluetooth this is rumble, not the controller's fine haptics.
+- **PlayStation stutter after a lost frame**: one frame lost on the network froze the picture for about a second,
+  until the console sent a fresh keyframe. The following frames now refer to an older picture that already arrived and
+  the stream continues while the keyframe is on its way; only when that is impossible does the picture wait.
+- **Sound after a notification**: a notification or another interruption could silence a stream for good when the
+  system never reported its end. Sound now comes back when the app is active again or the interruption ends, and a
+  stopped audio engine is restarted within a second unless a call holds the audio. A console stream's sound buffer
+  also starts over cleanly after a gap.
+- **DELOS Tide on fast camera pans**: Tide lost track of motion faster than about 30 pixels per frame and the extra
+  picture looked like a copy of the last one. It now searches a wider range first, so pans move half way between real
+  frames while the HUD stays still.
 - **Cover swipes and flights** ([#24](https://github.com/DELOS-STREAM/DELOS-apple/issues/24),
   [#25](https://github.com/DELOS-STREAM/DELOS-apple/issues/25)): horizontal finger drags scroll the library again, and
   a cover focused by a tap can immediately be swiped up. The cover follows a rubber band without being clipped, and
