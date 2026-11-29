@@ -431,7 +431,7 @@ final class MetalPipeline: @unchecked Sendable {
         guard let overflowed else { return }
         if let perf {
             perf.decodeReturned(seconds: frame.decodeSeconds)
-            perf.queued()
+            if unique { perf.queued() } else { perf.samePicture() }
             perf.dropped(.queueFull, count: overflowed)
         }
         observers.withLock { $0 }.decoded?(frame.pixelBuffer)

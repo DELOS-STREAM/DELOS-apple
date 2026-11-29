@@ -64,17 +64,18 @@ struct FrameGenerationPacer {
 }
 
 /// The game may run at 30 fps inside a 60 fps video stream. Compare a fixed 64×36 grid, with sixteen Y'CbCr samples per
-/// cell, to keep encoder repeats/refinements out of the game's cadence. Storage is allocated once, never per frame.
+/// cell: a picture in which almost no cell changed (at most 1 in 200) is the encoder repeating the game's last picture and
+/// stays out of the game's cadence. Anything more is a new picture: a smaller change after a large one is real motion
+/// too, and judging it a repeat threw away every other real frame of a 60 fps game. Storage is allocated once, never
+/// per frame.
 struct FramePictureCadence {
     private static let columns = 64, rows = 36, samplesPerCell = 16 * 3
     private var samples = [UInt16](repeating: 0, count: Self.columns * Self.rows * Self.samplesPerCell)
     private var dimensions = SIMD2<Int>.zero
     private var format: OSType = 0
     private var valid = false
-    private var previousChanged = 0
-    private var lastWasRepeat = false
 
-    mutating func reset() { valid = false; previousChanged = 0; lastWasRepeat = false }
+    mutating func reset() { valid = false }
 
     mutating func isNew(_ buffer: CVPixelBuffer) -> Bool {
         let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
@@ -121,11 +122,6 @@ struct FramePictureCadence {
                 if differs { changed += 1 }
             }
         }
-        if first { previousChanged = changed; lastWasRepeat = false; return true }
-        let repeats = changed <= Self.columns * Self.rows / 200
-            || (!lastWasRepeat && previousChanged > 60 && changed * 100 < previousChanged * 35)
-        if !repeats { previousChanged = changed }
-        lastWasRepeat = repeats
-        return !repeats
+        return first || changed > Self.columns * Self.rows / 200
     }
 }

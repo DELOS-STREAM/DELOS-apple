@@ -11,14 +11,15 @@ import Synchronization
 /// One-off lines (``note(_:)``) say what the launch asked for and how the display was planned. Nothing is counted in
 /// release builds.
 ///
-///     StreamPerf req=120 link=120 in=119.8 gap=0 host=120.0 mbps=38.2 fecfail=0 oos=0 asm=0.90/2.10 submit=0.08/0.30/0.90 dec=120/120 decfail=0 decq=1 dect=3.10/4.00 queue=120 selected=120 shown=120 draw=120 drawfail=0 drop=0 full=0 skip=0 gpu-busy=0 repeat=0 wait=0.40 tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=2.40/6.80/31 encode=0.40/0.60 over=0 gpu=0.40/0.60 gpufail=0 late=0 up=off conv=- fx=- sharp=- present=0.30/0.50 rest=0.05/0.10 glass=120 lost=0 off=0.02/0.10 thermal=nominal lpm=0
+///     StreamPerf req=120 link=120 in=119.8 gap=0 host=120.0 mbps=38.2 fecfail=0 oos=0 asm=0.90/2.10 submit=0.08/0.30/0.90 dec=120/120 decfail=0 decq=1 dect=3.10/4.00 queue=120 same=0 selected=120 shown=120 draw=120 drawfail=0 drop=0 full=0 skip=0 gpu-busy=0 repeat=0 wait=0.40 tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=2.40/6.80/31 encode=0.40/0.60 over=0 gpu=0.40/0.60 gpufail=0 late=0 up=off conv=- fx=- sharp=- present=0.30/0.50 rest=0.05/0.10 glass=120 lost=0 off=0.02/0.10 thermal=nominal lpm=0
 ///
 /// - `req`: the frame rate the stream negotiated; `link`: the rate the display link asks for.
 /// - `in`: frames per second from the core; `gap`: frame numbers that never arrived; `host`: the rate the host encoded at
 ///   (frame numbers over its presentation times); `fecfail`, `oos`: FEC blocks lost beyond repair and packets out of order.
 /// - `asm`: first packet to complete frame in the core; `submit`: the receive thread's time per frame in the video output.
 /// - `dec`: frames handed to / returned by the decoder; `decq`: most frames waiting for its thread; `dect`: its time.
-/// - `queue`: decoded frames queued; `selected`: new frames taken from the queue; `shown`: new frames confirmed by a
+/// - `queue`: decoded frames queued; `same`: decoded frames DELOS Tide judged the same picture as the one before and kept
+///   out of the queue; `selected`: new frames taken from the queue; `shown`: new frames confirmed by a
 ///   positive system `presentedTime`, excluding animation/resize redraws. An offscreen drawing is not shown.
 ///   `draw` counts submitted drawings, `drawfail` failed encoding; `drop` (`full`, `skip`) counts queue discards.
 ///   `gpu-busy` counts callbacks blocked by two drawings in flight; `repeat` counts callbacks selecting no new frame
@@ -105,6 +106,7 @@ public final class StreamPerf: Sendable {
         var droppedSkipped = 0
         var busyRefreshes = 0
         var repeated = 0
+        var samePictures = 0
         var waitingSum = 0
         var ticks = 0
         var firstTick: Double?
@@ -284,6 +286,11 @@ public final class StreamPerf: Sendable {
         state.withLock { $0.window.queued += 1 }
     }
 
+    /// A decoded frame Tide judged the same picture as the one before: kept out of the queue.
+    func samePicture() {
+        state.withLock { $0.window.samePictures += 1 }
+    }
+
     func dropped(_ reason: Drop, count: Int = 1) {
         guard count > 0 else { return }
         state.withLock { s in
@@ -439,7 +446,7 @@ public final class StreamPerf: Sendable {
             + "mbps=\(String(format: "%.1f", Double(w.bytes) * 8 / 1_000_000 / seconds)) "
             + "fecfail=\(network.map { "\($0.fecFailed)" } ?? "-") oos=\(network.map { "\($0.outOfSequence)" } ?? "-") "
             + "asm=\(times(w.assemble)) submit=\(times(w.submit, max: true)) dec=\(w.decodeSubmitted)/\(w.decodeReturned) "
-            + "decfail=\(w.decodeFailed) decq=\(w.decodeWaiting) dect=\(times(w.decode)) queue=\(w.queued) "
+            + "decfail=\(w.decodeFailed) decq=\(w.decodeWaiting) dect=\(times(w.decode)) queue=\(w.queued) same=\(w.samePictures) "
             + "selected=\(w.selected) shown=\(w.shown) draw=\(w.drawings) drawfail=\(w.drawingFailures) "
             + "drop=\(w.droppedFull + w.droppedSkipped) full=\(w.droppedFull) skip=\(w.droppedSkipped) "
             + "gpu-busy=\(w.busyRefreshes) repeat=\(w.repeated) wait=\(waiting) "

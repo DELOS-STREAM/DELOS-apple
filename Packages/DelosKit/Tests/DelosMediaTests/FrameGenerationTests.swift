@@ -70,6 +70,20 @@ import Testing
         #expect(cadence.isNew(try picture(100)))
     }
 
+    @Test func aSmallerChangeAfterALargeOneIsStillANewPicture() throws {
+        var cadence = FramePictureCadence()
+        // The left fifth of the picture (13 of 64 columns) at `left`, the rest at `right`
+        func picture(left: Int, right: Int) throws -> CVPixelBuffer {
+            try PixelBuffers.make(width: 64, height: 64, format: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                                  luma: { x, _ in x < 13 ? left : right }, chroma: { _, _ in (128, 128) })
+        }
+        #expect(cadence.isNew(try picture(left: 40, right: 40)))
+        #expect(cadence.isNew(try picture(left: 100, right: 100)))
+        // A fifth of the picture moves after the whole picture did: real motion, not an encoder repeat
+        #expect(cadence.isNew(try picture(left: 160, right: 100)))
+        #expect(cadence.isNew(try picture(left: 100, right: 100)))
+    }
+
     @Test func generatedFramesAreCountedOnlyAfterSuccessfulPresentation() {
         var ledger = FramePresentationLedger()
         let generated = ledger.submitted(sequence: 1, due: 1, decodedAt: 0.98, generated: true)!
