@@ -413,17 +413,17 @@ final class StreamController {
                 return
             }
             // A lost video stream may be a network that blocks its ports (DelosStreamActivity.java:1700-1722)
+            // Leave streaming immediately; the diagnostic may finish later (DelosStreamActivity.java:1700-1722).
+            if let text = StreamText.termination(termination) { fail(text) }
             let ports = PortTest.ports(termination: termination)
-            guard ports != 0 else {
-                if let text = StreamText.termination(termination) { fail(text) }
-                return
-            }
+            guard ports != 0 else { return }
             let steps = self.steps
             Task { [weak self] in
                 let test = await steps.testPorts(ports)
-                guard let self, self.isCurrent(id), let text = StreamText.termination(termination, ports: Self.describe(ports), blocked: test.blocked)
+                guard let self, self.isCurrent(id), case .failed = self.phase,
+                      let text = StreamText.termination(termination, ports: Self.describe(ports), blocked: test.blocked)
                 else { return }
-                self.fail(text)
+                self.phase = .failed(text)
             }
         case .connectionStatus(let status):
             guard phase == .streaming else { return }
