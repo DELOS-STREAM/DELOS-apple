@@ -85,11 +85,12 @@ On tvOS the system focus engine moves the focus. On iPhone, iPad and Mac a game 
 focus, so `MenuInput` (DelosInput) turns the D-pad, the left stick, A, B, X, Y, L1, R1, the left menu button (View,
 Select, Create: `buttonOptions`), the right menu button (Menu, Start, Options: `buttonMenu`) and the arrow, Return,
 Escape and menu keys into commands, and `FocusModel` (DelosUI) moves the focus
-to the best item in the pressed direction (`FocusGeometry`, Android's focus finder: a candidate lies beyond the current item by
-its far edge, one in the beam, that is overlapping it on the other axis, beats any that is not, and the weight
-`13 * major² + minor²` decides; sideways an item outside the beam counts only when it is nearly straight ahead, so Right at
-the end of a row never jumps to a button above or a cover below, while Up and Down may lead to an item off to the side, the
-navigation being centered above content that is not). A focus on an item that is not there (a library that is still loading
+to the best item in the pressed direction (`FocusGeometry`, Android's `RowFirst` finder: a candidate lies beyond the current
+item by its far edge, one in the beam, that is overlapping it on the other axis, beats any that is not (`beamBeats`, with the
+same ahead and far tests), and the weight `13 * major² + minor²` decides, sideways as well; there is no extra cone of its own).
+A row's start is measured at the scroll viewport's clip, so a row partly scrolled out of view starts at its visible edge, and
+grid items do not count as an ordinary row. Up and Down remember the item they left: reversing the direction returns to
+it (Android `RowNavigation`). A focus on an item that is not there (a library that is still loading
 or has no games) falls to the first item in reading order (`FocusModel.focusFirstItem`), never to an arbitrary one. A direction held down repeats as a held key does on
 Android (after 500 ms, every 50 ms); the handler gets the number of the repeat (`Navigator.commandRepeat`), which the
 settings use to speed up a slider and to stop a held Up at the first row.
