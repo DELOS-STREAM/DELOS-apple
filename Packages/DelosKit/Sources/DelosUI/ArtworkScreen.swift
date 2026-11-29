@@ -22,6 +22,7 @@ final class ArtworkModel {
     private(set) var choices = ArtworkChoices.loading
     private(set) var match: SteamGridDBGame?
     private(set) var chosen = ArtworkChoice.unset
+    private(set) var matchLoaded = false
     /// The game is being looked up (the first visit of a game never looked up).
     private(set) var looking = false
     /// A filter's list is being loaded while the grid keeps the images it has.
@@ -65,12 +66,13 @@ final class ArtworkModel {
     func refresh() async {
         match = await artwork.matchedGame(hostID: hostID, appID: app.id)
         chosen = await artwork.choice(hostID: hostID, appID: app.id, kind: tab.kind)
+        matchLoaded = true
     }
 
     func load() async {
         chosen = await artwork.choice(hostID: hostID, appID: app.id, kind: tab.kind)
         guard artwork.enabled else { return choices = .noKey }
-        guard !looking else { return choices = .loading }
+        guard matchLoaded, !looking else { return choices = .loading }
         guard let game = match else { return choices = .noGame }
         let kind = tab.kind
         let filters = self.filters
@@ -107,10 +109,11 @@ final class ArtworkModel {
         let game: Int?
         let enabled: Bool
         let looking: Bool
+        let matchLoaded: Bool
         let filters: ArtFilters
     }
 
-    var loadKey: LoadKey { LoadKey(tab: tab, game: match?.id, enabled: artwork.enabled, looking: looking, filters: filters) }
+    var loadKey: LoadKey { LoadKey(tab: tab, game: match?.id, enabled: artwork.enabled, looking: looking, matchLoaded: matchLoaded, filters: filters) }
 
     /// What identifies the list of a game for the current tab and filters; the sort is applied to the list, not asked for.
     private func listKey(game: Int) -> String { "\(game)|\(ArtFilterRules.cacheKey(tab.kind, filters))" }
