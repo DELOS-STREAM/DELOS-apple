@@ -119,9 +119,11 @@ struct StreamScreen: View {
             }
         }
         #else
-        // The stream's window is no longer the key one (another app or window): what is held comes up at the PC
-        .onChange(of: controlActiveState) { _, now in
-            if now != .key && now != .active { controller?.focusLost() }
+        // The stream's window is no longer the key one (another app or window): what is held comes up at the PC; key again,
+        // the clipboard goes along (Smart Clipboard Sync)
+        .onChange(of: controlActiveState) { old, now in
+            let key = { (state: ControlActiveState) in state == .key || state == .active }
+            if !key(now) { controller?.focusLost() } else if !key(old) { controller?.focusGained() }
         }
         #endif
         #if os(iOS)

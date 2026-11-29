@@ -295,6 +295,18 @@ final class CommandSteps: StreamSteps {
         #expect(pasteboard.items == [.init(text: "from the PC", own: true, concealed: true)])
     }
 
+    @Test func smartSyncFollowsTheWindowsFocus() async {
+        // Another app takes the keyboard: the PC's clipboard comes here for it; back, what was copied meanwhile goes to the PC
+        let (controller, _) = await streaming(smartSync: true)
+        await settle { host.sent.withLock { !$0.isEmpty } }
+        await controller.focusLost()?.value
+        #expect(pasteboard.items.first?.text == "from the PC")
+        pasteboard.items = [.init(text: "copied elsewhere")]
+        controller.returnedToForeground()
+        await settle { host.sent.withLock { $0.count == 2 } }
+        #expect(host.sent.withLock { $0 } == ["on this device", "copied elsewhere"])
+    }
+
     @Test func quittingDoesNotFetchAndWithoutSmartSyncNothingMoves() async {
         let (quitting, _) = await streaming(smartSync: true)
         await settle { host.sent.withLock { !$0.isEmpty } }

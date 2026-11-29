@@ -500,10 +500,19 @@ final class StreamController {
         input?.localCursor = visible
     }
 
-    /// The window lost the keyboard (another app or window): the keys down at the PC are released there
-    /// (`handleFocusChange` of DELOS for Android).
-    func focusLost() {
+    /// The window lost the keyboard (another app or window): the keys down at the PC are released there and, with Smart
+    /// Clipboard Sync, the PC's clipboard comes to this device for the other app (`handleFocusChange` of DELOS for Android,
+    /// DelosStreamActivity.java:1536-1540).
+    @discardableResult
+    func focusLost() -> Task<Void, Never>? {
         input?.releaseKeys()
+        return steps.clipboard?.handleFocusChange(false, connected: phase == .streaming)
+    }
+
+    /// The window has the keyboard again: with Smart Clipboard Sync, what was copied meanwhile goes to the PC.
+    @discardableResult
+    func focusGained() -> Task<Void, Never>? {
+        steps.clipboard?.handleFocusChange(true, connected: phase == .streaming)
     }
 
     /// Time counts from the moment the core is connected (video and audio flow), like Android's `connectionStarted`;
@@ -1383,7 +1392,12 @@ final class StreamController {
         pictureInPictureWait?.cancel()
         pictureInPictureWait = nil
         leavePictureInPicture()
-        guard suspended else { return }
+        // Back from the app switcher or Control Center without a suspension: the stream ran on, the window has the keyboard
+        // again. A suspended stream starts over and sends the clipboard once it runs.
+        guard suspended else {
+            focusGained()
+            return
+        }
         suspended = false
         if let brightnessChosen { brightness?.set(brightnessChosen) }
         steps = makeSteps()
