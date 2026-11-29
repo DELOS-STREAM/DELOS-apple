@@ -185,6 +185,5 @@ final class StreamMenuState {
         guard page != .main else { return }
         morph = false
         page = .main
-        session += 1
     }
 }
