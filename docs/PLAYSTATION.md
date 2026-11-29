@@ -47,6 +47,51 @@ then at most one peak-strength line per second with nonzero haptics. A short bur
 No first-unit line means no valid PCM unit reached the reducer; classic rumble and adaptive triggers do not prove PCM
 arrival. Real-device feel still needs checking on an iPad with a DualSense; these tests do not exercise physical motors.
 
+### USB voice-coil routing constraints on iPad
+
+Android's `DualSenseHaptics.kt:12–15,62–82,95–112` opens a device-specific 48 kHz, four-channel audio output.
+It linearly interpolates signed 16-bit stereo console PCM from 6 kHz into USB channels 3–4, leaving channels 1–2
+silent at unity gain. `PsConnection.kt:301–302,354–367` accepts the PCM only when that output opens;
+`PsStream.kt:165–167` then skips the motor-strength fallback.
+
+An iPad implementation must also keep a separate, audible stream-sound output. Apple's documented
+[`multiRoute` category](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/multiroute)
+can expose USB and wired headphones together, but **not USB and the built-in speaker**. The installed Apple
+27.2 SDK's `AVFAudio.framework/Headers/AVAudioSessionTypes.h:119–128` explicitly allows the built-in speaker only
+when no other eligible output is connected. The same header at lines 551–561 disallows Bluetooth A2DP in
+`multiRoute`, so it does not preserve an AirPods music route either. Apple's
+[audio-session guide](https://developer.apple.com/library/archive/documentation/Audio/Conceptual/AudioSessionProgrammingGuide/AudioSessionBasics/AudioSessionBasics.html)
+lists USB plus headphones, HDMI plus headphones, and line-out plus headphones as supported combinations.
+
+Apple documents an actual
+[engine output channel map](https://developer.apple.com/documentation/avfaudio/routing-audio-to-specific-devices-in-multidevice-sessions):
+flatten the *current* route's ports in order, silence unused destinations with `-1`, and set
+`kAudioOutputUnitProperty_ChannelMap` on the output Audio Unit. That map selects channels of already active ports;
+it cannot activate a speaker or AirPods port that the session category excludes. A second engine shares the same
+app-wide audio session and does not remove these restrictions.
+
+The iPadOS 26.2
+[`dualRoute` mode](https://developer.apple.com/documentation/avfaudio/avaudiosession/mode-swift.struct/dualroute)
+adds built-in speaker plus a secondary bidirectional route, but its supported secondary types explicitly exclude
+USB. Conversely,
+[`overrideOutputAudioPort(.speaker)`](https://developer.apple.com/documentation/avfaudio/avaudiosession/overrideoutputaudioport(_:))
+requires `playAndRecord` and replaces the output route with the built-in speaker; it does not preserve an
+independently writable USB output.
+
+The chosen behavior is therefore **audible stream sound, with GameController rumble**. On iOS, the PlayStation
+session uses `playAndRecord` with `defaultToSpeaker` and `allowBluetoothA2DP`, including when capture is disabled,
+because Apple's speaker override requires that category. The microphone is still opened only when requested.
+If the current output is USB audio whose name contains `DualSense` (case-insensitive, regardless of its channel
+count), `overrideOutputAudioPort(.speaker)` moves sound to the iPad and recording to its built-in microphone.
+Route changes, interruption recovery, and media-services resets recheck the *current* output. An already selected
+AirPods/A2DP, Bluetooth, wired-headphones, or other non-controller output is left alone, including when selected in
+Control Center after plugging in the controller. No Bluetooth input is selected to force an HFP route.
+
+The output renderer emits silence while a rejected DualSense route is active; it does not play the game sound or
+haptic PCM into the controller. The existing audio watchdog restarts playback on the corrected route. Logs in
+category `Audio` record the decision, USB port channel count, and resulting route. USB voice-coil output and the
+6 kHz → 48 kHz conversion are intentionally not implemented: that output conflicts with the required sound route.
+
 ## Settings and pairing
 
 The console resolution choices are 360p, 720p and 1080p, with console-specific help for resolution, frame rate, codec and HDR.

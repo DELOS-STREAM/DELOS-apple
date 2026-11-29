@@ -147,6 +147,28 @@ import Testing
         #expect(right == [-1, -2, -3, 0])
     }
 
+    @Test func rejectedControllerRouteRendersSilenceAndDoesNotReplayQueuedSound() throws {
+        let ring = AudioRing(channels: 2, capacityFrames: 16, maxFrames: 16)
+        let gate = AudioOutputGate()
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2))
+        let pcm = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4))
+        pcm.frameLength = 4
+        var silence = ObjCBool(false)
+        var time = AudioTimeStamp()
+        let block = AudioOutput.renderBlock(ring: ring, gate: gate)
+        gate.setMuted(true)
+        [Float](repeating: 1, count: 8).withUnsafeBufferPointer { ring.write($0) }
+        #expect(block(&silence, &time, 4, pcm.mutableAudioBufferList) == noErr)
+        #expect(Array(UnsafeBufferPointer(start: pcm.floatChannelData![0], count: 4)) == [0, 0, 0, 0])
+        #expect(Array(UnsafeBufferPointer(start: pcm.floatChannelData![1], count: 4)) == [0, 0, 0, 0])
+        #expect(ring.queuedFrames == 0)
+        gate.setMuted(false)
+        [Float(2), -2].withUnsafeBufferPointer { ring.write($0) }
+        #expect(block(&silence, &time, 4, pcm.mutableAudioBufferList) == noErr)
+        #expect(Array(UnsafeBufferPointer(start: pcm.floatChannelData![0], count: 4)) == [2, 0, 0, 0])
+        #expect(Array(UnsafeBufferPointer(start: pcm.floatChannelData![1], count: 4)) == [-2, 0, 0, 0])
+    }
+
     @Test func renderUnderflowNeverReplaysThePreviousScratchContents() throws {
         let ring = AudioRing(channels: 2, capacityFrames: 16, maxFrames: 16)
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2))

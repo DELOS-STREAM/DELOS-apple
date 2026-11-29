@@ -1,6 +1,7 @@
 import AVFAudio
 import DelosCore
 import Foundation
+import Synchronization
 #if os(iOS) || os(tvOS)
 import UIKit
 #endif
@@ -41,8 +42,13 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     }()
 
     private let managesAudioSession: Bool
+    private let outputGate: AudioOutputGate?
 
-    public init(managesAudioSession: Bool = true) { self.managesAudioSession = managesAudioSession }
+    /// PlayStation rejects the USB DualSense audio endpoint while its session moves sound back to the iPad.
+    public init(managesAudioSession: Bool = true, avoidsDualSenseOutput: Bool = false) {
+        self.managesAudioSession = managesAudioSession
+        outputGate = avoidsDualSenseOutput ? AudioOutputGate() : nil
+    }
 
     deinit {
         restarter?.setWanted(false)
@@ -74,14 +80,15 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         // AVAudioEngine.connect raise an exception and the app crash at the stream start (owner's iPad, 2026-11-16).
         // The ring stays interleaved, as the decoder writes it; the render block splits it into the channels.
         guard let format = Self.format(sampleRate: Double(opus.sampleRate), channels: channels) else { return false }
-        self.engine = Self.makeEngine(format: format, ring: ring)
+        outputGate?.updateFromCurrentRoute()
+        self.engine = Self.makeEngine(format: format, ring: ring, gate: outputGate)
         observe(ring: ring, format: format)
         return true
     }
 
-    private static func makeEngine(format: AVAudioFormat, ring: AudioRing) -> AVAudioEngine {
+    private static func makeEngine(format: AVAudioFormat, ring: AudioRing, gate: AudioOutputGate?) -> AVAudioEngine {
         let engine = AVAudioEngine()
-        let source = AVAudioSourceNode(format: format, renderBlock: renderBlock(ring: ring))
+        let source = AVAudioSourceNode(format: format, renderBlock: renderBlock(ring: ring, gate: gate))
         engine.attach(source)
         engine.connect(source, to: engine.mainMixerNode, format: format)
         routeOutput(of: engine, channels: ring.channels)
@@ -139,6 +146,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     /// Starts the engine again when the system stopped it (route or device change, interruption); the new route gets
     /// the stream's speakers first (``routeOutput(of:channels:)``).
     private func observe(ring: AudioRing, format: AVAudioFormat) {
+        let outputGate = outputGate
         #if !os(macOS)
         // Capture the stream owner's category, including PlayStation's microphone mode, before a services reset.
         let session = AVAudioSession.sharedInstance()
@@ -159,6 +167,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             return true
         }, restart: { [weak self] in
             guard let engine = self?.engine else { return false }
+            outputGate?.updateFromCurrentRoute()
             Self.routeOutput(of: engine, channels: ring.channels)
             do {
                 try engine.start()
@@ -173,7 +182,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             self.engine = nil
             do {
                 #if !os(macOS)
-                try session.setCategory(category, mode: mode, options: options)
+                if self.managesAudioSession { try session.setCategory(category, mode: mode, options: options) }
                 #if os(iOS)
                 if category == .playAndRecord {
                     try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
@@ -182,7 +191,8 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                 try session.setPreferredIOBufferDuration(0.005)
                 try session.setActive(true)
                 #endif
-                let engine = Self.makeEngine(format: format, ring: ring)
+                outputGate?.updateFromCurrentRoute()
+                let engine = Self.makeEngine(format: format, ring: ring, gate: outputGate)
                 self.engine = engine
                 try engine.start()
                 DiagLog.i("Audio", "Rebuilt audio engine and source node")
@@ -211,11 +221,14 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             })
         }
         watch(.AVAudioEngineConfigurationChange, object: nil) { _ in
+            outputGate?.updateFromCurrentRoute()
             DiagLog.i("Audio", "Engine configuration changed")
             return .configurationChange
         }
         #if !os(macOS)
         watch(AVAudioSession.routeChangeNotification, object: session) { notification in
+            // Gate synchronously, before either control queue restarts an engine on the changed hardware route.
+            outputGate?.updateFromCurrentRoute()
             let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             DiagLog.i("Audio", "Route changed (reason=\(reason.map { String($0) } ?? "unspecified"))")
             return .routeChange
@@ -277,7 +290,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
 
     /// The render block: reads interleaved samples from the ring into a scratch buffer made once, then writes each
     /// channel into its own buffer of the list. No allocation on the render thread up to `maxFrames` per call.
-    static func renderBlock(ring: AudioRing, maxFrames: Int = 4096) -> AVAudioSourceNodeRenderBlock {
+    static func renderBlock(ring: AudioRing, maxFrames: Int = 4096, gate: AudioOutputGate? = nil) -> AVAudioSourceNodeRenderBlock {
         let channels = ring.channels
         let scratch = UnsafeMutableBufferPointer<Float>.allocate(capacity: maxFrames * channels)
         let holder = ScratchHolder(scratch)
@@ -287,11 +300,13 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             let frames = min(Int(frameCount), maxFrames)
             let interleaved = UnsafeMutableBufferPointer(rebasing: holder.buffer[0..<(frames * channels)])
             let count = ring.read(into: interleaved)
+            // Still drain the ring while muted: escaping a USB route must not replay stale game sound.
+            let muted = gate?.isMuted == true
             for (channel, buffer) in list.enumerated() where channel < channels {
                 guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
                 for frame in 0..<frames {
                     let index = frame * channels + channel
-                    data[frame] = index < count ? interleaved[index] : 0
+                    data[frame] = !muted && index < count ? interleaved[index] : 0
                 }
                 for frame in frames..<Int(frameCount) { data[frame] = 0 }
             }
@@ -348,5 +363,21 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         }
         guard frames > 0 else { return }
         decoding.pcm.withUnsafeBufferPointer { ring.write(UnsafeBufferPointer(rebasing: $0.prefix(frames * ring.channels))) }
+    }
+}
+
+/// The render callback only reads an atomic flag; route discovery stays off the real-time thread.
+final class AudioOutputGate: Sendable {
+    private let muted = Atomic<Bool>(false)
+    var isMuted: Bool { muted.load(ordering: .acquiring) }
+    func setMuted(_ value: Bool) { muted.store(value, ordering: .releasing) }
+
+    func updateFromCurrentRoute() {
+        #if os(iOS)
+        let rejected = AVAudioSession.sharedInstance().currentRoute.outputs.contains {
+            $0.portType == .usbAudio && $0.portName.localizedCaseInsensitiveContains("DualSense")
+        }
+        setMuted(rejected)
+        #endif
     }
 }

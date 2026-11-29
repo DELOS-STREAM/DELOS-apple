@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import COpus
+import DelosCore
 import Foundation
 
 /// The device microphone for a PlayStation console's voice chat (PsMicrophone of DELOS for Android, spec 8.5): 10 ms frames of
@@ -20,6 +21,15 @@ public final class MicrophoneCapture: @unchecked Sendable {
     private let lock = NSLock()
     private var mutedFlag = false
     private var tapInstalled = false
+    /// Serialize engine start/route recovery/stop without ever blocking capture on this lock.
+    private let lifecycle = NSRecursiveLock()
+    private var routeObserver: (any NSObjectProtocol)?
+    private let recovery: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "io.github.meitoncz.delos.microphone.restart"
+        queue.maxConcurrentOperationCount = 1
+        return queue
+    }()
 
     /// Whether frames are dropped instead of sent (the stream menu's microphone mute).
     public var muted: Bool {
@@ -31,11 +41,18 @@ public final class MicrophoneCapture: @unchecked Sendable {
         self.send = send
     }
 
+    deinit {
+        if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
+        recovery.cancelAllOperations()
+    }
+
     /// Starts capturing. The stream owns and prepares the audio session before playback or capture starts.
     public func start() throws -> Bool {
         #if os(tvOS)
         return false
         #else
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         var error: Int32 = 0
         guard let enc = opus_encoder_create(Int32(Self.rate), 1, OPUS_APPLICATION_RESTRICTED_LOWDELAY, &error), error == OPUS_OK else {
             return false
@@ -54,8 +71,24 @@ public final class MicrophoneCapture: @unchecked Sendable {
         }
         tapInstalled = true
         do { try engine.start() } catch { stop(); throw error }
+        // A USB output escape also changes the input to the built-in microphone. AVAudioEngine stops on hardware
+        // configuration changes; restart the existing fixed-format tap so console voice chat survives that change.
+        routeObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
+                                                                object: engine, queue: nil) { [weak self] _ in
+            self?.recovery.addOperation { [weak self] in self?.restartAfterRouteChange() }
+        }
         return true
         #endif
+    }
+
+    private func restartAfterRouteChange() {
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
+        guard tapInstalled, !engine.isRunning else { return }
+        do {
+            try engine.start()
+            DiagLog.i("Audio", "PlayStation microphone restarted after route change")
+        } catch { DiagLog.e("Audio", "PlayStation microphone route recovery failed: \(error)") }
     }
 
     private func convertAndEncode(_ buffer: AVAudioPCMBuffer, to format: AVAudioFormat) {
@@ -82,6 +115,11 @@ public final class MicrophoneCapture: @unchecked Sendable {
     }
 
     public func stop() {
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
+        if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
+        routeObserver = nil
+        recovery.cancelAllOperations()
         if tapInstalled { engine.inputNode.removeTap(onBus: 0); tapInstalled = false }
         engine.stop()
         lock.withLock {

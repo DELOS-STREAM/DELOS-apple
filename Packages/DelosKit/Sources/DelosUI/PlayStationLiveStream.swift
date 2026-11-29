@@ -1,4 +1,3 @@
-import AVFAudio
 import DelosCore
 import DelosInput
 import DelosMedia
@@ -58,8 +57,9 @@ final class PlayStationLiveStream: StreamSteps {
         let session = session
         statisticsSource = StreamStatisticsSource(video: video.statistics, renderer: renderer, watchdog: watchdog,
                                                   roundTrip: { await session.stream?.estimatedRoundTrip() })
-        receiver = Receiver(video: video, audio: AudioOutput(managesAudioSession: false), hdr: request.hdr, hevc: request.codec != .h264,
-                            fps: request.fps, buffer: audioBufferFrames, swapChannels: swapChannels, events: continuation)
+        receiver = Receiver(video: video, audio: AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: true),
+                            hdr: request.hdr, hevc: request.codec != .h264, fps: request.fps,
+                            buffer: audioBufferFrames, swapChannels: swapChannels, events: continuation)
         controls = PlayStationInput(touchscreenTouchpad: touchscreenTouchpad)
     }
 
@@ -257,52 +257,6 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         video.cleanup()
         audio.stop()
         audio.cleanup()
-    }
-}
-
-/// One owner prepares the category before the first STREAMINFO starts playback, and restores it after both engines stop.
-@MainActor private final class PlayStationAudioSession {
-    #if !os(macOS)
-    private var previous: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
-    #endif
-
-    func prepare(microphone: Bool) throws {
-        #if !os(macOS)
-        guard previous == nil else { return }
-        let session = AVAudioSession.sharedInstance()
-        previous = (session.category, session.mode, session.categoryOptions)
-        do {
-            #if os(iOS)
-            if microphone {
-                try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers])
-                try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
-            } else {
-                try session.setCategory(.playback, mode: .moviePlayback)
-            }
-            #else
-            try session.setCategory(.playback, mode: .moviePlayback)
-            #endif
-            try session.setPreferredIOBufferDuration(0.005)
-            try session.setActive(true)
-        } catch {
-            DiagLog.e("Audio", "PlayStation audio session setup failed: \(error)")
-            restore()
-            throw error
-        }
-        DiagLog.i("Audio", "PlayStation audio session active (microphone=\(microphone))")
-        #endif
-    }
-
-    func restore() {
-        #if !os(macOS)
-        guard let previous else { return }
-        self.previous = nil
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setActive(false, options: .notifyOthersOnDeactivation)
-            try session.setCategory(previous.0, mode: previous.1, options: previous.2)
-        } catch { DiagLog.e("Audio", "PlayStation audio session restore failed: \(error)") }
-        #endif
     }
 }
 
