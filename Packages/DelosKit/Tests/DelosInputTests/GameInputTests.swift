@@ -134,6 +134,7 @@ private final class Record {
         let record = Record()
         input.onEvent = { record.events.append($0) }
         for usage in [0xE0, 0xE2, 0xE1, 0x1D] { input.key(usage, pressed: true) }
+        for usage in [0x1D, 0xE0, 0xE2, 0xE1] { input.key(usage, pressed: false) }
         let pending = try #require(input.inputGrabTask)
         input.stop()
         #expect(pending.isCancelled)
