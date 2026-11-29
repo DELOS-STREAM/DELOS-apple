@@ -411,79 +411,26 @@ watchdog compares it with the frames it submitted over a window of a second or m
 ### Upscalers, scale modes and the refresh rate
 
 The upscaler (Settings → Display: `checkbox_sgsr`, `list_sgsr_quality`, `seekbar_sgsr_sharpness`,
-`list_sgsr_supersampling_level`; the storage keys and the stored mode values `standard`, `temporal`, `sharpen` are those
-of earlier builds, `neural` is new, and `SettingKey.migrated` maps the retired `high` and `temporal-quality` to `standard`
-and `temporal`) is MetalFX plus the passes of `UpscalerShaders.metal` (`MetalUpscaler`), and for Neural VideoToolbox's
-low-latency super resolution (`NeuralScaler`). The MetalFX input is the decoded picture converted to RGB at the stream's
-size: 8-bit, or half floats for 10-bit streams, which keep HDR's encoded PQ/HLG values in 0–1, so both scalers run in
-MetalFX's perceptual colour mode and without exposure.
+`list_sgsr_supersampling_level`) offers only MetalFX Spatial (`standard`) and Sharpen only (`sharpen`).
+`SettingKey.migrated` resolves the retired stored values `temporal`, `temporal-quality`, `neural` and `high` to
+`standard` (Spatial). Upscaling uses `MetalUpscaler` and the passes of `UpscalerShaders.metal`; there is no
+motion-history reconstruction or model-backed scaling path. The MetalFX input is the decoded picture converted to RGB
+at the stream's size: 8-bit, or half floats for 10-bit streams, which keep HDR's encoded PQ/HLG values in 0–1.
+The spatial scaler runs in MetalFX's perceptual colour mode.
 
 | Mode (`UpscalerMode`) | Passes |
 |---|---|
 | MetalFX Spatial (`standard`) | `MTLFXSpatialScaler` from the stream's RGB picture to the scaler size, then `casFragment` (FidelityFX CAS on the five-sample cross at the sharpness) samples it into the picture's place |
-| MetalFX Temporal (`temporal`) | `VideoMotion` builds current/previous four-level luma pyramids (`videoLumaPyramid`: initial 3 × 3 binomial smoothing), independent backward/forward inverse-compositional Lucas–Kanade flow on an 8-pixel grid (`videoFlow`), and a whole-frame cut mask (`videoSceneChange`). `videoMotion` selects per-pixel backward displacement in input pixels (`rg16Float`, motion scale 1) and initial rejection; `videoReactiveMask` adds contrast-gated rejection at conflicting motion layers without averaging away existing rejection. `MTLFXTemporalScaler` reconstructs with jitter 0, a constant depth plane and the final `r16Float` reactive mask; presentation sharpening never enters its history |
 | Sharpen only (`sharpen`) | No scaling: `casFragment` at the stream's size, then a plain bilinear presentation |
-| Neural (`neural`) | `VTLowLatencySuperResolutionScaler` enlarges the decoded `420v` picture by one factor in a command buffer of its own; an `MTLEvent` makes the drawing's command buffer wait for it. The enlarged picture is converted to RGB, `MTLFXSpatialScaler` enlarges the rest to the scaler size, then `casFragment` as in MetalFX Spatial |
-
-Motion upsampling starts from interpolated flow. At conflicting cells, an adjacent actual cell vector or zero motion
-can replace it only when the five-sample luma patch error improves by both 20 % and 0.003, without worsening the
-center error by more than 0.003. Flat ambiguous pixels retain the interpolated flow. The mask keeps forward/backward,
-luma-range, offscreen and cut rejection; a separate one-input-pixel footprint rejects high-contrast boundaries between
-selected motions. Flat low-amplitude noise does not receive this additional boundary rejection.
-
-`TemporalTextArtifactTests` exercises known stationary/moving glyph motion, odd-sized mask boundaries and presented
-output at 1440 × 1080 → 2752 × 2064 with antialiased text, panning backgrounds and foreground occlusion in SDR and
-half-float input. Synthetic fixtures show lower halo/background-noise/old-glyph error than Spatial; small-text
-reconstruction is not uniformly as clean as Spatial, especially during slow pans. Temporal remains experimental. They do not
-establish real decoded HDR quality, physical-device performance or the appearance of a live stream.
-
-Depth: decoded video has none, and MetalFX Temporal requires a depth texture. It gets a `depth32Float` plane cleared
-once to 0.5 (`isDepthReversed` false), the middle of the range so that neither the near nor the far clear value applies:
-depth then never separates one pixel from another, and disocclusions come from the reactive mask instead. The history is
-dropped (`reset`) on the first frame, after a gap of more than 50 ms between two frames' decode times or a frame out of
-order, after a change between SDR and HDR, with a new mode and with a new scaler. A cut is found on the GPU in the frame it
-happens, too late for the CPU's `reset` of that frame's encoding, so it makes the whole reactive mask 1, which tells
-MetalFX to ignore the history at every pixel.
-
-Neural (`NeuralUpscaling`, `NeuralScaler`): VideoToolbox's `VTFrameProcessor` with
-`VTLowLatencySuperResolutionScalerConfiguration` (OS 26 and later; not in the simulator SDKs), a machine-learning scaler
-for real-time video that reconstructs detail from the current frame. Temporal upscalers gain detail from the sub-pixel
-jitter a renderer gives each frame; decoded video has none, so a still picture gives MetalFX Temporal the same samples
-every frame. The factor is the largest the scaler offers for the stream's size up to the enlargement to the internal size
-(`supportedScaleFactors(frameWidth:frameHeight:)`), else its smallest. It reads and writes only 8-bit 4:2:0 video range
-(`420v`): 10-bit, HDR and full-range pictures, and streams over its limits, go through MetalFX Spatial, reported as Spatial
-(not as unavailable), and the reason is one StreamPerf line per stream (`neural fallback=format` or `=size`). Its session
-loads a model on a queue of its own (Apple: this can take longer than a frame); until it is ready frames go through MetalFX
-Spatial. `VTFrameProcessor.process(with:parameters:)` encodes it into a Metal command buffer, outside the GPU's shaders;
-StreamPerf's `nn` is that buffer's commit-to-completion time. The scaler's input must have the layout of its
-`sourcePixelBufferAttributes`, which adds rows of padding below a height that is not a multiple of 16
-(`ExtendedPixelsBottom` 8 for 360 rows); without them it writes nothing (error -19730). A decoded picture without that
-padding is blitted into a padded one from a pool in the same command buffer. The output picture takes the source's colour
-attachments and is drawn by the same conversion.
-Eligibility is cached for the decoded format and size, presentation size and supersampling level; repeated drawings
-do not query scale factors again. Encoding or command-ordering failure falls back to Spatial on the original picture,
-with one `neural fallback=encode` log entry per size. Both texture caches flush every 60 draws or encoding attempts.
-A queued model start checks that its size and factor are still requested before loading the model.
-
-| Limit (macOS 27.2, Apple M6) | Value |
-|---|---|
-| Factors | 1.5, 2, 4 |
-| Largest stream side / pixels | 1.5×: 1280 / 1,638,400; 2×: 960 / 921,600; 4×: 480 / 230,400 |
-| `process` p50 / p95 | 1280 × 720 → 1920 × 1080: 1.37 / 1.49 ms; 960 × 540 → 1920 × 1080: 0.88 / 0.98 ms |
-| Session start | 0.45–2.1 s |
-
-These values come from a standalone probe on the development Mac; the limits and times of an iPhone or iPad are not
-measured.
 
 `UpscalerDimensions` gives the presentation size (the picture's rectangle, even) and the internal size: a stream that
 already has the presentation size (within 2 pixels) is supersampled at 4/3 of it at level 1 ("1.33×") and twice it at
 level 2, within 3840 × 3840, 3840 × 2160 pixels and the GPU's texture limit. MetalFX writes the stream enlarged by one
 factor on both axes (`MetalUpscaler.scalerOutput`): the smaller of the two factors to the internal size (the
-presentation stretches the rest for Stretch), at most the temporal scaler's largest factor on this GPU
-(`supportedInputContentMaxScale`). MetalFX only enlarges: a stream as large as the picture or larger skips the scaler
-and is sampled into it by `casFragment` directly. The scalers and their textures are made again when the mode, the
-sizes or the bit depth change. A drawing of the same frame again (a resize, the arrival) presents the upscaled picture
-again and never feeds the history twice; during the arrival the upscaled picture is what the arrival poses.
+presentation stretches the rest for Stretch). MetalFX only enlarges: a stream as large as the picture or larger skips
+the scaler and is sampled into it by `casFragment` directly. The scaler and its textures are made again when the mode,
+sizes or bit depth change. A drawing of the same frame again (a resize, the arrival) presents the upscaled picture
+again; during the arrival the upscaled picture is what the arrival poses.
 
 The sizes the user sees come from the same rule before a frame is drawn: `UpscalerSizes.plan` composes `PictureGeometry`,
 `UpscalerDimensions.plan` and `MetalUpscaler.scalerOutput` for a stream on a display, and the drawing reports
@@ -492,24 +439,22 @@ mode and `MetalFXSupport`; `UpscalerSizeText` words it. Settings adds a note to 
 ("Upscaler: 1440 × 1080 → 2752 × 2064 on this display.", supersampled, or not enlarged), names each supersampling level
 with the size it renders a display-sized stream at ("1.33× · 3226 × 2224"; the bare factor where the size is over the
 limit) and says when the stream is not at the display's size. The impact chips of the supersampling row dim while it does
-nothing, and MetalFX Temporal counts High above 2560 × 1440 internal pixels. The stream menu's Enabled row carries the same
-note and its level row the same names; it keeps the level row while the stream has the picture's size and a level fits
+nothing. The stream menu's Enabled row carries the same note and its level row the same names; it keeps the level row
+while the stream has the picture's size and a level fits
 (Android's `isSupersamplingMode`), so a 2× that does not fit can go back to 1.33×. On a 13" iPad Pro (2752 × 2064) the
 display's own resolution fits neither level (4/3 is 3668 × 2752), on an 11" iPad Pro (2420 × 1668) only 1.33×.
 
 Availability (`MetalFXSupport`): MetalFX is part of iOS, iPadOS and macOS, where `supportsDevice` decides per GPU, and of
 tvOS only from 27.1 (the scalers' API is `tvos(27.1)` in the SDK; the app targets tvOS 18). The simulators' SDKs have no
 MetalFX framework, so the code is compiled out there
-(`canImport(MetalFX)`). Where a mode's scaler is missing the drawer runs Sharpen only instead, `upscalerStatus` reports
-unavailable and the statistics line says "Sharpen only"; Settings adds a note to the mode row (`StreamDevice.metalFX`).
+(`canImport(MetalFX)`). Where the spatial scaler is missing the drawer runs Sharpen only instead, `upscalerStatus`
+reports unavailable and the statistics line says "Sharpen only"; Settings adds a note to the mode row (`StreamDevice.metalFX`).
 
 The load: at most two drawings of GPU work in flight, including with the upscaler off. Refresh callbacks blocked by
 that cap are counted as GPU-busy callbacks, not discarded pictures; queued pictures remain subject to the queue's
 normal bounds. GPU time comes from command-buffer timestamps. One-second windows (`UpscalerWindowMeter`) let
 `OverloadDetector` report an overload above 90 % of the frame period or more than 20 % blocked callbacks.
-Temporal's optical flow is computed for every frame: reusing it every second frame under load saved about 0.07 ms of
-the 2 ms a frame takes and handed MetalFX motion that was a frame old, which made its history drift. The overload only
-tells (a warning toast, once per stream and mode); nothing is switched off. Sixty failed drawings in a row switch the
+The overload only tells (a warning toast, once per stream and mode); nothing is switched off. Sixty failed drawings in a row switch the
 upscaler off for the stream (`upscalerStatus` = unavailable) and the picture is drawn directly. The display layer draws no
 shader: a requested upscaler is unavailable there. `VideoRenderer.setUpscaler`, `upscalerSettings`, `upscalerStatus`
 (off, starting, stopping, on with the mode, unavailable), `isSupersampling` and `setScaleMode` are what the stream menu's

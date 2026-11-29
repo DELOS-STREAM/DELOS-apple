@@ -45,7 +45,6 @@ struct StreamThroughputBenchmark {
         Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: false),
         Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: true),
         Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: false, upscaler: .spatial),
-        Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: false, upscaler: .temporal),
         Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: false, upscaler: .sharpen),
     ]
 

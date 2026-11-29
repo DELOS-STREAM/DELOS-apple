@@ -178,10 +178,8 @@ struct StreamDevice: Equatable, Sendable {
     var pictureInPicture = false
     /// A GPU upscaler for the stream (Metal on every supported device).
     var upscaler = true
-    /// MetalFX's spatial and temporal scalers on this GPU and the temporal scaler's scale factors
-    /// (``DelosMedia/MetalFXSupport``); a mode without its scaler runs as Sharpen only. The default is a GPU with both
-    /// scalers and the temporal one up to 3×.
-    var metalFX = MetalFXSupport.scalers(spatial: true, temporal: true, temporalScale: 1...3)
+    /// MetalFX Spatial on this GPU; without it the upscaler runs as Sharpen only.
+    var metalFX = MetalFXSupport.scalers(spatial: true)
     /// A PyroWave decoder.
     var pyroWave = false
 

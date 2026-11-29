@@ -47,11 +47,8 @@ struct PictureGeometry {
 /// What the renderer asks of the upscaler for one drawing.
 struct UpscaleRequest {
     var settings: UpscalerSettings
-    /// The frame's number: a drawing of the same frame again (a resize, the arrival) presents its upscaled picture again
-    /// and never feeds it to the temporal history twice.
+    /// The frame's number: repeated drawings reuse the upscaled picture.
     var sequence: Int
-    /// When the frame was decoded (seconds): the temporal history starts again after a gap.
-    var frameTime: Double
 }
 
 /// What a drawing through the upscaler did, for the renderer's statistics and load decisions.
@@ -83,17 +80,6 @@ final class MetalFrameDrawer: @unchecked Sendable {
     private let textureCache: CVMetalTextureCache
     private let upscaler: MetalUpscaler
     private var tide: MetalTide?
-    /// Neural's session (``NeuralScaler``), kept while the upscaler is on.
-    private let neural = NeuralScaler()
-    private struct NeuralPlanKey: Equatable {
-        var format: OSType
-        var width: Int
-        var height: Int
-        var presentationWidth: Int
-        var presentationHeight: Int
-        var level: Int
-    }
-    private var neuralPlan: (key: NeuralPlanKey, result: Result<Float, NeuralUpscaling.Ineligible>)?
     /// The arrival pass's source (``LaunchArrival``), kept from frame to frame while it runs.
     private var arrivalTexture: (any MTLTexture)?
     /// The picture converted to RGB at its own size, the upscaler's input (Android's `colorTexture`).
@@ -101,7 +87,6 @@ final class MetalFrameDrawer: @unchecked Sendable {
     /// Sharpen only's output at the stream's size.
     private var sharpenedTexture: (any MTLTexture)?
     private var upscaled: (key: UpscaleKey, picture: UpscaledPicture)?
-    private var upscaledMode: UpscalerMode?
     private var drawn = 0
     /// What the last drawing through the upscaler did; nil when it was drawn directly.
     private(set) var lastReport: UpscaleReport?
@@ -228,37 +213,12 @@ final class MetalFrameDrawer: @unchecked Sendable {
     ) -> Bool {
         let settings = request.settings
         // Without the mode's MetalFX scaler Sharpen only stands in, and the status says the upscaler is unavailable
-        var mode = upscaler.support.effectiveMode(settings.mode)
-        // Neural takes this picture, or MetalFX Spatial does: a picture it does not take, or while its session starts
-        let neuralKey = mode == .neural ? readyNeuralKey(pixelBuffer, size: size, geometry: geometry, settings: settings) : nil
-        if mode == .neural && neuralKey == nil { mode = upscaler.support.effectiveMode(.spatial) }
-        // The report is finalized after a possible neural encoding fallback.
+        let mode = upscaler.support.effectiveMode(settings.mode)
         let format: MTLPixelFormat = wide ? .rgba16Float : .rgba8Unorm
-        var key = UpscaleKey(
+        let key = UpscaleKey(
             sequence: request.sequence, mode: mode, presentationWidth: geometry.presentationWidth,
             presentationHeight: geometry.presentationHeight, level: settings.supersamplingLevel,
             sharpness: mode == .sharpen ? settings.sharpness : 0, format: format)
-        // A failed neural pass must not drop a drawable frame: Spatial takes the original decoded picture.
-        var input = pixelBuffer, inputSize = size
-        if upscaled?.key != key, let neuralKey {
-            if let pass = queue.makeCommandBuffer(),
-               let enlarged = neural.encode(pixelBuffer, key: neuralKey, commandBuffer: pass),
-               neural.order(pass, before: commandBuffer) {
-                pass.commit()
-                input = enlarged
-                inputSize = (CVPixelBufferGetWidth(enlarged), CVPixelBufferGetHeight(enlarged))
-            } else {
-                neural.note("encode", width: size.width, height: size.height)
-                mode = upscaler.support.effectiveMode(.spatial)
-                key.mode = mode
-                key.sharpness = mode == .sharpen ? settings.sharpness : 0
-            }
-        }
-        if upscaledMode != mode {
-            // A new mode starts with a fresh history
-            upscaledMode = mode
-            upscaler.reset()
-        }
         let sharpness = Float(settings.sharpness) / 100
         let fellBack = mode == .sharpen && settings.mode != .sharpen
         var report: UpscaleReport
@@ -267,26 +227,22 @@ final class MetalFrameDrawer: @unchecked Sendable {
             picture = upscaled.picture
             report = UpscaleReport(mode: mode, dimensions: picture.dimensions, fresh: false, fellBack: fellBack)
         } else {
-            if sourceTexture?.width != inputSize.width || sourceTexture?.height != inputSize.height
-                || sourceTexture?.pixelFormat != format {
-                sourceTexture = cache.texture(format, width: inputSize.width, height: inputSize.height, usage: MetalUpscaler.sourceUsage)
+            if sourceTexture?.width != size.width || sourceTexture?.height != size.height || sourceTexture?.pixelFormat != format {
+                sourceTexture = cache.texture(format, width: size.width, height: size.height, usage: MetalUpscaler.sourceUsage)
             }
             guard let source = sourceTexture else { return false }
             let sharpenOnly = mode == .sharpen
-            // Sharpen only measures its preparation and its pass apart, each in a command buffer of its own
+            // Sharpen only measures its preparation and its pass in separate command buffers.
             guard let preparation = sharpenOnly ? queue.makeCommandBuffer() : commandBuffer else { return false }
             let whole = MTLViewport(
-                originX: 0, originY: 0, width: Double(inputSize.width), height: Double(inputSize.height), znear: 0, zfar: 1)
-            guard convert(input, conversion: conversion, into: source, viewport: whole, crop: MetalPipelineCache.wholePicture,
+                originX: 0, originY: 0, width: Double(size.width), height: Double(size.height), znear: 0, zfar: 1)
+            guard convert(pixelBuffer, conversion: conversion, into: source, viewport: whole, crop: MetalPipelineCache.wholePicture,
                           commandBuffer: preparation)
             else { return false }
             if sharpenOnly { preparation.commit() }
-            // MetalFX Spatial enlarges the rest of a neural picture, planned from the stream's size
             guard var made = upscaler.upscale(
-                source: source, mode: mode == .neural ? .spatial : mode,
-                presentation: (geometry.presentationWidth, geometry.presentationHeight),
-                supersamplingLevel: settings.supersamplingLevel, frameTime: request.frameTime, hdr: conversion.isHDR,
-                stream: mode == .neural ? size : nil, commandBuffer: commandBuffer)
+                source: source, mode: mode, presentation: (geometry.presentationWidth, geometry.presentationHeight),
+                supersamplingLevel: settings.supersamplingLevel, commandBuffer: commandBuffer)
             else { return false }
             report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true, fellBack: fellBack)
             if sharpenOnly {
@@ -324,41 +280,11 @@ final class MetalFrameDrawer: @unchecked Sendable {
         return true
     }
 
-    /// Neural's session key for `pixelBuffer` when its session is ready; nil when the picture goes through MetalFX Spatial
-    /// instead (its format or size, written once to the log, or the session still starting).
-    private func readyNeuralKey(
-        _ pixelBuffer: CVPixelBuffer, size: (width: Int, height: Int), geometry: PictureGeometry, settings: UpscalerSettings
-    ) -> NeuralScaler.Key? {
-        let planKey = NeuralPlanKey(
-            format: CVPixelBufferGetPixelFormatType(pixelBuffer), width: size.width, height: size.height,
-            presentationWidth: geometry.presentationWidth, presentationHeight: geometry.presentationHeight,
-            level: settings.supersamplingLevel)
-        if neuralPlan?.key != planKey {
-            let planned = UpscalerDimensions.plan(
-                source: size, presentation: (geometry.presentationWidth, geometry.presentationHeight),
-                maxTextureSize: upscaler.maxTextureSize, supersamplingLevel: settings.supersamplingLevel)
-            neuralPlan = (planKey, NeuralUpscaling.plan(
-                pixelFormat: planKey.format, width: size.width, height: size.height,
-                target: (planned.internalWidth, planned.internalHeight)))
-        }
-        guard let result = neuralPlan?.result else { return nil }
-        switch result {
-        case .success(let factor):
-            let key = NeuralScaler.Key(width: size.width, height: size.height, factor: factor)
-            return neural.prepare(key) ? key : nil
-        case .failure(let reason):
-            neural.note(reason.rawValue, width: size.width, height: size.height)
-            return nil
-        }
-    }
-
-    /// The upscaler is off: its textures, scalers and history go.
+    /// The upscaler is off: release its textures and scaler.
     private func releaseUpscaler() {
-        guard upscaled != nil || sourceTexture != nil || upscaledMode != nil else { return }
+        guard upscaled != nil || sourceTexture != nil else { return }
         upscaled = nil
-        upscaledMode = nil
         sourceTexture = nil
-        neural.release()
         sharpenedTexture = nil
         upscaler.releaseResources()
     }

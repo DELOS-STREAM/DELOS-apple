@@ -4,7 +4,7 @@ import Synchronization
 
 /// The GPU's time in each part of one drawing, in seconds; nil where the part did not run.
 struct GPUPassTimes: Sendable, Equatable {
-    private var seconds = SIMD8<Double>(repeating: 0)
+    private var seconds = SIMD4<Double>(repeating: 0)
     private var ran = 0
 
     subscript(pass: GPUPass) -> Double? {
@@ -14,7 +14,7 @@ struct GPUPassTimes: Sendable, Equatable {
     /// The passes' times together.
     var total: Double {
         var total = 0.0
-        for index in 0..<8 { total += seconds[index] }
+        for pass in GPUPass.allCases { total += seconds[pass.rawValue] }
         return total
     }
 
@@ -27,7 +27,7 @@ struct GPUPassTimes: Sendable, Equatable {
 /// Times the passes of a drawing apart with the GPU's timestamp counter (``StreamPerf``'s breakdown; debug builds). The
 /// pipeline cache shows it each pass descriptor before the encoder is made (``GPUPassObserver``), and it attaches two
 /// samples of a counter sample buffer: the start and the end of a render pass's fragment stage (where a full-screen
-/// pass spends much of its time on a tile-based GPU) or of a compute pass's encoder. Vertex work and other unsampled
+/// pass spends much of its time on a tile-based GPU). Vertex work and other unsampled
 /// stages are not included. MetalFX encodes its own passes without a descriptor.
 ///
 /// These are elapsed GPU timestamps, not active shader time. The residual command-buffer time cannot be attributed
@@ -91,13 +91,6 @@ final class GPUPassTimer: GPUPassObserver, @unchecked Sendable {
         attachment.endOfVertexSampleIndex = MTLCounterDontSample
         attachment.startOfFragmentSampleIndex = index
         attachment.endOfFragmentSampleIndex = index + 1
-    }
-
-    func willEncode(_ pass: GPUPass, compute: MTLComputePassDescriptor) {
-        guard let index = take(pass), let attachment = compute.sampleBufferAttachments[0] else { return }
-        attachment.sampleBuffer = buffer
-        attachment.startOfEncoderSampleIndex = index
-        attachment.endOfEncoderSampleIndex = index + 1
     }
 
     /// The index of the pass's first sample; nil outside a drawing or beyond its samples.

@@ -97,7 +97,7 @@ struct FramePresentationLedger {
 /// At most two drawings' GPU work is in flight. A busy refresh leaves frames in the bounded queue rather than taking
 /// and replacing them outside it. GPU completion releases this limit; selecting or scheduling a drawable does not
 /// count as showing a picture. The upscaler's load is measured in one-second windows that report overload once per
-/// stream and mode (nothing is changed automatically, and MetalFX Temporal's motion is computed for every frame).
+/// stream and mode; nothing is changed automatically.
 /// A streak of 60 failed drawings switches the upscaler off for the stream (the picture is then drawn directly).
 ///
 /// Three threads meet here: the core's video thread (`enqueue`, which hands the frame to the decoder's own thread), the
@@ -573,7 +573,7 @@ final class MetalPipeline: @unchecked Sendable {
             let taken = s.queue.take(at: tick.presentation, refresh: tick.refresh, latest: latest)
             func upscale(_ frame: NumberedFrame) -> UpscaleRequest? {
                 guard upscaling else { return nil }
-                return UpscaleRequest(settings: s.upscaler, sequence: frame.sequence, frameTime: frame.arrival)
+                return UpscaleRequest(settings: s.upscaler, sequence: frame.sequence)
             }
             if let taken {
                 if s.frameGeneration.enabled {

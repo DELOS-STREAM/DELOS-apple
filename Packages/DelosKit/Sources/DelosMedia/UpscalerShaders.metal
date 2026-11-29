@@ -1,11 +1,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// The upscaler's own passes around MetalFX (MetalUpscaler.swift): the contrast-adaptive sharpen of Sharpen only and of
-// the MetalFX modes' presentation, and for MetalFX Temporal the motion of decoded video, which has no renderer's motion
-// vectors: a luma pyramid, pyramidal optical flow on an 8-pixel grid, a whole-frame cut detector, and the per-pixel motion
-// and reactive mask textures the temporal scaler reads. Every pass works in texel index space (row 0 of a texture is row 0
-// of its picture, y down), as MetalFX's motion vectors do. MetalUpscaler (Swift) fills the uniforms; keep the two in step.
+// Contrast-adaptive sharpening at the stream's size or while presenting MetalFX Spatial output.
 
 struct VideoVertex {
     float4 position [[position]];
@@ -47,14 +43,14 @@ fragment float4 casFragment(VideoVertex in [[stage_in]],
     return float4(result, 1.0);
 }
 
-// MARK: Motion of decoded video (MetalFX Temporal's inputs)
 
+// Motion and confidence for Tide frame generation; never used by the Spatial upscaler.
 // The pyramid the flow reads, in one pass: the luma (Rec. 709 weights) of the stream's RGB picture at level 0, smoothed by a
 // 3 × 3 binomial filter (detail near the pixel pitch otherwise aliases in the flow's gradients and samples and biases the
 // subpixel motion), and its 2 × 2 box averages at levels 1-3, each 8 × 8 threadgroup reducing its block in threadgroup
 // memory. A level's texel only averages pixels inside the picture (levels are rounded down), so the clamped reads past the
 // edge are never written.
-kernel void videoLumaPyramid(texture2d<float, access::write> luma [[texture(0)]],
+kernel void tideLumaPyramid(texture2d<float, access::write> luma [[texture(0)]],
                              texture2d<float> source [[texture(1)]],
                              uint2 gid [[thread_position_in_grid]],
                              uint2 local [[thread_position_in_threadgroup]],
@@ -92,7 +88,7 @@ kernel void videoLumaPyramid(texture2d<float, access::write> luma [[texture(0)]]
     }
 }
 
-struct FlowUniforms {
+struct TideFlowUniforms {
     int level;
     int coarsest;
     int2 levelSize;
@@ -107,7 +103,7 @@ static float flowPrevious(texture2d<float> previousLuma, float2 position, float2
 }
 
 // The summed absolute luma difference of the cell's 16 samples, `center` moved by `motion`
-static float flowCost(texture2d<float> currentLuma, texture2d<float> previousLuma, int2 center, float2 motion, constant FlowUniforms &u) {
+static float flowCost(texture2d<float> currentLuma, texture2d<float> previousLuma, int2 center, float2 motion, constant TideFlowUniforms &u) {
     float cost = 0.0;
     for (int y = -3; y <= 3; y += 2) for (int x = -3; x <= 3; x += 2) {
         int2 p = clamp(center + int2(x, y), int2(0), u.levelSize - 1);
@@ -121,11 +117,11 @@ static float flowCost(texture2d<float> currentLuma, texture2d<float> previousLum
 // where the cell's centre was in the previous picture, relative to now, in pixels of this level. The coarsest level starts
 // from zero motion; every finer one from twice the coarser level's, or from zero motion where that matches the cell better
 // (a coarse level that fine detail aliased in must not push the finer ones into a wrong match).
-kernel void videoFlow(texture2d<float, access::write> flowOutput [[texture(0)]],
+kernel void tideFlow(texture2d<float, access::write> flowOutput [[texture(0)]],
                       texture2d<float> currentLuma [[texture(1)]],
                       texture2d<float> previousLuma [[texture(2)]],
                       texture2d<float> coarseFlow [[texture(3)]],
-                      constant FlowUniforms &u [[buffer(0)]],
+                      constant TideFlowUniforms &u [[buffer(0)]],
                       uint2 gid [[thread_position_in_grid]]) {
     int2 cell = int2(gid);
     if (any(cell >= int2(flowOutput.get_width(), flowOutput.get_height()))) return;
@@ -175,8 +171,8 @@ kernel void videoFlow(texture2d<float, access::write> flowOutput [[texture(0)]],
 
 // A conservative whole-frame cut detector: the mean luma of 8 × 8 blocks of the two pictures (16 samples of the pyramid's
 // coarsest level each, so motion within a block hardly changes it), 1 when the blocks' mean difference is above 0.08. A
-// false positive only makes one frame ignore the history; a cut it misses is still caught per pixel by the reactive mask.
-kernel void videoSceneChange(texture2d<float, access::write> result [[texture(0)]],
+// false positive disables extrapolation for one frame; a missed cut is still rejected per pixel by the confidence mask.
+kernel void tideSceneChange(texture2d<float, access::write> result [[texture(0)]],
                              texture2d<float> currentLuma [[texture(1)]],
                              texture2d<float> previousLuma [[texture(2)]],
                              uint2 local [[thread_position_in_threadgroup]],
@@ -223,8 +219,8 @@ static float motionCost(texture2d<float> previousLuma, MotionPatch current, int2
 
 // Preserve the interpolated flow unless a nearby cell actually matches this pixel's patch better. At a HUD boundary
 // interpolation mixes two motions into a third, invalid motion. Zero is a candidate, not the default: it must explain
-// high-contrast detail demonstrably better, so flat/noisy video and moving glyphs can still accumulate their history.
-kernel void videoMotion(texture2d<float, access::write> motionOutput [[texture(0)]],
+// high-contrast detail demonstrably better, so flat/noisy video and moving glyphs can still accumulate their motion confidence.
+kernel void tideMotion(texture2d<float, access::write> motionOutput [[texture(0)]],
                         texture2d<float, access::write> reactiveMask [[texture(1)]],
                         texture2d<float> currentLuma [[texture(2)]],
                         texture2d<float> previousLuma [[texture(3)]],
@@ -289,7 +285,7 @@ kernel void videoMotion(texture2d<float, access::write> motionOutput [[texture(0
         float2 forward = forwardFlow.sample(upscaleLinear, back, level(0)).xy;
         float disagreement = length(motion + forward);
         // The inverse flow is mixed at the same boundary. Accept an actual neighbouring inverse vector, not an
-        // unrelated motion from a wide median; the boundary pass below rejects history where the selected layers meet.
+        // unrelated motion from a wide median; the boundary pass below rejects motion confidence where the selected layers meet.
         int2 forwardSize = int2(forwardFlow.get_width(), forwardFlow.get_height());
         int2 forwardCell = int2(floor(back * float2(forwardSize) - 0.5));
         if (disagreement > 0.1) {
@@ -309,9 +305,9 @@ kernel void videoMotion(texture2d<float, access::write> motionOutput [[texture(0
 }
 
 // Reject a one-pixel footprint at conflicting per-pixel motion layers, where antialiasing mixes foreground and
-// background. Do not average/erode the rejection mask: that would reopen rejected history as isolated stippled pixels.
-// Contrast gates only this extra boundary rejection; flat/noisy areas retain the original mask and temporal benefit.
-kernel void videoReactiveMask(texture2d<float, access::write> reactiveMask [[texture(0)]],
+// background. Do not average/erode the rejection mask: that would reopen rejected motion confidence as isolated stippled pixels.
+// Contrast gates only this extra boundary rejection; flat/noisy areas retain the original mask and extrapolation confidence.
+kernel void tideReactiveMask(texture2d<float, access::write> reactiveMask [[texture(0)]],
                               texture2d<float> raw [[texture(1)]],
                               texture2d<float> motion [[texture(2)]],
                               texture2d<float> luma [[texture(3)]],

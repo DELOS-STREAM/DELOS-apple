@@ -38,8 +38,6 @@ struct ImpactContext: Equatable {
     /// row does nothing otherwise.
     var supersampling = false
     var twoTimes = false
-    /// The upscaler reconstructs more pixels than 2560 × 1440, the output of the 1.33× level from 1080p.
-    var largeOutput = false
     /// PyroWave's recommended bitrate in kbps for these settings, nil without PyroWave.
     var pyroKbps: Int?
 
@@ -54,7 +52,6 @@ struct ImpactContext: Equatable {
 
     var pyro: Bool { codec == VideoCodec.pyroWave.rawValue }
     var periodMs: Double { 1000 / fps }
-    var temporal: Bool { mode == "temporal" }
 
     /// The upscaler pass in ms for the current mode, nil where there is no measurement (the MetalFX scalers).
     var upscalerMs: Double? {
@@ -79,8 +76,8 @@ struct ImpactContext: Equatable {
     }
 }
 
-/// The measured cost of the sharpen (CAS) pass at 1080p on a phone GPU, used as a budget estimate. The MetalFX scalers have
-/// no measurement yet: their chips are qualitative (``temporalImpact(_:)``).
+/// The measured cost of the sharpen (CAS) pass at 1080p on a phone GPU, used as a budget estimate. MetalFX Spatial's
+/// chips are qualitative because its cost has not been measured.
 enum ImpactTiming {
     static let sharpen = 0.31
 }
@@ -123,7 +120,7 @@ func settingImpact(id: String, context c: ImpactContext) -> SettingImpact? {
         default: return SettingImpact(gpu: .low, latency: .low, network: .none)
         }
     case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue:
-        return c.upscaler ? upscalerMode(c) : .quiet
+        return c.upscaler ? SettingImpact(gpu: .low, latency: .low, network: .none) : .quiet
     case SettingKey.upscalerSharpness.rawValue:
         return !c.upscaler || c.sharpness == 0 ? .quiet : SettingImpact(gpu: .low, latency: .low, network: .none)
     case SettingKey.upscalerSupersampling.rawValue:
@@ -131,7 +128,7 @@ func settingImpact(id: String, context c: ImpactContext) -> SettingImpact? {
         guard c.mode != "sharpen" else { return nil }
         // A stream that is not at the display's size, or a level over the upscaler's limit, is not supersampled
         guard c.supersampling else { return .quiet }
-        return c.temporal ? temporalImpact(c) : SettingImpact(gpu: c.twoTimes ? .medium : .low, latency: .low, network: .none)
+        return SettingImpact(gpu: c.twoTimes ? .medium : .low, latency: .low, network: .none)
     default:
         return nil
     }
@@ -146,23 +143,6 @@ private func gpuLevel(_ ms: Double, _ periodMs: Double) -> ImpactLevel {
     return share < 0.35 ? .low : share < 0.70 ? .medium : .high
 }
 
-/// The upscaler mode row, and the on/off row while the upscaler is on. Neural: the neural pass runs outside the GPU's
-/// shaders but in each frame's path before the conversion (about 1.4 ms for 720p to 1080p on an M6 Mac; device time
-/// unmeasured), so latency Medium; its rest of the enlargement is MetalFX Spatial (GPU Low).
-private func upscalerMode(_ c: ImpactContext) -> SettingImpact {
-    switch c.mode {
-    case "sharpen", "standard": SettingImpact(gpu: .low, latency: .low, network: .none)
-    case "neural": SettingImpact(gpu: .low, latency: .medium, network: .none)
-    default: temporalImpact(c)
-    }
-}
-
-/// MetalFX Temporal: the video's optical flow and the temporal scaler, unmeasured, so a qualitative Medium GPU cost, High
-/// at 2× supersampling, for an output larger than 2560 × 1440 or above 60 FPS (more pixels, or a shorter frame period);
-/// the GPU work sits in each frame's path (latency Medium).
-private func temporalImpact(_ c: ImpactContext) -> SettingImpact {
-    SettingImpact(gpu: c.twoTimes || c.largeOutput || c.fps > 60 ? .high : .medium, latency: .medium, network: .none)
-}
 
 extension StreamSettingsForm {
     /// What the stream settings in effect cost, for the impact chips.
@@ -176,7 +156,6 @@ extension StreamSettingsForm {
         let sizes = upscalerSizes
         c.supersampling = sizes.isSupersampling
         c.twoTimes = sizes.isSupersampling && settings.upscalerSettings.supersamplingLevel >= 2
-        c.largeOutput = sizes.internalWidth * sizes.internalHeight > 2560 * 1440
         c.pyroKbps = settings.pyroWaveRecommendedKbps(displayResolution: device.defaultResolution)
         return c
     }

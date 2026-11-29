@@ -12,7 +12,7 @@ import Testing
             let key = try #require(spec.key)
             for choice in choices { #expect(key.accepts(.text(choice.value)), "\(spec.id): \(choice.value)") }
         }
-        #expect(SettingKey.upscalerMode.accepts(.text("neural")))
+        #expect(SettingKey.upscalerMode.choices == ["standard", "sharpen"])
     }
 
     /// Every key of Android's preferences.xml, in its order.

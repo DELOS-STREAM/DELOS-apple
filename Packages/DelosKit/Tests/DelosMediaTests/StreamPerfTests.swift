@@ -152,7 +152,7 @@ import Testing
             " dec=120/120 decfail=0 decq=3 dect=2.00/20.00 queue=120 selected=117 shown=116 draw=120 drawfail=0 drop=3 full=1 skip=2 gpu-busy=1 repeat=3 wait=0.50 "))
         #expect(line.contains(" tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=- encode=0.30/0.30 over=2 gpu=0.50/0.50 gpufail=0 late=1 up=off "))
         // No pass was timed: the breakdown is empty
-        #expect(line.contains(" conv=- flow=- fx=- sharp=- present=- rest=- "))
+        #expect(line.contains(" conv=- fx=- sharp=- present=- rest=- "))
         #expect(line.hasSuffix(" glass=119 lost=1 off=0.10/0.10 thermal=fair lpm=1"))
         // The next second starts empty and logs nothing while nothing happens
         perf.flush(seconds: 1, thermal: .nominal, lowPower: false)
@@ -168,12 +168,11 @@ import Testing
         perf.tick(StreamPerf.Refresh(presentation: 1, selected: true))
         perf.gpuFinished(seconds: 0.0004, late: false, passes: plain)
         perf.flush(seconds: 1, thermal: .nominal, lowPower: false)
-        var temporal = GPUPassTimes()
-        temporal.add(.conversion, seconds: 0.0002)
-        temporal.add(.flow, seconds: 0.0004)
-        temporal.add(.present, seconds: 0.0003)
+        var spatial = GPUPassTimes()
+        spatial.add(.conversion, seconds: 0.0002)
+        spatial.add(.present, seconds: 0.0003)
         perf.tick(StreamPerf.Refresh(presentation: 2, selected: true))
-        perf.gpuFinished(seconds: 0.0021, late: false, upscaler: .temporal, passes: temporal)
+        perf.gpuFinished(seconds: 0.0021, late: false, upscaler: .spatial, passes: spatial)
         perf.flush(seconds: 1, thermal: .nominal, lowPower: false)
         var sharpen = GPUPassTimes()
         sharpen.add(.conversion, seconds: 0.0002)
@@ -184,9 +183,9 @@ import Testing
         perf.flush(seconds: 1, thermal: .nominal, lowPower: false)
         let all = lines.withLock { $0 }
         #expect(all.count == 3)
-        #expect(all[0].contains(" up=off conv=- flow=- fx=- sharp=- present=0.30/0.30 rest=0.10/0.10 "))
-        #expect(all[1].contains(" up=temporal conv=0.20/0.20 flow=0.40/0.40 fx=1.20/1.20 sharp=- present=0.30/0.30 rest=- "))
-        #expect(all[2].contains(" up=sharpen conv=0.20/0.20 flow=- fx=- sharp=0.50/0.50 present=0.30/0.30 rest=0.00/0.00 "))
+        #expect(all[0].contains(" up=off conv=- fx=- sharp=- present=0.30/0.30 rest=0.10/0.10 "))
+        #expect(all[1].contains(" up=spatial conv=0.20/0.20 fx=1.60/1.60 sharp=- present=0.30/0.30 rest=- "))
+        #expect(all[2].contains(" up=sharpen conv=0.20/0.20 fx=- sharp=0.50/0.50 present=0.30/0.30 rest=0.00/0.00 "))
     }
 
     @Test func presentationFeedbackCanArriveInALaterWindow() throws {
@@ -209,8 +208,8 @@ import Testing
 
     @Test func theLaunchLineSaysWhatTheUpscalerStartsWith() {
         #expect(StreamPerf.launchText(UpscalerSettings()) == "upscaler=off sharpness=50 supersampling=1")
-        #expect(StreamPerf.launchText(UpscalerSettings(enabled: true, mode: .temporal, sharpness: 30, supersamplingLevel: 2))
-            == "upscaler=temporal sharpness=30 supersampling=2")
+        #expect(StreamPerf.launchText(UpscalerSettings(enabled: true, mode: .spatial, sharpness: 30, supersamplingLevel: 2))
+            == "upscaler=spatial sharpness=30 supersampling=2")
         // Switched off: the mode that is stored is not what runs
         #expect(StreamPerf.launchText(UpscalerSettings(enabled: false, mode: .sharpen)) == "upscaler=off sharpness=50 supersampling=1")
     }

@@ -1,5 +1,6 @@
 import DelosCore
 import DelosMedia
+import Foundation
 import Testing
 @testable import DelosData
 
@@ -18,9 +19,7 @@ import Testing
         var settings = StreamSettings(resolution: StreamResolution(width: 1920, height: 1080), fps: 120)
         settings.set(.videoScaleMode, .text("fill"))
         settings.set(.upscaler, .bool(true))
-        // A retired mode of an earlier build is stored as its successor
-        settings.set(.upscalerMode, .text("temporal-quality"))
-        #expect(settings.text(.upscalerMode) == "temporal")
+        settings.set(.upscalerMode, .text("standard"))
         settings.set(.upscalerSharpness, .int(80))
         settings.set(.upscalerSupersampling, .text("2"))
         settings.set(.vrr, .text("on"))
@@ -28,9 +27,37 @@ import Testing
         settings.set(.enforceDisplayMode, .bool(true))
         let options = settings.videoRenderOptions(displayWidth: 2796, displayHeight: 1290, decodable: [.h264], displaySupportsHDR: true)
         #expect(options.scaleMode == .fill)
-        #expect(options.upscaler == UpscalerSettings(enabled: true, mode: .temporal, sharpness: 80, supersamplingLevel: 2))
+        #expect(options.upscaler == UpscalerSettings(enabled: true, mode: .spatial, sharpness: 80, supersamplingLevel: 2))
         #expect(options.vrr == .on && options.reduceRefreshRate && options.enforceDisplayMode)
         #expect(options.streamWidth == 1920 && options.streamHeight == 1080 && options.frameRate == 120)
+    }
+
+    @MainActor
+    @Test(arguments: ["temporal", "temporal-quality", "neural", "high"])
+    func retiredStoredModesBecomeSpatial(value: String) throws {
+        var stored = StreamSettings()
+        stored.values[SettingKey.upscalerMode.rawValue] = .text(value)
+        let settings = try JSONDecoder().decode(StreamSettings.self, from: JSONEncoder().encode(stored))
+        #expect(settings.text(.upscalerMode) == "standard")
+        #expect(settings.upscalerSettings.mode == .spatial)
+
+        var game = GameSettingsOverride()
+        game.values[SettingKey.upscalerMode.rawValue] = .text(value)
+        let decoded = try JSONDecoder().decode(GameSettingsOverride.self, from: JSONEncoder().encode(game))
+        var profile = StreamSettings()
+        profile.set(.upscalerMode, .text("sharpen"))
+        let appSettings = decoded.merged(onto: profile)
+        #expect(appSettings.text(.upscalerMode) == "standard")
+        #expect(appSettings.upscalerSettings.mode == .spatial)
+        #expect(decoded.keys.contains(.upscalerMode))
+
+        let suite = "retired-upscaler-test-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(value, forKey: SettingKey.upscalerMode.rawValue)
+        let console = PlayStationSettings(defaults: defaults).streamSettings
+        #expect(console.text(.upscalerMode) == "standard")
+        #expect(console.upscalerSettings.mode == .spatial)
     }
 
     @Test func hdrNeedsAnHDRDisplayAndA10BitFormat() {

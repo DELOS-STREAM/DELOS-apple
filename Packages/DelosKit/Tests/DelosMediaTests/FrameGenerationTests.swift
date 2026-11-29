@@ -4,6 +4,14 @@ import Testing
 @testable import DelosMedia
 
 @Suite struct FrameGenerationTests {
+    @Test func tideMotionRequiresAnUninterruptedPairOfRealPictures() {
+        #expect(TideMotion.startsAgain(valid: false, previous: 1, timestamp: 1.016, hdrChanged: false))
+        #expect(!TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.016, hdrChanged: false))
+        #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.06, hdrChanged: false))
+        #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1, hdrChanged: false))
+        #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.016, hdrChanged: true))
+    }
+
     @Test func storedMultipliersRoundTripAndUnknownValuesStayOff() {
         for value in ["0", "2", "3", "4"] { #expect(FrameGenerationSettings(value: value).storedValue == value) }
         #expect(!FrameGenerationSettings(value: "1").enabled)

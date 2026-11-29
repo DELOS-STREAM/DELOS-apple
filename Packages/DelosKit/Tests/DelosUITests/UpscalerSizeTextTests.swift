@@ -62,7 +62,7 @@ import Testing
         let note = L("help_note_upscaler_upscales", "1440 × 1080", "2752 × 2064")
         #expect(help("list_resolution", upscaled(), on: iPad13).contains(note))
         #expect(help("checkbox_sgsr", upscaled(), on: iPad13).contains(note))
-        #expect(help("list_sgsr_quality", upscaled(mode: "temporal"), on: iPad13).contains(note))
+        #expect(help("list_sgsr_quality", upscaled(), on: iPad13).contains(note))
         // Without the upscaler the resolution help has no note
         #expect(!help("list_resolution", StreamSettings(), on: iPad13).contains(note))
         // A 16:9 stream on the 4:3 panel fills its width
@@ -109,9 +109,8 @@ import Testing
         #expect(form13.catalogRow("list_sgsr_supersampling_level")?.impact == .quiet)
         let form11 = StreamSettingsForm(settings: upscaled(StreamResolution(width: 2420, height: 1668)), device: iPad11)
         #expect(form11.catalogRow("list_sgsr_supersampling_level")?.impact == SettingImpact(gpu: .low, latency: .low, network: .none))
-        // MetalFX Temporal filling the 13" panel reconstructs more than 2560 × 1440 pixels
-        let temporal = StreamSettingsForm(settings: upscaled(mode: "temporal"), device: iPad13)
-        #expect(temporal.catalogRow("list_sgsr_quality")?.impact == SettingImpact(gpu: .high, latency: .medium, network: .none))
+        let spatial = StreamSettingsForm(settings: upscaled(), device: iPad13)
+        #expect(spatial.catalogRow("list_sgsr_quality")?.impact == SettingImpact(gpu: .low, latency: .low, network: .none))
     }
 
     // MARK: The stream menu and the statistics
@@ -137,7 +136,7 @@ import Testing
         func line(_ w: Int, _ h: Int, _ s: UpscalerSizes) -> String { UpscalerSizeText.statistics(streamWidth: w, streamHeight: h, sizes: s) }
         let up = UpscalerSizes(mode: .spatial, internalWidth: 2752, internalHeight: 2064, presentationWidth: 2752, presentationHeight: 2064)
         #expect(line(1440, 1080, up) == "Upscaled: 1440 × 1080 → 2752 × 2064")
-        let stretched = UpscalerSizes(mode: .temporal, internalWidth: 2752, internalHeight: 1548, presentationWidth: 2752, presentationHeight: 2064)
+        let stretched = UpscalerSizes(mode: .spatial, internalWidth: 2752, internalHeight: 1548, presentationWidth: 2752, presentationHeight: 2064)
         #expect(line(1920, 1080, stretched) == "Upscaled: 1920 × 1080 → 2752 × 1548 → 2752 × 2064")
         let ss = UpscalerSizes(mode: .spatial, internalWidth: 2560, internalHeight: 1440, presentationWidth: 1920, presentationHeight: 1080)
         #expect(line(1920, 1080, ss) == "Supersampled: 1920 × 1080 → 2560 × 1440 → 1920 × 1080")

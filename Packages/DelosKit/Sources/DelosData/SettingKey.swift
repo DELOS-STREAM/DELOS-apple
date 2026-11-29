@@ -202,7 +202,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     public var choices: [String]? {
         switch self {
         case .frameGeneration: ["0", "2", "3", "4"]
-        case .upscalerMode: ["standard", "temporal", "sharpen", "neural"]
+        case .upscalerMode: ["standard", "sharpen"]
         case .upscalerSupersampling: ["1", "2"]
         case .videoScaleMode: ["fit", "fill", "stretch"]
         case .vrr: ["auto", "on", "off"]
@@ -228,13 +228,11 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// A value of an earlier build in this build's terms: the upscaler's two retired modes become their successors
-    /// (`high` MetalFX Spatial's `standard`, `temporal-quality` MetalFX Temporal's `temporal`).
+    /// Retired upscaler modes use MetalFX Spatial.
     public func migrated(_ value: StoredSetting) -> StoredSetting {
         guard self == .upscalerMode, case .text(let text) = value else { return value }
         switch text {
-        case "high": return .text("standard")
-        case "temporal-quality": return .text("temporal")
+        case "high", "temporal", "temporal-quality", "neural": return .text("standard")
         default: return value
         }
     }
