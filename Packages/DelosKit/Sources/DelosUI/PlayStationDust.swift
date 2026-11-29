@@ -1,3 +1,4 @@
+import DelosCore
 import CoreGraphics
 import Foundation
 import SwiftUI
@@ -181,6 +182,14 @@ struct PlayStationDustPopulation: Sendable {
                 }
             }
             drawPoints(context)
+            // Diagnostics for the dust that vanishes on the iPad after a while: once every 300 drawings (10 s at 30 fps)
+            if frame % 300 == 1 {
+                let kept = self.kept.lazy.filter { $0 }.count
+                let points = batches.reduce(0) { $0 + $1.count } / 2
+                let box = context.boundingBoxOfClipPath
+                DiagLog.d("Background", "PlayStation dust draw: t=\(Int(time)) s, kept \(kept)/\(population.motes.count), "
+                    + "points \(points), clip \(Int(box.width))x\(Int(box.height)), ctm \(context.ctm.a)")
+            }
         }
     }
     private func test(_ l: Population.Layer, _ i: Int, _ time: Double) {

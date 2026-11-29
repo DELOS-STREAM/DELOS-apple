@@ -64,18 +64,22 @@ struct FrameGenerationPacer {
 }
 
 /// The game may run at 30 fps inside a 60 fps video stream. Compare a fixed 64×36 grid, with sixteen Y'CbCr samples per
-/// cell: a picture in which almost no cell changed (at most 1 in 200) is the encoder repeating the game's last picture and
-/// stays out of the game's cadence. Anything more is a new picture: a smaller change after a large one is real motion
-/// too, and judging it a repeat threw away every other real frame of a 60 fps game. Storage is allocated once, never
-/// per frame.
+/// cell (Android `FrameGenerationDecisions`, FrameGenerator.java:789-814): a picture repeats the last one when at most 1 in
+/// 200 cells changed (re-encoding noise), or, right after a picture that moved (at least 60 cells), when fewer than 35 % of
+/// that picture's changed cells did: on fast motion the console's encoder sends the repeat as a refinement of the same
+/// picture (about 15-20 % of the cells, measured on the Odin). Without this rule fast motion feeds Tide a pair with almost
+/// no motion and then a jump, so only slow motion looked smooth. Storage is allocated once, never per frame.
 struct FramePictureCadence {
     private static let columns = 64, rows = 36, samplesPerCell = 16 * 3
+    private static let maxChangedCells = columns * rows / 200, movingPairCells = 60, refinePercent = 35
     private var samples = [UInt16](repeating: 0, count: Self.columns * Self.rows * Self.samplesPerCell)
     private var dimensions = SIMD2<Int>.zero
     private var format: OSType = 0
     private var valid = false
+    private var lastPictureCells = 0
+    private var lastWasRepeat = false
 
-    mutating func reset() { valid = false }
+    mutating func reset() { valid = false; lastPictureCells = 0; lastWasRepeat = false }
 
     mutating func isNew(_ buffer: CVPixelBuffer) -> Bool {
         let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
@@ -122,6 +126,12 @@ struct FramePictureCadence {
                 if differs { changed += 1 }
             }
         }
-        return first || changed > Self.columns * Self.rows / 200
+        if first { lastPictureCells = changed; lastWasRepeat = false; return true }
+        let refinement = !lastWasRepeat && changed > Self.maxChangedCells && lastPictureCells >= Self.movingPairCells
+            && changed * 100 < lastPictureCells * Self.refinePercent
+        let repeated = changed <= Self.maxChangedCells || refinement
+        if !repeated { lastPictureCells = changed }
+        lastWasRepeat = repeated
+        return !repeated
     }
 }
