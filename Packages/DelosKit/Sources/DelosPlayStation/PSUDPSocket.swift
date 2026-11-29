@@ -35,6 +35,8 @@ final class PSUDPSocket: @unchecked Sendable {
     private var longGaps: [(endedNs: UInt64, gapNs: UInt64)] = []
     private var longGapCount = 0
     private var sent: UInt64 = 0
+    /// Whether the socket carries the interactive-video service type (`SO_NET_SERVICE_TYPE`).
+    private(set) var serviceTypeSet = false
 
     init(host: String, port: UInt16 = 9296, dontFragment: Bool = false) throws {
         var hints = addrinfo()
@@ -59,6 +61,10 @@ final class PSUDPSocket: @unchecked Sendable {
                 var enabled: Int32 = 1
                 let fragmentationConfigured = !dontFragment || (info.ai_family == AF_INET
                     && setsockopt(descriptor, IPPROTO_IP, IP_DONTFRAG, &enabled, length) == 0)
+                // Interactive video, as moonlight-common-c marks the PC stream's video socket on Apple
+                // (PlatformSockets.c setSocketQos): Wi-Fi then carries it as real-time traffic. Best effort if refused.
+                var service = Int32(NET_SERVICE_TYPE_VI)
+                serviceTypeSet = setsockopt(descriptor, SOL_SOCKET, SO_NET_SERVICE_TYPE, &service, length) == 0
                 if configured, fragmentationConfigured,
                    Darwin.connect(descriptor, info.ai_addr, info.ai_addrlen) == 0 {
                     connected = descriptor

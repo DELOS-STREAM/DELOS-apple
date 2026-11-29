@@ -234,7 +234,7 @@ public final class PSStream: @unchecked Sendable {
                 let socket = try PSUDPSocket(host: self.host, dontFragment: self.request.dontFragment)
                 self.connection = socket
                 self.running = true
-                DiagLog.i("PlayStation", "UDP receive buffer: requested=\(PSUDPSocket.requestedReceiveBuffer) effective=\(socket.receiveBuffer)")
+                DiagLog.i("PlayStation", "UDP receive buffer: requested=\(PSUDPSocket.requestedReceiveBuffer) effective=\(socket.receiveBuffer) service=\(socket.serviceTypeSet ? "interactive-video" : "best-effort")")
                 socket.start(on: self.queue, receivedAt: { [weak self] now in
                     guard let self else { return }
                     self.receiveClock.withLock { self.lastReceiveNs = now }
