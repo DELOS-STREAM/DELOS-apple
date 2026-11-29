@@ -88,11 +88,10 @@ private enum ScreenshotPhotos {
         let permission = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard permission == .authorized || permission == .limited else { throw Failure.permission }
         // Add-only access may only add pictures: creating or reading an album without read access raises an Objective-C
-        // exception inside the change block, which ended the app after the first permission grant. The DELOS album is used
-        // only when the user already granted read access; otherwise the picture is saved on its own.
-        let canRead = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
-            || PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited
-        guard canRead else {
+        // exception inside the change block, which ended the app after the first permission grant. Selected Photos
+        // (limited) access cannot use an album either. The DELOS album is used only with full read access; otherwise, or
+        // when the album's transaction fails (it publishes no asset), the picture is saved on its own.
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else {
             _ = try await create(png, album: nil, createAlbum: false)
             return
         }
@@ -100,13 +99,17 @@ private enum ScreenshotPhotos {
         let album = defaults.string(forKey: "DelosScreenshotAlbum").flatMap {
             PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject
         }
-        if album == nil {
-            if let created = try await create(png, album: nil, createAlbum: true) {
-                defaults.set(created, forKey: "DelosScreenshotAlbum")
+        do {
+            if album == nil {
+                if let created = try await create(png, album: nil, createAlbum: true) {
+                    defaults.set(created, forKey: "DelosScreenshotAlbum")
+                }
+            } else {
+                _ = try await create(png, album: album, createAlbum: false)
             }
-            return
+        } catch {
+            _ = try await create(png, album: nil, createAlbum: false)
         }
-        _ = try await create(png, album: album, createAlbum: false)
     }
 
     private static func create(_ png: Data, album: PHAssetCollection?, createAlbum: Bool) async throws -> String? {
