@@ -806,5 +806,6 @@ public struct DelosRoot: View {
 
 /// Changes the screen with the shared screen transition (`.screen` of the prototype: a fade with a slight zoom).
 @MainActor func go(_ change: () -> Void) {
-    withAnimation(.easeOut(duration: 0.5), change)
+    // MotionKit.kt:618–625: only the screen transition supplies animation.
+    withTransaction(Transaction(animation: nil), change)
 }
