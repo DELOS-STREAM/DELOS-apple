@@ -35876,7 +35876,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "‘비디오 프레임 레이트’에 화면보다 높은 프레임 레이트를 추가합니다. PC 부담이 커지며 화면 주사율은 그대로입니다."
+            "value": "‘비디오 프레임 레이트’에 화면보다 높은 프레임 레이트를 추가해요. PC 부담이 커지고 화면 주사율은 그대로예요."
           }
         },
         "pt-BR": {
@@ -36165,7 +36165,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upraví vibrace ovladače a spouští po použití stylu vibrací. 100 % je původní síla, 0 % je vypne. Nemění vibrace zařízení."
+            "value": "Upraví vibrace ovladače a spouští po nastavení „Charakter vibrací“. 100 %% je původní síla, 0 %% je vypne. Nemění vibrace zařízení."
           }
         },
         "de": {
@@ -36177,49 +36177,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scales controller and trigger rumble after Rumble feel. 100% is original strength; 0% turns it off. Does not change device vibration."
+            "value": "Scales controller and trigger rumble after Rumble feel. 100%% is the original strength; 0%% turns it off. Does not change device vibration."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajusta la vibración del mando y los gatillos tras aplicar el estilo de vibración. 100 % es la fuerza original; 0 % la desactiva. No cambia la vibración del dispositivo."
+            "value": "Ajusta la vibración del mando y los gatillos después de «Sensación de vibración». 100 %% es la fuerza original; 0 %% la desactiva. No cambia la vibración del dispositivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajuste les vibrations de la manette et des gâchettes après le profil de vibration. 100 % correspond à la force d’origine ; 0 % les désactive. Ne modifie pas les vibrations de l’appareil."
+            "value": "Ajuste les vibrations de la manette et des gâchettes après le réglage « Ressenti des vibrations ». 100 %% correspond à la force d’origine ; 0 %% les désactive. Ne modifie pas les vibrations de l’appareil."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "振動スタイルの適用後にコントローラーとトリガーの振動を調整します。100%は元の強度、0%はオフです。デバイスの振動には影響しません。"
+            "value": "「振動の感触」を適用した後のコントローラーとトリガーの振動を調整します。100%%は元の強度、0%%はオフです。デバイスの振動には影響しません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "진동 스타일 적용 후 컨트롤러와 트리거 진동을 조절합니다. 100%는 원래 강도이며 0%는 끕니다. 기기 진동은 변경하지 않습니다."
+            "value": "‘럼블 느낌’을 적용한 뒤 컨트롤러와 트리거 진동을 조절해요. 100%%는 원래 강도이고 0%%는 꺼요. 기기 진동은 바꾸지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajusta a vibração do controle e dos gatilhos após o estilo de vibração. 100% é a força original; 0% desativa. Não altera a vibração do dispositivo."
+            "value": "Ajusta a vibração do controle e dos gatilhos depois de “Sensação da vibração”. 100%% é a força original; 0%% desativa. Não altera a vibração do dispositivo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Масштабує вібрацію контролера й тригерів після застосування стилю вібрації. 100% — початкова сила, 0% вимикає вібрацію. Не змінює вібрацію пристрою."
+            "value": "Масштабує вібрацію контролера й тригерів після налаштування «Відчуття вібрації». 100%% — початкова сила, 0%% вимикає вібрацію. Не змінює вібрацію пристрою."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在应用振动风格后调整控制器和扳机振动。100%为原始强度，0%为关闭。不影响设备振动。"
+            "value": "在应用“震动手感”后调整手柄和扳机震动。100%%为原始强度，0%%为关闭。不影响设备振动。"
           }
         }
       }
@@ -39321,7 +39321,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "항상 스트림 FPS를 요청합니다."
+            "value": "항상 스트림 FPS를 요청해요."
           }
         },
         "pt-BR": {
@@ -66188,61 +66188,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aktualizuj systémový software konzole."
+            "value": "Konzole používá verzi Remote Play, kterou aplikace DELOS zatím nepodporuje. Aktualizuj systémový software konzole nebo aplikaci DELOS."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aktualisiere die Systemsoftware der Konsole."
+            "value": "Die Konsole nutzt eine Remote-Play-Version, die DELOS noch nicht unterstützt. Aktualisiere die Systemsoftware der Konsole oder DELOS."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update the console's system software."
+            "value": "The console uses a Remote Play version DELOS does not support yet. Update the console's system software or DELOS."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualiza el software del sistema de la consola."
+            "value": "La consola usa una versión de Remote Play que DELOS aún no admite. Actualiza el software del sistema de la consola o DELOS."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mets à jour le logiciel système de la console."
+            "value": "La console utilise une version de Remote Play que DELOS ne prend pas encore en charge. Mets à jour le logiciel système de la console ou DELOS."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コンソールのシステムソフトウェアをアップデートしてください。"
+            "value": "コンソールは DELOS がまだ対応していない Remote Play のバージョンを使っています。コンソールのシステムソフトウェアまたは DELOS をアップデートしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "콘솔의 시스템 소프트웨어를 업데이트해 주세요."
+            "value": "콘솔이 DELOS에서 아직 지원하지 않는 Remote Play 버전을 사용하고 있어요. 콘솔의 시스템 소프트웨어나 DELOS를 업데이트해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atualize o software do sistema do console."
+            "value": "O console usa uma versão do Remote Play que o DELOS ainda não suporta. Atualize o software do sistema do console ou o DELOS."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Онови системне програмне забезпечення консолі."
+            "value": "Консоль використовує версію Remote Play, яку застосунок DELOS ще не підтримує. Онови системне програмне забезпечення консолі або застосунок DELOS."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请更新主机的系统软件。"
+            "value": "主机使用了 DELOS 尚不支持的Remote Play版本。请更新主机的系统软件或 DELOS。"
           }
         }
       }
@@ -66289,7 +66289,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "등록할 본체를 선택하세요. PC는 따로 유지됩니다."
+            "value": "등록할 본체를 선택하세요. PC는 따로 유지돼요."
           }
         },
         "pt-BR": {
@@ -66354,7 +66354,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "응답한 본체가 없습니다. PS5에서 리모트 플레이를 켜세요: 설정 › 시스템 › 리모트 플레이."
+            "value": "응답한 본체가 없어요. PS5에서 리모트 플레이를 켜세요: 설정 › 시스템 › 리모트 플레이."
           }
         },
         "pt-BR": {
@@ -66549,7 +66549,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS가 홈 네트워크에서 PlayStation 본체를 찾고 있습니다."
+            "value": "DELOS가 홈 네트워크에서 PlayStation 본체를 찾고 있어요."
           }
         },
         "pt-BR": {
@@ -66614,7 +66614,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PS5를 찾고 있습니다"
+            "value": "PS5를 찾고 있어요"
           }
         },
         "pt-BR": {
@@ -66679,7 +66679,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "콘솔에 HDR을 요청합니다. HEVC, HDR 게임, HDR을 지원하는 디스플레이가 필요합니다."
+            "value": "콘솔에 HDR을 요청해요. HEVC, HDR 게임, HDR을 지원하는 디스플레이가 필요해요."
           }
         },
         "pt-BR": {
@@ -66809,7 +66809,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "콘솔이 보내는 해상도: 360p, 720p 또는 1080p. 픽셀이 많을수록 선명하지만 부하도 커집니다."
+            "value": "콘솔이 보내는 해상도: 360p, 720p 또는 1080p. 픽셀이 많을수록 선명하지만 부하도 커져요."
           }
         },
         "pt-BR": {
@@ -67004,7 +67004,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "본체의 만들기 버튼을 누릅니다: 스크린샷과 클립."
+            "value": "본체의 만들기 버튼을 눌러요: 스크린샷과 클립."
           }
         },
         "pt-BR": {
@@ -67069,7 +67069,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "스트리밍을 끝내고 DELOS로 돌아갑니다. 게임은 본체에서 계속 실행됩니다."
+            "value": "스트리밍을 끝내고 DELOS로 돌아가요. 게임은 본체에서 계속 실행돼요."
           }
         },
         "pt-BR": {
@@ -67134,7 +67134,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "본체를 휴식 모드로 전환하고 스트리밍을 끝냅니다. 게임은 본체가 다시 이어갈 수 있게 일시 중지됩니다."
+            "value": "본체를 휴식 모드로 전환하고 스트리밍을 끝내요. 게임은 본체가 다시 이어갈 수 있게 일시 중지돼요."
           }
         },
         "pt-BR": {
@@ -67459,7 +67459,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "비공식 커뮤니티 앱입니다. Sony Interactive Entertainment와 제휴하지 않았으며 승인을 받지 않았습니다. “PlayStation”은 Sony Interactive Entertainment Inc.의 등록 상표 또는 상표입니다."
+            "value": "비공식 커뮤니티 앱이에요. Sony Interactive Entertainment와 제휴하지 않았고 승인을 받지 않았어요. “PlayStation”은 Sony Interactive Entertainment Inc.의 등록 상표 또는 상표예요."
           }
         },
         "pt-BR": {
@@ -67654,7 +67654,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PlayStation 모드의 시작 화면에 표시됩니다."
+            "value": "PlayStation 모드의 시작 화면에 표시돼요."
           }
         },
         "pt-BR": {
@@ -67914,7 +67914,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "방향 패드와 A로 고르거나 숫자를 입력하세요. 여덟 번째 숫자에서 등록됩니다."
+            "value": "방향 패드와 A로 고르거나 숫자를 입력하세요. 여덟 번째 숫자에서 등록돼요."
           }
         },
         "pt-BR": {
@@ -68239,7 +68239,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "새 이름은 이 기기의 DELOS에서만 쓰입니다. 비워 두면 본체의 원래 이름(%1$@)을 씁니다."
+            "value": "새 이름은 이 기기의 DELOS에서만 쓰여요. 비워 두면 본체의 원래 이름(%1$@)을 써요."
           }
         },
         "pt-BR": {
@@ -68499,7 +68499,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "재생 전에 DELOS가 미리 담아 두는 소리의 양입니다. 낮음은 지연이 가장 적고, 높음은 약한 네트워크에서 끊김을 견딥니다."
+            "value": "재생 전에 DELOS가 미리 담아 두는 소리의 양이에요. 낮음은 지연이 가장 적고, 높음은 약한 네트워크에서 끊김을 견뎌요."
           }
         },
         "pt-BR": {
@@ -68824,7 +68824,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "본체가 비트레이트를 직접 고르고, 패킷 손실이 생기면 낮췄다가 다시 올립니다. 끄면 아래의 고정 비트레이트를 유지합니다."
+            "value": "본체가 비트레이트를 직접 고르고, 패킷 손실이 생기면 낮췄다가 다시 올려요. 끄면 아래의 고정 비트레이트를 유지해요."
           }
         },
         "pt-BR": {
@@ -68954,7 +68954,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "초록: 이 해상도에서 확실히 받는 범위. 주황: 이 해상도에서 본체가 보낸다고 알려진 최대치까지. 빨강: 그 이상이며 본체가 보내지 못할 수 있습니다."
+            "value": "초록: 이 해상도에서 확실히 받는 범위. 주황: 이 해상도에서 본체가 보낸다고 알려진 최대치까지. 빨강: 그 이상이며 본체가 보내지 못할 수 있어요."
           }
         },
         "pt-BR": {
@@ -69084,7 +69084,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기기를 돌리면 오른쪽 스틱이 움직여 어떤 게임에서도 조준할 수 있습니다. L2: L2를 누르는 동안만."
+            "value": "기기를 돌리면 오른쪽 스틱이 움직여 어떤 게임에서도 조준할 수 있어요. L2: L2를 누르는 동안만."
           }
         },
         "pt-BR": {
@@ -69149,7 +69149,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기기를 좌우로 돌릴 때 오른쪽 스틱이 움직이는 정도입니다. 스트림 메뉴에서도 같은 값을 바꿉니다."
+            "value": "기기를 좌우로 돌릴 때 오른쪽 스틱이 움직이는 정도예요. 스트림 메뉴에서도 같은 값을 바꿔요."
           }
         },
         "pt-BR": {
@@ -69474,7 +69474,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기기를 위아래로 기울일 때 오른쪽 스틱이 움직이는 정도입니다. 스트림 메뉴에서도 같은 값을 바꿉니다."
+            "value": "기기를 위아래로 기울일 때 오른쪽 스틱이 움직이는 정도예요. 스트림 메뉴에서도 같은 값을 바꿔요."
           }
         },
         "pt-BR": {
@@ -69604,7 +69604,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "프레임이 손실될 때마다 본체에 완전한 새 프레임을 요청합니다. 화면이 더 빨리 회복되지만 잠시 데이터가 늘어납니다."
+            "value": "프레임이 손실될 때마다 본체에 완전한 새 프레임을 요청해요. 화면이 더 빨리 회복되지만 잠시 데이터가 늘어나요."
           }
         },
         "pt-BR": {
@@ -69734,7 +69734,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기기 마이크를 음성 채팅용으로 콘솔에 보냅니다. 처음에 마이크 권한을 요청하며, 음소거는 스트림 메뉴에서 합니다."
+            "value": "기기 마이크를 음성 채팅용으로 콘솔에 보내요. 처음에 마이크 권한을 요청하고, 음소거는 스트림 메뉴에서 해요."
           }
         },
         "pt-BR": {
@@ -69864,7 +69864,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 설정은 모든 PlayStation 스트림에 적용됩니다. PC 설정은 그대로입니다."
+            "value": "이 설정은 모든 PlayStation 스트림에 적용돼요. PC 설정은 그대로예요."
           }
         },
         "pt-BR": {
@@ -69994,7 +69994,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "왼쪽 채널을 오른쪽에서, 오른쪽 채널을 왼쪽에서 재생합니다."
+            "value": "왼쪽 채널을 오른쪽에서, 오른쪽 채널을 왼쪽에서 재생해요."
           }
         },
         "pt-BR": {
@@ -70319,7 +70319,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면의 손가락이 DualSense 터치패드처럼 동작해 스와이프와 터치에 쓰입니다. 끄기: 화면이 터치를 무시합니다."
+            "value": "화면의 손가락이 DualSense 터치패드처럼 동작해 스와이프와 터치에 쓰여요. 끄기: 화면이 터치를 무시해요."
           }
         },
         "pt-BR": {
@@ -70449,7 +70449,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "고정 비트레이트를 200 Mbit/s까지 올릴 수 있습니다. PS5는 최대 약 50 Mbit/s를 보내는 것으로 알려져 있어 그 이상은 화질이 달라지지 않을 수 있습니다. 끄면 고정 비트레이트가 50 Mbit/s 이하로 유지됩니다."
+            "value": "고정 비트레이트를 200 Mbit/s까지 올릴 수 있어요. PS5는 최대 약 50 Mbit/s를 보내는 것으로 알려져 있어 그 이상은 화질이 달라지지 않을 수 있어요. 끄면 고정 비트레이트가 50 Mbit/s 이하로 유지돼요."
           }
         },
         "pt-BR": {
@@ -70579,7 +70579,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "디코더를 기다릴 수 있는 프레임 수입니다. 적을수록 지연이 낮고, 많을수록 불안정한 네트워크에서 부드럽습니다."
+            "value": "디코더를 기다릴 수 있는 프레임 수예요. 적을수록 지연이 낮고, 많을수록 불안정한 네트워크에서 부드러워요."
           }
         },
         "pt-BR": {
@@ -70904,7 +70904,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "자동 비트레이트는 오류 정정으로 복구하지 못한 손실에서만 낮아집니다. Wi-Fi에서 패킷이 조금 손실되어도 화질이 떨어지지 않습니다."
+            "value": "자동 비트레이트는 오류 정정으로 복구하지 못한 손실에서만 낮아져요. Wi-Fi에서 패킷이 조금 손실되어도 화질이 떨어지지 않아요."
           }
         },
         "pt-BR": {
@@ -71229,7 +71229,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sony 페이지가 DELOS 안에서 열립니다. 비밀번호는 Sony에만 전달되며, DELOS는 본체 연결을 위해 계정 ID만 저장합니다."
+            "value": "Sony 페이지가 DELOS 안에서 열려요. 비밀번호는 Sony에만 전달되고, DELOS는 본체 연결을 위해 계정 ID만 저장해요."
           }
         },
         "pt-BR": {
@@ -71424,7 +71424,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PlayStation을 등록하면 여기서 플레이할 수 있습니다."
+            "value": "PlayStation을 등록하면 여기서 플레이할 수 있어요."
           }
         },
         "pt-BR": {
@@ -98404,7 +98404,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, 프레임 생성(베타). 60 fps 게임에서 가장 좋습니다. 30 fps에서는 아티팩트가 보입니다. 즉시 적용되고 유지됩니다."
+            "value": "DELOS Tide, 프레임 생성(베타). 60 fps 게임에서 가장 좋아요. 30 fps에서는 아티팩트가 보여요. 바로 적용되고 유지돼요."
           }
         },
         "pt-BR": {
@@ -98924,7 +98924,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임 프레임 하나당 보여 주는 프레임 수: 2×는 30 fps를 60으로, 4×는 120으로 만듭니다."
+            "value": "게임 프레임 하나당 보여 주는 프레임 수: 2×는 30 fps를 60으로, 4×는 120으로 만들어요."
           }
         },
         "pt-BR": {
@@ -116882,7 +116882,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "控制器振动强度"
+            "value": "手柄震动强度"
           }
         }
       }

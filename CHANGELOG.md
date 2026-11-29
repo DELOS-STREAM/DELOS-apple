@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   when the interruption ends or DELOS becomes active again.
 - The PlayStation settings' Stream tab is ordered as on PC: resolution, frame rate, bitrate with Automatic bitrate right
   under it, codec, HDR, higher bitrate, then frame pacing.
+- A console that refuses a stream for its Remote Play version now says the version is not supported yet and to update
+  the console's system software or DELOS. PlayStation texts, the rumble intensity help and other help texts use DELOS
+  for Android's latest wording, and Korean texts use the polite 해요 style.
 
 ### Added
 
