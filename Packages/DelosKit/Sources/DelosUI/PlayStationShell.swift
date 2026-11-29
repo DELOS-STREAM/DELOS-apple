@@ -14,6 +14,13 @@ import SwiftUI
 
 @MainActor @Observable final class PlayStationWorld {
     var active = false
+    /// Where a touch swipe between the start screen's PC and PlayStation pages is (0 PC, 1 PlayStation; past either end a
+    /// rubber band) while the finger moves it or it settles; nil otherwise. The backgrounds and the palette follow it.
+    var swipe: Double?
+    /// The world was just changed by a swipe that has already brought its background in: the root does not cross-fade it again.
+    var settledBySwipe = false
+    /// The look shown: PlayStation's from halfway through a swipe, else the active world's.
+    var showsPlayStation: Bool { swipe.map { $0 >= 0.5 } ?? active }
     let store: PSConsoleStore
     init() {
         #if DEBUG
@@ -89,5 +96,26 @@ struct PlayStationStartContent: View {
                 catch { actions.toasts.show(error.localizedDescription) }
             }
         ], below: true)
+    }
+}
+
+/// The touch swipe between the start screen's PC and PlayStation pages: where the pages are for a drag, and which page a
+/// let-go drag settles on (the same rules as DELOS for Android's start screen).
+enum WorldSwipe {
+    /// The position (0 PC, 1 PlayStation) for a drag of [dx] points across a page [width] points wide that started on the
+    /// PlayStation page or not: 1:1 with the finger, past either end a rubber band of a quarter (the gallery's).
+    static func position(from playStation: Bool, dx: Double, width: Double) -> Double {
+        guard width > 0 else { return playStation ? 1 : 0 }
+        let raw = (playStation ? 1 : 0) - dx / width
+        if raw < 0 { return raw * 0.25 }
+        if raw > 1 { return 1 + (raw - 1) * 0.25 }
+        return raw
+    }
+
+    /// The page a swipe let go at [position] settles on: the nearer one, or where a fling carries it: a finger still moving
+    /// fast enough to cover half a page more ([predictedDx]) settles on the page in its direction (left: PlayStation).
+    static func target(position: Double, predictedDx: Double, width: Double) -> Bool {
+        if width > 0, abs(predictedDx) > width / 2 { return predictedDx < 0 }
+        return position >= 0.5
     }
 }

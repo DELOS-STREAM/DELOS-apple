@@ -231,6 +231,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   The stream menu groups Resume, Disconnect, Quit and other actions in a glass dock, with additional pages and popovers
   for controls that need them. Opening the menu releases captured input, and closing it returns control to the game;
   real-stream behavior is not verified.
+- **Swipe between PC and PlayStation**: on the start screen a finger can drag the PC and PlayStation pages sideways like
+  the game info gallery. The pages follow the finger, the PlayStation background fades in with the drag and the colors and
+  tab switch halfway; letting go settles on the nearer page, or on the one a quick flick points to.
 
 ### Changed
 
@@ -450,3 +453,22 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   restore the previous audio session, the full keyboard's edge bump is not cut short, input encryption keys always come
   from the system's secure random source, and a cover animation no longer goes blank when another copy of it stops.
 - **Welcome film sound**: the soundtrack resumes after Control Center or a notification interrupted it.
+- **Finding a PlayStation**: on iPhone and iPad the console search no longer fails at once with a system error. The system
+  refuses the network broadcast to apps without a special permission, so the search message now goes to every address of
+  the device's own Wi-Fi or Ethernet network instead; a typed console address is still searched directly.
+- **PC and PlayStation tabs**: switching between them cross-fades the PlayStation background over the usual one and back
+  instead of cutting at once; the colors still change immediately.
+- **Back from the dashboard**: with touch, a mouse or a trackpad the dashboard shows the back arrow before the DELOS logo
+  and returns to the start screen; with a controller the B button does the same and the arrow stays hidden.
+- **Welcome film**: the shockwave no longer shows black at the screen edges while it bends the background, and the dust
+  and the film advance with every frame of the display, up to 120 per second on ProMotion screens.
+- **Settings search**: the Search button sits level with the Settings title, centred between the status bar and the tabs,
+  instead of right on top of the tab row.
+- **Returning to the library**: coming back from Settings (or Profile, Devices) focuses the game that was focused before,
+  instead of the cover nearest to the top bar's button, which was usually two games further right.
+- **Gallery parallax**: in game info the pictures of the screenshots and videos row now shift with their distance from the
+  middle of the screen on every tile; before, only the two tiles on the right moved and the others stayed pinned.
+- **Circle labels**: the label under a focused circle on the start screen, Devices and pairing sits further down, so the
+  enlarged circle's ring no longer almost touches the text.
+- **PlayStation logo**: the PlayStation tab and the sign-in button show the original PlayStation logo instead of the
+  earlier three-ribbon mark.

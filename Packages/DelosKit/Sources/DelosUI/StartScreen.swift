@@ -21,6 +21,11 @@ struct StartScreen: View {
     @Environment(\.stage) private var stage
     @State private var playStation: PlayStationWorld
     @State private var pairing: PlayStationPairing?
+    @Environment(\.reducedMotion) private var reducedMotion
+    /// The touch drag on the start screen is a vertical one (not a swipe between the worlds) until the finger lifts.
+    @State private var swipeRefused = false
+    /// A swipe let go is settling on its page.
+    @State private var swipeSettling = false
 
     init(focus: FocusModel, profile: Profile?, defaultPC: String?, actions: ShellActions,
          onPC: @escaping @MainActor (HostRecord) -> Void, onPair: @escaping @MainActor () -> Void,
@@ -73,20 +78,11 @@ struct StartScreen: View {
                     focus.focus("ps-pair")
                 }
             } else {
-                Group {
-                    if playStation.active {
-                        PlayStationStartContent(focus: focus, profileName: profile?.name, actions: actions) {
-                            pairing = PlayStationPairing()
-                        }
-                    } else {
-                        circles
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                pages
                 TabRow(tabs: [
                     TabSpec(id: false, icon: Symbols.desktopWindows, label: L("ps_mode_pc")),
                     TabSpec(id: true, icon: Symbols.playstationMark, label: L("ps_mode_playstation"))
-                ], selected: playStation.active, focus: focus, focusID: { "world-\($0)" },
+                ], selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
                        left: 0, right: stage.width, onSelect: pickWorld)
                     .padding(.top, stage.px(stage.safe.top + (stage.compact ? 116 : 19)))
             }
@@ -122,6 +118,70 @@ struct StartScreen: View {
             await withTaskGroup(of: Void.self) { group in
                 for id in ids { group.addTask { await hosts.refresh(id) } }
             }
+        }
+    }
+
+    /// The two worlds side by side while a touch swipe moves them (``PlayStationWorld/swipe``: the PC page at 0, the
+    /// PlayStation page a width to its right), else only the active one. The content follows the finger the way the game
+    /// info's gallery pages.
+    private var pages: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let position = playStation.swipe
+            ZStack(alignment: .topLeading) {
+                if position != nil || !playStation.active {
+                    circles
+                        .frame(width: width, height: proxy.size.height)
+                        .offset(x: -(position ?? 0) * width)
+                }
+                if position != nil || playStation.active {
+                    PlayStationStartContent(focus: focus, profileName: profile?.name, actions: actions) {
+                        pairing = PlayStationPairing()
+                    }
+                    .frame(width: width, height: proxy.size.height)
+                    .offset(x: (1 - (position ?? 1)) * width)
+                }
+            }
+            .contentShape(Rectangle())
+            #if !os(tvOS)
+            .simultaneousGesture(worldSwipe(width: width))
+            #endif
+        }
+    }
+
+    #if !os(tvOS)
+    /// A sideways touch drag moves the pages 1:1; let go, it settles on the nearer page, or on the other one when flung
+    /// toward it (``WorldSwipe``). A drag that starts vertical is no swipe.
+    private func worldSwipe(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard pairing == nil, !swipeSettling, !swipeRefused else { return }
+                let t = value.translation
+                if playStation.swipe == nil, abs(t.height) >= abs(t.width) { swipeRefused = true; return }
+                playStation.swipe = WorldSwipe.position(from: playStation.active, dx: t.width, width: width)
+            }
+            .onEnded { value in
+                swipeRefused = false
+                guard let position = playStation.swipe, !swipeSettling else { return }
+                settleSwipe(to: WorldSwipe.target(position: position,
+                                                  predictedDx: value.predictedEndTranslation.width - value.translation.width, width: width))
+            }
+    }
+    #endif
+
+    /// Brings a let-go swipe to its page (the gallery's 0.34 s spring; reduced motion a short ease), then changes the world
+    /// if it changed: the background is already there (`settledBySwipe`), the focus goes where a tab change puts it.
+    private func settleSwipe(to target: Bool) {
+        swipeSettling = true
+        withAnimation(reducedMotion ? .easeOut(duration: 0.1) : .spring(response: 0.34, dampingFraction: 0.92)) {
+            playStation.swipe = target ? 1 : 0
+        } completion: {
+            swipeSettling = false
+            if target != playStation.active {
+                playStation.settledBySwipe = true
+                pickWorld(target)
+            }
+            playStation.swipe = nil
         }
     }
 
@@ -181,6 +241,11 @@ public struct DelosRoot: View {
     /// The notice that the controller's Home button stays with the system (iOS, iPadOS and macOS 27).
     @State private var homeNotice: HomeButtonNotice?
     @State private var videoCoversBackdrop = false
+    /// The PlayStation background's opacity: it fades in over the user's background (kept whole underneath) and out again,
+    /// Android's `psAlpha` (Backdrop.kt:136, 700 ms); two half-transparent layers over each other would show the dark base.
+    @State private var playStationShade = 0.0
+    /// The PlayStation background covers the user's whole: the user's is not drawn under it.
+    @State private var playStationCovers = false
     /// Who the controller's and keyboard's commands belong to, and the side menu they may open.
     @State private var router: ShellRouter
     /// The battery and the network for the status bar.
@@ -281,7 +346,7 @@ public struct DelosRoot: View {
     private var sideProgress: Double? { router.sideDrag.engaged ? router.sideDrag.progress : nil }
 
     /// The palette's colors, or the system's with Material You colors (Mac).
-    private var colors: DelosColors { playStation.active ? .playStation : DelosColors(appearance) }
+    private var colors: DelosColors { playStation.showsPlayStation ? .playStation : DelosColors(appearance) }
 
     public var body: some View {
         StageReader(textScale: Double(appearance.uiScale) / 100) {
@@ -292,12 +357,17 @@ public struct DelosRoot: View {
                     // while the sheet is open) and the backdrop and the bar blur under it like the screen does
                     if !videoCoversBackdrop && navigator.current != .boot {
                         // An animated game background pauses while the portal into a PC is up (`animate`)
-                        if playStation.active {
-                            PlayStationBackground().modifier(LayerBackdropBlur(active: librarySheetOpen))
-                        } else {
-                            ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil)
-                                .modifier(LayerBackdropBlur(active: librarySheetOpen))
+                        // A touch swipe between the start screen's worlds sets the PlayStation background's opacity itself
+                        let swipe = playStation.swipe.map { min(max($0, 0), 1) }
+                        ZStack {
+                            if !playStationCovers || swipe != nil {
+                                ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil)
+                            }
+                            if playStationShade > 0 || playStation.active || swipe != nil {
+                                PlayStationBackground().opacity(swipe ?? playStationShade)
+                            }
                         }
+                        .modifier(LayerBackdropBlur(active: librarySheetOpen))
                     }
                     let entry = navigator.stack[navigator.stack.count - 1]
                     screen(entry)
@@ -396,6 +466,33 @@ public struct DelosRoot: View {
             }
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }
+        // The shade follows a swipe, so it is already where the swipe left it when the swipe ends
+        .onChange(of: playStation.swipe) { _, swipe in
+            guard let swipe else {
+                // Settled back on the PlayStation page: its background covers the user's again
+                if playStation.active, playStationShade >= 1 { playStationCovers = true }
+                return
+            }
+            playStationShade = min(max(swipe, 0), 1)
+            playStationCovers = false
+        }
+        // PC ↔ PlayStation: the palette changes at once, the backgrounds cross-fade (Android ShellActivity.kt:408-414,
+        // Backdrop.kt:133-144). At launch, or with reduced motion, the background is simply the one of the world shown.
+        .onChange(of: playStation.active, initial: true) { old, active in
+            // A swipe has brought the background in already (`settledBySwipe`): no second cross-fade
+            let instant = old == active || systemReduceMotion || appearance.reducedMotion || playStation.settledBySwipe
+            playStation.settledBySwipe = false
+            if active {
+                if instant { playStationShade = 1; playStationCovers = true; return }
+                withAnimation(Motion.fastOutSlowIn(700)) { playStationShade = 1 } completion: {
+                    if playStation.active { playStationCovers = true }
+                }
+            } else {
+                playStationCovers = false
+                if instant { playStationShade = 0; return }
+                withAnimation(Motion.fastOutSlowIn(700)) { playStationShade = 0 }
+            }
+        }
         .environment(hosts)
         .environment(homeArt)
         .environment(metadata)
