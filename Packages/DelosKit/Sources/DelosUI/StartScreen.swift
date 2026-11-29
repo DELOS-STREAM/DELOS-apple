@@ -143,7 +143,7 @@ struct StartScreen: View {
                 }
                 FocusItem(id: "pair", model: focus, action: onPair) { focused in
                     CircleItem(
-                        icon: Symbols.addLink,
+                        icon: Symbols.addDevice,
                         label: L("devices_pair_new"),
                         meta: L("devices_pair_new_meta"),
                         focused: focused

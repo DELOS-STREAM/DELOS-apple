@@ -88,7 +88,7 @@ struct DevicesScreen: View {
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "pair", model: focus, action: onPair) { focused in
-                    CircleItem(icon: Symbols.addLink, label: L("devices_pair_new"), meta: L("devices_pair_new_meta"), focused: focused)
+                    CircleItem(icon: Symbols.addDevice, label: L("devices_pair_new"), meta: L("devices_pair_new_meta"), focused: focused)
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }
