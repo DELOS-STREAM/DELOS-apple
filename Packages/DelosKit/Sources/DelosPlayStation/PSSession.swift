@@ -1,3 +1,4 @@
+import DelosCore
 import Foundation
 
 /// One PlayStation streaming session: wake, ctrl, session id, then the Takion stream (PsConnection.openSession of DELOS for
@@ -12,7 +13,8 @@ public actor PSSession {
         case stream(String)
     }
 
-    public let host: String
+    /// The console's address: the paired one, or where the search found it last (``locate(discovery:)``).
+    public private(set) var host: String
     public let console: PSRegisteredConsole
     private var control: PSControlSession?
     private var reader: Task<Void, Never>?
@@ -35,6 +37,9 @@ public actor PSSession {
         let token = generation
         controlFailure = nil
         let discovery = PSDiscovery()
+        // PsConnection.kt:139 openSession: locate the console first; a console that took another address (DHCP after rest
+        // mode) was woken and asked at its old one for the whole start, and the start timed out after about 100 s
+        host = await locate(discovery: discovery)
         var lastError = "no answer"
         var session: PSControlSession?
         for attempt in 0..<ctrlTries where session == nil {
@@ -82,6 +87,23 @@ public actor PSSession {
             stream = nil
             throw Failure.stream("\(error)")
         }
+    }
+
+    /// PsConnection.kt:231-236 locate and :1039-1054 search: where the console answered a search in the last minute, else a
+    /// 1.5 s search for its host id (its MAC), else the paired address.
+    private func locate(discovery: PSDiscovery) async -> String {
+        let id = console.mac.map { String(format: "%02X", $0) }.joined()
+        if let known = await PSFoundAddresses.shared.address(for: id) { return known }
+        let answers = (try? await discovery.searchLocalNetwork(timeout: .milliseconds(1500)) {
+            $0.hostID?.caseInsensitiveCompare(id) == .orderedSame
+        }) ?? []
+        guard let found = answers.first(where: { $0.hostID?.caseInsensitiveCompare(id) == .orderedSame }) else {
+            DiagLog.i("PlayStation", "console not found by search (\(answers.count) answers), using the paired address")
+            return host
+        }
+        if found.address != host { DiagLog.i("PlayStation", "console found at a new address") }
+        await PSFoundAddresses.shared.store(found.address, for: id)
+        return found.address
     }
 
     /// Reads ctrl until the session id arrives (10 s), then keeps reading in the background (heartbeats are answered there).
@@ -177,4 +199,18 @@ public actor PSNetworkCache {
     func store(_ m: PSNetworkMeasurement, for console: [UInt8]) { results[console] = m }
     /// A path that may have changed (a reconnect after silence): the next session measures again.
     public func forget(_ console: [UInt8]) { results[console] = nil }
+}
+
+/// Where a console (its host id) answered a search, for a minute (PsConnection.FOUND and FOUND_MS of DELOS for Android).
+actor PSFoundAddresses {
+    static let shared = PSFoundAddresses()
+    static let keepSeconds = 60.0
+    private var found: [String: (address: String, at: ContinuousClock.Instant)] = [:]
+
+    func address(for id: String) -> String? {
+        guard let entry = found[id], entry.at.duration(to: .now) < .seconds(Self.keepSeconds) else { return nil }
+        return entry.address
+    }
+
+    func store(_ address: String, for id: String) { found[id] = (address, .now) }
 }
