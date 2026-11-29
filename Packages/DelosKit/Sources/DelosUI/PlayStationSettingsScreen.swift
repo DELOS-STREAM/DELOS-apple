@@ -3,15 +3,24 @@ import DelosData
 import DelosInput
 import SwiftUI
 
+/// The console's settings (`PsSettingsScreen` of DELOS for Android) with Settings' rules: a first tap focuses a row and shows
+/// its help, a second flips a switch or opens the row's popover (a choice's options, a slider); Left and Right step a row,
+/// Options opens its popover.
 struct PlayStationSettingsScreen: View {
-    var settings = PlayStationSettings()
     let focus: FocusModel
     let navigator: Navigator
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(Toasts.self) private var toasts: Toasts?
     @Environment(Layers.self) private var layers: Layers?
+    /// One store for the screen's life: the controller's commands run in a closure installed once, and a store made anew
+    /// with every view value left them writing to one the screen no longer showed (Left and Right did not seem to work).
+    @State private var settings = PlayStationSettings()
     @State private var tab = 0
+    @State private var popup: RowPopupState?
+    @State private var rowFrames: [String: CGRect] = [:]
+
+    static let space = "ps-settings"
 
     private var tabs: [TabSpec<Int>] {
         ["settings_tab_stream", "ps_settings_tab_picture", "ps_settings_tab_network", "settings_tab_controls", "settings_tab_audio"].enumerated().map {
@@ -44,8 +53,18 @@ struct PlayStationSettingsScreen: View {
             }
             .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
             .offset(x: stage.px(left), y: stage.px(top))
+            if let popup, let row = rows.first(where: { $0.id == popup.id }) {
+                RowPopover(
+                    row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
+                    onPick: { index in pick(row, index) }, onClose: closePopup)
+            }
         }
+        .coordinateSpace(.named(Self.space))
+        .screenModal(popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: HintKey(focus: focus.focused, popup: popup?.kind), initial: true) {
+            navigator.setHints(ScreenHints(adjustable: ShellHints.adjustable(focused), rowPopup: popup?.kind), from: focus)
+        }
         .task {
             try? await Task.sleep(for: .milliseconds(150))
             if let first = rows.first { focus.focus(first.id) }
@@ -57,9 +76,16 @@ struct PlayStationSettingsScreen: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(rows) { row in
-                    FocusItem(id: row.id, model: focus, clickCue: nil, action: { change(row, 1) }) { on in
-                        SettingRowView(row: row, focused: on, compact: stage.compact, onSlide: { settings.set(row.id, $0) }, onStep: { change(row, $0) })
-                    }.reportsRowFrame(row.id)
+                    FocusItem(id: row.id, model: focus, clickCue: row.value.pressCue, action: { activate(row) },
+                              tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { on in
+                        SettingRowView(row: row, focused: on, compact: stage.compact, onSlide: { value in
+                            focus.focus(AnyHashable(row.id))
+                            slide(row.id, value)
+                        }, onStep: { direction in steppedByTouch(row, direction) })
+                    }
+                    .accessibilityStepper(row.adjustable) { direction in steppedByTouch(row, direction) }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { rowFrames[row.id] = $0 }
+                    .reportsRowFrame(row.id)
                 }
             }.padding(stage.px(18))
         }
@@ -90,14 +116,71 @@ struct PlayStationSettingsScreen: View {
         if let first = rows.first { focus.focus(first.id) }
     }
     private func capture(_ command: MenuCommand) -> Bool {
+        if let popup { popup.capture(command, navigator: navigator, feedback: layers?.feedback, close: closePopup); return true }
         switch command {
         case .previousTab, .nextTab: select(tab + (command == .nextTab ? 1 : -1)); return true
         case .left, .right:
             guard let focused else { return false }
-            change(focused, command == .right ? 1 : -1)
+            // A disabled row takes the arrows without changing; a held arrow speeds a slider up, as in Settings
+            _ = GameSettingsScreen.stepHorizontally(focused, by: command == .right ? 1 : -1, repeatCount: navigator.commandRepeat) { direction in
+                change(focused, direction)
+                return true
+            }
+            return true
+        case .options:
+            guard let focused, focused.enabled, RowPopupKind.of(focused) != nil else { return false }
+            layers?.feedback?.play(.menuOpen)
+            popup = RowPopupState.open(focused) { value in slide(focused.id, value) }
             return true
         default: return false
         }
+    }
+
+    /// A or a click: a switch flips, a choice or a slider steps on.
+    private func activate(_ row: SettingRow) {
+        guard row.enabled else { layers?.feedback?.play(.error); return }
+        change(row, 1)
+    }
+
+    /// A tap (``RowTouch``): the first focuses the row, a second flips a switch or opens the options / the slider.
+    private func tapped(_ row: SettingRow, wasFocused: Bool) {
+        switch RowTouch.of(row.value, wasFocused: wasFocused, enabled: row.enabled, canPopup: RowPopupKind.of(row) != nil) {
+        case .focusOnly: layers?.feedback?.play(.move)
+        case .activate: activate(row)
+        case .pick, .adjust:
+            layers?.feedback?.play(.menuOpen)
+            popup = RowPopupState.open(row) { value in slide(row.id, value) }
+        case .error: layers?.feedback?.play(.error)
+        case .none: break
+        }
+    }
+
+    /// A touch on a choice's arrow or on a switch: the row is focused for its help and changes at once.
+    private func steppedByTouch(_ row: SettingRow, _ direction: Int) {
+        focus.focus(AnyHashable(row.id))
+        guard row.enabled else { layers?.feedback?.play(.error); return }
+        change(row, direction)
+    }
+
+    private func pick(_ row: SettingRow, _ index: Int) {
+        let values = choices(row.id)
+        if values.indices.contains(index) { settings.set(row.id, values[index]) }
+        layers?.feedback?.play(.select)
+        closePopup()
+    }
+
+    private func slide(_ id: String, _ value: Int) {
+        if id == "seekbar_bitrate_kbps" { settings.bitrateKbps = value } else { settings.set(id, value) }
+    }
+
+    private func closePopup() {
+        if popup != nil { layers?.feedback?.play(.menuClose) }
+        withAnimation(.easeOut(duration: 0.2)) { popup = nil }
+    }
+
+    private struct HintKey: Equatable {
+        let focus: AnyHashable?
+        let popup: RowPopupKind?
     }
     private func change(_ row: SettingRow, _ direction: Int) {
         guard row.enabled else { return }
