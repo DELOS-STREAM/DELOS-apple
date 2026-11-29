@@ -293,10 +293,9 @@ struct PinScreen: View {
             onFailed(PairFailure.notFound.text(pcName: ""))
             return
         }
-        guard host.reachability == .online else {
-            onFailed(PairFailure.offline.text(pcName: host.name))
-            return
-        }
+        // No refusal by the record's last reachability: a PC just added by address is often not polled yet. The attempt
+        // itself says whether the PC answers (an unreachable one fails as offline), as Android's `setup.pair` does
+        // (PairScreens.kt:161-176)
         let failure: PairFailure?
         do {
             let outcome = try await hosts.pair(hostID, pin: code?.pin ?? generatedPIN, passphrase: code?.passphrase)
