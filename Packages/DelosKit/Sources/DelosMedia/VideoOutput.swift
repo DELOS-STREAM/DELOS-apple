@@ -19,6 +19,8 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     private var threadRaised = false
     /// Debug builds: the per-second throughput line (``StreamPerf``).
     private let perf: StreamPerf?
+    /// A console's 16-bit frame index unwrapped for StreamPerf's gap count: the last index and the wraps so far.
+    private var consoleIndex: (last: Int, wraps: Int)?
 
     public convenience init(
         renderer: any VideoRenderer, supportedFormats: VideoFormats,
@@ -60,6 +62,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         guard let codec = Self.codec(for: format) else { return false }
         samples = VideoSamples(codec: codec)
         threadRaised = false
+        consoleIndex = nil
         let name: String
         switch codec {
         case .h264: name = "H.264"
@@ -122,18 +125,30 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     }
 
     /// One frame that is already a whole Annex B access unit (a PlayStation stream's, which does not come through the core):
-    /// the same path as ``submit(_:)`` without the core's buffer chain. `hostTimeUs` is the frame's source time on the
-    /// receive clock (``DecodedFrame/sourceTime``); `hdr` is the stream's dynamic range (no metadata).
-    public func submit(annexB frame: [UInt8], frameNumber: Int, keyFrame: Bool, hostTimeUs: UInt64, hdr: Bool) -> DecodeResult {
+    /// the same path as ``submit(_:)`` without the core's buffer chain. `frameNumber` is the console's 16-bit frame index,
+    /// `receiveTimeUs` its first packet's arrival, `hostTimeUs` the frame's source time on the receive clock
+    /// (``DecodedFrame/sourceTime``); `hdr` is the stream's dynamic range (no metadata).
+    public func submit(annexB frame: [UInt8], frameNumber: Int, keyFrame: Bool, receiveTimeUs: UInt64, hostTimeUs: UInt64,
+                       hdr: Bool) -> DecodeResult {
         guard samples != nil else { return .ok }
         if !threadRaised {
             Self.raiseCurrentThread()
             threadRaised = true
         }
+        let started = perf == nil ? 0 : DispatchTime.now().uptimeNanoseconds
+        if let perf {
+            let index = frameNumber & 0xFFFF
+            var wraps = consoleIndex?.wraps ?? 0
+            if let last = consoleIndex?.last, index < last, last - index > 0x8000 { wraps += 1 }
+            consoleIndex = (index, wraps)
+            perf.received(frameNumber: wraps << 16 | index, bytes: frame.count, firstPacketUs: receiveTimeUs,
+                          completeUs: started / 1000, hostTimeUs: hostTimeUs)
+        }
         statistics.record(frameNumber: UInt32(truncatingIfNeeded: frameNumber), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr)
         if keyFrame, hdr != hdrActive { hdrActive = hdr; renderer.setHDR(hdr) }
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
         let accepted = sample.map { renderer.enqueue($0) } ?? false
+        if let perf { perf.submitted(seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000) }
         return accepted ? .ok : .needIDRFrame
     }
 }

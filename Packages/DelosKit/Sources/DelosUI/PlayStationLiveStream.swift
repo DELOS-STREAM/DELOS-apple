@@ -214,7 +214,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     func psStreamVideo(_ unit: PSVideoAccessUnit) {
         guard videoReady else { return }
-        if video.submit(annexB: unit.data, frameNumber: unit.frameNumber, keyFrame: unit.isIDRFrame,
+        if video.submit(annexB: unit.data, frameNumber: unit.frameNumber, keyFrame: unit.isIDRFrame, receiveTimeUs: unit.receiveTimeUs,
                         hostTimeUs: clock.sourceTimeUs(index: unit.frameNumber, receivedUs: unit.receiveTimeUs), hdr: hdr) == .needIDRFrame {
             keyframe?()
         }

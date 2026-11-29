@@ -231,6 +231,21 @@ import VideoToolbox
         #expect(renderer.hdr.withLock { $0 } == [false])
     }
 
+    @Test func aConsolesFramesCountInTheThroughputLineAcrossTheIndexWrap() {
+        let lines = Mutex<[String]>([])
+        let perf = StreamPerf { line in lines.withLock { $0.append(line) } }
+        let output = VideoOutput(renderer: RecordingHDRRenderer(), supportedFormats: .hevc, hdrMetadata: { nil }, perf: perf)
+        #expect(output.setup(format: .hevc, width: 64, height: 64, frameRate: 60))
+        // Frame 0 never arrives; the 16-bit index wraps between 65535 and 1
+        for (n, index) in [65_533, 65_534, 65_535, 1].enumerated() {
+            _ = output.submit(annexB: [0, 0, 1, 0x26, 1, 0xAC], frameNumber: index, keyFrame: false,
+                              receiveTimeUs: 1_000_000 + UInt64(n) * 16_667, hostTimeUs: 1_000_000 + UInt64(n) * 16_667, hdr: false)
+        }
+        perf.flush(seconds: 1, thermal: .nominal, lowPower: false)
+        let line = lines.withLock { $0 }.first { $0.hasPrefix("StreamPerf req=") } ?? ""
+        #expect(line.contains(" in=4.0 gap=1 "))
+    }
+
     private func submit(_ frame: [UInt8], idr: Bool, hdr: Bool, to output: VideoOutput) -> DecodeResult {
         var bytes = frame.map { CChar(bitPattern: $0) }
         return bytes.withUnsafeMutableBufferPointer { buffer in
