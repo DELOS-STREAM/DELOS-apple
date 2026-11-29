@@ -87,21 +87,24 @@ private enum ScreenshotPhotos {
     static func save(_ png: Data) async throws {
         let permission = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard permission == .authorized || permission == .limited else { throw Failure.permission }
-        let defaults = UserDefaults.standard
-        let albumID = defaults.string(forKey: "DelosScreenshotAlbum")
-        // Add-only access cannot enumerate the user's albums. A previously granted read permission lets us reuse one.
+        // Add-only access may only add pictures: creating or reading an album without read access raises an Objective-C
+        // exception inside the change block, which ended the app after the first permission grant. The DELOS album is used
+        // only when the user already granted read access; otherwise the picture is saved on its own.
         let canRead = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
             || PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited
-        let album = canRead ? albumID.flatMap {
+        guard canRead else {
+            _ = try await create(png, album: nil, createAlbum: false)
+            return
+        }
+        let defaults = UserDefaults.standard
+        let album = defaults.string(forKey: "DelosScreenshotAlbum").flatMap {
             PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject
-        } : nil
-        if albumID == nil {
-            // Some library configurations allow album creation with add-only access. If not, save the asset alone.
-            do {
-                let created = try await create(png, album: nil, createAlbum: true)
-                if let created { defaults.set(created, forKey: "DelosScreenshotAlbum") }
-                return
-            } catch { /* The failed transaction publishes no asset. */ }
+        }
+        if album == nil {
+            if let created = try await create(png, album: nil, createAlbum: true) {
+                defaults.set(created, forKey: "DelosScreenshotAlbum")
+            }
+            return
         }
         _ = try await create(png, album: album, createAlbum: false)
     }
