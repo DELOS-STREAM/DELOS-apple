@@ -81,8 +81,9 @@ final class PSUDPSocket: @unchecked Sendable {
 
     deinit { stop() }
 
+    /// [receive] gets the only reference to each datagram, so the stream decrypts it in place without copying it again.
     func start(on queue: DispatchQueue, receivedAt: @escaping @Sendable (UInt64) -> Void,
-               receive: @escaping @Sendable ([UInt8]) -> Void,
+               receive: @escaping @Sendable (inout [UInt8]) -> Void,
                failed: @escaping @Sendable (Int32) -> Void) {
         let descriptor: Int32? = lock.withLock {
             guard !started, !stopped else { return nil }
@@ -111,7 +112,7 @@ final class PSUDPSocket: @unchecked Sendable {
                 // Zero-length UDP datagrams are legal but contain no Takion packet.
                 guard count > 0 else { continue }
                 let now = DispatchTime.now().uptimeNanoseconds
-                let datagram = Array(buffer.prefix(count))
+                let datagram = DatagramHandoff(Array(buffer.prefix(count)))
                 lock.withLock {
                     received += 1
                     pending += 1
@@ -128,7 +129,10 @@ final class PSUDPSocket: @unchecked Sendable {
                 }
                 queue.async { [self] in
                     let begin = DispatchTime.now().uptimeNanoseconds
-                    if !lock.withLock({ stopped }) { receive(datagram) }
+                    if !lock.withLock({ stopped }) {
+                        var bytes = datagram.take()
+                        receive(&bytes)
+                    }
                     let elapsed = DispatchTime.now().uptimeNanoseconds - begin
                     lock.withLock {
                         pending -= 1
@@ -181,5 +185,20 @@ final class PSUDPSocket: @unchecked Sendable {
             longGapCount = 0
             return snapshot
         }
+    }
+}
+
+/// Moves a datagram from the receive thread to the stream queue as its only reference: a captured array would keep a
+/// second reference, and the in-place decryption would then copy it.
+private final class DatagramHandoff: @unchecked Sendable {
+    // Written on the receive thread before the queue's block is submitted, taken once on the queue.
+    private var bytes: [UInt8]
+
+    init(_ bytes: [UInt8]) { self.bytes = bytes }
+
+    func take() -> [UInt8] {
+        var taken: [UInt8] = []
+        swap(&taken, &bytes)
+        return taken
     }
 }

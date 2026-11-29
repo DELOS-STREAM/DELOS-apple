@@ -239,7 +239,7 @@ public final class PSStream: @unchecked Sendable {
                     guard let self else { return }
                     self.receiveClock.withLock { self.lastReceiveNs = now }
                 }, receive: { [weak self] datagram in
-                    self?.receive(datagram)
+                    self?.receive(&datagram)
                 }, failed: { [weak self] error in
                     self?.endOnQueue(reason: "UDP receive failed: \(error)")
                 })
@@ -384,9 +384,9 @@ public final class PSStream: @unchecked Sendable {
         }
     }
 
-    private func receive(_ datagram: [UInt8]) {
-        guard running, !datagram.isEmpty else { return }
-        var d = datagram
+    /// The socket's only reference to [d]: an AV packet is decrypted in place without a copy.
+    private func receive(_ d: inout [UInt8]) {
+        guard running, !d.isEmpty else { return }
         switch d[0] & 0x0F {
         case 0: onControl(d)
         case 2, 3: onAV(&d)
