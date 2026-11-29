@@ -184,8 +184,9 @@ import VideoToolbox
         #expect(layer.edrMetadata != nil)
         LayerRetagger.configure(layer, conversion: ColorConversion(matrix: .bt2020, range: .limited, transfer: .hlg, bitDepth: 10), hdr: nil)
         #expect(layer.edrMetadata != nil)
+        // A PQ picture without mastering info (a console's) still gets HDR10 metadata, so the system tone-maps it
         LayerRetagger.configure(layer, conversion: pq, hdr: nil)
-        #expect(layer.edrMetadata == nil)
+        #expect(layer.edrMetadata != nil)
         LayerRetagger.configure(layer, conversion: ColorConversion(), hdr: info)
         #expect(layer.edrMetadata == nil)
         #endif

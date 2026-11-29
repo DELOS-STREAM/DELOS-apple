@@ -250,8 +250,10 @@ final class LayerRetagger: @unchecked Sendable {
 
     #if !os(tvOS)
     /// What the display needs to map the pictures: the host's mastering volume and content light level for HDR10 (PQ;
-    /// PQ stays encoded in the shader, so one unit of the layer is 10,000 nits), the HLG description for HLG, nothing
-    /// for SDR or when the host sent none.
+    /// PQ stays encoded in the shader, so one unit of the layer is 10,000 nits), the HLG description for HLG, nothing for
+    /// SDR. A PQ picture without mastering info (a PlayStation console sends none) gets HDR10 metadata for a 1,000-nit
+    /// master, so the system tone-maps it to the panel: without any, PQ went to the panel unmapped and everything above the
+    /// panel's headroom was blown out (Android: `setHdrMode(true, null)`, where the system's HDR10 mapping applies).
     static func edrMetadata(_ conversion: ColorConversion, hdr: HDRPictureInfo?) -> CAEDRMetadata? {
         switch conversion.transfer {
         case .sdr: nil
@@ -260,8 +262,11 @@ final class LayerRetagger: @unchecked Sendable {
             hdr.map {
                 CAEDRMetadata.hdr10(
                     displayInfo: $0.masteringDisplayColorVolume, contentInfo: $0.contentLightLevelInfo, opticalOutputScale: 10_000)
-            }
+            } ?? CAEDRMetadata.hdr10(minLuminance: defaultMinNits, maxLuminance: defaultMaxNits, opticalOutputScale: 10_000)
         }
     }
+
+    /// The mastering range assumed for a PQ picture that came without one (an HDR10 game master's usual 0.005 to 1,000 nits).
+    static let defaultMinNits: Float = 0.005, defaultMaxNits: Float = 1_000
     #endif
 }
