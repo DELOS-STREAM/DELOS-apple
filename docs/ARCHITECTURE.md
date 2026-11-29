@@ -750,6 +750,33 @@ Frame generation shows Off or the selected multiplier in its tile. Its multiplie
 renderer supports frame generation; choosing a multiplier while Off does not turn it on. PC changes last only for the
 current stream; console changes are saved in console settings (`StreamMenu.kt`).
 
+#### DELOS Tide: Android parity
+
+The reference is Android `FrameGenerator.java` / `FrameGenerationDecisions`, not the superseded research proposal.
+Apple keeps its Metal optical flow; Qualcomm predictors and selection between them are intentionally excluded.
+
+| Android rule | Apple implementation |
+|---|---|
+| 64×36 difference grid; 4×4 RGB samples/cell; R = max difference ×8, G = mean ×4, quantized to unsigned bytes; R >24 counts a changed cell | `FramePictureCadence`: bilinear decoded-plane sampling, renderer matrix/range, reusable RGB sample buffers; no GPU readback stall |
+| Repeat at ≤11 changed cells; refinement only directly after a moving picture (≥60 cells), strictly under 35%; the next picture after a repeat is never a refinement | `FrameGenerationDecisions.refinement/repeated`, used by `FramePictureCadence`; first/format-change picture has no previous changed-cell count |
+| Identical repeat changes nothing; nonidentical repeat replaces newest picture and re-estimates motion, without advancing the game clock or plan | `MetalPipeline` retains a pending refinement; `MetalFrameDrawer` updates RGB and `TideMotion` replaces the newest luma slot, keeping the older real slot |
+| New pairs require positive interval/period; gap above `MAX_GAP_INTERVALS = 3` invalidates pair | `FrameGenerationDecisions.validPair`; both `FrameGenerationPacer` and `TideMotion` use the same smoothed source interval |
+| Smooth interval as `(previous * 3 + interval) / 4`, integer nanoseconds | `smoothInterval`, shared by pacer and motion history |
+| `refreshes = max(1, round(interval/period))`, `steps = min(refreshes,multiplier)`, `offset = round(nextStep*refreshes/steps)` | Same named decisions; fixed plan per real picture, phase `offset/refreshes`, never callback elapsed-time phase |
+| Skip late/GPU-busy steps instead of shifting them | Pacer skips past offsets; existing two-command-buffer presentation gate in `MetalPipeline` bounds GPU work |
+| Damp clear slowdown: error <70% of previous pair error, ratio with floor .3 | `FramePictureCadence` sums quantized G per grid cell and applies `damping`; `MetalPipeline` scales generated phase, not real-picture timing |
+| Every generated step uses the same two real pictures, never generated history | `MetalTide.picture` and `TideMotion` luma ring; generated path only presents, never calls `real` |
+| Dimensions/internal-format or mode changes reset history | Cadence format/dimension detection resets pacer and drawer; Metal target/HDR changes reset motion; mode changes and stream flush clear cadence/pacing |
+| `FlowGovernor` (>70% GPU share enters; <45% leaves; every second flow reused) | Not a Tide governor: Android calls it only for SGSR2 temporal reconstruction, never `FrameGenerator`. Tide is not switched off or flow-throttled by this governor |
+| Qualcomm-only predictors, pre-shift/median/choice and predictor-error scoring | Excluded: Apple retains its Metal bidirectional optical flow and confidence rejection |
+| Android Surface/EGL/HDR fence callback latency compensation | Apple uses its display-link scheduled drawable presentation and source-time game plan rather than Android's asynchronous Surface callback correction |
+| A generator failure stops Tide for this stream, not decoded video | `MetalPipeline.drawingFailed` disables generation; following decoded frames continue through the normal renderer |
+
+Android's `damping` uses the **hold error between successive real pictures**, not the error of a generated picture
+against the next real one. Predicted-vs-real error in `evaluate` serves only the excluded Qualcomm predictor selection;
+adding that GPU pass on Apple would not feed any portable decision.
+
+
 The console More page shares the PC page’s Zoom, On-screen controls, Opacity, Touch sensitivity and Rumble rows where
 the device supports them, followed by Create, Microphone where available, Gyro aim, its horizontal and vertical
 sensitivities only while aim is on, and Gyro smoothing (`StreamMenuRoot.kt`, `pageFocusKeys`). Gyro smoothing has the

@@ -29,6 +29,7 @@ final class MetalTide {
         }
         if picture?.width != target.width || picture?.height != target.height || picture?.pixelFormat != target.pixelFormat {
             picture = cache.texture(target.pixelFormat, width: target.width, height: target.height, usage: [.renderTarget, .shaderRead])
+            reset()
         }
         presentation.viewport = SIMD4(
             Float(geometry.viewport.originX) / Float(target.width), Float(geometry.viewport.originY) / Float(target.height),
@@ -38,12 +39,14 @@ final class MetalTide {
     }
 
     func real(
-        luma: any MTLTexture, range: SIMD2<Float>, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer
+        luma: any MTLTexture, range: SIMD2<Float>, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer,
+        refinement: Bool = false
     ) -> Bool {
         guard let motion else { return false }
         // Resize and arrival redraws are not new source pictures.
-        guard timestamp != sourceTime else { return true }
-        guard let reset = motion.render(source: luma, range: range, timestamp: timestamp, hdr: hdr, commandBuffer: commandBuffer) else {
+        guard timestamp != sourceTime || refinement else { return true }
+        guard let reset = motion.render(source: luma, range: range, timestamp: timestamp, hdr: hdr,
+                                       commandBuffer: commandBuffer, refinement: refinement) else {
             valid = false
             return false
         }
@@ -65,8 +68,6 @@ final class MetalTide {
 final class TideMotion {
     /// The pyramid's levels: `tideLumaPyramid` reduces an 8 × 8 threadgroup to one texel of level 3.
     static let levels = 4
-    /// A larger gap invalidates the real-picture pair used for extrapolation.
-    static let maximumGap = 0.05
     static let flowFormat: MTLPixelFormat = .rg16Float
 
     let width: Int
@@ -87,6 +88,7 @@ final class TideMotion {
     private var index = 0
     private var previousTimestamp = -Double.infinity
     private var valid = false
+    private var intervalNs: Int64 = 0
     private var hdr = false
 
     init?(cache: MetalPipelineCache, width: Int, height: Int, usage: MTLTextureUsage) {
@@ -119,20 +121,31 @@ final class TideMotion {
         self.reactiveMask = reactiveMask
     }
 
-    func reset() { valid = false }
+    func reset() { valid = false; intervalNs = 0 }
 
     /// Whether a frame needs a new real-picture pair: first frame, out-of-order frame, gap, or HDR change.
-    static func startsAgain(valid: Bool, previous: Double, timestamp: Double, hdrChanged: Bool) -> Bool {
-        !valid || timestamp <= previous || timestamp - previous > maximumGap || hdrChanged
+    static func startsAgain(valid: Bool, previous: Double, timestamp: Double, hdrChanged: Bool,
+                            previousInterval: Int64 = 0) -> Bool {
+        !valid || hdrChanged || !FrameGenerationDecisions.validPair(
+            1, Int64(((timestamp - previous) * 1_000_000_000).rounded()), 1, previousInterval)
     }
 
     /// Measures two real pictures; true disables extrapolation after a gap or format change, nil means encoding failed.
     func render(
-        source: any MTLTexture, range: SIMD2<Float>, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer
+        source: any MTLTexture, range: SIMD2<Float>, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer,
+        refinement: Bool = false
     ) -> Bool? {
-        let reset = Self.startsAgain(valid: valid, previous: previousTimestamp, timestamp: timestamp, hdrChanged: self.hdr != hdr)
+        let reset = !refinement && Self.startsAgain(
+            valid: valid, previous: previousTimestamp, timestamp: timestamp, hdrChanged: self.hdr != hdr,
+            previousInterval: intervalNs)
+        if !refinement {
+            intervalNs = reset ? 0 : FrameGenerationDecisions.smoothInterval(
+                intervalNs, Int64(((timestamp - previousTimestamp) * 1_000_000_000).rounded()))
+            previousTimestamp = timestamp
+        } else {
+            index = 1 - index
+        }
         self.hdr = hdr
-        previousTimestamp = timestamp
         let pass = MTLComputePassDescriptor()
         guard let encoder = commandBuffer.makeComputeCommandEncoder(descriptor: pass) else { return nil }
         defer { encoder.endEncoding() }

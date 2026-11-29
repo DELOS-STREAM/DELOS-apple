@@ -7,7 +7,8 @@ import Testing
     @Test func tideMotionRequiresAnUninterruptedPairOfRealPictures() {
         #expect(TideMotion.startsAgain(valid: false, previous: 1, timestamp: 1.016, hdrChanged: false))
         #expect(!TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.016, hdrChanged: false))
-        #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.06, hdrChanged: false))
+        #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.101, hdrChanged: false,
+                                      previousInterval: 33_333_333))
         #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1, hdrChanged: false))
         #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.016, hdrChanged: true))
     }
@@ -47,6 +48,7 @@ import Testing
     @Test func aLongGapOrOutOfOrderSourceStartsANewPair() {
         var pacer = FrameGenerationPacer(fps: 30)
         pacer.real(source: 1, presentedAt: 1)
+        pacer.real(source: 1 + 1.0 / 30, presentedAt: 1.1)
         pacer.real(source: 2, presentedAt: 2)
         #expect(pacer.step(at: 2.01, refresh: 1.0 / 120, multiplier: 4) == nil)
         pacer.real(source: 1, presentedAt: 3)
@@ -83,6 +85,103 @@ import Testing
         #expect(!cadence.isNew(try picture(left: 160, right: 100)))
         // Right after a repeat the same small change counts as a new picture (FrameGenerator.java:807-809)
         #expect(cadence.isNew(try picture(left: 100, right: 100)))
+    }
+
+    @Test func androidDecisionBoundaries() {
+        let d = FrameGenerationDecisions.self
+        #expect(d.repeated(0, false) && d.repeated(11, false) && !d.repeated(12, false))
+        #expect(d.refinement(34, false, 100) && !d.refinement(35, false, 100))
+        #expect(!d.refinement(12, false, 59) && d.refinement(20, false, 60))
+        #expect(!d.refinement(20, true, 60) && !d.refinement(11, false, 100))
+        #expect(d.repeated(34, true))
+        #expect(!d.validPair(0, 33, 8, 0))
+        for interval: Int64 in [0, -1] { #expect(!d.validPair(1, interval, 8, 33)) }
+        for period: Int64 in [0, -1] { #expect(!d.validPair(1, 33, period, 33)) }
+        #expect(d.validPair(1, 33, 8, 0) && d.validPair(2, 99, 8, 33))
+        #expect(!d.validPair(2, 100, 8, 33))
+        #expect(d.smoothInterval(0, 32) == 32 && d.smoothInterval(32, 36) == 33)
+        #expect(d.refreshes(33_333_333, 8_333_333) == 4)
+        #expect(d.refreshes(33_333_333, 16_666_667) == 2 && d.refreshes(1, 100) == 1)
+        for refreshes in 1...8 {
+            for multiplier in 1...4 {
+                let steps = d.steps(refreshes, multiplier)
+                #expect(steps == min(refreshes, multiplier))
+                var previous = 0
+                for step in 1..<steps {
+                    let offset = d.offset(step, refreshes, steps)
+                    #expect(offset > previous && offset < refreshes)
+                    previous = offset
+                }
+            }
+        }
+        #expect(d.offset(1, 4, 2) == 2 && d.offset(1, 4, 3) == 1 && d.offset(2, 4, 3) == 3)
+        #expect(d.steps(4, 0) == 0)
+        #expect(d.damping(0, 0) == 1 && d.damping(70, 100) == 1)
+        #expect(abs(d.damping(69, 100) - 0.69) < 0.0001)
+        #expect(d.damping(0, 100) == 0.3 && d.damping(120, 100) == 1)
+    }
+
+    @Test func pacerUsesSmoothedIntervalFixedPhaseAndSkipsMissedRefreshes() {
+        var pacer = FrameGenerationPacer(fps: 30)
+        pacer.real(source: 0, presentedAt: 0, refresh: 0.008, multiplier: 3)
+        pacer.real(source: 0.032, presentedAt: 1, refresh: 0.008, multiplier: 3)
+        #expect(pacer.step(at: 1.008, refresh: 0.008, multiplier: 3) == 0.25)
+        #expect(pacer.step(at: 1.008, refresh: 0.008, multiplier: 3) == nil)
+        #expect(pacer.step(at: 1.024, refresh: 0.008, multiplier: 3) == 0.75)
+        pacer.real(source: 0.068, presentedAt: 2, refresh: 0.008, multiplier: 3)
+        #expect(abs(pacer.interval - 0.033) < 0.0000001)
+        #expect(pacer.step(at: 2.016, refresh: 0.008, multiplier: 3) == nil)
+        #expect(pacer.step(at: 2.024, refresh: 0.008, multiplier: 3) == 0.75)
+    }
+
+    @Test func differenceDampsOnlyNewPicturesAndFormatChangeStartsAgain() throws {
+        var cadence = FramePictureCadence()
+        func picture(_ level: Int, width: Int = 64) throws -> CVPixelBuffer {
+            try PixelBuffers.make(width: width, height: 64, format: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                                  luma: { _, _ in level }, chroma: { _, _ in (128, 128) })
+        }
+        #expect(cadence.isNew(try picture(40)))
+        #expect(cadence.isNew(try picture(80)))
+        #expect(cadence.damping == 1)
+        #expect(cadence.isNew(try picture(100)))
+        #expect(abs(cadence.damping - 0.5) < 0.01)
+        #expect(!cadence.isNew(try picture(100)))
+        #expect(!cadence.updatesPicture && abs(cadence.damping - 0.5) < 0.01)
+        #expect(cadence.isNew(try picture(100, width: 128)))
+        #expect(cadence.formatChanged && cadence.damping == 1)
+    }
+
+    @Test func differenceUsesStrictRGBByteThresholdAndKeepsIdenticalReference() throws {
+        var cadence = FramePictureCadence()
+        func picture(_ level: Int) throws -> CVPixelBuffer {
+            try PixelBuffers.make(width: 64, height: 64, format: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                                  luma: { _, _ in level }, chroma: { _, _ in (128, 128) })
+        }
+        #expect(cadence.isNew(try picture(40)))
+        #expect(!cadence.isNew(try picture(43)))
+        #expect(cadence.changed == 0 && !cadence.updatesPicture)
+        // If an unchanged grid replaced the reference, this cumulative 4-code difference would be lost.
+        #expect(cadence.isNew(try picture(44)))
+        #expect(cadence.changed == 64 * 36)
+    }
+
+    @Test func refinementCanReplaceNewestRealPictureOnAGeneratedRefresh() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let target = try #require(drawer.cache.texture(
+            .bgra8Unorm, width: 64, height: 64, usage: [.renderTarget, .shaderRead]))
+        for (index, level) in [40, 80, 100].enumerated() {
+            let picture = try PixelBuffers.make(
+                width: 64, height: 64, format: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                luma: { _, _ in level }, chroma: { _, _ in (128, 128) })
+            let command = try #require(drawer.queue.makeCommandBuffer())
+            #expect(drawer.draw(picture, conversion: ColorConversion(range: .full), into: target,
+                                commandBuffer: command,
+                                generation: (index == 0 ? 1 : 1 + 1.0 / 30, index == 2 ? 0.5 : 0),
+                                refinement: index == 2))
+            command.commit()
+            command.waitUntilCompleted()
+            #expect(command.status == .completed)
+        }
     }
 
     @Test func generatedFramesAreCountedOnlyAfterSuccessfulPresentation() {
