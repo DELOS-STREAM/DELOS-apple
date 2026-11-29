@@ -214,6 +214,16 @@ import Testing
         model.commit()
         #expect(applied == [80])
     }
+
+    @Test @MainActor func theGameBackgroundSlidersApplyWhileDragging() {
+        // The blur and opacity are watched behind the popover: each dragged value applies at once, release adds nothing
+        var applied: [Int] = []
+        let model = SliderPopupModel(spec: percent, live: true) { applied.append($0) }
+        model.apply(70, deferred: true)
+        model.apply(80, deferred: true)
+        model.commit()
+        #expect(applied == [70, 80])
+    }
 }
 
 private func near(_ a: Double, _ b: Double, _ tolerance: Double = 0.001) -> Bool { abs(a - b) <= tolerance }

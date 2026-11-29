@@ -70,11 +70,15 @@ final class SliderPopupModel {
     private(set) var value: Int
     let spec: SliderSpec
     @ObservationIgnored private let onSet: (Int) -> Void
+    /// A drag applies each value at once instead of on release: the game background's blur and opacity, whose effect the
+    /// player watches behind the popover while dragging.
+    @ObservationIgnored private let live: Bool
     @ObservationIgnored private var pending = false
 
-    init(spec: SliderSpec, onSet: @escaping (Int) -> Void) {
+    init(spec: SliderSpec, live: Bool = false, onSet: @escaping (Int) -> Void) {
         self.spec = spec
         value = spec.value
+        self.live = live
         self.onSet = onSet
     }
 
@@ -89,7 +93,7 @@ final class SliderPopupModel {
         let next = spec.snap(raw)
         guard next != value else { return false }
         value = next
-        if deferred { pending = true } else { pending = false; onSet(next) }
+        if deferred && !live { pending = true } else { pending = false; onSet(next) }
         return true
     }
 
@@ -533,7 +537,8 @@ struct RowPopupState {
             return RowPopupState(id: row.id, kind: kind, focus: FocusModel(initial: RowPopover.optionID(selected ?? 0)), slider: nil)
         case .slider:
             guard let spec = SliderSpec(row.value) else { return nil }
-            return RowPopupState(id: row.id, kind: kind, focus: FocusModel(), slider: SliderPopupModel(spec: spec, onSet: onSet))
+            let live = row.id == AppearanceForm.heroBlur || row.id == AppearanceForm.heroOpacity
+            return RowPopupState(id: row.id, kind: kind, focus: FocusModel(), slider: SliderPopupModel(spec: spec, live: live, onSet: onSet))
         }
     }
 
