@@ -63,6 +63,23 @@ import Testing
         model.register("b", frame: CGRect(x: 50, y: 0, width: 10, height: 10)) {}
         #expect(model.focused == AnyHashable("b"))
     }
+
+    @Test func aCoveredScreenKeepsItsFocusWhileSomeOfItsItemsAreStillThere() async {
+        // The library's top navigation goes with the screen change before its covers: the focus on Settings' button must not
+        // fall to the cover nearest to it, the return lands on the game that was left
+        let navigator = Navigator(root: .start, focus: "start")
+        navigator.push(.home(hostID: "pc"), focus: "nav-settings")
+        let home = navigator.focus
+        home.register("nav-settings", frame: CGRect(x: 600, y: 10, width: 50, height: 50)) {}
+        home.register("app-6", frame: CGRect(x: 600, y: 600, width: 200, height: 300)) {}
+        navigator.push(.settings, focus: "first-row")
+        #expect(home.parked && !navigator.focus.parked)
+        home.unregister("nav-settings")
+        await Task.yield()
+        #expect(home.focused == AnyHashable("nav-settings"))
+        _ = navigator.back()
+        #expect(!home.parked)
+    }
 }
 
 /// Cases from StagePlannerTest in DELOS for Android, plus the owner's Apple devices.

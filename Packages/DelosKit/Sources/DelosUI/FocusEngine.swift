@@ -161,6 +161,10 @@ public final class FocusModel {
     /// scroll view follows that move (docs/ARCHITECTURE.md, "Pointer"), so the trackpad's or the wheel's own scroll is the
     /// only one and a hover never runs a row away under the pointer. Every scroll that follows the focus asks it first.
     @ObservationIgnored private(set) var pointerMoved = false
+    /// Another screen is on top of this one's (``Navigator``): its items leave with the screen transition, and the focus
+    /// must stay where it was for the way back instead of falling to a neighbour that is still fading out (a cover two to
+    /// the right of the game left for Settings, because the top navigation's items had gone first).
+    @ObservationIgnored var parked = false
 
     public init(initial: AnyHashable? = nil) {
         focused = initial
@@ -273,7 +277,7 @@ public final class FocusModel {
         // A screen that leaves unregisters all its items one after the other: its focus must stay on the item it had, for
         // the way back. So the focus moves on only if other items are still there once the layout has settled.
         Task { [weak self] in
-            guard let self, focused == id, frames[id] == nil, let next = fallback(near: last) else { return }
+            guard let self, !parked, focused == id, frames[id] == nil, let next = fallback(near: last) else { return }
             move(to: next)
         }
     }

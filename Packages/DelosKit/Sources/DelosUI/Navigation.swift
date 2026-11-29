@@ -98,7 +98,10 @@ public final class Navigator {
         public let focus: FocusModel
     }
 
-    public private(set) var stack: [Entry]
+    public private(set) var stack: [Entry] {
+        // Only the top screen's focus may move on by itself (``FocusModel/parked``)
+        didSet { for (index, entry) in stack.enumerated() { entry.focus.parked = index != stack.count - 1 } }
+    }
     /// The focus of a sheet or a list of values the screen shown has open (the library filter, the Artwork filter, Settings'
     /// search and pickers): while it is set the focus engine of tvOS keeps every other item, the top navigation's too, from
     /// taking the system focus (``ShellRouter/modalFocus``). Cleared when the screen changes.
