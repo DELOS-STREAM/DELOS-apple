@@ -430,3 +430,23 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   with the current choice in all ten languages and offer only resolutions a console streams. Pairing keeps the saved
   account first and highlighted, and searching is a circle beside the consoles with a status dot for awake consoles.
   Video queue, packet-loss prevention, sound on device and the DualSense USB option are not offered yet.
+- **Leaving the library**: the game background now fades out in place over the whole screen instead of jumping to a
+  hard-edged block in the lower right and fading there. A "Still" animated background regains its full brightness after
+  the library, and only the screen transition animates a screen change, so hints and the top bar keep their own timing.
+- **Game info timing**: Back pressed right after opening game info is no longer undone by the opening, and the sections
+  fade in after the cover lands instead of appearing at once. Artwork shows its loading state instead of a brief "no game"
+  message for a game that is already matched.
+- **Pairing and start**: Pair a new PC uses the add-device icon, the PIN screen tries a PC whose last known state is
+  offline instead of refusing it, and Skip to home connects to the PC as a choice on the start screen does, waking a
+  sleeping PC. The network warning appears on the start screen only. Looking for PCs stops after Start, Devices and
+  Pair are left, saving battery and network.
+- **Settings sliders and values**: a dragged slider saves its value once, when the finger lifts; the game background's
+  blur and opacity still follow the finger. The blur preview stays visible while the new blur renders, a manual bitrate
+  outside the allowed range shows the value actually used, and App settings works out its rows once per update.
+- **Clipboard on app switching**: with Smart Clipboard Sync, switching away from a stream brings the PC's clipboard to
+  this device, and returning sends what was copied meanwhile to the PC.
+- **Stream details**: the stream menu no longer opens on a stream that ended while the connection test runs, popovers keep
+  their content while they close, and the PlayStation microphone state belongs to the current session. Native trailers
+  restore the previous audio session, the full keyboard's edge bump is not cut short, input encryption keys always come
+  from the system's secure random source, and a cover animation no longer goes blank when another copy of it stops.
+- **Welcome film sound**: the soundtrack resumes after Control Center or a notification interrupted it.
