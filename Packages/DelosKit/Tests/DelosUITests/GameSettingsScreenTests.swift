@@ -9,6 +9,20 @@ import Testing
     private let app = HostApp(id: 7, title: "Hades")
     private let device = StreamDevice(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [.h264, .hevc])
 
+    @Test func unavailableRowsIgnoreBothHorizontalDirections() throws {
+        let (model, _, _) = make()
+        let row = try #require(model.rows.first { $0.id == SettingKey.upscalerMode.rawValue })
+        #expect(!row.enabled)
+        var changes = 0
+        for direction in [-1, 1] {
+            #expect(!GameSettingsScreen.stepHorizontally(row, by: direction, repeatCount: 0) { _ in
+                changes += 1
+                return true
+            })
+        }
+        #expect(changes == 0)
+    }
+
     private func make() -> (model: GameSettingsModel, game: GameSettingsStore, streams: StreamSettingsStore) {
         let suite = "delos.tests.\(UUID().uuidString)"
         let streams = StreamSettingsStore(suiteName: suite)
