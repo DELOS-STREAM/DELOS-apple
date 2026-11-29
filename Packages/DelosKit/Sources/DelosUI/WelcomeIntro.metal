@@ -4,14 +4,16 @@ using namespace metal;
 
 static float radians(float degrees) { return degrees * (M_PI_F / 180.0f); }
 
-[[ stitchable ]] half4 delosIntroWave(float2 p, SwiftUI::Layer content, float2 center, float radius, float progress, float scale) {
+// [size]: the layer's size. A sample bent past the screen's edge is taken from the edge (clamped, as Android's shader does),
+// never from outside the layer, where nothing is drawn and the background looked torn off the edges in black.
+[[ stitchable ]] half4 delosIntroWave(float2 p, SwiftUI::Layer content, float2 center, float radius, float progress, float scale, float2 size) {
     float2 d = p - center;
     float dist = length(d);
     float x = (dist - radius) / ((90.0 + 220.0 * progress) * scale);
     float bend = x * exp(-x * x) * 1.65;
     float fade = pow(1.0 - progress, 1.4);
     float2 dir = dist > 0.001 ? d / dist : float2(0);
-    half4 c = content.sample(p - dir * bend * 90.0 * scale * fade);
+    half4 c = content.sample(clamp(p - dir * bend * 90.0 * scale * fade, float2(0.5), size - 0.5));
     c.rgb += half3(exp(-x * x * 2.0) * 0.14 * fade);
     return c;
 }

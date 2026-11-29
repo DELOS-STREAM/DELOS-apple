@@ -33,7 +33,7 @@ struct WelcomeIntro: View {
             ZStack {
                 ShellBackdrop(appearance: appearance, showsLibrary: false)
                     .layerEffect(ShaderLibrary.bundle(.module).delosIntroWave(
-                        .float2(center), .float(radius), .float(wave), .float(stage.scale)),
+                        .float2(center), .float(radius), .float(wave), .float(stage.scale), .float2(proxy.size)),
                         maxSampleOffset: CGSize(width: stage.px(100), height: stage.px(100)),
                         isEnabled: !reduced && time >= IntroTimeline.shock && wave < 1)
                 Color.black
@@ -156,6 +156,11 @@ struct WelcomeIntro: View {
         var last = clock.now
         // An output that never reports a heard sample (no audio route) must not hold the film on black forever
         var silentMs = 0.0
+        // One step per frame the display shows (120 Hz on ProMotion): a 16 ms sleep stepped the dust at under 60 Hz and
+        // out of step with the display
+        let display = DisplayFrames()
+        var frames = display.frames()?.makeAsyncIterator()
+        defer { display.stop() }
         while !Task.isCancelled {
             let now = clock.now
             let delta = last.duration(to: now)
@@ -167,7 +172,11 @@ struct WelcomeIntro: View {
                 playhead = IntroTimeline.advance(playhead, heard: sound ? heard : nil, frameMs: ms)
             }
             last = now
-            do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+            if frames != nil {
+                guard await frames?.next() != nil else { return }
+            } else {
+                do { try await Task.sleep(for: .milliseconds(8)) } catch { return }
+            }
         }
     }
 
