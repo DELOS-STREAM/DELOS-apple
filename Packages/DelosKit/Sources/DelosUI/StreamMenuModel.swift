@@ -69,12 +69,16 @@ struct StreamMenuCapabilities: Equatable, Sendable {
 /// What the popover above the dock shows; ``main`` is no popover (the dock alone). `MenuPage` of StreamMenuLayout.kt:26.
 enum MenuPage: Equatable, Sendable {
     case main, more, keys, commands, brightness, bitrate, upscaler, frameGeneration, mouse, rumble
+    case category(StreamMoreSection)
 
     /// The page B goes back to: the dock for the pages of a tile, More for the pages that More opens.
     var parent: MenuPage? {
         switch self {
         case .main: nil
-        case .keys, .commands, .mouse, .rumble: .more
+        case .keys, .mouse: .category(.input)
+        case .commands: .category(.pc)
+        case .rumble: .category(.controller)
+        case .category: .more
         case .more, .brightness, .bitrate, .upscaler, .frameGeneration: .main
         }
     }
@@ -83,7 +87,7 @@ enum MenuPage: Equatable, Sendable {
     var barItem: BarItem? {
         switch self {
         case .main: nil
-        case .more, .keys, .commands, .mouse, .rumble: .more
+        case .more, .category, .keys, .commands, .mouse, .rumble: .more
         case .brightness: .brightness
         case .bitrate: .bitrate
         case .upscaler: .upscaler
@@ -98,6 +102,7 @@ enum MenuPage: Equatable, Sendable {
         case .commands: .commands
         case .mouse: .mouseMode
         case .rumble: .rumble
+        case .category(let category): category.rowID
         default: nil
         }
     }
@@ -105,6 +110,11 @@ enum MenuPage: Equatable, Sendable {
 
 /// The rows of the pages by their focus id, the More page's in Android's order (StreamMenuRoot.kt:484-501).
 enum MenuRowID: String, Sendable {
+    case categoryInput = "more-category-input"
+    case categoryController = "more-category-controller"
+    case categoryDisplay = "more-category-display"
+    case categoryPC = "more-category-pc"
+    case categoryConsole = "more-category-console"
     case keys = "more-keys"
     case sendClipboard = "more-send-clipboard"
     case getClipboard = "more-get-clipboard"
@@ -261,7 +271,7 @@ enum StreamMenuLayout {
         case .bitrate: 860.0
         case .upscaler: 980.0
         case .frameGeneration: 920.0
-        case .more, .keys, .commands, .mouse, .rumble: 920.0
+        case .more, .category, .keys, .commands, .mouse, .rumble: 920.0
         }
         // A stage narrower than the card keeps its margins and the card gets what is left
         return min(natural, stageWidth - 2 * margin)

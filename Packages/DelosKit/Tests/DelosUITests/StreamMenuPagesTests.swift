@@ -6,38 +6,36 @@ import Testing
 
 @MainActor
 @Suite struct StreamMenuPagesTests {
-    @Test func moreCategoriesOrderRowsAndSkipHeadingsInFocus() {
-        let pcIDs = ["more-keys", "more-mouse-mode", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard",
-                     "more-touch-sensitivity", "more-rumble", "controller_rumble_intensity", "more-gyro-smoothing",
-                     "more-zoom", "brightness-screen", "more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"]
-        let psIDs = ["ps-create", "ps-microphone", "more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h",
-                     "ps-gyro-v", "more-gyro-smoothing", "more-zoom", "list_video_scale_mode", "more-onscreen-controls",
-                     "more-osc-opacity", "more-touch-sensitivity"]
-        for (ids, ps, sections) in [(pcIDs, false, [StreamMoreSection.input, .controller, .display, .pc]),
-                                    (psIDs, true, [.console, .controller, .display, .input])] {
-            let rows = ids.reversed().map { StreamMenuRow(id: $0, icon: "", label: "", value: .action, help: "", activate: {}) }
-            let grouped = StreamMoreSection.grouped(rows, playStation: ps)
-            #expect(grouped.map(\.id) == ids)
-            #expect(grouped.compactMap(\.section) == sections)
-            #expect(StreamMenuContent.rows(grouped).ids == ids.map { StreamMenuState.rowID($0) })
-            let firstHidden = StreamMoreSection.grouped(Array(grouped.dropFirst()), playStation: ps)
-            #expect(firstHidden.first?.section == sections.first)
-            #expect(firstHidden.compactMap(\.section) == sections)
-            for section in sections {
-                let visible = grouped.filter { row in
-                    // Remove one complete section, retaining all other visibility conditions.
-                    var active: StreamMoreSection?
-                    for candidate in grouped {
-                        if let heading = candidate.section { active = heading }
-                        if candidate.id == row.id { return active != section }
-                    }
-                    return false
-                }
-                #expect(!StreamMoreSection.grouped(visible, playStation: ps).compactMap(\.section).contains(section))
+    @Test func moreCategoriesOpenOrderedSubpagesAndHideEmptyCategories() {
+        let pcGroups: [(StreamMoreSection, [String])] = [
+            (.display, ["more-zoom", "brightness-screen"]),
+            (.controller, ["more-rumble", "controller_rumble_intensity", "more-gyro-smoothing"]),
+            (.input, ["more-mouse-mode", "more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard", "more-keys"]),
+            (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])
+        ]
+        let psGroups: [(StreamMoreSection, [String])] = [
+            (.console, ["ps-create", "ps-microphone"]),
+            (.display, ["list_video_scale_mode", "more-zoom"]),
+            (.controller, ["more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h", "ps-gyro-v", "more-gyro-smoothing"]),
+            (.input, ["more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity"])
+        ]
+        for (ps, groups) in [(false, pcGroups), (true, psGroups)] {
+            let rows = groups.flatMap(\.1).reversed().map {
+                StreamMenuRow(id: $0, icon: "", label: "", value: .action, help: "", activate: {})
+            }
+            #expect(StreamMoreSection.categories(rows, playStation: ps) == groups.map(\.0))
+            for (category, ids) in groups {
+                #expect(category.rows(in: rows, playStation: ps).map(\.id) == ids)
+                let visible = rows.filter { !ids.contains($0.id) }
+                #expect(!StreamMoreSection.categories(visible, playStation: ps).contains(category))
+                #expect(category.rows(in: Array(rows.dropFirst()), playStation: ps).map(\.id)
+                        == ids.filter { $0 != rows.first?.id })
+                #expect(StreamMenuNavigation.afterBack(.category(category))
+                        == PageExit(page: .more, focusTile: nil, focusRow: category.rowID))
             }
         }
-        #expect(StreamMoreSection.grouped([], playStation: false).isEmpty)
-        #expect(StreamMoreSection.grouped([], playStation: true).isEmpty)
+        #expect(StreamMoreSection.categories([], playStation: false).isEmpty)
+        #expect(StreamMoreSection.categories([], playStation: true).isEmpty)
     }
 
     @Test func theMenuWritesItsChangesOnceTheySettleOrWhenFlushed() {
@@ -88,7 +86,7 @@ import Testing
     @Test func anOutsideTapDoesNothingWhileTheMenuCloses() {
         #expect(StreamMenuNavigation.afterOutsideTap(.main, closing: true) == .none)
         #expect(StreamMenuNavigation.afterOutsideTap(.main) == .closeMenu)
-        #expect(StreamMenuNavigation.afterBack(.rumble) == PageExit(page: .more, focusTile: nil, focusRow: .rumble))
+        #expect(StreamMenuNavigation.afterBack(.rumble) == PageExit(page: .category(.controller), focusTile: nil, focusRow: .rumble))
         #expect(StreamMenuNavigation.afterBack(.upscaler) == PageExit(page: .main, focusTile: .upscaler, focusRow: nil))
     }
 

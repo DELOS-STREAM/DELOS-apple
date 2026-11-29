@@ -694,8 +694,18 @@ final class StreamController {
         case .main:
             return .rows([])
         case .more:
-            return .rows(StreamMoreSection.grouped(
-                menuVariant == .playStation ? playStationMoreRows : moreRows, playStation: menuVariant == .playStation))
+            let rows = menuVariant == .playStation ? playStationMoreRows : moreRows
+            return .rows(StreamMoreSection.categories(rows, playStation: menuVariant == .playStation).map { category in
+                let children = category.rows(in: rows, playStation: menuVariant == .playStation)
+                return StreamMenuRow(
+                    id: category.rowID.rawValue, icon: category.icon, label: category.label, value: .action,
+                    help: children.first?.help ?? "",
+                    activate: { [self] in openMenuPage(.category(category)) })
+            })
+        case .category(let category):
+            return .rows(category.rows(
+                in: menuVariant == .playStation ? playStationMoreRows : moreRows,
+                playStation: menuVariant == .playStation))
         case .brightness:
             return .rows([
                 StreamMenuRow(

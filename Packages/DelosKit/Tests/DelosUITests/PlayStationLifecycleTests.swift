@@ -80,10 +80,10 @@ import Testing
         let controller = StreamController { ConsoleSteps(calls) }
         controller.menuVariant = .playStation
         controller.playStationActions = actions
-        guard case .rows(let absent) = controller.menuContent(.more) else { Issue.record("Missing rows"); return }
+        guard case .rows(let absent) = controller.menuContent(.category(.console)) else { Issue.record("Missing rows"); return }
         #expect(!absent.contains { $0.id == "ps-microphone" })
         actions.microphoneAvailable = true
-        guard case .rows(let present) = controller.menuContent(.more) else { Issue.record("Missing rows"); return }
+        guard case .rows(let present) = controller.menuContent(.category(.console)) else { Issue.record("Missing rows"); return }
         #if !os(tvOS)
         let settingBefore = controller.playStationSettings.microphone
         present.first { $0.id == "ps-microphone" }?.activate()
@@ -102,14 +102,14 @@ import Testing
         let old = ConsoleActions(calls)
         old.microphoneAvailable = true
         controller.playStationActions = old
-        guard case .rows(let first) = controller.menuContent(.more) else { Issue.record("Missing rows"); return }
+        guard case .rows(let first) = controller.menuContent(.category(.console)) else { Issue.record("Missing rows"); return }
         try #require(first.first { $0.id == "ps-microphone" }).activate()
         #expect(old.microphoneMuted)
 
         let fresh = ConsoleActions(calls)
         fresh.microphoneAvailable = true
         controller.playStationActions = fresh
-        guard case .rows(let next) = controller.menuContent(.more) else { Issue.record("Missing rows"); return }
+        guard case .rows(let next) = controller.menuContent(.category(.console)) else { Issue.record("Missing rows"); return }
         let row = try #require(next.first { $0.id == "ps-microphone" })
         guard case .toggle(let on) = row.value else { Issue.record("Missing toggle"); return }
         #expect(on)

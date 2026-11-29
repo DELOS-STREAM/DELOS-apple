@@ -593,7 +593,7 @@ private final class OscSink: StreamInputSink, @unchecked Sendable {
         let (controller, steps, controls) = await streaming()
         var kept: [Int] = []
         controller.onScreenOpacityChosen = { kept.append($0) }
-        guard case let .rows(rows) = controller.menuContent(.more) else { Issue.record("More has rows"); return }
+        guard case let .rows(rows) = controller.menuContent(.category(.input)) else { Issue.record("Input has rows"); return }
         let toggle = try #require(rows.first { $0.id == MenuRowID.onScreenControls.rawValue })
         guard case .toggle(true) = toggle.value else { Issue.record("on"); return }
         let opacity = try #require(rows.first { $0.id == MenuRowID.onScreenOpacity.rawValue })
@@ -603,14 +603,14 @@ private final class OscSink: StreamInputSink, @unchecked Sendable {
         toggle.activate()
         #expect(!controls.visible)
         #expect(steps.sink.controllers.last?.mask == 0, "controller 0 left the PC's mask")
-        guard case let .rows(after) = controller.menuContent(.more), case .toggle(false) = after.first(where: { $0.id == MenuRowID.onScreenControls.rawValue })?.value
+        guard case let .rows(after) = controller.menuContent(.category(.input)), case .toggle(false) = after.first(where: { $0.id == MenuRowID.onScreenControls.rawValue })?.value
         else { Issue.record("off"); return }
     }
 
     @Test func withoutControlsTheMorePageHasNoRowsForThem() async {
         let steps = OscSteps()
         let controller = StreamController { steps }
-        guard case let .rows(rows) = controller.menuContent(.more) else { return }
+        guard case let .rows(rows) = controller.menuContent(.category(.input)) else { return }
         #expect(!rows.contains { $0.id == MenuRowID.onScreenControls.rawValue })
     }
 

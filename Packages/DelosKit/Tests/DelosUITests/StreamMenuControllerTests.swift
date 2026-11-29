@@ -129,13 +129,13 @@ private func streaming(
         defer { defaults.removePersistentDomain(forName: suite) }
         controller.playStationSettings = PlayStationSettings(defaults: defaults)
         controller.playStationSettings.gyroAim = "off"
-        guard case .rows(let rows) = controller.menuContent(.more) else { return }
-        #expect(rows.map(\.id) == ["ps-create", MenuRowID.rumble.rawValue, "controller_rumble_intensity",
-                                 "ps-gyro", MenuRowID.gyroSmoothing.rawValue, MenuRowID.zoom.rawValue,
-                                 "list_video_scale_mode", MenuRowID.touchSensitivity.rawValue])
-        #expect(rows.compactMap(\.section) == [.console, .controller, .display, .input])
+        guard case .rows(let categories) = controller.menuContent(.more) else { return }
+        #expect(categories.map(\.id) == [MenuRowID.categoryConsole, .categoryDisplay, .categoryController, .categoryInput].map(\.rawValue))
+        guard case .rows(let rows) = controller.menuContent(.category(.controller)) else { return }
+        #expect(rows.map(\.id) == [MenuRowID.rumble.rawValue, "controller_rumble_intensity",
+                                 "ps-gyro", MenuRowID.gyroSmoothing.rawValue])
         controller.playStationSettings.gyroAim = "always"
-        guard case .rows(let enabledRows) = controller.menuContent(.more) else { return }
+        guard case .rows(let enabledRows) = controller.menuContent(.category(.controller)) else { return }
         #expect(enabledRows.filter { ["ps-gyro-h", "ps-gyro-v", MenuRowID.gyroSmoothing.rawValue].contains($0.id) }.map(\.id)
                 == ["ps-gyro-h", "ps-gyro-v", MenuRowID.gyroSmoothing.rawValue])
         await controller.leave(quit: false)
@@ -144,7 +144,7 @@ private func streaming(
     @Test func pictureScaleIsConsoleOnlyAndChangesLiveWithPersistence() async throws {
         let (controller, _) = await streaming()
         defer { Task { await controller.leave(quit: false) } }
-        guard case .rows(let pcRows) = controller.menuContent(.more) else { return }
+        guard case .rows(let pcRows) = controller.menuContent(.category(.display)) else { return }
         #expect(!pcRows.contains { $0.id == SettingKey.videoScaleMode.rawValue })
 
         let suite = "StreamScaleTests-\(UUID())"
@@ -160,7 +160,7 @@ private func streaming(
             settings.set(SettingKey.videoScaleMode.rawValue, $0.rawValue)
         }
         func row() throws -> StreamMenuRow {
-            guard case .rows(let rows) = controller.menuContent(.more) else {
+            guard case .rows(let rows) = controller.menuContent(.category(.display)) else {
                 throw NSError(domain: "StreamScaleTests", code: 1)
             }
             return try #require(rows.first { $0.id == SettingKey.videoScaleMode.rawValue })
@@ -245,10 +245,12 @@ private func streaming(
         controller.openMenuPage(.brightness)
         controller.menuBack()
         controller.openMenuPage(.more)
+        controller.openMenuPage(.category(.input))
         controller.openMenuPage(.mouse)
         controller.menuBack()
         controller.menuBack()
-        #expect(cues == [.menuOpen, .menuClose, .menuOpen, .open, .back, .menuClose])
+        controller.menuBack()
+        #expect(cues == [.menuOpen, .menuClose, .menuOpen, .open, .open, .back, .back, .menuClose])
         await controller.leave(quit: false)
     }
 
@@ -285,7 +287,7 @@ private func streaming(
         controller.openMenuPage(.more)
         #expect(controller.menu.page == .more && controller.menu.isOpen)
         // The focus starts on the page's first row; the popover has a focus of its own
-        #expect(controller.menu.focus.focused == AnyHashable(StreamMenuState.rowID(MenuRowID.keys.rawValue)))
+        #expect(controller.menu.focus.focused == AnyHashable(StreamMenuState.rowID(MenuRowID.categoryController.rawValue)))
         controller.openMenuPage(.more)
         #expect(controller.menu.page == .main && controller.menuOpen, "the same tile again closes the popover, not the menu")
     }
@@ -307,8 +309,11 @@ private func streaming(
         controller.menu.open(.keys, focusing: StreamMenuState.pillID("0"))
         #expect(controller.menu.page == .keys)
         controller.menuBack()
-        #expect(controller.menu.page == .more)
+        #expect(controller.menu.page == .category(.input))
         #expect(controller.menu.focus.focused == AnyHashable(StreamMenuState.rowID(MenuRowID.keys.rawValue)))
+        controller.menuBack()
+        #expect(controller.menu.page == .more)
+        #expect(controller.menu.focus.focused == AnyHashable(StreamMenuState.rowID(MenuRowID.categoryInput.rawValue)))
         controller.menuBack()
         #expect(controller.menu.page == .main && controller.menuOpen)
         controller.menuBack()
@@ -400,7 +405,7 @@ private func streaming(
     @Test func moresSystemKeyboardRowClosesTheMenuAndTogglesTheSystemKeyboard() async throws {
         let (controller, _) = await streaming()
         controller.openMenu()
-        guard case let .rows(rows) = controller.menuContent(.more) else { Issue.record("More has rows"); return }
+        guard case let .rows(rows) = controller.menuContent(.category(.input)) else { Issue.record("Input has rows"); return }
         let row = try #require(rows.first { $0.id == MenuRowID.systemKeyboard.rawValue })
         #expect(row.label == L("stream_menu_row_system_keyboard") && row.help == L("stream_help_open_system_keyboard"))
         row.activate()
@@ -415,7 +420,7 @@ private func streaming(
         #expect(!controller.systemKeyboardShown)
         // No system keyboard (the Mac, Apple TV): no row, nothing to raise
         let (desktop, _) = await streaming(capabilities: StreamMenuCapabilities(systemKeyboard: false, brightness: false))
-        guard case let .rows(desktopRows) = desktop.menuContent(.more) else { Issue.record("More has rows"); return }
+        guard case let .rows(desktopRows) = desktop.menuContent(.category(.input)) else { Issue.record("Input has rows"); return }
         #expect(!desktopRows.contains { $0.id == MenuRowID.systemKeyboard.rawValue })
         desktop.toggleSystemKeyboard()
         #expect(!desktop.systemKeyboardShown)
@@ -504,11 +509,16 @@ private func streaming(
         let long = "A very long command name that goes on and on forever"
         let (controller, _) = await streaming(brightness: FakeBrightness(), commands: ["Steam", long])
         guard case let .rows(more) = controller.menuContent(.more) else { Issue.record("More has rows"); return }
-        // Android's category order; no touchscreen here: no Zoom, Touch sensitivity or on-screen controls.
-        #expect(more.map(\.id) == [
-            "more-keys", "more-mouse-mode", "more-system-keyboard", "more-rumble", "controller_rumble_intensity",
-            "more-gyro-smoothing", "brightness-screen", "more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager",
-        ])
+        #expect(more.map(\.id) == [MenuRowID.categoryDisplay, .categoryController, .categoryInput, .categoryPC].map(\.rawValue))
+        for category in [StreamMoreSection.display, .controller, .input, .pc] {
+            let row = more.first { $0.id == category.rowID.rawValue }
+            controller.openMenu()
+            row?.activate()
+            #expect(controller.menu.page == .category(category))
+            controller.menuBack()
+            #expect(controller.menu.page == .more)
+            #expect(controller.menu.focus.focused == AnyHashable(StreamMenuState.rowID(category.rowID.rawValue)))
+        }
         guard case let .pills(keys, _) = controller.menuContent(.keys) else { Issue.record("Keys has pills"); return }
         #expect(keys.count == 14 && keys.first?.label == L("game_menu_send_keys_esc"))
         #expect(keys.first?.help == L("stream_help_format_keys", L("game_menu_send_keys_esc")))
@@ -545,9 +555,9 @@ private func streaming(
         let focus = FocusModel()
         controller.openMenu()
         let task = StreamMenuState.rowID(MenuRowID.taskManager.rawValue)
-        controller.menu.open(.more, focusing: task)
+        controller.menu.open(.category(.pc), focusing: task)
         controller.menu.focus.register(AnyHashable(task), frame: CGRect(x: 0, y: 0, width: 1, height: 1)) {
-            if case let .rows(rows) = controller.menuContent(.more) { rows.first { $0.id == MenuRowID.taskManager.rawValue }?.activate() }
+            if case let .rows(rows) = controller.menuContent(.category(.pc)) { rows.first { $0.id == MenuRowID.taskManager.rawValue }?.activate() }
         }
         // A within the page's grace is the press that opened it: the Task manager row does not run
         #expect(StreamScreen.capture(.accept, controller: controller, focus: focus, at: .now))

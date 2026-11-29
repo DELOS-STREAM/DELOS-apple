@@ -29,8 +29,8 @@ struct StreamMenuModelTests {
         #expect(StreamMenuNavigation.afterBack(.main) == nil)
         #expect(StreamMenuNavigation.afterBack(.more) == PageExit(page: .main, focusTile: .more, focusRow: nil))
         #expect(StreamMenuNavigation.afterBack(.brightness) == PageExit(page: .main, focusTile: .brightness, focusRow: nil))
-        #expect(StreamMenuNavigation.afterBack(.keys) == PageExit(page: .more, focusTile: nil, focusRow: .keys))
-        #expect(StreamMenuNavigation.afterBack(.commands) == PageExit(page: .more, focusTile: nil, focusRow: .commands))
+        #expect(StreamMenuNavigation.afterBack(.keys) == PageExit(page: .category(.input), focusTile: nil, focusRow: .keys))
+        #expect(StreamMenuNavigation.afterBack(.commands) == PageExit(page: .category(.pc), focusTile: nil, focusRow: .commands))
     }
 
     @Test func aTapOutsideClosesThePopoverOnlyAndNeverResumes() {

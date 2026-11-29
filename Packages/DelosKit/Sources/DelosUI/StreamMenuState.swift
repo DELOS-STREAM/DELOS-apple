@@ -33,8 +33,6 @@ struct StreamMenuRow: Identifiable {
     var step: (@MainActor (Int) -> Void)?
     /// Replaces the value with a check and this word ("Active", "Problem").
     var confirmation: String?
-    /// Present only on the first visible row of a More category; never a focus item.
-    var section: StreamMoreSection?
 
     /// The slider's numbers for its touch popup and its text, nil for another row.
     var sliderSpec: SliderSpec? {
@@ -111,8 +109,8 @@ struct StreamMenuRow: Identifiable {
     }
 }
 
-/// Android's More categories: one list, with headings outside the focus graph.
-enum StreamMoreSection: String, CaseIterable {
+/// Android's More categories, each opening an existing popover page.
+enum StreamMoreSection: String, CaseIterable, Sendable {
     case input, controller, display, pc, console
 
     var label: String {
@@ -125,33 +123,48 @@ enum StreamMoreSection: String, CaseIterable {
         }
     }
 
-    private static let consoleGroups: [(StreamMoreSection, [String])] = [
-            (.console, ["ps-create", "ps-microphone"]),
-            (.controller, ["more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h", "ps-gyro-v", "more-gyro-smoothing"]),
-            (.display, ["more-zoom", "list_video_scale_mode"]),
-            (.input, ["more-onscreen-controls", "more-osc-opacity", "more-touch-sensitivity"])
-        ]
-    private static let pcGroups: [(StreamMoreSection, [String])] = [
-            (.input, ["more-keys", "more-mouse-mode", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard", "more-touch-sensitivity"]),
-            (.controller, ["more-rumble", "controller_rumble_intensity", "more-gyro-smoothing"]),
-            (.display, ["more-zoom", "brightness-screen"]),
-            (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])
-        ]
-
-    static func grouped(_ rows: [StreamMenuRow], playStation: Bool) -> [StreamMenuRow] {
-        let groups = playStation ? consoleGroups : pcGroups
-        var result: [StreamMenuRow] = []
-        result.reserveCapacity(rows.count)
-        for (section, ids) in groups {
-            var first = true
-            for id in ids {
-                guard var row = rows.first(where: { $0.id == id }) else { continue }
-                row.section = first ? section : nil
-                result.append(row)
-                first = false
-            }
+    var rowID: MenuRowID {
+        switch self {
+        case .input: .categoryInput
+        case .controller: .categoryController
+        case .display: .categoryDisplay
+        case .pc: .categoryPC
+        case .console: .categoryConsole
         }
-        return result
+    }
+
+    var icon: String {
+        switch self {
+        case .input: Symbols.keyboardCommandKey
+        case .controller: Symbols.joystick
+        case .display: Symbols.brightnessMedium
+        case .pc: Symbols.terminal
+        case .console: Symbols.consoleCreate
+        }
+    }
+
+    private static let consoleGroups: [(StreamMoreSection, [String])] = [
+        (.console, ["ps-create", "ps-microphone"]),
+        (.display, ["list_video_scale_mode", "more-zoom"]),
+        (.controller, ["more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h", "ps-gyro-v", "more-gyro-smoothing"]),
+        (.input, ["more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity"])
+    ]
+    private static let pcGroups: [(StreamMoreSection, [String])] = [
+        (.display, ["more-zoom", "brightness-screen"]),
+        (.controller, ["more-rumble", "controller_rumble_intensity", "more-gyro-smoothing"]),
+        (.input, ["more-mouse-mode", "more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard", "more-keys"]),
+        (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])
+    ]
+
+    static func categories(_ rows: [StreamMenuRow], playStation: Bool) -> [StreamMoreSection] {
+        (playStation ? consoleGroups : pcGroups).compactMap { category, ids in
+            ids.contains(where: { id in rows.contains(where: { $0.id == id }) }) ? category : nil
+        }
+    }
+
+    func rows(in rows: [StreamMenuRow], playStation: Bool) -> [StreamMenuRow] {
+        let ids = (playStation ? Self.consoleGroups : Self.pcGroups).first { $0.0 == self }?.1 ?? []
+        return ids.compactMap { id in rows.first { $0.id == id } }
     }
 }
 
