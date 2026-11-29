@@ -36,7 +36,7 @@ import Testing
         #expect(log.commands == [.accept, .accept, .right, .accept, .right])
     }
 
-    @Test func disconnectNotificationCancelsTheHeldRepeat() async throws {
+    @Test func disconnectNotificationCancelsTheHeldRepeat() throws {
         let log = Log()
         let input = MenuInput(repeatAfter: .milliseconds(1), repeatEvery: .milliseconds(1)) { command, count in
             log.items.append((command, count))
@@ -45,10 +45,10 @@ import Testing
         defer { input.stop() }
         let controller = GCController.withExtendedGamepad(), id = ObjectIdentifier(controller)
         input.press(.right, from: "button", device: id)
+        let repeating = try #require(input.repeatTask)
         NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: controller)
-        let before = log.items.count
-        try await Task.sleep(for: .milliseconds(10))
-        #expect(log.items.count == before)
+        #expect(repeating.isCancelled)
+        #expect(input.repeatTask == nil)
         input.press(.right, from: "button", device: id)
         #expect(log.commands == [.right, .right])
     }

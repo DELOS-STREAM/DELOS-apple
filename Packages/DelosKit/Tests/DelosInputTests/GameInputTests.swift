@@ -128,14 +128,16 @@ private final class Record {
         #expect(sink.sent.isEmpty)
     }
 
-    @Test func stoppingCancelsTheDelayedInputGrab() async throws {
+    @Test func stoppingCancelsTheDelayedInputGrab() throws {
         let sink = EventSink()
         let input = GameInput(sink: sink) {}
         let record = Record()
         input.onEvent = { record.events.append($0) }
         for usage in [0xE0, 0xE2, 0xE1, 0x1D] { input.key(usage, pressed: true) }
+        let pending = try #require(input.inputGrabTask)
         input.stop()
-        try await Task.sleep(for: .milliseconds(300))
+        #expect(pending.isCancelled)
+        #expect(input.inputGrabTask == nil)
         #expect(input.inputGrabbed)
         #expect(record.events.isEmpty)
     }

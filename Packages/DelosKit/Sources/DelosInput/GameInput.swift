@@ -125,7 +125,7 @@ public final class GameInput {
     /// Counts down while Escape is held (``MenuKeyShortcut``).
     private var escapeHold: Task<Void, Never>?
     private let escapeHoldDuration: Duration
-    private var inputGrabTask: Task<Void, Never>?
+    private(set) var inputGrabTask: Task<Void, Never>?
     /// The motion readings the host asked for, by controller number (kept for a controller that arrives later).
     private var motionRequests: [UInt8: [MotionSensor: Int]] = [:]
     private let deviceMotion = DeviceMotion()

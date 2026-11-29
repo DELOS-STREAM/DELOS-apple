@@ -52,6 +52,8 @@ public final class MenuInput {
     private var stickDirection: [ObjectIdentifier: MenuCommand] = [:]
     /// The direction that is held (and who holds it: a button, a stick or a key) and its repeats.
     private var held: (source: AnyHashable, repeating: Task<Void, Never>)?
+    /// The current task lets lifecycle tests check cancellation without waiting for a repeat deadline.
+    var repeatTask: Task<Void, Never>? { held?.repeating }
     /// Every source that is down now. A second "down" of a source that has not come up is the system's own key repeat
     /// (or a device that reports twice), not a new press: it would start the repeats again and move the focus a step
     /// ahead of them.
