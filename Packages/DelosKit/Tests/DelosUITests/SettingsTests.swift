@@ -11,6 +11,14 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
     private let hdrPhone = StreamDevice(
         pixelWidth: 1290, pixelHeight: 2796, maxFramesPerSecond: 120, decodable: [.h264, .hevc, .hevcMain10], hdrDisplay: true)
 
+
+    @Test(arguments: [("0.1", "1", 1000), ("9999", "1000", 1_000_000), ("20.125", "20.125", 20_125)])
+    func manualBitrateTextShowsTheStoredValue(input: String, shown: String, kbps: Int) {
+        var form = StreamSettingsForm(settings: StreamSettings(), device: iPhone)
+        #expect(form.setText(SettingKey.customBitrate.rawValue, input) == nil)
+        #expect(form.settings.bitrateKbps == kbps)
+        #expect(form.catalogRow(SettingKey.customBitrate.rawValue)?.value == .text(shown))
+    }
     @Test func theHDRRowIsOfferedOnlyWithAnHDRDisplayAndAMain10Decoder() {
         let ids = { (device: StreamDevice) in StreamSettingsForm(settings: StreamSettings(), device: device).rows(.display).map(\.id) }
         #expect(ids(hdrPhone).contains("checkbox_enable_hdr"))
