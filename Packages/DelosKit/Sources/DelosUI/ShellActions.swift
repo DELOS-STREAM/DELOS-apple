@@ -499,17 +499,16 @@ final class ShellActions {
         go { navigator.push(.boot, focus: "begin") }
     }
 
-    /// "Skip to home" on the boot screen (shown only when PCs are paired already): a default profile, then straight
-    /// into the library of the first online paired PC, else the first one.
+    /// "Skip to home" on the boot screen (shown only when PCs are paired already): a default profile, then the first online
+    /// paired PC, else the first one, opened through the connect flow as a choice on the start screen is (Shell.kt:872
+    /// `devices.connect`): a sleeping PC is woken and waited for, and its library preloads behind the portal.
     func skipBoot() {
         let paired = hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }
         guard let host = paired.first(where: { $0.reachability == .online }) ?? paired.first else { return }
         let player = Avatar.all.firstIndex { $0.name == "Player" } ?? 0
         _ = profiles.create(name: L("shell_default_profile_name"), avatar: player)
-        go {
-            navigator.reset(to: .start, focus: startFocus())
-            navigator.openHome(hostID: host.id)
-        }
+        go { navigator.reset(to: .start, focus: startFocus()) }
+        connect(host.id)
     }
 
     /// Deletes the current profile at once (`deleteProfile`): choosing Delete is the confirmation. The toast undoes it
