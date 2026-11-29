@@ -43,6 +43,22 @@ func fakeTransport() -> SteamGridDB.Transport {
 @Suite struct ArtworkEmptyStateTests {
     private func model() async -> ArtworkModel { await makeArtworkModel() }
 
+    @Test func unknownMatchStaysLoadingUntilTheStoreWasRead() async {
+        let matched = await makeArtworkModel()
+        let fresh = ArtworkModel(hostID: "pc", app: matched.app, artwork: matched.artwork)
+        await fresh.load()
+        #expect(fresh.choices == .loading)
+        #expect(!fresh.matchLoaded)
+        await fresh.refresh()
+        #expect(fresh.matchLoaded)
+        #expect(fresh.match?.id == 7)
+        await fresh.load()
+        guard case .ready = fresh.choices else {
+            Issue.record("The existing match should load its grid")
+            return
+        }
+    }
+
     @Test func noImageAndNoFilterIsBareAndKeepsTheFirstChoice() {
         #expect(ArtworkEmpty(images: 3, filters: ArtFilters()) == nil)
         #expect(ArtworkEmpty(images: 0, filters: ArtFilters()) == .bare)

@@ -1332,8 +1332,10 @@ private struct BackgroundPreview: View {
         .frame(height: stage.cpx(150))
         .clipShape(RoundedRectangle(cornerRadius: stage.px(20)))
         .task(id: "\(hero?.id ?? "")/\(appearance.heroBlur)/\(area.width)x\(area.height)") {
-            rendered = nil
-            if let hero { rendered = await homeArt.background(hero, blur: appearance.heroBlur, area: area) }
+            guard let hero else { rendered = nil; return }
+            let image = await homeArt.background(hero, blur: appearance.heroBlur, area: area)
+            guard !Task.isCancelled else { return }
+            rendered = image
         }
     }
 }

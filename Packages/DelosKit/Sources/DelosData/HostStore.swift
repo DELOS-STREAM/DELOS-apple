@@ -16,6 +16,7 @@ public final class HostStore {
     @ObservationIgnored private let identities: ClientIdentityStore
     @ObservationIgnored private var cachedIdentity: ClientIdentity?
     @ObservationIgnored private var discovery: Task<Void, Never>?
+    private(set) var discoveryUsers = 0
     /// Counts each change of trust in a PC (pairing, unpairing). A request that waited across such a change is
     /// dropped: its answer was asked for under the old trust.
     @ObservationIgnored private var trustGenerations: [String: Int] = [:]
@@ -49,6 +50,7 @@ public final class HostStore {
 
     /// Starts looking for PCs on the local network; each one found is asked for its server info.
     public func startDiscovery() {
+        discoveryUsers += 1
         guard discovery == nil else { return }
         discovery = Task { [weak self] in
             for await event in HostDiscovery().events() {
@@ -59,6 +61,9 @@ public final class HostStore {
     }
 
     public func stopDiscovery() {
+        guard discoveryUsers > 0 else { return }
+        discoveryUsers -= 1
+        guard discoveryUsers == 0 else { return }
         discovery?.cancel()
         discovery = nil
     }

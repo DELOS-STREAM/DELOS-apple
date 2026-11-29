@@ -156,7 +156,7 @@ struct WelcomeIntro: View {
             let now = clock.now
             let delta = last.duration(to: now)
             let ms = Double(delta.components.seconds) * 1000 + Double(delta.components.attoseconds) / 1e15
-            if scenePhase != .background {
+            if scenePhase == .active {
                 let heard = sound ? playback.positionMs() : nil
                 if heard == 0 { silentMs += ms } else { silentMs = 0 }
                 if silentMs > IntroTimeline.soundStartTimeout { sound = false }

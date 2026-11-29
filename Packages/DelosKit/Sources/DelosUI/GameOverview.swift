@@ -297,8 +297,11 @@ struct GameOverview: View {
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
                                 session.sectionFrames[section.rawValue] = $0
                             }
+                            // GameOverview.kt:326–333: sections fade only after the flight lands.
+                            .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                     }
                     credit.padding(.top, stage.px(80))
+                        .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                 }
             }
             .padding(.leading, stage.px(side))

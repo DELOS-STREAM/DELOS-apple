@@ -334,6 +334,7 @@ struct HomeScreen: View {
             // The flight starts on the next frame, from the card's place; a spring, so a Back mid-flight turns it around
             // from where it is, at its speed
             try? await Task.sleep(for: .milliseconds(16))
+            guard !Task.isCancelled, overview === session, session.phase == .opening else { return }
             #if DEBUG && canImport(UIKit)
             OverviewFrameLog.shared.start("open")
             OverviewFrameLog.shared.mark(String(format: "v=%.2f alpha=%.2f", velocity, session.fromOpacity))

@@ -112,7 +112,10 @@ struct StartScreen: View {
             pairing = PlayStationPreview.pairing()
             #endif
         }
-        .onDisappear { actions.navigator.releaseInput(focus) }
+        .onDisappear {
+            hosts.stopDiscovery()
+            actions.navigator.releaseInput(focus)
+        }
         .onChange(of: initialPC) { _, next in if !playStation.active { focus.focus(next) } }
         .task {
             let ids = hosts.paired.map(\.id)
@@ -501,7 +504,7 @@ public struct DelosRoot: View {
         // An "up" of a key may never come after the app lost the keyboard
         .onChange(of: scenePhase, initial: true) { _, now in
             if now != .active { input?.forgetDown() }
-            if now != .active { introPlayback.stop() }
+            if now == .active { introPlayback.resume() } else { introPlayback.pause() }
             // A process the system ends while the app is in front is an unclean exit (Apple TV's only signal of one)
             CrashReporter.setForeground(now == .active)
         }
@@ -808,5 +811,6 @@ public struct DelosRoot: View {
 
 /// Changes the screen with the shared screen transition (`.screen` of the prototype: a fade with a slight zoom).
 @MainActor func go(_ change: () -> Void) {
-    withAnimation(.easeOut(duration: 0.5), change)
+    // MotionKit.kt:618–625: only the screen transition supplies animation.
+    withTransaction(Transaction(animation: nil), change)
 }

@@ -21,6 +21,22 @@ import Testing
         return UserDefaults(suiteName: name)!
     }
 
+    @Test func discoverySurvivesOverlappingScreensAndStopsAtLastDeparture() {
+        let store = HostStore(defaults: suite())
+        store.startDiscovery()
+        store.startDiscovery()
+        #expect(store.discoveryUsers == 2)
+        store.stopDiscovery()
+        #expect(store.discoveryUsers == 1)
+        store.stopDiscovery()
+        #expect(store.discoveryUsers == 0)
+        store.stopDiscovery()
+        #expect(store.discoveryUsers == 0)
+        store.startDiscovery()
+        #expect(store.discoveryUsers == 1)
+        store.stopDiscovery()
+    }
+
     @Test func onlyPairedPCsAreKeptAcrossLaunchesAndComeBackOffline() throws {
         let defaults = suite()
         let store = HostStore(defaults: defaults)
