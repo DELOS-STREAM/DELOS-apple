@@ -24,8 +24,17 @@ the cross-platform test vectors in `Packages/DelosKit/Tests/DelosPlayStationTest
 | Broadcast search | Needs Apple's multicast networking entitlement; without it the search goes to a typed or stored address | Platform policy |
 | PSN sign-in on Apple TV | The account ID is typed in | tvOS has no web view |
 | Session in the background | Not kept for minutes | iOS suspends the app shortly after it leaves the foreground |
-| USB DualSense settings, sound on the device | Not offered | GameController owns the DualSense over USB and Bluetooth |
+| USB DualSense settings | Not offered | GameController owns the DualSense over USB and Bluetooth; no raw USB transport is exposed here |
+| Sound on device | Not offered | The PlayStation audio output has no preference consumer for this setting |
+| Video queue, prevent packet loss | Not offered | The PlayStation stream has no consumer for these preferences |
 | Frame generation | Not part of this port | Its own work item |
 | Microphone on Apple TV | Not offered | No microphone input for apps |
 
 Nothing here has been verified with a real console yet.
+
+## Settings and pairing
+
+The console resolution choices are 360p, 720p and 1080p, with console-specific help for resolution, frame rate, codec and HDR.
+Choice help starts with the current value. Settings use the same safe-area spacing and help components as PC settings.
+Pairing keeps a saved account as the first, primary action. Local search remains in the console row, with awake consoles
+marked by a green dot and pulse. Manual address entry is available separately.

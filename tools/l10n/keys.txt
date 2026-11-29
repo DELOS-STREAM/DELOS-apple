@@ -1,6 +1,13 @@
 # Android string resources that DELOS for Apple uses, one name per line. import_android.py copies them, with every
 # translation, into Packages/DelosKit/Sources/DelosUI/Resources/Localizable.xcstrings. Keep the list sorted by screen.
 
+# Console-specific settings descriptions
+ps_help_list_resolution
+ps_help_list_fps
+ps_help_video_format
+ps_help_checkbox_enable_hdr
+stream_menu_row_microphone
+
 # First run
 firstrun_boot_tagline
 firstrun_boot_begin

@@ -154,12 +154,12 @@ struct PlayStationPairingScreen: View {
     }
     private var firstFocus: String {
         switch model.step {
-        case .find: model.hosts.first.map { "ps-found-\($0.address)" } ?? "ps-address"
+        case .find: PlayStationPairingFocus.find(address: model.hosts.first?.address)
         case .account:
             #if canImport(WebKit) && !os(tvOS)
-            "ps-sign-in"
+            PlayStationPairingFocus.account(saved: world.store.accountID, webSignIn: true)
             #else
-            world.store.accountID.flatMap(PSAccountID.fromBase64) != nil ? "ps-account-keep" : "ps-account-manual"
+            PlayStationPairingFocus.account(saved: world.store.accountID, webSignIn: false)
             #endif
         case .pin: "ps-digit-1"
         case .done: model.pairedConsole == nil ? "ps-done" : "ps-play"
@@ -189,27 +189,29 @@ struct PlayStationPairingScreen: View {
     private var find: some View {
         VStack(spacing: stage.px(40)) {
             Heading(title: L("ps_find_title"), sub: L(model.busy ? "ps_find_searching" : model.hosts.isEmpty ? "ps_find_none" : "ps_find_found"))
-            if !model.hosts.isEmpty {
                 CircleRow {
                     ForEach(model.hosts, id: \.address) { host in
                         FocusItem(id: "ps-found-\(host.address)", model: focus, action: {
                             model.selected = host; model.step = .account
                         }) { focused in
                             CircleItem(icon: Symbols.consolePs5, label: host.name ?? host.address,
-                                       meta: L(host.awake ? "ps_find_on" : "ps_find_rest"), focused: focused)
+                                       meta: L(host.awake ? "ps_find_on" : "ps_find_rest"),
+                                       metaDot: host.awake ? .onlineGreen : nil, pulse: host.awake, focused: focused)
                         }
                     }
+                    FocusItem(id: "ps-search", model: focus, action: { model.search() }) { focused in
+                        CircleItem(icon: Symbols.search, label: L("ps_search_again"),
+                                   meta: L("ps_search_meta"), focused: focused)
+                    }
                 }
-            }
             HStack(spacing: stage.px(48)) {
                 button("ps-address", L("pairing_pc_address"), icon: Symbols.edit) {
-                    actions.layers.openDialog(DialogSpec(title: L("pairing_pc_address"), note: L("ps_find_searching"),
+                    actions.layers.openDialog(DialogSpec(title: L("pairing_pc_address"), note: L("ps_address_note"),
                         fields: [DialogField(icon: Symbols.edit, initial: model.address, maxLength: 253, address: true)],
                         confirm: L("ps_search_again")) { values in
                             model.address = values[0]; model.search(); return true
                         })
                 }
-                button("ps-search", L("ps_search_again"), icon: Symbols.search) { model.search() }
             }
             if model.broadcastDenied {
                 Text(L("ps_broadcast_denied")).font(DelosFonts.figtree(stage.tpx(22)))
@@ -224,10 +226,8 @@ struct PlayStationPairingScreen: View {
             #else
             Heading(title: L("ps_sign_in_title"), sub: L("ps_sign_in_note"))
             #endif
-            #if canImport(WebKit) && !os(tvOS)
-            button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark) { model.showSignIn = true }
-            #endif
             if let id = world.store.accountID, PSAccountID.fromBase64(id) != nil {
+                button("ps-account-keep", L("ps_sign_in_keep"), icon: Symbols.checkCircle, primary: true) { model.step = .pin }
                 Group {
                     #if os(tvOS)
                     Text(id)
@@ -235,8 +235,10 @@ struct PlayStationPairingScreen: View {
                     Text(id).textSelection(.enabled)
                     #endif
                 }.font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
-                button("ps-account-keep", L("ps_sign_in_keep"), icon: Symbols.checkCircle) { model.step = .pin }
             }
+            #if canImport(WebKit) && !os(tvOS)
+            button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark) { model.showSignIn = true }
+            #endif
             button("ps-account-manual", L("ps_account_manual"), icon: Symbols.edit) {
                 actions.layers.openDialog(DialogSpec(title: L("ps_account_manual"), note: L("ps_account_manual_note"),
                     fields: [DialogField(icon: Symbols.edit, initial: world.store.accountID ?? "", maxLength: 12)],
@@ -316,8 +318,8 @@ struct PlayStationPairingScreen: View {
                 .focusLook(focused, scale: 1, ring: 2, glowBlur: 0, glowY: 0)
         }
     }
-    private func button(_ id: String, _ title: String, icon: String, _ action: @escaping @MainActor @Sendable () -> Void) -> some View {
-        FocusItem(id: id, model: focus, action: action) { focused in PillButton(label: title, icon: icon, focused: focused) }
+    private func button(_ id: String, _ title: String, icon: String, primary: Bool = false, _ action: @escaping @MainActor @Sendable () -> Void) -> some View {
+        FocusItem(id: id, model: focus, action: action) { focused in PillButton(label: title, icon: icon, primary: primary, focused: focused) }
     }
     private func installInput() {
         actions.navigator.screenModal = focus
@@ -327,5 +329,16 @@ struct PlayStationPairingScreen: View {
             if command == .menu || command == .previousTab || command == .nextTab { return true }
             return false
         }
+    }
+}
+
+/// Initial targets follow Android's PsScreens: keep the account, or search the local network.
+enum PlayStationPairingFocus {
+    static func find(address: String?) -> String {
+        address.map { "ps-found-\($0)" } ?? "ps-search"
+    }
+    static func account(saved: String?, webSignIn: Bool) -> String {
+        if saved.flatMap(PSAccountID.fromBase64) != nil { return "ps-account-keep" }
+        return webSignIn ? "ps-sign-in" : "ps-account-manual"
     }
 }
