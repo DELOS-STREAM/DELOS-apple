@@ -274,6 +274,9 @@ private struct HeroLayer: View {
                     .transition(.opacity)
             }
         }
+        // Always the size of the screen: a ZStack whose last child is leaving collapses to a point at the centre, and the
+        // fading hero was then drawn from there (a hard-edged block in the lower right while Settings opened)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(Motion.fastOutSlowIn(900), value: art)
     }
 }
