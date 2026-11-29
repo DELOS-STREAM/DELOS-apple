@@ -132,6 +132,19 @@ private final class FakeEngine: Sendable {
         #expect(engine.starts.withLock { $0 } == 1)
     }
 
+    @Test func theProbeLeavesTheSoundToAnInterruption() {
+        // Another app's interruption does not refuse activation like a call; the probe must still not take the sound back
+        let engine = FakeEngine()
+        let restarter = engine.restarter()
+        restarter.setWanted(true)
+        restarter.handle(.interruptionBegan)
+
+        #expect(!restarter.handle(.probe(samples: 0, callbacks: 0)))
+        #expect(!restarter.handle(.probe(samples: 0, callbacks: 0)))
+        #expect(engine.activations.withLock { $0 } == 0 && engine.starts.withLock { $0 } == 0)
+        #expect(restarter.handle(.interruptionEnded(shouldResume: true)))
+    }
+
     @Test func aProbeRecoversAnEngineStoppedWithoutANotification() {
         let engine = FakeEngine()
         let restarter = engine.restarter()

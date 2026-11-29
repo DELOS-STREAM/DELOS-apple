@@ -79,6 +79,8 @@ final class AudioRestarter: Sendable {
                     state.rebuildPending = true
                     DiagLog.w("Audio", "Render callbacks stalled for 1 s with incoming samples; rebuilding engine")
                 }
+                // During an interruption the sound stays with its owner until it ends or the app becomes active again
+                if state.interrupted { return false }
             case .mediaServicesReset:
                 state.rebuildPending = true
             case .interruptionBegan:
