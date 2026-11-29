@@ -1125,7 +1125,7 @@ enum HelpDockLayout {
 
 /// The help under a compact list: the focused row's icon on an accent disc and its name, over the help, which scrolls
 /// by itself when it is long.
-private struct CompactHelpDock: View {
+internal struct CompactHelpDock: View {
     let tab: SettingsTab
     let row: SettingRow?
     let appearance: Appearance
@@ -1206,7 +1206,7 @@ private struct CompactHelpDock: View {
 
 /// The glass panel on the right: the focused row's icon on an accent disc, its name and its help (the tab's own when no
 /// row is focused). Long help scrolls by touch.
-private struct DescriptionPanel: View {
+internal struct DescriptionPanel: View {
     let tab: SettingsTab
     let row: SettingRow?
     let appearance: Appearance

@@ -21,23 +21,29 @@ struct PlayStationSettingsScreen: View {
     private var focused: SettingRow? { rows.first { AnyHashable($0.id) == focus.focused } }
     var body: some View {
         let margin = SettingsLayout.margin(stage)
-        let top = stage.compact ? SettingsLayout.compactListTop : SettingsLayout.listTop
+        let left = stage.compact ? margin : margin + stage.safe.leading
+        let right = stage.compact ? margin : margin + stage.safe.trailing
+        let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
+        let top = (stage.compact ? SettingsLayout.compactListTop : SettingsLayout.listTop) + stage.safe.top
         ZStack(alignment: .topLeading) {
             if !stage.compact {
                 Text(L("ps_settings_title")).font(DelosFonts.unbounded(stage.tpx(46))).foregroundStyle(colors.text.color)
-                    .offset(x: stage.px(margin), y: stage.px(124))
+                    .offset(x: stage.px(left), y: stage.px(124 + stage.safe.top))
             }
-            TabRow(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" }, collapse: stage.compact, left: margin, right: stage.width - margin) { select($0) }
-                .offset(y: stage.px(stage.compact ? SettingsLayout.compactTabsY : SettingsLayout.wideTabsY))
+            TabRow(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" }, collapse: stage.compact, left: left, right: stage.width - right) { select($0) }
+                .offset(y: stage.px((stage.compact ? SettingsLayout.compactTabsY : SettingsLayout.wideTabsY) + stage.safe.top))
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(36)) {
                     list
                     if !stage.compact { help.frame(width: stage.px(480)) }
                 }
-                if stage.compact { help.frame(height: stage.px(180)) }
+                if stage.compact {
+                    help.frame(height: stage.px(HelpDockLayout.height(stageHeight: stage.height,
+                        rowsTop: top, bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
+                }
             }
-            .frame(width: stage.px(stage.width - 2 * margin), height: stage.px(stage.height - top - SettingsLayout.bottom(scale: stage.textScale)))
-            .offset(x: stage.px(margin), y: stage.px(top))
+            .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
+            .offset(x: stage.px(left), y: stage.px(top))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task {
@@ -60,20 +66,21 @@ struct PlayStationSettingsScreen: View {
         .settingsListScroll(focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: tab, fadeTop: 14, fadeBottom: 90, compact: stage.compact)
     }
     private var help: some View {
-        VStack(alignment: .leading, spacing: stage.px(stage.compact ? 14 : 24)) {
-            HStack(spacing: stage.px(14)) {
-                SymbolView(symbol: focused?.icon ?? tabs[tab].icon, size: stage.compact ? 28 : 64, color: colors.accent)
-                if stage.compact { Text(focused?.label ?? tabs[tab].label).font(DelosFonts.unbounded(stage.tpx(22))).lineLimit(1) }
+        VStack(alignment: .leading, spacing: stage.px(10)) {
+            if stage.compact {
+                CompactHelpDock(tab: .stream, row: helpRow, appearance: Appearance())
+            } else {
+                DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance())
             }
-            if !stage.compact { Text(focused?.label ?? tabs[tab].label).font(DelosFonts.unbounded(stage.tpx(30))) }
-            ScrollView {
-                Text(focused?.help ?? L("ps_settings_note")).font(DelosFonts.figtree(stage.tpx(stage.compact ? 21 : 22)))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Text(L("settings_game_saved_note")).font(DelosFonts.figtree(stage.tpx(17)))
-        }.foregroundStyle(colors.text2.color).padding(stage.px(stage.compact ? 24 : 44))
-            .frame(maxHeight: .infinity, alignment: .topLeading)
-            .background(GlassShape(RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface, role: .panel))
+            HStack(spacing: stage.px(8)) {
+                SymbolView(symbol: Symbols.checkCircle, size: 18, color: colors.text3)
+                Text(L("settings_game_saved_note")).font(DelosFonts.figtree(stage.tpx(17)))
+            }.foregroundStyle(colors.text3.color).padding(.horizontal, stage.px(24))
+        }
+    }
+    private var helpRow: SettingRow {
+        focused ?? SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[tab].icon,
+                              label: tabs[tab].label, value: .toggle(false), help: L("ps_settings_note"))
     }
     private func select(_ value: Int) {
         let next = (value + tabs.count) % tabs.count
@@ -119,7 +126,7 @@ struct PlayStationSettingsScreen: View {
     }
     private func choices(_ key: String) -> [String] {
         switch key {
-        case "list_resolution": ["640x360", "960x540", "1280x720", "1920x1080"]
+        case "list_resolution": PlayStationSettingsHelp.resolutions
         case "list_fps": ["30", "60"]
         case "video_format": ["neverh265", "forceh265"]
         case "ps_audio_buffer": ["low", "normal", "high"]
@@ -146,7 +153,7 @@ struct PlayStationSettingsScreen: View {
     }
     private func psChoice(_ key: String, _ name: String, _ description: String, _ labels: [String]) -> SettingRow {
         let index = choices(key).firstIndex(of: settings.string(key)) ?? 0
-        return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.sportsEsports, label: L(name), value: .choice(label: labels[index], options: labels, selected: index), help: L(description))
+        return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.sportsEsports, label: L(name), value: .choice(label: labels[index], options: labels, selected: index), help: "\(labels[index])\n\n\(L(description))")
     }
     private var rows: [SettingRow] {
         let keys = [
@@ -175,7 +182,9 @@ struct PlayStationSettingsScreen: View {
             } else if case let .slider(range, step, divisor, unit) = spec.kind { value = .slider(value: settings.integer(key), range: range, step: step, divisor: divisor, unit: unit) }
             else { value = .toggle(settings.bool(key)) }
             let label = key == "list_rumble_feel" ? L("stream_menu_row_rumble_feel") : key == "checkbox_enable_rumble" ? L("title_enable_rumble") : spec.label
-            var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: label, value: value, help: key == "seekbar_bitrate_kbps" ? L("ps_settings_bitrate_zones") : spec.help ?? L("ps_settings_note"), enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
+            var help = key == "seekbar_bitrate_kbps" ? L("ps_settings_bitrate_zones") : PlayStationSettingsHelp.key(for: key).map { L($0) } ?? spec.help ?? L("ps_settings_note")
+            if case .choice(let current, _, _) = value { help = "\(current)\n\n\(help)" }
+            var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: label, value: value, help: help, enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
             if key == "seekbar_bitrate_kbps" {
                 row.sliderZones = [
                     SliderZone(limit: settings.idealBitrateKbps, color: .onlineGreen),
@@ -199,5 +208,19 @@ struct PlayStationSettingsScreen: View {
             #endif
         }
         return result
+    }
+}
+
+/// Console-specific descriptions from Android's PsSettingsScreen.
+enum PlayStationSettingsHelp {
+    static let resolutions = ["640x360", "1280x720", "1920x1080"]
+    static func key(for setting: String) -> String? {
+        switch setting {
+        case "list_resolution": "ps_help_list_resolution"
+        case "list_fps": "ps_help_list_fps"
+        case "video_format": "ps_help_video_format"
+        case "checkbox_enable_hdr": "ps_help_checkbox_enable_hdr"
+        default: nil
+        }
     }
 }

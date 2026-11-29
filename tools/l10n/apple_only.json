@@ -1,4 +1,16 @@
 {
+  "ps_address_note": {
+    "en": "Enter the address of a console on your local network.",
+    "cs": "Zadej adresu konzole v místní síti.",
+    "de": "Gib die Adresse einer Konsole in deinem lokalen Netzwerk ein.",
+    "es": "Introduce la dirección de una consola en tu red local.",
+    "fr": "Saisis l’adresse d’une console sur ton réseau local.",
+    "ja": "ローカルネットワーク上のコンソールのアドレスを入力してください。",
+    "ko": "로컬 네트워크에 있는 콘솔의 주소를 입력하세요.",
+    "pt-BR": "Introduz o endereço de uma consola na tua rede local.",
+    "uk": "Введи адресу консолі в локальній мережі.",
+    "zh-Hans": "输入本地网络中主机的地址。"
+  },
   "frame_generation_unavailable_metal": {
     "cs": "Při vykreslování přes zobrazovací vrstvu není dostupné. DELOS Tide vyžaduje Metal.",
     "de": "Mit dem Display-Layer-Renderer nicht verfügbar. DELOS Tide erfordert Metal.",

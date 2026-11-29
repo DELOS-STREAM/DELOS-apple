@@ -1,6 +1,396 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "stream_menu_row_microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Micrófono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Micro"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイク"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마이크"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfone"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мікрофон"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风"
+          }
+        }
+      }
+    },
+    "ps_help_list_resolution": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolution the console sends: 360p, 720p or 1080p. More pixels mean more detail and load."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozlišení, které konzole posílá: 360p, 720p nebo 1080p. Víc pixelů znamená víc detailů i větší zátěž."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auflösung, die die Konsole sendet: 360p, 720p oder 1080p. Mehr Pixel bedeuten mehr Details und mehr Last."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolución que envía la consola: 360p, 720p o 1080p. Más píxeles, más detalle y más carga."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résolution envoyée par la console : 360p, 720p ou 1080p. Plus de pixels, plus de détails et plus de charge."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールが送る解像度：360p、720p または 1080p。画素が多いほど精細ですが負荷も増えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 보내는 해상도: 360p, 720p 또는 1080p. 픽셀이 많을수록 선명하지만 부하도 커집니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolução que o console envia: 360p, 720p ou 1080p. Mais pixels, mais detalhe e mais carga."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Роздільність, яку надсилає консоль: 360p, 720p або 1080p. Більше пікселів — більше деталей і більше навантаження."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机发送的分辨率：360p、720p 或 1080p。像素越多，细节越多，负载也越高。"
+          }
+        }
+      }
+    },
+    "ps_help_list_fps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frames per second the console sends: 30 or 60."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snímky za sekundu, které konzole posílá: 30 nebo 60."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilder pro Sekunde, die die Konsole sendet: 30 oder 60."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotogramas por segundo que envía la consola: 30 o 60."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images par seconde envoyées par la console : 30 ou 60."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールが送る 1 秒あたりのフレーム数：30 または 60。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 보내는 초당 프레임 수: 30 또는 60."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quadros por segundo que o console envia: 30 ou 60."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадрів за секунду, які надсилає консоль: 30 або 60."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机发送的每秒帧数：30 或 60。"
+          }
+        }
+      }
+    },
+    "ps_help_video_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec the console encodes with: HEVC, or H.264 for older decoders."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kodek, kterým konzole kóduje: HEVC, nebo H.264 pro starší dekodéry."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec, mit dem die Konsole kodiert: HEVC oder H.264 für ältere Decoder."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Códec con el que codifica la consola: HEVC, o H.264 para decodificadores antiguos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec utilisé par la console : HEVC, ou H.264 pour les décodeurs plus anciens."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールのエンコード方式：HEVC、または古いデコーダー向けの H.264。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 인코딩하는 코덱: HEVC 또는 오래된 디코더용 H.264."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec com que o console codifica: HEVC, ou H.264 para decodificadores mais antigos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кодек, яким кодує консоль: HEVC або H.264 для старіших декодерів."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机使用的编码：HEVC，或供旧解码器使用的 H.264。"
+          }
+        }
+      }
+    },
+    "ps_help_checkbox_enable_hdr": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests HDR from the console. Needs HEVC, an HDR game and a display that supports HDR."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Požádá konzoli o HDR. Potřebuje HEVC, hru s HDR a displej, který HDR umí."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fordert HDR von der Konsole an. Braucht HEVC, ein HDR-Spiel und ein HDR-fähiges Display."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pide HDR a la consola. Necesita HEVC, un juego con HDR y una pantalla compatible con HDR."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande le HDR à la console. Nécessite HEVC, un jeu HDR et un écran compatible HDR."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールに HDR を要求します。HEVC、HDR 対応のゲーム、HDR 対応のディスプレイが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔에 HDR을 요청합니다. HEVC, HDR 게임, HDR을 지원하는 디스플레이가 필요합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pede HDR ao console. Precisa de HEVC, um jogo com HDR e uma tela compatível com HDR."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запитує HDR у консолі. Потрібні HEVC, гра з HDR і дисплей із підтримкою HDR."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向主机请求 HDR。需要 HEVC、支持 HDR 的游戏和支持 HDR 的显示屏。"
+          }
+        }
+      }
+    },
+    "ps_address_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the address of a console on your local network."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zadej adresu konzole v místní síti."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib die Adresse einer Konsole in deinem lokalen Netzwerk ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduce la dirección de una consola en tu red local."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisis l’adresse d’une console sur ton réseau local."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルネットワーク上のコンソールのアドレスを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 네트워크에 있는 콘솔의 주소를 입력하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduz o endereço de uma consola na tua rede local."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введи адресу консолі в локальній мережі."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入本地网络中主机的地址。"
+          }
+        }
+      }
+    },
     "align_center": {
       "extractionState": "manual",
       "localizations": {
