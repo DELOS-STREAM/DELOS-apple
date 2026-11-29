@@ -129,10 +129,23 @@ private func streaming(
         controller.playStationSettings.gyroAim = "off"
         guard case .rows(let rows) = controller.menuContent(.more) else { return }
         #expect(rows.map(\.id) == [MenuRowID.zoom.rawValue, MenuRowID.touchSensitivity.rawValue,
-                                 MenuRowID.rumble.rawValue, "ps-create", "ps-gyro", MenuRowID.gyroSmoothing.rawValue])
+                                 MenuRowID.rumble.rawValue, "controller_rumble_intensity", "ps-create", "ps-gyro", MenuRowID.gyroSmoothing.rawValue])
         controller.playStationSettings.gyroAim = "always"
         guard case .rows(let enabledRows) = controller.menuContent(.more) else { return }
         #expect(enabledRows.suffix(3).map(\.id) == ["ps-gyro-h", "ps-gyro-v", MenuRowID.gyroSmoothing.rawValue])
+        await controller.leave(quit: false)
+    }
+
+    @Test func rumbleIntensityChangesLiveAndIsSaved() async {
+        let (controller, _) = await streaming()
+        var saved: Int?
+        controller.rumbleIntensityChosen = { saved = $0 }
+        controller.setRumbleIntensity(175)
+        #expect(controller.rumbleConfiguration.controllerIntensity == 175)
+        #expect(saved == 175)
+        controller.selectRumblePreset(.haptic)
+        #expect(controller.rumbleConfiguration.profile == .haptic)
+        #expect(controller.rumbleConfiguration.controllerIntensity == 175)
         await controller.leave(quit: false)
     }
 
@@ -437,7 +450,7 @@ private func streaming(
         // Android's order (StreamMenuRoot.kt:484-501); no touchscreen here: no Zoom, Touch sensitivity or on-screen controls
         #expect(more.map(\.id) == [
             "more-keys", "more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager", "more-mouse-mode",
-            "more-system-keyboard", "more-rumble", "brightness-screen", "more-gyro-smoothing",
+            "more-system-keyboard", "more-rumble", "controller_rumble_intensity", "brightness-screen", "more-gyro-smoothing",
         ])
         guard case let .pills(keys, _) = controller.menuContent(.keys) else { Issue.record("Keys has pills"); return }
         #expect(keys.count == 14 && keys.first?.label == L("game_menu_send_keys_esc"))

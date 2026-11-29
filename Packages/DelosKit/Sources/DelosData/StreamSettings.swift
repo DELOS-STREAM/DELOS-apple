@@ -151,7 +151,10 @@ public struct StreamSettings: Codable, Equatable, Sendable {
     // MARK: Catalog values
 
     /// The stored value of [key], else its default.
-    public func value(_ key: SettingKey) -> StoredSetting { values[key.rawValue] ?? key.defaultValue }
+    public func value(_ key: SettingKey) -> StoredSetting {
+        if key == .controllerRumbleIntensity { return .int(rumble.controllerIntensity) }
+        return values[key.rawValue] ?? key.defaultValue
+    }
 
     public func bool(_ key: SettingKey) -> Bool { value(key).bool ?? key.defaultValue.bool ?? false }
 
@@ -169,6 +172,10 @@ public struct StreamSettings: Codable, Equatable, Sendable {
         var value = key.migrated(value)
         if case .int(let v) = value, let range = key.range { value = .int(min(max(v, range.lowerBound), range.upperBound)) }
         guard key.accepts(value) else { return }
+        if key == .controllerRumbleIntensity, let intensity = value.int {
+            rumble.controllerIntensity = intensity
+            return
+        }
         values[key.rawValue] = value
     }
 

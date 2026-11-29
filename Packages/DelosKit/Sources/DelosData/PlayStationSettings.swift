@@ -7,11 +7,16 @@ import Observation
 @MainActor @Observable
 public final class PlayStationSettings {
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let profileID: String?
+    @ObservationIgnored private let streamStore: StreamSettingsStore
     private var revision = 0
 
-    public init(defaults: UserDefaults = UserDefaults(suiteName: "ps_settings")!) {
+    public init(defaults: UserDefaults = UserDefaults(suiteName: "ps_settings")!,
+                profileID: String? = ProfileStore().current?.id, streamStore: StreamSettingsStore = StreamSettingsStore()) {
         self.defaults = defaults
-        for key in SettingKey.allCases {
+        self.profileID = profileID
+        self.streamStore = streamStore
+        for key in SettingKey.allCases where key != .controllerRumbleIntensity {
             let value: Any = switch key.defaultValue {
             case .bool(let value): value
             case .int(let value): value
@@ -37,14 +42,29 @@ public final class PlayStationSettings {
 
     public func bool(_ key: String) -> Bool { _ = revision; return defaults.bool(forKey: key) }
     public func string(_ key: String) -> String { _ = revision; return defaults.string(forKey: key) ?? "" }
-    public func integer(_ key: String) -> Int { _ = revision; return defaults.integer(forKey: key) }
+    public func integer(_ key: String) -> Int {
+        _ = revision
+        if key == "controller_rumble_intensity" {
+            return profileID.map { streamStore.load(profile: $0).rumble.controllerIntensity } ?? 100
+        }
+        return defaults.integer(forKey: key)
+    }
     public func set(_ key: String, _ value: Bool) {
         defaults.set(value, forKey: key)
         if key == "ps_unlock_bitrate", !value, bitrateKbps > 50000 { defaults.set(50000, forKey: "seekbar_bitrate_kbps") }
         revision &+= 1
     }
     public func set(_ key: String, _ value: String) { defaults.set(value, forKey: key); revision &+= 1 }
-    public func set(_ key: String, _ value: Int) { defaults.set(value, forKey: key); revision &+= 1 }
+    public func set(_ key: String, _ value: Int) {
+        if key == "controller_rumble_intensity" {
+            if let profileID {
+                var saved = streamStore.load(profile: profileID)
+                saved.set(.controllerRumbleIntensity, .int(value))
+                streamStore.save(saved, profile: profileID)
+            }
+        } else { defaults.set(value, forKey: key) }
+        revision &+= 1
+    }
 
     public var resolution: String { get { string("list_resolution") } set { set("list_resolution", newValue) } }
     public var framesPerSecond: Int { get { Int(string("list_fps")) ?? 60 } set { set("list_fps", String(newValue)) } }
@@ -88,6 +108,7 @@ public final class PlayStationSettings {
         }
         stream.rumble.enabled = bool("checkbox_enable_rumble")
         stream.rumble.profile = RumblePreset(rawValue: string("list_rumble_feel")) ?? .original
+        stream.rumble.controllerIntensity = integer("controller_rumble_intensity")
         stream.rumble.deviceFallback = bool("checkbox_vibrate_fallback")
         stream.set(.touchMode, .text(String(TouchMode.multiTouch.rawValue)))
         return stream

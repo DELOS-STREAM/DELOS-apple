@@ -3,6 +3,7 @@ import DelosInput
 extension StreamSettingsForm {
     static let rumbleEnabled = "checkbox_enable_rumble"
     static let rumbleFeel = "list_rumble_feel"
+    static let rumbleIntensity = "controller_rumble_intensity"
     static let rumbleFallback = "checkbox_vibrate_fallback"
     static let rumbleDevice = "checkbox_enable_device_rumble"
     static let rumbleStrength = "seekbar_vibrate_fallback_strength"
@@ -25,6 +26,10 @@ extension StreamSettingsForm {
                     ? Self.details(value: feel, explanation: L("help_list_rumble_feel_custom"), unavailable: false, about: L("help_list_rumble_feel"))
                     : L("help_list_rumble_feel"),
                 enabled: config.enabled),
+            SettingRow(id: Self.rumbleIntensity, tab: .controls, section: L("category_gamepad_settings"), icon: Symbols.strength,
+                label: L("title_controller_rumble_intensity"),
+                value: .slider(value: config.controllerIntensity, range: 0...200, step: 5, divisor: 1, unit: "%"),
+                help: L("help_controller_rumble_intensity"), enabled: config.enabled),
             toggle(Self.rumbleFallback, icon: Symbols.deviceVibration, title: "title_checkbox_vibrate_fallback", help: "help_checkbox_vibrate_fallback",
                 value: config.deviceFallback, enabled: config.enabled),
             toggle(Self.rumbleDevice, icon: Symbols.deviceForce, title: "title_device_rumble", help: "help_checkbox_enable_device_rumble",
@@ -46,6 +51,7 @@ extension StreamSettingsForm {
             let index = settings.rumble.activePreset.flatMap { presets.firstIndex(of: $0) } ?? presets.count
             let next = ((index + direction) % options + options) % options
             if presets.indices.contains(next) { settings.rumble.applyPreset(presets[next]) }
+        case Self.rumbleIntensity where settings.rumble.enabled: settings.rumble.controllerIntensity += direction * 5
         case Self.rumbleFallback where settings.rumble.enabled: settings.rumble.deviceFallback.toggle()
         case Self.rumbleDevice where settings.rumble.enabled && settings.rumble.deviceFallback: settings.rumble.deviceEnabled.toggle()
         case Self.rumbleStrength where settings.rumble.enabled && settings.rumble.deviceFallback:

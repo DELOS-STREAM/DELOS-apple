@@ -3,6 +3,30 @@ import Testing
 @testable import DelosInput
 
 struct RumbleProfilesTests {
+    @Test func hapticCurveBoostAndImmediateRelease() {
+        var state = RumbleChannel()
+        let profile = RumblePreset.haptic.profile
+        #expect(state.motor(16 << 8, profile: profile, nowMilliseconds: 0) == 63)
+        #expect(state.motor(64 << 8, profile: profile, nowMilliseconds: 1) == 165)
+        #expect(state.nextUpdateMilliseconds(now: 1) == 40)
+        #expect(state.motor(64 << 8, profile: profile, nowMilliseconds: 41) == 127)
+        #expect(state.nextUpdateMilliseconds(now: 41) == nil)
+        #expect(state.motor(1 << 8, profile: profile, nowMilliseconds: 42) == 15)
+        #expect(state.motor(0, profile: profile, nowMilliseconds: 43) == 0)
+        #expect(state.nextUpdateMilliseconds(now: 43) == nil)
+    }
+
+    @Test func controllerIntensityDefaultsAndClampsIndependently() throws {
+        var config = try JSONDecoder().decode(RumbleConfiguration.self, from: Data("{}".utf8))
+        #expect(config.controllerIntensity == 100)
+        config.controllerIntensity = -5
+        #expect(config.controllerIntensity == 0)
+        config.controllerIntensity = 300
+        #expect(config.controllerIntensity == 200)
+        #expect(config.deviceStrength == 100)
+        #expect(try JSONDecoder().decode(RumbleConfiguration.self, from: JSONEncoder().encode(config)) == config)
+    }
+
     @Test func originalUsesLegacyMotorTruncationAndWeightedMix() {
         var state = RumbleChannel()
         #expect(state.motor(65535, profile: .init(), nowMilliseconds: 0) == 255)

@@ -54,11 +54,11 @@ final class ControllerHaptics {
                 low: low, high: high, profile: profile, strength: strength ?? configuration.deviceStrength)
         } else if controller?.haptics?.supportedLocalities.contains(.leftHandle) == true
                     && controller?.haptics?.supportedLocalities.contains(.rightHandle) == true {
-            motor(.leftHandle, active: low != 0)?.set(low: low, profile: profile)
-            motor(.rightHandle, active: high != 0)?.set(low: high, profile: profile)
+            motor(.leftHandle, active: low != 0)?.set(low: low, profile: profile, strength: configuration.controllerIntensity)
+            motor(.rightHandle, active: high != 0)?.set(low: high, profile: profile, strength: configuration.controllerIntensity)
         } else {
             let locality: GCHapticsLocality = controller?.haptics?.supportedLocalities.contains(.handles) == true ? .handles : .all
-            motor(locality, active: low != 0 || high != 0)?.set(low: low, high: high, profile: profile)
+            motor(locality, active: low != 0 || high != 0)?.set(low: low, high: high, profile: profile, strength: configuration.controllerIntensity)
         }
     }
 
@@ -66,8 +66,8 @@ final class ControllerHaptics {
         last.left = left
         last.right = right
         guard configuration.enabled, controller != nil else { return }
-        motor(.leftTrigger, active: left != 0)?.set(low: left, profile: configuration.translation)
-        motor(.rightTrigger, active: right != 0)?.set(low: right, profile: configuration.translation)
+        motor(.leftTrigger, active: left != 0)?.set(low: left, profile: configuration.translation, strength: configuration.controllerIntensity)
+        motor(.rightTrigger, active: right != 0)?.set(low: right, profile: configuration.translation, strength: configuration.controllerIntensity)
     }
 
     func adaptiveTriggers(flags: UInt8, typeLeft: UInt8, typeRight: UInt8, left: [UInt8], right: [UInt8]) {
@@ -223,7 +223,7 @@ final class ControllerHaptics {
             let output: Int
             if let high { output = state.single(low: low, high: high, profile: profile, nowMilliseconds: now) }
             else { output = state.motor(low, profile: profile, nowMilliseconds: now) }
-            issue(min(255, output * strength / 100))
+            issue(min(255, max(0, output * strength / 100)))
             if let delay = state.nextUpdateMilliseconds(now: now) {
                 tick = Task { [weak self] in
                     do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
@@ -236,7 +236,8 @@ final class ControllerHaptics {
         private func issue(_ amplitude: Int) {
             guard amplitude != issued else { return }
             do {
-                try output.set(amplitude: amplitude, pulseMilliseconds: pulseFailed ? 0 : profile.pulseMilliseconds)
+                try output.set(amplitude: amplitude, pulseMilliseconds: pulseFailed ? 0 : profile.pulseMilliseconds,
+                               sharpness: profile.haptic ? 1 : nil)
                 issued = amplitude
             } catch {
                 ControllerHaptics.logger.error("Haptic playback failed: \(error.localizedDescription, privacy: .public)")

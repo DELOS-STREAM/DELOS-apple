@@ -486,6 +486,7 @@ final class DebugRumbleLab {
         case .soft: Symbols.presetSoft
         case .kickStart: Symbols.presetKick
         case .pulsing: Symbols.presetPulsing
+        case .haptic: Symbols.vibration
         }
     }
 
@@ -496,6 +497,7 @@ final class DebugRumbleLab {
         case .soft: L("help_list_rumble_feel_gentle")
         case .kickStart: L("help_list_rumble_feel_kick_only")
         case .pulsing: L("help_list_rumble_feel_pulse_25")
+        case .haptic: L("help_list_rumble_feel_haptic")
         }
     }
 

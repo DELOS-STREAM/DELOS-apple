@@ -4,6 +4,7 @@ import Foundation
 /// values are its saved identities).
 public enum RumblePreset: String, Codable, CaseIterable, Sendable {
     case original = "ORIGINAL", soft = "GENTLE", kickStart = "KICK_ONLY", pulsing = "PULSE_25"
+    case haptic = "haptic"
 
     public var labelKey: String {
         switch self {
@@ -11,6 +12,7 @@ public enum RumblePreset: String, Codable, CaseIterable, Sendable {
         case .soft: "rumble_preset_soft"
         case .kickStart: "rumble_preset_kick_start"
         case .pulsing: "rumble_preset_pulsing"
+        case .haptic: "rumble_feel_haptic"
         }
     }
 
@@ -23,6 +25,7 @@ public enum RumblePreset: String, Codable, CaseIterable, Sendable {
         case .soft: RumbleProfile(gain: 0.7, curve: 1.3)
         case .kickStart: RumbleProfile(kickMilliseconds: 100)
         case .pulsing: RumbleProfile(curve: 0.8, minimumAmplitude: 50, lowWeight: 1, highWeight: 0.35, pulseMilliseconds: 20)
+        case .haptic: RumbleProfile(curve: 0.5, haptic: true)
         }
     }
 }
@@ -35,11 +38,16 @@ public struct RumbleConfiguration: Codable, Equatable, Sendable {
     public var custom: RumbleCustom?
     /// Percent, including amplification up to 200%; the output is saturated, never wrapped.
     public var deviceStrength = 100 { didSet { deviceStrength = min(200, max(1, deviceStrength)) } }
+    public var controllerIntensity = 100 { didSet { controllerIntensity = min(200, max(0, controllerIntensity)) } }
     public var deviceFallback = false
     public var deviceEnabled = false
     public var adaptiveTriggers = true
 
     public init() {}
+    private enum CodingKeys: String, CodingKey {
+        case enabled, profile, custom, deviceStrength, deviceFallback, deviceEnabled, adaptiveTriggers
+        case controllerIntensity = "controller_rumble_intensity"
+    }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -48,6 +56,7 @@ public struct RumbleConfiguration: Codable, Equatable, Sendable {
         profile = value(.profile, .original)
         custom = try? c.decodeIfPresent(RumbleCustom.self, forKey: .custom)
         deviceStrength = min(200, max(1, value(.deviceStrength, 100)))
+        controllerIntensity = min(200, max(0, value(.controllerIntensity, 100)))
         deviceFallback = value(.deviceFallback, false)
         deviceEnabled = value(.deviceEnabled, false)
         adaptiveTriggers = value(.adaptiveTriggers, true)
@@ -104,10 +113,11 @@ public struct RumbleProfile: Codable, Equatable, Sendable {
     public var smoothing: Double = 0
     /// A looping on/off pattern of equal durations; zero means continuous amplitude.
     public var pulseMilliseconds: Double = 0
+    public var haptic = false
 
     public init(gain: Double = 1, curve: Double = 1, minimumAmplitude: Int = 0,
                 kickMilliseconds: Double = 0, lowWeight: Double = 0.8, highWeight: Double = 0.33,
-                smoothing: Double = 0, pulseMilliseconds: Double = 0) {
+                smoothing: Double = 0, pulseMilliseconds: Double = 0, haptic: Bool = false) {
         self.gain = gain
         self.curve = curve
         self.minimumAmplitude = minimumAmplitude
@@ -116,6 +126,7 @@ public struct RumbleProfile: Codable, Equatable, Sendable {
         self.highWeight = highWeight
         self.smoothing = smoothing
         self.pulseMilliseconds = pulseMilliseconds
+        self.haptic = haptic
     }
 
     /// A missing or unreadable value is the default, so data saved before a parameter existed still loads.
@@ -131,6 +142,7 @@ public struct RumbleProfile: Codable, Equatable, Sendable {
         highWeight = value(.highWeight, fallback.highWeight)
         smoothing = value(.smoothing, fallback.smoothing)
         pulseMilliseconds = value(.pulseMilliseconds, fallback.pulseMilliseconds)
+        haptic = value(.haptic, false)
     }
 
     func shape(_ amplitude: Double, nonzero: Bool) -> Int {
@@ -147,29 +159,42 @@ public struct RumbleChannel: Sendable {
     private var amplitude: Double = 0
     private var target = 0
 
+    private var previousInput = 0
+    private var boostUntil: Double = 0
     public init() {}
 
     public mutating func reset() { self = RumbleChannel() }
 
     public mutating func motor(_ raw: UInt16, profile: RumbleProfile, nowMilliseconds: Double) -> Int {
-        translate(profile.shape(Double(raw >> 8), nonzero: raw != 0), nonzero: raw != 0,
-                  profile: profile, now: nowMilliseconds)
+        let input = Int(raw >> 8)
+        return translate(profile.shape(Double(input), nonzero: raw != 0), nonzero: raw != 0,
+                  profile: profile, now: nowMilliseconds, input: input)
     }
 
     public mutating func single(low: UInt16, high: UInt16, profile: RumbleProfile, nowMilliseconds: Double) -> Int {
         let nonzero = low != 0 || high != 0
         let mixed = Double(low >> 8) * profile.lowWeight + Double(high >> 8) * profile.highWeight
-        return translate(profile.shape(mixed, nonzero: nonzero), nonzero: nonzero, profile: profile, now: nowMilliseconds)
+        return translate(profile.shape(mixed, nonzero: nonzero), nonzero: nonzero, profile: profile,
+                         now: nowMilliseconds, input: min(255, Int(mixed)))
     }
 
     public func nextUpdateMilliseconds(now: Double) -> Double? {
         guard active else { return nil }
+        if now < boostUntil { return boostUntil - now }
         if now < kickUntil { return kickUntil - now }
         return amplitude != Double(target) ? 16 : nil
     }
 
-    private mutating func translate(_ target: Int, nonzero: Bool, profile: RumbleProfile, now: Double) -> Int {
+    private mutating func translate(_ target: Int, nonzero: Bool, profile: RumbleProfile, now: Double, input: Int) -> Int {
         guard nonzero else { reset(); return 0 }
+        if profile.haptic {
+            if input - previousInput > 40 { boostUntil = now + 40 }
+            previousInput = input
+            active = true
+            self.target = target
+            amplitude = Double(target)
+            return now < boostUntil ? min(255, Int(Double(target) * 1.3)) : target
+        }
         if !active {
             active = true
             lastMilliseconds = now

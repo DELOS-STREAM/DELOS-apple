@@ -36,6 +36,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case externalDisplayFullscreen = "checkbox_enable_fullexdisplay"
     case audioConfiguration = "list_audio_config"
     case deadzone = "seekbar_deadzone"
+    case controllerRumbleIntensity = "controller_rumble_intensity"
     case multiController = "checkbox_multi_controller"
     case backGameBar = "checkbox_back_game_bar"
     case mouseEmulation = "checkbox_mouse_emulation"
@@ -116,6 +117,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .externalDisplayFullscreen: .bool(false)
         case .audioConfiguration: .text("2")
         case .deadzone: .int(5)
+        case .controllerRumbleIntensity: .int(100)
         case .multiController: .bool(true)
         case .backGameBar: .bool(false)
         case .mouseEmulation: .bool(true)
@@ -182,6 +184,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .upscalerSharpness: 0...100
         case .resolutionScaleFactor: 20...200
         case .deadzone: -20...20
+        case .controllerRumbleIntensity: 0...200
         case .gyroSmoothing: 0...100
         case .trackpadSensitivityX: -200...200
         case .trackpadSensitivityY: -200...200

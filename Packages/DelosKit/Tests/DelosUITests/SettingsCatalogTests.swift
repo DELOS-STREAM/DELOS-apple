@@ -25,7 +25,7 @@ import Testing
         seekbar_deadzone checkbox_multi_controller checkbox_usb_driver checkbox_usb_bind_all checkbox_mouse_emulation analog_scrolling \
         checkbox_flip_face_buttons checkbox_gamepad_touchpad_as_mouse checkbox_gamepad_motion_sensors checkbox_gamepad_motion_fallback \
         checkbox_force_device_motion seekbar_gyro_smoothing checkbox_enable_joyconfix checkbox_gamepad_enable_battery_report \
-        checkbox_enable_rumble list_rumble_feel checkbox_vibrate_fallback checkbox_enable_device_rumble seekbar_vibrate_fallback_strength \
+        checkbox_enable_rumble list_rumble_feel controller_rumble_intensity checkbox_vibrate_fallback checkbox_enable_device_rumble seekbar_vibrate_fallback_strength \
         mouse_mode_list checkbox_remember_mouse_mode checkbox_mouse_local_cursor checkbox_multi_touch_gestures checkbox_mouse_nav_buttons \
         checkbox_absolute_mouse_mode seekbar_trackpad_sensitivity_x seekbar_trackpad_sensitivity_y checkbox_trackpad_drag_drop_vibration \
         seekbar_trackpad_drag_drop_threshold checkbox_trackpad_swap_axis checkbox_force_qwerty checkbox_right_alt_as_meta \

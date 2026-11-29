@@ -205,7 +205,7 @@ struct StreamDevice: Equatable, Sendable {
         case SettingKey.enablePip.rawValue: return !pictureInPicture
         // What the system keyboard types: only iPhone and iPad raise one in a stream (`StreamMenuCapabilities.systemKeyboard`)
         case SettingKey.enableCommitText.rawValue: return !touchscreen
-        case "checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_enable_device_rumble", "list_rumble_feel",
+        case "checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_enable_device_rumble", "list_rumble_feel", "controller_rumble_intensity",
              SettingKey.vibrateOsc.rawValue, SettingKey.vibrateKeyboard.rawValue:
             return !haptics
         default: return false
@@ -849,6 +849,7 @@ struct StreamSettingsForm: Equatable {
         case Self.bitrate: setBitrate(value)
         case Self.oscOpacity: setSlider(.oscOpacity, value, step: Self.oscOpacityStep)
         case Self.rumbleStrength: settings.rumble.deviceStrength = value
+        case Self.rumbleIntensity: settings.rumble.controllerIntensity = value / 5 * 5
         default:
             guard let spec = SettingsCatalog.spec(id), let key = spec.key,
                   case let .slider(_, step, _, _) = spec.kind else { return }

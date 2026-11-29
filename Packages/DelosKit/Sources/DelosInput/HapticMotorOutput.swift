@@ -4,7 +4,7 @@ import GameController
 /// Hardware boundary shared by the PC translator and console envelope. A level change must not restart playback.
 @MainActor
 protocol HapticMotorOutput: AnyObject {
-    func set(amplitude: Int, pulseMilliseconds: Double) throws
+    func set(amplitude: Int, pulseMilliseconds: Double, sharpness: Float?) throws
     func stop() throws
     func reset()
 }
@@ -29,7 +29,7 @@ final class CoreHapticMotorOutput: HapticMotorOutput {
     /// How long a pulsed pattern runs before it is started again (the plain player cannot loop).
     static let pulsedPatternSeconds = 60.0
 
-    func set(amplitude: Int, pulseMilliseconds: Double) throws {
+    func set(amplitude: Int, pulseMilliseconds: Double, sharpness: Float?) throws {
         if amplitude == 0 {
             if playing { try player?.stop(atTime: CHHapticTimeImmediate) }
             playing = false
@@ -38,7 +38,7 @@ final class CoreHapticMotorOutput: HapticMotorOutput {
         if player == nil {
             try engine.start()
             player = try engine.makePlayer(with: CHHapticPattern(
-                events: Self.events(pulse: pulseMilliseconds / 1000, endless: endless), parameters: []))
+                events: Self.events(pulse: pulseMilliseconds / 1000, endless: endless, sharpness: sharpness), parameters: []))
         }
         try player?.sendParameters([CHHapticDynamicParameter(
             parameterID: .hapticIntensityControl, value: Float(amplitude) / 255, relativeTime: 0)],
@@ -48,8 +48,9 @@ final class CoreHapticMotorOutput: HapticMotorOutput {
 
     /// One continuous event (endless on a controller, 30 s on the device), or on/off pulses of `pulse` seconds for
     /// ``pulsedPatternSeconds``.
-    static func events(pulse: Double, endless: Bool) -> [CHHapticEvent] {
-        let full = [CHHapticEventParameter(parameterID: .hapticIntensity, value: 1)]
+    static func events(pulse: Double, endless: Bool, sharpness: Float? = nil) -> [CHHapticEvent] {
+        var full = [CHHapticEventParameter(parameterID: .hapticIntensity, value: 1)]
+        if let sharpness { full.append(CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness)) }
         guard pulse > 0 else {
             let duration = endless ? TimeInterval(GCHapticDurationInfinite) : 30
             return [CHHapticEvent(eventType: .hapticContinuous, parameters: full, relativeTime: 0, duration: duration)]

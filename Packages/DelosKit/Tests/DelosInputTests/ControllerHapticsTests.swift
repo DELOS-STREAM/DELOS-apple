@@ -7,11 +7,13 @@ struct ControllerHapticsTests {
     private final class Output: HapticMotorOutput {
         var levels: [Int] = []
         var pulses: [Double] = []
+        var sharpnesses: [Float?] = []
         var stops = 0
         var resets = 0
-        func set(amplitude: Int, pulseMilliseconds: Double) throws {
+        func set(amplitude: Int, pulseMilliseconds: Double, sharpness: Float?) throws {
             levels.append(amplitude)
             pulses.append(pulseMilliseconds)
+            sharpnesses.append(sharpness)
         }
         func stop() throws { stops += 1 }
         func reset() { resets += 1 }
@@ -33,5 +35,27 @@ struct ControllerHapticsTests {
         #expect(motor.amplitude == 0)
         motor.set(low: 20 * 257, profile: RumblePreset.pulsing.profile)
         #expect(output.pulses.last == 20)
+    }
+
+    @Test func intensityScalesClampsAndTurnsOff() {
+        let output = Output()
+        let motor = ControllerHaptics.Motor(output: output, nowMilliseconds: { 0 }) { _ in Issue.record("Output failed") }
+        defer { motor.stop() }
+        motor.set(low: 32768, profile: .init(), strength: 50)
+        #expect(motor.amplitude == 64)
+        motor.set(low: 65535, profile: .init(), strength: 200)
+        #expect(motor.amplitude == 255)
+        motor.set(low: 65535, profile: .init(), strength: 0)
+        #expect(motor.amplitude == 0)
+    }
+
+    @Test func hapticUsesMaximumSharpnessAndOtherPresetsKeepDefault() {
+        let output = Output()
+        let motor = ControllerHaptics.Motor(output: output, nowMilliseconds: { 0 }) { _ in Issue.record("Output failed") }
+        defer { motor.stop() }
+        motor.set(low: 4096, profile: RumblePreset.haptic.profile)
+        #expect(output.sharpnesses.last! == 1)
+        motor.set(low: 4096, profile: RumblePreset.original.profile)
+        #expect(output.sharpnesses.last! == nil)
     }
 }

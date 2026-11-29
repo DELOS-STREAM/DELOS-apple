@@ -237,6 +237,7 @@ final class StreamController {
     @ObservationIgnored var bitrateRecommendation: (@MainActor () -> BitrateRecommendation?)?
     /// Called with the rumble preset the Rumble feel page chose: the screen keeps it in the profile.
     @ObservationIgnored var rumblePresetChosen: (@MainActor (RumblePreset) -> Void)?
+    @ObservationIgnored var rumbleIntensityChosen: (@MainActor (Int) -> Void)?
     /// Keeps what the menu changes for this game (`ui_game_…` overrides): nil for a stream without a game to keep it for.
     @ObservationIgnored var saveForGame: (@MainActor ([SettingKey: StoredSetting]) -> Void)?
     @ObservationIgnored private lazy var autoSave = MenuAutoSave(
@@ -826,6 +827,11 @@ final class StreamController {
             id: MenuRowID.rumble.rawValue, icon: Symbols.vibration, label: L("stream_menu_row_rumble_feel"),
             value: .text(L(rumbleConfiguration.profile.labelKey)), help: L("stream_help_rumble_feel", "B"),
             activate: { [self] in openMenuPage(.rumble) }))
+        rows.append(StreamMenuRow(
+            id: "controller_rumble_intensity", icon: Symbols.strength, label: L("title_controller_rumble_intensity"),
+            value: .slider(value: rumbleConfiguration.controllerIntensity, range: 0...200, step: 5, unit: "%"),
+            enabled: rumbleConfiguration.enabled, help: L("help_controller_rumble_intensity"), activate: {},
+            set: { [self] in setRumbleIntensity($0) }))
         // Screen brightness left the dock for More, after Rumble (StreamMenuRoot.kt's SCREEN_BRIGHTNESS row)
         if menuVariant == .pc && capabilities.brightness {
             if case .rows(let brightnessRows) = menuContent(.brightness) { rows += brightnessRows }
@@ -961,6 +967,7 @@ final class StreamController {
         case .soft: Symbols.presetSoft
         case .kickStart: Symbols.presetKick
         case .pulsing: Symbols.presetPulsing
+        case .haptic: Symbols.vibration
         }
     }
 
@@ -971,6 +978,7 @@ final class StreamController {
         case .soft: L("help_list_rumble_feel_gentle")
         case .kickStart: L("help_list_rumble_feel_kick_only")
         case .pulsing: L("help_list_rumble_feel_pulse_25")
+        case .haptic: L("help_list_rumble_feel_haptic")
         }
     }
 
@@ -1203,8 +1211,13 @@ final class StreamController {
     /// A preset of the Rumble feel page: the running stream rumbles with it from the next event and the profile keeps it; no
     /// sample plays and the menu stays open (StreamMenu.kt:425-438).
     func selectRumblePreset(_ preset: RumblePreset) {
-        rumbleConfiguration.profile = preset
+        rumbleConfiguration.applyPreset(preset)
         rumblePresetChosen?(preset)
+    }
+
+    func setRumbleIntensity(_ value: Int) {
+        rumbleConfiguration.controllerIntensity = min(200, max(0, value / 5 * 5))
+        rumbleIntensityChosen?(rumbleConfiguration.controllerIntensity)
     }
 
     /// Called only by a player's change of a menu row, never while the menu opens: written once it settles.

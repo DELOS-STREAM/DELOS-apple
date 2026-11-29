@@ -232,6 +232,17 @@ struct StreamScreen: View {
                 saved.rumble.profile = preset
                 store.save(saved, profile: profileID)
             }
+            controller.rumbleIntensityChosen = { intensity in
+                let store = StreamSettingsStore()
+                var saved = store.load(profile: profileID)
+                saved.rumble.controllerIntensity = intensity
+                store.save(saved, profile: profileID)
+            }
+        }
+        if playStation != nil {
+            let consoleSettings = controller.playStationSettings
+            controller.rumblePresetChosen = { consoleSettings.set("list_rumble_feel", $0.rawValue) }
+            controller.rumbleIntensityChosen = { consoleSettings.set("controller_rumble_intensity", $0) }
         }
         controller.menuOpened = { [navigator] in navigator.cancelRepeats?() }
         controller.statisticsChosen = keepStatisticsOverlay

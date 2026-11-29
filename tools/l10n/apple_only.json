@@ -1,4 +1,52 @@
 {
+  "rumble_feel_haptic": {
+    "en": "Haptic",
+    "cs": "Haptický",
+    "de": "Haptisch",
+    "es": "Háptico",
+    "fr": "Haptique",
+    "ja": "ハプティック",
+    "ko": "햅틱",
+    "pt-BR": "Háptico",
+    "uk": "Тактильний",
+    "zh-Hans": "触觉"
+  },
+  "help_list_rumble_feel_haptic": {
+    "en": "Lifts quiet detail and preserves short transients for a crisp, DualSense-like feel.",
+    "cs": "Zvýrazní jemné detaily a krátké impulzy pro ostrý haptický pocit podobný DualSense.",
+    "de": "Verstärkt feine Details und erhält kurze Impulse für ein präzises Gefühl wie beim DualSense.",
+    "es": "Realza los detalles suaves y conserva los impulsos breves para una respuesta precisa similar a DualSense.",
+    "fr": "Renforce les détails subtils et préserve les impulsions brèves pour un ressenti précis proche du DualSense.",
+    "ja": "弱い振動の細部を強調し、短い衝撃を保つことで、DualSenseのような鮮明な感触を再現します。",
+    "ko": "약한 진동의 디테일과 짧은 충격을 살려 DualSense처럼 선명한 감각을 제공합니다.",
+    "pt-BR": "Realça detalhes sutis e preserva impulsos curtos para uma sensação precisa, semelhante ao DualSense.",
+    "uk": "Підсилює тонкі деталі та зберігає короткі імпульси для чіткого відчуття, подібного до DualSense.",
+    "zh-Hans": "增强微弱振动的细节并保留短促冲击，带来类似DualSense的清晰触感。"
+  },
+  "title_controller_rumble_intensity": {
+    "en": "Controller rumble intensity",
+    "cs": "Intenzita vibrací ovladače",
+    "de": "Vibrationsstärke des Controllers",
+    "es": "Intensidad de vibración del mando",
+    "fr": "Intensité des vibrations de la manette",
+    "ja": "コントローラーの振動強度",
+    "ko": "컨트롤러 진동 강도",
+    "pt-BR": "Intensidade da vibração do controle",
+    "uk": "Інтенсивність вібрації контролера",
+    "zh-Hans": "控制器振动强度"
+  },
+  "help_controller_rumble_intensity": {
+    "en": "Scales controller and trigger rumble after Rumble feel. 100% is original strength; 0% turns it off. Does not change device vibration.",
+    "cs": "Upraví vibrace ovladače a spouští po použití stylu vibrací. 100 % je původní síla, 0 % je vypne. Nemění vibrace zařízení.",
+    "de": "Skaliert Controller- und Trigger-Vibrationen nach dem Vibrationsprofil. 100 % ist die ursprüngliche Stärke, 0 % schaltet sie aus. Ändert nicht die Gerätevibration.",
+    "es": "Ajusta la vibración del mando y los gatillos tras aplicar el estilo de vibración. 100 % es la fuerza original; 0 % la desactiva. No cambia la vibración del dispositivo.",
+    "fr": "Ajuste les vibrations de la manette et des gâchettes après le profil de vibration. 100 % correspond à la force d’origine ; 0 % les désactive. Ne modifie pas les vibrations de l’appareil.",
+    "ja": "振動スタイルの適用後にコントローラーとトリガーの振動を調整します。100%は元の強度、0%はオフです。デバイスの振動には影響しません。",
+    "ko": "진동 스타일 적용 후 컨트롤러와 트리거 진동을 조절합니다. 100%는 원래 강도이며 0%는 끕니다. 기기 진동은 변경하지 않습니다.",
+    "pt-BR": "Ajusta a vibração do controle e dos gatilhos após o estilo de vibração. 100% é a força original; 0% desativa. Não altera a vibração do dispositivo.",
+    "uk": "Масштабує вібрацію контролера й тригерів після застосування стилю вібрації. 100% — початкова сила, 0% вимикає вібрацію. Не змінює вібрацію пристрою.",
+    "zh-Hans": "在应用振动风格后调整控制器和扳机振动。100%为原始强度，0%为关闭。不影响设备振动。"
+  },
   "ps_address_note": {
     "en": "Enter the address of a console on your local network.",
     "cs": "Zadej adresu konzole v místní síti.",

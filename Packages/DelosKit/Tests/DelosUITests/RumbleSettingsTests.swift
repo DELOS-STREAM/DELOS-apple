@@ -40,4 +40,32 @@ struct RumbleSettingsTests {
                               StreamSettingsForm.rumbleStrength]
         #expect(form.rows(.controls).filter { rumbleIDs.contains($0.id) && !$0.enabled }.count == 4)
     }
+
+    @MainActor @Test func consoleIntensityUsesTheSameProfileAsControls() {
+        let suite = "RumbleIntensity." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = StreamSettingsStore(suiteName: suite)
+        let console = PlayStationSettings(defaults: defaults, profileID: "player", streamStore: store)
+        #expect(console.integer("controller_rumble_intensity") == 100)
+        console.set("controller_rumble_intensity", 175)
+        #expect(store.load(profile: "player").rumble.controllerIntensity == 175)
+        #expect(console.streamSettings.rumble.controllerIntensity == 175)
+        var pc = store.load(profile: "player")
+        pc.rumble.controllerIntensity = 40
+        store.save(pc, profile: "player")
+        #expect(console.integer("controller_rumble_intensity") == 40)
+        #expect(defaults.object(forKey: "controller_rumble_intensity") == nil)
+    }
+
+    @Test func intensityRowStepsAndSlidesWithIndependentDeviceStrength() {
+        let device = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 120, decodable: [.h264], haptics: true)
+        var form = StreamSettingsForm(settings: StreamSettings(), device: device)
+        let stepped = form.step(StreamSettingsForm.rumbleIntensity, by: 1)
+        #expect(stepped)
+        #expect(form.settings.rumble.controllerIntensity == 105)
+        form.slide(StreamSettingsForm.rumbleIntensity, to: 200)
+        #expect(form.settings.rumble.controllerIntensity == 200)
+        #expect(form.settings.rumble.deviceStrength == 100)
+    }
 }
