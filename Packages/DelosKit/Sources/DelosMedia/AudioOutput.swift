@@ -1,6 +1,9 @@
 import AVFAudio
 import DelosCore
 import Foundation
+#if os(iOS) || os(tvOS)
+import UIKit
+#endif
 
 /// Plays the stream's audio: the core's Opus packets are decoded on the core's audio thread into an ``AudioRing``,
 /// and an `AVAudioEngine` source node pulls them on its render thread. The ring holds at most 60 ms, so a burst from
@@ -28,6 +31,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     private var engine: AVAudioEngine?
     private var restarter: AudioRestarter?
     private var observers: [any NSObjectProtocol] = []
+    private var retryTimer: (any DispatchSourceTimer)?
     /// The notifications arrive here, one after another, never on the core's threads.
     private let notifications: OperationQueue = {
         let queue = OperationQueue()
@@ -40,6 +44,12 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
 
     public init(managesAudioSession: Bool = true) { self.managesAudioSession = managesAudioSession }
 
+    deinit {
+        restarter?.setWanted(false)
+        retryTimer?.cancel()
+        observers.forEach(NotificationCenter.default.removeObserver)
+    }
+
     public func setup(configuration: AudioConfiguration, opus: OpusMultistreamConfiguration) -> Bool {
         guard let decoder = try? OpusMultistreamDecoder(configuration: opus) else { return false }
         let channels = opus.channelCount
@@ -50,9 +60,14 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         #if !os(macOS)
         if managesAudioSession {
             let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .moviePlayback)
-            try? session.setPreferredIOBufferDuration(0.005)
-            try? session.setActive(true)
+            do {
+                try session.setCategory(.playback, mode: .moviePlayback)
+                try session.setPreferredIOBufferDuration(0.005)
+                try session.setActive(true)
+            } catch {
+                // start() and the recovery probe retry activation; setup must not permanently lose audio.
+                DiagLog.e("Audio", "Audio session setup failed: \(error)")
+            }
         }
         #endif
         // The engine's mixer takes the standard format only (non-interleaved float): an interleaved format made
@@ -120,33 +135,78 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     /// Starts the engine again when the system stopped it (route or device change, interruption); the new route gets
     /// the stream's speakers first (``routeOutput(of:channels:)``).
     private func observe(_ engine: AVAudioEngine, channels: Int) {
-        let restarter = AudioRestarter(isRunning: { engine.isRunning }, restart: {
+        let restarter = AudioRestarter(isRunning: { engine.isRunning }, activate: {
+            #if !os(macOS)
+            do {
+                // The console owns the category, not activation after an interruption.
+                try AVAudioSession.sharedInstance().setActive(true)
+            } catch {
+                DiagLog.w("Audio", "Audio session activation failed: \(error)")
+                return false
+            }
+            #endif
+            return true
+        }, restart: {
             Self.routeOutput(of: engine, channels: channels)
-            return (try? engine.start()) != nil
+            do {
+                try engine.start()
+                return engine.isRunning
+            } catch {
+                DiagLog.e("Audio", "Audio engine start failed: \(error)")
+                return false
+            }
         })
         self.restarter = restarter
         let center = NotificationCenter.default
+        let queue = notifications
         func watch(_ name: Notification.Name, object: Any?, _ event: @escaping @Sendable (Notification) -> AudioRestarter.Event?) {
-            observers.append(center.addObserver(forName: name, object: object, queue: notifications) { notification in
-                if let event = event(notification) { restarter.handle(event) }
+            // Never block the thread posting an engine notification: engine.start() can itself post one while
+            // the restarter holds its state lock. Only the small, Sendable event crosses to the control queue.
+            observers.append(center.addObserver(forName: name, object: object, queue: nil) { notification in
+                if let event = event(notification) { queue.addOperation { restarter.handle(event) } }
             })
         }
-        watch(.AVAudioEngineConfigurationChange, object: engine) { _ in .configurationChange }
+        watch(.AVAudioEngineConfigurationChange, object: engine) { _ in
+            DiagLog.i("Audio", "Engine configuration changed")
+            return .configurationChange
+        }
         #if !os(macOS)
         let session = AVAudioSession.sharedInstance()
-        watch(AVAudioSession.routeChangeNotification, object: session) { _ in .routeChange }
+        watch(AVAudioSession.routeChangeNotification, object: session) { notification in
+            let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            DiagLog.i("Audio", "Route changed (reason=\(reason.map { String($0) } ?? "unspecified"))")
+            return .routeChange
+        }
         watch(AVAudioSession.interruptionNotification, object: session) { notification in
             let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let reason = notification.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
+            let options = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            let shouldResume = AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
+            let detail = "reason=\(reason.map { String($0) } ?? "unspecified"), shouldResume=\(shouldResume)"
             switch raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) {
-            case .began: return .interruptionBegan
+            case .began:
+                DiagLog.i("Audio", "Interruption began (\(detail))")
+                return .interruptionBegan
             case .ended:
-                // The session was deactivated by the interruption: activate it again before the engine starts
-                try? session.setActive(true)
-                return .interruptionEnded
+                DiagLog.i("Audio", "Interruption ended (\(detail))")
+                return .interruptionEnded(shouldResume: shouldResume)
             default: return nil
             }
         }
         #endif
+        #if os(iOS) || os(tvOS)
+        watch(UIApplication.didBecomeActiveNotification, object: nil) { _ in
+            DiagLog.i("Audio", "App became active; checking audio engine")
+            return .appBecameActive
+        }
+        #endif
+        // Notifications are not guaranteed when the system stops an engine (nor when an interruption ends).
+        // Nothing touches the engine on the decode/render paths: one cheap check per second on the notification queue.
+        let timer = DispatchSource.makeTimerSource()
+        timer.schedule(deadline: .now() + 1, repeating: .seconds(1), leeway: .milliseconds(200))
+        timer.setEventHandler { queue.addOperation { restarter.handle(.retry) } }
+        retryTimer = timer
+        timer.resume()
     }
 
     /// The standard format for the stream's channels. Surround needs a channel layout: the host sends Windows' order
@@ -192,7 +252,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
 
     public func start() {
         restarter?.setWanted(true)
-        try? engine?.start()
+        restarter?.handle(.start)
     }
 
     public func stop() {
@@ -202,6 +262,8 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
 
     public func cleanup() {
         restarter?.setWanted(false)
+        retryTimer?.cancel()
+        retryTimer = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         restarter = nil

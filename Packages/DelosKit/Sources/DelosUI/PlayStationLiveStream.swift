@@ -282,10 +282,11 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
             try session.setPreferredIOBufferDuration(0.005)
             try session.setActive(true)
         } catch {
-            DiagLog.e("PlayStation", "Audio session setup failed: \(error)")
+            DiagLog.e("Audio", "PlayStation audio session setup failed: \(error)")
             restore()
             throw error
         }
+        DiagLog.i("Audio", "PlayStation audio session active (microphone=\(microphone))")
         #endif
     }
 
@@ -297,7 +298,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         do {
             try session.setActive(false, options: .notifyOthersOnDeactivation)
             try session.setCategory(previous.0, mode: previous.1, options: previous.2)
-        } catch { DiagLog.e("PlayStation", "Audio session restore failed: \(error)") }
+        } catch { DiagLog.e("Audio", "PlayStation audio session restore failed: \(error)") }
         #endif
     }
 }
@@ -305,11 +306,13 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 /// The console's Opus units in order (PsConnection.AudioSource of DELOS for Android, without its own thread: the audio output's
 /// ring paces the playback): filled to `startFrames` once, then each unit in index order; one missing unit in front of later ones
 /// is concealed (nil = Opus PLC), more than one is jumped over; the deepest units go when it holds more than `maxFrames`.
+/// After a real gap it refills from scratch, including when the console's index restarted behind the last played unit.
 struct PSAudioJitter: Sendable {
     let startFrames: Int
     let maxFrames: Int
     private var queue: [Int: [UInt8]] = [:]
     private var next = -1
+    private var lastAcceptedAt: ContinuousClock.Instant?
 
     init(startFrames: Int, maxFrames: Int) {
         self.startFrames = max(1, startFrames)
@@ -319,9 +322,18 @@ struct PSAudioJitter: Sendable {
     private func distance(_ index: Int) -> Int { (index - next) & 0xFFFF }
 
     /// Takes one unit and returns what can play now, in order (nil: conceal one lost unit).
-    mutating func offer(_ packet: [UInt8], index raw: Int) -> [[UInt8]?] {
+    mutating func offer(_ packet: [UInt8], index raw: Int, now: ContinuousClock.Instant = .now) -> [[UInt8]?] {
         let index = raw & 0xFFFF
+        // PsConnection.kt:945-947,1018: a 200 ms gap starts the buffer over, rather than concealing stale indices.
+        // Check before rejecting late units; otherwise a backwards index discontinuity stays silent until wrap-around.
+        if let lastAcceptedAt, lastAcceptedAt.duration(to: now) > .milliseconds(200) {
+            let gapMs = Int(lastAcceptedAt.duration(to: now) / .milliseconds(1))
+            DiagLog.i("Audio", "PS jitter reset after \(gapMs) ms gap (next=\(next), received=\(index), depth=\(queue.count))")
+            queue.removeAll(keepingCapacity: true)
+            next = -1
+        }
         if next >= 0, distance(index) > 0x8000 { return [] }
+        lastAcceptedAt = now
         if queue[index] == nil { queue[index] = packet }
         while queue.count > maxFrames {
             let oldest = next >= 0 ? queue.keys.min(by: { distance($0) < distance($1) })! : queue.keys.first!

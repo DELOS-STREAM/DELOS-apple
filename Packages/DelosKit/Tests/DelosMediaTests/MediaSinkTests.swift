@@ -45,6 +45,26 @@ import Testing
         #expect(out == [3, 4, 0, 0])
     }
 
+    @Test func aStoppedReaderRecoversAfterOverflowAndThenUnderflow() {
+        let ring = AudioRing(channels: 2, capacityFrames: 4, maxFrames: 2)
+        (1...8).map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        [9, 10].map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        var out = [Float](repeating: 0, count: 4)
+        #expect(out.withUnsafeMutableBufferPointer { ring.read(into: $0) } == 4)
+        #expect(out == [5, 6, 7, 8])
+
+        [11, 12, 13, 14].map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        #expect(out.withUnsafeMutableBufferPointer { ring.read(into: $0) } == 4)
+        #expect(out == [11, 12, 13, 14])
+        #expect(out.withUnsafeMutableBufferPointer { ring.read(into: $0) } == 0)
+        #expect(out == [0, 0, 0, 0])
+
+        [15, 16].map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        #expect(out.withUnsafeMutableBufferPointer { ring.read(into: $0) } == 2)
+        #expect(out == [15, 16, 0, 0])
+        #expect(ring.queuedFrames == 0)
+    }
+
     /// The decoder's thread writes while the render thread reads, without a lock: every frame arrives once, in order,
     /// with its channels together.
     @Test func aWriterAndAReaderOnTwoThreadsSeeEveryFrameInOrder() async {
