@@ -83,6 +83,26 @@ import Testing
         }
     }
 
+    @Test func changingScaleModeRedrawsTheLastFrameWithoutNewVideo() throws {
+        let clock = VirtualClock()
+        let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, clock: clock.reading))
+        defer { pipeline.invalidate() }
+        pipeline.useOffscreenSize(width: 128, height: 64)
+        var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
+        clock.set(1)
+        #expect(pipeline.enqueue(try stream.sample(0)))
+        pipeline.waitForDecodes()
+        pipeline.tick(RefreshTick(presentation: 1.02, refresh: 1.0 / 60, drawable: nil))
+        #expect(Array(try #require(pipeline.offscreenPixels()).bytes[0..<3]) == [0, 0, 0])
+        for (index, mode) in [VideoScaleMode.fill, .stretch, .fit].enumerated() {
+            pipeline.setScaleMode(mode)
+            clock.set(1.03 + Double(index) * 0.02)
+            pipeline.tick(RefreshTick(presentation: 1.04 + Double(index) * 0.02, refresh: 1.0 / 60, drawable: nil))
+            let pixels = try #require(pipeline.offscreenPixels())
+            #expect((Array(pixels.bytes[0..<3]) == [0, 0, 0]) == (mode == .fit))
+        }
+    }
+
     // MARK: The pipeline's upscaler
 
     @Test(.enabled(if: MetalFXSupport.system.spatial)) func theUpscalerStartsRunsAndStops() throws {

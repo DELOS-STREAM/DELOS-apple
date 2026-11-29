@@ -238,6 +238,8 @@ final class StreamController {
     /// Called with the rumble preset the Rumble feel page chose: the screen keeps it in the profile.
     @ObservationIgnored var rumblePresetChosen: (@MainActor (RumblePreset) -> Void)?
     @ObservationIgnored var rumbleIntensityChosen: (@MainActor (Int) -> Void)?
+    var videoScaleMode = VideoScaleMode.fit
+    @ObservationIgnored var videoScaleModeChosen: (@MainActor (VideoScaleMode) -> Void)?
     /// Keeps what the menu changes for this game (`ui_game_…` overrides): nil for a stream without a game to keep it for.
     @ObservationIgnored var saveForGame: (@MainActor ([SettingKey: StoredSetting]) -> Void)?
     @ObservationIgnored private lazy var autoSave = MenuAutoSave(
@@ -731,6 +733,16 @@ final class StreamController {
 
     private var playStationMoreRows: [StreamMenuRow] {
         var rows = moreRows
+        let modes = VideoScaleMode.allCases
+        let selected = modes.firstIndex(of: videoScaleMode) ?? 0
+        let labels = modes.map { L("video_scale_mode_\($0.rawValue)") }
+        rows.append(StreamMenuRow(
+            id: SettingKey.videoScaleMode.rawValue, icon: Symbols.scaleMode, label: L("title_video_scale_mode"),
+            value: .choice(label: labels[selected], options: labels, selected: selected),
+            help: L("help_list_video_scale_mode"),
+            activate: { [self] in setVideoScaleMode(modes[(selected + 1) % modes.count]) },
+            set: { [self] in setVideoScaleMode(modes[min(max($0, 0), modes.count - 1)]) },
+            step: { [self] in setVideoScaleMode(modes[((selected + $0) % modes.count + modes.count) % modes.count]) }))
         rows.append(StreamMenuRow(id: "ps-create", icon: Symbols.consoleCreate, label: L("ps_menu_create"), value: .action,
                           help: L("ps_menu_help_create"), activate: { [self] in closeMenu(); playStationActions?.create() }))
         #if !os(tvOS)
@@ -1218,6 +1230,13 @@ final class StreamController {
     func setRumbleIntensity(_ value: Int) {
         rumbleConfiguration.controllerIntensity = value / 5 * 5
         rumbleIntensityChosen?(rumbleConfiguration.controllerIntensity)
+    }
+
+    func setVideoScaleMode(_ mode: VideoScaleMode) {
+        guard videoScaleMode != mode else { return }
+        videoScaleMode = mode
+        touchPicture?.fit = PictureFit(mode)
+        videoScaleModeChosen?(mode)
     }
 
     /// Called only by a player's change of a menu row, never while the menu opens: written once it settles.

@@ -186,6 +186,7 @@ struct StreamScreen: View {
         controller.presentedFrames = { await renderer.presentationCounters()?.totalFrames ?? 0 }
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
         controller.rumbleConfiguration = settings.rumble
+        controller.videoScaleMode = options.scaleMode
         controller.pictureInPictureEnabled = pictureInPicture
         controller.controllerOptions = ControllerOptions(settings: settings)
         controller.keyboardOptions = FullKeyboardOptions(settings)
@@ -243,6 +244,10 @@ struct StreamScreen: View {
             let consoleSettings = controller.playStationSettings
             controller.rumblePresetChosen = { consoleSettings.set("list_rumble_feel", $0.rawValue) }
             controller.rumbleIntensityChosen = { consoleSettings.set("controller_rumble_intensity", $0) }
+            controller.videoScaleModeChosen = { mode in
+                renderer.setScaleMode(mode)
+                consoleSettings.set(SettingKey.videoScaleMode.rawValue, mode.rawValue)
+            }
         }
         controller.menuOpened = { [navigator] in navigator.cancelRepeats?() }
         controller.statisticsChosen = keepStatisticsOverlay
@@ -469,7 +474,7 @@ struct StreamContent: View {
                             display = info
                             let size = settings.resolution(displayWidth: info.pixelWidth, displayHeight: info.pixelHeight)
                             controller.touchPicture = TouchPicture(
-                                width: size.width, height: size.height, fit: PictureFit(VideoScaleMode(value: settings.text(.videoScaleMode))),
+                                width: size.width, height: size.height, fit: PictureFit(controller.videoScaleMode),
                                 topAligned: settings.bool(.enableViewTopCenter))
                             controller.start(display: info)
                         },

@@ -136,6 +136,7 @@ final class MetalPipeline: @unchecked Sendable {
         /// The picture on screen was drawn with an arrival pose (so it must be drawn again once the arrival ends).
         var posedOnScreen = false
         var scaleMode: VideoScaleMode
+        var scaleModeRedraw = false
         var upscaler: UpscalerSettings
         var frameGeneration = FrameGenerationSettings()
         var generationPacer = FrameGenerationPacer(fps: 60)
@@ -323,7 +324,11 @@ final class MetalPipeline: @unchecked Sendable {
     // MARK: Settings while the stream runs
 
     func setScaleMode(_ mode: VideoScaleMode) {
-        state.withLock { $0.scaleMode = mode }
+        state.withLock {
+            guard $0.scaleMode != mode else { return }
+            $0.scaleMode = mode
+            $0.scaleModeRedraw = true
+        }
     }
 
     /// The stream menu's upscaler controls. Switching on after a failure tries again (Android `setUpscalingEnabled`).
@@ -582,15 +587,16 @@ final class MetalPipeline: @unchecked Sendable {
                 s.lastFrame = taken.frame
                 s.lastDrawnSize = size ?? (0, 0)
                 s.posedOnScreen = pose != nil
+                s.scaleModeRedraw = false
                 // Optical flow and the pacer must share the source clock: decode-arrival jitter is not a source gap.
                 return Work(
                     frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
                     generation: s.frameGeneration.enabled ? (taken.frame.frame.sourceTime ?? taken.frame.arrival, 0) : nil)
             }
             // No new picture: the layer keeps the last one, unless the layer's size changed, the arrival moves it, or the
-            // upscaler was switched on or off
+            // upscaler or scale mode changed
             guard let last = s.lastFrame else { return nil }
-            if s.frameGeneration.enabled, !s.generationRedraw, pose == nil, !s.posedOnScreen,
+            if s.frameGeneration.enabled, !s.generationRedraw, !s.scaleModeRedraw, pose == nil, !s.posedOnScreen,
                let phase = s.generationPacer.step(
                    at: tick.presentation, refresh: tick.refresh, multiplier: s.frameGeneration.multiplier) {
                 return Work(
@@ -599,8 +605,9 @@ final class MetalPipeline: @unchecked Sendable {
             }
             let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
-            guard resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw else { return nil }
+            guard resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw || s.scaleModeRedraw else { return nil }
             s.generationRedraw = false
+            s.scaleModeRedraw = false
             if let size { s.lastDrawnSize = size }
             s.posedOnScreen = pose != nil
             return Work(

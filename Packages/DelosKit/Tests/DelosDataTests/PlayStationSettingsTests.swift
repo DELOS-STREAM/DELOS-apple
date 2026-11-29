@@ -18,6 +18,7 @@ struct PlayStationSettingsTests {
         settings.set("seekbar_deadzone", 15)
         settings.set("checkbox_flip_face_buttons", true)
         settings.set("checkbox_enable_rumble", false)
+        settings.set(SettingKey.videoScaleMode.rawValue, "fill")
         settings.keepStatisticsOverlay(.compact)
         let snapshot = PlayStationSettings(defaults: defaults).streamSettings
         #expect(snapshot.codec == .h264 && !snapshot.hdr)
@@ -29,6 +30,7 @@ struct PlayStationSettingsTests {
         #expect(snapshot.int(.deadzone) == 15)
         #expect(snapshot.bool(.flipFaceButtons))
         #expect(!snapshot.rumble.enabled)
+        #expect(snapshot.text(.videoScaleMode) == "fill")
     }
     @Test func defaultsAndPersistence() {
         let suite = "ps-settings-test-\(UUID())"

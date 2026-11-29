@@ -98,3 +98,7 @@ The console resolution choices are 360p, 720p and 1080p, with console-specific h
 Choice help starts with the current value. Settings use the same safe-area spacing and help components as PC settings.
 Pairing keeps a saved account as the first, primary action. Local search remains in the console row, with awake consoles
 marked by a green dot and pulse. Manual address entry is available separately.
+
+During a console stream, **More → Picture scale mode** follows Rumble intensity. The existing choice row steps through
+Fit, Fill and Stretch, applies the renderer geometry immediately (including a still frame), and keeps
+`list_video_scale_mode` in the PlayStation settings for the next console stream. PC settings are unchanged.

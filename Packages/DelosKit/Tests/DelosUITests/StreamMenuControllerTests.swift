@@ -1,6 +1,8 @@
+import AVFoundation
 import DelosCore
 import DelosData
 import DelosInput
+import DelosMedia
 import Foundation
 import Testing
 @testable import DelosUI
@@ -129,11 +131,64 @@ private func streaming(
         controller.playStationSettings.gyroAim = "off"
         guard case .rows(let rows) = controller.menuContent(.more) else { return }
         #expect(rows.map(\.id) == [MenuRowID.zoom.rawValue, MenuRowID.touchSensitivity.rawValue,
-                                 MenuRowID.rumble.rawValue, "controller_rumble_intensity", "ps-create", "ps-gyro", MenuRowID.gyroSmoothing.rawValue])
+                                 MenuRowID.rumble.rawValue, "controller_rumble_intensity", "list_video_scale_mode",
+                                 "ps-create", "ps-gyro", MenuRowID.gyroSmoothing.rawValue])
         controller.playStationSettings.gyroAim = "always"
         guard case .rows(let enabledRows) = controller.menuContent(.more) else { return }
         #expect(enabledRows.suffix(3).map(\.id) == ["ps-gyro-h", "ps-gyro-v", MenuRowID.gyroSmoothing.rawValue])
         await controller.leave(quit: false)
+    }
+
+    @Test func pictureScaleIsConsoleOnlyAndChangesLiveWithPersistence() async throws {
+        let (controller, _) = await streaming()
+        defer { Task { await controller.leave(quit: false) } }
+        guard case .rows(let pcRows) = controller.menuContent(.more) else { return }
+        #expect(!pcRows.contains { $0.id == SettingKey.videoScaleMode.rawValue })
+
+        let suite = "StreamScaleTests-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = PlayStationSettings(defaults: defaults)
+        let renderer = DisplayLayerRenderer()
+        controller.menuVariant = .playStation
+        controller.playStationSettings = settings
+        controller.touchPicture = TouchPicture(width: 1920, height: 1080, fit: .fit)
+        controller.videoScaleModeChosen = {
+            renderer.setScaleMode($0)
+            settings.set(SettingKey.videoScaleMode.rawValue, $0.rawValue)
+        }
+        func row() throws -> StreamMenuRow {
+            guard case .rows(let rows) = controller.menuContent(.more) else {
+                throw NSError(domain: "StreamScaleTests", code: 1)
+            }
+            return try #require(rows.first { $0.id == SettingKey.videoScaleMode.rawValue })
+        }
+        guard case let .choice(label, options, selected) = try row().value else {
+            Issue.record("Picture scale mode must be a choice row")
+            return
+        }
+        #expect(label == L("video_scale_mode_fit"))
+        #expect(options == [L("video_scale_mode_fit"), L("video_scale_mode_fill"), L("video_scale_mode_stretch")])
+        #expect(selected == 0)
+        for (index, mode) in VideoScaleMode.allCases.enumerated() {
+            try row().set?(index)
+            // The display layer applies its gravity on the main queue.
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            #expect(controller.videoScaleMode == mode)
+            #expect(controller.touchPicture?.fit == PictureFit(mode))
+            #expect(renderer.layer.videoGravity == [AVLayerVideoGravity.resizeAspect, .resizeAspectFill, .resize][index])
+            #expect(PlayStationSettings(defaults: defaults).streamSettings.text(.videoScaleMode) == mode.rawValue)
+        }
+        try row().step?(1)
+        #expect(controller.videoScaleMode == .fit)
+        try row().step?(-1)
+        #expect(controller.videoScaleMode == .stretch)
+        try row().activate()
+        #expect(controller.videoScaleMode == .fit)
+        try row().activate()
+        #expect(controller.videoScaleMode == .fill)
     }
 
     @Test func rumbleIntensityChangesLiveAndIsSaved() async {
