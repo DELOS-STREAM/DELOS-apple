@@ -1,6 +1,5 @@
-/// Session-local reduction of DualSense PCM into motor strengths. The wire format, gain and idle timeout mirror
-/// PsStream.kt:153-183. Apple cannot drive the voice coils directly, so retain each unit's peak rather than its mean:
-/// averaging a brief impact with the rest of the unit's silence can otherwise erase it entirely.
+/// Session-local reduction of DualSense PCM into motor strengths, as PsStream.kt:153-183: each channel's mean level times
+/// the gain 4, over 128, at most 255; the motors stop 100 ms after the last unit.
 struct PSHaptics {
     struct Strength: Equatable {
         let left: Int
@@ -13,17 +12,20 @@ struct PSHaptics {
     private var receivedUnit = false
     private var peakWindowStart: Double?
     private var peak = 0
+    /// PsStream.kt:556 HAPTIC_GAIN.
+    static let gain = 4
 
     mutating func receive(_ pcm: [UInt8], nowMilliseconds now: Double) -> (first: Bool, strength: Strength?)? {
         guard pcm.count >= 4 else { return nil }
-        var left = 0, right = 0
+        var left = 0, right = 0, frames = 0
         var i = 0
         while i + 4 <= pcm.count {
-            left = max(left, abs(Int(Int16(bitPattern: UInt16(pcm[i]) | UInt16(pcm[i + 1]) << 8))))
-            right = max(right, abs(Int(Int16(bitPattern: UInt16(pcm[i + 2]) | UInt16(pcm[i + 3]) << 8))))
+            left += abs(Int(Int16(bitPattern: UInt16(pcm[i]) | UInt16(pcm[i + 1]) << 8)))
+            right += abs(Int(Int16(bitPattern: UInt16(pcm[i + 2]) | UInt16(pcm[i + 3]) << 8)))
+            frames += 1
             i += 4
         }
-        let next = Strength(left: min(255, left * 4 / 128), right: min(255, right * 4 / 128))
+        let next = Strength(left: min(255, left * Self.gain / frames / 128), right: min(255, right * Self.gain / frames / 128))
         let first = !receivedUnit
         receivedUnit = true
         lastUnitMilliseconds = now

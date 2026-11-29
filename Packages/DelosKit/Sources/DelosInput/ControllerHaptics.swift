@@ -11,7 +11,6 @@ final class ControllerHaptics {
     private let controller: GCController?
     private var motors: [GCHapticsLocality: Motor] = [:]
     private var last = (low: UInt16(0), high: UInt16(0), left: UInt16(0), right: UInt16(0))
-    private var lastSource = RumbleSource.host
     private(set) var problem: RumbleProblem?
     /// Each reason a motor could not be made is logged once per controller.
     private var loggedMotorFailures: Set<String> = []
@@ -24,7 +23,7 @@ final class ControllerHaptics {
             let saved = last
             stop()
             if configuration.enabled {
-                rumble(low: saved.low, high: saved.high, source: lastSource)
+                rumble(low: saved.low, high: saved.high)
                 rumbleTriggers(left: saved.left, right: saved.right)
             }
         }
@@ -44,22 +43,22 @@ final class ControllerHaptics {
     }
 
     /// [strength]: the device's strength in percent instead of the configured one (the on-screen controls' rumble is full).
-    func rumble(low: UInt16, high: UInt16, strength: Int? = nil, source: RumbleSource = .host) {
+    /// A console's haptics come here as a PC host's rumble does, through the chosen Rumble feel (PsConnection.kt:301).
+    func rumble(low: UInt16, high: UInt16, strength: Int? = nil) {
         last.low = low
         last.high = high
-        lastSource = source
-        let profile = source == .playStation ? RumbleProfile() : configuration.translation
+        let profile = configuration.translation
         guard configuration.enabled else { return }
         if controller == nil {
             motor(.all, active: low != 0 || high != 0)?.set(
-                low: low, high: high, profile: profile, strength: strength ?? configuration.deviceStrength, source: source)
+                low: low, high: high, profile: profile, strength: strength ?? configuration.deviceStrength)
         } else if controller?.haptics?.supportedLocalities.contains(.leftHandle) == true
                     && controller?.haptics?.supportedLocalities.contains(.rightHandle) == true {
-            motor(.leftHandle, active: low != 0)?.set(low: low, profile: profile, source: source)
-            motor(.rightHandle, active: high != 0)?.set(low: high, profile: profile, source: source)
+            motor(.leftHandle, active: low != 0)?.set(low: low, profile: profile)
+            motor(.rightHandle, active: high != 0)?.set(low: high, profile: profile)
         } else {
             let locality: GCHapticsLocality = controller?.haptics?.supportedLocalities.contains(.handles) == true ? .handles : .all
-            motor(locality, active: low != 0 || high != 0)?.set(low: low, high: high, profile: profile, source: source)
+            motor(locality, active: low != 0 || high != 0)?.set(low: low, high: high, profile: profile)
         }
     }
 
@@ -175,8 +174,6 @@ final class ControllerHaptics {
         private let failed: @MainActor (String) -> Void
         private var state = RumbleChannel()
         private var profile = RumbleProfile()
-        private var console = ConsoleRumbleChannel()
-        private var source = RumbleSource.host
         private var low: UInt16 = 0
         private var high: UInt16?
         private var strength = 100
@@ -206,43 +203,17 @@ final class ControllerHaptics {
             output.reset()
             issued = -1
             state.reset()
-            console = ConsoleRumbleChannel()
         }
 
-        func set(low: UInt16, high: UInt16? = nil, profile: RumbleProfile, strength: Int = 100, source: RumbleSource = .host) {
-            if profile != self.profile || source != self.source {
+        func set(low: UInt16, high: UInt16? = nil, profile: RumbleProfile, strength: Int = 100) {
+            if profile != self.profile {
                 if issued >= 0 { stop() }
-                self.profile = profile; self.source = source; pulseFailed = false
+                self.profile = profile; pulseFailed = false
             }
             self.low = low
             self.high = high
             self.strength = strength
-            if source == .playStation {
-                let now = nowMilliseconds()
-                issue(min(255, console.set(low: low, high: high, nowMilliseconds: now) * strength / 100))
-                scheduleConsoleUpdate(now: now)
-            } else {
-                update()
-            }
-        }
-
-        func updateConsole() {
-            let now = nowMilliseconds()
-            issue(min(255, console.advance(nowMilliseconds: now) * strength / 100))
-            scheduleConsoleUpdate(now: now)
-        }
-
-        /// One outstanding wake-up, not a cancel/restart per PCM unit. issue() updates the existing continuous player.
-        private func scheduleConsoleUpdate(now: Double) {
-            guard tick == nil, let delay = console.nextUpdateMilliseconds(now: now) else { return }
-            // Capture the deadline before hopping to the task, so a busy main actor cannot add another full hold.
-            let deadline = ContinuousClock.now.advanced(by: .milliseconds(delay))
-            tick = Task { [weak self] in
-                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
-                guard !Task.isCancelled, let self else { return }
-                self.tick = nil
-                self.updateConsole()
-            }
+            update()
         }
 
         private func update() {

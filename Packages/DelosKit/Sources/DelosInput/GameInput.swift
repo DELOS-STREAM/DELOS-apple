@@ -344,24 +344,24 @@ public final class GameInput {
 
     // MARK: Rumble
 
-    public func rumble(controller number: UInt16, low: UInt16, high: UInt16, source: RumbleSource = .host) {
+    public func rumble(controller number: UInt16, low: UInt16, high: UInt16) {
         guard running, !paused else { return }
         let matching = pads(number)
-        matching.forEach { $0.haptics.rumble(low: low, high: high, source: source) }
+        matching.forEach { $0.haptics.rumble(low: low, high: high) }
         let supports = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
         if !loggedRumbleRoute, low != 0 || high != 0 {
             loggedRumbleRoute = true
             let device = rumbleConfiguration.usesDevice(controllerCanRumble: supports, controllerNumber: number)
             DiagLog.i("Rumble", "First rumble for controller \(number): \(matching.count) pad(s), "
                 + "controller motors \(supports ? "yes" : "no"), device \(device ? "yes" : "no"), "
-                + "enabled \(rumbleConfiguration.enabled ? "yes" : "no"), source \(source)")
+                + "enabled \(rumbleConfiguration.enabled ? "yes" : "no")")
         }
         if matching.isEmpty, number == 0, onScreenRumble {
             // The on-screen controls triggered it: the device vibrates at full strength (Android's rumbleSingleVibrator); a
             // device without a Taptic Engine (an iPad) has nothing to vibrate
-            if ControllerHaptics.deviceAvailable { deviceHaptics.rumble(low: low, high: high, strength: 100, source: source) }
+            if ControllerHaptics.deviceAvailable { deviceHaptics.rumble(low: low, high: high, strength: 100) }
         } else if rumbleConfiguration.usesDevice(controllerCanRumble: supports, controllerNumber: number) {
-            deviceHaptics.rumble(low: low, high: high, source: source)
+            deviceHaptics.rumble(low: low, high: high)
         }
     }
 

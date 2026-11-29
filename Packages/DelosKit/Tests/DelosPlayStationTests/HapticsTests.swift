@@ -9,11 +9,10 @@ struct PlayStationHapticsTests {
         }
     }
 
-    @Test func signedStereoPeakRetainsBriefImpactInsteadOfAveragingItAway() {
+    @Test func signedStereoMeanTimesFourAsAndroid() {
         var haptics = PSHaptics()
-        var samples = Array(repeating: (Int16(0), Int16(0)), count: 64)
-        samples[20] = (-960, 1280) // Mean reduction gave 0; unit peaks are 30 and 40 of 255.
-        let update = haptics.receive(pcm(samples), nowMilliseconds: 0)
+        // Mean |sample| 960 and 1280 over two frames: 960 * 4 / 128 = 30, 1280 * 4 / 128 = 40 (PsStream.kt:169-170)
+        let update = haptics.receive(pcm([(-960, 1280), (960, -1280)]), nowMilliseconds: 0)
         #expect(update?.first == true)
         #expect(update?.strength == PSHaptics.Strength(left: 30, right: 40))
         #expect(haptics.receive(pcm([(.min, .max)]), nowMilliseconds: 10)?.strength == .init(left: 255, right: 255))
