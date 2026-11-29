@@ -978,8 +978,8 @@ haptics (iPhone) only when no such controller is connected. Undo, toasts, a cont
 stream never buzz. Limit, as against Android's f6cb0ddf6: a wired DualSense gets interface haptics only where the
 system offers it as a controller with haptics; Android's burst on its voice coils through the controller's USB audio
 interface has no counterpart here, because an iOS app has one audio output route (`AVAudioSession`), so playing on the
-controller's audio interface would move all of the app's sound, the stream's included, to the controller. Not verified
-on a real controller.
+controller's audio interface would move all of the app's sound, the stream's included, to the controller (details in
+[PLAYSTATION.md](PLAYSTATION.md), "USB voice-coil routing constraints on iPad"). Not verified on a real controller.
 
 Moving focus plays move except after an explicit focus-silence request. Activations use their item's cue, and
 an explicit action cue replaces that default instead of playing twice. Artwork filters already route chip

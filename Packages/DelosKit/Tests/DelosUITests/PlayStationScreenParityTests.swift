@@ -16,13 +16,37 @@ import Testing
 
     @Test func theStreamTabIsOrderedAsOnPC() {
         // PsSettingsLogicTest.kt:92-95 and ShellSettingsTest.kt:73-74: the automatic switch right under the bitrate slider,
-        // HDR right under the codec, frame pacing last (Android's Timing section)
+        // HDR right under the codec, frame pacing in its own Timing section
         #expect(PlayStationSettingsScreen.tabKeys[0] == [
             "list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr",
             "ps_unlock_bitrate", "frame_pacing",
         ])
+        #expect(PlayStationSettingsScreen.tabSections[0].last == .init(titleKey: "settings_section_timing", keys: ["frame_pacing"]))
         let keys = PlayStationSettingsScreen.tabKeys.flatMap { $0 }
         #expect(Set(keys).count == keys.count)
+    }
+
+    @Test func consoleTabsPinAndroidsSectionOrder() {
+        // PsSettingsLogicTest.kt:56-87 (`console tabs pin localized section order and every visible key occurs once`)
+        #expect(PlayStationSettingsScreen.tabSections.map { $0.map(\.titleKey) } == [
+            ["settings_section_video", "settings_section_timing"],
+            ["settings_section_picture", "settings_section_enhancement", "settings_native_section_displays", "settings_native_section_statistics"],
+            ["settings_section_network"],
+            ["settings_section_controllers", "settings_section_rumble", "settings_section_motion"],
+            ["settings_section_stream_audio"],
+        ])
+        // Picture keeps Video scale mode alone; Picture-in-Picture sits under Displays
+        #expect(PlayStationSettingsScreen.tabSections[1][0].keys == ["list_video_scale_mode"])
+        #expect(PlayStationSettingsScreen.tabSections[1][2].keys == ["checkbox_enable_pip"])
+        #expect(PlayStationSettingsScreen.tabKeys[3] == [
+            "seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad",
+            "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",
+            "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
+        ])
+        // Every section title has a text
+        for section in PlayStationSettingsScreen.tabSections.flatMap({ $0 }) {
+            #expect(L(section.titleKey) != section.titleKey, "\(section.titleKey)")
+        }
     }
 
     @Test func savedAccountIsFirstOnEveryPlatform() {

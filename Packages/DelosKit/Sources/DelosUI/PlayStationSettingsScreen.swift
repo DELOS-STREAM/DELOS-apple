@@ -73,9 +73,14 @@ struct PlayStationSettingsScreen: View {
         .onDisappear { navigator.releaseInput(focus) }
     }
     private var list: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: stage.px(SettingsLayout.rowGap)) {
-                ForEach(rows) { row in
+        // Worked out once per body; a heading opens each section (PsSettingsScreen.kt:160-166)
+        let rows = self.rows
+        return ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    if index == 0 || rows[index - 1].section != row.section {
+                        SectionHeading(label: row.section)
+                    }
                     FocusItem(id: row.id, model: focus, clickCue: row.value.pressCue, action: { activate(row) },
                               tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { on in
                         SettingRowView(row: row, focused: on, compact: stage.compact, onSlide: { value in
@@ -238,64 +243,127 @@ struct PlayStationSettingsScreen: View {
         let index = choices(key).firstIndex(of: settings.string(key)) ?? 0
         return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.sportsEsports, label: L(name), value: .choice(label: labels[index], options: labels, selected: index), help: "\(labels[index])\n\n\(L(description))")
     }
-    /// Each tab's catalog rows in Android's order (`PsSettingsTab`, PsSettingsLayout.kt:11-87); the console's own rows are
-    /// added after them. Stream is ordered as on PC (PsSettingsLayout.kt:12-25, owner's order): resolution, frame rate,
-    /// bitrate with its automatic switch right after it, codec, HDR, the bitrate extra, then frame pacing (Android's Timing
-    /// section; these settings show no section headings).
-    static let tabKeys: [[String]] = [
-        ["list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr", "ps_unlock_bitrate", "frame_pacing"],
-        ["checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation", "list_video_scale_mode", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"],
-        ["checkbox_enable_pip"],
-        ["checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons"], []
+    /// One titled group of a tab's rows (`PsSettingsSection`, PsSettingsLayout.kt:7).
+    struct Section: Equatable {
+        let titleKey: String
+        let keys: [String]
+    }
+
+    /// Each tab's sections and rows in Android's order (`PsSettingsTab`, PsSettingsLayout.kt:10-87; presentation only, the
+    /// console's settings keep their own store and dependencies). Android rows DELOS for Apple does not have are left out:
+    /// `checkbox_prevent_packet_loss` and `ps_video_queue` (Network; the console stream here has neither setting),
+    /// `ps_dualsense_usb` (Controllers; no USB DualSense driver) and `ps_sound_on_device` (Stream audio; the stream's sound
+    /// always plays on this device). The microphone is left out on Apple TV, which has none.
+    static let tabSections: [[Section]] = [
+        // Stream, as on PC (PsSettingsLayout.kt:12-25, owner's order): bitrate with its automatic switch right after it,
+        // codec, HDR, then the bitrate extra; timing in its own section
+        [
+            Section(titleKey: "settings_section_video", keys: [
+                "list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr",
+                "ps_unlock_bitrate",
+            ]),
+            Section(titleKey: "settings_section_timing", keys: ["frame_pacing"]),
+        ],
+        // Picture
+        [
+            Section(titleKey: "settings_section_picture", keys: ["list_video_scale_mode"]),
+            Section(titleKey: "settings_section_enhancement", keys: [
+                "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
+            ]),
+            Section(titleKey: "settings_native_section_displays", keys: ["checkbox_enable_pip"]),
+            Section(titleKey: "settings_native_section_statistics", keys: ["checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"]),
+        ],
+        // Network
+        [Section(titleKey: "settings_section_network", keys: ["ps_keyframe_on_loss", "ps_visible_loss"])],
+        // Controller
+        [
+            Section(titleKey: "settings_section_controllers", keys: ["seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad"]),
+            Section(titleKey: "settings_section_rumble", keys: [
+                "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",
+            ]),
+            Section(titleKey: "settings_section_motion", keys: [
+                "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "ps_gyro_aim", "ps_gyro_aim_h",
+                "ps_gyro_aim_v",
+            ]),
+        ],
+        // Audio
+        [Section(titleKey: "settings_section_stream_audio", keys: ["ps_audio_buffer", "ps_swap_channels", "ps_microphone"])],
     ]
+
+    /// Each tab's rows in order.
+    static var tabKeys: [[String]] { tabSections.map { $0.flatMap(\.keys) } }
+
     private var rows: [SettingRow] {
-        let keys = Self.tabKeys[tab]
-        var result = keys.compactMap { key -> SettingRow? in
-            if key == "ps_auto_bitrate" { return toggle(key, "ps_settings_auto_bitrate_title", "ps_settings_auto_bitrate_description") }
-            if key == "ps_unlock_bitrate" { var row = toggle(key, "ps_settings_unlock_bitrate_title", "ps_settings_unlock_bitrate_description"); row.enabled = !settings.autoBitrate; return row }
-            guard let spec = SettingsCatalog.all.first(where: { $0.id == key }) else { return nil }
-            let value: SettingValue
-            if key == "seekbar_bitrate_kbps" { value = .slider(value: settings.bitrateKbps, range: 2000...settings.maximumBitrateKbps, step: 1000, divisor: 1000, unit: " Mbit/s") }
-            else if !choices(key).isEmpty {
-                let options = choices(key)
-                let labels: [String]
-                if key == "video_format" { labels = ["H.264", "HEVC"] }
-                else if key == "frame_pacing" { labels = [L("pacing_phase_lock"), L("pacing_balanced"), L("pacing_balanced_alt"), L("pacing_smoothness")] }
-                else if key == "list_rumble_feel" { labels = RumblePreset.allCases.map { L($0.labelKey) } }
-                else if key == "list_resolution" { labels = options }
-                else if case .choice(let catalog) = spec.kind { labels = catalog.map(\.label) }
-                else { labels = options }
-                let index = options.firstIndex(of: settings.string(key)) ?? 0
-                value = .choice(label: labels[index], options: labels, selected: index)
-            } else if case let .slider(range, step, divisor, unit) = spec.kind { value = .slider(value: settings.integer(key), range: range, step: step, divisor: divisor, unit: unit) }
-            else { value = .toggle(settings.bool(key)) }
-            let label = key == "list_rumble_feel" ? L("stream_menu_row_rumble_feel") : key == "checkbox_enable_rumble" ? L("title_enable_rumble") : spec.label
-            var help = key == "seekbar_bitrate_kbps" ? L("ps_settings_bitrate_zones") : PlayStationSettingsHelp.key(for: key).map { L($0) } ?? spec.help ?? L("ps_settings_note")
-            if case .choice(let current, _, _) = value { help = "\(current)\n\n\(help)" }
-            var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: label, value: value, help: help, enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
-            if key == "seekbar_bitrate_kbps" {
-                row.sliderZones = [
-                    SliderZone(limit: settings.idealBitrateKbps, color: .onlineGreen),
-                    SliderZone(limit: settings.autoCeilingKbps, color: RGBA(red: 1, green: 157.0 / 255, blue: 72.0 / 255)),
-                    SliderZone(limit: 200000, color: RGBA(red: 1, green: 69.0 / 255, blue: 58.0 / 255))
-                ]
+        Self.tabSections[tab].flatMap { section in
+            section.keys.compactMap { key -> SettingRow? in
+                guard var row = row(key) else { return nil }
+                row.section = L(section.titleKey)
+                return row
             }
+        }
+    }
+
+    private func row(_ key: String) -> SettingRow? {
+        switch key {
+        case "ps_auto_bitrate": return toggle(key, "ps_settings_auto_bitrate_title", "ps_settings_auto_bitrate_description")
+        case "ps_unlock_bitrate":
+            var row = toggle(key, "ps_settings_unlock_bitrate_title", "ps_settings_unlock_bitrate_description")
+            row.enabled = !settings.autoBitrate
             return row
-        }
-        if tab == 2 {
-            result += [toggle("ps_keyframe_on_loss", "ps_settings_keyframe_title", "ps_settings_keyframe_description"), toggle("ps_visible_loss", "ps_settings_visible_loss_title", "ps_settings_visible_loss_description")]
-        }
-        if tab == 3 {
-            result += [toggle("ps_touchscreen_touchpad", "ps_settings_touchscreen_touchpad_title", "ps_settings_touchscreen_touchpad_description"), psChoice("ps_gyro_aim", "ps_settings_gyro_aim_title", "ps_settings_gyro_aim_description", [L("ps_settings_gyro_aim_off"), L("ps_settings_gyro_aim_l2"), L("ps_settings_gyro_aim_always")])]
-            for axis in ["h", "v"] { let key = "ps_gyro_aim_\(axis)"; result.append(SettingRow(id: key, tab: .controls, section: "", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_\(axis)_title"), value: .slider(value: settings.integer(key), range: 25...300, step: 5, divisor: 1, unit: " %"), help: L("ps_settings_gyro_aim_\(axis)_description"))) }
-        }
-        if tab == 4 {
-            result += [psChoice("ps_audio_buffer", "ps_settings_audio_buffer_title", "ps_settings_audio_buffer_description", [L("ps_settings_audio_buffer_low"), L("ps_settings_audio_buffer_normal"), L("ps_settings_audio_buffer_high")]), toggle("ps_swap_channels", "ps_settings_swap_channels_title", "ps_settings_swap_channels_description")]
-            #if !os(tvOS)
-            result.append(toggle("ps_microphone", "ps_settings_microphone_title", "ps_settings_microphone_description"))
+        case "ps_keyframe_on_loss": return toggle(key, "ps_settings_keyframe_title", "ps_settings_keyframe_description")
+        case "ps_visible_loss": return toggle(key, "ps_settings_visible_loss_title", "ps_settings_visible_loss_description")
+        case "ps_touchscreen_touchpad": return toggle(key, "ps_settings_touchscreen_touchpad_title", "ps_settings_touchscreen_touchpad_description")
+        case "ps_gyro_aim":
+            return psChoice(key, "ps_settings_gyro_aim_title", "ps_settings_gyro_aim_description",
+                            [L("ps_settings_gyro_aim_off"), L("ps_settings_gyro_aim_l2"), L("ps_settings_gyro_aim_always")])
+        case "ps_gyro_aim_h", "ps_gyro_aim_v":
+            let axis = key.suffix(1)
+            return SettingRow(id: key, tab: .controls, section: "", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_\(axis)_title"),
+                              value: .slider(value: settings.integer(key), range: 25...300, step: 5, divisor: 1, unit: " %"),
+                              help: L("ps_settings_gyro_aim_\(axis)_description"))
+        case "ps_audio_buffer":
+            return psChoice(key, "ps_settings_audio_buffer_title", "ps_settings_audio_buffer_description",
+                            [L("ps_settings_audio_buffer_low"), L("ps_settings_audio_buffer_normal"), L("ps_settings_audio_buffer_high")])
+        case "ps_swap_channels": return toggle(key, "ps_settings_swap_channels_title", "ps_settings_swap_channels_description")
+        case "ps_microphone":
+            #if os(tvOS)
+            return nil
+            #else
+            return toggle(key, "ps_settings_microphone_title", "ps_settings_microphone_description")
             #endif
+        default: return catalogRow(key)
         }
-        return result
+    }
+
+    private func catalogRow(_ key: String) -> SettingRow? {
+        guard let spec = SettingsCatalog.all.first(where: { $0.id == key }) else { return nil }
+        let value: SettingValue
+        if key == "seekbar_bitrate_kbps" { value = .slider(value: settings.bitrateKbps, range: 2000...settings.maximumBitrateKbps, step: 1000, divisor: 1000, unit: " Mbit/s") }
+        else if !choices(key).isEmpty {
+            let options = choices(key)
+            let labels: [String]
+            if key == "video_format" { labels = ["H.264", "HEVC"] }
+            else if key == "frame_pacing" { labels = [L("pacing_phase_lock"), L("pacing_balanced"), L("pacing_balanced_alt"), L("pacing_smoothness")] }
+            else if key == "list_rumble_feel" { labels = RumblePreset.allCases.map { L($0.labelKey) } }
+            else if key == "list_resolution" { labels = options }
+            else if case .choice(let catalog) = spec.kind { labels = catalog.map(\.label) }
+            else { labels = options }
+            let index = options.firstIndex(of: settings.string(key)) ?? 0
+            value = .choice(label: labels[index], options: labels, selected: index)
+        } else if case let .slider(range, step, divisor, unit) = spec.kind { value = .slider(value: settings.integer(key), range: range, step: step, divisor: divisor, unit: unit) }
+        else { value = .toggle(settings.bool(key)) }
+        let label = key == "list_rumble_feel" ? L("stream_menu_row_rumble_feel") : key == "checkbox_enable_rumble" ? L("title_enable_rumble") : spec.label
+        var help = key == "seekbar_bitrate_kbps" ? L("ps_settings_bitrate_zones") : PlayStationSettingsHelp.key(for: key).map { L($0) } ?? spec.help ?? L("ps_settings_note")
+        if case .choice(let current, _, _) = value { help = "\(current)\n\n\(help)" }
+        var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: label, value: value, help: help, enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
+        if key == "seekbar_bitrate_kbps" {
+            row.sliderZones = [
+                SliderZone(limit: settings.idealBitrateKbps, color: .onlineGreen),
+                SliderZone(limit: settings.autoCeilingKbps, color: RGBA(red: 1, green: 157.0 / 255, blue: 72.0 / 255)),
+                SliderZone(limit: 200000, color: RGBA(red: 1, green: 69.0 / 255, blue: 58.0 / 255))
+            ]
+        }
+        return row
     }
 }
 

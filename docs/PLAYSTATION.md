@@ -109,6 +109,11 @@ category `Audio` record the decision, USB port channel count, and resulting rout
 
 The console resolution choices are 360p, 720p and 1080p, with console-specific help for resolution, frame rate, codec and HDR.
 Choice help starts with the current value. Settings use the same safe-area spacing and help components as PC settings.
+The tabs, section headings and row order are Android's `PsSettingsTab` (`PlayStationSettingsScreen.tabSections`):
+Stream has Video (resolution, frame rate, bitrate, automatic bitrate, codec, HDR, higher bitrate) and Timing (frame
+pacing); Picture has Picture, Enhancement, Displays and Statistics; Network, Controller (Controllers, Rumble, Motion)
+and Audio follow. Android rows without a setting here (`checkbox_prevent_packet_loss`, `ps_video_queue`,
+`ps_dualsense_usb`, `ps_sound_on_device`) are left out.
 Pairing keeps a saved account as the first, primary action. Local search remains in the console row, with awake consoles
 marked by a green dot and pulse. Manual address entry is available separately.
 
