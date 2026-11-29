@@ -246,6 +246,8 @@ public struct DelosRoot: View {
     @State private var playStationShade = 0.0
     /// The PlayStation background covers the user's whole: the user's is not drawn under it.
     @State private var playStationCovers = false
+    /// The PlayStation background is fading out: it stays drawn until its fade ends (the shade's state is already 0).
+    @State private var playStationFading = false
     /// Who the controller's and keyboard's commands belong to, and the side menu they may open.
     @State private var router: ShellRouter
     /// The battery and the network for the status bar.
@@ -363,7 +365,7 @@ public struct DelosRoot: View {
                             if !playStationCovers || swipe != nil {
                                 ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil)
                             }
-                            if playStationShade > 0 || playStation.active || swipe != nil {
+                            if playStationShade > 0 || playStation.active || swipe != nil || playStationFading {
                                 PlayStationBackground().opacity(swipe ?? playStationShade)
                             }
                         }
@@ -490,7 +492,10 @@ public struct DelosRoot: View {
             } else {
                 playStationCovers = false
                 if instant { playStationShade = 0; return }
-                withAnimation(Motion.fastOutSlowIn(700)) { playStationShade = 0 }
+                playStationFading = true
+                withAnimation(Motion.fastOutSlowIn(700)) { playStationShade = 0 } completion: {
+                    if !playStation.active { playStationFading = false }
+                }
             }
         }
         .environment(hosts)

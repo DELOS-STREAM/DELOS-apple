@@ -26,6 +26,8 @@ import SwiftUI
         #if DEBUG
         store = PlayStationPreview.store()
         active = PlayStationPreview.page != nil
+        // Screenshots of a swipe held part way: -DelosWorldSwipe 0.4
+        if UserDefaults.standard.object(forKey: "DelosWorldSwipe") != nil { swipe = UserDefaults.standard.double(forKey: "DelosWorldSwipe") }
         #else
         store = PSConsoleStore()
         #endif
@@ -57,30 +59,37 @@ struct PlayStationStartContent: View {
     @Environment(\.delosColors) private var colors
 
     var body: some View {
+        // The places enter one after the other as the PC page's do (Android's CircleItem and Heading stagger themselves)
         VStack(spacing: stage.px(48)) {
             Heading(title: profileName.map { L("devices_start_greeting", $0) } ?? L("devices_start_welcome"),
                     sub: L(world.store.consoles.isEmpty ? "ps_start_pair_note" : "ps_start_choose_note"))
+                .staggerEntrance(index: 0)
             CircleRow {
-                ForEach(world.store.consoles) { console in
+                ForEach(Array(world.store.consoles.enumerated()), id: \.element.id) { index, console in
                     FocusItem(id: "ps-\(console.id)", model: focus, menu: { menu(console) }, action: {
                         (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
                     }) { focused in
                         CircleItem(icon: Symbols.consolePs5, label: console.name, meta: L("ps_console_meta"),
                                    selected: false, focused: focused)
                     }
+                    .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "ps-pair", model: focus, action: onPair) { focused in
                     CircleItem(icon: Symbols.addDevice, label: L("ps_pair_new"), meta: L("ps_pair_new_meta"), focused: focused)
                 }
+                .staggerEntrance(index: min(world.store.consoles.count + 1, Motion.staggerCap))
             }
             FocusItem(id: "ps-settings", model: focus, action: { settings?() }) { focused in
                 PillButton(label: L("ps_settings_title"), icon: Symbols.settings, focused: focused)
             }
+            .staggerEntrance(index: min(world.store.consoles.count + 2, Motion.staggerCap))
             Text(L("ps_notice"))
                 .font(DelosFonts.figtree(stage.tpx(18)))
                 .foregroundStyle(colors.text3.color).multilineTextAlignment(.center)
                 .frame(maxWidth: stage.px(1200))
+                .staggerEntrance(index: min(world.store.consoles.count + 3, Motion.staggerCap))
         }
+        .entranceScope()
     }
     private func menu(_ console: PSConsoleRecord) -> ContextMenu {
         ContextMenu(title: console.name, items: [
