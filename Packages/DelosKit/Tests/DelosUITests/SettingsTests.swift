@@ -34,8 +34,8 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
     @Test func theHDRRowShowsAndroidsLabelAndHelpAndToggles() throws {
         var form = StreamSettingsForm(settings: StreamSettings(), device: hdrPhone)
         let row = try #require(form.rows(.display).first { $0.id == StreamSettingsForm.hdr })
-        #expect(row.label == "Enable HDR")
-        #expect(row.help == "Requests HDR video. Needs app, host GPU, decoder and display support (10-bit HEVC, AV1 or PyroWave).")
+        #expect(row.label == "HDR video")
+        #expect(row.help == "Brighter highlights and richer color. Needs app, PC GPU, decoder and screen support (10-bit HEVC, AV1 or PyroWave).")
         #expect(row.value == .toggle(false))
         let on = form.step(StreamSettingsForm.hdr, by: 1)
         #expect(on)
@@ -100,7 +100,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(rows.first { $0.id == "video_format" }?.help.hasPrefix("Automatic\nPicks H.264 or HEVC.") == true)
         let hostAudio = form.rows(.audio).first { $0.id == "checkbox_host_audio" }
         #expect(hostAudio?.value == .toggle(false))
-        #expect(hostAudio?.label == "Play audio on PC")
+        #expect(hostAudio?.label == "Sound on the PC")
     }
 
     @Test func leftAndRightStepThroughTheChoicesAndWrap() {
