@@ -228,6 +228,7 @@ struct PairPCScreen: View {
         .entranceScope()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { hosts.startDiscovery() }
+        .onDisappear { hosts.stopDiscovery() }
         .task(id: searching) {
             guard searching else { return }
             try? await Task.sleep(for: .seconds(3))

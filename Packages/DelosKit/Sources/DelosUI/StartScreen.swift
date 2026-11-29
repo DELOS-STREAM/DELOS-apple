@@ -112,7 +112,10 @@ struct StartScreen: View {
             pairing = PlayStationPreview.pairing()
             #endif
         }
-        .onDisappear { actions.navigator.releaseInput(focus) }
+        .onDisappear {
+            hosts.stopDiscovery()
+            actions.navigator.releaseInput(focus)
+        }
         .onChange(of: initialPC) { _, next in if !playStation.active { focus.focus(next) } }
         .task {
             let ids = hosts.paired.map(\.id)
