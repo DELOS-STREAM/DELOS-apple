@@ -9,9 +9,11 @@ struct PlayStationRumbleTests {
     private final class Output: HapticMotorOutput {
         var levels: [Int] = []
         var resets = 0
+        var onLevel: ((Int) -> Void)?
         func set(amplitude: Int, pulseMilliseconds: Double) throws {
             #expect(pulseMilliseconds == 0)
             levels.append(amplitude)
+            onLevel?(amplitude)
         }
         func stop() throws {}
         func reset() { resets += 1 }
@@ -55,15 +57,23 @@ struct PlayStationRumbleTests {
         #expect(output.levels.last == 0)
     }
 
-    @Test func heldSilenceIsIssuedByTheTimerWithoutAnotherPCMUnit() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func heldSilenceIsIssuedByTheTimerWithoutAnotherPCMUnit() async {
         let output = Output()
         let motor = ControllerHaptics.Motor(output: output) { _ in Issue.record("Unexpected haptic output failure") }
         defer { motor.stop() }
         motor.set(low: 30 * 257, profile: RumbleProfile(), source: .playStation)
         let held = motor.amplitude
-        motor.set(low: 0, profile: RumbleProfile(), source: .playStation)
-        #expect(motor.amplitude == held)
-        try await Task.sleep(for: .milliseconds(150))
+        // Await the actual scheduled output, not a wall-clock sleep: unrelated main-actor UI tests may occupy the actor.
+        await withCheckedContinuation { continuation in
+            output.onLevel = { amplitude in
+                guard amplitude == 0 else { return }
+                output.onLevel = nil
+                continuation.resume()
+            }
+            motor.set(low: 0, profile: RumbleProfile(), source: .playStation)
+            #expect(motor.amplitude == held)
+        }
         #expect(motor.amplitude == 0)
         #expect(output.levels == [held, 0])
     }

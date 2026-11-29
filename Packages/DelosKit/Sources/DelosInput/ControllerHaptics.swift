@@ -190,8 +190,10 @@ final class ControllerHaptics {
         /// One outstanding wake-up, not a cancel/restart per PCM unit. issue() updates the existing continuous player.
         private func scheduleConsoleUpdate(now: Double) {
             guard tick == nil, let delay = console.nextUpdateMilliseconds(now: now) else { return }
+            // Capture the deadline before hopping to the task, so a busy main actor cannot add another full hold.
+            let deadline = ContinuousClock.now.advanced(by: .milliseconds(delay))
             tick = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
                 guard !Task.isCancelled, let self else { return }
                 self.tick = nil
                 self.updateConsole()
