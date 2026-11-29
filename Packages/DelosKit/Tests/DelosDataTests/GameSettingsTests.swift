@@ -150,10 +150,11 @@ import Testing
                     "mouse_mode_list", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "list_rumble_feel"] {
             #expect(GameSettingsOverride.Key(rawValue: key) != nil, "\(key)")
         }
-        // App-wide: sounds, haptics, how the stream menu opens, actions and links, and the Appearance tab
+        // App-wide: sounds, haptics, how the stream menu opens, actions and links, the Appearance tab, and the device's
+        // external display (GameSettingsTest.kt:463-468)
         for key in ["ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar", "link_test",
                     "link_use_recommended", "import_special_button_file", "option_help_custom_keys", "option_reset_osc_preference",
-                    "checkbox_disable_warnings"] {
+                    "checkbox_disable_warnings", "checkbox_enable_fullexdisplay"] {
             #expect(GameSettingsOverride.Key(rawValue: key) == nil, "\(key)")
         }
         // Every catalog setting of the four tabs is a key (the typed rows have keys of their own)

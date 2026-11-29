@@ -1613,8 +1613,9 @@ game's colors in its menu tile, hidden games, wrap-around in the row and per-gam
 The game menu's App settings opens `GameSettingsScreen` (Android's `GameSettingsScreen.kt`, docs/PER_APP_SETTINGS.md): every
 row of Settings' Stream, Display, Audio and Controls tabs, with Settings' sections, order, hardware rules and dependencies,
 less the app-wide rows (`GameSettingsModel.appWide`, Android's `APP_WIDE`: interface sounds and haptics, the stream menu
-buttons, swipe and Back game bar, the link test rows, Import custom keys, the custom keys help, Reset on-screen controls and
-DELOS for Apple's own Preview on-screen controls). The per-game keys are `GameSettingsOverride.Key` (`stream`, `display`,
+buttons, swipe and Back game bar, Use external display (it describes the device, not a game), the link test rows, Import
+custom keys, the custom keys help, Reset on-screen controls and DELOS for Apple's own Preview on-screen controls). The
+per-game keys are `GameSettingsOverride.Key` (`stream`, `display`,
 `audio`, `controls`), stored per profile, PC and app (`GameSettingsStore`, UserDefaults, only what the app overrides). Android
 keys with no setting here are left out: `list_pyrowave_chroma`, `pref_low_latency_frame_balance`,
 `checkbox_ultra_low_latency`, `checkbox_auto_orientation`, `checkbox_auto_invert_video_resolution`, `checkbox_enable_audiofx`,

@@ -26,12 +26,15 @@ final class GameSettingsModel {
     /// About stay app-wide.
     static let tabs: [SettingsTab] = [.stream, .display, .audio, .controls]
 
-    /// Rows of those tabs that stay app-wide (`GameSettingsStore.APP_WIDE`, GameSettingsStore.kt:117-121; owner,
-    /// 2026-11-29): interface sounds and haptics, how the stream menu opens, the actions and links. Android's second-screen
-    /// rows do not exist here; "Preview on-screen controls" (`osc_preview`) is an action of DELOS for Apple's Controls tab.
-    /// The catalog hides the phone-only key-layout settings already.
+    /// Rows of those tabs that stay app-wide (`GameSettingsStore.APP_WIDE`, GameSettingsStore.kt:119-125; owner,
+    /// 2026-11-29): interface sounds and haptics, how the stream menu opens, the actions and links, and "Use external
+    /// display" (`checkbox_enable_fullexdisplay`), which describes the device, not a game (Android reads it where no game
+    /// is known). Android's second-screen rows and Claim all USB devices do not exist here; "Preview on-screen controls"
+    /// (`osc_preview`) is an action of DELOS for Apple's Controls tab. The catalog hides the phone-only key-layout settings
+    /// already.
     static let appWide: Set<String> = [
         "ui_sounds", "ui_haptics", StreamSettingsForm.menuButtons, StreamSettingsForm.menuSwipe, SettingKey.backGameBar.rawValue,
+        SettingKey.externalDisplayFullscreen.rawValue,
         LinkGuidanceRows.testID, LinkGuidanceRows.useID, "import_special_button_file", "option_help_custom_keys",
         "option_reset_osc_preference", StreamSettingsForm.oscPreview,
     ]

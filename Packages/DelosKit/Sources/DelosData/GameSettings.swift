@@ -70,7 +70,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
             Key("checkbox_sgsr"), Key("list_sgsr_quality"), Key("seekbar_sgsr_sharpness"), Key("list_sgsr_supersampling_level"),
             Key("list_frame_generation"),
             Key("list_vrr"), Key("checkbox_reduce_refresh_rate"), Key("checkbox_enforce_display_mode"),
-            Key("checkbox_use_virtual_display"), Key("checkbox_enable_fullexdisplay"), Key("checkbox_enable_pip"),
+            Key("checkbox_use_virtual_display"), Key("checkbox_enable_pip"),
             .perfOverlay, .perfOverlayLite, Key("ui_stats_position"),
         ]
 
