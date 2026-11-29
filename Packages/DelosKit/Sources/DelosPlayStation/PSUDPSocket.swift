@@ -10,6 +10,13 @@ final class PSUDPSocket: @unchecked Sendable {
         let pending: Int
         let peakPending: Int
         let maxProcessingNs: UInt64
+        /// The longest silence between two datagrams, and every silence over ``longGapNs`` (when it ended, how long),
+        /// at most ``gapCapacity`` per interval: a stall of the radio or the network shows here, not in processing.
+        let maxGapNs: UInt64
+        let longGaps: [(endedNs: UInt64, gapNs: UInt64)]
+        let longGapCount: Int
+        /// Datagrams sent to the console (controller state, feedback, acknowledgements).
+        let sent: UInt64
     }
 
     let receiveBuffer: Int32
@@ -21,6 +28,13 @@ final class PSUDPSocket: @unchecked Sendable {
     private var pending = 0
     private var peakPending = 0
     private var maxProcessingNs: UInt64 = 0
+    static let longGapNs: UInt64 = 20_000_000
+    static let gapCapacity = 48
+    private var lastReceivedNs: UInt64 = 0
+    private var maxGapNs: UInt64 = 0
+    private var longGaps: [(endedNs: UInt64, gapNs: UInt64)] = []
+    private var longGapCount = 0
+    private var sent: UInt64 = 0
 
     init(host: String, port: UInt16 = 9296, dontFragment: Bool = false) throws {
         var hints = addrinfo()
@@ -96,6 +110,15 @@ final class PSUDPSocket: @unchecked Sendable {
                     received += 1
                     pending += 1
                     peakPending = max(peakPending, pending)
+                    if lastReceivedNs > 0, now > lastReceivedNs {
+                        let gap = now - lastReceivedNs
+                        maxGapNs = max(maxGapNs, gap)
+                        if gap > Self.longGapNs {
+                            longGapCount += 1
+                            if longGaps.count < Self.gapCapacity { longGaps.append((now, gap)) }
+                        }
+                    }
+                    lastReceivedNs = now
                 }
                 queue.async { [self] in
                     let begin = DispatchTime.now().uptimeNanoseconds
@@ -119,6 +142,7 @@ final class PSUDPSocket: @unchecked Sendable {
             guard !stopped else { return }
             // Never let a full send buffer stall protocol processing or socket teardown.
             _ = bytes.withUnsafeBytes { Darwin.send(fd, $0.baseAddress, $0.count, MSG_DONTWAIT) }
+            sent += 1
         }
     }
 
@@ -140,10 +164,15 @@ final class PSUDPSocket: @unchecked Sendable {
     func takeStatistics() -> Statistics {
         lock.withLock {
             let snapshot = Statistics(received: received, pending: pending, peakPending: peakPending,
-                                      maxProcessingNs: maxProcessingNs)
+                                      maxProcessingNs: maxProcessingNs, maxGapNs: maxGapNs, longGaps: longGaps,
+                                      longGapCount: longGapCount, sent: sent)
+            sent = 0
             received = 0
             peakPending = pending
             maxProcessingNs = 0
+            maxGapNs = 0
+            longGaps.removeAll(keepingCapacity: true)
+            longGapCount = 0
             return snapshot
         }
     }

@@ -397,7 +397,15 @@ public final class PSStream: @unchecked Sendable {
     private func logReceiveStatistics() {
         guard let stats = connection?.takeStatistics() else { return }
         // Darwin has no public per-socket UDP overflow counter; do not confuse protocol loss with kernel drops.
-        DiagLog.i("PlayStation", "UDP receive 10 s: datagrams=\(stats.received) socket-drops=unavailable processing-max-ms=\(Double(stats.maxProcessingNs) / 1_000_000) queue=\(stats.pending) queue-peak=\(stats.peakPending)")
+        DiagLog.i("PlayStation", "UDP receive 10 s: datagrams=\(stats.received) sent=\(stats.sent) socket-drops=unavailable processing-max-ms=\(Double(stats.maxProcessingNs) / 1_000_000) queue=\(stats.pending) queue-peak=\(stats.peakPending)")
+        guard !stats.longGaps.isEmpty else { return }
+        // Each silence over 20 ms as "<seconds since the previous one>:<length ms>", to show whether stalls are periodic
+        var previous = stats.longGaps[0].endedNs
+        let gaps = stats.longGaps.map { gap -> String in
+            defer { previous = gap.endedNs }
+            return String(format: "%.3f:%.0f", Double(gap.endedNs - previous) / 1e9, Double(gap.gapNs) / 1e6)
+        }
+        DiagLog.i("PlayStation", "UDP silences 10 s: count=\(stats.longGapCount) max-ms=\(Double(stats.maxGapNs) / 1e6) \(gaps.joined(separator: " "))")
     }
 
     private static func extend(_ low: UInt32, _ last: UInt64) -> UInt64 {
