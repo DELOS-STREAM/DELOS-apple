@@ -292,6 +292,18 @@ private func image(_ id: Int, _ file: String) -> String { #"{"id":\#(id),"url":"
         #expect(fake.requests.withLock { $0.allSatisfy { $0.url?.host() == "cdn.example" || $0.value(forHTTPHeaderField: "Authorization") == "Bearer k" } })
     }
 
+    @Test func anotherGamesDownloadLeavesThisGamesRevision() async throws {
+        // The library's hero, logo and covers are decoded per game revision: a bulk download that reaches game 2 must not
+        // make game 1's pictures new (they would fade and slide in again)
+        let artwork = try store()
+        try await artwork.fetch(hostID: "PC", appID: 1, name: "Hades")
+        #expect(artwork.revision(hostID: "PC", appID: 1) == 1 && artwork.revision(hostID: "PC", appID: 2) == 0)
+        try await artwork.fetch(hostID: "PC", appID: 2, name: "Hades")
+        #expect(artwork.revision(hostID: "PC", appID: 1) == 1 && artwork.revision(hostID: "PC", appID: 2) == 1)
+        #expect(artwork.version == 2)
+        #expect(artwork.revision(hostID: "OTHER", appID: 1) == 0)
+    }
+
     @Test func anImageTheCacheDroppedIsDownloadedAgainWithoutASearch() async throws {
         let cache = DiskCache(directory: temporaryDirectory(), budget: 1_000_000, maxEntryBytes: 1000)
         let artwork = try store(cache: cache)

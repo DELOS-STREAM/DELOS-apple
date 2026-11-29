@@ -602,7 +602,7 @@ private struct GameBanner: View {
             ], startPoint: .top, endPoint: .bottom)
         }
         .allowsHitTesting(false)
-        .task(id: "\(GameArt.key(hostID, app.id))#\(art.artwork.version)/\(blur)/\(area.width)x\(area.height)") {
+        .task(id: "\(GameArt.key(hostID, app.id))#\(art.artwork.revision(hostID: hostID, appID: app.id))/\(blur)/\(area.width)x\(area.height)") {
             let image = await bannerImage()
             guard !Task.isCancelled, let image else { return }
             let result = await art.background(GameArt(hostID: hostID, app: app, image: image), blur: blur, area: area)

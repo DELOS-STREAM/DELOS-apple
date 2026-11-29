@@ -451,7 +451,7 @@ struct GameOverview: View {
                         }
                         OverviewButton(id: OverviewNavigation.settings, focus: session.focus, icon: Symbols.settings, label: L("home_menu_settings"), primary: false,
                                        active: session.buttonsVisible && session.shown && session.viewer == nil, ringNamespace: buttonRing) {
-                            actions.navigator.push(.appSettings(hostID: session.hostID, appID: session.app.id), focus: GameSettingsScreen.firstFocus())
+                            go { actions.navigator.push(.appSettings(hostID: session.hostID, appID: session.app.id), focus: GameSettingsScreen.firstFocus()) }
                         }
                     }
                     .modifier(Rise(index: 3, delay: OverviewMotion.headerDelay, shown: session.shown))
@@ -1095,7 +1095,7 @@ struct CardArt: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
-        .task(id: "\(hostID)#\(app.id)#\(art.artwork.version)") {
+        .task(id: "\(hostID)#\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") {
             image = initialStill
             animation = nil
             animating = false
@@ -1273,7 +1273,9 @@ private struct OverviewBackdrop: View {
         .clipped()
         .allowsHitTesting(false)
         .ignoresSafeArea()
-        .onDisappear { art.overviewScroll = 0 }
+        // The backdrop stays on screen across navigation: leaving a scrolled overview (App settings, a stream) eases its zoom
+        // and drift back instead of snapping in one frame
+        .onDisappear { withAnimation(Motion.fastOutSlowIn(Motion.fade)) { art.overviewScroll = 0 } }
         .task(id: DeepKey(hero: art.hero, blur: look?.blur, area: area)) {
             guard let hero = art.hero, let look else {
                 deepImage = nil

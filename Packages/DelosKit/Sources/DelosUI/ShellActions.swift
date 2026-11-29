@@ -320,6 +320,11 @@ final class ShellActions {
 
     func rememberHomeGame(hostID: String, appID: Int) { homeGames[hostID] = appID }
 
+    /// The game whose overview is open below the library (`ShellState.overviewGame`): kept while another screen is pushed
+    /// over the library (App settings from the overview, a stream), so the overview is there again, without its flight,
+    /// when the library returns. Cleared when the overview starts to close.
+    var overviewGame: (hostID: String, appID: Int)?
+
     /// [apps] without the hidden ones (unless the side menu shows them), in the library's order (`PcRepository.order`):
     /// the running game, the played ones from the most recent, then the others in the PC's order.
     func libraryOrder(hostID: String, apps all: [HostApp]) -> [HostApp] {

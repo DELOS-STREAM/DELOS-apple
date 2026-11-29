@@ -40,8 +40,16 @@ public enum ArtworkChoice: Equatable, Sendable {
 @MainActor
 @Observable
 public final class ArtworkStore {
-    /// Bumped whenever stored images change.
+    /// Bumped whenever stored images change (any game's): lists that show many games reload on it.
     public private(set) var version = 0
+    /// Bumped per game ("host/app") whenever that game's stored images change. A screen that shows one game keys its decoded
+    /// images by it, so another game's download (the bulk download bumps ``version`` once per game) does not decode, fade
+    /// and slide in this game's hero, logo and covers again.
+    public private(set) var revisions: [String: Int] = [:]
+
+    /// The revision of one game's stored images (``revisions``), 0 before its first change.
+    public func revision(hostID: String, appID: Int) -> Int { revisions[Self.game(hostID, appID)] ?? 0 }
+
     /// The SteamGridDB API key; empty: SteamGridDB is off and the library shows the PCs' box art.
     public private(set) var apiKey: String
     /// New games get their best-rated artwork in the background.
@@ -216,6 +224,7 @@ public final class ArtworkStore {
         let found = try await task.value
         settled.insert(game)
         version += 1
+        revisions[game, default: 0] += 1
         return found
     }
 
@@ -303,6 +312,7 @@ public final class ArtworkStore {
             applyingImages[key] = nil
             busy.remove(game)
             version += 1
+            revisions[game, default: 0] += 1
         }
         try await files.apply(hostID: hostID, appID: appID, kind: kind, image: image, client: client)
     }

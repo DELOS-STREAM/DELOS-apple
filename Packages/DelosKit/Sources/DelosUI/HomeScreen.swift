@@ -168,17 +168,36 @@ struct HomeScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { homeOrigin = $0 }
         .screenModal(sheetOpen ? sheetFocus : overview?.focus)
+        // Runs on every return to the library (the screen is made again) as well as for another PC: only another PC's game
+        // background is dropped, so coming back from Settings does not fade the same background out and in again (Android
+        // clears it only without games, `HomeScreen.kt`)
         .task(id: hostID) {
-            art.hero = nil
+            if let hero = art.hero, !hero.id.hasPrefix("\(hostID)/") { art.hero = nil }
             await hosts.refresh(hostID)
             do {
                 try await hosts.loadApps(hostID)
                 loadFailed = false
             } catch {
-                loadFailed = true
+                // A failed reload keeps the library that was loaded before; only a PC never loaded shows the offline message
+                loadFailed = hosts.apps[hostID] == nil
                 return
             }
             await actions.downloadArtwork(hostID: hostID, refresh: false, quiet: true)
+        }
+        // Back from a screen pushed over the open overview (App settings, a stream): the overview is there again, landed,
+        // without the flight (Android `HomeScreen.kt`, "Back from the app settings"). It waits for the card's frame, which
+        // the covers register once they are laid out.
+        .task(id: "\(hostID)#\(listed.isEmpty)") {
+            guard overview == nil, let open = actions.overviewGame, open.hostID == hostID, !listed.isEmpty else { return }
+            guard let app = listed.first(where: { $0.id == open.appID }), metadata.hasOverview(app) else {
+                actions.overviewGame = nil
+                return
+            }
+            for _ in 0..<30 where cardFrame(app) == nil {
+                try? await Task.sleep(for: .milliseconds(16))
+                if Task.isCancelled { return }
+            }
+            openOverview(app, instant: true)
         }
         // The whole library's information, so the filter and its genre list are complete (the focused game is asked for by the row)
         .task(id: "\(hostID)#\(metadata.enabled)#\(listed.map(\.id))") {
@@ -264,7 +283,8 @@ struct HomeScreen: View {
 
     /// Opens [app]'s overview: the card flies into the header (from where a finger let go of it when it swiped it up: its
     /// lift, growth, opacity and speed), the other covers lift away, the page rises; the focus is on Play at once.
-    private func openOverview(_ app: HostApp, release: OverviewSwipeRelease? = nil) {
+    /// [instant]: already landed, without the flight and its sound (back from a screen pushed over the open overview).
+    private func openOverview(_ app: HostApp, release: OverviewSwipeRelease? = nil, instant: Bool = false) {
         guard overview == nil, !sheetOpen, metadata.hasOverview(app),
               let source = cardFrame(app, lift: release?.offset ?? 0, scale: release?.scale ?? 1) else { return }
         let session = OverviewSession(hostID: hostID, app: app, coverID: AnyHashable(GameLibrary.id(app)), source: source,
@@ -295,6 +315,20 @@ struct HomeScreen: View {
             }
         }
         overview = session
+        actions.overviewGame = (hostID, app.id)
+        if instant {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                session.flight = 1
+                session.shown = true
+                session.landed = true
+                session.belowFold = true
+                session.phase = .open
+                session.ratingsOn = true
+            }
+            return
+        }
         actions.layers.feedback?.play(.open)
         Task { @MainActor in
             // The flight starts on the next frame, from the card's place; a spring, so a Back mid-flight turns it around
@@ -337,6 +371,7 @@ struct HomeScreen: View {
         guard let session = overview, session.phase != .closing else { return }
         let wasOpen = session.phase == .open
         session.phase = .closing
+        actions.overviewGame = nil
         let release = session.release
         session.release = nil
         #if DEBUG && canImport(UIKit)
@@ -431,9 +466,12 @@ struct HomeScreen: View {
         }
     }
 
-    /// An owned Similar game: this overview closes with the reverse flight, then the chosen game's opens from its card.
+    /// An owned Similar game: this overview closes with the reverse flight, then the chosen game's opens from its card. A
+    /// game the library's filter hides has no card to land on: nothing happens (Android's `jumpTo` returns before closing).
     private func jump(_ app: HostApp) {
         guard let current = overview, current.phase != .closing, app.id != current.app.id else { return }
+        let shown = LibraryFilter.apply(filters, to: listed) { metadata.data(for: $0) }
+        guard shown.contains(where: { $0.id == app.id }) else { return }
         current.jumpTarget = app
         closeOverview()
     }
@@ -441,6 +479,9 @@ struct HomeScreen: View {
     /// Every command while the overview is open: the viewer's, then Back and Up from the header close it, the rest walks
     /// the page (``OverviewNavigation``).
     private func captureOverview(_ command: MenuCommand, _ session: OverviewSession) -> Bool {
+        // Closing, it only shows: nothing starts a game, opens the viewer or scrolls against the motion (Android hands the
+        // focus back to the card as the close begins)
+        guard session.phase != .closing else { return true }
         let feedback = actions.layers.feedback
         if let index = session.viewer {
             OverviewViewer.handle(command, session: session, media: session.viewerMedia)
@@ -682,6 +723,10 @@ enum LibraryScroll {
         case wrap
         /// The row brings cover [to] to its start.
         case follow(to: Int)
+        /// The focus came into the row from outside it (the library shown again, the top navigation): the row stands at
+        /// cover [to] at once, with no glide from wherever the new scroll view starts (Android scrolls to the item, then
+        /// focuses it silently).
+        case place(to: Int)
         /// The row stays: the pointer moved the focus to the cover under it (``FocusModel/pointerMoved``), and the
         /// trackpad's own scroll is the row's only other one.
         case stay
@@ -689,6 +734,7 @@ enum LibraryScroll {
 
     static func step(from old: Int?, to new: Int, count: Int, byPointer: Bool) -> Step {
         if byPointer { return .stay }
+        guard let old else { return .place(to: new) }
         return LibraryWrap.isWrap(from: old, to: new, count: count) ? .wrap : .follow(to: new)
     }
 
@@ -825,6 +871,11 @@ struct GameLibrary: View {
                 switch LibraryScroll.step(from: old, to: now, count: apps.count, byPointer: focus.pointerMoved) {
                 case .stay:
                     break
+                case .place(let index):
+                    wrap?.cancel()
+                    rowAlpha = 1
+                    rowBounce = 0
+                    scroll(to: index, animation: nil)
                 case .wrap:
                     glide(to: now, from: old ?? now)
                 case .follow(let index):
@@ -865,12 +916,15 @@ struct GameLibrary: View {
             guard !Task.isCancelled, metadata.hasOverview(focused) else { return }
             await metadata.loadDetails(focused)
         }
-        // The game background follows the focus with a short delay, so it does not flicker while scrolling fast
-        .task(id: "\(GameArt.key(hostID, focused.id))#\(art.artwork.version)") {
+        // The game background follows the focus with a short delay, so it does not flicker while scrolling fast; it is loaded
+        // again only when this game's own artwork changes, not at another game's download
+        .task(id: "\(GameArt.key(hostID, focused.id))#\(art.artwork.revision(hostID: hostID, appID: focused.id))") {
             let (image, animation) = await heroImage(focused)
             try? await Task.sleep(for: .milliseconds(140))
             guard !Task.isCancelled else { return }
-            art.hero = GameArt(hostID: hostID, app: focused, image: image, animation: animation)
+            let hero = GameArt(hostID: hostID, app: focused, image: image, animation: animation)
+            // The same picture again (the library shown anew, the same revision) leaves the backdrop alone
+            if art.hero != hero { art.hero = hero }
         }
     }
 
@@ -1089,6 +1143,9 @@ private struct GameTitle: View {
     @State private var resolved = false
     /// The logo's animation when it is one.
     @State private var animation: AnimatedSource?
+    /// The game [logo] belongs to: a new revision of the same game's artwork keeps it on screen until its replacement is
+    /// decoded, instead of removing it and sliding the title in again.
+    @State private var loadedKey: String?
 
     var body: some View {
         let key = GameArt.key(hostID, app.id)
@@ -1118,15 +1175,23 @@ private struct GameTitle: View {
             }
         }
         .frame(height: stage.px(metrics.titleBox), alignment: .leading)
-        .task(id: "\(key)#\(art.artwork.version)") {
-            animation = nil
+        .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))") {
             // DELOS's own entries keep their name as the logo; without SteamGridDB the name shows at once
             let lookup = BundledArtwork.kind(app) == nil && art.artwork.enabled
-            logo = art.cachedLogo(hostID: hostID, app: app)
-            resolved = logo != nil || !lookup
+            let cached = art.cachedLogo(hostID: hostID, app: app)
+            let sameGame = loadedKey == key
+            loadedKey = key
+            if !sameGame || cached != nil || !lookup {
+                animation = nil
+                logo = cached
+                resolved = logo != nil || !lookup
+            }
             guard lookup else { return }
-            if logo == nil {
-                logo = await art.logo(hostID: hostID, app: app)
+            if cached == nil {
+                let fetched = await art.logo(hostID: hostID, app: app)
+                guard !Task.isCancelled else { return }
+                logo = fetched
+                animation = nil
                 resolved = true
             }
             if logo != nil { animation = await art.animation(hostID: hostID, app: app, kind: .logo) }
@@ -1353,7 +1418,7 @@ private struct Cover: View {
         // ring is `FocusRing(5, 5)` with the gap in the background color, the glow `FocusGlow(30, 80, -18)`
         .focusLook(focused, scale: 1.055, ring: 5, glowBlur: 80, glowY: 30, corner: geometry.corner, anchor: wide ? .trailing : .center, sweep: true,
                    glowSpread: -18, gap: 5)
-        .task(id: "\(app.id)#\(art.artwork.version)") { await load() }
+        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
         .offset(y: stage.px(cueLift))
         .task(id: touchCueActive) {
             guard touchCueActive, !touchLiftShown else { return }

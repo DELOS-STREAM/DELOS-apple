@@ -147,6 +147,8 @@ import Testing
         }
         #expect(LibraryScroll.step(from: 0, to: 7, count: 8, byPointer: false) == .wrap)
         #expect(LibraryScroll.step(from: 3, to: 4, count: 8, byPointer: false) == .follow(to: 4))
+        // The focus coming into the row (the library shown again) places the row at once instead of gliding from the start
+        #expect(LibraryScroll.step(from: nil, to: 5, count: 8, byPointer: false) == .place(to: 5))
     }
 
     @Test func thePlayersOwnScrollStopsTheGlideTheProgramsDoesNot() {

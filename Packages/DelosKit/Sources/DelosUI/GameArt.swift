@@ -62,7 +62,7 @@ final class HomeArt {
     @ObservationIgnored let artwork: ArtworkStore
     @ObservationIgnored private var images = MemoryCache<CGImage>(imageBytes: 96 * 1024 * 1024)
     @ObservationIgnored private var renders = MemoryCache<CGImage>(imageBytes: 64 * 1024 * 1024)
-    /// What ``animation(hostID:app:kind:)`` found, by image and artwork version (an entry may be nil: a still image).
+    /// What ``animation(hostID:app:kind:)`` found, by image and the game's artwork revision (an entry may be nil: a still image).
     @ObservationIgnored private var animations = MemoryCache<AnimatedSource?>(costLimit: 512) { _ in 1 }
     /// The image each game's cover colors were taken from.
     @ObservationIgnored private var coverSources: [String: ObjectIdentifier] = [:]
@@ -85,9 +85,11 @@ final class HomeArt {
 
     // MARK: Images
 
-    /// The SteamGridDB image of [kind], decoded; nil when there is none.
+    /// The SteamGridDB image of [kind], decoded; nil when there is none. Kept by the game's own artwork revision
+    /// (``ArtworkStore/revision(hostID:appID:)``): another game's download keeps this decoded image, so the screens that show it
+    /// do not see a new image and fade or slide it in again.
     func image(hostID: String, appID: Int, kind: ArtKind) async -> CGImage? {
-        let key = "sgdb/\(hostID)/\(appID)/\(kind.rawValue)#\(artwork.version)"
+        let key = sgdbKey(hostID: hostID, appID: appID, kind: kind)
         if let image = images[key] { return image }
         guard let data = await artwork.image(hostID: hostID, appID: appID, kind: kind),
               let image = await Self.decode(data, maxPixels: kind == .logo ? 1200 : kind == .hero ? 2560 : 1500) else { return nil }
@@ -135,7 +137,12 @@ final class HomeArt {
     func cachedThumbnail(_ image: SteamGridDBImage) -> CGImage? { images["thumb/\(image.id)"] }
 
     func cachedImage(hostID: String, appID: Int, kind: ArtKind) -> CGImage? {
-        images["sgdb/\(hostID)/\(appID)/\(kind.rawValue)#\(artwork.version)"]
+        images[sgdbKey(hostID: hostID, appID: appID, kind: kind)]
+    }
+
+    /// The cache key of a game's SteamGridDB image of [kind] at its current artwork revision.
+    private func sgdbKey(hostID: String, appID: Int, kind: ArtKind) -> String {
+        "sgdb/\(hostID)/\(appID)/\(kind.rawValue)#\(artwork.revision(hostID: hostID, appID: appID))"
     }
 
     func cachedBoxArt(hostID: String, appID: Int) -> CGImage? { images["box/\(hostID)/\(appID)"] }
@@ -164,11 +171,11 @@ final class HomeArt {
 
     /// The key of the animation ``animation(hostID:app:kind:)`` gives (``AnimatedFrames`` knows its frame by it).
     func animationKey(hostID: String, appID: Int, kind: ArtKind) -> String {
-        "sgdb/\(hostID)/\(appID)/\(kind.rawValue)#\(artwork.version)"
+        sgdbKey(hostID: hostID, appID: appID, kind: kind)
     }
 
     /// The SteamGridDB image of [kind] when it is an animation that plays (its still first frame is ``image(hostID:appID:kind:)``),
-    /// nil for a still image, none, or DELOS's own entries (`rememberAnimatedArtwork`). The answer is kept per artwork version.
+    /// nil for a still image, none, or DELOS's own entries (`rememberAnimatedArtwork`). The answer is kept per artwork revision.
     func animation(hostID: String, app: HostApp, kind: ArtKind) async -> AnimatedSource? {
         guard BundledArtwork.kind(app) == nil, artwork.enabled else { return nil }
         let key = animationKey(hostID: hostID, appID: app.id, kind: kind)
