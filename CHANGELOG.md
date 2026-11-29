@@ -396,3 +396,37 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   Optical flow is no longer reused a frame late under load, avoiding the drift that could cause.
   Synthetic tests show cleaner reconstruction on some noisy moving pictures, but small text is not uniformly as clean
   as Spatial; Temporal remains experimental and real-stream quality is not verified.
+- **Returning to the library**: coming back from Settings or another screen keeps the game background, logo and cover row
+  in place instead of fading the background in twice, sliding the logo in again and gliding the row from its first cover.
+  Pictures are now refreshed per game, so the bulk artwork download no longer redraws every other game's pictures.
+  A failed library refresh keeps the games already shown, and a list change no longer pulls the focus from the top bar back to a cover.
+- **Persistent top bar**: the brand, PC name, clock, battery and network pill stay put when the screen changes; only the
+  navigation buttons belong to each screen. Previously the whole bar faded out and in on every change.
+- **Game info after App settings**: game info that was open before App settings or a stream opens again on return, already
+  in place and without its opening sound. Input pressed while game info closes no longer reaches the screen beneath it,
+  and a Similar game hidden by the library filter is ignored instead of focusing an invisible cover.
+- **Settings navigation**: Manage devices, Pair a PC, the on-screen controls preview, PlayStation settings and Artwork's Back
+  use the screen transition and start on their first item. Touching a Settings tab moves the focus to its first row;
+  Apple TV keeps the focus on the tab with a single sound. The Neural upscaler choice is saved, and unavailable App
+  settings rows no longer change with Left or Right.
+- **Controller focus on iPhone and iPad**: Up and Down remember the item left in each row and return to it when the
+  direction is reversed; the nearest item is chosen by the same beam and distance rules on every screen, and a row
+  partly scrolled out of view starts at its visible edge. A second tap during a press no longer queues another action.
+  Apple TV keeps the system focus engine.
+- **Disconnected controllers and keyboards**: removing a controller or keyboard stops menu repeats and releases its held
+  buttons, keys, sticks and emulated mouse buttons, also during a stream. Every deliberate controller input, including
+  the triggers and the right stick, switches the hints to controller buttons.
+- **Stream menu input and motion**: a recorded menu shortcut opens and closes the menu, and buttons still held when it
+  closes stay with the menu until they are released. Reopening the dock while it closes restarts its entrance on
+  Resume, and Disconnect and Quit finish the dock's exit before leaving. The console More page uses the regular row
+  order, shows gyro sensitivities only when gyro aiming is on and names the microphone row correctly.
+- **Frame generation in the stream menu**: changing Tide from a PC stream's menu applies to that stream only and no longer
+  overrides the game's setting at the next launch; PlayStation keeps its saved choice. The tile shows Off or the
+  multiplier, and the multiplier row can be changed while frame generation is off.
+- **Reconnect and Try again**: Try again after a console stream fails retries the console, and a dismissed retry can no
+  longer navigate later. A stream ended because DELOS went to the background shows no "host closed" message, each
+  attempt waits for its own first frame, and a reconnect discards the previous attempt's bitrate results.
+- **PlayStation settings and pairing**: the settings respect the screen's safe areas, use the same help panel as Settings
+  with the current choice in all ten languages and offer only resolutions a console streams. Pairing keeps the saved
+  account first and highlighted, and searching is a circle beside the consoles with a status dot for awake consoles.
+  Video queue, packet-loss prevention, sound on device and the DualSense USB option are not offered yet.

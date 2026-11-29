@@ -889,9 +889,11 @@ struct GameLibrary: View {
                     }
                 }
             }
-            // The focused game disappeared (hidden, removed): its neighbour takes the focus
+            // The focused game disappeared (hidden, removed): its neighbour takes the focus. Only a game's focus: with the focus
+            // on the top navigation, a change of the list (the running game sorted first, artwork arriving) must not pull it
+            // back to a cover (a press of A then started the game instead of opening Settings)
             .onChange(of: ids) { _, now in
-                guard focusedIndex == nil, !apps.isEmpty else { return }
+                guard focusedIndex == nil, !apps.isEmpty, let gone = focus.focused as? String, gone.hasPrefix("app-") else { return }
                 focus.focus(Self.id(apps[LibraryFocus.afterRemoval(count: now.count, lastIndex: lastIndex)]))
             }
         }
