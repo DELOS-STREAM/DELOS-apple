@@ -1129,7 +1129,6 @@ final class StreamController {
 
     /// Apply of the Bitrate page (`applyBitrate`, StreamMenu.kt:308-331): asks the PC for [kbps] while the stream runs.
     func applyBitrate(_ kbps: Int) {
-        guard phase == .streaming else { return }
         let steps = self.steps
         let id = attemptID
         let task = bitrate.apply(kbps, connected: { [weak self] in self?.phase == .streaming && self?.attemptID == id },
