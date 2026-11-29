@@ -1387,9 +1387,12 @@ private struct MediaThumb: View {
             }
             .frame(width: stage.px(520 * OverviewMotion.mediaOverscan), height: stage.px(292 * OverviewMotion.mediaOverscan))
             .visualEffect { content, proxy in
-                let frame = proxy.frame(in: .scrollView(axis: .horizontal))
-                let bounds = proxy.bounds(of: .scrollView(axis: .horizontal)) ?? .zero
-                return content.offset(x: OverviewMotion.parallaxShift(distance: frame.midX - bounds.midX, width: proxy.size.width))
+                // The carousel's visible bounds in the picture's own coordinates (`bounds(of:)` is local, not the scroll
+                // view's): the picture's centre minus theirs is its distance from the carousel's middle. Mixing it with the
+                // frame in the scroll view's space put every tile left of the right edge at its rim, so only the right two
+                // moved.
+                guard let visible = proxy.bounds(of: .scrollView(axis: .horizontal)) else { return content.offset(x: 0) }
+                return content.offset(x: OverviewMotion.parallaxShift(distance: proxy.size.width / 2 - visible.midX, width: proxy.size.width))
             }
             .frame(width: stage.px(520), height: stage.px(292))
             .clipped()
