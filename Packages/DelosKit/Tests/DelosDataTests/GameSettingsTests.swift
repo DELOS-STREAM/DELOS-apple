@@ -257,6 +257,19 @@ import Testing
         #expect(games.load(profile: "p", hostID: "pc", appID: 8).isEmpty)
     }
 
+    @Test func aCompactOverlayChosenInTheStreamMenuSurvivesWithTheOverlayOffInTheProfile() {
+        // The app shows the overlay, the profile does not: Compact in the menu is the app's next overlay too
+        let suite = "delos.tests.\(UUID().uuidString)"
+        let games = GameSettingsStore(suiteName: suite), streams = StreamSettingsStore(suiteName: suite)
+        var own = GameSettingsOverride()
+        own.set(.perfOverlay, .bool(true))
+        games.save(own, profile: "p", hostID: "pc", appID: 7)
+        MenuSaveRule.save(MenuSaveRule.values(.compact), profile: "p", hostID: "pc", appID: 7, streams: streams, games: games)
+        let profile = streams.load(profile: "p")
+        #expect(profile.statisticsOverlay == .off)
+        #expect(games.load(profile: "p", hostID: "pc", appID: 7).merged(onto: profile).statisticsOverlay == .compact)
+    }
+
     @Test func resettingTheBitrateForgetsEveryCodecsBitrate() {
         var game = GameSettingsOverride()
         game.bitrateKbps = 90_000

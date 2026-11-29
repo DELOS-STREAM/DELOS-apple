@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - Focus rings now enter with their focused items, including the start screen's PC / PlayStation switch, settings tabs,
   menus and staggered lists. The shared ring takes over only after the item's entrance finishes, without a second fade;
   reduced motion keeps the existing fade without the rise.
+- Rumble intensity in Settings now runs from 0 to 100 %, as in the stream menu, and shows on every device: it scales the
+  controller's rumble, not the device's vibration.
+- Gyro smoothing changed in the stream menu of a PlayStation stream is now kept in the PlayStation settings.
+- During an interruption by another app, the stream's audio no longer takes the sound back after a second; it returns
+  when the interruption ends or DELOS becomes active again.
 
 ### Added
 

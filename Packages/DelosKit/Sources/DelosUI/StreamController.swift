@@ -1232,11 +1232,16 @@ final class StreamController {
     }
 
     /// The More page's gyro smoothing: the running input takes it at once (the next motion sample uses it), and it is kept
-    /// where its value comes from like the upscaler (MenuAutoSave, MenuSaveRule).
+    /// where its value comes from like the upscaler (in the PlayStation settings on a console; MenuAutoSave, MenuSaveRule,
+    /// StreamMenu.kt:375-377).
     func setGyroSmoothing(_ percent: Int) {
         let value = min(max(percent, 0), 100)
         controllerOptions.gyroSmoothing = value
         input?.gyroSmoothing = value
+        if menuVariant == .playStation {
+            playStationSettings.set(SettingKey.gyroSmoothing.rawValue, value)
+            return
+        }
         menuSettingChanged(.gyroSmoothing)
     }
 

@@ -69,6 +69,12 @@ private final class FrameGenerationSteps: StreamSteps {
         controller.playStationSettings = PlayStationSettings(defaults: defaults)
         controller.frameGenerationChanged()
         #expect(controller.playStationSettings.string(SettingKey.frameGeneration.rawValue) == tide.settings.storedValue)
+        // Gyro smoothing of a console stream goes to the PlayStation settings too (StreamMenu.kt:375-377)
+        controller.setGyroSmoothing(60)
+        #expect(controller.playStationSettings.integer(SettingKey.gyroSmoothing.rawValue) == 60)
+        controller.openMenu()
+        controller.closeMenu()
+        #expect(saved.count == 1)
         await controller.leave(quit: false)
     }
 }
