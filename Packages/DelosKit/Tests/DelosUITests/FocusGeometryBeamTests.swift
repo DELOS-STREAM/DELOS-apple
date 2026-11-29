@@ -2,10 +2,39 @@ import CoreGraphics
 import Testing
 @testable import DelosUI
 
-/// How the focus finds its way between items: Android's focus finder (beams and weights), with the sideways cone that keeps a
-/// row a row.
+/// Android's focus finder uses beam preference and weights without a sideways cone.
 @Suite struct FocusGeometryBeamTests {
     let current = CGRect(x: 100, y: 100, width: 100, height: 100)
+    @Test func aFarVerticalBeamDoesNotSkipAClearlyNearerOffBeamRow() {
+        #expect(FocusGeometry.nearest(from: current, direction: .down, candidates: [
+            "beam": CGRect(x: 100, y: 700, width: 100, height: 100),
+            "near": CGRect(x: 220, y: 210, width: 100, height: 100),
+        ]) == "near")
+        #expect(FocusGeometry.nearest(from: current, direction: .up, candidates: [
+            "beam": CGRect(x: 100, y: -600, width: 100, height: 100),
+            "near": CGRect(x: 220, y: -10, width: 100, height: 100),
+        ]) == "near")
+    }
+
+    @Test func aBeamStillWinsWhenTheOffBeamCandidateIsNotWhollyAhead() {
+        #expect(FocusGeometry.nearest(from: current, direction: .down, candidates: [
+            "beam": CGRect(x: 100, y: 1000, width: 100, height: 100),
+            "overlap": CGRect(x: 220, y: 150, width: 100, height: 100),
+        ]) == "beam")
+    }
+
+    @Test func theVerticalBeamMustBeCloserThanTheOtherFarEdge() {
+        #expect(FocusGeometry.nearest(from: current, direction: .down, candidates: [
+            "beam": CGRect(x: 100, y: 310, width: 100, height: 100),
+            "near": CGRect(x: 201, y: 210, width: 100, height: 100),
+        ]) == "near")
+    }
+
+    @Test func composeCandidatesDoNotRequireAnExtraHalfPointGap() {
+        let source = CGRect(x: 0, y: 100, width: 1000, height: 100)
+        let candidate = CGRect(x: 0.1, y: 100, width: 1000, height: 100)
+        #expect(FocusGeometry.nearest(from: source, direction: .right, candidates: ["candidate": candidate]) == "candidate")
+    }
 
     @Test func anItemInTheBeamBeatsACloserOneOutsideIt() {
         let next = FocusGeometry.next(from: current, direction: .right, candidates: [
@@ -32,17 +61,16 @@ import Testing
         #expect(FocusGeometry.next(from: tile, direction: .up, candidates: ["pill": pill]) == "pill")
     }
 
-    @Test func sidewaysNeverLeadsToAnotherRow() {
-        // A button at the end of the title row, the navigation above to the left and covers below to the right: Left and
-        // Right stay where they are
+    @Test func sidewaysCanLeadToAnotherRowAsComposeDoes() {
+        // Android has no additional sideways cone; both candidates pass Compose's directional test.
         let button = CGRect(x: 1125, y: 301, width: 142, height: 45)
         let others: [String: CGRect] = [
             "nav": CGRect(x: 609, y: 38, width: 45, height: 45),
             "cover": CGRect(x: 2079, y: 630, width: 215, height: 322),
             "near cover": CGRect(x: 1340, y: 630, width: 215, height: 322),
         ]
-        #expect(FocusGeometry.next(from: button, direction: .left, candidates: others) == nil)
-        #expect(FocusGeometry.next(from: button, direction: .right, candidates: others) == nil)
+        #expect(FocusGeometry.next(from: button, direction: .left, candidates: others) == "nav")
+        #expect(FocusGeometry.next(from: button, direction: .right, candidates: others) == "near cover")
     }
 
     @Test func upAndDownMayLeadToAnItemOffToTheSide() {

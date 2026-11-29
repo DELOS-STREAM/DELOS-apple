@@ -5,6 +5,51 @@ import Testing
 /// docs/ENGINEERING_RULES.md, "A new row starts at its first item".
 @MainActor
 @Suite struct FocusRowStartTests {
+    @Test func reversingAnyVerticalMoveReturnsToTheItemLeft() {
+        let model = FocusModel(initial: AnyHashable("pill-2"))
+        screen(model)
+        #expect(model.handle(.down))
+        #expect(model.focused == AnyHashable("card-0"))
+        #expect(model.handle(.up))
+        #expect(model.focused == AnyHashable("pill-2"))
+        #expect(model.handle(.down))
+        #expect(model.focused == AnyHashable("card-0"))
+        model.focus("card-3")
+        #expect(model.handle(.up))
+        #expect(model.handle(.down))
+        #expect(model.focused == AnyHashable("card-3"))
+    }
+
+    @Test func aRememberedItemOutsideTheReachedRowIsNotRestored() {
+        let model = FocusModel(initial: AnyHashable("pill-2"))
+        screen(model)
+        #expect(model.handle(.down))
+        model.register("middle", frame: CGRect(x: 100, y: 220, width: 260, height: 40)) {}
+        #expect(model.handle(.up))
+        #expect(model.focused == AnyHashable("middle"))
+    }
+
+    @Test func theRowsViewportNotTheWindowDeterminesItsFirstShownLeftEdge() {
+        let model = FocusModel(initial: AnyHashable("source"))
+        model.register("source", frame: CGRect(x: 600, y: 0, width: 100, height: 50)) {}
+        let clip = CGRect(x: 100, y: 100, width: 700, height: 300)
+        model.register("clipped", frame: CGRect(x: 80, y: 100, width: 200, height: 100), clip: clip) {}
+        model.register("first-shown", frame: CGRect(x: 300, y: 100, width: 200, height: 100), clip: clip) {}
+        model.register("nearest", frame: CGRect(x: 600, y: 100, width: 200, height: 100), clip: clip) {}
+        #expect(model.handle(.down))
+        #expect(model.focused == AnyHashable("first-shown"))
+    }
+
+    @Test func gridItemsDoNotBecomeTheFirstItemOfAnOrdinaryRow() {
+        let model = FocusModel(initial: AnyHashable("source"))
+        model.register("source", frame: CGRect(x: 500, y: 0, width: 100, height: 50)) {}
+        model.register("grid", frame: CGRect(x: 0, y: 100, width: 100, height: 100)) {}
+        model.register("row", frame: CGRect(x: 500, y: 100, width: 100, height: 100)) {}
+        model.keepColumn(in: "grid", items: ["grid"])
+        #expect(model.handle(.down))
+        #expect(model.focused == AnyHashable("row"))
+    }
+
     /// A pill row on top (three pills), a card row under it (four cards).
     private func screen(_ model: FocusModel) {
         for (i, x) in [100.0, 400.0, 700.0].enumerated() {

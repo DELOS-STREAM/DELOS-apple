@@ -1,5 +1,8 @@
 import Foundation
 import GameController
+#if os(macOS)
+import AppKit
+#endif
 
 /// A command for moving through the interface, from a game controller or a hardware keyboard.
 public enum MenuCommand: Sendable, Hashable {
@@ -44,14 +47,18 @@ public final class MenuInput {
 
     private let only: Set<MenuCommand>?
     private let handler: @MainActor (MenuCommand, Int) -> Void
+    private let glyphs: ControllerGlyphs
     private var observers: [NSObjectProtocol] = []
     private var stickDirection: [ObjectIdentifier: MenuCommand] = [:]
     /// The direction that is held (and who holds it: a button, a stick or a key) and its repeats.
     private var held: (source: AnyHashable, repeating: Task<Void, Never>)?
+    /// The current task lets lifecycle tests check cancellation without waiting for a repeat deadline.
+    var repeatTask: Task<Void, Never>? { held?.repeating }
     /// Every source that is down now. A second "down" of a source that has not come up is the system's own key repeat
     /// (or a device that reports twice), not a new press: it would start the repeats again and move the focus a step
     /// ahead of them.
     private var down: Set<AnyHashable> = []
+    private var sourceDevices: [AnyHashable: ObjectIdentifier] = [:]
     private let repeatAfter: Duration
     private let repeatEvery: Duration
     /// A text field is typed in (the root keeps it): the keys that are letters, Tab or brackets there are the field's, so
@@ -67,17 +74,19 @@ public final class MenuInput {
     public init(only: Set<MenuCommand>? = nil, handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void) {
         self.only = only
         self.handler = handler
+        glyphs = .shared
         repeatAfter = Self.repeatAfter
         repeatEvery = Self.repeatEvery
     }
 
-    /// For tests: the repeat timing of a hold.
+    /// For tests: the repeat timing and the controller-presence fixture of the hints.
     init(
         only: Set<MenuCommand>? = nil, repeatAfter: Duration, repeatEvery: Duration,
-        handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void
+        glyphs: ControllerGlyphs = .shared, handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void
     ) {
         self.only = only
         self.handler = handler
+        self.glyphs = glyphs
         self.repeatAfter = repeatAfter
         self.repeatEvery = repeatEvery
     }
@@ -95,6 +104,19 @@ public final class MenuInput {
                 MainActor.assumeIsolated { self?.attachAll() }
             })
         }
+        for name in [Notification.Name.GCControllerDidDisconnect, .GCKeyboardDidDisconnect] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let id = (note.object as AnyObject?).map(ObjectIdentifier.init)
+                MainActor.assumeIsolated {
+                    if let id { self?.disconnect(id) }
+                }
+            })
+        }
+        #if os(macOS)
+        observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.forgetDown() }
+        })
+        #endif
         attachAll()
     }
 
@@ -106,17 +128,20 @@ public final class MenuInput {
     public func stop() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
-        release(nil)
-        down.removeAll()
+        forgetDown()
     }
 
     /// A press: the command at once, and for a direction the repeats while [source] holds it. A source that is already
     /// down (the keyboard's own key repeat reaches the app as more "down" events) is not a new press: one press moves
     /// the focus one step, and the repeats are this class's alone. [fromReturn]: the keyboard's Return or Enter
     /// (``fromReturn``).
-    func press(_ command: MenuCommand, from source: AnyHashable, input: InputKind = .controller, fromReturn: Bool = false) {
+    func press(
+        _ command: MenuCommand, from source: AnyHashable, input: InputKind = .controller, fromReturn: Bool = false,
+        device: ObjectIdentifier? = nil
+    ) {
         guard down.insert(source).inserted else { return }
-        ControllerGlyphs.shared.note(input)
+        sourceDevices[source] = device
+        glyphs.note(input)
         release(nil)
         self.fromReturn = fromReturn
         handler(command, 0)
@@ -140,6 +165,7 @@ public final class MenuInput {
     /// [source] came up: it can be pressed again, and the repeats it held end.
     func lift(_ source: AnyHashable) {
         down.remove(source)
+        sourceDevices[source] = nil
         release(source)
     }
 
@@ -150,6 +176,39 @@ public final class MenuInput {
     public func forgetDown() {
         release(nil)
         down.removeAll()
+        sourceDevices.removeAll()
+        stickDirection.removeAll()
+    }
+
+    /// A removed device cannot send key-up events. Only its held controls and repeat are forgotten.
+    func disconnect(_ device: ObjectIdentifier) {
+        for (source, owner) in sourceDevices where owner == device { lift(source) }
+        stickDirection[device] = nil
+    }
+
+    /// The left stick's hysteresis and held direction belong to its device.
+    func stickMoved(x: Float, y: Float, from id: ObjectIdentifier) {
+        let previous = stickDirection[id]
+        let next = Self.stickCommand(x: x, y: y, previous: previous)
+        stickDirection[id] = next
+        guard next != previous else { return }
+        if let previous { lift(Self.stickSource(id, previous)) }
+        if let next { press(next, from: Self.stickSource(id, next), device: id) }
+    }
+
+    /// Any intentional pad input updates the hints, as Android's `ControllerGlyphs` does, even when it has no menu command.
+    private func noteControllerInput(_ element: GCControllerElement) {
+        let active: Bool
+        if let button = element as? GCControllerButtonInput {
+            active = button.isPressed
+        } else if let stick = element as? GCControllerDirectionPad {
+            active = max(abs(stick.xAxis.value), abs(stick.yAxis.value)) >= Self.pressThreshold
+        } else if let axis = element as? GCControllerAxisInput {
+            active = abs(axis.value) >= Self.pressThreshold
+        } else {
+            active = false
+        }
+        if active { glyphs.note(.controller) }
     }
 
     /// Ends the repeats of [source] (nil: of whoever holds a direction).
@@ -166,7 +225,7 @@ public final class MenuInput {
         }
     }
 
-    private func attach(_ controller: GCController) {
+    func attach(_ controller: GCController) {
         guard let pad = controller.extendedGamepad else { return }
         let id = ObjectIdentifier(controller)
         func bind(_ input: GCControllerButtonInput?, _ command: MenuCommand) {
@@ -187,17 +246,13 @@ public final class MenuInput {
         #endif
         bind(pad.buttonX, .options)
         bind(pad.buttonY, .toastAction)
+        controller.physicalInputProfile.valueDidChangeHandler = { [weak self] _, element in
+            MainActor.assumeIsolated { self?.noteControllerInput(element) }
+        }
         guard emits(.up) else { return }
         pad.leftThumbstick.valueChangedHandler = { [weak self] _, x, y in
             MainActor.assumeIsolated {
-                guard let self else { return }
-                let previous = self.stickDirection[id]
-                let next = Self.stickCommand(x: x, y: y, previous: previous)
-                self.stickDirection[id] = next
-                guard next != previous else { return }
-                // One source for each direction: turning from one to another lifts the first and presses the second
-                if let previous { self.lift(Self.stickSource(id, previous)) }
-                if let next { self.press(next, from: Self.stickSource(id, next)) }
+                self?.stickMoved(x: x, y: y, from: id)
             }
         }
     }
@@ -206,7 +261,7 @@ public final class MenuInput {
         let source = AnyHashable([AnyHashable(controller), AnyHashable("\(command)")])
         return { [weak self] _, _, pressed in
             MainActor.assumeIsolated {
-                if pressed { self?.press(command, from: source) } else { self?.lift(source) }
+                if pressed { self?.press(command, from: source, device: controller) } else { self?.lift(source) }
             }
         }
     }
@@ -216,16 +271,17 @@ public final class MenuInput {
     }
 
     private func attach(_ keyboard: GCKeyboard) {
+        let id = ObjectIdentifier(keyboard)
         keyboard.keyboardInput?.keyChangedHandler = { [weak self] input, _, key, pressed in
             // A key with Command, Control or Option is a shortcut of the system or of the menu bar (Command-Tab), not ours
             let modified = [GCKeyCode.leftGUI, .rightGUI, .leftControl, .rightControl, .leftAlt, .rightAlt]
                 .contains { input.button(forKeyCode: $0)?.isPressed == true }
             MainActor.assumeIsolated {
                 guard let self else { return }
-                let source = AnyHashable(["key", AnyHashable(key.rawValue)])
+                let source = AnyHashable([AnyHashable(id), AnyHashable(key.rawValue)])
                 guard pressed else { return self.lift(source) }
                 guard let command = Self.keyCommand(key, typing: self.typing, modified: modified), self.emits(command) else { return }
-                self.press(command, from: source, input: .keyboard, fromReturn: key == .returnOrEnter || key == .keypadEnter)
+                self.press(command, from: source, input: .keyboard, fromReturn: key == .returnOrEnter || key == .keypadEnter, device: id)
             }
         }
     }

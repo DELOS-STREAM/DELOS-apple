@@ -236,12 +236,9 @@ struct GameSettingsScreen: View {
             return true
         case .left, .right:
             guard let row = focusedRow else { return false }
-            var direction = command == .right ? 1 : -1
-            if case let .slider(_, range, step, _, _) = row.value {
-                direction *= StreamSettingsForm.sliderAcceleration(steps: (range.upperBound - range.lowerBound) / step, repeatCount: navigator.commandRepeat)
-            }
-            if case .toggle = row.value { return true }
-            if model.step(row.id, by: direction) { actions.feedback?.play(.step) }
+            if Self.stepHorizontally(row, by: command == .right ? 1 : -1, repeatCount: navigator.commandRepeat, change: {
+                model.step(row.id, by: $0)
+            }) { actions.feedback?.play(.step) }
             return true
         case .up:
             // A held Up stops at the first row; only a new press there goes on to Reset all
@@ -263,6 +260,17 @@ struct GameSettingsScreen: View {
         case .down, .accept, .back, .menu, .toastAction, .mute:
             return false
         }
+    }
+
+    /// Disabled rows consume the arrows without changing, as Android's `GameSettingsScreen` enabled rows do.
+    static func stepHorizontally(_ row: SettingRow, by direction: Int, repeatCount: Int, change: (Int) -> Bool) -> Bool {
+        guard row.enabled else { return false }
+        if case .toggle = row.value { return false }
+        var direction = direction
+        if case let .slider(_, range, step, _, _) = row.value {
+            direction *= StreamSettingsForm.sliderAcceleration(steps: (range.upperBound - range.lowerBound) / step, repeatCount: repeatCount)
+        }
+        return change(direction)
     }
 
     private func activate(_ row: SettingRow) {

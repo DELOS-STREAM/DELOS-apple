@@ -95,6 +95,54 @@ private final class Record {
 
 @MainActor
 @Suite struct GameInputKeyboardTests {
+    @Test func keyboardDisconnectReleasesKeysAndForgetsTheChord() {
+        let sink = EventSink()
+        let input = GameInput(sink: sink) {}
+        input.start()
+        defer { input.stop() }
+        input.key(0xE0, pressed: true)
+        input.key(0x04, pressed: true)
+        sink.clear()
+        NotificationCenter.default.post(name: .GCKeyboardDidDisconnect, object: nil)
+        #expect(sink.keys.map(\.code) == [vk(0x04), vk(0xE0)])
+        #expect(sink.keys.allSatisfy { !$0.pressed && $0.modifiers.isEmpty })
+        sink.clear()
+        input.key(0x04, pressed: true)
+        #expect(sink.keys.count == 1 && sink.keys[0].modifiers.isEmpty)
+    }
+
+    @Test func mouseDisconnectReleasesHeldButtons() {
+        let sink = EventSink()
+        let input = GameInput(sink: sink) {}
+        input.start()
+        defer { input.stop() }
+        input.mouseButton(.left, pressed: true)
+        input.mouseButton(.right, pressed: true)
+        sink.clear()
+        NotificationCenter.default.post(name: .GCMouseDidDisconnect, object: nil)
+        #expect(sink.sent.count == 2)
+        #expect(sink.sent.contains(.mouseButton(.left, false)))
+        #expect(sink.sent.contains(.mouseButton(.right, false)))
+        sink.clear()
+        input.mouseButton(.left, pressed: false)
+        #expect(sink.sent.isEmpty)
+    }
+
+    @Test func stoppingCancelsTheDelayedInputGrab() throws {
+        let sink = EventSink()
+        let input = GameInput(sink: sink) {}
+        let record = Record()
+        input.onEvent = { record.events.append($0) }
+        for usage in [0xE0, 0xE2, 0xE1, 0x1D] { input.key(usage, pressed: true) }
+        for usage in [0x1D, 0xE0, 0xE2, 0xE1] { input.key(usage, pressed: false) }
+        let pending = try #require(input.inputGrabTask)
+        input.stop()
+        #expect(pending.isCancelled)
+        #expect(input.inputGrabTask == nil)
+        #expect(input.inputGrabbed)
+        #expect(record.events.isEmpty)
+    }
+
     @Test func focusLossReleasesEveryHeldKeyLastPressedFirst() {
         let sink = EventSink()
         let input = GameInput(sink: sink) {}
@@ -189,6 +237,30 @@ private final class Record {
 
 @MainActor
 @Suite struct GameInputControllerTests {
+    @Test func controllerDisconnectReleasesOnlyItsEmulatedMouseButtons() {
+        let sink = EventSink()
+        let record = Record()
+        var options = ControllerOptions()
+        options.motionSensors = false
+        let input = GameInput(sink: sink, options: options) {}
+        input.start()
+        defer { input.stop() }
+        input.clock = { record.now }
+        let pad = GCController.withExtendedGamepad()
+        input.attach(pad)
+        let id = ObjectIdentifier(pad)
+        input.send(snapshot { $0.menu = true }, from: id)
+        record.now = 800
+        input.send(GamepadSnapshot(), from: id)
+        input.mouseButton(.middle, pressed: true)
+        input.send(snapshot { $0.a = true; $0.b = true }, from: id)
+        sink.clear()
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
+        #expect(sink.sent.contains(.mouseButton(.left, false)))
+        #expect(sink.sent.contains(.mouseButton(.right, false)))
+        #expect(!sink.sent.contains(.mouseButton(.middle, false)))
+    }
+
     private func snapshot(_ change: (inout GamepadSnapshot) -> Void) -> GamepadSnapshot {
         var pad = GamepadSnapshot()
         change(&pad)

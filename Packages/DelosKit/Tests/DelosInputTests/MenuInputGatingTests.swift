@@ -1,4 +1,8 @@
 import GameController
+import Foundation
+#if os(macOS)
+import AppKit
+#endif
 import Testing
 @testable import DelosInput
 
@@ -15,6 +19,93 @@ import Testing
         var items: [(MenuCommand, Int)] = []
         var commands: [MenuCommand] { items.map(\.0) }
     }
+
+    @Test func disconnectForgetsTheDevicesButtonsAndStickButNotOtherDevices() {
+        let log = Log()
+        let input = input(log)
+        defer { input.stop() }
+        let controller = GCController.withExtendedGamepad(), other = GCController.withExtendedGamepad()
+        let id = ObjectIdentifier(controller), otherID = ObjectIdentifier(other)
+        input.press(.accept, from: "other", device: otherID)
+        input.press(.accept, from: "button", device: id)
+        input.stickMoved(x: 0.8, y: 0, from: id)
+        input.disconnect(id)
+        input.press(.accept, from: "other", device: otherID)
+        input.press(.accept, from: "button", device: id)
+        input.stickMoved(x: 0.8, y: 0, from: id)
+        #expect(log.commands == [.accept, .accept, .right, .accept, .right])
+    }
+
+    @Test func disconnectNotificationCancelsTheHeldRepeat() throws {
+        let log = Log()
+        let input = MenuInput(repeatAfter: .milliseconds(1), repeatEvery: .milliseconds(1)) { command, count in
+            log.items.append((command, count))
+        }
+        input.start()
+        defer { input.stop() }
+        let controller = GCController.withExtendedGamepad(), id = ObjectIdentifier(controller)
+        input.press(.right, from: "button", device: id)
+        let repeating = try #require(input.repeatTask)
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: controller)
+        #expect(repeating.isCancelled)
+        #expect(input.repeatTask == nil)
+        input.press(.right, from: "button", device: id)
+        #expect(log.commands == [.right, .right])
+    }
+
+    @Test func keyboardDisconnectForgetsItsHeldSources() {
+        let log = Log()
+        let input = input(log)
+        input.start()
+        defer { input.stop() }
+        let keyboard = NSObject(), id = ObjectIdentifier(keyboard)
+        input.press(.down, from: "key", input: .keyboard, device: id)
+        NotificationCenter.default.post(name: .GCKeyboardDidDisconnect, object: keyboard)
+        input.press(.down, from: "key", input: .keyboard, device: id)
+        #expect(log.commands == [.down, .down])
+    }
+
+    @Test func unmappedButtonsAndTheRightStickUpdateControllerHints() {
+        let log = Log()
+        let glyphs = ControllerGlyphs()
+        glyphs.debugForce(.controller)
+        let input = MenuInput(repeatAfter: .seconds(3600), repeatEvery: .seconds(3600), glyphs: glyphs) { command, count in
+            log.items.append((command, count))
+        }
+        let controller = GCController.withExtendedGamepad()
+        let pad = controller.extendedGamepad!
+        input.attach(controller)
+        for button in [pad.leftTrigger, pad.rightTrigger, pad.rightThumbstickButton!] {
+            glyphs.note(.touch)
+            button.setValue(1)
+            controller.physicalInputProfile.valueDidChangeHandler?(controller.physicalInputProfile, button)
+            #expect(glyphs.kind == .controller)
+            button.setValue(0)
+        }
+        glyphs.note(.touch)
+        pad.rightThumbstick.setValueForXAxis(0.49, yAxis: 0)
+        controller.physicalInputProfile.valueDidChangeHandler?(controller.physicalInputProfile, pad.rightThumbstick)
+        #expect(glyphs.kind == .touch)
+        pad.rightThumbstick.setValueForXAxis(0.5, yAxis: 0)
+        controller.physicalInputProfile.valueDidChangeHandler?(controller.physicalInputProfile, pad.rightThumbstick)
+        #expect(glyphs.kind == .controller)
+    }
+
+    #if os(macOS)
+    @Test func appDeactivationForgetsHeldKeysAndStickState() {
+        let log = Log()
+        let input = input(log)
+        input.start()
+        defer { input.stop() }
+        let device = GCController.withExtendedGamepad(), id = ObjectIdentifier(device)
+        input.press(.down, from: "arrow", input: .keyboard)
+        input.stickMoved(x: 0.8, y: 0, from: id)
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: nil)
+        input.press(.down, from: "arrow", input: .keyboard)
+        input.stickMoved(x: 0.8, y: 0, from: id)
+        #expect(log.commands == [.down, .right, .down, .right])
+    }
+    #endif
 
     @Test func aSecondDownOfTheSameKeyIsTheSystemsRepeatNotAPress() {
         let log = Log()

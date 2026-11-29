@@ -127,6 +127,7 @@ public final class GameInput {
     /// Counts down while Escape is held (``MenuKeyShortcut``).
     private var escapeHold: Task<Void, Never>?
     private let escapeHoldDuration: Duration
+    private(set) var inputGrabTask: Task<Void, Never>?
     /// The motion readings the host asked for, by controller number (kept for a controller that arrives later).
     private var motionRequests: [UInt8: [MotionSensor: Int]] = [:]
     private let deviceMotion = DeviceMotion()
@@ -305,11 +306,23 @@ public final class GameInput {
                 if let id { self?.detach(id) }
             }
         })
+        observers.append(center.addObserver(forName: .GCKeyboardDidDisconnect, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.releaseKeys() }
+        })
+        observers.append(center.addObserver(forName: .GCMouseDidDisconnect, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                for button in self.heldMouseButtons { try? self.sink.sendMouseButton(button, pressed: false) }
+                self.heldMouseButtons.removeAll()
+            }
+        })
         attachAll()
     }
 
     /// Stops sending, releases what is held at the host and gives the controllers their system gestures back.
     public func stop() {
+        inputGrabTask?.cancel()
+        inputGrabTask = nil
         guard running else { return }
         releaseAll()
         deviceHaptics.stop()
@@ -527,6 +540,13 @@ public final class GameInput {
         padOrder.removeAll { $0 == id }
         pad.forgetGestures()
         pad.emulationTimer?.cancel()
+        if var emulation = pad.emulation {
+            for action in emulation.buttons([]) {
+                if case let .button(button, _) = action, heldMouseButtons.remove(button) != nil {
+                    try? sink.sendMouseButton(button, pressed: false)
+                }
+            }
+        }
         pad.batteryTimer?.cancel()
         pad.haptics.stop()
         if pad.number == 0 { deviceHaptics.stop() }
@@ -981,9 +1001,11 @@ public final class GameInput {
     private func keyAction(_ action: ClientKeyCombos.Action) {
         switch action {
         case .toggleInputGrab:
-            Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(250))
+            inputGrabTask?.cancel()
+            inputGrabTask = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
                 guard let self else { return }
+                self.inputGrabTask = nil
                 self.setInputGrabbed(!self.inputGrabbed)
                 self.onEvent?(.keyCombo(.toggleInputGrab))
             }

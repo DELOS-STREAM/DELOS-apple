@@ -6,6 +6,15 @@ import Testing
 
 /// The settings catalog against DELOS for Android 1.2.0's `res/xml/preferences.xml` and `nativeSettings`.
 @Suite struct SettingsCatalogTests {
+    @Test func everyCatalogChoiceIsAcceptedByItsStoredKey() throws {
+        for spec in SettingsCatalog.all {
+            guard case .choice(let choices) = spec.kind else { continue }
+            let key = try #require(spec.key)
+            for choice in choices { #expect(key.accepts(.text(choice.value)), "\(spec.id): \(choice.value)") }
+        }
+        #expect(SettingKey.upscalerMode.accepts(.text("neural")))
+    }
+
     /// Every key of Android's preferences.xml, in its order.
     static let androidXMLKeys = """
         list_resolution list_fps seekbar_bitrate_kbps seekbar_metered_bitrate_kbps frame_pacing checkbox_async_decode checkbox_sgsr \
