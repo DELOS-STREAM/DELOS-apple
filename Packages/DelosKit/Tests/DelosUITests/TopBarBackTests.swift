@@ -2,9 +2,10 @@ import Testing
 @testable import DelosUI
 
 @Suite struct TopBarBackTests {
-    @Test func dashboardHasNoBackArrowEvenWithConnectionHistory() {
+    @Test func dashboardGoesBackToTheStartScreen() {
+        // Owner, 2026-11-29: a finger or a pointer leaves the dashboard with the arrow (a controller has B)
         let dashboard = Screen.home(hostID: "fixture")
-        #expect(!dashboard.showsTopBarBack(canGoBack: true, capturingBack: false))
+        #expect(dashboard.showsTopBarBack(canGoBack: true, capturingBack: false))
         #expect(!dashboard.showsTopBarBack(canGoBack: false, capturingBack: false))
     }
 

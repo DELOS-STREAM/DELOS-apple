@@ -57,12 +57,11 @@ public enum Screen: Hashable, Sendable {
         }
     }
 
-    /// The dashboard is a visual root even when its connection left an entry on the navigation stack.
+    /// Every screen with somewhere to go back to shows the arrow, the dashboard too: a finger or a pointer returns to the
+    /// start screen with it (owner, 2026-11-29, Android `shell.screen.back`; a controller has B and the arrow hides for it).
     /// An in-screen page or search uses the universal back button to close its capture instead.
     func showsTopBarBack(canGoBack: Bool, capturingBack: Bool) -> Bool {
-        if capturingBack { return true }
-        if case .home = self { return false }
-        return canGoBack
+        capturingBack || canGoBack
     }
 
     /// The top bar's back button animates in and out here: on the dashboard it comes and goes only with game info.
