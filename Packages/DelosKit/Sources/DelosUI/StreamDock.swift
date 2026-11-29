@@ -166,13 +166,18 @@ struct StreamMenu: View {
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
-        .task {
+        .task(id: open) {
+            guard open else { return }
             try? await Task.sleep(for: .milliseconds(Int(D.enterTotal(count: count)) + 50))
-            if open { animating = false }
+            guard !Task.isCancelled else { return }
+            animating = false
         }
         .onChange(of: open) { _, now in
             if now {
                 closedAt = nil
+                openedAt = Date()
+                animating = true
+                focus.focus(Self.resumeID)
             } else {
                 closedAt = Date()
                 animating = true
@@ -360,9 +365,9 @@ struct StreamMenu: View {
         case .overlay: controller.cycleStatistics()
         case .brightness, .bitrate, .upscaler, .frameGeneration, .more:
             if let page = item.page { controller.openMenuPage(page) }
-        case .disconnect: Task { await controller.leave(quit: false, scene: true) }
+        case .disconnect: Task { await controller.leaveFromMenu(quit: false) }
         case .quit:
-            Task { await controller.leave(quit: true, scene: true) }
+            Task { await controller.leaveFromMenu(quit: true) }
         }
     }
 

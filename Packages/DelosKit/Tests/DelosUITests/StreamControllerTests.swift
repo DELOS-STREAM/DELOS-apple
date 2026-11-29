@@ -92,8 +92,79 @@ private func eventually(_ condition: @MainActor () -> Bool) async {
 
 private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesPerSecond: 120)
 
+@MainActor private final class PresentedFrameCount {
+    var value = 17
+}
+
 @MainActor
 @Suite struct StreamControllerTests {
+    @Test func aCompletedPCCheckCannotNavigateAfterTheResultWasDismissed() async {
+        let steps = FakeSteps()
+        steps.launchFailure = .resumeForeign(code: 470)
+        let controller = StreamController { steps }
+        let navigator = Navigator(root: .start)
+        controller.start(display: iPhone)
+        await eventually { controller.phase != .connecting }
+        controller.dismiss()
+        StreamRetry.apply(.start(appID: 42), controller: controller, navigator: navigator,
+                          toasts: nil, feedback: nil, hostID: "pc")
+        #expect(navigator.current == .start)
+        #expect(controller.phase == .ended)
+    }
+
+    @Test func consoleRetryStartsAnotherConsoleAttemptWithoutAPCStore() async {
+        let first = FakeSteps()
+        first.launchFailure = .resumeForeign(code: 470)
+        let second = FakeSteps()
+        var count = 0
+        let controller = StreamController {
+            count += 1
+            return count == 1 ? first : second
+        }
+        controller.menuVariant = .playStation
+        controller.start(display: iPhone)
+        await eventually { controller.phase != .connecting }
+        StreamRetry.run(controller: controller, hosts: nil, navigator: nil, toasts: nil, feedback: nil,
+                        hostID: "ps-console", appID: 0)
+        await eventually { second.isConnecting }
+        #expect(count == 2)
+        #expect(second.isConnecting)
+        await controller.leave(quit: false)
+    }
+
+    @Test func aDismissedConsoleResultCannotRetry() async {
+        let steps = FakeSteps()
+        steps.launchFailure = .resumeForeign(code: 470)
+        var attempts = 0
+        let controller = StreamController { attempts += 1; return steps }
+        controller.menuVariant = .playStation
+        controller.start(display: iPhone)
+        await eventually { controller.phase != .connecting }
+        controller.dismiss()
+        StreamRetry.run(controller: controller, hosts: nil, navigator: nil, toasts: nil, feedback: nil,
+                        hostID: "ps-console", appID: 0)
+        #expect(attempts == 1)
+        #expect(controller.phase == .ended)
+    }
+
+    @Test func eachAttemptBaselinesTheReusedRenderersFrameCount() async {
+        let first = FakeSteps()
+        first.launchFailure = .resumeForeign(code: 470)
+        let second = FakeSteps()
+        var count = 0
+        let frames = PresentedFrameCount()
+        let controller = StreamController { count += 1; return count == 1 ? first : second }
+        controller.presentedFrames = { frames.value }
+        controller.start(display: iPhone)
+        await eventually { controller.phase != .connecting }
+        #expect(controller.firstFrameBaseline == 17)
+        frames.value = 42
+        controller.retry()
+        await eventually { second.isConnecting }
+        #expect(controller.firstFrameBaseline == 42)
+        await controller.leave(quit: false)
+    }
+
     @Test func stagesTellTheirLinesThenTheStreamRuns() async {
         let steps = FakeSteps()
         steps.stages = [.platformInit, .rtspHandshake]

@@ -48,34 +48,50 @@ enum StreamRetry {
         controller: StreamController, hosts: HostStore?, navigator: Navigator?, toasts: Toasts?, feedback: Feedback?,
         hostID: String, appID: Int
     ) {
+        guard case .failed = controller.phase else { return }
+        // Android Shell.kt routes console retries directly back to startPsStream.
+        if controller.menuVariant == .playStation {
+            controller.retry()
+            return
+        }
         guard let hosts, checking.insert(ObjectIdentifier(controller)).inserted else { return }
         let pcName = hosts.host(hostID)?.name ?? ""
         let appName = hosts.apps[hostID]?.first { $0.id == appID }?.title ?? ""
         Task { @MainActor in
             defer { checking.remove(ObjectIdentifier(controller)) }
             _ = await within(pcWait) { await hosts.refresh(hostID) }
+            guard case .failed = controller.phase else { return }
             var apps: [HostApp]?
             if hosts.host(hostID)?.reachability == .online {
                 apps = await within(libraryWait) { try? await hosts.loadApps(hostID) } ?? nil
             }
+            guard case .failed = controller.phase else { return }
             let decision = decide(host: hosts.host(hostID), apps: apps, appID: appID, appName: appName, pcName: pcName)
-            switch decision {
-            case .retry:
-                controller.retry()
-            case .start(let other):
-                controller.dismiss()
-                // The failed stream's screen leaves first (its phase ends it), then the game starts under its new id
-                try? await Task.sleep(for: .milliseconds(400))
-                navigator?.openStream(hostID: hostID, appID: other)
-            case .unreachable:
-                feedback?.play(.error)
-                controller.dismiss()
-                toasts?.show(decision.toast ?? "", icon: Symbols.wifiOff)
-            case .gameMissing:
-                feedback?.play(.error)
-                controller.dismiss()
-                toasts?.show(decision.toast ?? "", icon: Symbols.error)
-            }
+            apply(decision, controller: controller, navigator: navigator, toasts: toasts, feedback: feedback, hostID: hostID)
+        }
+    }
+
+    /// Delivers a completed PC check only while its failed stream still owns the result (Android Shell.kt).
+    @MainActor static func apply(
+        _ decision: Decision, controller: StreamController, navigator: Navigator?, toasts: Toasts?, feedback: Feedback?,
+        hostID: String
+    ) {
+        guard case .failed = controller.phase else { return }
+        switch decision {
+        case .retry:
+            controller.retry()
+        case .start(let other):
+            // Replace the failed screen synchronously; no delayed navigation can outlive it.
+            navigator?.back()
+            navigator?.openStream(hostID: hostID, appID: other)
+        case .unreachable:
+            feedback?.play(.error)
+            controller.dismiss()
+            toasts?.show(decision.toast ?? "", icon: Symbols.wifiOff)
+        case .gameMissing:
+            feedback?.play(.error)
+            controller.dismiss()
+            toasts?.show(decision.toast ?? "", icon: Symbols.error)
         }
     }
 
