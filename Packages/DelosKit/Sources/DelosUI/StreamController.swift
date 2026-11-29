@@ -116,7 +116,6 @@ final class StreamController {
     var menuVariant: StreamMenuVariant = .pc
     var playStationActions: (any PlayStationStreamActions)?
     var playStationSettings = PlayStationSettings()
-    private var playStationMicrophoneMuted = false
     /// What the statistics overlay shows: nothing, the full panel or the compact line (the Overlay tile goes round them).
     private(set) var statisticsOverlay = StatisticsOverlay.off
     /// The popover of the stream menu: which page is open and what has the focus in it.
@@ -413,17 +412,17 @@ final class StreamController {
                 return
             }
             // A lost video stream may be a network that blocks its ports (DelosStreamActivity.java:1700-1722)
+            // Leave streaming immediately; the diagnostic may finish later (DelosStreamActivity.java:1700-1722).
+            if let text = StreamText.termination(termination) { fail(text) }
             let ports = PortTest.ports(termination: termination)
-            guard ports != 0 else {
-                if let text = StreamText.termination(termination) { fail(text) }
-                return
-            }
+            guard ports != 0 else { return }
             let steps = self.steps
             Task { [weak self] in
                 let test = await steps.testPorts(ports)
-                guard let self, self.isCurrent(id), let text = StreamText.termination(termination, ports: Self.describe(ports), blocked: test.blocked)
+                guard let self, self.isCurrent(id), case .failed = self.phase,
+                      let text = StreamText.termination(termination, ports: Self.describe(ports), blocked: test.blocked)
                 else { return }
-                self.fail(text)
+                self.phase = .failed(text)
             }
         case .connectionStatus(let status):
             guard phase == .streaming else { return }
@@ -731,10 +730,11 @@ final class StreamController {
         #if !os(tvOS)
         if playStationActions?.microphoneAvailable == true {
             rows.append(StreamMenuRow(id: "ps-microphone", icon: Symbols.microphone, label: L("stream_menu_row_microphone"),
-                                      value: .toggle(!playStationMicrophoneMuted), help: L("ps_settings_microphone_description"),
+                                      value: .toggle(!(playStationActions?.microphoneMuted ?? true)), help: L("ps_settings_microphone_description"),
                                       activate: { [self] in
-                                          playStationMicrophoneMuted.toggle()
-                                          playStationActions?.setMicrophoneMuted(playStationMicrophoneMuted)
+                                          // The current session owns mute state (StreamMenu.kt:429-430).
+                                          guard let playStationActions else { return }
+                                          playStationActions.setMicrophoneMuted(!playStationActions.microphoneMuted)
                                       }))
         }
         #endif

@@ -22,6 +22,9 @@ private final class NoticeSteps: StreamSteps {
     /// Times the launch was not answered before it was.
     var unanswered = 0
     var quitSucceeds = true
+    var portGate: CheckedContinuation<Void, Never>?
+    var holdPortTest = false
+    var portTestStarted = false
 
     init() {
         (events, continuation) = AsyncStream.makeStream(of: StreamEvent.self)
@@ -38,7 +41,11 @@ private final class NoticeSteps: StreamSteps {
 
     func stop() async { continuation.finish() }
     func quitApp() async -> Bool { quitSucceeds }
-    func testPorts(_ ports: UInt32) async -> PortTest.Result { portTest }
+    func testPorts(_ ports: UInt32) async -> PortTest.Result {
+        portTestStarted = true
+        if holdPortTest { await withCheckedContinuation { portGate = $0 } }
+        return portTest
+    }
 }
 
 @MainActor
@@ -109,13 +116,31 @@ private let display = DisplayInfo(pixelWidth: 2000, pixelHeight: 1000, maxFrames
         steps.portTest = .blocked(0x0100)
         let controller = await streaming(steps)
         steps.continuation.yield(.terminated(.noVideoTraffic))
-        await eventually { controller.phase != .streaming }
+        await eventually {
+            if case .failed(let text) = controller.phase { return text.sentence == L("stream_result_blocked") }
+            return false
+        }
         guard case .failed(let text) = controller.phase else {
             Issue.record("not failed: \(controller.phase)")
             return
         }
         #expect(text.sentence == L("stream_result_blocked"))
         #expect(text.details?.contains(L("stream_result_ports_hint")) == true)
+    }
+
+    @Test func aTerminatedStreamCannotOpenItsMenuWhilePortsAreBeingTested() async {
+        let steps = NoticeSteps()
+        steps.holdPortTest = true
+        let controller = await streaming(steps)
+        steps.continuation.yield(.terminated(.noVideoTraffic))
+        await eventually { steps.portGate != nil }
+        #expect(steps.portTestStarted)
+        controller.openMenu()
+        #expect(!controller.menuOpen)
+        #expect(controller.phase != .streaming)
+        steps.portGate?.resume()
+        steps.portGate = nil
+        await controller.leave(quit: false)
     }
 
     @Test func aFailedVideoStageIsTheDecoders() {

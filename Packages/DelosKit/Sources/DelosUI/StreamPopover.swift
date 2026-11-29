@@ -32,14 +32,15 @@ struct StreamPopoverHost: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onChange(of: menu.isOpen, initial: true) { _, isOpen in
-            if isOpen {
+        .task(id: menu.isOpen) {
+            if menu.isOpen {
                 present = true
             } else if present {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(Int(Motion.exit) + 30))
-                    if !menu.isOpen { present = false }
-                }
+                do {
+                    try await Task.sleep(for: .milliseconds(Int(Motion.exit) + 30))
+                } catch { return }
+                guard !Task.isCancelled, !menu.isOpen else { return }
+                present = false
             }
         }
     }

@@ -247,6 +247,7 @@ struct AnimatedArtLayer: View {
     var covering: Binding<Bool>?
     @Environment(\.scenePhase) private var scenePhase
     @State private var player: AnimationPlayer?
+    @State private var retainedKey: String?
     @State private var shown = false
 
     private struct LoadKey: Equatable {
@@ -276,19 +277,24 @@ struct AnimatedArtLayer: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: LoadKey(source: source, playing: playing, width: width, height: height, fit: fit)) {
+            releaseFrame()
             shown = false
             player = nil
             covering?.wrappedValue = false
-            guard playing, let source else {
-                if let source { AnimatedFrames.forget(source.key) }
-                return
-            }
+            guard playing, let source else { return }
             guard let loaded = await AnimationPlayer.load(source.data, label: source.key, maxWidth: width, maxHeight: height, fit: fit) else { return }
+            AnimatedFrames.retain(source.key)
+            retainedKey = source.key
             player = loaded
             withAnimation(Motion.fadeIn) { shown = true } completion: { if shown { covering?.wrappedValue = true } }
         }
         .onChange(of: foreground) { _, now in if now { player?.restart() } }
-        .onDisappear { if let source { AnimatedFrames.forget(source.key) } }
+        .onDisappear { releaseFrame() }
+    }
+
+    private func releaseFrame() {
+        if let retainedKey { AnimatedFrames.forget(retainedKey) }
+        retainedKey = nil
     }
 }
 
@@ -298,10 +304,24 @@ struct AnimatedArtLayer: View {
 @MainActor
 enum AnimatedFrames {
     private static var frames: [String: CGImage] = [:]
+    private static var users: [String: Int] = [:]
 
-    static func shown(_ key: String, _ frame: CGImage) { frames[key] = frame }
+    static func retain(_ key: String) { users[key, default: 0] += 1 }
 
-    static func forget(_ key: String) { frames[key] = nil }
+    static func shown(_ key: String, _ frame: CGImage) {
+        guard users[key, default: 0] > 0 else { return }
+        frames[key] = frame
+    }
+
+    static func forget(_ key: String) {
+        guard let count = users[key] else { return }
+        if count > 1 {
+            users[key] = count - 1
+        } else {
+            users[key] = nil
+            frames[key] = nil
+        }
+    }
 
     /// The frame the animation [key] showed last, nil when none plays.
     static func last(_ key: String) -> CGImage? { frames[key] }

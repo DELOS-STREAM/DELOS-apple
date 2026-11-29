@@ -1359,7 +1359,8 @@ scrolls. The deep render adds 24 px to the configured blur, unchanged; its sourc
 The text's dim gradient uses 70 % of its former opacity. Media images load where displayed rather than being prefetched
 for the page background; the full-screen viewer retains its own blurred still.
 The flying cover takes the frame the card's or the header's animation shows as it starts (`AnimatedFrames`, the
-last frame each playing layer drew), so it neither restarts nor falls back to the first frame.
+last frame per artwork key), so it neither restarts nor falls back to the first frame. Playing layers retain that key;
+the cached frame is released only after the last layer stops, not when another view of the same artwork goes away.
 
 The overview's motion (`OverviewMotion`) is a family of springs, interruptible from their position and velocity: the
 cover flies out with response 0.42 s and damping 0.72 (it passes the header slot by about 3.8 % and settles once) and

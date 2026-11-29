@@ -19,6 +19,9 @@ final class OverviewNativePlayback {
     private weak var layer: AVPlayerLayer?
     private var ended = false
     private var invalidated = false
+    #if os(iOS) || os(tvOS)
+    private var previousAudio: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
+    #endif
     private let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
     private nonisolated static let imageContext = CIContext()
 
@@ -44,6 +47,7 @@ final class OverviewNativePlayback {
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.ended = true
+                self?.restoreAudio()
                 self?.refresh()
             }
         }
@@ -80,7 +84,7 @@ final class OverviewNativePlayback {
                 ended = false
                 player.seek(to: .zero)
             }
-            Self.activateAudio()
+            activateAudio()
             player.play()
         } else {
             player.pause()
@@ -134,6 +138,7 @@ final class OverviewNativePlayback {
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
         player.pause()
+        restoreAudio()
         player.replaceCurrentItem(with: nil)
         layer?.player = nil
         if let video { video.detach(self) }
@@ -168,11 +173,22 @@ final class OverviewNativePlayback {
 
     /// The trailer's sound plays like a video's: the playback category (also with the silent switch on), unless the
     /// session already has it (a stream's, the interface sounds').
-    private static func activateAudio() {
+    private func activateAudio() {
         #if os(iOS) || os(tvOS)
         let session = AVAudioSession.sharedInstance()
+        if previousAudio == nil {
+            previousAudio = (session.category, session.mode, session.categoryOptions)
+        }
         if session.category != .playback { try? session.setCategory(.playback, mode: .moviePlayback) }
         try? session.setActive(true)
+        #endif
+    }
+
+    private func restoreAudio() {
+        #if os(iOS) || os(tvOS)
+        guard let previousAudio else { return }
+        self.previousAudio = nil
+        try? AVAudioSession.sharedInstance().setCategory(previousAudio.category, mode: previousAudio.mode, options: previousAudio.options)
         #endif
     }
 }

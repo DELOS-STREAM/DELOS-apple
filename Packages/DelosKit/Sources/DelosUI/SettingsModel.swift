@@ -892,8 +892,12 @@ struct StreamSettingsForm: Equatable {
             if settings.customFrameRateChosen { settings.fps = min(max(Int(fps.rounded()), 1), 1000) }
         case SettingKey.customBitrate.rawValue:
             guard let mbps = Double(value), mbps.isFinite, mbps > 0, mbps <= 9999 else { return L("settings_error_bitrate_range") }
-            settings.set(.customBitrate, .text(value))
             settings.bitrateKbps = Int((mbps * 1000).rounded())
+            // Show the effective range-clamped value (StreamSettingsStore.kt:113-116 writes the manual bitrate).
+            var text = String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), Double(settings.bitrateKbps!) / 1000)
+            while text.hasSuffix("0") { text.removeLast() }
+            if text.hasSuffix(".") { text.removeLast() }
+            settings.set(.customBitrate, .text(text))
         default:
             guard let key = SettingKey(rawValue: id) else { return nil }
             settings.set(key, .text(input.trimmingCharacters(in: .whitespaces)))
