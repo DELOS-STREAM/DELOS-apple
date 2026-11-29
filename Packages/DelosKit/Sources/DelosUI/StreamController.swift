@@ -116,7 +116,6 @@ final class StreamController {
     var menuVariant: StreamMenuVariant = .pc
     var playStationActions: (any PlayStationStreamActions)?
     var playStationSettings = PlayStationSettings()
-    private var playStationMicrophoneMuted = false
     /// What the statistics overlay shows: nothing, the full panel or the compact line (the Overlay tile goes round them).
     private(set) var statisticsOverlay = StatisticsOverlay.off
     /// The popover of the stream menu: which page is open and what has the focus in it.
@@ -722,10 +721,11 @@ final class StreamController {
         #if !os(tvOS)
         if playStationActions?.microphoneAvailable == true {
             rows.append(StreamMenuRow(id: "ps-microphone", icon: Symbols.microphone, label: L("stream_menu_row_microphone"),
-                                      value: .toggle(!playStationMicrophoneMuted), help: L("ps_settings_microphone_description"),
+                                      value: .toggle(!(playStationActions?.microphoneMuted ?? true)), help: L("ps_settings_microphone_description"),
                                       activate: { [self] in
-                                          playStationMicrophoneMuted.toggle()
-                                          playStationActions?.setMicrophoneMuted(playStationMicrophoneMuted)
+                                          // The current session owns mute state (StreamMenu.kt:429-430).
+                                          guard let playStationActions else { return }
+                                          playStationActions.setMicrophoneMuted(!playStationActions.microphoneMuted)
                                       }))
         }
         #endif

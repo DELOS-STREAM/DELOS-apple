@@ -93,4 +93,29 @@ import Testing
         #expect(!present.contains { $0.id == "ps-microphone" })
         #endif
     }
+
+    @Test func microphoneMenuReadsTheCurrentSessionAfterReplacement() throws {
+        #if !os(tvOS)
+        let calls = ConsoleCalls()
+        let controller = StreamController { ConsoleSteps(calls) }
+        controller.menuVariant = .playStation
+        let old = ConsoleActions(calls)
+        old.microphoneAvailable = true
+        controller.playStationActions = old
+        guard case .rows(let first) = controller.menuContent(.more) else { Issue.record("Missing rows"); return }
+        try #require(first.first { $0.id == "ps-microphone" }).activate()
+        #expect(old.microphoneMuted)
+
+        let fresh = ConsoleActions(calls)
+        fresh.microphoneAvailable = true
+        controller.playStationActions = fresh
+        guard case .rows(let next) = controller.menuContent(.more) else { Issue.record("Missing rows"); return }
+        let row = try #require(next.first { $0.id == "ps-microphone" })
+        guard case .toggle(let on) = row.value else { Issue.record("Missing toggle"); return }
+        #expect(on)
+        row.activate()
+        #expect(fresh.microphoneMuted)
+        #expect(old.microphoneMuted)
+        #endif
+    }
 }
