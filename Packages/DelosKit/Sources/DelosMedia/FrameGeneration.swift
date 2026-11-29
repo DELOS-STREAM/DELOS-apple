@@ -78,11 +78,6 @@ struct FramePictureCadence {
     private var valid = false
     private var lastPictureCells = 0
     private var lastWasRepeat = false
-    /// Cells the last checked picture changed. Android FrameGenerator.java:232-241: only an identical picture (no changed
-    /// cell) is a REPEAT that is not shown; a repeat with changed cells (small motion, a refinement) is an UPDATE that is
-    /// still drawn. Dropping it froze small motion and menus on a still scene.
-    private(set) var lastChanged = 0
-    var showsLastPicture: Bool { lastChanged > 0 }
 
     mutating func reset() { valid = false; lastPictureCells = 0; lastWasRepeat = false }
 
@@ -131,7 +126,6 @@ struct FramePictureCadence {
                 if differs { changed += 1 }
             }
         }
-        lastChanged = changed
         if first { lastPictureCells = changed; lastWasRepeat = false; return true }
         let refinement = !lastWasRepeat && changed > Self.maxChangedCells && lastPictureCells >= Self.movingPairCells
             && changed * 100 < lastPictureCells * Self.refinePercent
