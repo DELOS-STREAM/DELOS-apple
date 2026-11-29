@@ -211,10 +211,10 @@ enum SettingsCatalog {
                 CatalogChoice(value: "3", label: L("mouse_mode_track_pad_gaming"), help: L("help_mouse_mode_list_3")),
                 CatalogChoice(value: "4", label: L("mouse_mode_disabled"), help: L("help_mouse_mode_list_4")),
                 CatalogChoice(value: "5", label: L("mouse_mode_absolute_touch_swapped"), help: L("help_mouse_mode_list_5")),
-            ]), phoneOnly: true),
+            ])),
             CatalogSpec(
                 id: "checkbox_remember_mouse_mode", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.remember,
-                label: L("title_checkbox_remember_mouse_mode"), help: L("help_checkbox_remember_mouse_mode"), kind: .toggle, dependency: "checkbox_mouse_emulation", phoneOnly: true),
+                label: L("title_checkbox_remember_mouse_mode"), help: L("help_checkbox_remember_mouse_mode"), kind: .toggle, dependency: "checkbox_mouse_emulation"),
             CatalogSpec(
                 id: "checkbox_mouse_local_cursor", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.cursor,
                 label: L("title_checkbox_mouse_local_cursor"), help: nil, kind: .toggle),

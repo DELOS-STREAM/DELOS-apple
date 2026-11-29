@@ -172,8 +172,9 @@ import Testing
         #expect(phoneIDs.isSuperset(of: ["checkbox_gamepad_motion_fallback", "seekbar_osc_opacity", "checkbox_vibrate_keyboard"]))
         #expect(macIDs.isDisjoint(with: ["checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_osc_opacity",
                                          "checkbox_vibrate_keyboard", "checkbox_enable_clear_default_special_button"]))
-        // Phone-only rows never show
-        #expect(phoneIDs.isDisjoint(with: ["mouse_mode_list", "checkbox_show_onscreen_controls", "checkbox_absolute_mouse_mode"]))
+        // Phone-only rows never show; the touchscreen mode and its memory do (issue #143 of DELOS for Android)
+        #expect(phoneIDs.isDisjoint(with: ["checkbox_show_onscreen_controls", "checkbox_absolute_mouse_mode"]))
+        #expect(phoneIDs.isSuperset(of: ["mouse_mode_list", "checkbox_remember_mouse_mode"]))
         #expect(macIDs.contains("seekbar_gyro_smoothing") && macIDs.contains("checkbox_gamepad_motion_sensors"))
     }
 
