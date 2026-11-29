@@ -70,6 +70,7 @@ final class SliderPopupModel {
     private(set) var value: Int
     let spec: SliderSpec
     @ObservationIgnored private let onSet: (Int) -> Void
+    @ObservationIgnored private var pending = false
 
     init(spec: SliderSpec, onSet: @escaping (Int) -> Void) {
         self.spec = spec
@@ -84,12 +85,19 @@ final class SliderPopupModel {
 
     /// Sets [raw] snapped to the grid and clamped; false when nothing changed.
     @discardableResult
-    func apply(_ raw: Int) -> Bool {
+    func apply(_ raw: Int, deferred: Bool = false) -> Bool {
         let next = spec.snap(raw)
         guard next != value else { return false }
         value = next
-        onSet(next)
+        if deferred { pending = true } else { pending = false; onSet(next) }
         return true
+    }
+
+    /// The track previews locally; persist only the final value when the finger lifts.
+    func commit() {
+        guard pending else { return }
+        pending = false
+        onSet(value)
     }
 
     @discardableResult
@@ -308,6 +316,7 @@ private struct SliderPopupContent: View {
         }
         .padding(stage.px(L.sliderPad))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onDisappear { model.commit() }
     }
 }
 
@@ -494,8 +503,8 @@ private struct SliderTrackView: View {
             .contentShape(Rectangle())
             .touching(onChanged: { location in
                 let f = Swift.min(Swift.max((location.x - knob / 2) / usable, 0), 1)
-                _ = model.apply(spec.min + Int((Double(spec.max - spec.min) * f).rounded()))
-            })
+                _ = model.apply(spec.min + Int((Double(spec.max - spec.min) * f).rounded()), deferred: true)
+            }, onEnded: { model.commit() })
         }
         .accessibilityElement()
         .accessibilityLabel(model.spec.label(model.value))

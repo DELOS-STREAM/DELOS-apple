@@ -202,6 +202,18 @@ import Testing
             #expect(applied == [70, 120])
         }
     }
+
+    @Test @MainActor func draggingPreviewsWithoutSavingUntilRelease() {
+        var applied: [Int] = []
+        let model = SliderPopupModel(spec: percent) { applied.append($0) }
+        #expect(model.apply(70, deferred: true))
+        #expect(model.apply(80, deferred: true))
+        #expect(model.value == 80)
+        #expect(applied.isEmpty)
+        model.commit()
+        model.commit()
+        #expect(applied == [80])
+    }
 }
 
 private func near(_ a: Double, _ b: Double, _ tolerance: Double = 0.001) -> Bool { abs(a - b) <= tolerance }
