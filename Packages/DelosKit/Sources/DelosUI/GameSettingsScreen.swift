@@ -59,9 +59,17 @@ struct GameSettingsScreen: View {
     var body: some View {
         let left = 150 + stage.safe.leading, right = 150 + stage.safe.trailing
         let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
-        let rows = rows
+        // GameSettingsScreen.kt: compute the catalog once, then derive the tab and its badges.
+        let allRows = model.rows
+        let displayRows = allRows.filter { GameSettingsTab.displayRows.contains($0.id) }
+        let streamRows = allRows.filter { !GameSettingsTab.displayRows.contains($0.id) }
+        let tabs: [GameSettingsTab] = displayRows.isEmpty ? [.stream] : [.stream, .display]
+        let current = tabs.contains(tab) ? tab : .stream
+        let rows = current == .stream ? streamRows : displayRows
+        let focusedRow = rows.first { focus.focused == AnyHashable($0.id) }
         let count = model.overrides.count
-        let streamCount = model.customCount(.stream), displayCount = model.customCount(.display)
+        let streamCount = streamRows.filter { model.isCustom($0.id) }.count
+        let displayCount = displayRows.filter { model.isCustom($0.id) }.count
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
             header(count: count)
@@ -72,7 +80,7 @@ struct GameSettingsScreen: View {
             // Centred on the stage, like the global settings' tabs (Display shows only where it has a row)
             if tabs.count > 1 {
                 TabRow(
-                    tabs: tabs.map { TabSpec(id: $0, icon: $0.icon, label: $0.label, badge: model.customCount($0)) }, selected: current,
+                    tabs: tabs.map { TabSpec(id: $0, icon: $0.icon, label: $0.label, badge: $0 == .stream ? streamCount : displayCount) }, selected: current,
                     focus: focus, focusID: { "game-tab-\($0)" }, collapse: stage.compact, left: SettingsLayout.titleX,
                     right: stage.width - SettingsLayout.titleX
                 ) { next in
@@ -84,14 +92,14 @@ struct GameSettingsScreen: View {
                 .offset(y: stage.px(SettingsLayout.tabsY + stage.safe.top))
             }
             // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
-            list(rows)
+            list(rows, current: current)
                 .frame(width: stage.px(stage.width - GameSettingsLayout.listWidthLess - stage.safe.leading - stage.safe.trailing))
                 .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
                 .padding(.top, stage.px(GameSettingsLayout.listTop + stage.safe.top))
                 .padding(.bottom, stage.px(bottom))
             GameSettingsPanel(
                 app: app.title, row: focusedRow.map { row in
-                    (row, model.isCustom(row.id), model.profileLabel(row.id), model.currentLabel(row.id))
+                    (row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row))
                 }, streamCount: streamCount, displayCount: displayCount)
                 .frame(width: stage.px(520))
                 .padding(.trailing, stage.px(right))
@@ -170,7 +178,7 @@ struct GameSettingsScreen: View {
 
     // MARK: List
 
-    private func list(_ rows: [SettingRow]) -> some View {
+    private func list(_ rows: [SettingRow], current: GameSettingsTab) -> some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
