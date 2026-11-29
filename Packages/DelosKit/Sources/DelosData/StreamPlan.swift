@@ -1,7 +1,6 @@
 import DelosCore
 import DelosHost
 import Foundation
-import Security
 
 /// The launch request and the stream configuration for one stream: the same remote input key goes into both.
 public struct StreamPlan: Sendable {
@@ -73,8 +72,13 @@ public struct StreamPlan: Sendable {
     }
 
     public static func secureRandom(_ count: Int) -> [UInt8] {
+        // Like NvConnection.java:77-92, use cryptographic entropy, never an ignored failure's zero buffer.
+        guard count > 0 else { return [] }
+        var generator = SystemRandomNumberGenerator()
         var bytes = [UInt8](repeating: 0, count: count)
-        _ = SecRandomCopyBytes(kSecRandomDefault, count, &bytes)
+        repeat {
+            for index in bytes.indices { bytes[index] = UInt8.random(in: .min ... .max, using: &generator) }
+        } while bytes.allSatisfy({ $0 == 0 })
         return bytes
     }
 
