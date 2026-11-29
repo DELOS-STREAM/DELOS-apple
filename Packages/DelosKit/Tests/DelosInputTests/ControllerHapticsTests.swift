@@ -58,4 +58,16 @@ struct ControllerHapticsTests {
         motor.set(low: 4096, profile: RumblePreset.original.profile)
         #expect(output.sharpnesses.last! == nil)
     }
+
+    @Test func aPatternOfFixedLengthIsStartedAgainWhenItEnds() {
+        // A controller's continuous event never ends; the device's 30 s event and every pulsed pattern are restarted at
+        // their end, which no event outlasts
+        #expect(CoreHapticMotorOutput.patternSeconds(pulse: 0, endless: true) == nil)
+        for (pulse, endless) in [(0.0, false), (0.04, true), (0.25, false)] {
+            let seconds = CoreHapticMotorOutput.patternSeconds(pulse: pulse, endless: endless)
+            #expect(seconds == (pulse > 0 ? CoreHapticMotorOutput.pulsedPatternSeconds : CoreHapticMotorOutput.deviceEventSeconds))
+            let end = CoreHapticMotorOutput.events(pulse: pulse, endless: endless).map { $0.relativeTime + $0.duration }.max()!
+            #expect(end <= seconds! + 1e-9)
+        }
+    }
 }
