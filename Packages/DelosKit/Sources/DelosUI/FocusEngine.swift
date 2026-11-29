@@ -7,87 +7,103 @@ public enum FocusDirection: Sendable {
     case up, down, left, right
 }
 
-/// Picks the item the focus moves to, as Android's focus finder does (`FocusFinder`, which Compose's focus search follows):
-/// a candidate lies beyond the current item in the direction, by its far edge; one in the beam (it overlaps the current item
-/// on the other axis, so it is straight ahead) beats any that is not; among those the weight `13 * major² + minor²` decides, the
-/// major axis being the gap between the facing edges and the minor one the offset of the centers. Sideways, an item outside the
-/// beam counts only when it is nearly straight ahead (at most a quarter as far aside as ahead), else it is another row and the
-/// direction leads nowhere: Right at the end of a row never jumps to a button above or a cover below. Nil when nothing qualifies
-/// (the focus stays). Ties go to the smaller id, so the answer never depends on the order of a dictionary.
+/// Android's `RowFirst.kt` candidate, beam and weighted-distance search. Vertical moves resolve the hit's row to its
+/// remembered item or its first visible left edge. Horizontal moves use Compose's ordinary 2-D search.
 public enum FocusGeometry {
-    private static let edge: CGFloat = 0.5
-
-    /// The item a move in [direction] from [current] lands on. Left and right go to the nearest item that way; up and down
-    /// go to the row the nearest item that way stands in and land on its first item (docs/ENGINEERING_RULES.md, "A new row
-    /// starts at its first item"): the leftmost one whose left edge is on screen (at or right of 0 in the global space the
-    /// frames are in), so a row scrolled sideways starts at its first item in view.
-    public static func next<ID: Hashable>(from current: CGRect, direction: FocusDirection, candidates: [ID: CGRect]) -> ID? {
+    public static func next<ID: Hashable>(
+        from current: CGRect, direction: FocusDirection, candidates: [ID: CGRect], clips: [ID: CGRect] = [:],
+        remembered: ID? = nil, grids: Set<ID> = []
+    ) -> ID? {
         guard let hit = nearest(from: current, direction: direction, candidates: candidates) else { return nil }
-        guard direction == .up || direction == .down, let band = candidates[hit] else { return hit }
-        return rowStart(of: hit, band: band, from: current, direction: direction, candidates: candidates)
+        guard direction == .up || direction == .down, !grids.contains(hit), let band = candidates[hit] else { return hit }
+        return rowStart(of: hit, band: band, from: current, direction: direction, candidates: candidates,
+                        clips: clips, remembered: remembered, grids: grids)
     }
 
-    /// The first item of the row [hit] stands in: of the items beyond [current] in [direction] whose vertical centre lies
-    /// within [band] (the hit's frame), the leftmost one on screen; the hit itself when none is.
-    static func rowStart<ID: Hashable>(of hit: ID, band: CGRect, from current: CGRect, direction: FocusDirection, candidates: [ID: CGRect]) -> ID {
-        var first: (id: ID, minX: CGFloat)?
-        for (id, frame) in candidates where frame.midY >= band.minY && frame.midY <= band.maxY && frame.minX >= -edge {
-            guard measure(frame, from: current, direction) != nil else { continue }
-            if let first, frame.minX > first.minX || (frame.minX == first.minX && "\(id)" >= "\(first.id)") { continue }
-            first = (id, frame.minX)
+    /// The row-first resolution of Android's `RowFirst.resolve`, excluding grid items from ordinary rows.
+    static func rowStart<ID: Hashable>(
+        of hit: ID, band: CGRect, from current: CGRect, direction: FocusDirection, candidates: [ID: CGRect],
+        clips: [ID: CGRect] = [:], remembered: ID? = nil, grids: Set<ID> = []
+    ) -> ID {
+        func inRow(_ id: ID, _ frame: CGRect) -> Bool {
+            !grids.contains(id) && frame.midY >= band.minY && frame.midY <= band.maxY
+                && measure(frame, from: current, direction) != nil
+        }
+        if let remembered, let frame = candidates[remembered], inRow(remembered, frame) { return remembered }
+        var first: (id: ID, frame: CGRect)?
+        for (id, frame) in candidates where inRow(id, frame) && leftEdgeShown(frame, clip: clips[id]) {
+            if let first {
+                let offset = abs(frame.midY - band.midY), bestOffset = abs(first.frame.midY - band.midY)
+                if frame.minX > first.frame.minX
+                    || (frame.minX == first.frame.minX && (offset > bestOffset || (offset == bestOffset && "\(id)" >= "\(first.id)"))) { continue }
+            }
+            first = (id, frame)
         }
         return first?.id ?? hit
     }
 
-    /// The nearest item in [direction] (Android's focus finder): one in the beam beats any that is not, then the weight.
+    /// Android's `RowNavigation.leftEdgeShown`: clipping by the row matters, not just the window's origin.
+    static func leftEdgeShown(_ frame: CGRect, clip: CGRect?) -> Bool {
+        guard let clip else { return frame.minX >= 0 }
+        let shown = frame.intersection(clip)
+        if !shown.isNull, shown.width > 0, shown.height > 0 { return max(0, shown.minX) <= frame.minX + 1 }
+        return frame.minX >= 0 && frame.minX < clip.maxX
+    }
+
     static func nearest<ID: Hashable>(from current: CGRect, direction: FocusDirection, candidates: [ID: CGRect]) -> ID? {
-        var best: (id: ID, inBeam: Bool, weight: CGFloat)?
+        var best: (id: ID, frame: CGRect, weight: CGFloat)?
         for (id, frame) in candidates {
-            guard let (major, minor, inBeam, ahead, side) = measure(frame, from: current, direction) else { continue }
-            // Sideways, an item outside the beam must lie more ahead than aside: it is another row otherwise. Up and down may
-            // lead to an item off to the side (the navigation is centered above content that is not)
-            if !inBeam, direction == .left || direction == .right, side * 4 > ahead { continue }
-            let weight = 13 * major * major + minor * minor
+            guard let (major, minor, _) = measure(frame, from: current, direction) else { continue }
+            // Android truncates distances to whole pixels before applying the weight.
+            let a = major.rounded(.towardZero), b = minor.rounded(.towardZero)
+            let weight = 13 * a * a + b * b
             if let best {
-                if best.inBeam != inBeam {
-                    if !inBeam { continue }
-                } else if weight > best.weight || (weight == best.weight && "\(id)" >= "\(best.id)") {
-                    continue
-                }
+                if beamBeats(best.frame, frame, from: current, direction: direction) { continue }
+                if !beamBeats(frame, best.frame, from: current, direction: direction),
+                   weight > best.weight || (weight == best.weight && "\(id)" >= "\(best.id)") { continue }
             }
-            best = (id, inBeam, weight)
+            best = (id, frame, weight)
         }
         return best?.id
     }
 
-    /// How [frame] lies from [current] in [direction]: the gap between the facing edges (at least 1), the offset of the centers
-    /// on the other axis, whether the two overlap on that axis, and the centers' distance along and across the direction.
-    /// Nil when it is not beyond the current item in that direction.
-    private static func measure(_ frame: CGRect, from current: CGRect, _ direction: FocusDirection)
-        -> (major: CGFloat, minor: CGFloat, inBeam: Bool, ahead: CGFloat, side: CGFloat)?
-    {
-        let dx = frame.midX - current.midX, dy = frame.midY - current.midY
+    /// Compose's beam preference, including Android's `jAhead` and `jFar` checks for vertical moves.
+    private static func beamBeats(_ i: CGRect, _ j: CGRect, from current: CGRect, direction: FocusDirection) -> Bool {
+        guard let a = measure(i, from: current, direction), let b = measure(j, from: current, direction),
+              a.inBeam, !b.inBeam else { return false }
         switch direction {
-        case .right:
-            guard frame.maxX > current.maxX + edge, frame.midX > current.midX + edge, frame.minX > current.minX + edge || current.maxX <= frame.minX + edge
-            else { return nil }
-            return (max(frame.minX - current.maxX, 1), abs(dy), overlap(frame.minY, frame.maxY, current.minY, current.maxY), dx, abs(dy))
-        case .left:
-            guard frame.minX < current.minX - edge, frame.midX < current.midX - edge, frame.maxX < current.maxX - edge || current.minX >= frame.maxX - edge
-            else { return nil }
-            return (max(current.minX - frame.maxX, 1), abs(dy), overlap(frame.minY, frame.maxY, current.minY, current.maxY), -dx, abs(dy))
+        case .left, .right: return true
         case .down:
-            guard frame.maxY > current.maxY + edge, frame.midY > current.midY + edge, frame.minY > current.minY + edge || current.maxY <= frame.minY + edge
-            else { return nil }
-            return (max(frame.minY - current.maxY, 1), abs(dx), overlap(frame.minX, frame.maxX, current.minX, current.maxX), dy, abs(dx))
+            let jAhead = current.maxY <= j.minY
+            return !jAhead || a.major < max(1, j.maxY - current.maxY)
         case .up:
-            guard frame.minY < current.minY - edge, frame.midY < current.midY - edge, frame.maxY < current.maxY - edge || current.minY >= frame.maxY - edge
-            else { return nil }
-            return (max(current.minY - frame.maxY, 1), abs(dx), overlap(frame.minX, frame.maxX, current.minX, current.maxX), -dy, abs(dx))
+            let jAhead = current.minY >= j.maxY
+            return !jAhead || a.major < max(1, current.minY - j.minY)
         }
     }
 
-    private static func overlap(_ a0: CGFloat, _ a1: CGFloat, _ b0: CGFloat, _ b1: CGFloat) -> Bool { a1 > b0 + edge && a0 < b1 - edge }
+    private static func measure(_ frame: CGRect, from current: CGRect, _ direction: FocusDirection)
+        -> (major: CGFloat, minor: CGFloat, inBeam: Bool)?
+    {
+        switch direction {
+        case .right:
+            guard (current.minX < frame.minX || current.maxX <= frame.minX), current.maxX < frame.maxX else { return nil }
+            return (max(frame.minX - current.maxX, 0), abs(frame.midY - current.midY),
+                    frame.maxY > current.minY && frame.minY < current.maxY)
+        case .left:
+            guard (current.maxX > frame.maxX || current.minX >= frame.maxX), current.minX > frame.minX else { return nil }
+            return (max(current.minX - frame.maxX, 0), abs(frame.midY - current.midY),
+                    frame.maxY > current.minY && frame.minY < current.maxY)
+        case .down:
+            guard (current.minY < frame.minY || current.maxY <= frame.minY), current.maxY < frame.maxY else { return nil }
+            return (max(frame.minY - current.maxY, 0), abs(frame.midX - current.midX),
+                    frame.maxX > current.minX && frame.minX < current.maxX)
+        case .up:
+            guard (current.maxY > frame.maxY || current.minY >= frame.maxY), current.minY > frame.minY else { return nil }
+            return (max(current.minY - frame.maxY, 0), abs(frame.midX - current.midX),
+                    frame.maxX > current.minX && frame.minX < current.maxX)
+        }
+    }
 }
 
 extension FocusGeometry {
@@ -138,6 +154,9 @@ public final class FocusModel {
     @ObservationIgnored private var lastInGroup: [AnyHashable: AnyHashable] = [:]
     /// The items of the 2-D grids (``keepColumn(in:items:)``) and the grid each is in.
     @ObservationIgnored private var grids: [AnyHashable: AnyHashable] = [:]
+    @ObservationIgnored private var remembered: (id: AnyHashable, direction: FocusDirection)?
+    @ObservationIgnored private var clips: [AnyHashable: CGRect] = [:]
+    @ObservationIgnored private var gridItems: Set<AnyHashable> = []
     /// Whether the pointer made the last move of the focus (``point(to:)``). The item is under the pointer, where it is: no
     /// scroll view follows that move (docs/ARCHITECTURE.md, "Pointer"), so the trackpad's or the wheel's own scroll is the
     /// only one and a hover never runs a row away under the pointer. Every scroll that follows the focus asks it first.
@@ -206,12 +225,7 @@ public final class FocusModel {
     func keepColumn(in grid: AnyHashable, items: [AnyHashable]) {
         grids = grids.filter { $0.value != grid }
         for item in items { grids[item] = grid }
-    }
-
-    /// Whether a vertical move from [from] to [to] stays inside one 2-D grid.
-    private func inOneGrid(_ from: AnyHashable, _ to: AnyHashable) -> Bool {
-        guard let grid = grids[from] else { return false }
-        return grids[to] == grid
+        gridItems = Set(grids.keys)
     }
 
     /// While set, the focus is on the first item in reading order of those registered so far (``focusFirstItem()``).
@@ -231,13 +245,14 @@ public final class FocusModel {
     ///   - menu: the item's context menu, built when it opens.
     func register(
         _ id: AnyHashable, frame: CGRect, moves: [FocusDirection: AnyHashable] = [:], menu: (@MainActor () -> ContextMenu?)? = nil,
-        cue: Cue? = .select, action: @escaping @MainActor () -> Void
+        cue: Cue? = .select, clip: CGRect? = nil, action: @escaping @MainActor () -> Void
     ) {
         frames[id] = frame
         actions[id] = action
         cues[id] = cue
         self.moves[id] = moves
         menus[id] = menu
+        clips[id] = clip
         if watchingForFirst, let first = fallback(near: nil) {
             move(to: first)
         } else if focused == nil {
@@ -252,6 +267,8 @@ public final class FocusModel {
         moves[id] = nil
         menus[id] = nil
         cues[id] = nil
+        clips[id] = nil
+        if remembered?.id == id { remembered = nil }
         guard focused == id else { return }
         // A screen that leaves unregisters all its items one after the other: its focus must stay on the item it had, for
         // the way back. So the focus moves on only if other items are still there once the layout has settled.
@@ -336,14 +353,19 @@ public final class FocusModel {
         }
         if let target = moves[focused]?[direction], frames[target] != nil {
             move(to: target)
+            if direction == .up || direction == .down {
+                remembered = (focused, direction == .up ? .down : .up)
+            }
             return true
         }
-        var others = frames
-        others[focused] = nil
-        // Up and Down land on the first item of the new row, except inside a 2-D grid, which keeps the column
-        guard let nearest = FocusGeometry.nearest(from: current, direction: direction, candidates: others) else { return false }
-        let next = inOneGrid(focused, nearest) ? nearest : FocusGeometry.next(from: current, direction: direction, candidates: others) ?? nearest
+        let memo = remembered.flatMap { $0.direction == direction ? $0.id : nil }
+        guard let next = FocusGeometry.next(
+            from: current, direction: direction, candidates: frames, clips: clips, remembered: memo, grids: gridItems
+        ) else { return false }
         move(to: restored(next, from: focused))
+        if direction == .up || direction == .down {
+            remembered = (focused, direction == .up ? .down : .up)
+        }
         return true
     }
 }
@@ -501,6 +523,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     @State private var pressed = false
     @State private var release: Task<Void, Never>?
     @Environment(\.modalFocus) private var modalFocus
+    @State private var activation = PendingFocusActivation()
 
     /// A layer or the side menu is open and it is not this item's: the item cannot take the focus (tvOS: the system
     /// focus; elsewhere the pointer's hover).
@@ -596,11 +619,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     /// The squeeze and, once it has landed (``Motion/press``), [run]: the press of a tap or a click is seen before what it
     /// does changes the screen (a cover's game starts, a row opens its popover, a button opens a page).
     private func afterPress(_ run: @escaping @MainActor () -> Void) {
-        pulse()
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(Int(Motion.press)))
-            run()
-        }
+        activation.schedule(after: .milliseconds(Int(Motion.press)), prepare: pulse, run: run)
     }
 
     /// The item gained the focus: its scroll view brings it into view, from where the item is laid out now. Not for a move of
@@ -634,10 +653,10 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .pressLook(pressed)
             // The frames and actions are registered as on the other platforms: a context menu is placed beside its
             // item, and the root's commands (Play/Pause, a controller's X) open the focused item's menu
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                model.register(AnyHashable(id), frame: frame, moves: moves, menu: menu, cue: clickCue, action: pressAction)
+            .onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { geometry in
+                model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip, action: pressAction)
             }
-            .onDisappear { model.unregister(AnyHashable(id)) }
+            .onDisappear { activation.cancel(); model.unregister(AnyHashable(id)) }
             .focusable(!blocked)
             .focusEffectDisabled()
             .focused($systemFocused)
@@ -683,10 +702,10 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
         let item = content(focused)
             // Every item's press, the same squeeze whatever its own focus look (docs/ARCHITECTURE.md, "Press and hover")
             .pressLook(pressed)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                model.register(AnyHashable(id), frame: frame, moves: moves, menu: menu, cue: clickCue, action: pressAction)
+            .onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { geometry in
+                model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip, action: pressAction)
             }
-            .onDisappear { model.unregister(AnyHashable(id)) }
+            .onDisappear { activation.cancel(); model.unregister(AnyHashable(id)) }
             .contentShape(Rectangle())
             .onChange(of: focused) { _, now in if now { revealed(AnyHashable(id)) } }
             .onAppear { revealed(model.focused, animated: false) }
@@ -763,6 +782,42 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
         }
     }
     #endif
+}
+
+/// The nearest scroll viewport's bounds in global points, including rows inset from the window's left edge.
+private struct FocusItemGeometry: Equatable {
+    let frame: CGRect
+    let clip: CGRect?
+
+    init(_ proxy: GeometryProxy) {
+        let frame = proxy.frame(in: .global)
+        self.frame = frame
+        clip = proxy.bounds(of: .scrollView).map { $0.offsetBy(dx: frame.minX, dy: frame.minY) }
+    }
+}
+
+/// One pending touch activation per item. Repeated taps during the press do not queue another action.
+@MainActor
+final class PendingFocusActivation {
+    private var task: Task<Void, Never>?
+
+    @discardableResult
+    func schedule(after delay: Duration, prepare: () -> Void = {}, run: @escaping @MainActor () -> Void) -> Bool {
+        guard task == nil else { return false }
+        prepare()
+        task = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            guard let self else { return }
+            run()
+            task = nil
+        }
+        return true
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+    }
 }
 
 /// What VoiceOver sees of a ``FocusItem``: one button made of the item's texts (icons are hidden, an icon-only item labels
