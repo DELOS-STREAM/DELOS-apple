@@ -1799,3 +1799,7 @@ settings_menu_buttons_guide_only_description
 signal_mobile
 signal_pill_none
 signal_pill_unstable
+ps_error_in_use_title
+ps_error_in_use
+ps_error_crashed
+ps_error_rp_version

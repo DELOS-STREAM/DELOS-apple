@@ -93,6 +93,8 @@ public enum StreamError: Error, Sendable, Equatable {
     case rejected(code: Int32)
     /// A stage failed with the core's error code (often an `errno` or a host status).
     case stageFailed(StreamStage, errorCode: Int32)
+    /// The PlayStation console refused its control session; retain the HTTP and application codes for Details.
+    case playStationRefused(status: Int, reason: UInt64?, detail: String)
     /// The starting task was cancelled or `stop()` was called during the start.
     case cancelled
 }

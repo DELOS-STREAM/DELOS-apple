@@ -2,6 +2,7 @@ import DelosData
 import DelosCore
 import DelosHost
 import DelosInput
+import DelosPlayStation
 import Foundation
 import Testing
 @testable import DelosUI
@@ -347,6 +348,19 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
         #expect(made.steps[1].launchedOn == iPhone)
     }
 
+    @Test func consoleRefusalShowsTheNamedResultInsteadOfGenericStageFailure() async {
+        let steps = FakeSteps()
+        steps.connectFailure = .playStationRefused(status: 403, reason: 0x80108b10, detail: "session refused")
+        let controller = StreamController { steps }
+        controller.start(display: iPhone)
+        await eventually { steps.isConnecting }
+        steps.finishConnect()
+        await eventually { controller.phase != .connecting }
+        #expect(controller.phase == .failed(ResultText(
+            title: L("ps_error_in_use_title", "Gaming-PC"), sentence: L("ps_error_in_use"),
+            details: "session refused\nHTTP 403\nRP-Application-Reason: 0x80108b10")))
+    }
+
     @Test func returningWithoutHavingLeftDoesNothing() async {
         let steps = FakeSteps()
         let controller = StreamController { steps }
@@ -551,6 +565,29 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
 
 @MainActor
 @Suite struct StreamTextTests {
+    @Test(arguments: [(UInt64(0x80108b10), "ps_error_in_use"),
+                      (0x80108b15, "ps_error_crashed"), (0x80108b11, "ps_error_rp_version")])
+    func consoleRefusalsKeepTheirMeaning(reason: UInt64, key: String) throws {
+        let refusal = PSSession.Failure.controlRefused(status: 403, reason: reason, detail: "session refused")
+        let error = PlayStationLiveStream.connectionFailure(refusal)
+        #expect(error == .playStationRefused(status: 403, reason: reason, detail: "session refused"))
+        let text = try #require(StreamText.startFailure(error, pcName: "PS5"))
+        #expect(text.sentence == L(key))
+        #expect(text.title == (reason == 0x80108b10 ? L("ps_error_in_use_title", "PS5") : L("stream_result_start_title")))
+        #expect(text.details?.contains("HTTP 403") == true)
+        #expect(text.details?.contains("0x" + String(reason, radix: 16)) == true)
+    }
+
+    @Test(arguments: [(403, UInt64?.none), (403, UInt64?(0x80108bff)), (500, UInt64?(0x80108b10))])
+    func unknownConsoleFailuresStayGeneric(status: Int, reason: UInt64?) {
+        let text = StreamText.startFailure(.playStationRefused(status: status, reason: reason, detail: "refused"))
+        #expect(text?.title == L("stream_result_start_title"))
+        #expect(text?.sentence == L("stream_result_connecting"))
+        #expect(PlayStationLiveStream.connectionFailure(PSSession.Failure.noSession("timeout"))
+                == .stageFailed(.controlStreamStart, errorCode: -1))
+        #expect(PlayStationLiveStream.connectionFailure(CancellationError()) == .cancelled)
+    }
+
     @Test func failuresUseAndroidsTexts() {
         let denied = StreamText.stageFailure(stage: "RTSP handshake", errorCode: 403)
         #expect(denied.title == L("stream_result_start_title"))

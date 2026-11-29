@@ -8,6 +8,7 @@ public actor PSSession {
     public enum Failure: Error, Sendable {
         /// The console did not open a ctrl session (asleep, off, another device streams, wrong network).
         case noSession(String)
+        case controlRefused(status: Int, reason: UInt64?, detail: String)
         /// The ctrl session opened, but no session id came: a console just waking is tried again by the caller.
         case noSessionID
         case stream(String)
@@ -40,7 +41,7 @@ public actor PSSession {
         // PsConnection.kt:139 openSession: locate the console first; a console that took another address (DHCP after rest
         // mode) was woken and asked at its old one for the whole start, and the start timed out after about 100 s
         host = await locate(discovery: discovery)
-        var lastError = "no answer"
+        var lastFailure = Failure.noSession("no answer")
         var session: PSControlSession?
         for attempt in 0..<ctrlTries where session == nil {
             try Task.checkCancellation()
@@ -53,12 +54,12 @@ public actor PSSession {
                 session = candidate
             } catch {
                 guard token == generation, !Task.isCancelled else { await candidate.close(); throw CancellationError() }
-                lastError = "\(error)"
+                lastFailure = Self.controlFailure(error)
                 await candidate.close()
                 if attempt + 1 < ctrlTries { try await Task.sleep(for: .seconds(2)) }
             }
         }
-        guard let session else { throw Failure.noSession(lastError) }
+        guard let session else { throw lastFailure }
         control = session
         let id = try await sessionID(session, token: token)
         // The microphone switch twice and the display devices, as the console's own client does before the stream (4.5)
@@ -87,6 +88,14 @@ public actor PSSession {
             stream = nil
             throw Failure.stream("\(error)")
         }
+    }
+
+    /// Preserve the console's structured refusal instead of burying its application reason in a debug string.
+    static func controlFailure(_ error: any Error) -> Failure {
+        if case let PSControlError.refused(_, status, reason) = error {
+            return .controlRefused(status: status, reason: reason, detail: String(describing: error))
+        }
+        return .noSession(String(describing: error))
     }
 
     /// PsConnection.kt:231-236 locate and :1039-1054 search: where the console answered a search in the last minute, else a

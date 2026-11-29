@@ -69,6 +69,14 @@ final class PlayStationLiveStream: StreamSteps {
         launched = true
     }
 
+    static func connectionFailure(_ error: any Error) -> StreamError {
+        if error is CancellationError { return .cancelled }
+        if case let PSSession.Failure.controlRefused(status, reason, detail) = error {
+            return .playStationRefused(status: status, reason: reason, detail: detail)
+        }
+        return .stageFailed(.controlStreamStart, errorCode: -1)
+    }
+
     private var launched = false
 
     /// Wakes the console and opens its session (loader: wake), then measures the network once per console and starts the
@@ -95,15 +103,13 @@ final class PlayStationLiveStream: StreamSteps {
                                         configure: { stream in receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) } })
             } catch {
                 DiagLog.e("PlayStation", "Connection retry failed: \(error)")
-                emit.yield(.stageFailed(.controlStreamStart, errorCode: -1))
-                throw .stageFailed(.controlStreamStart, errorCode: -1)
+                throw Self.connectionFailure(error)
             }
         } catch is CancellationError {
             throw .cancelled
         } catch {
             DiagLog.e("PlayStation", "Connection failed: \(error)")
-            emit.yield(.stageFailed(.controlStreamStart, errorCode: -1))
-            throw .stageFailed(.controlStreamStart, errorCode: -1)
+            throw Self.connectionFailure(error)
         }
         guard let stream = await session.stream else { throw .stageFailed(.videoStreamStart, errorCode: -1) }
         DiagLog.i("PlayStation", "Stream started after \(Int(started.duration(to: .now) / .milliseconds(1))) ms")

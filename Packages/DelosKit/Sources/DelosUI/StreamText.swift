@@ -93,10 +93,27 @@ enum StreamText {
 
     /// A failed `StreamSession.start`; nil when it was cancelled (the player left). A failed video stage is the decoder's
     /// (Android blames it when its surface was still valid, DelosStreamActivity.java:1676; the stream's surface always is here).
-    static func startFailure(_ error: StreamError, ports: String? = nil, blocked: Bool = false) -> ResultText? {
+    static func startFailure(_ error: StreamError, ports: String? = nil, blocked: Bool = false, pcName: String = "") -> ResultText? {
         switch error {
         case .cancelled:
             return nil
+        case let .playStationRefused(status, reason, detail):
+            let fallback = stageFailure(stage: StreamStage.controlStreamStart.name, errorCode: -1)
+            let details = "\(detail)\nHTTP \(status)"
+                + (reason.map { "\nRP-Application-Reason: 0x" + String($0, radix: 16) } ?? "")
+            guard status == 403 else {
+                return ResultText(title: fallback.title, sentence: fallback.sentence, details: details)
+            }
+            switch reason {
+            case 0x80108b10:
+                return ResultText(title: L("ps_error_in_use_title", pcName), sentence: L("ps_error_in_use"), details: details)
+            case 0x80108b15:
+                return ResultText(title: fallback.title, sentence: L("ps_error_crashed"), details: details)
+            case 0x80108b11:
+                return ResultText(title: fallback.title, sentence: L("ps_error_rp_version"), details: details)
+            default:
+                return ResultText(title: fallback.title, sentence: fallback.sentence, details: details)
+            }
         case let .stageFailed(stage, errorCode):
             let video = stage == .videoStreamInit || stage == .videoStreamStart
             return stageFailure(stage: stage.name, errorCode: errorCode, ports: ports, blocked: blocked, decoderFailed: video)

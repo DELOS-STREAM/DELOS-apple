@@ -4,6 +4,24 @@ import Testing
 @testable import DelosPlayStation
 
 struct ControlProtocolTests {
+    @Test(arguments: [UInt64(0x80108b10), 0x80108b15, 0x80108b11, 0x80108bff])
+    func sessionRefusalKeepsApplicationReason(reason: UInt64) throws {
+        let response = try #require(try PSHTTPResponse.parse(Data(
+            "HTTP/1.1 403 Forbidden\r\nRP-Application-Reason: \(String(reason, radix: 16))\r\n\r\n".utf8)))
+        let error = PSControlError.refused("session", status: response.status, reason: response.reason)
+        guard case let .controlRefused(status, actualReason, detail) = PSSession.controlFailure(error) else {
+            Issue.record("Lost structured console refusal")
+            return
+        }
+        #expect(status == 403)
+        #expect(actualReason == reason)
+        #expect(detail == String(describing: error))
+        guard case .noSession = PSSession.controlFailure(PSControlError.timedOut) else {
+            Issue.record("Non-refusal must keep the generic path")
+            return
+        }
+    }
+
     private func vector(_ name: String) -> [String: Any] { CryptVectorTests.vectors[name] as! [String: Any] }
     private func hex(_ value: [String: Any], _ key: String) -> [UInt8] { Hex.bytes(value[key] as! String) }
     private func sessionCrypt(_ target: PSTarget = .ps5v1) -> RPCrypt {
