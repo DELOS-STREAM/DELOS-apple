@@ -337,9 +337,10 @@ final class StreamController {
                 try await steps.connect()
                 if self.isCurrent(id) { self.connected() }
             } catch {
-                // A failed stage may be a network that blocks its ports (DelosStreamActivity.java:1657-1683)
+                // A failed stage may be a network that blocks its ports (DelosStreamActivity.java:1657-1683); a console's
+                // stages have no PC ports to test (Android's PlayStation stage failures carry no port flags)
                 var ports: UInt32 = 0
-                if case let .stageFailed(stage, _) = error { ports = PortTest.ports(stage: stage) }
+                if case let .stageFailed(stage, _) = error, self.menuVariant == .pc { ports = PortTest.ports(stage: stage) }
                 let test = ports == 0 ? PortTest.Result.passed : await steps.testPorts(ports)
                 if self.isCurrent(id), let text = StreamText.startFailure(error, ports: Self.describe(ports), blocked: test.blocked) {
                     self.fail(text)

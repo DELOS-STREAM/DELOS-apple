@@ -296,3 +296,14 @@ struct ControlProtocolTests {
         #expect(PSDiscovery.hosts(address: 0xAC10_0402, mask: 0xFFFF_FC00).count == 1021) // /22: the largest swept
     }
 }
+
+/// A PS5 talks on ctrl beyond the session id (its login result first): only a login PIN request ends the session.
+@Suite struct ControlMessageTests {
+    @Test func otherConsoleMessagesKeepTheSession() {
+        #expect(PSSession.controlAction(0x0033) == .sessionID)
+        #expect(PSSession.controlAction(0x0004) == .loginPIN)
+        for type: UInt16 in [0x0005, 0x0013, 0x0020, 0x0050, 0x0910, 0xBEEF] {
+            #expect(PSSession.controlAction(type) == .ignore)
+        }
+    }
+}

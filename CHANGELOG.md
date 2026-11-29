@@ -480,3 +480,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   fitted to the device's screen by it ("1080p · iPad aspect ratio") instead of a bare width and height.
 - **PlayStation tab switch**: switching back to the PC tab fades the PC background in again instead of cutting, and the
   PlayStation page's heading and circles enter one after the other like the PC page's.
+- **Connecting to a PlayStation**: a paired console could not be streamed at all: the connection ended as soon as the PS5
+  sent its login message on the control channel, and the error then named a PC firewall port. Messages the stream does not
+  use are now ignored, and a console failure no longer lists PC ports.
+- **PIN pad focus**: the focused key of the PlayStation PIN pad is its blue fill with the key's own rounded corners; the
+  bent pill-shaped ring around it is gone.

@@ -92,13 +92,13 @@ public actor PSSession {
                 while !Task.isCancelled {
                     let message = try await session.receiveMessage()
                     guard token == generation else { break }
-                    switch message.type {
-                    case PSControlSession.sessionID:
+                    switch Self.controlAction(message.type) {
+                    case .sessionID:
                         found.continuation.yield(PSControlSession.sessionID(payload: message.payload))
-                    case PSControlSession.loginPINRequest:
+                    case .loginPIN:
                         throw PSStreamError("The console requires a login PIN; unlock the console before connecting")
-                    default:
-                        throw PSStreamError("Unsupported console control message: \(message.type)")
+                    case .ignore:
+                        continue
                     }
                 }
                 found.continuation.finish()
@@ -117,6 +117,20 @@ public actor PSSession {
         defer { timeout.cancel() }
         for try await id in found.stream { return id }
         throw Failure.noSessionID
+    }
+
+    /// What a ctrl message means to the session.
+    enum ControlAction: Equatable { case sessionID, loginPIN, ignore }
+
+    /// The session id and the console's login PIN request matter; anything else the console says on ctrl (its login
+    /// result, keyboard or DualSense messages, types not documented) is no reason to end the session. Android's
+    /// PsCtrl.readLoop passes them on to nobody, and a PS5 sends LOGIN (5) right after connecting.
+    static func controlAction(_ type: UInt16) -> ControlAction {
+        switch type {
+        case PSControlSession.sessionID: .sessionID
+        case PSControlSession.loginPINRequest: .loginPIN
+        default: .ignore
+        }
     }
 
     /// Puts the console into rest mode (the PS stream menu's Rest mode).
