@@ -67,6 +67,8 @@ public final class GameInput {
 
     private let sink: any StreamInputSink
     private let onMenu: @MainActor () -> Void
+    /// Recorded combinations toggle an armed menu; Home and Escape retain their open-only action.
+    public var onMenuShortcut: (@MainActor () -> Void)?
     private let options: ControllerOptions
     /// Called with what the screen shows or does (``Event``).
     public var onEvent: (@MainActor (Event) -> Void)?
@@ -176,6 +178,8 @@ public final class GameInput {
         var last = GamepadSnapshot()
         /// The state for the PC that this controller adds to its number.
         var state = ControllerState()
+        /// Buttons held when the menu returned control stay owned by the menu until their release.
+        var resumeSwallowed: ControllerButtons = []
         let motionSource: MotionSource?
         var motion: [MotionSensor: MotionStream] = [:]
         /// The touchpad's fingers (−1…1, nil when lifted) and whether it is the mouse.
@@ -236,6 +240,16 @@ public final class GameInput {
     /// (Guide is released with the rest).
     public var paused = false {
         didSet {
+            if !paused, oldValue {
+                for pad in pads.values {
+                    pad.resumeSwallowed.formUnion(GamepadMapping.state(pad.last, options: options).buttons)
+                    // MenuInput's button handler may close the menu before this profile's valueChangedHandler runs.
+                    if let gamepad = pad.controller.extendedGamepad {
+                        pad.resumeSwallowed.formUnion(GamepadMapping.state(Self.snapshot(gamepad), options: options).buttons)
+                    }
+                    pad.state = ControllerState()
+                }
+            }
             guard paused, !oldValue else { return }
             pads.values.forEach { $0.forgetGestures() }
             releaseAll()
@@ -619,8 +633,10 @@ public final class GameInput {
             state.buttons.insert(.special)
         }
         state.buttons = pad.combos.apply(state.buttons, now: clock())
+        pad.resumeSwallowed.formIntersection(state.buttons)
+        state.buttons.subtract(pad.resumeSwallowed)
         pad.state = state
-        if open { onMenu() }
+        if open { (onMenuShortcut ?? onMenu)() }
         guard !paused else { return }
         if let padCapture {
             // The keyboard has the controller: the PC keeps the neutral state it got, the mouse emulation stands still
@@ -929,7 +945,7 @@ public final class GameInput {
         guard let vk = KeyboardMapping.virtualKey(hidUsage: usage, rightAltAsMeta: rightAltAsMeta) else { return }
         if pressed { keysDown.insert(usage) } else { keysDown.remove(usage) }
         let (swallowed, open) = updateShortcut()
-        if open { onMenu() }
+        if open { (onMenuShortcut ?? onMenu)() }
         // The key that completed the recorded shortcut never reaches the PC
         if pressed, swallowed.contains(.key(usage)) { return }
         if pressed {

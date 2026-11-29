@@ -171,6 +171,18 @@ private final class Record {
         #expect(opened == 1)
         #expect(sink.keys.map(\.pressed) == [true, false], "right Control got its release")
     }
+
+    @Test func recordedKeysUseTheToggleCallbackEvenWhilePaused() {
+        let input = GameInput(sink: EventSink(), menuButtons: [.key(0x3A)]) {
+            Issue.record("The shortcut must not use the open-only callback")
+        }
+        var toggles = 0
+        input.onMenuShortcut = { toggles += 1 }
+        input.paused = true
+        input.key(0x3A, pressed: true)
+        input.key(0x3A, pressed: false)
+        #expect(toggles == 1)
+    }
 }
 
 // MARK: - Controllers
@@ -181,6 +193,25 @@ private final class Record {
         var pad = GamepadSnapshot()
         change(&pad)
         return pad
+    }
+
+    @Test(arguments: [false, true]) func resumeSwallowsHeldFaceButtonsUntilRelease(flipped: Bool) {
+        let sink = EventSink()
+        var options = ControllerOptions()
+        options.flipFaceButtons = flipped
+        let input = GameInput(sink: sink, options: options) {}
+        let pad = GCController.withExtendedGamepad()
+        input.attach(pad)
+        let id = ObjectIdentifier(pad)
+        input.paused = true
+        input.send(snapshot { $0.a = true; $0.b = true }, from: id)
+        input.paused = false
+        sink.clear()
+        input.send(snapshot { $0.a = true; $0.b = true }, from: id)
+        #expect(sink.sent.last == .state(number: 0, mask: 1, ControllerState()))
+        input.send(GamepadSnapshot(), from: id)
+        input.send(snapshot { $0.a = true; $0.b = true }, from: id)
+        #expect(sink.sent.last == .state(number: 0, mask: 1, ControllerState(buttons: [.a, .b])))
     }
 
     @Test func withMultipleControllersOffEveryControllerIsPlayerOneFused() {
