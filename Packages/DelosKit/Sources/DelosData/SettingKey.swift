@@ -202,7 +202,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     public var choices: [String]? {
         switch self {
         case .frameGeneration: ["0", "2", "3", "4"]
-        case .upscalerMode: ["standard", "temporal", "sharpen"]
+        case .upscalerMode: ["standard", "temporal", "sharpen", "neural"]
         case .upscalerSupersampling: ["1", "2"]
         case .videoScaleMode: ["fit", "fill", "stretch"]
         case .vrr: ["auto", "on", "off"]
