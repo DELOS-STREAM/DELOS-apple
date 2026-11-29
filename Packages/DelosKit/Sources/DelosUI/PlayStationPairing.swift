@@ -316,7 +316,9 @@ struct PlayStationPairingScreen: View {
                 .frame(width: stage.px(136), height: stage.px(92))
                 .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: focused ? colors.accent : function ? colors.surface2 : colors.surface3) }
                 .overlay(RoundedRectangle(cornerRadius: stage.px(18)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-                .focusLook(focused, scale: 1, ring: 2, glowBlur: 0, glowY: 0)
+                // The focused key is the accent fill alone, faded in (Android PinKey: its ring lies inside the key's edge in
+                // the fill's own color); the pill-shaped ring drawn around the rectangular key here looked bent at its ends
+                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: focused)
         }
     }
     private func button(_ id: String, _ title: String, icon: String, primary: Bool = false, _ action: @escaping @MainActor @Sendable () -> Void) -> some View {
