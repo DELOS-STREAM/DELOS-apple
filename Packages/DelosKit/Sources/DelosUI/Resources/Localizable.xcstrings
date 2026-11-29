@@ -1,665 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "stream_menu_section_input": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Input"}},"cs":{"stringUnit":{"state":"translated","value":"Vstup"}},"de":{"stringUnit":{"state":"translated","value":"Eingabe"}},"es":{"stringUnit":{"state":"translated","value":"Entrada"}},"fr":{"stringUnit":{"state":"translated","value":"Entrée"}},"ja":{"stringUnit":{"state":"translated","value":"入力"}},"ko":{"stringUnit":{"state":"translated","value":"입력"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Entrada"}},"uk":{"stringUnit":{"state":"translated","value":"Введення"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"输入"}}}},
-    "stream_menu_section_controller": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Controller"}},"cs":{"stringUnit":{"state":"translated","value":"Ovladač"}},"de":{"stringUnit":{"state":"translated","value":"Controller"}},"es":{"stringUnit":{"state":"translated","value":"Mando"}},"fr":{"stringUnit":{"state":"translated","value":"Manette"}},"ja":{"stringUnit":{"state":"translated","value":"コントローラー"}},"ko":{"stringUnit":{"state":"translated","value":"컨트롤러"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Controle"}},"uk":{"stringUnit":{"state":"translated","value":"Контролер"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"手柄"}}}},
-    "stream_menu_section_display": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Display"}},"cs":{"stringUnit":{"state":"translated","value":"Obraz"}},"de":{"stringUnit":{"state":"translated","value":"Anzeige"}},"es":{"stringUnit":{"state":"translated","value":"Pantalla"}},"fr":{"stringUnit":{"state":"translated","value":"Affichage"}},"ja":{"stringUnit":{"state":"translated","value":"画面"}},"ko":{"stringUnit":{"state":"translated","value":"화면"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Tela"}},"uk":{"stringUnit":{"state":"translated","value":"Екран"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"显示"}}}},
-    "stream_menu_section_pc": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"PC"}},"cs":{"stringUnit":{"state":"translated","value":"PC"}},"de":{"stringUnit":{"state":"translated","value":"PC"}},"es":{"stringUnit":{"state":"translated","value":"PC"}},"fr":{"stringUnit":{"state":"translated","value":"PC"}},"ja":{"stringUnit":{"state":"translated","value":"PC"}},"ko":{"stringUnit":{"state":"translated","value":"PC"}},"pt-BR":{"stringUnit":{"state":"translated","value":"PC"}},"uk":{"stringUnit":{"state":"translated","value":"ПК"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"PC"}}}},
-    "stream_menu_section_console": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Console"}},"cs":{"stringUnit":{"state":"translated","value":"Konzole"}},"de":{"stringUnit":{"state":"translated","value":"Konsole"}},"es":{"stringUnit":{"state":"translated","value":"Consola"}},"fr":{"stringUnit":{"state":"translated","value":"Console"}},"ja":{"stringUnit":{"state":"translated","value":"ゲーム機"}},"ko":{"stringUnit":{"state":"translated","value":"콘솔"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Console"}},"uk":{"stringUnit":{"state":"translated","value":"Консоль"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"主机"}}}},
-    "ps_error_in_use_title": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Another device is using Remote Play on %1$@"}}, "cs": {"stringUnit": {"state": "translated", "value": "Jiné zařízení používá Remote Play na %1$@"}}, "de": {"stringUnit": {"state": "translated", "value": "Ein anderes Gerät nutzt Remote Play auf %1$@"}}, "es": {"stringUnit": {"state": "translated", "value": "Otro dispositivo está usando Remote Play en %1$@"}}, "fr": {"stringUnit": {"state": "translated", "value": "Un autre appareil utilise Remote Play sur %1$@"}}, "ja": {"stringUnit": {"state": "translated", "value": "別のデバイスが %1$@ で Remote Play を使用しています"}}, "ko": {"stringUnit": {"state": "translated", "value": "다른 기기가 %1$@에서 Remote Play를 사용하고 있어요"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Outro dispositivo está usando o Remote Play em %1$@"}}, "uk": {"stringUnit": {"state": "translated", "value": "Інший пристрій використовує Remote Play на %1$@"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "另一台设备正在%1$@上使用Remote Play"}}}},
-    "ps_error_in_use": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Stop Remote Play on the other device (PS Portal, the PS app or another DELOS) or wait a minute, then try again."}}, "cs": {"stringUnit": {"state": "translated", "value": "Ukonči Remote Play na druhém zařízení (PS Portal, aplikace PS nebo jiná aplikace DELOS) nebo minutu počkej a zkus to znovu."}}, "de": {"stringUnit": {"state": "translated", "value": "Beende Remote Play auf dem anderen Gerät (PS Portal, PS-App oder eine andere DELOS-App) oder warte eine Minute und versuche es erneut."}}, "es": {"stringUnit": {"state": "translated", "value": "Detén Remote Play en el otro dispositivo (PS Portal, la app de PS u otra app de DELOS) o espera un minuto y vuelve a intentarlo."}}, "fr": {"stringUnit": {"state": "translated", "value": "Arrête Remote Play sur l’autre appareil (PS Portal, l’app PS ou une autre app DELOS) ou attends une minute, puis réessaie."}}, "ja": {"stringUnit": {"state": "translated", "value": "別のデバイス（PS Portal、PS アプリ、または別の DELOS）で Remote Play を終了するか、1 分待ってからもう一度お試しください。"}}, "ko": {"stringUnit": {"state": "translated", "value": "다른 기기(PS Portal, PS 앱 또는 다른 DELOS 앱)에서 Remote Play를 종료하거나 1분 정도 기다린 후 다시 시도해 주세요."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Encerre o Remote Play no outro dispositivo (PS Portal, app PS ou outro app DELOS) ou espere um minuto e tente novamente."}}, "uk": {"stringUnit": {"state": "translated", "value": "Зупини Remote Play на іншому пристрої (PS Portal, застосунок PS або інший застосунок DELOS) або зачекай хвилину й спробуй знову."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请在另一台设备（PS Portal、PS应用或另一个DELOS应用）上停止Remote Play，或等待一分钟后重试。"}}}},
-    "ps_error_crashed": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "The console's Remote Play stopped; restart the console."}}, "cs": {"stringUnit": {"state": "translated", "value": "Remote Play na konzoli přestalo fungovat; restartuj konzoli."}}, "de": {"stringUnit": {"state": "translated", "value": "Remote Play auf der Konsole wurde beendet; starte die Konsole neu."}}, "es": {"stringUnit": {"state": "translated", "value": "Remote Play se ha detenido en la consola; reinicia la consola."}}, "fr": {"stringUnit": {"state": "translated", "value": "Remote Play s’est arrêté sur la console ; redémarre la console."}}, "ja": {"stringUnit": {"state": "translated", "value": "コンソールの Remote Play が停止しました。コンソールを再起動してください。"}}, "ko": {"stringUnit": {"state": "translated", "value": "콘솔의 Remote Play가 중지됐어요. 콘솔을 다시 시작해 주세요."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O Remote Play do console parou; reinicie o console."}}, "uk": {"stringUnit": {"state": "translated", "value": "Remote Play на консолі зупинився; перезапусти консоль."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "主机的Remote Play已停止，请重启主机。"}}}},
-    "ps_error_rp_version": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Update the console's system software."}}, "cs": {"stringUnit": {"state": "translated", "value": "Aktualizuj systémový software konzole."}}, "de": {"stringUnit": {"state": "translated", "value": "Aktualisiere die Systemsoftware der Konsole."}}, "es": {"stringUnit": {"state": "translated", "value": "Actualiza el software del sistema de la consola."}}, "fr": {"stringUnit": {"state": "translated", "value": "Mets à jour le logiciel système de la console."}}, "ja": {"stringUnit": {"state": "translated", "value": "コンソールのシステムソフトウェアをアップデートしてください。"}}, "ko": {"stringUnit": {"state": "translated", "value": "콘솔의 시스템 소프트웨어를 업데이트해 주세요."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Atualize o software do sistema do console."}}, "uk": {"stringUnit": {"state": "translated", "value": "Онови системне програмне забезпечення консолі."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请更新主机的系统软件。"}}}},
-    "rumble_feel_haptic": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haptic"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haptický"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haptisch"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Háptico"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haptique"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ハプティック"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "햅틱"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Háptico"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тактильний"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "触觉"
-          }
-        }
-      }
-    },
-    "help_list_rumble_feel_haptic": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lifts quiet detail and preserves short transients for a crisp, DualSense-like feel."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zvýrazní jemné detaily a krátké impulzy pro ostrý haptický pocit podobný DualSense."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verstärkt feine Details und erhält kurze Impulse für ein präzises Gefühl wie beim DualSense."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Realza los detalles suaves y conserva los impulsos breves para una respuesta precisa similar a DualSense."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Renforce les détails subtils et préserve les impulsions brèves pour un ressenti précis proche du DualSense."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "弱い振動の細部を強調し、短い衝撃を保つことで、DualSenseのような鮮明な感触を再現します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "약한 진동의 디테일과 짧은 충격을 살려 DualSense처럼 선명한 감각을 제공합니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Realça detalhes sutis e preserva impulsos curtos para uma sensação precisa, semelhante ao DualSense."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Підсилює тонкі деталі та зберігає короткі імпульси для чіткого відчуття, подібного до DualSense."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "增强微弱振动的细节并保留短促冲击，带来类似DualSense的清晰触感。"
-          }
-        }
-      }
-    },
-    "title_controller_rumble_intensity": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controller rumble intensity"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intenzita vibrací ovladače"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vibrationsstärke des Controllers"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intensidad de vibración del mando"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intensité des vibrations de la manette"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コントローラーの振動強度"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "컨트롤러 진동 강도"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intensidade da vibração do controle"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Інтенсивність вібрації контролера"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "控制器振动强度"
-          }
-        }
-      }
-    },
-    "help_controller_rumble_intensity": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scales controller and trigger rumble after Rumble feel. 100% is original strength; 0% turns it off. Does not change device vibration."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upraví vibrace ovladače a spouští po použití stylu vibrací. 100 % je původní síla, 0 % je vypne. Nemění vibrace zařízení."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skaliert Controller- und Trigger-Vibrationen nach dem Vibrationsprofil. 100 % ist die ursprüngliche Stärke, 0 % schaltet sie aus. Ändert nicht die Gerätevibration."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajusta la vibración del mando y los gatillos tras aplicar el estilo de vibración. 100 % es la fuerza original; 0 % la desactiva. No cambia la vibración del dispositivo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajuste les vibrations de la manette et des gâchettes après le profil de vibration. 100 % correspond à la force d’origine ; 0 % les désactive. Ne modifie pas les vibrations de l’appareil."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "振動スタイルの適用後にコントローラーとトリガーの振動を調整します。100%は元の強度、0%はオフです。デバイスの振動には影響しません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "진동 스타일 적용 후 컨트롤러와 트리거 진동을 조절합니다. 100%는 원래 강도이며 0%는 끕니다. 기기 진동은 변경하지 않습니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajusta a vibração do controle e dos gatilhos após o estilo de vibração. 100% é a força original; 0% desativa. Não altera a vibração do dispositivo."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Масштабує вібрацію контролера й тригерів після застосування стилю вібрації. 100% — початкова сила, 0% вимикає вібрацію. Не змінює вібрацію пристрою."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在应用振动风格后调整控制器和扳机振动。100%为原始强度，0%为关闭。不影响设备振动。"
-          }
-        }
-      }
-    },
-    "stream_menu_row_microphone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microphone"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mikrofon"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mikrofon"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Micrófono"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Micro"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "マイク"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "마이크"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microfone"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Мікрофон"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "麦克风"
-          }
-        }
-      }
-    },
-    "ps_help_list_resolution": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resolution the console sends: 360p, 720p or 1080p. More pixels mean more detail and load."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rozlišení, které konzole posílá: 360p, 720p nebo 1080p. Víc pixelů znamená víc detailů i větší zátěž."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auflösung, die die Konsole sendet: 360p, 720p oder 1080p. Mehr Pixel bedeuten mehr Details und mehr Last."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resolución que envía la consola: 360p, 720p o 1080p. Más píxeles, más detalle y más carga."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Résolution envoyée par la console : 360p, 720p ou 1080p. Plus de pixels, plus de détails et plus de charge."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コンソールが送る解像度：360p、720p または 1080p。画素が多いほど精細ですが負荷も増えます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "콘솔이 보내는 해상도: 360p, 720p 또는 1080p. 픽셀이 많을수록 선명하지만 부하도 커집니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resolução que o console envia: 360p, 720p ou 1080p. Mais pixels, mais detalhe e mais carga."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Роздільність, яку надсилає консоль: 360p, 720p або 1080p. Більше пікселів — більше деталей і більше навантаження."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主机发送的分辨率：360p、720p 或 1080p。像素越多，细节越多，负载也越高。"
-          }
-        }
-      }
-    },
-    "ps_help_list_fps": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frames per second the console sends: 30 or 60."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Snímky za sekundu, které konzole posílá: 30 nebo 60."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bilder pro Sekunde, die die Konsole sendet: 30 oder 60."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogramas por segundo que envía la consola: 30 o 60."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Images par seconde envoyées par la console : 30 ou 60."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コンソールが送る 1 秒あたりのフレーム数：30 または 60。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "콘솔이 보내는 초당 프레임 수: 30 또는 60."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quadros por segundo que o console envia: 30 ou 60."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Кадрів за секунду, які надсилає консоль: 30 або 60."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主机发送的每秒帧数：30 或 60。"
-          }
-        }
-      }
-    },
-    "ps_help_video_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codec the console encodes with: HEVC, or H.264 for older decoders."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kodek, kterým konzole kóduje: HEVC, nebo H.264 pro starší dekodéry."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codec, mit dem die Konsole kodiert: HEVC oder H.264 für ältere Decoder."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Códec con el que codifica la consola: HEVC, o H.264 para decodificadores antiguos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codec utilisé par la console : HEVC, ou H.264 pour les décodeurs plus anciens."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コンソールのエンコード方式：HEVC、または古いデコーダー向けの H.264。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "콘솔이 인코딩하는 코덱: HEVC 또는 오래된 디코더용 H.264."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codec com que o console codifica: HEVC, ou H.264 para decodificadores mais antigos."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Кодек, яким кодує консоль: HEVC або H.264 для старіших декодерів."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主机使用的编码：HEVC，或供旧解码器使用的 H.264。"
-          }
-        }
-      }
-    },
-    "ps_help_checkbox_enable_hdr": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Requests HDR from the console. Needs HEVC, an HDR game and a display that supports HDR."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Požádá konzoli o HDR. Potřebuje HEVC, hru s HDR a displej, který HDR umí."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fordert HDR von der Konsole an. Braucht HEVC, ein HDR-Spiel und ein HDR-fähiges Display."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pide HDR a la consola. Necesita HEVC, un juego con HDR y una pantalla compatible con HDR."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demande le HDR à la console. Nécessite HEVC, un jeu HDR et un écran compatible HDR."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コンソールに HDR を要求します。HEVC、HDR 対応のゲーム、HDR 対応のディスプレイが必要です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "콘솔에 HDR을 요청합니다. HEVC, HDR 게임, HDR을 지원하는 디스플레이가 필요합니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pede HDR ao console. Precisa de HEVC, um jogo com HDR e uma tela compatível com HDR."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запитує HDR у консолі. Потрібні HEVC, гра з HDR і дисплей із підтримкою HDR."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "向主机请求 HDR。需要 HEVC、支持 HDR 的游戏和支持 HDR 的显示屏。"
-          }
-        }
-      }
-    },
-    "ps_address_note": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter the address of a console on your local network."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zadej adresu konzole v místní síti."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gib die Adresse einer Konsole in deinem lokalen Netzwerk ein."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Introduce la dirección de una consola en tu red local."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saisis l’adresse d’une console sur ton réseau local."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ローカルネットワーク上のコンソールのアドレスを入力してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "로컬 네트워크에 있는 콘솔의 주소를 입력하세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Introduz o endereço de uma consola na tua rede local."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Введи адресу консолі в локальній мережі."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入本地网络中主机的地址。"
-          }
-        }
-      }
-    },
     "align_center": {
       "extractionState": "manual",
       "localizations": {
@@ -36688,6 +36029,71 @@
         }
       }
     },
+    "help_controller_rumble_intensity": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upraví vibrace ovladače a spouští po použití stylu vibrací. 100 % je původní síla, 0 % je vypne. Nemění vibrace zařízení."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skaliert Controller- und Trigger-Vibrationen nach dem Vibrationsprofil. 100 % ist die ursprüngliche Stärke, 0 % schaltet sie aus. Ändert nicht die Gerätevibration."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scales controller and trigger rumble after Rumble feel. 100% is original strength; 0% turns it off. Does not change device vibration."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajusta la vibración del mando y los gatillos tras aplicar el estilo de vibración. 100 % es la fuerza original; 0 % la desactiva. No cambia la vibración del dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuste les vibrations de la manette et des gâchettes après le profil de vibration. 100 % correspond à la force d’origine ; 0 % les désactive. Ne modifie pas les vibrations de l’appareil."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "振動スタイルの適用後にコントローラーとトリガーの振動を調整します。100%は元の強度、0%はオフです。デバイスの振動には影響しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진동 스타일 적용 후 컨트롤러와 트리거 진동을 조절합니다. 100%는 원래 강도이며 0%는 끕니다. 기기 진동은 변경하지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajusta a vibração do controle e dos gatilhos após o estilo de vibração. 100% é a força original; 0% desativa. Não altera a vibração do dispositivo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Масштабує вібрацію контролера й тригерів після застосування стилю вібрації. 100% — початкова сила, 0% вимикає вібрацію. Не змінює вібрацію пристрою."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在应用振动风格后调整控制器和扳机振动。100%为原始强度，0%为关闭。不影响设备振动。"
+          }
+        }
+      }
+    },
     "help_custom_refresh_rate": {
       "extractionState": "manual",
       "localizations": {
@@ -38764,6 +38170,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "更弱、更圆润的震动。"
+          }
+        }
+      }
+    },
+    "help_list_rumble_feel_haptic": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zvýrazní jemné detaily a krátké impulzy pro ostrý haptický pocit podobný DualSense."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verstärkt feine Details und erhält kurze Impulse für ein präzises Gefühl wie beim DualSense."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lifts quiet detail and preserves short transients for a crisp, DualSense-like feel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Realza los detalles suaves y conserva los impulsos breves para una respuesta precisa similar a DualSense."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renforce les détails subtils et préserve les impulsions brèves pour un ressenti précis proche du DualSense."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弱い振動の細部を強調し、短い衝撃を保つことで、DualSenseのような鮮明な感触を再現します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약한 진동의 디테일과 짧은 충격을 살려 DualSense처럼 선명한 감각을 제공합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Realça detalhes sutis e preserva impulsos curtos para uma sensação precisa, semelhante ao DualSense."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підсилює тонкі деталі та зберігає короткі імпульси для чіткого відчуття, подібного до DualSense."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "增强微弱振动的细节并保留短促冲击，带来类似DualSense的清晰触感。"
           }
         }
       }
@@ -65931,6 +65402,71 @@
         }
       }
     },
+    "ps_address_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zadej adresu konzole v místní síti."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib die Adresse einer Konsole in deinem lokalen Netzwerk ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the address of a console on your local network."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduce la dirección de una consola en tu red local."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisis l’adresse d’une console sur ton réseau local."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルネットワーク上のコンソールのアドレスを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 네트워크에 있는 콘솔의 주소를 입력하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduz o endereço de uma consola na tua rede local."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введи адресу консолі в локальній мережі."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入本地网络中主机的地址。"
+          }
+        }
+      }
+    },
     "ps_back_to_start": {
       "extractionState": "manual",
       "localizations": {
@@ -66321,6 +65857,266 @@
         }
       }
     },
+    "ps_error_crashed": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Play na konzoli přestalo fungovat; restartuj konzoli."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Play auf der Konsole wurde beendet; starte die Konsole neu."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The console's Remote Play stopped; restart the console."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Play se ha detenido en la consola; reinicia la consola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Play s’est arrêté sur la console ; redémarre la console."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールの Remote Play が停止しました。コンソールを再起動してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔의 Remote Play가 중지됐어요. 콘솔을 다시 시작해 주세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Remote Play do console parou; reinicie o console."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Play на консолі зупинився; перезапусти консоль."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机的Remote Play已停止，请重启主机。"
+          }
+        }
+      }
+    },
+    "ps_error_in_use": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukonči Remote Play na druhém zařízení (PS Portal, aplikace PS nebo jiná aplikace DELOS) nebo minutu počkej a zkus to znovu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beende Remote Play auf dem anderen Gerät (PS Portal, PS-App oder eine andere DELOS-App) oder warte eine Minute und versuche es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Remote Play on the other device (PS Portal, the PS app or another DELOS) or wait a minute, then try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detén Remote Play en el otro dispositivo (PS Portal, la app de PS u otra app de DELOS) o espera un minuto y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrête Remote Play sur l’autre appareil (PS Portal, l’app PS ou une autre app DELOS) ou attends une minute, puis réessaie."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のデバイス（PS Portal、PS アプリ、または別の DELOS）で Remote Play を終了するか、1 分待ってからもう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기(PS Portal, PS 앱 또는 다른 DELOS 앱)에서 Remote Play를 종료하거나 1분 정도 기다린 후 다시 시도해 주세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encerre o Remote Play no outro dispositivo (PS Portal, app PS ou outro app DELOS) ou espere um minuto e tente novamente."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зупини Remote Play на іншому пристрої (PS Portal, застосунок PS або інший застосунок DELOS) або зачекай хвилину й спробуй знову."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在另一台设备（PS Portal、PS应用或另一个DELOS应用）上停止Remote Play，或等待一分钟后重试。"
+          }
+        }
+      }
+    },
+    "ps_error_in_use_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jiné zařízení používá Remote Play na %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein anderes Gerät nutzt Remote Play auf %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another device is using Remote Play on %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro dispositivo está usando Remote Play en %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un autre appareil utilise Remote Play sur %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のデバイスが %1$@ で Remote Play を使用しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기가 %1$@에서 Remote Play를 사용하고 있어요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outro dispositivo está usando o Remote Play em %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інший пристрій використовує Remote Play на %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一台设备正在%1$@上使用Remote Play"
+          }
+        }
+      }
+    },
+    "ps_error_rp_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualizuj systémový software konzole."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisiere die Systemsoftware der Konsole."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the console's system software."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiza el software del sistema de la consola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mets à jour le logiciel système de la console."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールのシステムソフトウェアをアップデートしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔의 시스템 소프트웨어를 업데이트해 주세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualize o software do sistema do console."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Онови системне програмне забезпечення консолі."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请更新主机的系统软件。"
+          }
+        }
+      }
+    },
     "ps_find_found": {
       "extractionState": "manual",
       "localizations": {
@@ -66707,6 +66503,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在查找你的 PS5"
+          }
+        }
+      }
+    },
+    "ps_help_checkbox_enable_hdr": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Požádá konzoli o HDR. Potřebuje HEVC, hru s HDR a displej, který HDR umí."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fordert HDR von der Konsole an. Braucht HEVC, ein HDR-Spiel und ein HDR-fähiges Display."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests HDR from the console. Needs HEVC, an HDR game and a display that supports HDR."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pide HDR a la consola. Necesita HEVC, un juego con HDR y una pantalla compatible con HDR."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande le HDR à la console. Nécessite HEVC, un jeu HDR et un écran compatible HDR."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールに HDR を要求します。HEVC、HDR 対応のゲーム、HDR 対応のディスプレイが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔에 HDR을 요청합니다. HEVC, HDR 게임, HDR을 지원하는 디스플레이가 필요합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pede HDR ao console. Precisa de HEVC, um jogo com HDR e uma tela compatível com HDR."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запитує HDR у консолі. Потрібні HEVC, гра з HDR і дисплей із підтримкою HDR."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向主机请求 HDR。需要 HEVC、支持 HDR 的游戏和支持 HDR 的显示屏。"
+          }
+        }
+      }
+    },
+    "ps_help_list_fps": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snímky za sekundu, které konzole posílá: 30 nebo 60."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilder pro Sekunde, die die Konsole sendet: 30 oder 60."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frames per second the console sends: 30 or 60."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotogramas por segundo que envía la consola: 30 o 60."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images par seconde envoyées par la console : 30 ou 60."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールが送る 1 秒あたりのフレーム数：30 または 60。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 보내는 초당 프레임 수: 30 또는 60."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quadros por segundo que o console envia: 30 ou 60."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадрів за секунду, які надсилає консоль: 30 або 60."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机发送的每秒帧数：30 或 60。"
+          }
+        }
+      }
+    },
+    "ps_help_list_resolution": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozlišení, které konzole posílá: 360p, 720p nebo 1080p. Víc pixelů znamená víc detailů i větší zátěž."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auflösung, die die Konsole sendet: 360p, 720p oder 1080p. Mehr Pixel bedeuten mehr Details und mehr Last."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolution the console sends: 360p, 720p or 1080p. More pixels mean more detail and load."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolución que envía la consola: 360p, 720p o 1080p. Más píxeles, más detalle y más carga."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résolution envoyée par la console : 360p, 720p ou 1080p. Plus de pixels, plus de détails et plus de charge."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールが送る解像度：360p、720p または 1080p。画素が多いほど精細ですが負荷も増えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 보내는 해상도: 360p, 720p 또는 1080p. 픽셀이 많을수록 선명하지만 부하도 커집니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolução que o console envia: 360p, 720p ou 1080p. Mais pixels, mais detalhe e mais carga."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Роздільність, яку надсилає консоль: 360p, 720p або 1080p. Більше пікселів — більше деталей і більше навантаження."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机发送的分辨率：360p、720p 或 1080p。像素越多，细节越多，负载也越高。"
+          }
+        }
+      }
+    },
+    "ps_help_video_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kodek, kterým konzole kóduje: HEVC, nebo H.264 pro starší dekodéry."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec, mit dem die Konsole kodiert: HEVC oder H.264 für ältere Decoder."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec the console encodes with: HEVC, or H.264 for older decoders."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Códec con el que codifica la consola: HEVC, o H.264 para decodificadores antiguos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec utilisé par la console : HEVC, ou H.264 pour les décodeurs plus anciens."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンソールのエンコード方式：HEVC、または古いデコーダー向けの H.264。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 인코딩하는 코덱: HEVC 또는 오래된 디코더용 H.264."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec com que o console codifica: HEVC, ou H.264 para decodificadores mais antigos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кодек, яким кодує консоль: HEVC або H.264 для старіших декодерів."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机使用的编码：HEVC，或供旧解码器使用的 H.264。"
           }
         }
       }
@@ -73207,6 +73263,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "增加"
+          }
+        }
+      }
+    },
+    "rumble_feel_haptic": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptický"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptisch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptic"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Háptico"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ハプティック"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "햅틱"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Háptico"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тактильний"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触觉"
           }
         }
       }
@@ -82534,6 +82655,71 @@
         }
       }
     },
+    "settings_native_section_delos": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delos"
+          }
+        }
+      }
+    },
     "settings_native_section_diagnostics": {
       "extractionState": "manual",
       "localizations": {
@@ -82595,6 +82781,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "诊断"
+          }
+        }
+      }
+    },
+    "settings_native_section_displays": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Displeje"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Displays"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Displays"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantallas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrans"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディスプレイ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디스플레이"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Екрани"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示器"
           }
         }
       }
@@ -82924,6 +83175,71 @@
         }
       }
     },
+    "settings_native_section_steamgriddb": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamGridDB"
+          }
+        }
+      }
+    },
     "settings_native_section_stream_menu": {
       "extractionState": "manual",
       "localizations": {
@@ -82985,6 +83301,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "串流菜单"
+          }
+        }
+      }
+    },
+    "settings_native_section_updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualizace"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mises à jour"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizações"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оновлення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
           }
         }
       }
@@ -88394,6 +88775,1111 @@
           "stringUnit": {
             "state": "translated",
             "value": "运动传感器 陀螺仪"
+          }
+        }
+      }
+    },
+    "settings_section_backgrounds": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozadí"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hintergründe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backgrounds"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fondos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrière-plans"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "배경"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planos de fundo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тло"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景"
+          }
+        }
+      }
+    },
+    "settings_section_clipboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schránka"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischenablage"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portapapeles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presse-papiers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップボード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립보드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Área de transferência"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Буфер обміну"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板"
+          }
+        }
+      }
+    },
+    "settings_section_colors": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motiv a barvy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Design und Farben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme and colors"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tema y colores"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thème et couleurs"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テーマと色"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "테마와 색상"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tema e cores"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тема й кольори"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题与颜色"
+          }
+        }
+      }
+    },
+    "settings_section_controllers": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gamepady"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controller"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controllers"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mandos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manettes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨트롤러"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controles"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контролери"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄"
+          }
+        }
+      }
+    },
+    "settings_section_enhancement": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vylepšení obrazu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildverbesserung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image enhancement"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mejora de imagen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amélioration de l’image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画質改善"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화질 개선"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhoria de imagem"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покращення зображення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画质增强"
+          }
+        }
+      }
+    },
+    "settings_section_motion": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pohybové senzory"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewegungssensoren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motion sensors"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensores de movimiento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capteurs de mouvement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モーションセンサー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모션 센서"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensores de movimento"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Датчики руху"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运动传感器"
+          }
+        }
+      }
+    },
+    "settings_section_mouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Myš a dotyk"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maus und Touch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouse and touch"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ratón y táctil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Souris et tactile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マウスとタッチ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마우스와 터치"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouse e toque"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Миша й дотик"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鼠标与触控"
+          }
+        }
+      }
+    },
+    "settings_section_network": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Síť"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netzwerk"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Red"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワーク"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rede"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мережа"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络"
+          }
+        }
+      }
+    },
+    "settings_section_onscreen_keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klávesnice na obrazovce"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmtastatur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-screen keyboard"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado en pantalla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clavier à l’écran"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面上キーボード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 키보드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado na tela"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Екранна клавіатура"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕键盘"
+          }
+        }
+      }
+    },
+    "settings_section_physical_keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fyzická klávesnice"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Physische Tastatur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Physical keyboard"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado físico"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clavier physique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "物理キーボード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "물리 키보드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclado físico"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фізична клавіатура"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实体键盘"
+          }
+        }
+      }
+    },
+    "settings_section_picture": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obraz"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "映像"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagem"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зображення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面"
+          }
+        }
+      }
+    },
+    "settings_section_refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obnovovací frekvence"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildwiederholrate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh rate"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frecuencia de actualización"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fréquence de rafraîchissement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リフレッシュレート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주사율"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taxa de atualização"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частота оновлення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新率"
+          }
+        }
+      }
+    },
+    "settings_section_rumble": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrace"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibration"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rumble"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibración"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "振動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진동"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibração"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вібрація"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "震动"
+          }
+        }
+      }
+    },
+    "settings_section_send_keys": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odeslat klávesy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasten senden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send keys"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar teclas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer des touches"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キー送信"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키 전송"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar teclas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надіслати клавіші"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送按键"
+          }
+        }
+      }
+    },
+    "settings_section_stream_audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zvuk streamu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream-Audio"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream audio"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio del stream"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio du stream"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリーム音声"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 오디오"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Áudio do stream"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звук стриму"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流音频"
+          }
+        }
+      }
+    },
+    "settings_section_timing": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Časování a dekódování"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timing und Dekodierung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timing and decoding"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporización y decodificación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisation et décodage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイミングとデコード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "타이밍 및 디코딩"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronização e decodificação"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронізація й декодування"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时序与解码"
+          }
+        }
+      }
+    },
+    "settings_section_video": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kvalita videa"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videoqualität"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video quality"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calidad de vídeo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualité vidéo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "映像品質"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영상 품질"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualidade do vídeo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якість відео"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频质量"
           }
         }
       }
@@ -102401,6 +103887,71 @@
         }
       }
     },
+    "stream_menu_row_microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Micrófono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Micro"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイク"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마이크"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfone"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мікрофон"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风"
+          }
+        }
+      }
+    },
     "stream_menu_row_mode": {
       "extractionState": "manual",
       "localizations": {
@@ -103697,6 +105248,331 @@
           "stringUnit": {
             "state": "translated",
             "value": "已保存"
+          }
+        }
+      }
+    },
+    "stream_menu_section_console": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konzole"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konsole"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Console"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consola"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Console"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲーム機"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Console"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Консоль"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机"
+          }
+        }
+      }
+    },
+    "stream_menu_section_controller": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovladač"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controller"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controller"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manette"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨트롤러"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контролер"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄"
+          }
+        }
+      }
+    },
+    "stream_menu_section_display": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obraz"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeige"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tela"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Екран"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示"
+          }
+        }
+      }
+    },
+    "stream_menu_section_input": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vstup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingabe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrada"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入"
+          }
+        }
+      }
+    },
+    "stream_menu_section_pc": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПК"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
           }
         }
       }
@@ -114942,6 +116818,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "禁用默认特殊按键"
+          }
+        }
+      }
+    },
+    "title_controller_rumble_intensity": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intenzita vibrací ovladače"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrationsstärke des Controllers"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controller rumble intensity"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intensidad de vibración del mando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intensité des vibrations de la manette"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラーの振動強度"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨트롤러 진동 강도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intensidade da vibração do controle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інтенсивність вібрації контролера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制器振动强度"
           }
         }
       }

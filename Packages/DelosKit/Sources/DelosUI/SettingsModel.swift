@@ -111,7 +111,7 @@ extension SettingValue {
 struct SettingRow: Identifiable, Equatable {
     let id: String
     let tab: SettingsTab
-    let section: String
+    var section: String
     let icon: String
     let label: String
     let value: SettingValue
@@ -142,12 +142,29 @@ struct SliderZone: Equatable {
 }
 
 extension Array where Element == SettingRow {
-    /// The rows with each section's rows together, the sections in the order they first appear (Android groups a tab's
-    /// rows by section, so a category split across tabs still has one heading per tab).
+    /// The rows in Android's presentation order with Android's section titles (`SettingsLayout.kt`, ported as
+    /// ``SettingsSections``), then each section's rows together, the sections in the order they first appear (Android
+    /// groups a tab's rows by section, so a category split across tabs still has one heading per tab). A row the table
+    /// does not list keeps its section and stays after the listed row it followed.
     func groupedBySection() -> [SettingRow] {
+        var keyed: [(order: Double, row: SettingRow)] = []
+        var last = -1.0
+        for (index, original) in enumerated() {
+            var row = original
+            if let placed = SettingsSections.place(row.id) {
+                row.section = placed.title
+                last = Double(placed.order)
+                keyed.append((last, row))
+            } else {
+                keyed.append((last + Double(index + 1) / Double(count + 1), row))
+            }
+        }
+        let sorted = keyed.enumerated().sorted { a, b in
+            a.element.order != b.element.order ? a.element.order < b.element.order : a.offset < b.offset
+        }.map(\.element.row)
         var order: [String] = []
         var bySection: [String: [SettingRow]] = [:]
-        for row in self {
+        for row in sorted {
             if bySection[row.section] == nil { order.append(row.section) }
             bySection[row.section, default: []].append(row)
         }

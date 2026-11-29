@@ -74,12 +74,12 @@ struct SettingsScreen: View {
     static func firstRow(_ tab: SettingsTab) -> String {
         switch tab {
         case .stream: StreamSettingsForm.resolution
-        case .display: StreamSettingsForm.statsPosition
-        case .audio: AppearanceForm.sounds
-        case .controls: AppearanceForm.haptics
+        case .display: "list_video_scale_mode"
+        case .audio: "list_audio_config"
+        case .controls: "checkbox_multi_controller"
         case .appearance: AppearanceForm.theme
         case .covers: CoversForm.key
-        case .devices: StartupSetting.defaultPCID
+        case .devices: DevicesSetting.manageID
         case .about: AboutSetting.firstID
         }
     }

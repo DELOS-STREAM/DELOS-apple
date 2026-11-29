@@ -91,9 +91,12 @@ import Testing
         #expect(AboutSetting.firstID == SettingsScreen.firstRow(.about))
     }
 
-    @Test func debugInfoIsTheLastRowOfTheMiscSectionAfterTheLanguage() {
+    @Test func aboutFollowsAndroidsSectionsWithTheLanguageInDelosAndDebugInfoInDiagnostics() {
+        // SettingsLayout.kt: Delos (version, based on, language, welcome), then Diagnostics (logs, debug info)
         let rows = (AboutSetting.rows(.about) + AppLanguageSetting.rows(.about, supported: true) + DebugInfoSetting.rows(.about)).groupedBySection()
-        #expect(rows.suffix(2).map(\.id) == [AppLanguageSetting.id, DebugInfoSetting.id])
+        #expect(rows.map(\.id) == [AboutSetting.versionID, AboutSetting.basedID, AppLanguageSetting.id, AboutSetting.welcomeID,
+                                   AboutSetting.diagLogsID, DebugInfoSetting.id])
+        #expect(rows[2].section == rows[0].section && rows[5].section == rows[4].section && rows[4].section != rows[0].section)
         #expect(rows.last?.value == .action(label: nil) && rows.last?.icon == Symbols.debug)
         #expect(DebugInfoSetting.rows(.stream).isEmpty)
     }
