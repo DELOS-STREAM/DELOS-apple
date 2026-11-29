@@ -6,7 +6,7 @@ import Metal
 final class MetalTide {
     private let cache: MetalPipelineCache
     private(set) var picture: (any MTLTexture)?
-    private var motion: TideMotion?
+    private(set) var motion: TideMotion?
     private var sourceTime: Double?
     private var valid = false
 

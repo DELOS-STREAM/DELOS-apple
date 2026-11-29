@@ -582,9 +582,10 @@ final class MetalPipeline: @unchecked Sendable {
                 s.lastFrame = taken.frame
                 s.lastDrawnSize = size ?? (0, 0)
                 s.posedOnScreen = pose != nil
+                // Optical flow and the pacer must share the source clock: decode-arrival jitter is not a source gap.
                 return Work(
                     frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
-                    generation: s.frameGeneration.enabled ? (taken.frame.arrival, 0) : nil)
+                    generation: s.frameGeneration.enabled ? (taken.frame.frame.sourceTime ?? taken.frame.arrival, 0) : nil)
             }
             // No new picture: the layer keeps the last one, unless the layer's size changed, the arrival moves it, or the
             // upscaler was switched on or off
@@ -594,7 +595,7 @@ final class MetalPipeline: @unchecked Sendable {
                    at: tick.presentation, refresh: tick.refresh, multiplier: s.frameGeneration.multiplier) {
                 return Work(
                     frame: last, due: tick.presentation, pose: nil, scaleMode: s.scaleMode, upscale: nil,
-                    generation: (last.arrival, phase))
+                    generation: (last.frame.sourceTime ?? last.arrival, phase))
             }
             let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
@@ -604,7 +605,7 @@ final class MetalPipeline: @unchecked Sendable {
             s.posedOnScreen = pose != nil
             return Work(
                 frame: last, due: nil, pose: pose, scaleMode: s.scaleMode, upscale: upscale(last),
-                generation: s.frameGeneration.enabled ? (last.arrival, 0) : nil)
+                generation: s.frameGeneration.enabled ? (last.frame.sourceTime ?? last.arrival, 0) : nil)
         }
         if let report { reportOverload(report) }
         if let perf {

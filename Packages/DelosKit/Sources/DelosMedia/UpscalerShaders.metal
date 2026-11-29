@@ -112,11 +112,24 @@ static float flowCost(texture2d<float> currentLuma, texture2d<float> previousLum
     return cost;
 }
 
+// Integer matches cache the current patch, use point reads, and stop as soon as a candidate cannot beat the best cost.
+static float flowSearchCost(texture2d<float> previousLuma, thread const float *values,
+                            int2 center, int2 motion, float limit, constant TideFlowUniforms &u) {
+    float cost = 0.0;
+    for (int i = 0; i < 16; i++) {
+        int2 p = clamp(center + int2((i & 3) * 2 - 3, (i >> 2) * 2 - 3), int2(0), u.levelSize - 1);
+        int2 q = clamp(p + motion, int2(0), u.levelSize - 1);
+        cost += abs(values[i] - previousLuma.read(uint2(q), uint(u.level)).r);
+        if (cost >= limit) break;
+    }
+    return cost;
+}
+
 // Pyramidal Lucas-Kanade flow on an 8-pixel grid, from `currentLuma` to `previousLuma`, in the inverse compositional form
 // (the current picture's gradients and their matrix once per cell, then only the previous picture per iteration): RG =
 // where the cell's centre was in the previous picture, relative to now, in pixels of this level. The coarsest level starts
-// from zero motion; every finer one from twice the coarser level's, or from zero motion where that matches the cell better
-// (a coarse level that fine detail aliased in must not push the finer ones into a wrong match).
+// from a bounded block match (±48 final-picture pixels), then every finer one starts from twice the coarser level's,
+// or from zero motion where that matches better. A zero seed alone strands Lucas-Kanade in local minima on camera pans.
 kernel void tideFlow(texture2d<float, access::write> flowOutput [[texture(0)]],
                       texture2d<float> currentLuma [[texture(1)]],
                       texture2d<float> previousLuma [[texture(2)]],
@@ -134,6 +147,23 @@ kernel void tideFlow(texture2d<float, access::write> flowOutput [[texture(0)]],
         motion = coarseFlow.sample(upscaleLinear, gridUv, level(0)).xy * 2.0;
         if (flowCost(currentLuma, previousLuma, center, float2(0.0), u) < flowCost(currentLuma, previousLuma, center, motion, u)) {
             motion = float2(0.0);
+        }
+    } else {
+        // Only one cell per 64 × 64 final pixels pays for the wide search. Local gradient descent cannot discover
+        // a 4–5 texel pan of the coarsest picture reliably, even with more iterations.
+        float values[16];
+        for (int i = 0; i < 16; i++) {
+            int2 p = clamp(center + int2((i & 3) * 2 - 3, (i >> 2) * 2 - 3), int2(0), u.levelSize - 1);
+            values[i] = currentLuma.read(uint2(p), uint(u.level)).r;
+        }
+        float best = flowSearchCost(previousLuma, values, center, int2(0), 16.0, u);
+        for (int y = -6; y <= 6 && best > 0.0; y++) for (int x = -6; x <= 6 && best > 0.0; x++) {
+            float2 candidate = float2(x, y);
+            float cost = flowSearchCost(previousLuma, values, center, int2(x, y), best, u);
+            if (cost < best) {
+                best = cost;
+                motion = candidate;
+            }
         }
     }
     float2 levelSize = float2(u.levelSize);
