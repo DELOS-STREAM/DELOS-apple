@@ -611,7 +611,7 @@ struct StreamContent: View {
     private var card: LaunchCard {
         LaunchCard(
             title: controller.appName, logo: logo, parameters: LaunchText.parameters(settings: settings, display: display),
-            greeting: controller.greeting)
+            greeting: controller.greeting, symbols: controller.menuVariant == .playStation)
     }
 
     /// The launch scene is up while the stream connects and opens over the picture.

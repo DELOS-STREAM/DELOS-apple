@@ -39,6 +39,8 @@ constant float kOpeningSeconds = 2.2;
 constant float kLensPinch = 1.15;
 constant int kStreakCount = 24;
 constant int kCloudCount = 24;
+constant int kSymbolCount = 16;
+constant float kSymbolGain = 0.55;
 
 // GLSL's mod(): the result takes the sign of y
 float glslMod(float x, float y) { return x - y * floor(x / y); }
@@ -51,11 +53,42 @@ float segmentDistance(float2 p, float2 a, float2 b) {
     return length(p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 0.000001), 0.0, 1.0));
 }
 
+// Distances to the centre lines of the four PlayStation shapes (owner-approved A2 set, Android issue #128): the 256-unit
+// source grid around (128, 128) divided by 96, y down
+float shapeTriangle(float2 p) {
+    p.x = abs(p.x);
+    float d = min(segmentDistance(p, float2(0.0, -0.8333), float2(0.2646, -0.375)),
+                  segmentDistance(p, float2(0.0, -0.8333), float2(0.0, 0.8333)));
+    return min(d, min(segmentDistance(p, float2(0.4775, -0.0063), float2(0.9623, 0.8333)),
+                      segmentDistance(p, float2(0.9623, 0.8333), float2(0.25, 0.8333))));
+}
+float shapeCircle(float2 p) {
+    float2 q = abs(p);
+    float r = 0.8333;
+    // An arc from 15° to 75° in each quarter: the ring inside it, the nearer end outside it
+    float a = atan2(q.y, q.x);
+    float arc = (a > 0.2618 && a < 1.309) ? abs(length(q) - r)
+        : min(length(q - r * float2(0.9659, 0.2588)), length(q - r * float2(0.2588, 0.9659)));
+    float chevron = min(segmentDistance(q, float2(0.5833, 0.1042), float2(0.4792, 0.0)),
+                        segmentDistance(q, float2(0.1042, 0.5833), float2(0.0, 0.4792)));
+    return min(arc, chevron);
+}
+float shapeCross(float2 p) {
+    float2 q = abs(p);
+    return min(segmentDistance(q, float2(0.0), float2(0.75)),
+               min(segmentDistance(q, float2(0.5143, 0.75), float2(0.75)), segmentDistance(q, float2(0.75, 0.5143), float2(0.75))));
+}
+float shapeSquare(float2 p) {
+    float2 q = abs(p);
+    float d = min(segmentDistance(q, float2(0.8333, 0.1667), float2(0.8333)), segmentDistance(q, float2(0.8333), float2(0.1667, 0.8333)));
+    return min(d, segmentDistance(q, float2(0.5417), float2(0.8333)));
+}
+
 }
 
 [[ stitchable ]] half4 delosHyperspace(
     float2 position, half4 currentColor, float2 resolution, float time, float progress, float opening, float travelBase,
-    float3 bg, float3 gold, float3 cyan, float3 indigo
+    float3 bg, float3 gold, float3 cyan, float3 indigo, float symbols
 ) {
     float2 uv = position / resolution;
     float aspect = resolution.x / resolution.y;
@@ -117,6 +150,34 @@ float segmentDistance(float2 p, float2 a, float2 b) {
         float3 streak = glslMod(fi, 6.0) < 1.0 ? gold : (glslMod(fi, 6.0) > 4.0 ? indigo : cyan);
         float gain = smoothstep(0.04, 0.16, radius) * (1.0 - smoothstep(1.8, 4.0, radius)) * (0.45 + 0.8 * progress);
         color += (streak * (core + bloom) + float3(0.08, 0.015, 0.16) * split) * gain;
+    }
+
+    // PlayStation: the four face-button shapes fly out of the throat like the streaks, flat outlines facing the viewer that grow
+    // with their depth (the same perspective as the streaks), turn slowly and fade in and out with it. They sit in the zoomed
+    // screen space without the lens pinch, so a circle stays round.
+    if (symbols > 0.0) {
+        for (int s = 0; s < kSymbolCount; s++) {
+            float fs = float(s);
+            float z = fract(hashN(fs + 401.0) + travel * (0.075 + hashN(fs + 433.0) * 0.05));
+            float angle = (fs + hashN(fs + 467.0) * 0.8) * 6.2831853 / float(kSymbolCount);
+            float radius = 0.06 + pow(z, 2.6) * 1.9;
+            float size = 0.012 + pow(z, 2.2) * 0.2;
+            float2 p = screen - float2(cos(angle), sin(angle)) * radius;
+            if (dot(p, p) > size * size * 4.0) continue;
+            float spin = hashN(fs + 499.0) * 6.2831853 + t * (hashN(fs + 521.0) - 0.5) * 0.9;
+            float cs = cos(spin), sn = sin(spin);
+            p = float2(cs * p.x - sn * p.y, sn * p.x + cs * p.y) / size;
+            float kind = glslMod(fs, 4.0);
+            float d = kind < 1.0 ? shapeTriangle(p)
+                : kind < 2.0 ? shapeCircle(p)
+                : kind < 3.0 ? shapeCross(p)
+                : shapeSquare(p);
+            float line = exp(-d * d / 0.0049);
+            float halo = exp(-d * 6.0) * 0.22;
+            float envelope = smoothstep(0.02, 0.2, z) * (1.0 - smoothstep(0.72, 1.0, z));
+            float3 ink = kind < 1.0 ? cyan : (kind < 2.0 ? gold : (kind < 3.0 ? indigo : cyan));
+            color += ink * (line + halo) * envelope * (0.6 + 0.7 * progress) * kSymbolGain;
+        }
     }
 
     // Unzoomed viewport-periphery light, before cloud occlusion

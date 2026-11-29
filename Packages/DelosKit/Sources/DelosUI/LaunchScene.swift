@@ -86,6 +86,8 @@ struct LaunchCard {
     let parameters: String
     /// "Calling up <PC>", told before the first stage.
     let greeting: String
+    /// A PlayStation stream: the four face-button shapes fly through the tunnel (Android `HyperspaceTunnel(symbols:)`).
+    var symbols = false
 }
 
 enum LaunchText {
@@ -209,7 +211,7 @@ struct LaunchScene: View {
             if reducedMotion {
                 calm
             } else {
-                LaunchTunnel(run: run, time: time, progress: progress, opening: opening)
+                LaunchTunnel(run: run, time: time, progress: progress, opening: opening, symbols: card.symbols)
             }
             information
         }
@@ -286,6 +288,7 @@ struct LaunchTunnel: View {
     let time: Double
     let progress: Double
     let opening: Double
+    var symbols = false
     @Environment(\.delosColors) private var colors
 
     var body: some View {
@@ -309,7 +312,7 @@ struct LaunchTunnel: View {
         return ShaderLibrary.bundle(.module).delosHyperspace(
             .float2(size.width, size.height), .float(time), .float(run.smoothed), .float(opening), .float(run.travel),
             color(colors.bg, 1), color(colors.accent, LaunchLook.accentGain), color(colors.accent2, LaunchLook.accent2Gain),
-            color(colors.accent3, LaunchLook.accent3Gain))
+            color(colors.accent3, LaunchLook.accent3Gain), .float(symbols ? 1 : 0))
     }
 }
 
