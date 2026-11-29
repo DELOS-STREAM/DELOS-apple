@@ -121,6 +121,12 @@ final class ControllerHaptics {
                 logMotorFailure("\(name) gave no haptic engine for \(locality.rawValue)")
                 return nil
             }
+            // Haptics only, as for the device's engine: an engine that may also play audio initializes against the app's
+            // audio session, and with a stream's session active (a console stream's playback/movie session with a 5 ms
+            // buffer) starting it failed with CoreHaptics -4810 (server init failed), so the DualSense never rumbled.
+            // The stream keeps the engine running between rumbles instead of letting it shut down when idle.
+            created.playsHapticsOnly = true
+            created.isAutoShutdownEnabled = false
             engine = created
             DiagLog.i("Rumble", "\(name): haptic engine for \(locality.rawValue)")
         } else {
