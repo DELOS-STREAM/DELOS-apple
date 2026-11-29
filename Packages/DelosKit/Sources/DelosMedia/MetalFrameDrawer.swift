@@ -150,22 +150,31 @@ final class MetalFrameDrawer: @unchecked Sendable {
         passTimer?.begin()
         defer { lastPasses = passTimer?.end() }
         let output = target
+        let width = CVPixelBufferGetWidth(pixelBuffer), height = CVPixelBufferGetHeight(pixelBuffer)
+        let geometry = PictureGeometry.make(
+            video: (width, height), target: (output.width, output.height), mode: scaleMode, topAligned: topAligned)
         let target: any MTLTexture
         if let generation {
             if tide == nil { tide = MetalTide(cache: cache) }
-            guard let tide, let real = tide.target(like: output) else { return false }
+            guard let tide, let real = tide.target(like: output, video: (width, height), geometry: geometry) else { return false }
             if generation.phase > 0 {
                 return tide.present(into: output, phase: generation.phase, commandBuffer: commandBuffer)
             }
+            // Decode-plane flow is independent of conversion, scaling, sharpening and the display's aspect ratio.
+            guard let luma = planeTexture(pixelBuffer, plane: 0, format: conversion.bitDepth > 8 ? .r16Unorm : .r8Unorm),
+                  let source = CVMetalTextureGetTexture(luma) else { return false }
+            let range = conversion.uniforms.range
+            guard tide.real(luma: source, range: SIMD2(range.x, range.y), timestamp: generation.time,
+                            hdr: conversion.isHDR, commandBuffer: commandBuffer) else { return false }
+            nonisolated(unsafe) let held = (luma, pixelBuffer)
+            commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
             target = real
         } else {
             tide = nil
             target = output
         }
         let wide = conversion.bitDepth > 8
-        let width = CVPixelBufferGetWidth(pixelBuffer), height = CVPixelBufferGetHeight(pixelBuffer)
-        let geometry = PictureGeometry.make(
-            video: (width, height), target: (target.width, target.height), mode: scaleMode, topAligned: topAligned)
+        // Flow has already been encoded from decoded luma, before any output-sized work.
         let drew: Bool
         if let upscale {
             drew = drawUpscaled(
@@ -178,9 +187,8 @@ final class MetalFrameDrawer: @unchecked Sendable {
                 commandBuffer: commandBuffer, arrival: arrival)
         }
         guard drew else { return false }
-        if let generation, let tide {
-            guard tide.real(timestamp: generation.time, hdr: conversion.isHDR, commandBuffer: commandBuffer),
-                  tide.present(into: output, phase: 0, commandBuffer: commandBuffer) else { return false }
+        if let tide {
+            guard tide.present(into: output, phase: 0, commandBuffer: commandBuffer) else { return false }
         }
         drawn += 1
         if drawn % 60 == 0 { CVMetalTextureCacheFlush(textureCache, 0) }

@@ -103,7 +103,16 @@ import Testing
         let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: 64, height: 64, mipmapped: false)
         description.usage = [.renderTarget, .shaderRead]
         let target = try #require(drawer.device.makeTexture(descriptor: description))
-        let real = try #require(tide.target(like: target))
+        let geometry = PictureGeometry.make(video: (64, 64), target: (64, 64), mode: .stretch)
+        let real = try #require(tide.target(like: target, video: (64, 64), geometry: geometry))
+        let lumaDescription = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .r8Unorm, width: 64, height: 64, mipmapped: false)
+        lumaDescription.storageMode = .shared
+        let luma = try #require(drawer.device.makeTexture(descriptor: lumaDescription))
+        let gray = [UInt8](repeating: 128, count: 64 * 64)
+        gray.withUnsafeBytes {
+            luma.replace(region: MTLRegionMake2D(0, 0, 64, 64), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: 64)
+        }
         #expect(real.pixelFormat == format)
         for frame in 0..<2 {
             let command = try #require(drawer.queue.makeCommandBuffer())
@@ -111,7 +120,8 @@ import Testing
             pass.colorAttachments[0].clearColor = MTLClearColor(red: 0.7, green: 0.2, blue: 0.1, alpha: 1)
             let encoder = try #require(command.makeRenderCommandEncoder(descriptor: pass))
             encoder.endEncoding()
-            #expect(tide.real(timestamp: 1 + Double(frame) / 30, hdr: format == .rgba16Float, commandBuffer: command))
+            #expect(tide.real(luma: luma, range: SIMD2(0, 1), timestamp: 1 + Double(frame) / 30,
+                              hdr: format == .rgba16Float, commandBuffer: command))
             #expect(tide.present(into: target, phase: frame == 0 ? 0 : 0.5, commandBuffer: command))
             command.commit()
             command.waitUntilCompleted()

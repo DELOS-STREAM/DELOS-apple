@@ -1,6 +1,6 @@
 import Metal
 
-/// A real picture after scaling and colour conversion, and its optical flow.
+/// A real picture after scaling and colour conversion, and optical flow from the decoded luma before scaling.
 /// Generated pictures never enter its real-frame history.
 /// All resources stay on the GPU and are reused. HDR remains in the target's original floating-point/10-bit format.
 final class MetalTide {
@@ -9,6 +9,7 @@ final class MetalTide {
     private(set) var motion: TideMotion?
     private var sourceTime: Double?
     private var valid = false
+    private var presentation = TidePresentUniforms()
 
     init(cache: MetalPipelineCache) { self.cache = cache }
 
@@ -18,20 +19,31 @@ final class MetalTide {
         motion?.reset()
     }
 
-    func target(like target: any MTLTexture) -> (any MTLTexture)? {
-        if picture?.width != target.width || picture?.height != target.height || picture?.pixelFormat != target.pixelFormat {
-            picture = cache.texture(target.pixelFormat, width: target.width, height: target.height, usage: [.renderTarget, .shaderRead])
-            motion = TideMotion(cache: cache, width: target.width, height: target.height, usage: .shaderRead)
+    func target(
+        like target: any MTLTexture, video: (width: Int, height: Int), geometry: PictureGeometry
+    ) -> (any MTLTexture)? {
+        let flowWidth = max(8, video.width / 2), flowHeight = max(8, video.height / 2)
+        if motion?.width != flowWidth || motion?.height != flowHeight {
+            motion = TideMotion(cache: cache, width: flowWidth, height: flowHeight, usage: .shaderRead)
             reset()
         }
+        if picture?.width != target.width || picture?.height != target.height || picture?.pixelFormat != target.pixelFormat {
+            picture = cache.texture(target.pixelFormat, width: target.width, height: target.height, usage: [.renderTarget, .shaderRead])
+        }
+        presentation.viewport = SIMD4(
+            Float(geometry.viewport.originX) / Float(target.width), Float(geometry.viewport.originY) / Float(target.height),
+            Float(geometry.viewport.width) / Float(target.width), Float(geometry.viewport.height) / Float(target.height))
+        presentation.crop = geometry.crop
         return motion == nil ? nil : picture
     }
 
-    func real(timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer) -> Bool {
-        guard let picture, let motion else { return false }
+    func real(
+        luma: any MTLTexture, range: SIMD2<Float>, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer
+    ) -> Bool {
+        guard let motion else { return false }
         // Resize and arrival redraws are not new source pictures.
         guard timestamp != sourceTime else { return true }
-        guard let reset = motion.render(source: picture, timestamp: timestamp, hdr: hdr, commandBuffer: commandBuffer) else {
+        guard let reset = motion.render(source: luma, range: range, timestamp: timestamp, hdr: hdr, commandBuffer: commandBuffer) else {
             valid = false
             return false
         }
@@ -42,14 +54,14 @@ final class MetalTide {
 
     func present(into target: any MTLTexture, phase: Float, commandBuffer: any MTLCommandBuffer) -> Bool {
         guard let picture, let motion else { return false }
-        let amount = valid ? phase : 0
+        presentation.phase = valid ? phase : 0
         return cache.draw(
             "tideFragment", into: target, textures: [picture, motion.motion, motion.reactiveMask],
-            uniforms: amount, clear: true, commandBuffer: commandBuffer)
+            uniforms: presentation, clear: true, commandBuffer: commandBuffer)
     }
 }
 
-/// Optical flow and confidence between real final-resolution pictures, used only by Tide frame generation.
+/// Optical flow and confidence at half the decoded video size, independent of the output/display size.
 final class TideMotion {
     /// The pyramid's levels: `tideLumaPyramid` reduces an 8 × 8 threadgroup to one texel of level 3.
     static let levels = 4
@@ -60,7 +72,7 @@ final class TideMotion {
     let width: Int
     let height: Int
     let usage: MTLTextureUsage
-    /// Backward motion in final-picture pixels.
+    /// Backward motion in half-video (flow) pixels.
     let motion: any MTLTexture
     /// Unreliable motion stays on the real pixel during extrapolation.
     let reactiveMask: any MTLTexture
@@ -116,7 +128,7 @@ final class TideMotion {
 
     /// Measures two real pictures; true disables extrapolation after a gap or format change, nil means encoding failed.
     func render(
-        source: any MTLTexture, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer
+        source: any MTLTexture, range: SIMD2<Float>, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer
     ) -> Bool? {
         let reset = Self.startsAgain(valid: valid, previous: previousTimestamp, timestamp: timestamp, hdrChanged: self.hdr != hdr)
         self.hdr = hdr
@@ -125,9 +137,12 @@ final class TideMotion {
         guard let encoder = commandBuffer.makeComputeCommandEncoder(descriptor: pass) else { return nil }
         defer { encoder.endEncoding() }
         let pyramid = MTLSize(width: (width + 7) / 8, height: (height + 7) / 8, depth: 1)
-        guard dispatch("tideLumaPyramid", textures: [luma[index], source], groups: pyramid, encoder: encoder) else { return nil }
+        var normalization = range
+        guard dispatch("tideLumaPyramid", textures: [luma[index], source], bytes: &normalization,
+                       length: MemoryLayout<SIMD2<Float>>.stride, groups: pyramid, encoder: encoder) else { return nil }
         // Both flow inputs come from this frame after a reset, so no uninitialised texture is read
-        if reset, !dispatch("tideLumaPyramid", textures: [luma[1 - index], source], groups: pyramid, encoder: encoder) {
+        if reset, !dispatch("tideLumaPyramid", textures: [luma[1 - index], source], bytes: &normalization,
+                            length: MemoryLayout<SIMD2<Float>>.stride, groups: pyramid, encoder: encoder) {
             return nil
         }
         guard flow(current: luma[index], previous: luma[1 - index], into: backward, encoder: encoder),
@@ -194,4 +209,11 @@ struct TideFlowUniforms {
     var level: Int32
     var coarsest: Int32
     var levelSize: SIMD2<Int32>
+}
+
+/// Normalized output viewport and decoded-picture crop map flow across Fit, Fill and Stretch.
+struct TidePresentUniforms {
+    var phase: Float = 0
+    var viewport = SIMD4<Float>(0, 0, 1, 1)
+    var crop = SIMD4<Float>(0, 0, 1, 1)
 }

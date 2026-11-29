@@ -1,3 +1,4 @@
+import CoreVideo
 import Foundation
 import Metal
 import Testing
@@ -5,6 +6,121 @@ import Testing
 
 /// End-to-end flow, confidence and extrapolation measurements, not just successful GPU encoding.
 @Suite(.serialized) struct TideMotionTests {
+    /// Same decoded input and display size before/after flow sizing changes; excludes CPU upload and shader warm-up.
+    @Test func iPadOutputGPUTime() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let description = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm, width: 2752, height: 2064, mipmapped: false)
+        description.usage = [.renderTarget, .shaderRead]
+        let target = try #require(drawer.device.makeTexture(descriptor: description))
+        var samples: [Double] = []
+        for frame in 0..<9 {
+            let input = try PixelBuffers.make(
+                width: 1920, height: 1080, format: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                luma: { x, y in Int((value(x: x, y: y, shift: frame * 30, frame: frame,
+                                          width: 1920, height: 1080, hud: true) * 255).rounded()) },
+                chroma: { _, _ in (128, 128) })
+            let command = try #require(drawer.queue.makeCommandBuffer())
+            #expect(drawer.draw(input, conversion: ColorConversion(range: .full), into: target,
+                                commandBuffer: command, generation: (1 + Double(frame) / 30, 0)))
+            command.commit()
+            command.waitUntilCompleted()
+            #expect(command.status == .completed)
+            if frame > 1 { samples.append((command.gpuEndTime - command.gpuStartTime) * 1000) }
+        }
+        print("Tide iPad output=2752x2064 video=1920x1080 frames=\(samples.count) medianGPU=\(samples.sorted()[samples.count / 2])ms device=\(drawer.device.name)")
+    }
+
+    @Test func flowTexturesFollowVideoNotOutputSize() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let tide = MetalTide(cache: drawer.cache)
+        var original: TideMotion?
+        for size in [(1920, 1080), (2752, 2064), (1280, 720)] {
+            let target = try #require(drawer.cache.texture(
+                .bgra8Unorm, width: size.0, height: size.1, usage: [.renderTarget, .shaderRead]))
+            let geometry = PictureGeometry.make(video: (1920, 1080), target: size, mode: .fit)
+            let picture = try #require(tide.target(like: target, video: (1920, 1080), geometry: geometry))
+            let motion = try #require(tide.motion)
+            #expect(picture.width == size.0 && picture.height == size.1)
+            #expect(motion.width == 960 && motion.height == 540)
+            #expect(motion.motion.width == 960 && motion.motion.height == 540)
+            #expect(motion.reactiveMask.width == 960 && motion.reactiveMask.height == 540)
+            if let original { #expect(motion === original) } else { original = motion }
+        }
+    }
+
+    @Test(arguments: [VideoScaleMode.fit, .fill, .stretch])
+    func flowPixelsMapThroughViewportAndCrop(_ mode: VideoScaleMode) throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let width = 160, height = 120
+        let sourceDescription = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        sourceDescription.storageMode = .shared
+        sourceDescription.usage = [.shaderRead, .renderTarget]
+        let source = try #require(drawer.device.makeTexture(descriptor: sourceDescription))
+        let target = try #require(drawer.device.makeTexture(descriptor: sourceDescription))
+        var gradient = [UInt8](repeating: 255, count: width * height * 4)
+        for y in 0..<height {
+            for x in 0..<width {
+                let p = (y * width + x) * 4
+                let value = UInt8((Double(x) / Double(width - 1) * 255).rounded())
+                gradient[p] = value; gradient[p + 1] = value; gradient[p + 2] = value
+            }
+        }
+        gradient.withUnsafeBytes {
+            source.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                           withBytes: $0.baseAddress!, bytesPerRow: width * 4)
+        }
+        let flowDescription = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rg32Float, width: 96, height: 54, mipmapped: false)
+        flowDescription.storageMode = .shared
+        let flow = try #require(drawer.device.makeTexture(descriptor: flowDescription))
+        // An affine field makes bilinear interpolation observable, not just constant-vector scaling.
+        let vectors = (0..<(96 * 54)).map { SIMD2<Float>(-4 - Float($0 % 96) / 16, 0) }
+        vectors.withUnsafeBytes {
+            flow.replace(region: MTLRegionMake2D(0, 0, 96, 54), mipmapLevel: 0,
+                         withBytes: $0.baseAddress!, bytesPerRow: 96 * 8)
+        }
+        let maskDescription = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .r32Float, width: 96, height: 54, mipmapped: false)
+        maskDescription.storageMode = .shared
+        let mask = try #require(drawer.device.makeTexture(descriptor: maskDescription))
+        let rejection = [Float](repeating: 0, count: 96 * 54)
+        rejection.withUnsafeBytes {
+            mask.replace(region: MTLRegionMake2D(0, 0, 96, 54), mipmapLevel: 0,
+                         withBytes: $0.baseAddress!, bytesPerRow: 96 * 4)
+        }
+        let geometry = PictureGeometry.make(video: (192, 108), target: (width, height), mode: mode)
+        var uniforms = TidePresentUniforms()
+        uniforms.phase = 0.5
+        uniforms.viewport = SIMD4(Float(geometry.viewport.originX) / Float(width),
+                                  Float(geometry.viewport.originY) / Float(height),
+                                  Float(geometry.viewport.width) / Float(width),
+                                  Float(geometry.viewport.height) / Float(height))
+        uniforms.crop = geometry.crop
+        let command = try #require(drawer.queue.makeCommandBuffer())
+        #expect(drawer.cache.draw("tideFragment", into: target, textures: [source, flow, mask],
+                                  uniforms: uniforms, clear: true, commandBuffer: command))
+        command.commit()
+        command.waitUntilCompleted()
+        #expect(command.status == .completed)
+        let output = try read(target, bytesPerPixel: 4, drawer: drawer)
+        for y in [4, height / 2, height - 5] {
+            for x in [width / 3, width * 2 / 3] {
+                let local = (Float(y) + 0.5 - Float(geometry.viewport.originY)) / Float(geometry.viewport.height)
+                var expected = Float(x) / Float(width - 1)
+                if local >= 0 && local <= 1 {
+                    let flowUV = geometry.crop.x + (Float(x) + 0.5 - Float(geometry.viewport.originX))
+                        / Float(geometry.viewport.width) * geometry.crop.z
+                    let dx = -4 - (flowUV * 96 - 0.5) / 16
+                    let outputPixels = dx / 96 * Float(geometry.viewport.width) / geometry.crop.z * 0.5
+                    expected = (Float(x) + outputPixels) / Float(width - 1)
+                }
+                #expect(abs(Float(output[(y * width + x) * 4]) / 255 - expected) < 0.008)
+            }
+        }
+    }
+
     @Test(arguments: [640, 1920], [8, 30, 40])
     func texturedCameraPan(width: Int, pan: Int) throws {
         try measure(width: width, pan: pan, hud: false)
@@ -25,7 +141,13 @@ import Testing
         description.storageMode = .shared
         let target = try #require(drawer.device.makeTexture(descriptor: description))
         let upload = try #require(drawer.device.makeTexture(descriptor: description))
-        let picture = try #require(tide.target(like: target))
+        let geometry = PictureGeometry.make(video: (width, height), target: (width, height), mode: .stretch)
+        let picture = try #require(tide.target(like: target, video: (width, height), geometry: geometry))
+        let lumaDescription = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .r8Unorm, width: width, height: height, mipmapped: false)
+        lumaDescription.storageMode = .shared
+        lumaDescription.usage = .shaderRead
+        let luma = try #require(drawer.device.makeTexture(descriptor: lumaDescription))
         var gpuSamples: [Double] = []
         let lastFrame = 4
         for frame in 0...lastFrame {
@@ -34,11 +156,17 @@ import Testing
                 upload.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
                                withBytes: $0.baseAddress!, bytesPerRow: width * 4)
             }
+            let lumaPixels = stride(from: 0, to: pixels.count, by: 4).map { pixels[$0] }
+            lumaPixels.withUnsafeBytes {
+                luma.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                             withBytes: $0.baseAddress!, bytesPerRow: width)
+            }
             let command = try #require(drawer.queue.makeCommandBuffer())
             let copy = try #require(command.makeBlitCommandEncoder())
             copy.copy(from: upload, to: picture)
             copy.endEncoding()
-            #expect(tide.real(timestamp: 1 + Double(frame) / 30, hdr: false, commandBuffer: command))
+            #expect(tide.real(luma: luma, range: SIMD2(0, 1), timestamp: 1 + Double(frame) / 30,
+                              hdr: false, commandBuffer: command))
             #expect(tide.present(into: target, phase: 0.5, commandBuffer: command))
             command.commit()
             command.waitUntilCompleted()
@@ -76,9 +204,12 @@ import Testing
                 }
                 // Keep the HUD's disocclusion footprint out of the background's translation score.
                 if hud && x > width / 3 - 48 && x < width * 2 / 3 + pan + 48 && y < height / 3 + 48 { continue }
-                let dx = Double(Float16(bitPattern: UInt16(flow[p * 4]) | UInt16(flow[p * 4 + 1]) << 8))
-                let dy = Double(Float16(bitPattern: UInt16(flow[p * 4 + 2]) | UInt16(flow[p * 4 + 3]) << 8))
-                let rejection = Float(Float16(bitPattern: UInt16(reactive[p * 2]) | UInt16(reactive[p * 2 + 1]) << 8))
+                let fp = (y * motion.height / height) * motion.width + x * motion.width / width
+                let dx = Double(Float16(bitPattern: UInt16(flow[fp * 4]) | UInt16(flow[fp * 4 + 1]) << 8))
+                    * Double(width) / Double(motion.width)
+                let dy = Double(Float16(bitPattern: UInt16(flow[fp * 4 + 2]) | UInt16(flow[fp * 4 + 3]) << 8))
+                    * Double(height) / Double(motion.height)
+                let rejection = Float(Float16(bitPattern: UInt16(reactive[fp * 2]) | UInt16(reactive[fp * 2 + 1]) << 8))
                 if rejection < 0.5 { confident += 1 }
                 magnitude += hypot(dx, dy)
                 count += 1

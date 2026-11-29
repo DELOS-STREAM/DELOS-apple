@@ -45,24 +45,24 @@ fragment float4 casFragment(VideoVertex in [[stage_in]],
 
 
 // Motion and confidence for Tide frame generation; never used by the Spatial upscaler.
-// The pyramid the flow reads, in one pass: the luma (Rec. 709 weights) of the stream's RGB picture at level 0, smoothed by a
-// 3 × 3 binomial filter (detail near the pixel pitch otherwise aliases in the flow's gradients and samples and biases the
-// subpixel motion), and its 2 × 2 box averages at levels 1-3, each 8 × 8 threadgroup reducing its block in threadgroup
-// memory. A level's texel only averages pixels inside the picture (levels are rounded down), so the clamped reads past the
-// edge are never written.
+// Decode-plane luma at half the video size, never at display size. Bilinear downsampling averages the source's 2 × 2
+// footprint; a 3 × 3 binomial filter suppresses near-pixel-pitch detail before the flow's gradients and patch samples.
+// The same pass builds the 2 × 2 box averages at levels 1-3 in threadgroup memory.
 kernel void tideLumaPyramid(texture2d<float, access::write> luma [[texture(0)]],
                              texture2d<float> source [[texture(1)]],
+                             constant float2 &range [[buffer(0)]],
                              uint2 gid [[thread_position_in_grid]],
                              uint2 local [[thread_position_in_threadgroup]],
                              uint index [[thread_index_in_threadgroup]],
                              uint2 group [[threadgroup_position_in_grid]]) {
-    // The block's luma with a one-pixel border, each source pixel read once
+    constexpr sampler lumaLinear(filter::linear, address::clamp_to_edge);
     threadgroup float tile[10][10];
     threadgroup float block[8][8];
-    int2 size = int2(source.get_width(), source.get_height());
+    int2 size = int2(luma.get_width(), luma.get_height());
     for (uint i = index; i < 100; i += 64) {
         int2 q = clamp(int2(group * 8) + int2(i % 10, i / 10) - 1, int2(0), size - 1);
-        tile[i / 10][i % 10] = dot(source.read(uint2(q)).rgb, float3(0.2126, 0.7152, 0.0722));
+        float raw = source.sample(lumaLinear, (float2(q) + 0.5) / float2(size)).r;
+        tile[i / 10][i % 10] = saturate((raw - range.x) * range.y);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float value = 0.0;
@@ -128,7 +128,7 @@ static float flowSearchCost(texture2d<float> previousLuma, thread const float *v
 // Pyramidal Lucas-Kanade flow on an 8-pixel grid, from `currentLuma` to `previousLuma`, in the inverse compositional form
 // (the current picture's gradients and their matrix once per cell, then only the previous picture per iteration): RG =
 // where the cell's centre was in the previous picture, relative to now, in pixels of this level. The coarsest level starts
-// from a bounded block match (±48 final-picture pixels), then every finer one starts from twice the coarser level's,
+// from a bounded block match (±24 flow pixels = ±48 decoded-video pixels), then every finer one starts from twice the coarser level's,
 // or from zero motion where that matches better. A zero seed alone strands Lucas-Kanade in local minima on camera pans.
 kernel void tideFlow(texture2d<float, access::write> flowOutput [[texture(0)]],
                       texture2d<float> currentLuma [[texture(1)]],
@@ -149,15 +149,15 @@ kernel void tideFlow(texture2d<float, access::write> flowOutput [[texture(0)]],
             motion = float2(0.0);
         }
     } else {
-        // Only one cell per 64 × 64 final pixels pays for the wide search. Local gradient descent cannot discover
-        // a 4–5 texel pan of the coarsest picture reliably, even with more iterations.
+        // Only one cell per 128 × 128 decoded pixels pays for the wide search. Preserve the ±48 decoded-pixel
+        // capture range at half-video size (three texels of this coarsest level).
         float values[16];
         for (int i = 0; i < 16; i++) {
             int2 p = clamp(center + int2((i & 3) * 2 - 3, (i >> 2) * 2 - 3), int2(0), u.levelSize - 1);
             values[i] = currentLuma.read(uint2(p), uint(u.level)).r;
         }
         float best = flowSearchCost(previousLuma, values, center, int2(0), 16.0, u);
-        for (int y = -6; y <= 6 && best > 0.0; y++) for (int x = -6; x <= 6 && best > 0.0; x++) {
+        for (int y = -3; y <= 3 && best > 0.0; y++) for (int x = -3; x <= 3 && best > 0.0; x++) {
             float2 candidate = float2(x, y);
             float cost = flowSearchCost(previousLuma, values, center, int2(x, y), best, u);
             if (cost < best) {
