@@ -140,12 +140,12 @@ private func streaming(
         let (controller, _) = await streaming()
         var saved: Int?
         controller.rumbleIntensityChosen = { saved = $0 }
-        controller.setRumbleIntensity(175)
-        #expect(controller.rumbleConfiguration.controllerIntensity == 175)
-        #expect(saved == 175)
+        controller.setRumbleIntensity(75)
+        #expect(controller.rumbleConfiguration.controllerIntensity == 75)
+        #expect(saved == 75)
         controller.selectRumblePreset(.haptic)
         #expect(controller.rumbleConfiguration.profile == .haptic)
-        #expect(controller.rumbleConfiguration.controllerIntensity == 175)
+        #expect(controller.rumbleConfiguration.controllerIntensity == 75)
         await controller.leave(quit: false)
     }
 
