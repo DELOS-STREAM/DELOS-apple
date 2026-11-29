@@ -49,7 +49,7 @@ import Testing
         let appSettings = decoded.merged(onto: profile)
         #expect(appSettings.text(.upscalerMode) == "standard")
         #expect(appSettings.upscalerSettings.mode == .spatial)
-        #expect(decoded.keys.contains(.upscalerMode))
+        #expect(decoded.keys.contains(GameSettingsOverride.Key(.upscalerMode)!))
 
         let suite = "retired-upscaler-test-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!

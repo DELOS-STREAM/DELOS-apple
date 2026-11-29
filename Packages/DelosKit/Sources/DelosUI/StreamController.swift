@@ -225,7 +225,7 @@ final class StreamController {
     @ObservationIgnored private var brightnessChosen: Int?
     /// The on-screen controls (iPhone and iPad; nil where there is no touchscreen): controller 0 for the PC.
     let onScreen: OnScreenControls?
-    /// Called with the opacity the More page's slider chose: the screen keeps it in the profile.
+    /// Called with the opacity the More page's slider chose: the screen keeps it where its value comes from (MenuSaveRule).
     @ObservationIgnored var onScreenOpacityChosen: (@MainActor (Int) -> Void)?
     /// The upscaler of the stream's renderer (the Upscaler tile and page).
     let upscaler: any UpscalerControl
@@ -235,13 +235,15 @@ final class StreamController {
     static let bitrateRange = 1000...1_000_000
     /// The link test's recommendation for this stream (the Bitrate page's Fill row), nil without one.
     @ObservationIgnored var bitrateRecommendation: (@MainActor () -> BitrateRecommendation?)?
-    /// Called with the rumble preset the Rumble feel page chose: the screen keeps it in the profile.
+    /// Called with the rumble preset the Rumble feel page chose: the screen keeps it where its value comes from (MenuSaveRule).
     @ObservationIgnored var rumblePresetChosen: (@MainActor (RumblePreset) -> Void)?
     @ObservationIgnored var rumbleIntensityChosen: (@MainActor (Int) -> Void)?
     var videoScaleMode = VideoScaleMode.fit
     @ObservationIgnored var videoScaleModeChosen: (@MainActor (VideoScaleMode) -> Void)?
-    /// Keeps what the menu changes for this game (`ui_game_…` overrides): nil for a stream without a game to keep it for.
-    @ObservationIgnored var saveForGame: (@MainActor ([SettingKey: StoredSetting]) -> Void)?
+    /// Keeps what the menu changes on a PC where its value comes from (`MenuSaveRule`: the game's own value, else the profile):
+    /// the debounced upscaler, frame generation and gyro smoothing, and the on-screen controls, touch sensitivity and local
+    /// cursor switches (`keepPcSetting`, StreamMenu.kt:368-370). Nil for a PlayStation stream.
+    @ObservationIgnored var saveMenuSettings: (@MainActor ([SettingKey: StoredSetting]) -> Void)?
     @ObservationIgnored private lazy var autoSave = MenuAutoSave(
         values: { [unowned self] setting in
             switch setting {
@@ -250,7 +252,7 @@ final class StreamController {
             case .gyroSmoothing: [.gyroSmoothing: .int(min(max(controllerOptions.gyroSmoothing, 0), 100))]
             }
         },
-        write: { [unowned self] values in saveForGame?(values) })
+        write: { [unowned self] values in saveMenuSettings?(values) })
     @ObservationIgnored private var autoSaveTask: Task<Void, Never>?
 
     init(
@@ -494,11 +496,12 @@ final class StreamController {
     }
 
     /// The Mouse page's Local mouse cursor (`toggleMouseLocalCursor`): the input is grabbed again, and the local pointer shows
-    /// or hides, as Control + Alt + Shift + C does.
+    /// or hides, as Control + Alt + Shift + C does; the menu's choice is kept (StreamMenu.kt:615-618).
     func toggleLocalCursor() {
         input?.grabInput()
         inputGrabbed = input?.inputGrabbed ?? true
         setLocalCursor(!localCursorVisible)
+        saveMenuSettings?([.mouseLocalCursor: .bool(localCursorVisible)])
     }
 
     /// Shown, the system pointer over the picture is the PC's pointer and the mouse's own motion is not sent.
@@ -574,7 +577,7 @@ final class StreamController {
     @ObservationIgnored private var menuOpenedAt = Date.distantPast
     /// Called when the menu opens: the screen cancels the repeats of the direction that is held.
     @ObservationIgnored var menuOpened: (@MainActor () -> Void)?
-    /// Called with the overlay the Overlay tile chose: the screen keeps it in the profile.
+    /// Called with the overlay the Overlay tile chose: the screen keeps it where its value comes from (MenuSaveRule).
     @ObservationIgnored var statisticsChosen: (@MainActor (StatisticsOverlay) -> Void)?
 
     /// Whether the menu has been open long enough for its commands to be the player's choices.
@@ -864,7 +867,7 @@ final class StreamController {
     }
 
     private var gyroSmoothingRows: [StreamMenuRow] {
-        // Applies at once and is kept for this game, never the profile (the Settings slider's); usable while a gyroscope source is on
+        // Applies at once and is kept where its value comes from (MenuSaveRule); usable while a gyroscope source is on
         let gyroOn = controllerOptions.motionSensors || controllerOptions.motionFallbackToDevice
         return [StreamMenuRow(
             id: MenuRowID.gyroSmoothing.rawValue, icon: Symbols.smoothing, label: L("stream_menu_row_gyro_smoothing"),
@@ -897,8 +900,8 @@ final class StreamController {
     }
 
     /// The Upscaler page (StreamMenuRoot.kt:601-631): its rows can be used only where the upscaler can run; every change
-    /// applies at once and is kept for this game. The Enabled row says what the upscaler makes of the stream on this display,
-    /// and the supersampling levels name the size each renders at (``UpscalerSizeText``).
+    /// applies at once and is kept where its value comes from (MenuSaveRule). The Enabled row says what the upscaler makes of
+    /// the stream on this display, and the supersampling levels name the size each renders at (``UpscalerSizeText``).
     private var upscalerRows: [StreamMenuRow] {
         let available = upscaler.available
         let status = upscaler.status
@@ -1146,14 +1149,16 @@ final class StreamController {
         ]
     }
 
-    /// The More page's toggle: the on-screen controls go away, or come up (also while a controller is in use) for the rest of
-    /// this stream (`toggleVirtualController`; the profile's setting is not changed).
+    /// The More page's toggle: the on-screen controls go away, or come up (also while a controller is in use)
+    /// (`toggleVirtualController`), and the choice is kept for later streams (StreamMenu.kt:548-551).
     func toggleOnScreenControls() {
-        onScreen?.toggle()
+        guard let onScreen else { return }
+        onScreen.toggle()
         syncOnScreen()
+        saveMenuSettings?([.showOnscreenControls: .bool(onScreen.visible)])
     }
 
-    /// The More page's slider: the running controls take it at once, and the profile keeps it (the same value as Settings).
+    /// The More page's slider: the running controls take it at once, and it is kept like the Settings row (MenuSaveRule).
     func setOnScreenOpacity(_ percent: Int) {
         guard let onScreen else { return }
         onScreen.setOpacity(percent)
@@ -1189,15 +1194,19 @@ final class StreamController {
         }
     }
 
+    /// Frame generation of the menu: live, and kept like the upscaler (in the PlayStation settings on a console;
+    /// StreamMenu.kt:535-539).
     func frameGenerationChanged() {
         if menuVariant == .playStation {
             playStationSettings.set(SettingKey.frameGeneration.rawValue, frameGeneration.settings.storedValue)
+            return
         }
+        menuSettingChanged(.frameGeneration)
     }
 
     // MARK: Upscaler, gyro smoothing and rumble feel of the menu
 
-    /// An upscaler change of the page: kept for this game (`upscalerChanged`, StreamMenu.kt:405).
+    /// An upscaler change of the page: kept where its value comes from (`upscalerChanged`, MenuSaveRule).
     private func upscalerChanged() {
         if menuVariant == .playStation {
             for (key, value) in UpscalerSave.values(upscaler) {
@@ -1222,8 +1231,8 @@ final class StreamController {
         upscalerChanged()
     }
 
-    /// The More page's gyro smoothing: the running input takes it at once (the next motion sample uses it), and it is kept for
-    /// this game, never the profile (StreamMenu.kt:449-459).
+    /// The More page's gyro smoothing: the running input takes it at once (the next motion sample uses it), and it is kept
+    /// where its value comes from like the upscaler (MenuAutoSave, MenuSaveRule).
     func setGyroSmoothing(_ percent: Int) {
         let value = min(max(percent, 0), 100)
         controllerOptions.gyroSmoothing = value
@@ -1231,8 +1240,8 @@ final class StreamController {
         menuSettingChanged(.gyroSmoothing)
     }
 
-    /// A preset of the Rumble feel page: the running stream rumbles with it from the next event and the profile keeps it; no
-    /// sample plays and the menu stays open (StreamMenu.kt:425-438).
+    /// A preset of the Rumble feel page: the running stream rumbles with it from the next event and it is kept where its
+    /// value comes from; no sample plays and the menu stays open (StreamMenu.kt:425-438).
     func selectRumblePreset(_ preset: RumblePreset) {
         rumbleConfiguration.applyPreset(preset)
         rumblePresetChosen?(preset)
@@ -1252,7 +1261,7 @@ final class StreamController {
 
     /// Called only by a player's change of a menu row, never while the menu opens: written once it settles.
     private func menuSettingChanged(_ setting: MenuSavedSetting) {
-        guard saveForGame != nil else { return }
+        guard saveMenuSettings != nil else { return }
         autoSave.changed(setting)
         scheduleAutoSave()
     }

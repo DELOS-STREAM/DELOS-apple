@@ -1,6 +1,5 @@
 import DelosData
 import DelosHost
-import DelosInput
 
 /// App settings: the stream settings one app overrides in the current profile (`GameSettingsStore` of DELOS for Android,
 /// docs/PER_APP_SETTINGS.md).
@@ -23,30 +22,10 @@ extension ShellActions {
         return gameOverrides(hostID: hostID, appID: appID).merged(onto: streams.load(profile: profile))
     }
 
-    /// Keeps the overlay the stream menu's Overlay tile chose in the current profile, so its next streams start with it
-    /// (Android writes it to the profile's preferences from `toggleHUD`). Not an app setting: every app of the profile follows it.
-    func keepStatisticsOverlay(_ overlay: StatisticsOverlay) {
+    /// Keeps what the stream menu of the app's stream changed (by Android's key) where its value comes from
+    /// (``MenuSaveRule``): the app's own value where it has one, else the current profile, so Settings shows it.
+    func keepStreamSettings(hostID: String, appID: Int, _ values: [String: StoredSetting]) {
         guard let profile = profiles.current?.id else { return }
-        var settings = streams.load(profile: profile)
-        settings.statisticsOverlay = overlay
-        streams.save(settings, profile: profile)
-    }
-
-    /// Keeps the on-screen controls' opacity the stream menu's slider chose in the current profile (`OscOpacity.write`): the
-    /// same value as the Settings row.
-    func keepOnScreenOpacity(_ percent: Int) {
-        guard let profile = profiles.current?.id else { return }
-        var settings = streams.load(profile: profile)
-        settings.set(.oscOpacity, .int(percent))
-        streams.save(settings, profile: profile)
-    }
-
-    /// Keeps the touch mode the stream menu's Mouse page chose in the current profile (`setStreamMouseMode` writes
-    /// `mouse_mode_list` when Remember mouse mode is on).
-    func keepTouchMode(_ mode: TouchMode) {
-        guard let profile = profiles.current?.id else { return }
-        var settings = streams.load(profile: profile)
-        settings.set(.touchMode, .text(String(mode.rawValue)))
-        streams.save(settings, profile: profile)
+        MenuSaveRule.save(values, profile: profile, hostID: hostID, appID: appID, streams: streams, games: gameSettings)
     }
 }

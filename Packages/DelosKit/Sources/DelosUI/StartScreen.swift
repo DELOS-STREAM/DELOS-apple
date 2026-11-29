@@ -739,24 +739,20 @@ public struct DelosRoot: View {
             StreamScreen(
                 hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),
                 palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,
-                keepStatisticsOverlay: { actions.keepStatisticsOverlay($0) }, keepOnScreenOpacity: { actions.keepOnScreenOpacity($0) },
-                keepTouchMode: { actions.keepTouchMode($0) })
+                keepSettings: { actions.keepStreamSettings(hostID: hostID, appID: appID, $0) })
             }
             #else
             StreamScreen(
                 hostID: hostID, appID: appID, profileID: profiles.current?.id, settings: actions.streamSettings(hostID: hostID, appID: appID),
                 palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,
-                keepStatisticsOverlay: { actions.keepStatisticsOverlay($0) }, keepOnScreenOpacity: { actions.keepOnScreenOpacity($0) },
-                keepTouchMode: { actions.keepTouchMode($0) })
+                keepSettings: { actions.keepStreamSettings(hostID: hostID, appID: appID, $0) })
             #endif
         case .playStationStream(let consoleID):
             if let record = playStation.store.consoles.first(where: { $0.id == consoleID }),
                let target = PlayStationStreamTarget.make(record: record, store: playStation.store, settings: PlayStationSettings()) {
                 StreamScreen(
                     hostID: "ps-\(consoleID)", appID: 0, profileID: nil, settings: actions.streamSettings(hostID: "ps-\(consoleID)", appID: 0),
-                    palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, playStation: target,
-                    keepStatisticsOverlay: { actions.keepStatisticsOverlay($0) }, keepOnScreenOpacity: { actions.keepOnScreenOpacity($0) },
-                    keepTouchMode: { actions.keepTouchMode($0) })
+                    palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, playStation: target)
                 .environment(\.delosColors, .playStation)
             }
         case .playStationSettings:

@@ -76667,61 +76667,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stream: %1$d · Obraz: %2$d"
+            "value": "Stream: %1$d · Obraz: %2$d · Zvuk: %3$d · Ovládání: %4$d"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d bei Stream · %2$d bei Anzeige"
+            "value": "%1$d bei Stream · %2$d bei Anzeige · %3$d bei Audio · %4$d bei Steuerung"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d on Stream · %2$d on Display"
+            "value": "%1$d on Stream · %2$d on Display · %3$d on Audio · %4$d on Controls"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d en Stream · %2$d en Pantalla"
+            "value": "%1$d en Stream · %2$d en Pantalla · %3$d en Audio · %4$d en Controles"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d dans Stream · %2$d dans Affichage"
+            "value": "%1$d dans Stream · %2$d dans Affichage · %3$d dans Audio · %4$d dans Commandes"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ストリーム%1$d件 · 表示%2$d件"
+            "value": "ストリーム%1$d件 · 表示%2$d件 · オーディオ%3$d件 · 操作%4$d件"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "스트림 %1$d개 · 디스플레이 %2$d개"
+            "value": "스트림 %1$d개 · 디스플레이 %2$d개 · 오디오 %3$d개 · 컨트롤 %4$d개"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d em Stream · %2$d em Tela"
+            "value": "%1$d em Stream · %2$d em Tela · %3$d em Áudio · %4$d em Controles"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d у Стрімі · %2$d в Екрані"
+            "value": "%1$d у Стрімі · %2$d в Екрані · %3$d у Звуці · %4$d у Керуванні"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "串流 %1$d 项 · 显示 %2$d 项"
+            "value": "串流 %1$d 项 · 显示 %2$d 项 · 音频 %3$d 项 · 控制 %4$d 项"
           }
         }
       }
@@ -98173,61 +98173,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, generování snímků (beta). Nejlépe s hrou na 60 fps; na 30 fps má artefakty. Platí hned, pro tento stream."
+            "value": "DELOS Tide, generování snímků (beta). Nejlépe s hrou na 60 fps; na 30 fps má artefakty. Platí hned a uloží se."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, Bildgenerierung (Beta). Am besten mit einem Spiel mit 60 fps; bei 30 fps zeigt sie Artefakte. Gilt sofort, für diesen Stream."
+            "value": "DELOS Tide, Bildgenerierung (Beta). Am besten mit einem Spiel mit 60 fps; bei 30 fps zeigt sie Artefakte. Gilt sofort, wird gemerkt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, frame generation (beta). Best with a game at 60 fps; 30 fps shows artefacts. Applies at once, for this stream."
+            "value": "DELOS Tide, frame generation (beta). Best with a game at 60 fps; 30 fps shows artefacts. Applies at once and is kept."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, generación de fotogramas (beta). Mejor con un juego a 60 fps; a 30 fps muestra artefactos. Se aplica al instante, para esta transmisión."
+            "value": "DELOS Tide, generación de fotogramas (beta). Mejor con un juego a 60 fps; a 30 fps muestra artefactos. Se aplica al instante y se conserva."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, génération d’images (bêta). Idéal avec un jeu à 60 fps ; à 30 fps, des artefacts apparaissent. S’applique aussitôt, pour ce stream."
+            "value": "DELOS Tide, génération d’images (bêta). Idéal avec un jeu à 60 fps ; à 30 fps, des artefacts apparaissent. S’applique aussitôt et est gardé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide（フレーム生成、ベータ版）。60 fps のゲームで最適です。30 fps ではアーティファクトが出ます。このストリームにすぐ適用されます。"
+            "value": "DELOS Tide（フレーム生成、ベータ版）。60 fps のゲームで最適です。30 fps ではアーティファクトが出ます。すぐに適用され、保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, 프레임 생성(베타). 60 fps 게임에서 가장 좋습니다. 30 fps에서는 아티팩트가 보입니다. 이 스트림에 즉시 적용됩니다."
+            "value": "DELOS Tide, 프레임 생성(베타). 60 fps 게임에서 가장 좋습니다. 30 fps에서는 아티팩트가 보입니다. 즉시 적용되고 유지됩니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, geração de quadros (beta). Melhor com um jogo a 60 fps; a 30 fps mostra artefatos. Vale na hora, para esta transmissão."
+            "value": "DELOS Tide, geração de quadros (beta). Melhor com um jogo a 60 fps; a 30 fps mostra artefatos. Vale na hora e fica salvo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, генерація кадрів (бета). Найкраще з грою на 60 fps; на 30 fps є артефакти. Діє одразу, для цієї трансляції."
+            "value": "DELOS Tide, генерація кадрів (бета). Найкраще з грою на 60 fps; на 30 fps є артефакти. Діє одразу й зберігається."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide，帧生成（测试版）。最适合 60 fps 的游戏；30 fps 时会有伪影。立即对本次串流生效。"
+            "value": "DELOS Tide，帧生成（测试版）。最适合 60 fps 的游戏；30 fps 时会有伪影。立即生效并保留。"
           }
         }
       }
@@ -98303,61 +98303,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hned stabilizuje míření gyrem a uloží se pro tuto aplikaci. 0 je vypnuto. Víc vyhlazení lehce zpozdí pomalý pohyb."
+            "value": "Hned stabilizuje míření gyrem a uloží se. 0 je vypnuto. Víc vyhlazení lehce zpozdí pomalý pohyb."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beruhigt das Gyro-Zielen sofort, für diese App gemerkt. 0 ist aus. Mehr Glättung bringt eine kleine Verzögerung bei langsamer Bewegung."
+            "value": "Beruhigt das Gyro-Zielen sofort, wird gemerkt. 0 ist aus. Mehr Glättung bringt eine kleine Verzögerung bei langsamer Bewegung."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Steadies gyro aiming at once, kept for this app. 0 is off. More smoothing adds a little delay to slow movement."
+            "value": "Steadies gyro aiming at once and is kept. 0 is off. More smoothing adds a little delay to slow movement."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estabiliza al instante la puntería con giroscopio y se conserva para esta app. 0 es desactivado. Más suavizado añade un poco de retardo al moverse despacio."
+            "value": "Estabiliza al instante la puntería con giroscopio y se conserva. 0 es desactivado. Más suavizado añade un poco de retardo al moverse despacio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stabilise aussitôt la visée au gyroscope, conservé pour cette appli. 0 = désactivé. Plus de lissage ajoute un léger retard aux mouvements lents."
+            "value": "Stabilise aussitôt la visée au gyroscope ; conservé. 0 = désactivé. Plus de lissage ajoute un léger retard aux mouvements lents."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ジャイロ照準をすぐに安定させ、このアプリに保存します。0でオフ。スムージングを強めると、ゆっくりした動きにわずかな遅れが出ます。"
+            "value": "ジャイロ照準をすぐに安定させ、保存します。0でオフ。スムージングを強めると、ゆっくりした動きにわずかな遅れが出ます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "자이로 조준을 바로 안정시키고 이 앱에 저장해요. 0은 꺼짐이에요. 스무딩이 강할수록 느린 움직임에 약간의 지연이 생겨요."
+            "value": "자이로 조준을 바로 안정시키고 저장해요. 0은 꺼짐이에요. 스무딩이 강할수록 느린 움직임에 약간의 지연이 생겨요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estabiliza na hora a mira com giroscópio, mantido neste app. 0 é desativado. Mais suavização adiciona um pouco de atraso em movimentos lentos."
+            "value": "Estabiliza na hora a mira com giroscópio e fica salvo. 0 é desativado. Mais suavização adiciona um pouco de atraso em movimentos lentos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Одразу стабілізує прицілювання гіроскопом, зберігається для цього застосунку. 0 — вимкнено. Більше згладжування додає трохи затримки повільним рухам."
+            "value": "Одразу стабілізує прицілювання гіроскопом, зберігається. 0 — вимкнено. Більше згладжування додає трохи затримки повільним рухам."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "立即稳定陀螺仪瞄准，并为此应用保留。0 表示关闭。平滑越强，缓慢移动的延迟越多。"
+            "value": "立即稳定陀螺仪瞄准，并保留设置。0 表示关闭。平滑越强，缓慢移动的延迟越多。"
           }
         }
       }
@@ -98640,7 +98640,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chooses how touch controls the PC: direct touch, trackpad or off. Applies now and is saved."
+            "value": "Chooses how touch controls the PC: direct touch, trackpad or off. Applies at once and is kept."
           }
         },
         "es": {
@@ -98758,61 +98758,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zobrazí nebo skryje virtuální gamepad během tohoto streamu. Neprůhlednost a rozložení se nastavují na záložce Ovládání."
+            "value": "Zobrazí nebo skryje virtuální gamepad; zůstane i příště. Neprůhlednost a rozložení se nastavují na záložce Ovládání."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt oder verbirgt das virtuelle Gamepad in diesem Stream. Deckkraft und Layout stellst du unter Steuerung ein."
+            "value": "Zeigt oder verbirgt das virtuelle Gamepad; wird gemerkt. Deckkraft und Layout stellst du unter Steuerung ein."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows or hides the virtual gamepad during this stream. Opacity and layout are set under Controls."
+            "value": "Shows or hides the virtual gamepad; kept for later streams. Opacity and layout are set under Controls."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra u oculta el mando virtual durante este stream. La opacidad y la distribución se ajustan en Controles."
+            "value": "Muestra u oculta el mando virtual; se guarda. La opacidad y la distribución se ajustan en Controles."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche ou masque la manette virtuelle pendant ce stream. L’opacité et la disposition se règlent dans Commandes."
+            "value": "Affiche ou masque la manette virtuelle ; gardé. L’opacité et la disposition se règlent dans Commandes."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このストリームの間、仮想コントローラーを表示または非表示にします。不透明度とレイアウトは「操作」で設定します。"
+            "value": "仮想コントローラーを表示または非表示にし、次回も保持します。不透明度とレイアウトは「操作」で設定します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이번 스트림 동안 가상 게임패드를 표시하거나 숨겨요. 투명도와 레이아웃은 컨트롤에서 설정해요."
+            "value": "가상 게임패드를 표시하거나 숨기며 저장돼요. 투명도와 레이아웃은 컨트롤에서 설정해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra ou oculta o controle virtual durante este stream. Opacidade e layout são definidos em Controles."
+            "value": "Mostra ou oculta o controle virtual; fica salvo. Opacidade e layout são definidos em Controles."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показує або ховає віртуальний контролер під час цього стріму. Прозорість і розкладка задаються в розділі «Керування»."
+            "value": "Показує або ховає віртуальний контролер; зберігається. Прозорість і розкладка задаються в розділі «Керування»."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在本次串流中显示或隐藏虚拟手柄。不透明度和布局在控制中设置。"
+            "value": "显示或隐藏虚拟手柄，并保留设置。不透明度和布局在控制中设置。"
           }
         }
       }
@@ -98823,61 +98823,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neprůhlednost ovládání na obrazovce. Platí hned a uloží se do profilu, stejná hodnota jako v Nastavení."
+            "value": "Neprůhlednost ovládání na obrazovce. Platí hned a uloží se, stejná hodnota jako v Nastavení."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deckkraft der Bildschirmsteuerung. Gilt sofort und wird im Profil gespeichert, derselbe Wert wie in den Einstellungen."
+            "value": "Deckkraft der Bildschirmsteuerung. Gilt sofort und wird gespeichert, derselbe Wert wie in den Einstellungen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opacity of the on-screen controls. Applies at once and is saved in the profile, the same value as in Settings."
+            "value": "Opacity of the on-screen controls. Applies at once and is saved, the same value as in Settings."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opacidad de los controles en pantalla. Se aplica al instante y se guarda en el perfil, el mismo valor que en Ajustes."
+            "value": "Opacidad de los controles en pantalla. Se aplica al instante y se guarda, el mismo valor que en Ajustes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opacité des commandes à l’écran. S’applique aussitôt et est enregistrée dans le profil, la même valeur que dans les Réglages."
+            "value": "Opacité des commandes à l’écran. S’applique aussitôt et est enregistrée, la même valeur que dans les Réglages."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面上のコントロールの不透明度です。すぐに反映され、プロフィールに保存されます。設定と同じ値です。"
+            "value": "画面上のコントロールの不透明度です。すぐに反映され、保存されます。設定と同じ値です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면 컨트롤의 투명도예요. 바로 적용되고 프로필에 저장돼요. 설정과 같은 값이에요."
+            "value": "화면 컨트롤의 투명도예요. 바로 적용되고 저장돼요. 설정과 같은 값이에요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opacidade dos controles na tela. Vale na hora e fica salva no perfil, o mesmo valor que em Configurações."
+            "value": "Opacidade dos controles na tela. Vale na hora e fica salva, o mesmo valor que em Configurações."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Непрозорість екранних елементів керування. Діє одразу й зберігається в профілі, те саме значення, що в налаштуваннях."
+            "value": "Непрозорість екранних елементів керування. Діє одразу й зберігається, те саме значення, що в налаштуваннях."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "屏幕按键的不透明度。立即生效并保存到个人资料中，与设置中的数值相同。"
+            "value": "屏幕按键的不透明度。立即生效并保存，与设置中的数值相同。"
           }
         }
       }
@@ -99408,61 +99408,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vykreslí stream v nativním rozlišení větší a pak ho zmenší. Stojí výkon GPU; platí pro tuto aplikaci."
+            "value": "Vykreslí stream v nativním rozlišení větší a pak ho zmenší. Stojí výkon GPU; uloží se."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rendert einen Stream in nativer Auflösung größer und verkleinert ihn dann. Kostet GPU-Zeit; bleibt für diese App."
+            "value": "Rendert einen Stream in nativer Auflösung größer und verkleinert ihn dann. Kostet GPU-Zeit; wird gemerkt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renders a native-resolution stream at a larger size, then reduces it. Costs GPU time; kept for this app."
+            "value": "Renders a native-resolution stream at a larger size, then reduces it. Costs GPU time; kept."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renderiza un stream de resolución nativa a mayor tamaño y luego lo reduce. Consume GPU; se guarda para esta app."
+            "value": "Renderiza un stream de resolución nativa a mayor tamaño y luego lo reduce. Consume GPU; se guarda."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rend un stream en résolution native à une taille plus grande, puis le réduit. Coûte du GPU ; gardé pour cette appli."
+            "value": "Rend un stream en résolution native à une taille plus grande, puis le réduit. Coûte du GPU ; gardé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ネイティブ解像度のストリームを大きなサイズでレンダリングしてから縮小します。GPU時間を消費します。このアプリ用に保存されます。"
+            "value": "ネイティブ解像度のストリームを大きなサイズでレンダリングしてから縮小します。GPU時間を消費します。保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기본 해상도 스트림을 더 큰 크기로 렌더링한 뒤 줄여요. GPU 시간을 쓰며 이 앱에 저장돼요."
+            "value": "기본 해상도 스트림을 더 큰 크기로 렌더링한 뒤 줄여요. GPU 시간을 쓰며 저장돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renderiza um stream em resolução nativa em tamanho maior e depois o reduz. Consome GPU; fica salvo para este app."
+            "value": "Renderiza um stream em resolução nativa em tamanho maior e depois o reduz. Consome GPU; fica salvo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Рендерить стрім рідної роздільності більшим, потім зменшує. Навантажує GPU; діє для цього застосунку."
+            "value": "Рендерить стрім рідної роздільності більшим, потім зменшує. Навантажує GPU; зберігається."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以更大的尺寸渲染原生分辨率的串流，然后缩小。会占用 GPU 时间；为此应用保存。"
+            "value": "以更大的尺寸渲染原生分辨率的串流，然后缩小。会占用 GPU 时间；设置会保留。"
           }
         }
       }
@@ -99603,61 +99603,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zapne nebo vypne vlastní citlivost dotyku; nastavíš ji v Nastavení."
+            "value": "Zapne či vypne vlastní citlivost dotyku; uloží se. Viz Nastavení."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schaltet „Eigene Touch-Empfindlichkeit“ ein oder aus; einstellbar in den Einstellungen."
+            "value": "Schaltet „Eigene Touch-Empfindlichkeit“ ein oder aus (gemerkt); siehe Einstellungen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turns Custom touch sensitivity on or off; set it up in Settings."
+            "value": "Turns Custom touch sensitivity on or off; kept. Set it up in Settings."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa o desactiva Sensibilidad táctil personalizada; configúrala en los ajustes."
+            "value": "Activa o desactiva Sensibilidad táctil personalizada; se guarda. Ver Ajustes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active ou désactive Sensibilité tactile personnalisée ; règle-la dans les réglages."
+            "value": "Active ou désactive Sensibilité tactile personnalisée ; gardé. Voir Réglages."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「カスタムタッチ感度」をオン/オフします。調整は設定で行います。"
+            "value": "「カスタムタッチ感度」をオン/オフ（保存）。調整は設定で。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "사용자 지정 터치 감도를 켜고 꺼요. 설정에서 조정하세요."
+            "value": "사용자 지정 터치 감도를 켜고 꺼요(저장). 설정에서 조정."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liga ou desliga a Sensibilidade de toque personalizada; ajuste em Configurações."
+            "value": "Liga/desliga a Sensibilidade de toque personalizada; salva. Ver Configurações."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вмикає або вимикає власну чутливість дотику; налаштуй її в Налаштуваннях."
+            "value": "Вмикає/вимикає власну чутливість дотику; зберігається. Див. Налаштування."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启或关闭自定义触摸灵敏度；在设置中调整。"
+            "value": "开关自定义触摸灵敏度并保留；在设置中调整。"
           }
         }
       }
@@ -99668,61 +99668,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zvětší stream s nízkým rozlišením, nebo udělá supersampling nativního. Stojí výkon GPU; projeví se hned a uloží se pro tuto aplikaci."
+            "value": "Zvětší stream s nízkým rozlišením, nebo udělá supersampling nativního. Stojí výkon GPU; projeví se hned a uloží se."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skaliert einen Stream mit niedriger Auflösung hoch oder supersampelt einen nativen. Kostet GPU-Zeit; gilt live und wird für diese App gemerkt."
+            "value": "Skaliert einen Stream mit niedriger Auflösung hoch oder supersampelt einen nativen. Kostet GPU-Zeit; gilt live und wird gemerkt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscales a low-resolution stream, or supersamples a native one. Costs GPU time; applies live and is kept for this app."
+            "value": "Upscales a low-resolution stream, or supersamples a native one. Costs GPU time; applies live and is kept."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escala un stream de baja resolución o aplica supermuestreo a uno nativo. Consume tiempo de GPU; se aplica en directo y se conserva para esta app."
+            "value": "Escala un stream de baja resolución o aplica supermuestreo a uno nativo. Consume tiempo de GPU; se aplica en directo y se conserva."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscale un stream en basse résolution, ou fait du supersampling sur un stream natif. Coûte du GPU ; s’applique en direct et est gardé pour cette appli."
+            "value": "Upscale un stream en basse résolution, ou fait du supersampling sur un stream natif. Coûte du GPU ; s’applique en direct et est gardé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "低解像度のストリームをアップスケールするか、ネイティブ解像度のストリームをスーパーサンプリングします。GPU時間を消費します。リアルタイムに適用され、このアプリに保存されます。"
+            "value": "低解像度のストリームをアップスケールするか、ネイティブ解像度のストリームをスーパーサンプリングします。GPU時間を消費します。リアルタイムに適用され、保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "낮은 해상도의 스트림을 업스케일하거나 기본 해상도 스트림을 슈퍼샘플링해요. GPU 시간을 쓰며 실시간으로 적용되고 이 앱에 저장돼요."
+            "value": "낮은 해상도의 스트림을 업스케일하거나 기본 해상도 스트림을 슈퍼샘플링해요. GPU 시간을 쓰며 실시간으로 적용되고 저장돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faz upscale de um stream de baixa resolução, ou supersampling de um nativo. Consome GPU; vale na hora e é mantido neste app."
+            "value": "Faz upscale de um stream de baixa resolução, ou supersampling de um nativo. Consome GPU; vale na hora e é mantido."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Апскейлить стрім низької роздільної здатності або робить суперсемплінг рідного. Навантажує GPU; застосовується наживо й зберігається для цього застосунку."
+            "value": "Апскейлить стрім низької роздільної здатності або робить суперсемплінг рідного. Навантажує GPU; застосовується наживо й зберігається."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将低分辨率串流超分，或对原生分辨率串流进行超采样。会占用 GPU 时间；实时生效，并为此应用保留。"
+            "value": "将低分辨率串流超分，或对原生分辨率串流进行超采样。会占用 GPU 时间；实时生效并保留。"
           }
         }
       }
@@ -99798,61 +99798,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zapne nebo vypne upscaler či Jen zostření; platí pro tuto aplikaci. Může blikat."
+            "value": "Zapne nebo vypne upscaler či Jen zostření; uloží se i na příště. Může blikat."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schaltet Upscaler oder „Nur schärfen“ ein oder aus; bleibt pro App. Kann flackern."
+            "value": "Schaltet Upscaler oder „Nur schärfen“ ein oder aus; wird gemerkt. Kann flackern."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turns the upscaler, or Sharpen only, on or off; kept for this app. May flicker."
+            "value": "Turns the upscaler, or Sharpen only, on or off; kept for later streams. May flicker."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa o desactiva el escalador, o Solo nitidez; se guarda para esta app. Puede parpadear."
+            "value": "Activa o desactiva el escalador, o Solo nitidez; se guarda. Puede parpadear."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active ou désactive l’upscaler, ou Netteté seule ; gardé pour cette appli. Peut clignoter."
+            "value": "Active ou désactive l’upscaler, ou Netteté seule ; gardé pour la suite. Peut clignoter."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アップスケーラー（または「シャープのみ」）をオン/オフします。このアプリ用に保存されます。ちらつくことがあります。"
+            "value": "アップスケーラー（または「シャープのみ」）をオン/オフします。次回も保持されます。ちらつくことがあります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "업스케일러 또는 선명화만을 켜거나 꺼요. 이 앱에 저장돼요. 깜빡일 수 있어요."
+            "value": "업스케일러 또는 선명화만을 켜거나 꺼요. 계속 저장돼요. 깜빡일 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ativa ou desativa o upscaler, ou Apenas nitidez; fica salvo para este app. Pode piscar."
+            "value": "Ativa ou desativa o upscaler, ou Apenas nitidez; fica salvo para depois. Pode piscar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вмикає чи вимикає апскейлер або «Лише різкість»; діє для цього застосунку. Може мигнути."
+            "value": "Вмикає чи вимикає апскейлер або «Лише різкість»; зберігається надалі. Може мигнути."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启或关闭超分（或仅锐化）；为此应用保存。画面可能闪烁。"
+            "value": "开启或关闭超分（或仅锐化）；之后也会保留。画面可能闪烁。"
           }
         }
       }

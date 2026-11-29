@@ -127,7 +127,7 @@ extension StreamController {
     /// The running mode's `mouse_mode_list` value.
     var selectedTouchMode: Int { touchMode.rawValue }
 
-    /// The Mouse page's choice (`setStreamMouseMode`): applies at once and becomes the profile's touchscreen mode.
+    /// The Mouse page's choice (`setStreamMouseMode`): applies at once and is kept where its value comes from (MenuSaveRule).
     func setTouchMode(_ value: Int) {
         guard let touchScreen, let mode = TouchMode(rawValue: value) else { return }
         touchScreen.setMode(mode)
@@ -142,11 +142,13 @@ extension StreamController {
         zoomNotice?(zoomOn)
     }
 
-    /// The More page's Touch sensitivity (`switchTouchSensitivity`), for this stream.
+    /// The More page's Touch sensitivity (`switchTouchSensitivity`): applies at once and is kept for later streams
+    /// (StreamMenu.kt:560-563).
     func toggleTouchSensitivity() {
         guard let touchScreen else { return }
         touchScreen.toggleTouchSensitivity()
         touchSensitivityOn = touchScreen.touchSensitivityOn
+        saveMenuSettings?([.enableTouchSensitivity: .bool(touchSensitivityOn)])
     }
 
 }

@@ -39,11 +39,42 @@ import Testing
 
     @Test func theRowsAreTheStreamSettingsThatExistHereAndFollowTheProfile() {
         let (model, _, _) = make()
-        // HDR needs an HDR display and a Main10 decoder, the built-in gyroscope rows a device gyroscope; this one has neither
-        let hidden: Set = [StreamSettingsForm.hdr, "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion"]
-        #expect(model.rows.map(\.id) == GameSettingsOverride.Key.allCases.map(\.rawValue).filter { !hidden.contains($0) })
+        // HDR needs an HDR display and a Main10 decoder, the built-in gyroscope rows a device gyroscope, the touchscreen rows a
+        // touchscreen, the rumble rows of the device a motor and Picture in Picture its support; this device has none of them
+        let shown = Set(model.rows.map(\.id))
+        #expect(model.rows.map(\.id) == GameSettingsOverride.Key.allCases.map(\.rawValue).filter(shown.contains))
         #expect(model.rows.allSatisfy { $0.customLine == nil && $0.note == "From profile" })
         #expect(model.overrides.isEmpty)
+    }
+
+    @Test func eachTabShowsSettingsRowsInTheirSectionsLessTheAppWideOnes() {
+        // A device with every capability: the per-game keys are exactly Settings' rows of the four tabs less APP_WIDE
+        var full = StreamDevice(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [.h264, .hevc, .hevcMain10],
+                                hdrDisplay: true, touchscreen: true, deviceMotion: true, haptics: true, pictureInPicture: true)
+        full.pyroWave = true
+        let suite = "delos.tests.\(UUID().uuidString)"
+        let model = GameSettingsModel(hostID: "pc", app: app, profileID: "p", device: full, store: GameSettingsStore(suiteName: suite),
+                                      streams: StreamSettingsStore(suiteName: suite))
+        let form = StreamSettingsForm(settings: StreamSettings(), device: full)
+        for tab in GameSettingsModel.tabs {
+            let settings = (form.nativeRows(tab) + form.catalogRows(tab)).groupedBySection().map(\.id)
+                .filter { !GameSettingsModel.appWide.contains($0) }
+            #expect(model.rows(tab).map(\.id) == settings, "\(tab)")
+            #expect(model.rows(tab).map(\.id) == GameSettingsModel.keys(tab).map(\.rawValue), "\(tab)")
+        }
+        #expect(GameSettingsModel.tabs == [.stream, .display, .audio, .controls])
+        #expect(GameSettingsModel.step(.controls, by: 1) == .stream && GameSettingsModel.step(.stream, by: -1) == .controls)
+    }
+
+    @Test func aControlsRowIsCustomAndCountedOnItsTab() {
+        let (model, _, streams) = make()
+        #expect(model.step(SettingKey.flipFaceButtons.rawValue, by: 1))
+        #expect(model.isCustom(SettingKey.flipFaceButtons.rawValue) && model.customCounts == [0, 0, 0, 1])
+        #expect(!streams.load(profile: "p").bool(.flipFaceButtons))
+        // A text row writes the app's value through the same rules as Settings
+        #expect(model.setText(SettingKey.customRefreshRate.rawValue, "abc") != nil)
+        #expect(model.setText(SettingKey.customRefreshRate.rawValue, "75") == nil)
+        #expect(model.customCounts == [1, 0, 0, 1])
     }
 
     @Test func anEditMakesOnlyThatRowCustomAndStoresItForTheAppNotTheProfile() {
@@ -113,7 +144,7 @@ import Testing
         #expect(GameSettingsText.customLabel(0) == "Follows your profile")
         #expect(GameSettingsText.customLabel(1) == "1 custom setting")
         #expect(GameSettingsText.customLabel(3) == "3 custom settings")
-        #expect(GameSettingsText.summary(stream: 0, display: 0) == "Change a row and it becomes custom for this app.")
-        #expect(GameSettingsText.summary(stream: 2, display: 1) == "2 on Stream · 1 on Display")
+        #expect(GameSettingsText.summary([0, 0, 0, 0]) == "Change a row and it becomes custom for this app.")
+        #expect(GameSettingsText.summary([2, 1, 0, 3]) == "2 on Stream · 1 on Display · 0 on Audio · 3 on Controls")
     }
 }

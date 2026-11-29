@@ -1,3 +1,4 @@
+import DelosInput
 import DelosMedia
 import Foundation
 import Testing
@@ -138,34 +139,129 @@ import Testing
         #expect(game.hdr == true)
     }
 
-    @Test func theAppOverridesAndroidsKeys() {
-        // STREAM_KEYS and DISPLAY_KEYS of DELOS for Android, plus the host audio override
-        #expect(GameSettingsOverride.Key.allCases.map(\.rawValue) == [
-            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "frame_pacing",
-            "checkbox_async_decode", "checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion",
-            "seekbar_gyro_smoothing", "checkbox_host_audio", "checkbox_enable_hdr", "checkbox_full_range", "list_video_scale_mode",
-            "list_vrr", "seekbar_resolution_scale_factor", "checkbox_use_virtual_display", "checkbox_enforce_display_mode",
-            "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
-        ])
+    @Test func theAppOverridesEveryStoredSettingOfTheFourTabsButTheAppWideOnes() {
+        // GameSettingsStore.KEYS of DELOS for Android less the keys DELOS for Apple has no setting for (GameSettingsTest's key set)
+        let keys = GameSettingsOverride.Key.allCases.map(\.rawValue)
+        #expect(keys == (GameSettingsOverride.Key.stream + GameSettingsOverride.Key.display + GameSettingsOverride.Key.audio
+            + GameSettingsOverride.Key.controls).map(\.rawValue))
+        #expect(Set(keys).count == keys.count)
+        #expect(GameSettingsOverride.Key.stream.first == .resolution && GameSettingsOverride.Key.audio.map(\.rawValue) == ["list_audio_config", "checkbox_host_audio"])
+        for key in ["list_audio_config", "checkbox_flip_face_buttons", "seekbar_osc_opacity", "controller_rumble_intensity", "ui_stats_position",
+                    "mouse_mode_list", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "list_rumble_feel"] {
+            #expect(GameSettingsOverride.Key(rawValue: key) != nil, "\(key)")
+        }
+        // App-wide: sounds, haptics, how the stream menu opens, actions and links, and the Appearance tab
+        for key in ["ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar", "link_test",
+                    "link_use_recommended", "import_special_button_file", "option_help_custom_keys", "option_reset_osc_preference",
+                    "checkbox_disable_warnings"] {
+            #expect(GameSettingsOverride.Key(rawValue: key) == nil, "\(key)")
+        }
+        // Every catalog setting of the four tabs is a key (the typed rows have keys of their own)
+        #expect(GameSettingsOverride.Key.allCases.filter { $0.setting != nil }.count == GameSettingsOverride.Key.allCases.count - 14)
     }
 
     @Test func catalogOverridesLayOverTheProfileAndOnlyTheirKeys() throws {
         var profile = StreamSettings()
         profile.set(.vrr, .text("off"))
-        profile.set(.deadzone, .int(10))
+        profile.set(.disableWarnings, .bool(false))
         var after = profile
         after.set(.vrr, .text("on"))
-        after.set(.deadzone, .int(15))
+        after.set(.disableWarnings, .bool(true))
         var game = GameSettingsOverride()
         game.record(from: profile, to: after)
-        // The deadzone is not a per-app setting
-        #expect(game.keys == [.vrr])
+        // Disable warnings (Appearance) is not a per-app setting
+        let vrr = try #require(GameSettingsOverride.Key(.vrr))
+        #expect(game.keys == [vrr])
         let merged = game.merged(onto: profile)
-        #expect(merged.text(.vrr) == "on" && merged.int(.deadzone) == 10)
+        #expect(merged.text(.vrr) == "on" && !merged.bool(.disableWarnings))
         let decoded = try JSONDecoder().decode(GameSettingsOverride.self, from: JSONEncoder().encode(game))
         #expect(decoded == game)
-        game.reset(.vrr)
+        game.reset(vrr)
         #expect(game.isEmpty)
+    }
+
+    @Test func anAudioAndControlsOverrideIsReadByTheLaunchWhileAnotherAppKeepsTheProfiles() {
+        let store = store()
+        var profile = StreamSettings()
+        profile.set(.statsPosition, .text(StatsPosition.topLeft.rawValue))
+        var after = profile
+        after.set(.audioConfiguration, .text("71"))
+        after.set(.flipFaceButtons, .bool(true))
+        after.set(.oscOpacity, .int(40))
+        after.set(.controllerRumbleIntensity, .int(55))
+        after.set(.statsPosition, .text(StatsPosition.bottomRight.rawValue))
+        var game = GameSettingsOverride()
+        game.record(from: profile, to: after)
+        store.save(game, profile: "p", hostID: "pc", appID: 7)
+        // What a launch reads (ShellActions.streamSettings): the profile's settings with the app's laid over them
+        let launch = store.load(profile: "p", hostID: "pc", appID: 7).merged(onto: profile)
+        #expect(launch.text(.audioConfiguration) == "71" && launch.bool(.flipFaceButtons) && launch.int(.oscOpacity) == 40)
+        #expect(launch.rumble.controllerIntensity == 55 && launch.statsPosition == .bottomRight)
+        let other = store.load(profile: "p", hostID: "pc", appID: 8).merged(onto: profile)
+        #expect(other == profile)
+    }
+
+    @Test func rumbleFeelIsOneCustomSettingStoredAsItsPreset() throws {
+        var after = StreamSettings()
+        after.rumble.applyPreset(.pulsing)
+        var game = GameSettingsOverride()
+        game.record(from: StreamSettings(), to: after)
+        #expect(game.keys == [.rumbleFeel] && game.values["list_rumble_feel"] == .text(RumblePreset.pulsing.rawValue))
+        // A profile with an advanced (Custom) edit gets the app's preset
+        var custom = StreamSettings()
+        custom.rumble.saveCustom(RumbleProfile(), translator: true)
+        #expect(game.merged(onto: custom).rumble.activePreset == .pulsing)
+        let decoded = try JSONDecoder().decode(GameSettingsOverride.self, from: JSONEncoder().encode(game))
+        #expect(decoded == game)
+        game.reset(.rumbleFeel)
+        #expect(game.isEmpty)
+    }
+
+    @Test func theStatisticsOverlayIsTwoSettingsLikeAndroidsSwitches() {
+        var full = StreamSettings()
+        full.statisticsOverlay = .full
+        var compact = full
+        compact.statisticsOverlay = .compact
+        var game = GameSettingsOverride()
+        game.record(from: StreamSettings(), to: full)
+        #expect(game.keys == [.perfOverlay])
+        game.record(from: full, to: compact)
+        #expect(game.keys == [.perfOverlay, .perfOverlayLite])
+        #expect(game.merged(onto: StreamSettings()).statisticsOverlay == .compact)
+        // Turning the overlay off leaves the compact choice alone
+        var off = GameSettingsOverride()
+        off.record(from: compact, to: StreamSettings())
+        #expect(off.keys == [.perfOverlay] && off.merged(onto: compact).statisticsOverlay == .off)
+        #expect(MenuSaveRule.values(.off) == ["checkbox_enable_perf_overlay": .bool(false)])
+        #expect(MenuSaveRule.values(.compact) == ["checkbox_enable_perf_overlay": .bool(true), "checkbox_enable_perf_overlay_lite": .bool(true)])
+    }
+
+    @Test func theStreamMenuSavesWhereTheValueComesFrom() {
+        // MenuSaveRule: the app's own value where it has one, else the profile; per key
+        let suite = "delos.tests.\(UUID().uuidString)"
+        let games = GameSettingsStore(suiteName: suite), streams = StreamSettingsStore(suiteName: suite)
+        var game = GameSettingsOverride()
+        game.set(GameSettingsOverride.Key(.oscOpacity)!, .int(30))
+        game.set(GameSettingsOverride.Key(.upscaler)!, .bool(false))
+        game.set(.perfOverlay, .bool(false))
+        games.save(game, profile: "p", hostID: "pc", appID: 7)
+        MenuSaveRule.save([
+            SettingKey.touchMode.rawValue: .text("1"), SettingKey.oscOpacity.rawValue: .int(70), SettingKey.upscaler.rawValue: .bool(true),
+            SettingKey.upscalerSharpness.rawValue: .int(80),
+        ].merging(MenuSaveRule.values(.full)) { a, _ in a }, profile: "p", hostID: "pc", appID: 7, streams: streams, games: games)
+        let kept = games.load(profile: "p", hostID: "pc", appID: 7)
+        #expect(kept.values[SettingKey.oscOpacity.rawValue] == .int(70) && kept.values[SettingKey.upscaler.rawValue] == .bool(true))
+        #expect(kept.values["checkbox_enable_perf_overlay"] == .bool(true))
+        #expect(kept.count == 3)
+        let profile = streams.load(profile: "p")
+        #expect(profile.text(.touchMode) == "1" && profile.int(.upscalerSharpness) == 80)
+        #expect(profile.int(.oscOpacity) == SettingKey.oscOpacity.defaultValue.int && !profile.bool(.upscaler))
+        #expect(profile.statisticsOverlay == .off)
+        // Another app, and a stream without its app, write the profile
+        MenuSaveRule.save([SettingKey.oscOpacity.rawValue: .int(45)], profile: "p", hostID: "pc", appID: 8, streams: streams, games: games)
+        MenuSaveRule.save([SettingKey.gyroSmoothing.rawValue: .int(20)], profile: "p", hostID: nil, appID: nil, streams: streams, games: games)
+        #expect(streams.load(profile: "p").int(.oscOpacity) == 45 && streams.load(profile: "p").int(.gyroSmoothing) == 20)
+        #expect(games.load(profile: "p", hostID: "pc", appID: 8).isEmpty)
     }
 
     @Test func resettingTheBitrateForgetsEveryCodecsBitrate() {

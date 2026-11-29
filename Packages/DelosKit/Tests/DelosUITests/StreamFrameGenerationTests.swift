@@ -48,14 +48,14 @@ private final class FrameGenerationSteps: StreamSteps {
         #expect(tide.pill == "2×")
     }
 
-    @Test func pcChangesRemainLiveButConsoleChangesAreSaved() async {
+    @Test func pcAndConsoleChangesAreKept() async {
         let suite = "StreamFrameGenerationTests-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let tide = StreamFrameGeneration(renderer: FrameGenerationRenderer())
         let controller = StreamController(frameGeneration: tide) { FrameGenerationSteps() }
         var saved: [[SettingKey: StoredSetting]] = []
-        controller.saveForGame = { saved.append($0) }
+        controller.saveMenuSettings = { saved.append($0) }
         controller.start(display: DisplayInfo(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 60))
         while controller.phase == .connecting { await Task.yield() }
         tide.set(enabled: true)
@@ -63,7 +63,8 @@ private final class FrameGenerationSteps: StreamSteps {
         controller.frameGenerationChanged()
         controller.openMenu()
         controller.closeMenu()
-        #expect(saved.isEmpty)
+        // A PC keeps it where its value comes from (MenuSaveRule), written when the menu closes (StreamMenu.kt:535-539)
+        #expect(saved == [[.frameGeneration: .text(tide.settings.storedValue)]])
         controller.menuVariant = .playStation
         controller.playStationSettings = PlayStationSettings(defaults: defaults)
         controller.frameGenerationChanged()

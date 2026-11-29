@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Every stream setting per app**: App settings now shows every row of the Stream, Display, Audio and Controls tabs,
+  with the sections and order of Settings and a custom count on each tab. Sounds, haptics and how the stream menu opens
+  stay app-wide. Stream menu changes are saved where the value comes from: the app's own setting when it has one,
+  otherwise your profile.
 - **Stream menu categories**: More opens Display, Controller, Input and PC subpages,
   or Console, Display, Controller and Input for PlayStation. Empty categories disappear;
   Back returns to the category that opened the page, with controller focus restored.

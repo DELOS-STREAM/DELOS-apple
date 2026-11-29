@@ -18,14 +18,11 @@ struct StreamScreen: View {
     let appID: Int
     /// The profile the streaming time is recorded for (nil: none).
     let profileID: String?
-    /// The current profile's stream settings.
+    /// The current profile's stream settings, with the app's own laid over them (``ShellActions/streamSettings(hostID:appID:)``).
     let settings: StreamSettings
-    /// Keeps the statistics overlay the stream menu chose (the profile's, for its next streams).
-    let keepStatisticsOverlay: @MainActor (StatisticsOverlay) -> Void
-    /// Keeps the on-screen controls' opacity the stream menu chose (the profile's).
-    let keepOnScreenOpacity: @MainActor (Int) -> Void
-    /// Keeps a touch mode the stream menu chose as the profile's touchscreen mode.
-    let keepTouchMode: @MainActor (TouchMode) -> Void
+    /// Keeps what the stream menu changed (by Android's key) where its value comes from (``MenuSaveRule``: the app's own
+    /// value, else the profile); nil for a PlayStation stream, which keeps its PlayStation settings.
+    let keepSettings: (@MainActor ([String: StoredSetting]) -> Void)?
     /// The profile's palette: the on-screen controls' pressed colour (``OscStyle``).
     let palette: Palette
     /// A PlayStation console's stream instead of a PC app's (nil: a PC).
@@ -48,10 +45,7 @@ struct StreamScreen: View {
 
     init(
         hostID: String, appID: Int, profileID: String? = nil, settings: StreamSettings, palette: Palette = .delos,
-        playStation: PlayStationStreamTarget? = nil,
-        keepStatisticsOverlay: @escaping @MainActor (StatisticsOverlay) -> Void = { _ in },
-        keepOnScreenOpacity: @escaping @MainActor (Int) -> Void = { _ in },
-        keepTouchMode: @escaping @MainActor (TouchMode) -> Void = { _ in }
+        playStation: PlayStationStreamTarget? = nil, keepSettings: @escaping @MainActor ([String: StoredSetting]) -> Void = { _ in }
     ) {
         self.hostID = hostID
         self.appID = appID
@@ -59,15 +53,7 @@ struct StreamScreen: View {
         self.settings = playStation?.settings ?? settings
         self.palette = palette
         self.playStation = playStation
-        if playStation != nil {
-            self.keepStatisticsOverlay = { PlayStationSettings().keepStatisticsOverlay($0) }
-            self.keepOnScreenOpacity = { PlayStationSettings().set("seekbar_osc_opacity", $0) }
-            self.keepTouchMode = { _ in }
-        } else {
-            self.keepStatisticsOverlay = keepStatisticsOverlay
-            self.keepOnScreenOpacity = keepOnScreenOpacity
-            self.keepTouchMode = keepTouchMode
-        }
+        self.keepSettings = playStation == nil ? keepSettings : nil
     }
 
     var body: some View {
@@ -83,7 +69,9 @@ struct StreamScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: StreamSettingsStore.didSave)) { notification in
             guard let profileID, notification.object as? String == profileID else { return }
             guard playStation == nil else { return }
-            controller?.rumbleConfiguration = StreamSettingsStore().load(profile: profileID).rumble
+            // The rumble settings of this game: the profile's with the app's own laid over them, as at the start
+            let profile = StreamSettingsStore().load(profile: profileID)
+            controller?.rumbleConfiguration = GameSettingsStore().load(profile: profileID, hostID: hostID, appID: appID).merged(onto: profile).rumble
         }
         .onChange(of: controller?.phase) { old, phase in
             if phase == .ended {
@@ -200,7 +188,10 @@ struct StreamScreen: View {
         #endif
         controller.touchOptions = TouchOptions(settings: settings)
         controller.zoomStore = ZoomPanStore()
-        controller.touchModeChosen = keepTouchMode
+        // The Mouse page's touch mode is kept like the other menu settings (`setStreamMouseMode`, MenuSaveRule)
+        if let keepSettings {
+            controller.touchModeChosen = { keepSettings([SettingKey.touchMode.rawValue: .text(String($0.rawValue))]) }
+        }
         // A four-finger tap toggles the Delos full keyboard (`checkbox_multi_touch_gestures`)
         controller.fullKeyboardToggle = { [weak controller] in controller?.toggleFullKeyboard() }
         controller.zoomNotice = { [toasts] on in
@@ -218,30 +209,22 @@ struct StreamScreen: View {
             return BitrateRecommendation(line: guidance.line, kbps: guidance.recommendation.kbps, help: guidance.streamHelp())
         }
         controller.menuExitDuration = StreamDockLayout.closeTotal(count: controller.capabilities.tiles(for: controller.menuVariant).count) / 1000
-        // The menu's upscaler and gyro smoothing are kept for this game (MenuAutoSave, StreamMenu.kt:345-380), never the profile
-        if let profileID, playStation == nil {
-            controller.saveForGame = { [hostID, appID] values in
-                let store = GameSettingsStore()
-                var game = store.load(profile: profileID, hostID: hostID, appID: appID)
-                for (key, value) in values { game.values[key.rawValue] = value }
-                store.save(game, profile: profileID, hostID: hostID, appID: appID)
+        // What the menu changes is kept where its value comes from: the app's own value, else the profile (MenuSaveRule,
+        // StreamMenu.kt:356-378); the upscaler, frame generation and gyro smoothing once they settle (MenuAutoSave)
+        if let keepSettings {
+            controller.saveMenuSettings = { values in
+                keepSettings(Dictionary(uniqueKeysWithValues: values.map { ($0.key.rawValue, $0.value) }))
             }
-            // The Rumble feel page's preset is the profile's (`RumblePreferences.applyPreset`)
-            controller.rumblePresetChosen = { preset in
-                let store = StreamSettingsStore()
-                var saved = store.load(profile: profileID)
-                saved.rumble.profile = preset
-                store.save(saved, profile: profileID)
-            }
-            controller.rumbleIntensityChosen = { intensity in
-                let store = StreamSettingsStore()
-                var saved = store.load(profile: profileID)
-                saved.rumble.controllerIntensity = intensity
-                store.save(saved, profile: profileID)
-            }
+            controller.statisticsChosen = { keepSettings(MenuSaveRule.values($0)) }
+            controller.onScreenOpacityChosen = { keepSettings([SettingKey.oscOpacity.rawValue: .int($0)]) }
+            // The Rumble feel page's whole preset (`RumblePreferences.applyPreset` on `MenuSaveRule.target`)
+            controller.rumblePresetChosen = { keepSettings([GameSettingsOverride.Key.rumbleFeel.rawValue: .text($0.rawValue)]) }
+            controller.rumbleIntensityChosen = { keepSettings([SettingKey.controllerRumbleIntensity.rawValue: .int($0)]) }
         }
         if playStation != nil {
             let consoleSettings = controller.playStationSettings
+            controller.statisticsChosen = { PlayStationSettings().keepStatisticsOverlay($0) }
+            controller.onScreenOpacityChosen = { PlayStationSettings().set(SettingKey.oscOpacity.rawValue, $0) }
             controller.rumblePresetChosen = { consoleSettings.set("list_rumble_feel", $0.rawValue) }
             controller.rumbleIntensityChosen = { consoleSettings.set("controller_rumble_intensity", $0) }
             controller.videoScaleModeChosen = { mode in
@@ -250,8 +233,6 @@ struct StreamScreen: View {
             }
         }
         controller.menuOpened = { [navigator] in navigator.cancelRepeats?() }
-        controller.statisticsChosen = keepStatisticsOverlay
-        controller.onScreenOpacityChosen = keepOnScreenOpacity
         controller.inputNotice = { [toasts] event in
             switch event {
             // DelosToast.SHORT and LONG of a stream (`ToastTiming.STREAM_SHORT_MS`, `STREAM_LONG_MS`)

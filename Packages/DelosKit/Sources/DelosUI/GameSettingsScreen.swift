@@ -4,11 +4,12 @@ import DelosInput
 import SwiftUI
 
 /// The settings of one app (the game's menu → App settings; `GameSettingsScreen` of DELOS for Android, docs/PER_APP_SETTINGS.md):
-/// the eyebrow and the app's name over the game background, how many settings are custom for it and Reset all; the rows
-/// of the stream settings that exist here (resolution, frame rate, bitrate, codec, frame pacing, host audio) with the
-/// gliding plate; and the description panel with where the focused value comes from. A row the app overrides carries the
-/// CUSTOM badge and the profile's value and resets with X (or its round button on touch). Changes are stored at once and
-/// apply to the next stream. Android's Display tab has no counterpart here, so there are no tabs.
+/// the eyebrow and the app's name over the game background, how many settings are custom for it and Reset all; the Stream /
+/// Display / Audio / Controls tabs centred under it like the global settings, each with its custom count, and the rows of
+/// those tabs in Settings' sections and order less the app-wide ones (``GameSettingsModel/appWide``), with the gliding
+/// plate; and the description panel with where the focused value comes from. A row the app overrides carries the CUSTOM
+/// badge and the profile's value and resets with X (or its round button on touch). Changes are stored at once and apply
+/// to the next stream.
 struct GameSettingsScreen: View {
     /// What the hint bar's adjust, reset and popover hints depend on.
     private struct HintKey: Equatable {
@@ -48,28 +49,20 @@ struct GameSettingsScreen: View {
         _heroBlur = State(initialValue: AppearanceStore().load(profile: profileID).heroBlur)
     }
 
-    @State private var tab = GameSettingsTab.stream
+    @State private var tab = SettingsTab.stream
     @State private var heroBlur: Int
-    private var tabs: [GameSettingsTab] { model.tabs }
-    /// The tab shown: the chosen one, as far as it has rows.
-    private var current: GameSettingsTab { tabs.contains(tab) ? tab : .stream }
-    private var rows: [SettingRow] { model.rows(current) }
+    private var rows: [SettingRow] { model.rows(tab) }
     private var focusedRow: SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
 
     var body: some View {
         let left = 150 + stage.safe.leading, right = 150 + stage.safe.trailing
         let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
-        // GameSettingsScreen.kt:90: compute the catalog once, then derive the tab and its badges.
-        let allRows = model.rows
-        let displayRows = allRows.filter { GameSettingsTab.displayRows.contains($0.id) }
-        let streamRows = allRows.filter { !GameSettingsTab.displayRows.contains($0.id) }
-        let tabs: [GameSettingsTab] = displayRows.isEmpty ? [.stream] : [.stream, .display]
-        let current = tabs.contains(tab) ? tab : .stream
-        let rows = current == .stream ? streamRows : displayRows
+        // GameSettingsScreen.kt:118-139: the shown tab's rows once, and every tab's custom count for its badge.
+        let current = tab
+        let rows = model.rows(current)
         let focusedRow = rows.first { focus.focused == AnyHashable($0.id) }
         let count = model.overrides.count
-        let streamCount = streamRows.filter { model.isCustom($0.id) }.count
-        let displayCount = displayRows.filter { model.isCustom($0.id) }.count
+        let counts = model.customCounts
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
             header(count: count)
@@ -77,20 +70,20 @@ struct GameSettingsScreen: View {
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
                 .padding(.top, stage.px(GameSettingsLayout.headTop + stage.safe.top))
-            // Centred on the stage, like the global settings' tabs (Display shows only where it has a row)
-            if tabs.count > 1 {
-                TabRow(
-                    tabs: tabs.map { TabSpec(id: $0, icon: $0.icon, label: $0.label, badge: $0 == .stream ? streamCount : displayCount) }, selected: current,
-                    focus: focus, focusID: { "game-tab-\($0)" }, collapse: stage.compact, left: SettingsLayout.titleX,
-                    right: stage.width - SettingsLayout.titleX
-                ) { next in
-                    select(next, sound: .select, keepFocus: true)
-                }
-                .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
-                .frame(maxWidth: .infinity)
-                .tvFocusSection()
-                .offset(y: stage.px(SettingsLayout.tabsY + stage.safe.top))
+            // Centred on the stage, like the global settings' tabs
+            TabRow(
+                tabs: GameSettingsModel.tabs.enumerated().map { index, tab in
+                    TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index])
+                }, selected: current,
+                focus: focus, focusID: { "game-tab-\($0)" }, collapse: stage.compact, left: SettingsLayout.titleX,
+                right: stage.width - SettingsLayout.titleX
+            ) { next in
+                select(next, sound: .select, keepFocus: true)
             }
+            .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
+            .frame(maxWidth: .infinity)
+            .tvFocusSection()
+            .offset(y: stage.px(SettingsLayout.tabsY + stage.safe.top))
             // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
             list(rows, current: current)
                 .frame(width: stage.px(stage.width - GameSettingsLayout.listWidthLess - stage.safe.leading - stage.safe.trailing))
@@ -100,7 +93,7 @@ struct GameSettingsScreen: View {
             GameSettingsPanel(
                 app: app.title, row: focusedRow.map { row in
                     (row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row))
-                }, streamCount: streamCount, displayCount: displayCount)
+                }, counts: counts)
                 .frame(width: stage.px(520))
                 .padding(.trailing, stage.px(right))
                 .padding(.top, stage.px(SettingsLayout.listTop + stage.safe.top))
@@ -133,8 +126,8 @@ struct GameSettingsScreen: View {
     }
 
     /// Another tab: the focus goes to its first row, unless the tab was chosen on the tab itself (tvOS).
-    private func select(_ next: GameSettingsTab, sound: Cue, keepFocus: Bool = false) {
-        guard next != current else { return }
+    private func select(_ next: SettingsTab, sound: Cue, keepFocus: Bool = false) {
+        guard next != tab else { return }
         actions.feedback?.play(.tab)
         tab = next
         if !keepFocus, let first = model.rows(next).first { focus.focus(AnyHashable(first.id)) }
@@ -178,10 +171,14 @@ struct GameSettingsScreen: View {
 
     // MARK: List
 
-    private func list(_ rows: [SettingRow], current: GameSettingsTab) -> some View {
+    private func list(_ rows: [SettingRow], current: SettingsTab) -> some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    // Settings' section headings, over the first row of each section (GameSettingsScreen.kt:300-306)
+                    if index == 0 || rows[index - 1].section != row.section {
+                        SectionHeading(label: row.section)
+                    }
                     FocusItem(
                         id: row.id, model: focus,
                         menu: { model.isCustom(row.id) ? resetMenu(row) : nil },
@@ -238,8 +235,7 @@ struct GameSettingsScreen: View {
         if let popup { popup.capture(command, navigator: navigator, feedback: actions.feedback, close: closePopup); return true }
         switch command {
         case .previousTab, .nextTab:
-            guard tabs.count > 1 else { return false }
-            select(current.step(command == .nextTab ? 1 : -1, among: tabs), sound: .tab)
+            select(GameSettingsModel.step(tab, by: command == .nextTab ? 1 : -1), sound: .tab)
             return true
         case .left, .right:
             guard let row = focusedRow else { return false }
@@ -285,7 +281,30 @@ struct GameSettingsScreen: View {
             actions.feedback?.play(.error)
             return
         }
+        // A text row opens the same dialog as in Settings and writes this app's value
+        if case .text = row.value {
+            openTextDialog(row)
+            return
+        }
         if model.step(row.id, by: 1) { actions.feedback?.play(row.value.changeCue) }
+    }
+
+    /// A text row's dialog, as Settings' (`SettingsScreen.openTextDialog`): the row's name, its help, one field with the
+    /// value, Save. A value that does not fit says why in a toast and keeps the dialog open.
+    private func openTextDialog(_ row: SettingRow) {
+        guard case .text(let value) = row.value else { return }
+        actions.layers.openDialog(DialogSpec(
+            title: row.label, note: SettingsCatalog.spec(row.id)?.help ?? "",
+            fields: [DialogField(icon: row.icon, initial: value, maxLength: 32)],
+            confirm: L("settings_actions_save")
+        ) { [model, actions] values in
+            if let error = model.setText(row.id, values.first ?? "") {
+                actions.feedback?.play(.error)
+                actions.toasts.show(error, icon: Symbols.error)
+                return false
+            }
+            return true
+        })
     }
 
     /// A tap on a row (rules in ``RowTouch/of(_:wasFocused:enabled:canPopup:)``): the first tap focuses it and shows its help, a
@@ -389,9 +408,9 @@ private struct CustomChip: View {
 private struct GameSettingsPanel: View {
     let app: String
     let row: (row: SettingRow, custom: Bool, profile: String, current: String)?
-    let streamCount: Int
-    let displayCount: Int
-    private var count: Int { streamCount + displayCount }
+    /// The custom counts of Stream, Display, Audio and Controls.
+    let counts: [Int]
+    private var count: Int { counts.reduce(0, +) }
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -456,7 +475,7 @@ private struct GameSettingsPanel: View {
             } else {
                 L("settings_game_currently", source.current)
             }
-        } ?? GameSettingsText.summary(stream: streamCount, display: displayCount)
+        } ?? GameSettingsText.summary(counts)
         let shape = RoundedRectangle(cornerRadius: stage.px(20))
         return VStack(alignment: .leading, spacing: stage.px(8)) {
             HStack(spacing: stage.px(10)) {

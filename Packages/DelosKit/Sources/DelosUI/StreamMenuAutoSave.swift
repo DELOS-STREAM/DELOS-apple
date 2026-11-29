@@ -1,18 +1,18 @@
 import DelosData
 import Foundation
 
-/// The stream menu's settings that are kept for the running game as the player sets them (`MenuSavedSetting`,
-/// settings/MenuAutoSave.kt:4).
+/// The stream menu's settings that are kept as the player sets them, their last value winning (`MenuSavedSetting`,
+/// settings/MenuAutoSave.kt:35).
 enum MenuSavedSetting: Sendable {
     case upscaler, frameGeneration, gyroSmoothing
 }
 
-/// Keeps what the stream menu sets as the game's own settings (`MenuAutoSave` of DELOS for Android,
-/// settings/MenuAutoSave.kt:6-41): a change only marks the setting, and its live value is written once, ``delay`` after the
-/// last change (a slider drag or a held direction writes once, when it settles), or at once by ``flush()`` (the menu closed,
-/// the stream ended). Nothing is written without a change, so opening the menu writes nothing, and the profile is never
-/// touched: [write] receives the game's overrides only. Time comes from [clock] (seconds) so the logic is testable; the
-/// owner calls ``tick()`` once ``nextDelay()`` has passed.
+/// Keeps what the stream menu sets (`MenuAutoSave` of DELOS for Android, settings/MenuAutoSave.kt:34-69): a change only
+/// marks the setting, and its live value is written once, ``delay`` after the last change (a slider drag or a held
+/// direction writes once, when it settles), or at once by ``flush()`` (the menu closed, the stream ended). Nothing is
+/// written without a change, so opening the menu writes nothing. [write] decides where the values go (``MenuSaveRule``
+/// on a PC). Time comes from [clock] (seconds) so the logic is testable; the owner calls ``tick()`` once ``nextDelay()``
+/// has passed.
 @MainActor
 final class MenuAutoSave {
     static let delay: TimeInterval = 0.5

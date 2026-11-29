@@ -1610,20 +1610,39 @@ game's colors in its menu tile, hidden games, wrap-around in the row and per-gam
 
 ## App settings
 
-The game menu's App settings opens `GameSettingsScreen` (Android's `GameSettingsScreen.kt`, docs/PER_APP_SETTINGS.md): the
-stream settings that exist here (resolution, frame rate, bitrate, codec, frame pacing, host audio) for one app, stored per
-profile, PC and app (`GameSettingsStore`, UserDefaults, only what the app overrides). A setting the app does not override
-follows the profile, also when the profile changes later; one it overrides stays custom even when it equals the profile's
-value. The row shows the CUSTOM badge and "Profile: <value>"; X, the row's menu or the round button on touch resets it,
-Reset all resets every row, each with an Undo toast that puts back only what the reset removed. A new profile copies the
-overrides with its other settings; removing a profile or a PC forgets them. A stream takes its settings from
-`ShellActions.streamSettings(hostID:appID:)` (the profile's with the app's laid over them), the one place a start reads
-them. A cover with custom settings has a tune pill beside the hidden one. The banner (`GameBanner`, 290 px, 220 compact) is the
-app's hero, cover or box art blurred like the app's background over the placeholder art, under a scrim and fading into the
-page; the list starts at x 132 and ends 38 px before the panel (`GameSettingsLayout`), the panel is the global settings' glass
-panel with the impact legend, and the Stream and Display tabs (`TabRow`, with the count of custom settings as a badge) show when
-Display has a row (HDR is the one display setting that exists). Not ported: Android's other Display rows (upscaler, scaling,
-virtual display), PyroWave chroma, gyro rows and the per-codec bitrate slots, none of which exist here.
+The game menu's App settings opens `GameSettingsScreen` (Android's `GameSettingsScreen.kt`, docs/PER_APP_SETTINGS.md): every
+row of Settings' Stream, Display, Audio and Controls tabs, with Settings' sections, order, hardware rules and dependencies,
+less the app-wide rows (`GameSettingsModel.appWide`, Android's `APP_WIDE`: interface sounds and haptics, the stream menu
+buttons, swipe and Back game bar, the link test rows, Import custom keys, the custom keys help, Reset on-screen controls and
+DELOS for Apple's own Preview on-screen controls). The per-game keys are `GameSettingsOverride.Key` (`stream`, `display`,
+`audio`, `controls`), stored per profile, PC and app (`GameSettingsStore`, UserDefaults, only what the app overrides). Android
+keys with no setting here are left out: `list_pyrowave_chroma`, `pref_low_latency_frame_balance`,
+`checkbox_ultra_low_latency`, `checkbox_auto_orientation`, `checkbox_auto_invert_video_resolution`, `checkbox_enable_audiofx`,
+`checkbox_sound_on_device`, `checkbox_usb_driver`, `checkbox_usb_bind_all`, `checkbox_dualsense_usb`,
+`checkbox_enable_joyconfix`, `checkbox_trackpad_drag_drop_vibration`, `seekbar_trackpad_drag_drop_threshold`,
+`checkbox_force_qwerty` and `checkbox_ignore_synth_events`. Rumble feel is one row stored as one key (`list_rumble_feel`,
+the preset's name; `RumbleConfiguration` keeps the preset as one value where Android stores its twelve `RUMBLE_FEEL_KEYS`);
+the statistics overlay is Android's two switches over `StatisticsOverlay` (compact applies only while shown). Text rows
+(custom resolution, refresh rate, manual bitrate) open Settings' dialog and write the app's value.
+
+A setting the app does not override follows the profile, also when the profile changes later; one it overrides stays custom
+even when it equals the profile's value. The row shows the CUSTOM badge and "Profile: <value>"; X, the row's menu or the
+round button on touch resets it, Reset all resets every row, each with an Undo toast that puts back only what the reset
+removed. A new profile copies the overrides with its other settings; removing a profile or a PC forgets them. A stream takes
+its settings from `ShellActions.streamSettings(hostID:appID:)` (the profile's with the app's laid over them), the one place a
+start reads every per-game key; the rumble settings reloaded during a stream merge the app's too. A cover with custom
+settings has a tune pill beside the hidden one. The banner (`GameBanner`, 290 px, 220 compact) is the app's hero, cover or
+box art blurred like the app's background over the placeholder art, under a scrim and fading into the page; the list
+starts at x 132 and ends 38 px before the panel (`GameSettingsLayout`), with Settings' section headings; the panel is the
+global settings' glass panel with the impact legend; the four tabs (`TabRow`, L1/R1) carry the count of custom settings as
+a badge and the panel's summary names all four counts (`settings_game_summary`).
+
+The stream menu saves where the value comes from (`MenuSaveRule`, DelosData; Android's MenuAutoSave.kt:16-32): a key the
+app already has its own value for is written as the app's override, any other key to the profile, so Settings shows it.
+It covers the touchscreen mode, the statistics overlay, on-screen controls show/hide and opacity, touch sensitivity, the
+local cursor, the upscaler, frame generation and gyro smoothing (the last three debounced by `MenuAutoSave`), rumble feel
+and rumble intensity (`StreamScreen` wires them to `ShellActions.keepStreamSettings`). A PlayStation stream keeps writing
+its PlayStation settings.
 
 ## Input kind and the hints
 

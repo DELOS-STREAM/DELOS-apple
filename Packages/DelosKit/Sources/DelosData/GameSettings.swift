@@ -1,10 +1,12 @@
+import DelosInput
 import DelosMedia
 import Foundation
 
-/// The settings one app overrides in a profile (`GameSettingsStore` of DELOS for Android, docs/PER_APP_SETTINGS.md): its
-/// `STREAM_KEYS` and `DISPLAY_KEYS`. A setting that is not set follows the profile; one that is set is custom for the
-/// app, even when it equals the profile's value. The profile's own settings are never written. Each codec also keeps the
-/// app's own bitrate (the codec bitrate slots), which never reach a stream.
+/// The settings one app overrides in a profile (`GameSettingsStore` of DELOS for Android, docs/PER_APP_SETTINGS.md): every
+/// stored setting of Settings' Stream, Display, Audio and Controls tabs but the app-wide ones (``Key``). A setting that is
+/// not set follows the profile; one that is set is custom for the app, even when it equals the profile's value. The
+/// profile's own settings are never written. Each codec also keeps the app's own bitrate (the codec bitrate slots), which
+/// never reach a stream.
 public struct GameSettingsOverride: Codable, Equatable, Sendable {
     /// What the app asks for as its resolution: the display's own, or a fixed one.
     public enum Resolution: Codable, Equatable, Sendable {
@@ -12,41 +14,165 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         case fixed(StreamResolution)
     }
 
-    /// The overridable settings, in the order of the screen (Android's keys): the Stream tab, then the Display tab.
-    public enum Key: String, CaseIterable, Sendable {
-        case resolution = "list_resolution"
-        case frameRate = "list_fps"
-        case bitrate = "seekbar_bitrate_kbps"
-        case codec = "video_format"
-        case framePacing = "frame_pacing"
-        case asyncDecode = "checkbox_async_decode"
-        case gamepadMotionSensors = "checkbox_gamepad_motion_sensors"
-        case gamepadMotionFallback = "checkbox_gamepad_motion_fallback"
-        case forceDeviceMotion = "checkbox_force_device_motion"
-        case gyroSmoothing = "seekbar_gyro_smoothing"
-        /// Playing the app's audio on the PC as well (an override Android's list does not have).
-        case hostAudio = "checkbox_host_audio"
-        case hdr = "checkbox_enable_hdr"
-        case fullRange = "checkbox_full_range"
-        case videoScaleMode = "list_video_scale_mode"
-        case vrr = "list_vrr"
-        case resolutionScaleFactor = "seekbar_resolution_scale_factor"
-        case useVirtualDisplay = "checkbox_use_virtual_display"
-        case enforceDisplayMode = "checkbox_enforce_display_mode"
-        case upscaler = "checkbox_sgsr"
-        case upscalerMode = "list_sgsr_quality"
-        case upscalerSharpness = "seekbar_sgsr_sharpness"
-        case upscalerSupersampling = "list_sgsr_supersampling_level"
-        case frameGeneration = "list_frame_generation"
+    /// A per-game setting by Android's key (`GameSettingsStore.KEYS`, GameSettingsStore.kt:117-150): the rows of Settings'
+    /// Stream, Display, Audio and Controls tabs in their sections and order, less the app-wide rows (`APP_WIDE`, ported as
+    /// `GameSettingsModel.appWide`).
+    ///
+    /// Android keys DELOS for Apple has no setting for, so they are not here: `list_pyrowave_chroma`,
+    /// `pref_low_latency_frame_balance`, `checkbox_ultra_low_latency`, `checkbox_auto_orientation`,
+    /// `checkbox_auto_invert_video_resolution`, `checkbox_enable_audiofx`, `checkbox_sound_on_device`, `checkbox_usb_driver`,
+    /// `checkbox_usb_bind_all`, `checkbox_dualsense_usb`, `checkbox_enable_joyconfix`, `checkbox_trackpad_drag_drop_vibration`,
+    /// `seekbar_trackpad_drag_drop_threshold`, `checkbox_force_qwerty` and `checkbox_ignore_synth_events`. Rumble feel is one
+    /// key here (`list_rumble_feel`, the preset's name), where Android stores the preset's keys (`RUMBLE_FEEL_KEYS`):
+    /// ``RumbleConfiguration`` keeps the preset as one value.
+    public struct Key: RawRepresentable, Hashable, CaseIterable, Sendable {
+        public let rawValue: String
 
-        /// The keys of the Display tab (`DISPLAY_KEYS`); the others are the Stream tab's.
-        public static let display: [Key] = [
-            .hdr, .fullRange, .videoScaleMode, .vrr, .resolutionScaleFactor, .useVirtualDisplay, .enforceDisplayMode,
-            .upscaler, .upscalerMode, .upscalerSharpness, .upscalerSupersampling, .frameGeneration,
+        /// Nil for a key that is not a per-game setting.
+        public init?(rawValue: String) {
+            guard Self.names.contains(rawValue) else { return nil }
+            self.rawValue = rawValue
+        }
+
+        public init?(_ setting: SettingKey) { self.init(rawValue: setting.rawValue) }
+
+        private init(_ rawValue: String) { self.rawValue = rawValue }
+
+        // The keys with a field of their own in the override
+        public static let resolution = Key("list_resolution")
+        public static let frameRate = Key("list_fps")
+        public static let bitrate = Key("seekbar_bitrate_kbps")
+        public static let codec = Key("video_format")
+        public static let framePacing = Key("frame_pacing")
+        public static let hdr = Key("checkbox_enable_hdr")
+        public static let hostAudio = Key("checkbox_host_audio")
+        // Kept in ``GameSettingsOverride/values`` like the catalog's keys, with a field of their own in ``StreamSettings``
+        public static let perfOverlay = Key("checkbox_enable_perf_overlay")
+        public static let perfOverlayLite = Key("checkbox_enable_perf_overlay_lite")
+        public static let rumbleEnabled = Key("checkbox_enable_rumble")
+        public static let rumbleFeel = Key("list_rumble_feel")
+        public static let rumbleFallback = Key("checkbox_vibrate_fallback")
+        public static let rumbleDevice = Key("checkbox_enable_device_rumble")
+        public static let rumbleStrength = Key("seekbar_vibrate_fallback_strength")
+
+        /// `STREAM_KEYS`: Video, Timing, Network.
+        public static let stream: [Key] = [
+            .resolution, Key("edit_diy_w_h"), .frameRate, Key("checkbox_unlock_fps"), Key("custom_refresh_rate"), .codec, .bitrate,
+            Key("seekbar_metered_bitrate_kbps"), Key("edit_diy_bitrate"),
+            .framePacing, Key("checkbox_async_decode"),
+            Key("checkbox_prevent_packet_loss"),
         ]
+
+        /// `DISPLAY_KEYS`: Picture, Enhancement, Refresh, Displays, Statistics.
+        public static let display: [Key] = [
+            Key("list_video_scale_mode"), Key("seekbar_resolution_scale_factor"), Key("checkbox_enable_view_top_center"), .hdr,
+            Key("checkbox_full_range"),
+            Key("checkbox_sgsr"), Key("list_sgsr_quality"), Key("seekbar_sgsr_sharpness"), Key("list_sgsr_supersampling_level"),
+            Key("list_frame_generation"),
+            Key("list_vrr"), Key("checkbox_reduce_refresh_rate"), Key("checkbox_enforce_display_mode"),
+            Key("checkbox_use_virtual_display"), Key("checkbox_enable_fullexdisplay"), Key("checkbox_enable_pip"),
+            .perfOverlay, .perfOverlayLite, Key("ui_stats_position"),
+        ]
+
+        /// `AUDIO_KEYS`: Stream audio.
+        public static let audio: [Key] = [Key("list_audio_config"), .hostAudio]
+
+        /// `CONTROLS_KEYS`: Controllers, Rumble, Motion, Mouse and touch, On-screen controls, Physical keyboard, On-screen
+        /// keyboard, Send keys, Clipboard.
+        public static let controls: [Key] = [
+            Key("checkbox_multi_controller"), Key("seekbar_deadzone"), Key("checkbox_flip_face_buttons"),
+            Key("checkbox_gamepad_enable_battery_report"),
+            .rumbleEnabled, .rumbleFeel, Key("controller_rumble_intensity"), .rumbleFallback, .rumbleDevice, .rumbleStrength,
+            Key("checkbox_gamepad_motion_sensors"), Key("checkbox_gamepad_motion_fallback"), Key("checkbox_force_device_motion"),
+            Key("seekbar_gyro_smoothing"),
+            Key("checkbox_mouse_emulation"), Key("analog_scrolling"), Key("mouse_mode_list"), Key("checkbox_absolute_mouse_mode"),
+            Key("seekbar_trackpad_sensitivity_x"), Key("seekbar_trackpad_sensitivity_y"), Key("checkbox_trackpad_swap_axis"),
+            Key("checkbox_enable_touch_sensitivity"), Key("checkbox_enable_global_touch_sensitivity"),
+            Key("checkbox_enable_touch_sensitivity_rotation_auto"), Key("seekbar_touch_sensitivity_opacity_x"),
+            Key("seekbar_touch_sensitivity_opacity_y"), Key("seekbar_touchpad_sensitivity_opacity"),
+            Key("seekbar_touchpad_sensitivity_y_opacity"), Key("checkbox_remember_zoom_pan"), Key("checkbox_gamepad_touchpad_as_mouse"),
+            Key("checkbox_mouse_local_cursor"), Key("checkbox_mouse_nav_buttons"), Key("checkbox_multi_touch_gestures"),
+            Key("checkbox_show_onscreen_controls"), Key("seekbar_osc_opacity"), Key("checkbox_hide_osc_when_has_gamepad"),
+            Key("checkbox_vibrate_osc"), Key("checkbox_only_show_L3R3"), Key("checkbox_show_guide_button"),
+            Key("checkbox_enable_analog_stick_new"), Key("seekbar_osc_free_analog_stick_opacity"),
+            Key("checkbox_right_alt_as_meta"), Key("checkbox_enable_commit_text"),
+            Key("onscreen_keyboard_autofit"), Key("seekbar_onscreen_keyboard_height"), Key("seekbar_onscreen_keyboard_width"),
+            Key("list_onscreen_keyboard_align_mode"), Key("seekbar_keyboard_axi_opacity"), Key("checkbox_vibrate_keyboard"),
+            Key("checkbox_enable_sticky_modifier_key_virtual_keyboard"),
+            Key("checkbox_enable_clear_default_special_button"),
+            Key("checkbox_smart_clipboard_sync"), Key("checkbox_smart_clipboard_sync_toast"), Key("checkbox_hide_clipboard_content"),
+        ]
+
+        /// Every per-game key (`KEYS`), Stream, Display, Audio and Controls in turn.
+        public static let allCases: [Key] = stream + display + audio + controls
+
+        private static let names = Set(allCases.map(\.rawValue))
 
         /// The catalog setting behind the key, nil for the ones with a field of their own.
         public var setting: SettingKey? { SettingKey(rawValue: rawValue) }
+
+        /// The value of this key in [settings] as ``GameSettingsOverride/values`` keeps it; nil for a key with a field of its
+        /// own in the override (resolution, frame rate, bitrate, codec, frame pacing, HDR, host audio) and for a Custom
+        /// rumble feel (the Debug laboratory's edit, which is no preset).
+        public func stored(in settings: StreamSettings) -> StoredSetting? {
+            if let setting { return settings.value(setting) }
+            let rumble = settings.rumble
+            switch self {
+            case .perfOverlay: return .bool(settings.statisticsOverlay.isShown)
+            case .perfOverlayLite: return .bool(settings.statisticsOverlay == .compact)
+            case .rumbleEnabled: return .bool(rumble.enabled)
+            case .rumbleFeel: return rumble.activePreset.map { .text($0.rawValue) }
+            case .rumbleFallback: return .bool(rumble.deviceFallback)
+            case .rumbleDevice: return .bool(rumble.deviceEnabled)
+            case .rumbleStrength: return .int(rumble.deviceStrength)
+            default: return nil
+            }
+        }
+
+        /// Sets [value] (as ``stored(in:)`` reads it) in [settings]; a value the key does not take changes nothing. The
+        /// compact overlay applies only while the overlay is shown (``StatisticsOverlay`` has no compact choice while off);
+        /// a rumble feel is applied as its preset (`RumblePreferences.applyPreset`).
+        public func apply(_ value: StoredSetting, to settings: inout StreamSettings) {
+            if let setting {
+                settings.set(setting, value)
+                return
+            }
+            switch self {
+            case .perfOverlay:
+                guard let on = value.bool else { return }
+                if !on { settings.statisticsOverlay = .off } else if !settings.statisticsOverlay.isShown { settings.statisticsOverlay = .full }
+            case .perfOverlayLite:
+                guard let compact = value.bool, settings.statisticsOverlay.isShown else { return }
+                settings.statisticsOverlay = compact ? .compact : .full
+            case .rumbleEnabled: if let on = value.bool { settings.rumble.enabled = on }
+            case .rumbleFeel: if let preset = value.text.flatMap(RumblePreset.init(rawValue:)) { settings.rumble.applyPreset(preset) }
+            case .rumbleFallback: if let on = value.bool { settings.rumble.deviceFallback = on }
+            case .rumbleDevice: if let on = value.bool { settings.rumble.deviceEnabled = on }
+            case .rumbleStrength: if let strength = value.int { settings.rumble.deviceStrength = strength }
+            default: break
+            }
+        }
+
+        /// [value] as ``GameSettingsOverride/values`` keeps it (a slider clamped, an earlier build's value migrated); nil when
+        /// the key does not take it or has a field of its own.
+        func normalized(_ value: StoredSetting) -> StoredSetting? {
+            var settings = StreamSettings()
+            if let setting {
+                settings.set(setting, value)
+                // The controller rumble intensity lives in the rumble settings
+                if setting == .controllerRumbleIntensity { return value.int == nil ? nil : settings.value(setting) }
+                return settings.values[setting.rawValue]
+            }
+            switch self {
+            case .perfOverlay, .perfOverlayLite, .rumbleEnabled, .rumbleFallback, .rumbleDevice: return value.bool.map(StoredSetting.bool)
+            case .rumbleFeel: return value.text.flatMap(RumblePreset.init(rawValue:)).map { .text($0.rawValue) }
+            case .rumbleStrength:
+                guard value.int != nil else { return nil }
+                apply(value, to: &settings)
+                return stored(in: settings)
+            default: return nil
+            }
+        }
     }
 
     public var resolution: Resolution?
@@ -58,7 +184,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
     public var hdr: Bool?
     public var framePacing: FramePacing?
     public var playAudioOnHost: Bool?
-    /// The catalog settings the app overrides (keys of ``Key`` with a ``Key/setting``).
+    /// The app's own values of the keys without a field of their own here (``Key/stored(in:)``), by Android's key.
     public var values: [String: StoredSetting] = [:]
     /// The app's bitrate for each codec (`ui_game_<PC>_<app>_ui_codec_bitrate_<codec>`).
     public var codecBitrates: [String: Int] = [:]
@@ -103,7 +229,8 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         if let hdr { settings.hdr = hdr }
         if let framePacing { settings.framePacing = framePacing }
         if let playAudioOnHost { settings.playAudioOnHost = playAudioOnHost }
-        for (name, value) in values { if let key = SettingKey(rawValue: name) { settings.set(key, value) } }
+        // In the order of the keys: the overlay is shown before it is made compact
+        for key in Key.allCases { if let value = values[key.rawValue] { key.apply(value, to: &settings) } }
         settings.codecBitrates = codecBitrates
         return settings
     }
@@ -122,10 +249,21 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         if after.framePacing != before.framePacing { framePacing = after.framePacing }
         if after.playAudioOnHost != before.playAudioOnHost { playAudioOnHost = after.playAudioOnHost }
         for key in Key.allCases {
-            guard let setting = key.setting, after.value(setting) != before.value(setting) else { continue }
-            values[key.rawValue] = after.value(setting)
+            guard let value = key.stored(in: after), value != key.stored(in: before) else { continue }
+            // Turning the overlay off leaves the compact choice alone (`toggleHUD` writes only `checkbox_enable_perf_overlay`)
+            if key == .perfOverlayLite, !after.statisticsOverlay.isShown { continue }
+            values[key.rawValue] = value
         }
         codecBitrates = after.codecBitrates
+    }
+
+    /// Whether the app has its own value for [key] (`isCustom`).
+    public func isCustom(_ key: Key) -> Bool { keys.contains(key) }
+
+    /// Stores [value] as the app's own value of [key] (one without a field of its own, ``Key/stored(in:)``); a value the
+    /// key does not take is ignored.
+    public mutating func set(_ key: Key, _ value: StoredSetting) {
+        if let normalized = key.normalized(value) { values[key.rawValue] = normalized }
     }
 
     /// The setting follows the profile again; the bitrate also forgets every codec's bitrate.
@@ -182,12 +320,9 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         hdr = value(.hdr)
         framePacing = value(.framePacing)
         playAudioOnHost = value(.playAudioOnHost)
-        var settings = StreamSettings()
-        for (name, setting) in (value(.values) as [String: StoredSetting]?) ?? [:] {
-            guard let key = Key(rawValue: name)?.setting else { continue }
-            settings.set(key, setting)
+        values = ((value(.values) as [String: StoredSetting]?) ?? [:]).reduce(into: [:]) { kept, entry in
+            if let normalized = Key(rawValue: entry.key)?.normalized(entry.value) { kept[entry.key] = normalized }
         }
-        values = settings.values
         codecBitrates = ((value(.codecBitrates) as [String: Int]?) ?? [:]).filter { VideoCodec(rawValue: $0.key) != nil }
             .mapValues { min(max($0, StreamSettings.bitrateRange.lowerBound), StreamSettings.bitrateRange.upperBound) }
     }
@@ -260,5 +395,42 @@ public struct GameSettingsStore: Sendable {
         for name in defaults.dictionaryRepresentation().keys where name.hasPrefix(Self.prefix) {
             if matches(name.dropFirst(Self.prefix.count).split(separator: ".", omittingEmptySubsequences: false)) { defaults.removeObject(forKey: name) }
         }
+    }
+}
+
+/// Where the stream menu keeps a change (`MenuSaveRule` of DELOS for Android, MenuAutoSave.kt:16-32; owner, 2026-11-29: "a
+/// change in the stream menu is saved where the value comes from"): a key the app already has its own value for is written
+/// as the app's override, any other key to the profile, so Settings shows it. A stream without its app (no PC or app id)
+/// writes the profile only.
+public enum MenuSaveRule {
+    /// Writes each of [values] (by Android's key) where the rule says, in at most one write per store.
+    public static func save(
+        _ values: [String: StoredSetting], profile: String, hostID: String?, appID: Int?,
+        streams: StreamSettingsStore = StreamSettingsStore(), games: GameSettingsStore = GameSettingsStore()
+    ) {
+        var game = hostID.flatMap { host in appID.map { games.load(profile: profile, hostID: host, appID: $0) } }
+        var settings = streams.load(profile: profile)
+        var own = false, rest = false
+        // In the order of the keys: the overlay is shown before it is made compact
+        for key in GameSettingsOverride.Key.allCases {
+            guard let value = values[key.rawValue] else { continue }
+            if game?.isCustom(key) == true {
+                game?.set(key, value)
+                own = true
+            } else {
+                key.apply(value, to: &settings)
+                rest = true
+            }
+        }
+        if own, let game, let hostID, let appID { games.save(game, profile: profile, hostID: hostID, appID: appID) }
+        if rest { streams.save(settings, profile: profile) }
+    }
+
+    /// What the Overlay tile keeps (`toggleHUD`): whether the overlay is shown and, while it is, whether it is compact; off
+    /// leaves the compact choice alone.
+    public static func values(_ overlay: StatisticsOverlay) -> [String: StoredSetting] {
+        var values = [GameSettingsOverride.Key.perfOverlay.rawValue: StoredSetting.bool(overlay.isShown)]
+        if overlay.isShown { values[GameSettingsOverride.Key.perfOverlayLite.rawValue] = .bool(overlay == .compact) }
+        return values
     }
 }
