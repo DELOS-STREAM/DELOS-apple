@@ -47,6 +47,7 @@ public final class MenuInput {
 
     private let only: Set<MenuCommand>?
     private let handler: @MainActor (MenuCommand, Int) -> Void
+    private let glyphs: ControllerGlyphs
     private var observers: [NSObjectProtocol] = []
     private var stickDirection: [ObjectIdentifier: MenuCommand] = [:]
     /// The direction that is held (and who holds it: a button, a stick or a key) and its repeats.
@@ -71,17 +72,19 @@ public final class MenuInput {
     public init(only: Set<MenuCommand>? = nil, handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void) {
         self.only = only
         self.handler = handler
+        glyphs = .shared
         repeatAfter = Self.repeatAfter
         repeatEvery = Self.repeatEvery
     }
 
-    /// For tests: the repeat timing of a hold.
+    /// For tests: the repeat timing and the controller-presence fixture of the hints.
     init(
         only: Set<MenuCommand>? = nil, repeatAfter: Duration, repeatEvery: Duration,
-        handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void
+        glyphs: ControllerGlyphs = .shared, handler: @escaping @MainActor (MenuCommand, _ repeatCount: Int) -> Void
     ) {
         self.only = only
         self.handler = handler
+        self.glyphs = glyphs
         self.repeatAfter = repeatAfter
         self.repeatEvery = repeatEvery
     }
@@ -136,7 +139,7 @@ public final class MenuInput {
     ) {
         guard down.insert(source).inserted else { return }
         sourceDevices[source] = device
-        ControllerGlyphs.shared.note(input)
+        glyphs.note(input)
         release(nil)
         self.fromReturn = fromReturn
         handler(command, 0)
@@ -203,7 +206,7 @@ public final class MenuInput {
         } else {
             active = false
         }
-        if active { ControllerGlyphs.shared.note(.controller) }
+        if active { glyphs.note(.controller) }
     }
 
     /// Ends the repeats of [source] (nil: of whoever holds a direction).

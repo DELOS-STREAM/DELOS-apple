@@ -67,25 +67,28 @@ import Testing
 
     @Test func unmappedButtonsAndTheRightStickUpdateControllerHints() {
         let log = Log()
-        let input = input(log)
+        let glyphs = ControllerGlyphs()
+        glyphs.debugForce(.controller)
+        let input = MenuInput(repeatAfter: .seconds(3600), repeatEvery: .seconds(3600), glyphs: glyphs) { command, count in
+            log.items.append((command, count))
+        }
         let controller = GCController.withExtendedGamepad()
         let pad = controller.extendedGamepad!
         input.attach(controller)
         for button in [pad.leftTrigger, pad.rightTrigger, pad.rightThumbstickButton!] {
-            ControllerGlyphs.shared.note(.touch)
+            glyphs.note(.touch)
             button.setValue(1)
             controller.physicalInputProfile.valueDidChangeHandler?(controller.physicalInputProfile, button)
-            #expect(ControllerGlyphs.shared.kind == .controller)
+            #expect(glyphs.kind == .controller)
             button.setValue(0)
         }
-        ControllerGlyphs.shared.note(.touch)
+        glyphs.note(.touch)
         pad.rightThumbstick.setValueForXAxis(0.49, yAxis: 0)
         controller.physicalInputProfile.valueDidChangeHandler?(controller.physicalInputProfile, pad.rightThumbstick)
-        #expect(ControllerGlyphs.shared.kind == .touch)
+        #expect(glyphs.kind == .touch)
         pad.rightThumbstick.setValueForXAxis(0.5, yAxis: 0)
         controller.physicalInputProfile.valueDidChangeHandler?(controller.physicalInputProfile, pad.rightThumbstick)
-        #expect(ControllerGlyphs.shared.kind == .controller)
-        ControllerGlyphs.shared.note(.touch)
+        #expect(glyphs.kind == .controller)
     }
 
     #if os(macOS)
