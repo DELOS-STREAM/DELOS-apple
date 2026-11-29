@@ -4,10 +4,13 @@ import Foundation
 public struct PSVideoAccessUnit: Sendable, Equatable {
     public let data: [UInt8]
     public let frameNumber: Int
+    /// Also true for a non-IDR first I slice, matching the console's keyframe replies.
     public let isIDRFrame: Bool
     public let adaptiveIndex: Int
     public let recovered: Bool
     public let receiveTimeUs: UInt64
+    /// Propagated with this picture so decoder rejection is attributed without queue races.
+    public var referenceRewritten = false
 }
 
 /// Rebuilds video frames from Takion units (7.3). Confine this value to the stream actor.

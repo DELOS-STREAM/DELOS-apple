@@ -15,6 +15,8 @@ public struct PSHEVCReferences: Sendable {
     private var delivered: [Int] = []
     public private(set) var consoleRecovered = 0, rewritten = 0, dropped = 0
     public var usable: Bool { params != nil }
+    /// Parsing support alone cannot bridge a loss before the first delivered picture.
+    public var hasHeldPicture: Bool { usable && !delivered.isEmpty }
     public init() {}
     /// Parameter sets with their Annex B start codes; VPS is ignored.
     public mutating func parameterSet(_ nal: [UInt8], type: Int) {

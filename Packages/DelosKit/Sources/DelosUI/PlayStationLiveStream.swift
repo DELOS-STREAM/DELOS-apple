@@ -86,13 +86,13 @@ final class PlayStationLiveStream: StreamSteps {
         do {
             try audioSession.prepare(microphone: wantsMicrophone)
             try await session.start(request: request, options: options, listener: receiver, opened: opened,
-                                    configure: { stream in receiver.keyframe = { stream.requestKeyframe() } })
+                                    configure: { stream in receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) } })
         } catch PSSession.Failure.noSessionID {
             // A console just waking: one more try with a fresh session (PsConnection's SESSION_ID_TRIES)
             await session.close()
             do {
                 try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3, opened: opened,
-                                        configure: { stream in receiver.keyframe = { stream.requestKeyframe() } })
+                                        configure: { stream in receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) } })
             } catch {
                 DiagLog.e("PlayStation", "Connection retry failed: \(error)")
                 emit.yield(.stageFailed(.controlStreamStart, errorCode: -1))
@@ -173,7 +173,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     private var videoReady = false
     /// The console's frames on an even clock (it sends no capture time), for phase lock and Tide's pacer.
     private var clock: PSFrameClock
-    var keyframe: (@Sendable () -> Void)?
+    var keyframe: (@Sendable (Bool) -> Void)?
 
     init(video: VideoOutput, audio: AudioOutput, hdr: Bool, hevc: Bool, fps: Int, buffer: (start: Int, max: Int),
          swapChannels: Bool = false, events: AsyncStream<StreamEvent>.Continuation) {
@@ -216,7 +216,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         guard videoReady else { return }
         if video.submit(annexB: unit.data, frameNumber: unit.frameNumber, keyFrame: unit.isIDRFrame, receiveTimeUs: unit.receiveTimeUs,
                         hostTimeUs: clock.sourceTimeUs(index: unit.frameNumber, receivedUs: unit.receiveTimeUs), hdr: hdr) == .needIDRFrame {
-            keyframe?()
+            keyframe?(unit.referenceRewritten)
         }
     }
 

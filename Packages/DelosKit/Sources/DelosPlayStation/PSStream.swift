@@ -560,10 +560,13 @@ public final class PSStream: @unchecked Sendable {
                     lastMediaNs = DispatchTime.now().uptimeNanoseconds
                     if frame.recovered { repairedTotal += 1 }
                     if let accepted = recovery.accept(frame) { listener?.psStreamVideo(accepted) }
+                    repeatKeyframeRequest()
                 case .lost(let from, let to):
                     lostTotal += 1
-                    recovery.requireKeyframe()
-                    requestIDR(from: from, to: to)
+                    recovery.lost()
+                    DiagLog.w("PlayStation", "video loss \(from)..\(to), \(recovery.isBridging ? "bridging" : "waiting")")
+                    corrupt(from: from, to: to)
+                    repeatKeyframeRequest()
                     listener?.psStreamVideoLost()
                 }
             }
@@ -571,8 +574,10 @@ public final class PSStream: @unchecked Sendable {
             if let (a, b) = assembler.takeLoss() {
                 lostTotal += ((b - a) & 0xFFFF) + 1
                 if options.keyframeOnLoss {
-                    recovery.requireKeyframe()
-                    requestIDR(from: a, to: b)
+                    recovery.lost()
+                    DiagLog.w("PlayStation", "video loss \(a)..\(b), \(recovery.isBridging ? "bridging" : "waiting")")
+                    corrupt(from: a, to: b)
+                    repeatKeyframeRequest()
                     listener?.psStreamVideoLost()
                 } else { corrupt(from: a, to: b) }
             }
@@ -632,16 +637,11 @@ public final class PSStream: @unchecked Sendable {
             .message(6, PSProtoWriter().uint(1, UInt64(from)).uint(2, UInt64(to))).toByteArray())
     }
 
-    private func requestIDR(from: Int, to: Int) {
-        corrupt(from: from, to: to)
-        sendMessage(channel: 2, dataType: 0, PSMsg.simple(PSMsg.idrRequest))
-    }
-
     /// Asks the console for a keyframe now (the decoder lost its reference).
-    public func requestKeyframe() {
+    public func requestKeyframe(rewrittenPictureRejected: Bool = false) {
         queue.async {
             guard self.running else { return }
-            if !self.recovery.needsKeyframe { self.recovery.requireKeyframe() }
+            self.recovery.decoderRejected(rewritten: rewrittenPictureRejected)
             self.assembler.requestKeyframe()
             self.repeatKeyframeRequest()
         }

@@ -35,6 +35,127 @@ struct RecoveryTests {
         #expect(afterReset)
     }
 
+    private func bits(_ fields: [(Int, Int)]) -> [UInt8] {
+        var data: [UInt8] = []
+        var position = 0
+        for (value, count) in fields {
+            for shift in (0..<count).reversed() {
+                if position % 8 == 0 { data.append(0) }
+                data[position / 8] |= UInt8((value >> shift) & 1) << (7 - position % 8)
+                position += 1
+            }
+        }
+        return data
+    }
+
+    private func hevcRecovery(held: Bool = true) -> PSVideoRecovery {
+        let sps = bits([(0, 4), (0, 3), (1, 1), (0, 32), (0, 32), (0, 32),
+                        (1, 1), (1, 1), (2, 3), (2, 3), (0, 1), (1, 1), (1, 1),
+                        (1, 1), (0, 1), (1, 1), (1, 1), (1, 1),
+                        (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1),
+                        (0, 1), (0, 1), (0, 1), (0, 1), (1, 1), (0, 1)])
+        var recovery = PSVideoRecovery(hevc: true)
+        recovery.parameterSets([0, 0, 1, 66, 1] + PSHEVCReferences.escape(sps) + [0, 0, 1, 68, 1, 0xC0])
+        if held { _ = recovery.accept(hevcIntra(1), nowMs: 0) }
+        return recovery
+    }
+
+    private func hevcIntra(_ number: Int) -> PSVideoAccessUnit {
+        PSVideoAccessUnit(data: [0, 0, 1, 38, 1] + bits([(1, 1), (0, 1), (1, 1), (3, 3)]),
+                          frameNumber: number, isIDRFrame: true, adaptiveIndex: 0, recovered: false, receiveTimeUs: 0)
+    }
+
+    private func hevcP(_ number: Int) -> PSVideoAccessUnit {
+        // Picture n lists n-1 (used) and n-2 (held fallback).
+        PSVideoAccessUnit(data: [0, 0, 1, 2, 1] + bits([(1, 1), (1, 1), (2, 3), (number & 15, 4),
+                                                      (0, 1), (3, 3), (1, 1),
+                                                      (1, 1), (1, 1), (1, 1), (0, 1)]),
+                          frameNumber: number, isIDRFrame: false, adaptiveIndex: 0, recovered: false, receiveTimeUs: 0)
+    }
+
+    @Test func lossBridgesHeldHEVCReferenceAndKeepsRequesting() {
+        var recovery = hevcRecovery()
+        recovery.lost(nowMs: 10)
+        #expect(recovery.isBridging)
+        let firstRequest = recovery.shouldRequest(nowMs: 10)
+        #expect(firstRequest)
+        let original = hevcP(3)
+        let accepted = recovery.accept(original, nowMs: 20)
+        #expect(accepted?.data != original.data)
+        #expect(accepted?.referenceRewritten == true)
+        #expect(!recovery.needsKeyframe)
+        #expect(recovery.accept(hevcP(4), nowMs: 30) != nil)
+        let repeatedRequest = recovery.shouldRequest(nowMs: 260)
+        #expect(repeatedRequest)
+        _ = recovery.accept(hevcIntra(5), nowMs: 270)
+        #expect(!recovery.isBridging)
+        let requestAfterKeyframe = recovery.shouldRequest(nowMs: 520)
+        #expect(!requestAfterKeyframe)
+    }
+
+    @Test func lossWithoutHeldReferenceWaits() {
+        var recovery = hevcRecovery(held: false)
+        recovery.lost(nowMs: 10)
+        #expect(recovery.needsKeyframe)
+        #expect(!recovery.isBridging)
+        #expect(recovery.accept(hevcP(3), nowMs: 20) == nil)
+        var h264 = PSVideoRecovery(hevc: false)
+        _ = h264.accept(picture(true))
+        h264.lost(nowMs: 10)
+        #expect(h264.needsKeyframe)
+    }
+
+    @Test func threeUnbridgeablePicturesOrBridgingTimeoutWait() {
+        var recovery = hevcRecovery()
+        recovery.lost(nowMs: 10)
+        for number in 5...7 {
+            #expect(recovery.accept(hevcP(number), nowMs: 20) == nil)
+            #expect(recovery.needsKeyframe == (number == 7))
+        }
+        var timeout = hevcRecovery()
+        timeout.lost(nowMs: 10)
+        #expect(timeout.accept(hevcP(5), nowMs: 210) == nil)
+        #expect(!timeout.needsKeyframe)
+        #expect(timeout.accept(hevcP(6), nowMs: 211) == nil)
+        #expect(timeout.needsKeyframe)
+        let timeoutRequest = timeout.shouldRequest(nowMs: 211)
+        #expect(timeoutRequest)
+    }
+
+    @Test func nonIDRFirstISliceEndsWaiting() {
+        var assembler = PSVideoAssembler(hevc: true, fecDecoder: { _, _, _ in false })
+        let results = assembler.add(.init(frameIndex: 1, unitIndex: 0, unitsInFrame: 1, fecUnits: 0,
+                                          payload: [0, 0, 0, 0, 1, 2, 1, 0xD8]))
+        guard case .frame(let frame) = results.first else { Issue.record("Missing I slice"); return }
+        #expect(PSNAL.type(frame.data, hevc: true) == 1)
+        #expect(frame.isIDRFrame)
+        var recovery = PSVideoRecovery(hevc: true)
+        #expect(recovery.accept(frame) != nil)
+        #expect(!recovery.needsKeyframe)
+    }
+
+    @Test func threeDecoderRewriteRejectionsDisableBridgingAcrossProfiles() {
+        var recovery = hevcRecovery()
+        for attempt in 0..<3 {
+            let base = attempt * 4
+            let now = UInt64(attempt * 100)
+            if attempt > 0 { _ = recovery.accept(hevcIntra(base + 1), nowMs: now) }
+            recovery.lost(nowMs: now + 10)
+            let rewritten = recovery.accept(hevcP(base + 3), nowMs: now + 20)
+            #expect(rewritten?.referenceRewritten == true)
+            recovery.decoderRejected(rewritten: rewritten?.referenceRewritten == true, nowMs: now + 21)
+            #expect(recovery.needsKeyframe)
+        }
+        _ = recovery.accept(hevcIntra(13), nowMs: 400)
+        recovery.lost(nowMs: 410)
+        #expect(recovery.needsKeyframe)
+        #expect(!recovery.isBridging)
+        recovery.parameterSets([])
+        _ = recovery.accept(hevcIntra(14), nowMs: 420)
+        recovery.lost(nowMs: 430)
+        #expect(!recovery.isBridging)
+    }
+
     @Test func watchdogBoundaries() {
         #expect(PSStreamWatchdog.decision(quietMs: 0) == .healthy)
         #expect(PSStreamWatchdog.decision(quietMs: 2_500) == .healthy)
