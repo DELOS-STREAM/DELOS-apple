@@ -62,6 +62,24 @@ final class IntroPlayback {
         return heard * 1000
     }
 
+    func pause() {
+        player?.pause()
+        engine?.pause()
+    }
+
+    func resume() {
+        guard let engine, let player else { return }
+        do {
+            #if os(iOS) || os(tvOS)
+            try AVAudioSession.sharedInstance().setActive(true)
+            #endif
+            try engine.start()
+            player.play()
+        } catch {
+            stop()
+        }
+    }
+
     func stop() {
         player?.stop()
         engine?.stop()

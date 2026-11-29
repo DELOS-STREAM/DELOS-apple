@@ -502,7 +502,7 @@ public struct DelosRoot: View {
         // An "up" of a key may never come after the app lost the keyboard
         .onChange(of: scenePhase, initial: true) { _, now in
             if now != .active { input?.forgetDown() }
-            if now != .active { introPlayback.stop() }
+            if now == .active { introPlayback.resume() } else { introPlayback.pause() }
             // A process the system ends while the app is in front is an unclean exit (Apple TV's only signal of one)
             CrashReporter.setForeground(now == .active)
         }
