@@ -16,6 +16,9 @@ struct WelcomeIntro: View {
     @State private var playhead = 0.0
     @State private var finished = false
     @State private var center = CGPoint.zero
+    /// The scene is in front (`scenePhase == .active`), kept in state: the film's loop runs in a task that holds the view as it
+    /// was when the task began, so it would read the launch's `.inactive` for ever and keep the film on black.
+    @State private var inFront = false
 
     private static let letters = Array("DELOS") // l10n-ignore: product wordmark
     private var time: Double { reduced ? IntroTimeline.end : playhead }
@@ -52,6 +55,7 @@ struct WelcomeIntro: View {
             .onTapGesture { begin() }
         }
         .task(id: reduced) { await run() }
+        .onChange(of: scenePhase, initial: true) { _, now in inFront = now == .active }
         .onAppear {
             navigator.takeInput(focus) { command in
                 if ready {
@@ -156,7 +160,7 @@ struct WelcomeIntro: View {
             let now = clock.now
             let delta = last.duration(to: now)
             let ms = Double(delta.components.seconds) * 1000 + Double(delta.components.attoseconds) / 1e15
-            if scenePhase == .active {
+            if inFront {
                 let heard = sound ? playback.positionMs() : nil
                 if heard == 0 { silentMs += ms } else { silentMs = 0 }
                 if silentMs > IntroTimeline.soundStartTimeout { sound = false }
