@@ -130,12 +130,14 @@ private func streaming(
         controller.playStationSettings = PlayStationSettings(defaults: defaults)
         controller.playStationSettings.gyroAim = "off"
         guard case .rows(let rows) = controller.menuContent(.more) else { return }
-        #expect(rows.map(\.id) == [MenuRowID.zoom.rawValue, MenuRowID.touchSensitivity.rawValue,
-                                 MenuRowID.rumble.rawValue, "controller_rumble_intensity", "list_video_scale_mode",
-                                 "ps-create", "ps-gyro", MenuRowID.gyroSmoothing.rawValue])
+        #expect(rows.map(\.id) == ["ps-create", MenuRowID.rumble.rawValue, "controller_rumble_intensity",
+                                 "ps-gyro", MenuRowID.gyroSmoothing.rawValue, MenuRowID.zoom.rawValue,
+                                 "list_video_scale_mode", MenuRowID.touchSensitivity.rawValue])
+        #expect(rows.compactMap(\.section) == [.console, .controller, .display, .input])
         controller.playStationSettings.gyroAim = "always"
         guard case .rows(let enabledRows) = controller.menuContent(.more) else { return }
-        #expect(enabledRows.suffix(3).map(\.id) == ["ps-gyro-h", "ps-gyro-v", MenuRowID.gyroSmoothing.rawValue])
+        #expect(enabledRows.filter { ["ps-gyro-h", "ps-gyro-v", MenuRowID.gyroSmoothing.rawValue].contains($0.id) }.map(\.id)
+                == ["ps-gyro-h", "ps-gyro-v", MenuRowID.gyroSmoothing.rawValue])
         await controller.leave(quit: false)
     }
 
@@ -502,10 +504,10 @@ private func streaming(
         let long = "A very long command name that goes on and on forever"
         let (controller, _) = await streaming(brightness: FakeBrightness(), commands: ["Steam", long])
         guard case let .rows(more) = controller.menuContent(.more) else { Issue.record("More has rows"); return }
-        // Android's order (StreamMenuRoot.kt:484-501); no touchscreen here: no Zoom, Touch sensitivity or on-screen controls
+        // Android's category order; no touchscreen here: no Zoom, Touch sensitivity or on-screen controls.
         #expect(more.map(\.id) == [
-            "more-keys", "more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager", "more-mouse-mode",
-            "more-system-keyboard", "more-rumble", "controller_rumble_intensity", "brightness-screen", "more-gyro-smoothing",
+            "more-keys", "more-mouse-mode", "more-system-keyboard", "more-rumble", "controller_rumble_intensity",
+            "more-gyro-smoothing", "brightness-screen", "more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager",
         ])
         guard case let .pills(keys, _) = controller.menuContent(.keys) else { Issue.record("Keys has pills"); return }
         #expect(keys.count == 14 && keys.first?.label == L("game_menu_send_keys_esc"))

@@ -694,7 +694,8 @@ final class StreamController {
         case .main:
             return .rows([])
         case .more:
-            return .rows(menuVariant == .playStation ? playStationMoreRows : moreRows)
+            return .rows(StreamMoreSection.grouped(
+                menuVariant == .playStation ? playStationMoreRows : moreRows, playStation: menuVariant == .playStation))
         case .brightness:
             return .rows([
                 StreamMenuRow(

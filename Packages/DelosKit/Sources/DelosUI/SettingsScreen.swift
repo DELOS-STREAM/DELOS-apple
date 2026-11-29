@@ -671,8 +671,10 @@ extension StreamDevice {
 }
 
 /// A section's heading over its first row: its name in capitals.
-private struct SectionHeading: View {
+struct SectionHeading: View {
     let label: String
+    var topPadding: Double = 10
+    var lineHeight: Double?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -681,8 +683,9 @@ private struct SectionHeading: View {
             .font(DelosFonts.figtree(stage.tpx(16), .semibold))
             .tracking(stage.tpx(16) * 0.08)
             .foregroundStyle(colors.text3.color)
+            .frame(height: lineHeight.map { stage.tpx($0) })
             .padding(.leading, stage.px(26))
-            .padding(.top, stage.px(10))
+            .padding(.top, stage.px(topPadding))
             .padding(.bottom, stage.px(2))
     }
 }

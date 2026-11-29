@@ -102,7 +102,10 @@ private struct StreamPopover: View {
         case .rows(let list): rows = list.count
         case .pills: rows = 1
         }
-        let height = min(M.naturalHeight(rows: rows, textScale: stage.textScale), maxHeight)
+        let headings: Int
+        if case .rows(let list) = content { headings = list.lazy.filter { $0.section != nil }.count } else { headings = 0 }
+        let headingHeight = Double(headings) * (20 * stage.textScale + 4 + M.rowGap) + Double(max(0, headings - 1)) * 18
+        let height = min(M.naturalHeight(rows: rows, textScale: stage.textScale) + headingHeight, maxHeight)
         return PopoverPlacement(left: left, width: width, caretX: M.caretCenter(anchorX: anchorX, left: left, width: width), height: height)
     }
 
@@ -227,10 +230,18 @@ private struct PopoverContent: View {
     @ViewBuilder private func rowsView(menu: StreamMenuState, area: Double) -> some View {
         switch content {
         case .rows(let rows):
-            let overflows = M.rowsHeight(rows.count) > area
+            let headings = rows.lazy.filter { $0.section != nil }.count
+            let headingHeight = Double(headings) * (20 * stage.textScale + 4 + M.rowGap) + Double(max(0, headings - 1)) * 18
+            let overflows = M.rowsHeight(rows.count) + headingHeight > area
             FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: 26), end: FadeEdge(solid: 64))) {
                 VStack(spacing: stage.px(M.rowGap)) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        if let section = row.section {
+                            SectionHeading(label: section.label, topPadding: index == 0 ? 2 : 20, lineHeight: 20)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityAddTraits(.isHeader)
+                        }
                         FocusItem(
                             id: StreamMenuState.rowID(row.id), model: menu.focus, clickCue: row.enabled ? cue(row) : .error,
                             action: { if !menu.swallowsAccept(), row.enabled { row.activate() } },

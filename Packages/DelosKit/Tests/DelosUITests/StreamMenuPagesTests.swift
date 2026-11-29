@@ -6,6 +6,40 @@ import Testing
 
 @MainActor
 @Suite struct StreamMenuPagesTests {
+    @Test func moreCategoriesOrderRowsAndSkipHeadingsInFocus() {
+        let pcIDs = ["more-keys", "more-mouse-mode", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard",
+                     "more-touch-sensitivity", "more-rumble", "controller_rumble_intensity", "more-gyro-smoothing",
+                     "more-zoom", "brightness-screen", "more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"]
+        let psIDs = ["ps-create", "ps-microphone", "more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h",
+                     "ps-gyro-v", "more-gyro-smoothing", "more-zoom", "list_video_scale_mode", "more-onscreen-controls",
+                     "more-osc-opacity", "more-touch-sensitivity"]
+        for (ids, ps, sections) in [(pcIDs, false, [StreamMoreSection.input, .controller, .display, .pc]),
+                                    (psIDs, true, [.console, .controller, .display, .input])] {
+            let rows = ids.reversed().map { StreamMenuRow(id: $0, icon: "", label: "", value: .action, help: "", activate: {}) }
+            let grouped = StreamMoreSection.grouped(rows, playStation: ps)
+            #expect(grouped.map(\.id) == ids)
+            #expect(grouped.compactMap(\.section) == sections)
+            #expect(StreamMenuContent.rows(grouped).ids == ids.map { StreamMenuState.rowID($0) })
+            let firstHidden = StreamMoreSection.grouped(Array(grouped.dropFirst()), playStation: ps)
+            #expect(firstHidden.first?.section == sections.first)
+            #expect(firstHidden.compactMap(\.section) == sections)
+            for section in sections {
+                let visible = grouped.filter { row in
+                    // Remove one complete section, retaining all other visibility conditions.
+                    var active: StreamMoreSection?
+                    for candidate in grouped {
+                        if let heading = candidate.section { active = heading }
+                        if candidate.id == row.id { return active != section }
+                    }
+                    return false
+                }
+                #expect(!StreamMoreSection.grouped(visible, playStation: ps).compactMap(\.section).contains(section))
+            }
+        }
+        #expect(StreamMoreSection.grouped([], playStation: false).isEmpty)
+        #expect(StreamMoreSection.grouped([], playStation: true).isEmpty)
+    }
+
     @Test func theMenuWritesItsChangesOnceTheySettleOrWhenFlushed() {
         var now = 0.0
         var written: [[SettingKey: StoredSetting]] = []

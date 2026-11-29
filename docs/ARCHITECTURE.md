@@ -721,6 +721,17 @@ Live stream values and presentation-delay behavior on physical Apple devices are
 
 ### The stream menu
 
+More is one categorized list, matching Android's `StreamMenuLayout.kt:91-122` category contract. PC order is Input
+(Send keys, Mouse mode, On-screen controls, opacity, system keyboard, Touch sensitivity), Controller (Rumble feel,
+controller rumble intensity, Gyro smoothing), Display (Zoom, Screen brightness), PC (Send clipboard, Get clipboard,
+Commands, Task manager). PlayStation order is Console (Create, Microphone), Controller (Rumble feel, controller rumble
+intensity, Gyro aiming, left/right, up/down, Gyro smoothing), Display (Zoom, Video scale mode), Input (On-screen controls,
+opacity, Touch sensitivity). Existing platform and session visibility conditions remain: a category with no visible rows
+has no heading. Headings reuse Settings' uppercase Figtree SemiBold 16 / text3 / 0.08em style, with 20 px text line height,
+26 px left inset, 2 px top/bottom padding and 18 px extra above subsequent sections (`StreamMenuPopover.kt:476-486`).
+They carry the accessibility header trait, but never register with controller focus (`StreamMenuRoot.kt:605-613`).
+All actions stay one press away; no category subpages are added.
+
 The menu is Android's "Console tiles" (`docs/gui/STREAM_MENU.md` of DELOS for Android), one for one where the platform has
 the action. `StreamMenu` (`StreamDock.swift`) is the dock: 150 px glass tiles with a 42 px radius, 40 px apart, the tiles'
 top 452 stage px above the bottom edge, one 186 px ring that glides (560 ms) and breathes (2.6 s), a dark ramp over the

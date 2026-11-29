@@ -33,6 +33,8 @@ struct StreamMenuRow: Identifiable {
     var step: (@MainActor (Int) -> Void)?
     /// Replaces the value with a check and this word ("Active", "Problem").
     var confirmation: String?
+    /// Present only on the first visible row of a More category; never a focus item.
+    var section: StreamMoreSection?
 
     /// The slider's numbers for its touch popup and its text, nil for another row.
     var sliderSpec: SliderSpec? {
@@ -106,6 +108,50 @@ struct StreamMenuRow: Identifiable {
         } else if let next = stepped(direction) {
             set?(next)
         }
+    }
+}
+
+/// Android's More categories: one list, with headings outside the focus graph.
+enum StreamMoreSection: String, CaseIterable {
+    case input, controller, display, pc, console
+
+    var label: String {
+        switch self {
+        case .input: L("stream_menu_section_input")
+        case .controller: L("stream_menu_section_controller")
+        case .display: L("stream_menu_section_display")
+        case .pc: L("stream_menu_section_pc")
+        case .console: L("stream_menu_section_console")
+        }
+    }
+
+    private static let consoleGroups: [(StreamMoreSection, [String])] = [
+            (.console, ["ps-create", "ps-microphone"]),
+            (.controller, ["more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h", "ps-gyro-v", "more-gyro-smoothing"]),
+            (.display, ["more-zoom", "list_video_scale_mode"]),
+            (.input, ["more-onscreen-controls", "more-osc-opacity", "more-touch-sensitivity"])
+        ]
+    private static let pcGroups: [(StreamMoreSection, [String])] = [
+            (.input, ["more-keys", "more-mouse-mode", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard", "more-touch-sensitivity"]),
+            (.controller, ["more-rumble", "controller_rumble_intensity", "more-gyro-smoothing"]),
+            (.display, ["more-zoom", "brightness-screen"]),
+            (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])
+        ]
+
+    static func grouped(_ rows: [StreamMenuRow], playStation: Bool) -> [StreamMenuRow] {
+        let groups = playStation ? consoleGroups : pcGroups
+        var result: [StreamMenuRow] = []
+        result.reserveCapacity(rows.count)
+        for (section, ids) in groups {
+            var first = true
+            for id in ids {
+                guard var row = rows.first(where: { $0.id == id }) else { continue }
+                row.section = first ? section : nil
+                result.append(row)
+                first = false
+            }
+        }
+        return result
     }
 }
 

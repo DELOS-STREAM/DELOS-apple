@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Stream menu categories**: More groups its existing actions under Input, Controller, Display and PC headings,
+  or Console, Controller, Display and Input for PlayStation. Headings skip controller focus and empty groups disappear;
+  every action remains directly accessible in the same list.
 - **Interface sound cues**: the interface uses synthesized Csound sounds with four random takes per action, without
   repeating the previous take. Switches, slider steps, tabs, popups, notifications, controllers and stream transitions
   have dedicated sounds. Popup closing and the returning focus mix instead of cutting one another off; automatic
