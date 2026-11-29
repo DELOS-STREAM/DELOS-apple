@@ -1,6 +1,5 @@
 import DelosCore
 import Foundation
-import Network
 
 /// What a PlayStation stream reports. Called on the stream's own serial queue: hand work to other queues or actors from there.
 public protocol PSStreamListener: AnyObject, Sendable {
@@ -91,8 +90,8 @@ struct PSAVPacket: Sendable {
 /// The stream connection on UDP 9296 (sections 5 and 6): Takion handshake, BIG/BANG with ECDH, STREAMINFO, then AV packets,
 /// heartbeats, congestion reports and input feedback. One instance per session, as PsStream of DELOS for Android.
 ///
-/// Concurrency: every mutable field is touched only on `queue` (the connection's callbacks, the timers and the public calls all
-/// hop onto it), so the class is `@unchecked Sendable`; no lock is needed and no actor hop costs time per video datagram.
+/// Concurrency: protocol state is confined to `queue`. The dedicated socket reader only hands off datagrams and updates
+/// the lock-protected receive clock; it keeps draining the kernel buffer even while a listener or FEC blocks this queue.
 public final class PSStream: @unchecked Sendable {
     public struct Options: Sendable {
         /// Ask for a keyframe whenever frames go missing, not only when one cannot be rebuilt.
@@ -112,7 +111,7 @@ public final class PSStream: @unchecked Sendable {
     private let options: Options
     private let v12: Bool
     private let queue = DispatchQueue(label: "delos.ps.stream", qos: .userInteractive)
-    private var connection: NWConnection?
+    private var connection: PSUDPSocket?
     private var timers: [DispatchSourceTimer] = []
     private weak var listenerRef: (any PSStreamListener)?
 
@@ -226,33 +225,29 @@ public final class PSStream: @unchecked Sendable {
     }
 
     private func startOnConnection() async throws {
-        let params = NWParameters.udp
-        if request.dontFragment, let ip = params.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options {
-            ip.disableFragmentation = true
-        }
-        let c = NWConnection(host: NWEndpoint.Host(host), port: 9296, using: params)
-        try await connectWaiter.wait(on: queue, timeout: 5) {
+        try await connectWaiter.wait(on: queue, timeout: 5) { [self] in
             guard !self.closed else {
                 self.connectWaiter.finish(.failure(CancellationError()))
                 return
             }
-            self.connection = c
-            self.running = true
-            c.stateUpdateHandler = { [weak stream = self] state in
-                guard let stream, stream.running else { return }
-                switch state {
-                case .ready: stream.connectWaiter.finish(.success(()))
-                case .failed(let error), .waiting(let error):
-                    stream.connectWaiter.finish(.failure(error))
-                    stream.endOnQueue(reason: "UDP connection failed: \(error)")
-                case .cancelled:
-                    stream.connectWaiter.finish(.failure(CancellationError()))
-                    stream.endOnQueue(reason: "UDP connection cancelled")
-                default: break
-                }
+            do {
+                let socket = try PSUDPSocket(host: self.host, dontFragment: self.request.dontFragment)
+                self.connection = socket
+                self.running = true
+                DiagLog.i("PlayStation", "UDP receive buffer: requested=\(PSUDPSocket.requestedReceiveBuffer) effective=\(socket.receiveBuffer)")
+                socket.start(on: self.queue, receivedAt: { [weak self] now in
+                    guard let self else { return }
+                    self.receiveClock.withLock { self.lastReceiveNs = now }
+                }, receive: { [weak self] datagram in
+                    self?.receive(datagram)
+                }, failed: { [weak self] error in
+                    self?.endOnQueue(reason: "UDP receive failed: \(error)")
+                })
+                self.addTimer(every: .seconds(10)) { $0.logReceiveStatistics() }
+                self.connectWaiter.finish(.success(()))
+            } catch {
+                self.connectWaiter.finish(.failure(error))
             }
-            c.start(queue: self.queue)
-            self.receive()
         }
         try await handshake()
         let json = PSControlSession.launchSpecJSON(target: target, request: request, handshakeKey: handshakeKey)
@@ -344,8 +339,8 @@ public final class PSStream: @unchecked Sendable {
     }
 
     private func send(_ d: [UInt8]) {
-        guard running, let connection else { return }
-        connection.send(content: Data(d), completion: .idempotent)
+        guard running else { return }
+        connection?.send(d)
     }
 
     /// Advances the send key position by s + (s mod 16) and returns the position the packet uses (5.5).
@@ -389,21 +384,20 @@ public final class PSStream: @unchecked Sendable {
         }
     }
 
-    private func receive() {
-        connection?.receiveMessage { [weak self] data, _, _, error in
-            guard let self else { return }
-            if let data, !data.isEmpty, self.running {
-                self.receiveClock.withLock { self.lastReceiveNs = DispatchTime.now().uptimeNanoseconds }
-                var d = [UInt8](data)
-                switch d[0] & 0x0F {
-                case 0: self.onControl(d)
-                case 2, 3: self.onAV(&d)
-                default: break
-                }
-            }
-            if let error, self.running { self.endOnQueue(reason: "UDP receive failed: \(error)") }
-            if error == nil, self.running { self.receive() }
+    private func receive(_ datagram: [UInt8]) {
+        guard running, !datagram.isEmpty else { return }
+        var d = datagram
+        switch d[0] & 0x0F {
+        case 0: onControl(d)
+        case 2, 3: onAV(&d)
+        default: break
         }
+    }
+
+    private func logReceiveStatistics() {
+        guard let stats = connection?.takeStatistics() else { return }
+        // Darwin has no public per-socket UDP overflow counter; do not confuse protocol loss with kernel drops.
+        DiagLog.i("PlayStation", "UDP receive 10 s: datagrams=\(stats.received) socket-drops=unavailable processing-max-ms=\(Double(stats.maxProcessingNs) / 1_000_000) queue=\(stats.pending) queue-peak=\(stats.peakPending)")
     }
 
     private static func extend(_ low: UInt32, _ last: UInt64) -> UInt64 {
@@ -794,8 +788,7 @@ public final class PSStream: @unchecked Sendable {
         listenerRef = nil
         handshakeToken &+= 1
         connectWaiter.finish(.failure(CancellationError()))
-        connection?.stateUpdateHandler = nil
-        connection?.cancel()
+        connection?.stop()
         connection = nil
         if let w = bangWaiter { bangWaiter = nil; w.resume(throwing: PSStreamError("closed")) }
         if let w = handshakeStep { handshakeStep = nil; w.resume(throwing: PSStreamError("closed")) }

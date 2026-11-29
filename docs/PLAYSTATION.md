@@ -17,6 +17,19 @@ the cross-platform test vectors in `Packages/DelosKit/Tests/DelosPlayStationTest
 | `DelosMedia` | `VideoOutput.submit(annexB:)`, `MicrophoneCapture` | The console's access units into the decoder, the microphone as Opus |
 | `DelosUI` | `PlayStationLiveStream`, `PlayStationInput`, PlayStation shell, settings and menu | The stream steps, input mapping and screens |
 
+## Takion UDP receive
+
+The stream uses a connected BSD UDP socket on port 9296 with Android's `0x19000 * 4` receive buffer.
+A dedicated user-interactive reader drains datagrams into the existing serial protocol queue, preserving packet order
+without waiting for FEC, video submission, audio decoding or haptics callbacks. Sends use the same socket/source port.
+Stopping shuts down the socket to wake the reader; the reader owns the final close and queued packets are discarded.
+
+The `PlayStation` log records the requested and effective receive buffer at startup. Every ten seconds it reports
+datagrams received, maximum packet-processing time, current queue depth and peak queue depth for that interval.
+`socket-drops=unavailable` is explicit: Darwin has no public per-socket UDP overflow counter.
+Periodic frame losses alone do not prove socket overflow. Compare these counters with video-loss, audio-gap and
+assembly-time lines in a device capture; a processing stall can now grow the handoff queue without stopping reads.
+
 ## Platform limits
 
 | Area | Apple | Reason |
