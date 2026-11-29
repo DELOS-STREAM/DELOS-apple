@@ -411,7 +411,9 @@ struct TopBar: View {
                             Spacer(minLength: 0)
                         }
                         .animation(Self.backAnimation(backMotion, reduced: reduced), value: onBack != nil)
-                        if let navigation { TopNav(buttons: navigation.buttons, focus: navigation.focus).tvFocusSection() }
+                        // The navigation's buttons belong to the focus of the screen shown: they are made again per screen, the rest
+                        // of the bar stays (Android's one persistent `StatusBar`)
+                        if let navigation { TopNav(buttons: navigation.buttons, focus: navigation.focus).id(ObjectIdentifier(navigation.focus)).tvFocusSection() }
                         StatusCluster(wifi: wifi, battery: battery, clock: clock, cellularName: cellularName)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -490,6 +492,7 @@ private struct CompactStatusBar: View {
             left.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, stage.px(sideLeft))
             if let navigation = bar.navigation {
                 TopNav(buttons: navigation.buttons, focus: navigation.focus, buttonSize: StatusBarLayout.navButton)
+                    .id(ObjectIdentifier(navigation.focus))
                     .padding(.leading, stage.px(fit.navX))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

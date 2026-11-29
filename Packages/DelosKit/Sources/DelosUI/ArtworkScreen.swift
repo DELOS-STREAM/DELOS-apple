@@ -260,7 +260,7 @@ private struct BuiltInArtworkScreen: View {
             Text(L("artwork_builtin_note"))
                 .font(DelosFonts.figtree(stage.tpx(24)))
                 .foregroundStyle(colors.text2.color)
-            FocusItem(id: Self.backID, model: focus, clickCue: .back, action: { navigator.back() }) { focused in
+            FocusItem(id: Self.backID, model: focus, clickCue: .back, action: { go { navigator.back() } }) { focused in
                 PillButton(label: L("artwork_builtin_back"), icon: Symbols.arrowBack, focused: focused)
             }
         }

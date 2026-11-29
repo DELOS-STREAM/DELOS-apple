@@ -217,7 +217,13 @@ struct SettingsScreen: View {
                 left: compact ? left : SettingsLayout.titleX,
                 right: compact ? stage.width - right - searchSize - SettingsLayout.searchGap : stage.width - SettingsLayout.titleX
             ) { next in
-                select(next, sound: .select, keepFocus: true)
+                // A touch or a click on a tab moves the focus to its first row (Android `selectTab`); on tvOS the tab itself
+                // is focusable and keeps the focus, and its own click already sounded
+                #if os(tvOS)
+                select(next, sound: nil, keepFocus: true)
+                #else
+                select(next, sound: .tab)
+                #endif
             }
                 .frame(height: stage.targetPx(66))
                 .frame(maxWidth: .infinity)
@@ -267,7 +273,9 @@ struct SettingsScreen: View {
 
 
     private var list: some View {
-        ScrollView(.vertical, showsIndicators: false) {
+        // Worked out once per body: each row of the ForEach used to build the tab's whole list again for its section check
+        let rows = self.rows
+        return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
@@ -374,12 +382,12 @@ struct SettingsScreen: View {
         case CoversForm.key: actions.openSteamGridDBKeyDialog()
         case CoversForm.missing: Task { await actions.downloadArtwork(hostID: actions.libraryHostID, refresh: false) }
         case CoversForm.refresh: Task { await actions.downloadArtwork(hostID: actions.libraryHostID, refresh: true) }
-        case DevicesSetting.manageID: navigator.openFromNavigation(.devices)
-        case DevicesSetting.pairID: navigator.push(.pair)
+        case DevicesSetting.manageID: go { navigator.openFromNavigation(.devices, focus: actions.devicesFocus()) }
+        case DevicesSetting.pairID: go { navigator.push(.pair, focus: PairPCScreen.firstFocus(actions.hosts.hosts)) }
         case AboutSetting.welcomeID: actions.replayWelcome()
         case DebugInfoSetting.id: go { navigator.push(.debugInfo) }
         case AboutSetting.basedID, AboutSetting.versionID, CoversForm.choose: return
-        case StreamSettingsForm.oscPreview: navigator.push(.oscPreview)
+        case StreamSettingsForm.oscPreview: go { navigator.push(.oscPreview) }
         case LinkGuidanceRows.testID: testLink()
         case LinkGuidanceRows.useID: useRecommendedBitrate()
         case "option_reset_osc_preference":
@@ -576,10 +584,11 @@ struct SettingsScreen: View {
         withAnimation(.easeOut(duration: 0.2)) { popup = nil }
     }
 
-    /// [keepFocus]: the tab was chosen on the tab itself (tvOS), so the focus stays there.
-    private func select(_ next: SettingsTab, sound: Cue, keepFocus: Bool = false) {
+    /// [keepFocus]: the tab was chosen on the tab itself (tvOS), so the focus stays there. [sound]: nil when the tab's own
+    /// click has sounded already.
+    private func select(_ next: SettingsTab, sound: Cue?, keepFocus: Bool = false) {
         guard next != tab else { return }
-        feedback?.play(.tab)
+        if let sound { feedback?.play(sound) }
         tab = next
         if !keepFocus, let first = rows.first { focus.focus(AnyHashable(first.id)) }
     }

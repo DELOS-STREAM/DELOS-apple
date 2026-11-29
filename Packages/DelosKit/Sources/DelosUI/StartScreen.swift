@@ -324,8 +324,6 @@ public struct DelosRoot: View {
                             .opacity(navigator.screenHints.overviewViewer == nil ? 1 : 0)
                             .allowsHitTesting(navigator.screenHints.overviewViewer == nil)
                             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewer == nil)
-                            // The navigation's buttons belong to the focus of the screen shown
-                            .id(ObjectIdentifier(entry.focus))
                     }
                 }
                 .modifier(PortalBackdropBlur(active: actions.connection.portal.map { !$0.arriving } ?? false))
@@ -416,7 +414,7 @@ public struct DelosRoot: View {
         .environment(\.delosColors, colors)
         .environment(playStation)
         // The PlayStation tab's settings button and its console circles' Connect
-        .environment(\.openPlayStationSettings) { [navigator] in navigator.push(.playStationSettings) }
+        .environment(\.openPlayStationSettings) { [navigator] in go { navigator.push(.playStationSettings) } }
         .environment(\.playStationLauncher, NavigatorPlayStationLauncher(navigator: navigator))
         .environment(\.reducedMotion, systemReduceMotion || appearance.reducedMotion)
         .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil)
