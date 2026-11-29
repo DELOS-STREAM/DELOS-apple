@@ -52,11 +52,8 @@ struct PlayStationBackground: View {
         } action: { pictureSize = $0 }
         .task(id: pictureSize) {
             guard pictureSize.width > 0, pictureSize.height > 0 else { return }
-            let size = pictureSize
-            let population = await Task.detached(priority: .userInitiated) {
-                PlayStationDustPopulation(width: size.width, height: size.height)
-            }.value
-            guard !Task.isCancelled else { return }
+            let population = await PlayStationDustPopulation.shared(width: pictureSize.width, height: pictureSize.height)
+            guard !Task.isCancelled, population.width == pictureSize.width, population.height == pictureSize.height else { return }
             dust = PlayStationDustRenderer(population)
         }
         .ignoresSafeArea().allowsHitTesting(false)
@@ -65,4 +62,26 @@ struct PlayStationBackground: View {
         let gain = -1.35 * 0.82 * strength
         return Color(.sRGB, red: 1 - exp(gain * color.red), green: 1 - exp(gain * color.green), blue: 1 - exp(gain * color.blue))
     }
+}
+
+extension PlayStationDustPopulation {
+    /// The population of the last picture size, made once for every background that shows it: the background leaves the
+    /// view tree under a stream's picture and comes back as a new view, which takes the made population at once instead of
+    /// making it again. The making task is not tied to a view, so a view leaving early does not throw its result away.
+    @MainActor static func shared(width: Double, height: Double) async -> PlayStationDustPopulation {
+        if let made = sharedPopulation, made.width == width, made.height == height { return made }
+        if let making = sharedMaking, making.width == width, making.height == height { return await making.task.value }
+        let task = Task.detached(priority: .userInitiated) { PlayStationDustPopulation(width: width, height: height) }
+        sharedMaking = (width, height, task)
+        let made = await task.value
+        if sharedMaking?.width == width, sharedMaking?.height == height {
+            sharedPopulation = made
+            sharedMaking = nil
+            DiagLog.i("Background", "PlayStation dust: \(made.motes.count) motes for \(Int(width))x\(Int(height))")
+        }
+        return made
+    }
+
+    @MainActor private static var sharedPopulation: PlayStationDustPopulation?
+    @MainActor private static var sharedMaking: (width: Double, height: Double, task: Task<PlayStationDustPopulation, Never>)?
 }

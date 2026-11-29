@@ -145,12 +145,23 @@ final class ControllerHaptics {
             }
         }
         let motor = Motor(engine: engine) { [weak self] message in
-            if self?.problem == nil { DiagLog.e("Rumble", "Haptic playback failed: \(message)") }
-            self?.problem = .failed(message)
+            guard let self else { return }
+            // The first start of a controller engine right after a stream's audio session came up failed with "Couldn't
+            // communicate with a helper application" (the haptic server). The engine is dropped and made again at the next
+            // rumble, a few times, before the failure counts as a problem.
+            let failures = (self.engineFailures[locality] ?? 0) + 1
+            self.engineFailures[locality] = failures
+            DiagLog.e("Rumble", "Haptic playback failed (\(locality.rawValue), \(failures)/\(Self.engineAttempts)): \(message)")
+            Task { @MainActor [weak self] in self?.motors[locality] = nil }
+            if failures >= Self.engineAttempts { self.problem = .failed(message) }
         }
         motors[locality] = motor
         return motor
     }
+
+    /// How many times a controller's engine is made again after a failed start before the rumble reports a problem.
+    private static let engineAttempts = 4
+    private var engineFailures: [GCHapticsLocality: Int] = [:]
 
     private func logMotorFailure(_ reason: String) {
         guard loggedMotorFailures.insert(reason).inserted else { return }

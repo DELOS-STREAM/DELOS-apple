@@ -440,6 +440,9 @@ struct StreamContent: View {
     /// When the exit scene began, and what it says.
     @State private var leavingSince: Date?
     @State private var exitPortal: Portal?
+    /// The screen's entrance (the shared screen transition, up to 0.56 s) has finished, so the launch scene covers the
+    /// screen and the start screen's background can stop drawing.
+    @State private var entered = false
 
     var body: some View {
         ZStack {
@@ -551,6 +554,10 @@ struct StreamContent: View {
         .onAppear {
             if director == nil { director = makeDirector() }
         }
+        .task {
+            try? await Task.sleep(for: .milliseconds(600))
+            entered = true
+        }
         .task { await loadLogo() }
         .task(id: controller.phase == .streaming) { await watchFirstFrame() }
         // The on-screen controls hide while a controller is the input in use (`checkbox_hide_osc_when_has_gamepad`)
@@ -655,8 +662,9 @@ struct StreamContent: View {
     }
 
     /// Whether the picture covers the screen, so the animated background is not drawn: while the stream runs and while the
-    /// launch scene (opaque until it opens) is up.
-    private var showsBlack: Bool { controller.phase == .streaming || launching }
+    /// launch scene (opaque until it opens) is up, once the screen's entrance is over. During the entrance the scene fades
+    /// in and the background must still show under it, or the screen goes black before the tunnel (Android keeps it too).
+    private var showsBlack: Bool { controller.phase == .streaming || (launching && entered) }
 
     /// Whether no other view of the stream screen can take the focus.
     private var holdsFocus: Bool {
