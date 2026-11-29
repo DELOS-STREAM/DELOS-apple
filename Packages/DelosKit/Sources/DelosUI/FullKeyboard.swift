@@ -257,13 +257,14 @@ private struct KeyRows: View {
             ring(layout)
         }
         .frame(height: stage.px(layout.rowTop(grid.rows.count) - KeyboardMetrics.gap), alignment: .topLeading)
-        .onChange(of: state.nudgeCount) { _, count in
-            guard count > 0, !reduced else { return }
+        .task(id: state.nudgeCount) {
+            guard state.nudgeCount > 0, !reduced else { return }
             withAnimation(Motion.spring(Motion.chevronBump * 0.4)) { nudge = 1 }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(Int(Motion.chevronBump * 0.4)))
-                withAnimation(Motion.spring(Motion.chevronBump * 0.6)) { nudge = 0 }
-            }
+            do {
+                try await Task.sleep(for: .milliseconds(Int(Motion.chevronBump * 0.4)))
+            } catch { return }
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.spring(Motion.chevronBump * 0.6)) { nudge = 0 }
         }
     }
 
