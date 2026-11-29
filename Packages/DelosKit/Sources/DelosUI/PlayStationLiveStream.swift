@@ -171,6 +171,8 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     private var jitter: PSAudioJitter
     private var audioReady = false
     private var videoReady = false
+    /// The console's frames on an even clock (it sends no capture time), for phase lock and Tide's pacer.
+    private var clock: PSFrameClock
     var keyframe: (@Sendable () -> Void)?
 
     init(video: VideoOutput, audio: AudioOutput, hdr: Bool, hevc: Bool, fps: Int, buffer: (start: Int, max: Int),
@@ -183,6 +185,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         self.events = events
         self.swapChannels = swapChannels
         jitter = PSAudioJitter(startFrames: buffer.start, maxFrames: buffer.max)
+        clock = PSFrameClock(fps: fps)
     }
 
     func psStreamStatus(_ text: String) {}
@@ -212,7 +215,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     func psStreamVideo(_ unit: PSVideoAccessUnit) {
         guard videoReady else { return }
         if video.submit(annexB: unit.data, frameNumber: unit.frameNumber, keyFrame: unit.isIDRFrame,
-                        receiveTimeUs: unit.receiveTimeUs, hdr: hdr) == .needIDRFrame {
+                        hostTimeUs: clock.sourceTimeUs(index: unit.frameNumber, receivedUs: unit.receiveTimeUs), hdr: hdr) == .needIDRFrame {
             keyframe?()
         }
     }

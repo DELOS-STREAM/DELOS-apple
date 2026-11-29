@@ -122,8 +122,9 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     }
 
     /// One frame that is already a whole Annex B access unit (a PlayStation stream's, which does not come through the core):
-    /// the same path as ``submit(_:)`` without the core's buffer chain. `hdr` is the stream's dynamic range (no metadata).
-    public func submit(annexB frame: [UInt8], frameNumber: Int, keyFrame: Bool, receiveTimeUs: UInt64, hdr: Bool) -> DecodeResult {
+    /// the same path as ``submit(_:)`` without the core's buffer chain. `hostTimeUs` is the frame's source time on the
+    /// receive clock (``DecodedFrame/sourceTime``); `hdr` is the stream's dynamic range (no metadata).
+    public func submit(annexB frame: [UInt8], frameNumber: Int, keyFrame: Bool, hostTimeUs: UInt64, hdr: Bool) -> DecodeResult {
         guard samples != nil else { return .ok }
         if !threadRaised {
             Self.raiseCurrentThread()
@@ -131,7 +132,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         }
         statistics.record(frameNumber: UInt32(truncatingIfNeeded: frameNumber), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr)
         if keyFrame, hdr != hdrActive { hdrActive = hdr; renderer.setHDR(hdr) }
-        let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: receiveTimeUs) }
+        let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
         let accepted = sample.map { renderer.enqueue($0) } ?? false
         return accepted ? .ok : .needIDRFrame
     }
