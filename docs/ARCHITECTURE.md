@@ -723,6 +723,10 @@ Back to library (Back on a cramped bar). A launch the PC refused shows Android's
 app minimized 525, quit foreign 599, denied 403). Try again first asks the PC (`StreamRetry`, Android's `retryStream`): it
 must answer as a paired PC within 4 s and list the game within 5 s. Otherwise the result closes with the ERROR cue and
 "<PC> cannot be reached" or "<game> is not available on <PC>"; a game the PC now lists under another id starts under it.
+Console retries create a fresh console session directly, without looking for a PC record. A result dismissed or left
+while the PC check runs cannot start another stream or show a retry-failure toast. Each launch attempt samples the
+renderer’s cumulative frame count before connecting; only a frame beyond that baseline releases the first-frame wait.
+Ending a console stream by backgrounding the app is client-initiated and shows no host-closed toast.
 
 During the stream the screen stays on (`isIdleTimerDisabled`), the system overlays are hidden and the system gestures
 deferred. `Navigator.commandCapture` gives the stream screen every controller and keyboard command first: while the
@@ -780,6 +784,9 @@ rise 90 px from .8 one after the other (100 ms + 42 ms each, 620 ms, the spring)
 240 ms); one clock drives them all, and reduced motion keeps the fades only. The row wraps: Right on the last tile goes to
 the first and Left on the first to the last (a held direction never reaches the menu, so it never wraps onto Quit by
 repeat). A row that does not fit a narrow stage keeps the tile size and scrolls with the focus.
+Reopening during the exit restarts the entrance with Resume focused. The animation timeline pauses after each entrance.
+Disconnect and Quit first finish the dock exit, with input still paused, then start leaving. Exit timing uses the tiles
+of the current PC or console variant. Popover titles use the same text-scale factor as their rows.
 
 The tiles are Resume, Keyboard (every device: the Delos full keyboard, `FullKeyboard*.swift`, below), Overlay (statistics), Brightness (iPhone and iPad: the screen's brightness for the
 length of the stream, given back when it ends or the app leaves the screen), More, Disconnect and Quit app. Brightness and
@@ -793,21 +800,18 @@ goes from a page to the row or tile that opened it and then resumes; a tap outsi
 the menu (`StreamController.tapOutside`), never quits and never sends a click to the game; the popover has a focus of its own and the dock's tile that opened it keeps its look. The model is
 `StreamMenuModel.swift` (tiles, pages, popover geometry), the state `StreamMenuState.swift` and `StreamController`.
 
-Bitrate, Send clipboard and Get clipboard have their actions (`StreamController.applyBitrate`, `sendClipboard`,
-`getClipboard`, below) but no tile or row yet. Left out of Android's menu, because the platform has no such action:
-Upscaler and Supersampling (the renderer has none), Zoom, Mouse mode and Local
-Left out of Android's menu, because the platform has no such action: Bitrate (the core cannot change the bitrate of a
-running stream), Upscaler and Supersampling (the renderer's controls exist, `VideoRenderer.setUpscaler` and `upscalerStatus`; the tiles do not yet), Send and Get clipboard, Zoom, Mouse mode and Local
-mouse cursor (touch is the trackpad only), Touch sensitivity, Rumble feel, Gyro
-smoothing. More has On-screen controls and, on iPhone and iPad, Open system keyboard (Android's Open Android keyboard: the
-system keyboard over the stream, what is typed goes to the PC as text, Return, Tab and Backspace as keys; `VideoHostView` is
-its first responder, it comes up once the menu has closed and goes down when the menu opens again or the stream stops
-running; the keys of an iPad's hardware keyboard go to the PC through GameController alone, so the keyboard does not type
-them a second time; debug builds log the row, the first responder's changes with the frames that caused a resign, the
-system keyboard's notifications, the hardware keyboard's connections and `MenuKeyOwnerView`'s claims as `KeyboardTileLog`,
-subsystem `io.github.meitoncz.delos`, category `KeyboardTile`). The captions of Overlay and More are empty: Android's texts
-describe its own statistics and rows; Keyboard's says D-pad, A and B, and names the system keyboard only where More has it.
-The recorded buttons only open the menu (the input is paused while the menu is open, so they cannot close it).
+Frame generation shows Off or the selected multiplier in its tile. Its multiplier row stays enabled whenever the
+renderer supports frame generation; choosing a multiplier while Off does not turn it on. PC changes last only for the
+current stream; console changes are saved in console settings (`StreamMenu.kt`).
+
+The console More page shares the PC page’s Zoom, On-screen controls, Opacity, Touch sensitivity and Rumble rows where
+the device supports them, followed by Create, Microphone where available, Gyro aim, its horizontal and vertical
+sensitivities only while aim is on, and Gyro smoothing (`StreamMenuRoot.kt`, `pageFocusKeys`). Gyro smoothing has the
+same visibility and source-enabled state as Settings.
+
+Recorded button combinations open the menu or close it once its opening grace has passed. Home taps and Escape holds
+remain open-only. Buttons held when control returns from the menu stay swallowed until released, including Resume’s A
+and Back’s B; an unrelated stick update cannot send them to the game.
 
 The Delos full keyboard (`FullKeyboard.kt` of Android) is a bar docked to the bottom with Android's 80 keys in six rows
 (`FullKeyboardKeys`), a gliding gold ring for the controller, a popup over a pressed character key, the A / B / L3 / X / Y
@@ -890,6 +894,8 @@ runs and keeps what it came to: accepted, limited by the host, or failed with An
 unsupported; 403: denied; another host error: rejected, with the host's message cut to 60 characters; anything else:
 unconfirmed) and the texts of the Bitrate page's Apply row (`statusText`, `failureText`). An answer that arrives after the
 stream ended is dropped.
+Each reconnect clears the previous runtime bitrate result and uses the new launch’s applied bitrate. Replies from a
+previous attempt cannot overwrite the current session’s bitrate or its Apply status.
 
 `HostClient.clipboard` reads `/actions/clipboard?type=text` (at most 16 MiB) and `sendClipboard` posts plain UTF-8 text to
 it; an answer with a body means the host does not support it (Sunshine). `ClipboardSync` (`StreamSteps.clipboard`, made
