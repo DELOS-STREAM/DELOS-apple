@@ -56,7 +56,10 @@ struct CueRepeatGuard {
 @MainActor
 public final class Feedback {
     public var soundsEnabled = true
-    public var hapticsEnabled = true
+    public var hapticsEnabled: Bool {
+        get { haptics.enabled }
+        set { haptics.enabled = newValue }
+    }
 
     private let sounds: any CueSoundPlaying
     private var focusSilenced = true
@@ -65,12 +68,19 @@ public final class Feedback {
     private let impact = UIImpactFeedbackGenerator(style: .medium)
     private let notification = UINotificationFeedbackGenerator()
     #endif
+    /// Each cue's haptics: on every connected controller that can vibrate, else on the device (``CueHaptics``).
+    private var haptics: CueHaptics!
 
     public init() {
         sounds = MediaCueSounds()
+        let pads = ControllerCueRumblers()
+        haptics = CueHaptics(device: { [weak self] in self?.deviceHaptic($0) }, controllers: { pads.current() })
     }
 
-    init(sounds: any CueSoundPlaying) { self.sounds = sounds }
+    init(sounds: any CueSoundPlaying, controllers: @escaping @MainActor () -> [any Rumbler] = { [] }) {
+        self.sounds = sounds
+        haptics = CueHaptics(device: { [weak self] in self?.deviceHaptic($0) }, controllers: controllers)
+    }
 
     /// The next focus change is not announced: the first focus of a screen is silent, like in the prototype.
     public func silenceNextFocus() {
@@ -99,8 +109,12 @@ public final class Feedback {
     public func play(_ cue: Cue, haptics: Bool = true) {
         playedCount += 1
         if soundsEnabled, !Self.debugMuted { sounds.play(cue) }
+        if haptics { self.haptics.play(cue) }
+    }
+
+    /// The device's own haptics for [cue] (the system's feedback generators; only iPhone has them).
+    private func deviceHaptic(_ cue: Cue) {
         #if os(iOS)
-        guard hapticsEnabled, haptics else { return }
         switch cue.haptic {
         case .tick: selection.selectionChanged()
         case .confirm: impact.impactOccurred()

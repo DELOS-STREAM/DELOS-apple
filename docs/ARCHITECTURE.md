@@ -970,13 +970,23 @@ Preparation and audio-session calls run on a dedicated serial queue, never on th
 the playback category with mixing outside a stream; an existing playback category and the stream's
 moviePlayback mode are preserved. UI cues never deactivate the shared session.
 The media volume controls sound; the ring/silent switch does not select the playback policy.
-iPhone and iPad also use matching system haptics. Interface sounds and haptics have independent toggles.
+Interface sounds and haptics have independent toggles. A cue's haptics go through `CueHaptics` (Android's
+`CueHaptics.kt`): to every connected external controller that can vibrate (`GCController.haptics` with a handles or
+whole-controller locality, not attached to the device; `ControllerCueRumbler`, one haptics-only engine per controller)
+as a 50 ms pulse for moves, 70 ms for confirmations and a double pulse for an error, and to the device's own system
+haptics (iPhone) only when no such controller is connected. Undo, toasts, a controller coming or going and the end of a
+stream never buzz. Limit, as against Android's f6cb0ddf6: a wired DualSense gets interface haptics only where the
+system offers it as a controller with haptics; Android's burst on its voice coils through the controller's USB audio
+interface has no counterpart here, because an iOS app has one audio output route (`AVAudioSession`), so playing on the
+controller's audio interface would move all of the app's sound, the stream's included, to the controller. Not verified
+on a real controller.
 
 Moving focus plays move except after an explicit focus-silence request. Activations use their item's cue, and
 an explicit action cue replaces that default instead of playing twice. Artwork filters already route chip
 activation through this path; reset is select, opening is open, and closing is back. The connect flow uses open,
 error on wake timeout, select on arrival and back on cancellation.
-`FeedbackTests`, `PolishFeedbackTests` and `ConnectFlowTests` cover suppression, de-duplication and flow cues.
+`FeedbackTests`, `CueHapticsTests`, `PolishFeedbackTests` and `ConnectFlowTests` cover suppression, de-duplication,
+haptics routing and flow cues.
 Physical-device media volume, silent-switch behavior, first-cue latency and mixing with a real stream are not verified.
 
 ## Glass
