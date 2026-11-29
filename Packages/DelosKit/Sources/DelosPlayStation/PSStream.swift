@@ -1,3 +1,4 @@
+import DelosCore
 import Foundation
 import Network
 
@@ -143,7 +144,7 @@ public final class PSStream: @unchecked Sendable {
     private var history: [[UInt8]] = []
     private var stateSentNs: UInt64 = 0
     private var audioUnits = 0
-    private var hapticAtNs: UInt64 = 0, hapticLeft = 0, hapticRight = 0
+    private var haptics = PSHaptics()
     private let receiveClock = NSLock()
     private var lastReceiveNs = DispatchTime.now().uptimeNanoseconds
     private var lastMediaNs = DispatchTime.now().uptimeNanoseconds
@@ -490,7 +491,10 @@ public final class PSStream: @unchecked Sendable {
         let dataType = fragmentType.removeValue(forKey: channel) ?? 0
         switch dataType {
         case 0: if let m = try? PSProtoMessage(whole) { onMessage(m) }
-        case 7 where whole.count >= 3: listener?.psStreamRumble(left: Int(whole[1]), right: Int(whole[2]))
+        case 7:
+            if let strength = PSHaptics.classicRumble(whole) {
+                listener?.psStreamRumble(left: strength.left, right: strength.right)
+            }
         case 9 where whole.count >= 25:
             listener?.psStreamPadInfo(red: Int(whole[9]), green: Int(whole[10]), blue: Int(whole[11]), motionReset: whole[12] != 0)
         case 9 where whole.count >= 17:
@@ -597,30 +601,29 @@ public final class PSStream: @unchecked Sendable {
         listener?.psStreamProfile(width: Int(p.uint(1) ?? 0), height: Int(p.uint(2) ?? 0), videoHeader: p.bytes(3) ?? [])
     }
 
-    /// One haptics unit (signed 16-bit stereo PCM) as the two motors' strength, 0 to 255: the mean level, scaled up.
     private func onHaptics(_ pcm: [UInt8]) {
-        var left = 0, right = 0, n = 0
-        var i = 0
-        while i + 4 <= pcm.count {
-            left += abs(Int(Int16(bitPattern: UInt16(pcm[i]) | UInt16(pcm[i + 1]) << 8)))
-            right += abs(Int(Int16(bitPattern: UInt16(pcm[i + 2]) | UInt16(pcm[i + 3]) << 8)))
-            n += 1
-            i += 4
+        let now = ProcessInfo.processInfo.systemUptime * 1000
+        guard let update = haptics.receive(pcm, nowMilliseconds: now) else { return }
+        // PsStream.kt:165 logs the first valid unit, including silent units, independently of changed strengths.
+        if update.first { DiagLog.i("PlayStation", "First DualSense haptics unit: \(pcm.count) bytes") }
+        if let strength = update.strength {
+            listener?.psStreamRumble(left: strength.left, right: strength.right)
         }
-        guard n > 0 else { return }
-        hapticAtNs = DispatchTime.now().uptimeNanoseconds
-        let l = min(255, left * Self.hapticGain / n / 128), r = min(255, right * Self.hapticGain / n / 128)
-        if l != hapticLeft || r != hapticRight {
-            hapticLeft = l; hapticRight = r
-            listener?.psStreamRumble(left: l, right: r)
-        }
+        logHapticsPeak(now: now)
     }
 
     /// Haptics that stopped arriving stop the motors after 100 ms.
     private func stopIdleHaptics() {
-        if hapticLeft != 0 || hapticRight != 0, DispatchTime.now().uptimeNanoseconds - hapticAtNs > 100_000_000 {
-            hapticLeft = 0; hapticRight = 0
-            listener?.psStreamRumble(left: 0, right: 0)
+        let now = ProcessInfo.processInfo.systemUptime * 1000
+        if let strength = haptics.stopIfIdle(nowMilliseconds: now) {
+            listener?.psStreamRumble(left: strength.left, right: strength.right)
+        }
+        logHapticsPeak(now: now)
+    }
+
+    private func logHapticsPeak(now: Double) {
+        if let peak = haptics.takeDiagnosticPeak(nowMilliseconds: now) {
+            DiagLog.i("PlayStation", "DualSense haptics peak: \(peak)/255")
         }
     }
 
@@ -798,8 +801,6 @@ public final class PSStream: @unchecked Sendable {
         if let w = handshakeStep { handshakeStep = nil; w.resume(throwing: PSStreamError("closed")) }
     }
 
-    /// Haptics PCM is quieter than a motor's full range: its mean level times this is the motor strength.
-    private static let hapticGain = 4
     /// Motion-only controller state goes out at most this often.
     private static let motionSendNs: UInt64 = 4_000_000
 }

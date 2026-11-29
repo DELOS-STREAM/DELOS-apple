@@ -32,6 +32,21 @@ the cross-platform test vectors in `Packages/DelosKit/Tests/DelosPlayStationTest
 
 Nothing here has been verified with a real console yet.
 
+## Controller vibration
+
+DualSense PCM units on audio marker 2 are reduced to each channel's peak (gain 4, capped at 255). Unlike Android's USB
+voice-coil path, Apple uses GameController's Core Haptics engines. Console strengths therefore have their own 25% motor
+floor and an 80 ms level hold; rapid updates change the intensity of a running continuous player, not its pattern.
+The PC rumble translator and presets are unchanged. Console vibration still obeys the rumble enable switch and device
+fallback strength, but does not use the PC feel presets. Classic type-7 rumble takes the same console motor path.
+Missing PCM units stop rumble after 100 ms (checked by the stream's existing 50 ms timer); an explicit stream/controller
+stop cancels any held level immediately.
+
+With diagnostic logging enabled, category `PlayStation` records the first valid unit of each session (even if silent),
+then at most one peak-strength line per second with nonzero haptics. A short burst is included at the next timer flush.
+No first-unit line means no valid PCM unit reached the reducer; classic rumble and adaptive triggers do not prove PCM
+arrival. Real-device feel still needs checking on an iPad with a DualSense; these tests do not exercise physical motors.
+
 ## Settings and pairing
 
 The console resolution choices are 360p, 720p and 1080p, with console-specific help for resolution, frame rate, codec and HDR.

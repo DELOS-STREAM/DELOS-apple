@@ -10,6 +10,7 @@ final class ControllerHaptics {
     private let controller: GCController?
     private var motors: [GCHapticsLocality: Motor] = [:]
     private var last = (low: UInt16(0), high: UInt16(0), left: UInt16(0), right: UInt16(0))
+    private var lastSource = RumbleSource.host
     private(set) var problem: RumbleProblem?
     private(set) var adaptiveTriggerUnsupported = false
     /// The strongest amplitude, 0...255, the motors issue now (kick and smoothing included); the Debug laboratory shows it.
@@ -20,7 +21,7 @@ final class ControllerHaptics {
             let saved = last
             stop()
             if configuration.enabled {
-                rumble(low: saved.low, high: saved.high)
+                rumble(low: saved.low, high: saved.high, source: lastSource)
                 rumbleTriggers(left: saved.left, right: saved.right)
             }
         }
@@ -40,20 +41,22 @@ final class ControllerHaptics {
     }
 
     /// [strength]: the device's strength in percent instead of the configured one (the on-screen controls' rumble is full).
-    func rumble(low: UInt16, high: UInt16, strength: Int? = nil) {
+    func rumble(low: UInt16, high: UInt16, strength: Int? = nil, source: RumbleSource = .host) {
         last.low = low
         last.high = high
+        lastSource = source
+        let profile = source == .playStation ? RumbleProfile() : configuration.translation
         guard configuration.enabled else { return }
         if controller == nil {
             motor(.all, active: low != 0 || high != 0)?.set(
-                low: low, high: high, profile: configuration.translation, strength: strength ?? configuration.deviceStrength)
+                low: low, high: high, profile: profile, strength: strength ?? configuration.deviceStrength, source: source)
         } else if controller?.haptics?.supportedLocalities.contains(.leftHandle) == true
                     && controller?.haptics?.supportedLocalities.contains(.rightHandle) == true {
-            motor(.leftHandle, active: low != 0)?.set(low: low, profile: configuration.translation)
-            motor(.rightHandle, active: high != 0)?.set(low: high, profile: configuration.translation)
+            motor(.leftHandle, active: low != 0)?.set(low: low, profile: profile, source: source)
+            motor(.rightHandle, active: high != 0)?.set(low: high, profile: profile, source: source)
         } else {
             let locality: GCHapticsLocality = controller?.haptics?.supportedLocalities.contains(.handles) == true ? .handles : .all
-            motor(locality, active: low != 0 || high != 0)?.set(low: low, high: high, profile: configuration.translation)
+            motor(locality, active: low != 0 || high != 0)?.set(low: low, high: high, profile: profile, source: source)
         }
     }
 
@@ -121,13 +124,14 @@ final class ControllerHaptics {
     }
 
     @MainActor
-    private final class Motor {
-        private let engine: CHHapticEngine
+    final class Motor {
+        private let output: any HapticMotorOutput
+        private let nowMilliseconds: () -> Double
         private let failed: @MainActor (String) -> Void
-        private var player: (any CHHapticAdvancedPatternPlayer)?
-        private var playing = false
         private var state = RumbleChannel()
         private var profile = RumbleProfile()
+        private var console = ConsoleRumbleChannel()
+        private var source = RumbleSource.host
         private var low: UInt16 = 0
         private var high: UInt16?
         private var strength = 100
@@ -137,9 +141,16 @@ final class ControllerHaptics {
         private var tick: Task<Void, Never>?
         private var pulseFailed = false
 
-        init(engine: CHHapticEngine, failed: @escaping @MainActor (String) -> Void) {
-            self.engine = engine
+        init(output: any HapticMotorOutput, nowMilliseconds: @escaping () -> Double = {
+            ProcessInfo.processInfo.systemUptime * 1000
+        }, failed: @escaping @MainActor (String) -> Void) {
+            self.output = output
+            self.nowMilliseconds = nowMilliseconds
             self.failed = failed
+        }
+
+        convenience init(engine: CHHapticEngine, failed: @escaping @MainActor (String) -> Void) {
+            self.init(output: CoreHapticMotorOutput(engine: engine), failed: failed)
             engine.stoppedHandler = { [weak self] _ in Task { @MainActor in self?.reset() } }
             engine.resetHandler = { [weak self] in Task { @MainActor in self?.reset() } }
         }
@@ -147,24 +158,50 @@ final class ControllerHaptics {
         private func reset() {
             tick?.cancel()
             tick = nil
-            player = nil
-            playing = false
+            output.reset()
             issued = -1
             state.reset()
+            console = ConsoleRumbleChannel()
         }
 
-        func set(low: UInt16, high: UInt16? = nil, profile: RumbleProfile, strength: Int = 100) {
-            if profile != self.profile { stop(); self.profile = profile; pulseFailed = false }
+        func set(low: UInt16, high: UInt16? = nil, profile: RumbleProfile, strength: Int = 100, source: RumbleSource = .host) {
+            if profile != self.profile || source != self.source {
+                if issued >= 0 { stop() }
+                self.profile = profile; self.source = source; pulseFailed = false
+            }
             self.low = low
             self.high = high
             self.strength = strength
-            update()
+            if source == .playStation {
+                let now = nowMilliseconds()
+                issue(min(255, console.set(low: low, high: high, nowMilliseconds: now) * strength / 100))
+                scheduleConsoleUpdate(now: now)
+            } else {
+                update()
+            }
+        }
+
+        func updateConsole() {
+            let now = nowMilliseconds()
+            issue(min(255, console.advance(nowMilliseconds: now) * strength / 100))
+            scheduleConsoleUpdate(now: now)
+        }
+
+        /// One outstanding wake-up, not a cancel/restart per PCM unit. issue() updates the existing continuous player.
+        private func scheduleConsoleUpdate(now: Double) {
+            guard tick == nil, let delay = console.nextUpdateMilliseconds(now: now) else { return }
+            tick = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+                guard !Task.isCancelled, let self else { return }
+                self.tick = nil
+                self.updateConsole()
+            }
         }
 
         private func update() {
             tick?.cancel()
             tick = nil
-            let now = ProcessInfo.processInfo.systemUptime * 1000
+            let now = nowMilliseconds()
             let output: Int
             if let high { output = state.single(low: low, high: high, profile: profile, nowMilliseconds: now) }
             else { output = state.motor(low, profile: profile, nowMilliseconds: now) }
@@ -181,27 +218,7 @@ final class ControllerHaptics {
         private func issue(_ amplitude: Int) {
             guard amplitude != issued else { return }
             do {
-                if amplitude == 0 {
-                    if playing { try player?.stop(atTime: CHHapticTimeImmediate) }
-                    playing = false
-                    issued = 0
-                    return
-                }
-                if player == nil {
-                    try engine.start()
-                    let pulse = pulseFailed ? 0 : profile.pulseMilliseconds / 1000
-                    let event = CHHapticEvent(eventType: .hapticContinuous,
-                        parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: 1)],
-                        relativeTime: 0, duration: pulse > 0 ? pulse : 30)
-                    let created = try engine.makeAdvancedPlayer(with: CHHapticPattern(events: [event], parameters: []))
-                    created.loopEnabled = true
-                    created.loopEnd = pulse > 0 ? pulse * 2 : 30
-                    player = created
-                }
-                try player?.sendParameters([CHHapticDynamicParameter(
-                    parameterID: .hapticIntensityControl, value: Float(amplitude) / 255, relativeTime: 0)],
-                    atTime: CHHapticTimeImmediate)
-                if !playing { try player?.start(atTime: CHHapticTimeImmediate); playing = true }
+                try output.set(amplitude: amplitude, pulseMilliseconds: pulseFailed ? 0 : profile.pulseMilliseconds)
                 issued = amplitude
             } catch {
                 ControllerHaptics.logger.error("Haptic playback failed: \(error.localizedDescription, privacy: .public)")
@@ -216,11 +233,8 @@ final class ControllerHaptics {
 
         func stop() {
             tick?.cancel()
-            if playing {
-                do { try player?.stop(atTime: CHHapticTimeImmediate) }
-                catch { ControllerHaptics.logger.error("Haptic stop failed: \(error.localizedDescription, privacy: .public)"); failed(error.localizedDescription) }
-            }
-            engine.stop()
+            do { try output.stop() }
+            catch { ControllerHaptics.logger.error("Haptic stop failed: \(error.localizedDescription, privacy: .public)"); failed(error.localizedDescription) }
             reset()
         }
     }
