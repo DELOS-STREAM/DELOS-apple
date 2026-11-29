@@ -21,7 +21,7 @@ the cross-platform test vectors in `Packages/DelosKit/Tests/DelosPlayStationTest
 
 | Area | Apple | Reason |
 |---|---|---|
-| Broadcast search | Needs Apple's multicast networking entitlement; without it the search goes to a typed or stored address | Platform policy |
+| Broadcast search | Needs Apple's multicast networking entitlement; without it (`EHOSTUNREACH`) the search message goes to every address of the device's Wi-Fi or Ethernet subnet (/22 or smaller, `PSDiscovery.searchLocalNetwork`), and a typed address is searched directly | Platform policy |
 | PSN sign-in on Apple TV | The account ID is typed in | tvOS has no web view |
 | Session in the background | Not kept for minutes | iOS suspends the app shortly after it leaves the foreground |
 | USB DualSense settings | Not offered | GameController owns the DualSense over USB and Bluetooth; no raw USB transport is exposed here |

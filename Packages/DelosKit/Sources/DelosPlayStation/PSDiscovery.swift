@@ -94,7 +94,29 @@ public actor PSDiscovery {
     /// Searches the limited or subnet-directed broadcast address. Permission denial is reported, never converted to an empty result.
     public func searchBroadcast(address: String = "255.255.255.255", timeout: Duration = .seconds(2),
                                 stopWhen: @escaping @Sendable (PSHost) -> Bool = { _ in false }) async throws -> [PSHost] {
-        let socket = try Self.broadcastSocket()
+        try await Self.searchDatagrams(to: [address], broadcast: true, timeout: timeout, stopWhen: stopWhen)
+    }
+
+    /// Every console on the local network: the broadcast, and where the system refuses it (iOS and tvOS without the multicast
+    /// entitlement answer a broadcast with "no route to host"), the search message sent to each address of the device's own
+    /// IPv4 networks instead (Wi-Fi and Ethernet subnets of at most 1,022 addresses), which plain unicast allows.
+    /// `broadcastDenied` only when there is no such network either.
+    public func searchLocalNetwork(timeout: Duration = .seconds(2.5),
+                                   stopWhen: @escaping @Sendable (PSHost) -> Bool = { _ in false }) async throws -> [PSHost] {
+        do {
+            return try await searchBroadcast(timeout: timeout, stopWhen: stopWhen)
+        } catch PSDiscoveryError.broadcastDenied {
+            let addresses = Self.localNetworks().flatMap { Self.hosts(address: $0.address, mask: $0.mask) }.map(Self.text)
+            guard !addresses.isEmpty else { throw PSDiscoveryError.broadcastDenied }
+            return try await Self.searchDatagrams(to: addresses, broadcast: false, timeout: timeout, stopWhen: stopWhen)
+        }
+    }
+
+    /// The search messages to [destinations] (a broadcast address, or every host of a subnet) from one nonblocking socket,
+    /// every 500 ms, and the answers that come back until [timeout].
+    private static func searchDatagrams(to destinations: [String], broadcast: Bool, timeout: Duration,
+                                        stopWhen: @escaping @Sendable (PSHost) -> Bool) async throws -> [PSHost] {
+        let socket = try datagramSocket(broadcast: broadcast)
         defer { Darwin.close(socket) }
         let until = ContinuousClock.now.advanced(by: timeout)
         var nextSend = ContinuousClock.now
@@ -103,8 +125,16 @@ public actor PSDiscovery {
         while ContinuousClock.now < until {
             try Task.checkCancellation()
             if ContinuousClock.now >= nextSend {
-                try Self.sendBroadcast(socket: socket, address: address, port: Self.ps5Port, bytes: Self.searchMessage(ps5: true))
-                try Self.sendBroadcast(socket: socket, address: address, port: Self.ps4Port, bytes: Self.searchMessage(ps5: false))
+                for destination in destinations {
+                    for ps5 in [true, false] {
+                        do {
+                            try send(socket: socket, address: destination, port: ps5 ? ps5Port : ps4Port, bytes: searchMessage(ps5: ps5),
+                                     broadcast: broadcast)
+                        } catch PSDiscoveryError.socket where !broadcast {
+                            // One address of a sweep that cannot be reached (no ARP answer, a full send buffer) is skipped
+                        }
+                    }
+                }
                 nextSend = .now.advanced(by: .milliseconds(500))
             }
             var source = sockaddr_in()
@@ -112,21 +142,54 @@ public actor PSDiscovery {
             let received = withUnsafeMutablePointer(to: &source) { pointer in
                 pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(socket, &buffer, buffer.count, 0, $0, &sourceLength) }
             }
+            let code = errno
             if received >= 0 {
-                var ip = source.sin_addr
-                var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
-                guard inet_ntop(AF_INET, &ip, &text, socklen_t(text.count)) != nil else { continue }
-                let address = String(decoding: text.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-                guard let host = Self.parse(address: address, data: buffer, length: received) else { continue }
-                Self.store(host, in: &found)
+                let address = text(UInt32(bigEndian: source.sin_addr.s_addr))
+                guard let host = parse(address: address, data: buffer, length: received) else { continue }
+                store(host, in: &found)
                 if stopWhen(host) { return found }
-            } else if errno == EAGAIN || errno == EWOULDBLOCK {
+            } else if code == EAGAIN || code == EWOULDBLOCK {
                 try await Task.sleep(for: .milliseconds(20))
-            } else if errno != EINTR {
-                throw Self.socketError("receive broadcast", errno)
+            } else if code != EINTR, broadcast || ![ECONNREFUSED, EHOSTUNREACH, EHOSTDOWN, ENETUNREACH].contains(code) {
+                // A sweep may hear an address it searched that is not there; only a broadcast's failure is the search's
+                throw socketError("receive broadcast", code)
             }
         }
         return found
+    }
+
+    /// The IPv4 address and netmask (host byte order) of each Wi-Fi or Ethernet interface that is up.
+    static func localNetworks() -> [(address: UInt32, mask: UInt32)] {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return [] }
+        defer { freeifaddrs(list) }
+        var networks: [(address: UInt32, mask: UInt32)] = []
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let flags = Int32(entry.pointee.ifa_flags)
+            let name = String(cString: entry.pointee.ifa_name)
+            guard flags & IFF_UP != 0, flags & IFF_RUNNING != 0, flags & IFF_LOOPBACK == 0,
+                  name.hasPrefix("en") || name.hasPrefix("bridge"),
+                  let address = entry.pointee.ifa_addr, address.pointee.sa_family == sa_family_t(AF_INET),
+                  let netmask = entry.pointee.ifa_netmask else { continue }
+            let ip = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
+            let mask = netmask.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
+            networks.append((ip, mask))
+        }
+        return networks
+    }
+
+    /// Every other host address of [address]'s subnet, without the network and broadcast addresses; none for a subnet larger
+    /// than /22 (a sweep there would flood the network) or a /31 and /32.
+    static func hosts(address: UInt32, mask: UInt32) -> [UInt32] {
+        let prefix = mask.nonzeroBitCount
+        guard (22...30).contains(prefix), mask.leadingZeroBitCount == 0, (~mask & (~mask + 1)) == 0 else { return [] }
+        let network = address & mask, last = network | ~mask
+        return ((network + 1)..<last).filter { $0 != address }
+    }
+
+    /// Dotted text of an IPv4 address in host byte order.
+    static func text(_ address: UInt32) -> String {
+        "\(address >> 24 & 0xff).\(address >> 16 & 0xff).\(address >> 8 & 0xff).\(address & 0xff)"
     }
 
     /// Sends the wake message three times to the console's discovery port.
@@ -209,12 +272,13 @@ public actor PSDiscovery {
         else { found.append(host) }
     }
 
-    private static func broadcastSocket() throws -> Int32 {
+    /// A nonblocking UDP socket on the preferred local ports, allowed to broadcast when [broadcast].
+    private static func datagramSocket(broadcast: Bool) throws -> Int32 {
         let descriptor = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard descriptor >= 0 else { throw socketError("create broadcast socket", errno) }
         do {
             var enabled: Int32 = 1
-            guard setsockopt(descriptor, SOL_SOCKET, SO_BROADCAST, &enabled, socklen_t(MemoryLayout.size(ofValue: enabled))) == 0 else {
+            guard !broadcast || setsockopt(descriptor, SOL_SOCKET, SO_BROADCAST, &enabled, socklen_t(MemoryLayout.size(ofValue: enabled))) == 0 else {
                 throw socketError("enable broadcast", errno)
             }
             let flags = fcntl(descriptor, F_GETFL)
@@ -237,7 +301,7 @@ public actor PSDiscovery {
         }
     }
 
-    private static func sendBroadcast(socket: Int32, address: String, port: UInt16, bytes: [UInt8]) throws {
+    private static func send(socket: Int32, address: String, port: UInt16, bytes: [UInt8], broadcast: Bool) throws {
         var destination = sockaddr_in()
         destination.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         destination.sin_family = sa_family_t(AF_INET)
@@ -246,7 +310,10 @@ public actor PSDiscovery {
         let sent = withUnsafePointer(to: &destination) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(socket, bytes, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
-        guard sent == bytes.count else { throw socketError("send broadcast", errno) }
+        guard sent != bytes.count else { return }
+        // iOS and tvOS without the multicast entitlement refuse a broadcast as "no route to host"
+        if broadcast, errno == EHOSTUNREACH { throw PSDiscoveryError.broadcastDenied }
+        throw socketError(broadcast ? "send broadcast" : "send search", errno)
     }
 
     static func socketError(_ operation: String, _ code: Int32) -> PSDiscoveryError {

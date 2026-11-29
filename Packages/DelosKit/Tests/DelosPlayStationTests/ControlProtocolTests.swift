@@ -277,3 +277,22 @@ struct ControlProtocolTests {
         }
     }
 }
+
+/// iOS refuses the discovery broadcast without the multicast entitlement: the search goes to every address of the device's
+/// own network instead.
+@Suite struct LocalNetworkSweepTests {
+    @Test func aHomeNetworkIsSweptWithoutItsOwnAndSpecialAddresses() {
+        let address: UInt32 = 0xC0A8_0117 // 192.168.1.23
+        let hosts = PSDiscovery.hosts(address: address, mask: 0xFFFF_FF00)
+        #expect(hosts.count == 253)
+        #expect(hosts.first.map(PSDiscovery.text) == "192.168.1.1" && hosts.last.map(PSDiscovery.text) == "192.168.1.254")
+        #expect(!hosts.contains(address))
+    }
+
+    @Test func largeOrDegenerateNetworksAreNotSwept() {
+        #expect(PSDiscovery.hosts(address: 0x0A00_0005, mask: 0xFF00_0000).isEmpty) // 10.0.0.0/8 would flood the network
+        #expect(PSDiscovery.hosts(address: 0xC0A8_0117, mask: 0xFFFF_FFFF).isEmpty)
+        #expect(PSDiscovery.hosts(address: 0xC0A8_0117, mask: 0xFFFF_00FF).isEmpty) // not a contiguous mask
+        #expect(PSDiscovery.hosts(address: 0xAC10_0402, mask: 0xFFFF_FC00).count == 1021) // /22: the largest swept
+    }
+}

@@ -42,7 +42,8 @@ import SwiftUI
                 catch { self.error = error.localizedDescription }
             }
             do {
-                let broadcast = try await discovery.searchBroadcast()
+                // The broadcast, or where the system refuses it, a search of every address of this device's network
+                let broadcast = try await discovery.searchLocalNetwork()
                 for host in broadcast where !found.contains(where: { $0.address == host.address }) { found.append(host) }
             } catch PSDiscoveryError.broadcastDenied { broadcastDenied = true }
             catch is CancellationError { return }
