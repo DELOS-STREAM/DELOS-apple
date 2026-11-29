@@ -14,6 +14,17 @@ import Testing
         #expect(PlayStationSettingsHelp.key(for: "frame_pacing") == nil)
     }
 
+    @Test func theStreamTabIsOrderedAsOnPC() {
+        // PsSettingsLogicTest.kt:92-95 and ShellSettingsTest.kt:73-74: the automatic switch right under the bitrate slider,
+        // HDR right under the codec, frame pacing last (Android's Timing section)
+        #expect(PlayStationSettingsScreen.tabKeys[0] == [
+            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr",
+            "ps_unlock_bitrate", "frame_pacing",
+        ])
+        let keys = PlayStationSettingsScreen.tabKeys.flatMap { $0 }
+        #expect(Set(keys).count == keys.count)
+    }
+
     @Test func savedAccountIsFirstOnEveryPlatform() {
         let saved = Data(repeating: 1, count: 8).base64EncodedString()
         for webSignIn in [false, true] {

@@ -238,13 +238,18 @@ struct PlayStationSettingsScreen: View {
         let index = choices(key).firstIndex(of: settings.string(key)) ?? 0
         return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.sportsEsports, label: L(name), value: .choice(label: labels[index], options: labels, selected: index), help: "\(labels[index])\n\n\(L(description))")
     }
+    /// Each tab's catalog rows in Android's order (`PsSettingsTab`, PsSettingsLayout.kt:11-87); the console's own rows are
+    /// added after them. Stream is ordered as on PC (PsSettingsLayout.kt:12-25, owner's order): resolution, frame rate,
+    /// bitrate with its automatic switch right after it, codec, HDR, the bitrate extra, then frame pacing (Android's Timing
+    /// section; these settings show no section headings).
+    static let tabKeys: [[String]] = [
+        ["list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr", "ps_unlock_bitrate", "frame_pacing"],
+        ["checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation", "list_video_scale_mode", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"],
+        ["checkbox_enable_pip"],
+        ["checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons"], []
+    ]
     private var rows: [SettingRow] {
-        let keys = [
-            ["list_resolution", "list_fps", "ps_auto_bitrate", "seekbar_bitrate_kbps", "ps_unlock_bitrate", "video_format", "checkbox_enable_hdr", "frame_pacing"],
-            ["checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation", "list_video_scale_mode", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"],
-            ["checkbox_enable_pip"],
-            ["checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons"], []
-        ][tab]
+        let keys = Self.tabKeys[tab]
         var result = keys.compactMap { key -> SettingRow? in
             if key == "ps_auto_bitrate" { return toggle(key, "ps_settings_auto_bitrate_title", "ps_settings_auto_bitrate_description") }
             if key == "ps_unlock_bitrate" { var row = toggle(key, "ps_settings_unlock_bitrate_title", "ps_settings_unlock_bitrate_description"); row.enabled = !settings.autoBitrate; return row }

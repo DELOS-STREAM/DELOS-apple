@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - Gyro smoothing changed in the stream menu of a PlayStation stream is now kept in the PlayStation settings.
 - During an interruption by another app, the stream's audio no longer takes the sound back after a second; it returns
   when the interruption ends or DELOS becomes active again.
+- The PlayStation settings' Stream tab is ordered as on PC: resolution, frame rate, bitrate with Automatic bitrate right
+  under it, codec, HDR, higher bitrate, then frame pacing.
 
 ### Added
 
