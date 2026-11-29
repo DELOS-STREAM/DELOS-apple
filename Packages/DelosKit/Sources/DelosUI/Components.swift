@@ -118,9 +118,9 @@ struct CircleItem: View {
         let side = diameter ?? (big ? 220.0 : 176.0)
         let iconSize = big ? 96.0 : 76.0
         let lit = focused || selected
-        // The focused circle's ring stays off its own label (its growth, the ring and 8 px; owner, 2026-11-29: the fixed 22 px
-        // let the ring almost touch the label); small circles off a compact stage keep 14 px
-        VStack(spacing: stage.px(labelGap ?? (side < 176 && !stage.compact ? 14 : AvatarGridLayout.labelGap(side)))) {
+        // The focused circle's ring stays off its own label (its growth, the ring and 16 px; owner, 2026-11-29: the fixed 22 px
+        // let the ring almost touch the label, and 8 px still looked tight); small circles off a compact stage keep 14 px
+        VStack(spacing: stage.px(labelGap ?? (side < 176 && !stage.compact ? 14 : AvatarGridLayout.focusReach(side) + 16))) {
             ZStack {
                 if let avatar {
                     AvatarBadge(avatar: avatar, size: side, iconSize: iconSize)
