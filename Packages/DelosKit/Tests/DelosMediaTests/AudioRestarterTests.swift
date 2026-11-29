@@ -155,4 +155,60 @@ private final class FakeEngine: Sendable {
         #expect(restarter.handle(.retry))
         #expect(engine.starts.withLock { $0 } == 2)
     }
+
+    @Test func stalledCallbacksRebuildEvenWhenTheEngineReportsRunning() {
+        let rebuilds = Mutex(0)
+        let starts = Mutex(0)
+        let restarter = AudioRestarter(isRunning: { true }, activate: { true }, restart: {
+            starts.withLock { $0 += 1 }
+            return true
+        }, rebuild: {
+            rebuilds.withLock { $0 += 1 }
+            return true
+        })
+        restarter.setWanted(true)
+        #expect(!restarter.handle(.probe(samples: 480, callbacks: 10)))
+        #expect(restarter.handle(.probe(samples: 960, callbacks: 10)))
+        #expect(rebuilds.withLock { $0 } == 1)
+        #expect(starts.withLock { $0 } == 0)
+        #expect(!restarter.handle(.probe(samples: 960, callbacks: 10)))
+        #expect(!restarter.handle(.probe(samples: 1440, callbacks: 11)))
+    }
+
+    @Test func mediaServicesResetRebuildsInsteadOfStartingTheOldEngine() {
+        let rebuilds = Mutex(0)
+        let starts = Mutex(0)
+        let activationAllowed = Mutex(false)
+        let restarter = AudioRestarter(isRunning: { true }, activate: {
+            activationAllowed.withLock { $0 }
+        }, restart: {
+            starts.withLock { $0 += 1 }
+            return true
+        }, rebuild: {
+            rebuilds.withLock { $0 += 1 }
+            return true
+        })
+        restarter.setWanted(true)
+        #expect(!restarter.handle(.mediaServicesReset))
+        #expect(rebuilds.withLock { $0 } == 0)
+        activationAllowed.withLock { $0 = true }
+        #expect(restarter.handle(.retry))
+        #expect(rebuilds.withLock { $0 } == 1)
+        #expect(starts.withLock { $0 } == 0)
+        restarter.setWanted(false)
+        #expect(!restarter.handle(.mediaServicesReset))
+        #expect(!restarter.handle(.probe(samples: 480, callbacks: 0)))
+        #expect(rebuilds.withLock { $0 } == 1)
+    }
+
+    @Test func failedRebuildIsRetriedEvenIfTheOldEngineReportedRunning() {
+        let attempts = Mutex(0)
+        let restarter = AudioRestarter(isRunning: { true }, activate: { true }, restart: { false }, rebuild: {
+            attempts.withLock { $0 += 1; return $0 > 1 }
+        })
+        restarter.setWanted(true)
+        #expect(!restarter.handle(.mediaServicesReset))
+        #expect(restarter.handle(.retry))
+        #expect(attempts.withLock { $0 } == 2)
+    }
 }

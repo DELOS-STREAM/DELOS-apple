@@ -17,27 +17,38 @@ final class AudioRestarter: Sendable {
         case appBecameActive
         /// A low-frequency probe also catches engines stopped without any notification.
         case retry
+        case probe(samples: Int, callbacks: Int)
+        case mediaServicesReset
     }
 
     private struct State {
         var wanted = false
         var interrupted = false
+        var previousSamples = 0
+        var previousCallbacks = 0
+        var rebuildPending = false
     }
 
     private let state = Mutex(State())
     private let isRunning: @Sendable () -> Bool
     private let activate: @Sendable () -> Bool
     private let restart: @Sendable () -> Bool
+    private let rebuild: @Sendable () -> Bool
+    private let diagnose: @Sendable () -> Void
 
     /// - Parameters:
     ///   - isRunning: whether the engine runs now.
     ///   - activate: reactivates the session; false while another session (for example a call) owns audio.
     ///   - restart: starts it; true when it runs.
     init(isRunning: @escaping @Sendable () -> Bool, activate: @escaping @Sendable () -> Bool,
-         restart: @escaping @Sendable () -> Bool) {
+         restart: @escaping @Sendable () -> Bool,
+         rebuild: @escaping @Sendable () -> Bool = { false },
+         diagnose: @escaping @Sendable () -> Void = {}) {
         self.isRunning = isRunning
         self.activate = activate
         self.restart = restart
+        self.rebuild = rebuild
+        self.diagnose = diagnose
     }
 
     /// The stream wants sound (`start`) or no longer does (`stop`, `cleanup`): events after a stop never start it.
@@ -45,6 +56,8 @@ final class AudioRestarter: Sendable {
         state.withLock {
             $0.wanted = wanted
             if !wanted { $0.interrupted = false }
+            $0.previousSamples = 0
+            $0.previousCallbacks = 0
         }
     }
 
@@ -55,6 +68,19 @@ final class AudioRestarter: Sendable {
         // stop() therefore waits for an in-flight restart before stopping the engine, never the other way around.
         state.withLock { state -> Bool in
             switch event {
+            case let .probe(samples, callbacks):
+                defer {
+                    state.previousSamples = samples
+                    state.previousCallbacks = callbacks
+                }
+                guard state.wanted else { return false }
+                diagnose()
+                if samples > state.previousSamples, callbacks == state.previousCallbacks {
+                    state.rebuildPending = true
+                    DiagLog.w("Audio", "Render callbacks stalled for 1 s with incoming samples; rebuilding engine")
+                }
+            case .mediaServicesReset:
+                state.rebuildPending = true
             case .interruptionBegan:
                 state.interrupted = true
                 return false
@@ -67,13 +93,14 @@ final class AudioRestarter: Sendable {
                 // Missing interruption ends must not disable recovery forever. Activation still respects a call.
                 break
             }
-            guard state.wanted, !isRunning() else { return false }
+            guard state.wanted, state.rebuildPending || !isRunning() else { return false }
             guard activate() else {
                 DiagLog.w("Audio", "Engine restart deferred (\(event)): session activation failed")
                 return false
             }
             state.interrupted = false
-            let running = restart()
+            let running = state.rebuildPending ? rebuild() : restart()
+            if running { state.rebuildPending = false }
             if running {
                 DiagLog.i("Audio", "Engine restart succeeded (\(event))")
             } else {

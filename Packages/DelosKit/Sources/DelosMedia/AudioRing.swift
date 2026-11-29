@@ -20,6 +20,17 @@ public final class AudioRing: @unchecked Sendable {
     private let written = Atomic<Int>(0)
     /// Samples read or skipped so far; stored only by the reader.
     private let read = Atomic<Int>(0)
+    private let submitted = Atomic<Int>(0)
+    private let callbacks = Atomic<Int>(0)
+    private let units = Atomic<Int>(0)
+
+    func receiveUnit() { units.wrappingAdd(1, ordering: .relaxed) }
+    func renderCallback() { callbacks.wrappingAdd(1, ordering: .relaxed) }
+
+    var activity: (units: Int, submitted: Int, written: Int, callbacks: Int) {
+        (units.load(ordering: .relaxed), submitted.load(ordering: .relaxed),
+         written.load(ordering: .acquiring), callbacks.load(ordering: .relaxed))
+    }
 
     public init(channels: Int, capacityFrames: Int, maxFrames: Int) {
         precondition(channels > 0 && capacityFrames >= maxFrames && maxFrames > 0)
@@ -42,6 +53,7 @@ public final class AudioRing: @unchecked Sendable {
 
     /// Appends interleaved samples (a multiple of `channels` values). Only one thread writes.
     public func write(_ samples: UnsafeBufferPointer<Float>) {
+        submitted.wrappingAdd(samples.count, ordering: .relaxed)
         guard let source = samples.baseAddress else { return }
         let capacity = storage.count
         let written = self.written.load(ordering: .relaxed)

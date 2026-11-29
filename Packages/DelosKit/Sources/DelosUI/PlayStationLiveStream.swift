@@ -224,8 +224,10 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     func psStreamAudio(opus: [UInt8], frameIndex: Int) {
         guard audioReady else { return }
+        audio.receiveAudioUnit()
         for packet in jitter.offer(opus, index: frameIndex) {
-            if let packet { packet.withUnsafeBytes { audio.decodeAndPlay($0) } } else { audio.decodeAndPlay(nil) }
+            if let packet { packet.withUnsafeBytes { audio.decodeAndPlay($0, countUnit: false) } }
+            else { audio.decodeAndPlay(nil, countUnit: false) }
         }
     }
 
@@ -273,6 +275,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
             #if os(iOS)
             if microphone {
                 try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers])
+                try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             } else {
                 try session.setCategory(.playback, mode: .moviePlayback)
             }

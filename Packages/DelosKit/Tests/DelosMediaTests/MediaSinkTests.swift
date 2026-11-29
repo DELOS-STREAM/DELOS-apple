@@ -147,6 +147,35 @@ import Testing
         #expect(right == [-1, -2, -3, 0])
     }
 
+    @Test func renderUnderflowNeverReplaysThePreviousScratchContents() throws {
+        let ring = AudioRing(channels: 2, capacityFrames: 16, maxFrames: 16)
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2))
+        let pcm = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8))
+        var silence = ObjCBool(false)
+        var time = AudioTimeStamp()
+        let block = AudioOutput.renderBlock(ring: ring, maxFrames: 4)
+        [Float](repeating: 1, count: 8).withUnsafeBufferPointer { ring.write($0) }
+        #expect(block(&silence, &time, 4, pcm.mutableAudioBufferList) == noErr)
+        [Float(2), -2].withUnsafeBufferPointer { ring.write($0) }
+        #expect(block(&silence, &time, 8, pcm.mutableAudioBufferList) == noErr)
+        #expect(Array(UnsafeBufferPointer(start: pcm.floatChannelData![0], count: 8)) == [2, 0, 0, 0, 0, 0, 0, 0])
+        #expect(Array(UnsafeBufferPointer(start: pcm.floatChannelData![1], count: 8)) == [-2, 0, 0, 0, 0, 0, 0, 0])
+        #expect(block(&silence, &time, 4, pcm.mutableAudioBufferList) == noErr)
+        #expect(Array(UnsafeBufferPointer(start: pcm.floatChannelData![0], count: 4)) == [0, 0, 0, 0])
+        #expect(ring.activity.callbacks == 3)
+        #expect(ring.activity.written == 10)
+    }
+
+    @Test func incomingSamplesRemainVisibleWhenAStalledRenderFillsTheRing() {
+        let ring = AudioRing(channels: 2, capacityFrames: 4, maxFrames: 4)
+        let samples = [Float](repeating: 1, count: 8)
+        samples.withUnsafeBufferPointer { ring.write($0) }
+        samples.withUnsafeBufferPointer { ring.write($0) }
+        #expect(ring.activity.submitted == 16)
+        #expect(ring.activity.written == 8)
+        #expect(ring.activity.callbacks == 0)
+    }
+
     /// The host's 5.1 order (front left, front right, center, LFE, back left, back right) with a different constant on
     /// each channel, through the stream's format into an engine that renders offline into [output].
     private func renderSurround(into output: AVAudioFormat, speakers: [AudioChannelLabel] = []) throws -> [[Float]] {

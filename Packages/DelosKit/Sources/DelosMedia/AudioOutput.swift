@@ -74,14 +74,18 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         // AVAudioEngine.connect raise an exception and the app crash at the stream start (owner's iPad, 2026-11-16).
         // The ring stays interleaved, as the decoder writes it; the render block splits it into the channels.
         guard let format = Self.format(sampleRate: Double(opus.sampleRate), channels: channels) else { return false }
-        let source = AVAudioSourceNode(format: format, renderBlock: Self.renderBlock(ring: ring))
+        self.engine = Self.makeEngine(format: format, ring: ring)
+        observe(ring: ring, format: format)
+        return true
+    }
+
+    private static func makeEngine(format: AVAudioFormat, ring: AudioRing) -> AVAudioEngine {
         let engine = AVAudioEngine()
+        let source = AVAudioSourceNode(format: format, renderBlock: renderBlock(ring: ring))
         engine.attach(source)
         engine.connect(source, to: engine.mainMixerNode, format: format)
-        Self.routeOutput(of: engine, channels: channels)
-        self.engine = engine
-        observe(engine, channels: channels)
-        return true
+        routeOutput(of: engine, channels: ring.channels)
+        return engine
     }
 
     /// Gives the stream's speakers to the output (Android's `AudioTrack` with `CHANNEL_OUT_5POINT1` or
@@ -134,8 +138,15 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
 
     /// Starts the engine again when the system stopped it (route or device change, interruption); the new route gets
     /// the stream's speakers first (``routeOutput(of:channels:)``).
-    private func observe(_ engine: AVAudioEngine, channels: Int) {
-        let restarter = AudioRestarter(isRunning: { engine.isRunning }, activate: {
+    private func observe(ring: AudioRing, format: AVAudioFormat) {
+        #if !os(macOS)
+        // Capture the stream owner's category, including PlayStation's microphone mode, before a services reset.
+        let session = AVAudioSession.sharedInstance()
+        let category = session.category
+        let mode = session.mode
+        let options = session.categoryOptions
+        #endif
+        let restarter = AudioRestarter(isRunning: { [weak self] in self?.engine?.isRunning == true }, activate: {
             #if !os(macOS)
             do {
                 // The console owns the category, not activation after an interruption.
@@ -146,8 +157,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             }
             #endif
             return true
-        }, restart: {
-            Self.routeOutput(of: engine, channels: channels)
+        }, restart: { [weak self] in
+            guard let engine = self?.engine else { return false }
+            Self.routeOutput(of: engine, channels: ring.channels)
             do {
                 try engine.start()
                 return engine.isRunning
@@ -155,6 +167,38 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                 DiagLog.e("Audio", "Audio engine start failed: \(error)")
                 return false
             }
+        }, rebuild: { [weak self] in
+            guard let self else { return false }
+            self.engine?.stop()
+            self.engine = nil
+            do {
+                #if !os(macOS)
+                try session.setCategory(category, mode: mode, options: options)
+                #if os(iOS)
+                if category == .playAndRecord {
+                    try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+                }
+                #endif
+                try session.setPreferredIOBufferDuration(0.005)
+                try session.setActive(true)
+                #endif
+                let engine = Self.makeEngine(format: format, ring: ring)
+                self.engine = engine
+                try engine.start()
+                DiagLog.i("Audio", "Rebuilt audio engine and source node")
+                return engine.isRunning
+            } catch {
+                DiagLog.e("Audio", "Audio engine rebuild failed: \(error)")
+                return false
+            }
+        }, diagnose: { [weak self] in
+            let activity = ring.activity
+            var detail = "units=\(activity.units) samples=\(activity.written) submitted=\(activity.submitted) callbacks=\(activity.callbacks) fill=\(ring.queuedFrames) running=\(self?.engine?.isRunning == true)"
+            #if !os(macOS)
+            let route = session.currentRoute.outputs.map { "\($0.portType.rawValue):\($0.portName)" }.joined(separator: ",")
+            detail += " category=\(session.category.rawValue) mode=\(session.mode.rawValue) route=\(route) silenced=\(session.secondaryAudioShouldBeSilencedHint)"
+            #endif
+            DiagLog.d("Audio", detail)
         })
         self.restarter = restarter
         let center = NotificationCenter.default
@@ -166,16 +210,19 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                 if let event = event(notification) { queue.addOperation { restarter.handle(event) } }
             })
         }
-        watch(.AVAudioEngineConfigurationChange, object: engine) { _ in
+        watch(.AVAudioEngineConfigurationChange, object: nil) { _ in
             DiagLog.i("Audio", "Engine configuration changed")
             return .configurationChange
         }
         #if !os(macOS)
-        let session = AVAudioSession.sharedInstance()
         watch(AVAudioSession.routeChangeNotification, object: session) { notification in
             let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             DiagLog.i("Audio", "Route changed (reason=\(reason.map { String($0) } ?? "unspecified"))")
             return .routeChange
+        }
+        watch(AVAudioSession.mediaServicesWereResetNotification, object: session) { _ in
+            DiagLog.w("Audio", "Media services reset; rebuilding audio engine and session")
+            return .mediaServicesReset
         }
         watch(AVAudioSession.interruptionNotification, object: session) { notification in
             let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
@@ -204,7 +251,12 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         // Nothing touches the engine on the decode/render paths: one cheap check per second on the notification queue.
         let timer = DispatchSource.makeTimerSource()
         timer.schedule(deadline: .now() + 1, repeating: .seconds(1), leeway: .milliseconds(200))
-        timer.setEventHandler { queue.addOperation { restarter.handle(.retry) } }
+        timer.setEventHandler {
+            queue.addOperation {
+                let activity = ring.activity
+                restarter.handle(.probe(samples: activity.submitted, callbacks: activity.callbacks))
+            }
+        }
         retryTimer = timer
         timer.resume()
     }
@@ -230,13 +282,17 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         let scratch = UnsafeMutableBufferPointer<Float>.allocate(capacity: maxFrames * channels)
         let holder = ScratchHolder(scratch)
         return { _, _, frameCount, buffers -> OSStatus in
+            ring.renderCallback()
             let list = UnsafeMutableAudioBufferListPointer(buffers)
             let frames = min(Int(frameCount), maxFrames)
             let interleaved = UnsafeMutableBufferPointer(rebasing: holder.buffer[0..<(frames * channels)])
-            ring.read(into: interleaved)
+            let count = ring.read(into: interleaved)
             for (channel, buffer) in list.enumerated() where channel < channels {
                 guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
-                for frame in 0..<frames { data[frame] = interleaved[frame * channels + channel] }
+                for frame in 0..<frames {
+                    let index = frame * channels + channel
+                    data[frame] = index < count ? interleaved[index] : 0
+                }
                 for frame in frames..<Int(frameCount) { data[frame] = 0 }
             }
             return noErr
@@ -277,8 +333,16 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         ring = nil
     }
 
+    /// Counts incoming network units before PlayStation's jitter buffer releases or conceals them.
+    public func receiveAudioUnit() { ring?.receiveUnit() }
+
     public func decodeAndPlay(_ packet: UnsafeRawBufferPointer?) {
+        decodeAndPlay(packet, countUnit: true)
+    }
+
+    public func decodeAndPlay(_ packet: UnsafeRawBufferPointer?, countUnit: Bool) {
         guard let ring, let decoding else { return }
+        if countUnit { ring.receiveUnit() }
         let frames = decoding.pcm.withUnsafeMutableBufferPointer { out in
             (try? decoding.decoder.decode(packet, into: out)) ?? 0
         }
