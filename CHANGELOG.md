@@ -242,8 +242,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Changed
 
-- **Touchscreen mode in Settings**: Settings → Controls → Mouse and touch shows Touchscreen mode and Remember mouse
-  mode, so a mode such as trackpad can apply to every stream instead of being picked in the stream menu each time.
+- **Touch settings in Settings**: Settings → Controls shows the touchscreen settings: Mouse and touch has the touchscreen
+  mode, trackpad and touch sensitivity and zoom memory, and an On-screen controls section has the virtual gamepad options.
+  A touchscreen mode picked in the stream menu now stays for the next streams; the "Remember mouse mode" switch is gone.
 - **Settings grouped by topic**: every Settings tab now lists its rows in sections of related items, the same as DELOS
   for Android: for example Controls has Controllers, Rumble, Motion sensors, Mouse and touch, Physical keyboard,
   On-screen keyboard, Send keys and Clipboard, and About puts the language next to the version. No setting changed its

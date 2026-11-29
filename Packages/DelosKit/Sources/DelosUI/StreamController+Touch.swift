@@ -127,10 +127,7 @@ extension StreamController {
     /// The running mode's `mouse_mode_list` value.
     var selectedTouchMode: Int { touchMode.rawValue }
 
-    /// Whether a mode chosen in the menu is saved (the Mouse page's help: `stream_menu_mouse_applies_saved` or `_stream`).
-    var rememberMouseMode: Bool { touchOptions.rememberMode }
-
-    /// The Mouse page's choice (`setStreamMouseMode`): applies at once, and is saved when the profile remembers it.
+    /// The Mouse page's choice (`setStreamMouseMode`): applies at once and becomes the profile's touchscreen mode.
     func setTouchMode(_ value: Int) {
         guard let touchScreen, let mode = TouchMode(rawValue: value) else { return }
         touchScreen.setMode(mode)

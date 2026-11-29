@@ -17,8 +17,6 @@ protocol StreamTouchModes: AnyObject {
     var touchModeOptions: [TouchModeOption] { get }
     /// The value of the mode in use.
     var selectedTouchMode: Int { get }
-    /// The profile keeps a mode chosen during the stream (`checkbox_remember_mouse_mode`).
-    var rememberMouseMode: Bool { get }
     func setTouchMode(_ value: Int)
     /// The device's pointer shows over the stream.
     var localCursorVisible: Bool { get }

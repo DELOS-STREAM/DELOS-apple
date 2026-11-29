@@ -951,7 +951,7 @@ final class StreamController {
         let selected = max(modes.firstIndex { $0.value == selectedTouchMode } ?? 0, 0)
         var rows: [StreamMenuRow] = []
         if !modes.isEmpty {
-            let applies = L(rememberMouseMode ? "stream_menu_mouse_applies_saved" : "stream_menu_mouse_applies_stream")
+            let applies = L("stream_menu_mouse_applies_saved")
             rows.append(StreamMenuRow(
                 id: MenuRowID.touchscreenMode.rawValue, icon: Symbols.touchApp, label: L("stream_menu_row_touchscreen_mode"),
                 value: .choice(label: modes[selected].label, options: modes.map(\.label), selected: selected),

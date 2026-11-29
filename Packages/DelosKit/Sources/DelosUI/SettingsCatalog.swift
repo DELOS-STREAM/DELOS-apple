@@ -213,9 +213,6 @@ enum SettingsCatalog {
                 CatalogChoice(value: "5", label: L("mouse_mode_absolute_touch_swapped"), help: L("help_mouse_mode_list_5")),
             ])),
             CatalogSpec(
-                id: "checkbox_remember_mouse_mode", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.remember,
-                label: L("title_checkbox_remember_mouse_mode"), help: L("help_checkbox_remember_mouse_mode"), kind: .toggle, dependency: "checkbox_mouse_emulation"),
-            CatalogSpec(
                 id: "checkbox_mouse_local_cursor", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.cursor,
                 label: L("title_checkbox_mouse_local_cursor"), help: nil, kind: .toggle),
             CatalogSpec(
@@ -226,16 +223,16 @@ enum SettingsCatalog {
                 label: L("title_checkbox_mouse_nav_buttons"), help: L("help_checkbox_mouse_nav_buttons"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_absolute_mouse_mode", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.absoluteMouse,
-                label: L("title_checkbox_absolute_mouse_mode"), help: L("help_checkbox_absolute_mouse_mode"), kind: .toggle, phoneOnly: true),
+                label: L("title_checkbox_absolute_mouse_mode"), help: L("help_checkbox_absolute_mouse_mode"), kind: .toggle),
             CatalogSpec(
                 id: "seekbar_trackpad_sensitivity_x", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.axisX,
-                label: L("title_trackpad_sensitivity_x"), help: L("help_seekbar_trackpad_sensitivity_x"), kind: .slider(range: -200...200, step: 10, divisor: 1, unit: "%"), phoneOnly: true),
+                label: L("title_trackpad_sensitivity_x"), help: L("help_seekbar_trackpad_sensitivity_x"), kind: .slider(range: -200...200, step: 10, divisor: 1, unit: "%")),
             CatalogSpec(
                 id: "seekbar_trackpad_sensitivity_y", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.axisY,
-                label: L("title_trackpad_sensitivity_y"), help: L("help_seekbar_trackpad_sensitivity_y"), kind: .slider(range: -200...200, step: 10, divisor: 1, unit: "%"), phoneOnly: true),
+                label: L("title_trackpad_sensitivity_y"), help: L("help_seekbar_trackpad_sensitivity_y"), kind: .slider(range: -200...200, step: 10, divisor: 1, unit: "%")),
             CatalogSpec(
                 id: "checkbox_trackpad_swap_axis", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.axisSwap,
-                label: L("title_trackpad_swap_axis"), help: L("help_checkbox_trackpad_swap_axis"), kind: .toggle, phoneOnly: true),
+                label: L("title_trackpad_swap_axis"), help: L("help_checkbox_trackpad_swap_axis"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_right_alt_as_meta", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.keyboardCommandKey,
                 label: L("title_checkbox_right_alt_as_meta"), help: L("help_checkbox_right_alt_as_meta"), kind: .toggle),
@@ -280,38 +277,38 @@ enum SettingsCatalog {
                 id: "checkbox_disable_warnings", tab: .appearance, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.warning,
                 label: L("title_checkbox_disable_warnings"), help: L("help_checkbox_disable_warnings"), kind: .toggle),
             CatalogSpec(
-                id: "checkbox_remember_zoom_pan", tab: .appearance, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.remember,
-                label: L("title_checkbox_remember_zoom_pan"), help: L("help_checkbox_remember_zoom_pan"), kind: .toggle, phoneOnly: true),
+                id: "checkbox_remember_zoom_pan", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.remember,
+                label: L("title_checkbox_remember_zoom_pan"), help: L("help_checkbox_remember_zoom_pan"), kind: .toggle),
             CatalogSpec(
-                id: "checkbox_enable_pip", tab: .appearance, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.pictureInPicture,
+                id: "checkbox_enable_pip", tab: .display, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.pictureInPicture,
                 label: L("title_checkbox_enable_pip"), help: L("help_checkbox_enable_pip"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_show_onscreen_controls", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.joystick,
-                label: L("title_checkbox_show_onscreen_controls"), help: L("help_checkbox_show_onscreen_controls"), kind: .toggle, phoneOnly: true),
+                label: L("title_checkbox_show_onscreen_controls"), help: L("help_checkbox_show_onscreen_controls"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_hide_osc_when_has_gamepad", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.visibilityOff,
-                label: L("title_hide_osc_when_has_gamepad"), help: L("summary_hide_osc_when_has_gamepad"), kind: .toggle, dependency: "checkbox_show_onscreen_controls", phoneOnly: true),
+                label: L("title_hide_osc_when_has_gamepad"), help: L("summary_hide_osc_when_has_gamepad"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
             CatalogSpec(
                 id: "checkbox_vibrate_osc", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.oscHaptics,
-                label: L("title_checkbox_vibrate_osc"), help: L("help_checkbox_vibrate_osc"), kind: .toggle, dependency: "checkbox_show_onscreen_controls", phoneOnly: true),
+                label: L("title_checkbox_vibrate_osc"), help: L("help_checkbox_vibrate_osc"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
             CatalogSpec(
                 id: "checkbox_only_show_L3R3", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.buttonL3r3,
-                label: L("title_only_l3r3"), help: L("help_checkbox_only_show_L3R3"), kind: .toggle, dependency: "checkbox_show_onscreen_controls", phoneOnly: true),
+                label: L("title_only_l3r3"), help: L("help_checkbox_only_show_L3R3"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
             CatalogSpec(
                 id: "checkbox_show_guide_button", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.guideButton,
-                label: L("title_show_guide_button"), help: L("help_checkbox_show_guide_button"), kind: .toggle, dependency: "checkbox_show_onscreen_controls", phoneOnly: true),
+                label: L("title_show_guide_button"), help: L("help_checkbox_show_guide_button"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
             CatalogSpec(
                 id: "seekbar_osc_opacity", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.opacity,
                 label: L("dialog_title_osc_opacity"), help: L("help_seekbar_osc_opacity"), kind: .slider(range: 0...100, step: 1, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity"))), dependency: "checkbox_show_onscreen_controls", phoneOnly: true),
             CatalogSpec(
                 id: "checkbox_enable_analog_stick_new", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.freeStick,
-                label: L("title_free_analog_stick"), help: L("help_checkbox_enable_analog_stick_new"), kind: .toggle, dependency: "checkbox_show_onscreen_controls", phoneOnly: true),
+                label: L("title_free_analog_stick"), help: L("help_checkbox_enable_analog_stick_new"), kind: .toggle, dependency: "checkbox_show_onscreen_controls"),
             CatalogSpec(
                 id: "seekbar_osc_free_analog_stick_opacity", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.opacity,
-                label: L("title_free_analog_stick_opacity"), help: L("help_seekbar_osc_free_analog_stick_opacity"), kind: .slider(range: 0...100, step: 1, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity"))), dependency: "checkbox_enable_analog_stick_new", phoneOnly: true),
+                label: L("title_free_analog_stick_opacity"), help: L("help_seekbar_osc_free_analog_stick_opacity"), kind: .slider(range: 0...100, step: 1, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity"))), dependency: "checkbox_enable_analog_stick_new"),
             CatalogSpec(
                 id: "option_reset_osc_preference", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.reset,
-                label: L("title_reset_osc"), help: L("help_option_reset_osc_preference"), kind: .action(url: nil), phoneOnly: true),
+                label: L("title_reset_osc"), help: L("help_option_reset_osc_preference"), kind: .action(url: nil)),
             CatalogSpec(
                 id: "checkbox_enable_clear_default_special_button", tab: .controls, category: "category_special_key_layout", section: L("title_special_key_layout"), icon: Symbols.clearDefaults,
                 label: L("title_clear_default_special_button"), help: L("help_checkbox_enable_clear_default_special_button"), kind: .toggle),
@@ -320,25 +317,25 @@ enum SettingsCatalog {
                 label: L("title_checkbox_vibrate_osc"), help: L("help_checkbox_vibrate_keyboard"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_enable_touch_sensitivity", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchSensitivity,
-                label: L("title_touch_sensitivity"), help: L("help_checkbox_enable_touch_sensitivity"), kind: .toggle, phoneOnly: true),
+                label: L("title_touch_sensitivity"), help: L("help_checkbox_enable_touch_sensitivity"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_enable_global_touch_sensitivity", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.`public`,
-                label: L("title_global_touch_sensitivity"), help: L("help_checkbox_enable_global_touch_sensitivity"), kind: .toggle, dependency: "checkbox_enable_touch_sensitivity", phoneOnly: true),
+                label: L("title_global_touch_sensitivity"), help: L("help_checkbox_enable_global_touch_sensitivity"), kind: .toggle, dependency: "checkbox_enable_touch_sensitivity"),
             CatalogSpec(
                 id: "checkbox_enable_touch_sensitivity_rotation_auto", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.autoSensitivity,
-                label: L("title_auto_touch_sensitivity"), help: L("help_checkbox_enable_touch_sensitivity_rotation_auto"), kind: .toggle, dependency: "checkbox_enable_touch_sensitivity", phoneOnly: true),
+                label: L("title_auto_touch_sensitivity"), help: L("help_checkbox_enable_touch_sensitivity_rotation_auto"), kind: .toggle, dependency: "checkbox_enable_touch_sensitivity"),
             CatalogSpec(
                 id: "seekbar_touch_sensitivity_opacity_x", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchAxisX,
-                label: L("title_touch_sensitivity_x"), help: L("help_seekbar_touch_sensitivity_opacity_x"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), dependency: "checkbox_enable_touch_sensitivity", phoneOnly: true),
+                label: L("title_touch_sensitivity_x"), help: L("help_seekbar_touch_sensitivity_opacity_x"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), dependency: "checkbox_enable_touch_sensitivity"),
             CatalogSpec(
                 id: "seekbar_touch_sensitivity_opacity_y", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchAxisY,
-                label: L("title_touch_sensitivity_y"), help: L("help_seekbar_touch_sensitivity_opacity_y"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), dependency: "checkbox_enable_touch_sensitivity", phoneOnly: true),
+                label: L("title_touch_sensitivity_y"), help: L("help_seekbar_touch_sensitivity_opacity_y"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), dependency: "checkbox_enable_touch_sensitivity"),
             CatalogSpec(
                 id: "seekbar_touchpad_sensitivity_opacity", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchpadAxisX,
-                label: L("title_touchpad_sensitivity_x"), help: L("help_seekbar_touchpad_sensitivity_opacity"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), phoneOnly: true),
+                label: L("title_touchpad_sensitivity_x"), help: L("help_seekbar_touchpad_sensitivity_opacity"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%")),
             CatalogSpec(
                 id: "seekbar_touchpad_sensitivity_y_opacity", tab: .controls, category: "category_virtual_trackpad_settings", section: L("title_virtual_trackpad_settings"), icon: Symbols.touchpadAxisY,
-                label: L("title_touchpad_sensitivity_y"), help: L("help_seekbar_touchpad_sensitivity_y_opacity"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%"), phoneOnly: true),
+                label: L("title_touchpad_sensitivity_y"), help: L("help_seekbar_touchpad_sensitivity_y_opacity"), kind: .slider(range: 10...300, step: 10, divisor: 1, unit: "%")),
             CatalogSpec(
                 id: "checkbox_enable_perf_overlay", tab: .display, category: "category_perf_monitor_settings", section: L("category_perf_monitor_settings"), icon: Symbols.overlay,
                 label: L("title_enable_perf_overlay"), help: L("help_checkbox_enable_perf_overlay"), kind: .typed),

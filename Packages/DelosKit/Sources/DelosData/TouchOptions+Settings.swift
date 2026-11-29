@@ -6,7 +6,6 @@ extension TouchOptions {
     public init(settings: StreamSettings) {
         self.init()
         mode = TouchMode(saved: settings.text(.touchMode))
-        rememberMode = settings.bool(.rememberMouseMode)
         localCursor = settings.bool(.mouseLocalCursor)
         multiTouchGestures = settings.bool(.multiTouchGestures)
         absoluteMouseMode = settings.bool(.absoluteMouseMode)

@@ -49,7 +49,6 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case gyroSmoothing = "seekbar_gyro_smoothing"
     case gamepadEnableBatteryReport = "checkbox_gamepad_enable_battery_report"
     case touchMode = "mouse_mode_list"
-    case rememberMouseMode = "checkbox_remember_mouse_mode"
     case mouseLocalCursor = "checkbox_mouse_local_cursor"
     case multiTouchGestures = "checkbox_multi_touch_gestures"
     case mouseNavButtons = "checkbox_mouse_nav_buttons"
@@ -130,7 +129,6 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .gyroSmoothing: .int(0)
         case .gamepadEnableBatteryReport: .bool(true)
         case .touchMode: .text("0")
-        case .rememberMouseMode: .bool(false)
         case .mouseLocalCursor: .bool(false)
         case .multiTouchGestures: .bool(false)
         case .mouseNavButtons: .bool(false)

@@ -93,9 +93,9 @@ private func streaming(_ configure: (inout TouchOptions) -> Void = { _ in }, zoo
 
 @MainActor
 @Suite struct StreamTouchTests {
-    @Test func theMousePageChoosesTheModeAndARememberedOneIsKept() async {
-        let (controller, _, kept) = await streaming { $0.rememberMode = true }
-        #expect(controller.allowsTouchModeChange && controller.rememberMouseMode)
+    @Test func theMousePageChoosesTheModeAndItIsKept() async {
+        let (controller, _, kept) = await streaming { _ in }
+        #expect(controller.allowsTouchModeChange)
         #expect(controller.touchModeOptionValues.map(\.value) == [0, 1, 2, 3, 4, 5])
         #expect(controller.touchModeOptionValues[2].labelKey == "mouse_mode_track_pad_natural")
         #expect(controller.touchModeOptionValues[2].helpKey == "help_mouse_mode_list_2")

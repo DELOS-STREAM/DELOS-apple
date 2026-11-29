@@ -26,7 +26,7 @@ import Testing
         checkbox_flip_face_buttons checkbox_gamepad_touchpad_as_mouse checkbox_gamepad_motion_sensors checkbox_gamepad_motion_fallback \
         checkbox_force_device_motion seekbar_gyro_smoothing checkbox_enable_joyconfix checkbox_gamepad_enable_battery_report \
         checkbox_enable_rumble list_rumble_feel controller_rumble_intensity checkbox_vibrate_fallback checkbox_enable_device_rumble seekbar_vibrate_fallback_strength \
-        mouse_mode_list checkbox_remember_mouse_mode checkbox_mouse_local_cursor checkbox_multi_touch_gestures checkbox_mouse_nav_buttons \
+        mouse_mode_list checkbox_mouse_local_cursor checkbox_multi_touch_gestures checkbox_mouse_nav_buttons \
         checkbox_absolute_mouse_mode seekbar_trackpad_sensitivity_x seekbar_trackpad_sensitivity_y checkbox_trackpad_drag_drop_vibration \
         seekbar_trackpad_drag_drop_threshold checkbox_trackpad_swap_axis checkbox_force_qwerty checkbox_right_alt_as_meta \
         checkbox_ignore_synth_events checkbox_enable_commit_text checkbox_host_audio checkbox_smart_clipboard_sync \
@@ -97,7 +97,7 @@ import Testing
             "list_frame_generation",
             "checkbox_use_virtual_display",
             "checkbox_enable_view_top_center", "seekbar_resolution_scale_factor", "list_video_scale_mode", "list_vrr",
-            "checkbox_enforce_display_mode", "checkbox_enable_hdr", "checkbox_enable_fullexdisplay",
+            "checkbox_enforce_display_mode", "checkbox_enable_hdr", "checkbox_enable_fullexdisplay", "checkbox_enable_pip",
             "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "checkbox_reduce_refresh_rate", "checkbox_full_range",
         ])
     }
@@ -172,9 +172,10 @@ import Testing
         #expect(phoneIDs.isSuperset(of: ["checkbox_gamepad_motion_fallback", "seekbar_osc_opacity", "checkbox_vibrate_keyboard"]))
         #expect(macIDs.isDisjoint(with: ["checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_osc_opacity",
                                          "checkbox_vibrate_keyboard", "checkbox_enable_clear_default_special_button"]))
-        // Phone-only rows never show; the touchscreen mode and its memory do (issue #143 of DELOS for Android)
-        #expect(phoneIDs.isDisjoint(with: ["checkbox_show_onscreen_controls", "checkbox_absolute_mouse_mode"]))
-        #expect(phoneIDs.isSuperset(of: ["mouse_mode_list", "checkbox_remember_mouse_mode"]))
+        // The touch-mouse and on-screen gamepad rows show on a touchscreen (issue #143 of DELOS for Android)
+        #expect(phoneIDs.isSuperset(of: ["mouse_mode_list", "checkbox_show_onscreen_controls", "checkbox_absolute_mouse_mode",
+                                         "seekbar_trackpad_sensitivity_x", "checkbox_enable_touch_sensitivity"]))
+        #expect(!phoneIDs.contains("checkbox_remember_mouse_mode"))
         #expect(macIDs.contains("seekbar_gyro_smoothing") && macIDs.contains("checkbox_gamepad_motion_sensors"))
     }
 

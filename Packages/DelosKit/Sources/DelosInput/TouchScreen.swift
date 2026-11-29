@@ -42,8 +42,6 @@ public enum TouchMode: Int, CaseIterable, Sendable {
 public struct TouchOptions: Sendable, Equatable {
     /// `mouse_mode_list`, Multi touch.
     public var mode = TouchMode.multiTouch
-    /// A mode chosen in the stream menu is saved to the profile (`checkbox_remember_mouse_mode`, off).
-    public var rememberMode = false
     /// The local pointer shows over the stream from the start (`checkbox_mouse_local_cursor`, off).
     public var localCursor = false
     /// The 3, 4 and 5-finger taps also work in the Multi touch mode (`checkbox_multi_touch_gestures`, off).
@@ -139,7 +137,7 @@ public struct TouchSample: Sendable, Equatable {
     public var host: (any TouchScreenHost)?
     /// The pen and the local pointer reach the PC only while the input is grabbed (`isCapturingActive`).
     public var capturing: @MainActor () -> Bool = { true }
-    /// Called with a mode the stream menu chose when ``TouchOptions/rememberMode`` keeps it.
+    /// Called with a mode the stream menu chose: it becomes the profile's touchscreen mode (MouseModeController.java).
     public var onModeSaved: (@MainActor (TouchMode) -> Void)?
     /// Called after the zoom changed (the picture is drawn with ``zoom``).
     public var onZoomChanged: (@MainActor () -> Void)?
@@ -219,7 +217,7 @@ public struct TouchSample: Sendable, Equatable {
     public func setMode(_ mode: TouchMode) {
         guard !externalDisplay || mode.worksOnExternalDisplay else { return }
         apply(mode)
-        if options.rememberMode { onModeSaved?(mode) }
+        onModeSaved?(mode)
     }
 
     private func apply(_ mode: TouchMode) {

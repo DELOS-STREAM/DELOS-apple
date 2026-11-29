@@ -350,8 +350,8 @@ private func finger(_ id: Int, _ x: Double, _ y: Double) -> TouchSample { TouchS
         #expect(sink.sent.isEmpty)
     }
 
-    @Test func anExternalDisplayKeepsOnlyTheTrackpadModesAndAChoiceIsRemembered() {
-        let (screen, _, _, _) = touchScreen(.multiTouch, configure: { $0.rememberMode = true }, external: true)
+    @Test func anExternalDisplayKeepsOnlyTheTrackpadModesAndAChoiceIsSaved() {
+        let (screen, _, _, _) = touchScreen(.multiTouch, external: true)
         #expect(screen.mode == .trackpadNatural)
         var saved: [TouchMode] = []
         screen.onModeSaved = { saved.append($0) }

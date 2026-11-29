@@ -24,7 +24,7 @@ struct StreamScreen: View {
     let keepStatisticsOverlay: @MainActor (StatisticsOverlay) -> Void
     /// Keeps the on-screen controls' opacity the stream menu chose (the profile's).
     let keepOnScreenOpacity: @MainActor (Int) -> Void
-    /// Keeps a touch mode the stream menu chose when the profile remembers it (`checkbox_remember_mouse_mode`).
+    /// Keeps a touch mode the stream menu chose as the profile's touchscreen mode.
     let keepTouchMode: @MainActor (TouchMode) -> Void
     /// The profile's palette: the on-screen controls' pressed colour (``OscStyle``).
     let palette: Palette
