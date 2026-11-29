@@ -32,12 +32,13 @@ from verified sources; the licence files are next to them in `Packages/DelosKit/
 |---|---|---|---|---|
 | `unbounded.ttf` | [google/fonts](https://github.com/google/fonts) `ofl/unbounded` | commit `e7db6ca603fd4862010383ff17ffd6cc4ffac1c0` | OFL-1.1 | `af82d541d5007a370b0fd6e05d573ae7214fb0b5c1ece3327c17ebd971bf19d1` |
 | `figtree.ttf` | google/fonts `ofl/figtree` | same commit | OFL-1.1 | `723c2843a782299a5473cbbe9ad44b685fe0994d17a4b7dc75e4644ae695e962` |
-| `phosphor_regular.ttf` (subset with input glyphs) | [phosphor-icons/web](https://github.com/phosphor-icons/web), original input artwork | `v2.1.2` plus approved local SVGs | MIT base, OFL-1.1 lettering, CC0-1.0 brand paths | `46240b1c3758686c53477ac886b102d8c273b8372b31397e2548e84266bdbff3` |
-| `phosphor_fill.ttf` (subset with input glyphs) | same sources | same versions | same component licences | `1a4960e257eefada49fc7c2a24223685f94c60eebe80d066e087720ff00c4dfd` |
+| `phosphor_regular.ttf` (subset with input glyphs) | [phosphor-icons/web](https://github.com/phosphor-icons/web), original input artwork | `v2.1.2` plus approved local SVGs | MIT base, OFL-1.1 lettering, CC0-1.0 brand paths | `74d0c05b95fc2c00be7174e2e41ed21f2ccd8b10bd642c0c9b8687c462bf15fd` |
+| `phosphor_fill.ttf` (subset with input glyphs) | same sources | same versions | same component licences | `5b3c6c5e6ed7a07cbf59c4925b4bf6c82c32f29025a7dbf3eeb85edb960a4d1a` |
 
 The icon subsets add the approved Xbox, DualSense, DualShock 4, Joy-Con and Mac input controls
 from Android's `tools/fonts/controller/` and `tools/fonts/mac/`. Figtree-derived lettering retains
-its OFL notice; the component is not relicensed as MIT. Authentic Guide marks use
+its OFL notice; the component is not relicensed as MIT. Authentic Guide marks and the PlayStation logo of the start
+screen's PlayStation tab (glyph `F153`, the same path scaled into the 256 grid) use
 [Simple Icons 11.0.0](https://github.com/simple-icons/simple-icons/tree/11.0.0), with
 `Simple-Icons-CC0.txt` bundled beside the other notices. CC0 does not waive trademark rights.
 The source SHA-256 inventory remains in Android's `third_party/CHECKSUMS.sha256`.
