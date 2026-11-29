@@ -325,6 +325,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **DELOS Tide on PlayStation and 60 fps games**: Tide judged every other frame of some 60 fps games an encoder repeat
   and replaced real frames with predicted ones, costing GPU time without smoother motion. Only pictures that almost
   did not change count as repeats now, and the statistics log how many were set aside.
+- **PlayStation controller rumble**: the console's haptics are quiet and change every few milliseconds, and averaging
+  them with the PC rumble feel could leave the DualSense still while only the adaptive triggers worked. Console
+  rumble now uses the strongest level of each haptic unit, a felt minimum and an 80 ms hold per level, and changes the
+  running vibration instead of restarting it. Over Bluetooth this is rumble, not the controller's fine haptics.
 - **Cover swipes and flights** ([#24](https://github.com/DELOS-STREAM/DELOS-apple/issues/24),
   [#25](https://github.com/DELOS-STREAM/DELOS-apple/issues/25)): horizontal finger drags scroll the library again, and
   a cover focused by a tap can immediately be swiped up. The cover follows a rubber band without being clipped, and
