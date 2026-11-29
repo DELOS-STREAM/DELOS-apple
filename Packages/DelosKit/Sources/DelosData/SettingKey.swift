@@ -182,7 +182,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .upscalerSharpness: 0...100
         case .resolutionScaleFactor: 20...200
         case .deadzone: -20...20
-        case .controllerRumbleIntensity: 0...200
+        case .controllerRumbleIntensity: 0...100
         case .gyroSmoothing: 0...100
         case .trackpadSensitivityX: -200...200
         case .trackpadSensitivityY: -200...200

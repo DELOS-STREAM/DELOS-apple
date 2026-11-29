@@ -468,6 +468,9 @@ fps_30
 fps_60
 fps_90
 fps_120
+fps_144
+fps_165
+fps_240
 title_seekbar_bitrate
 summary_seekbar_bitrate
 suffix_seekbar_bitrate_mbps

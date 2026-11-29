@@ -185,8 +185,10 @@ struct StreamDevice: Equatable, Sendable {
     /// then have a fullscreen variant, as Android's for a display cutout.
     var safePixelWidth: Int? = nil
     var safePixelHeight: Int? = nil
-    /// A touchscreen: the on-screen controls and their key layouts (Android's touchscreen-only categories).
+    /// A touchscreen: the on-screen controls and their key layouts (Android's touchscreen-only categories) and the touch rows.
     var touchscreen = false
+    /// A trackpad whose scrolling the trackpad rows tune (the Mac's, ``GameInput/scrollWheel(dx:dy:precise:)``).
+    var trackpad = false
     /// The device's own gyroscope and accelerometer (Core Motion): the built-in motion rows.
     var deviceMotion = false
     /// A vibration motor the app can drive (Core Haptics): the device rumble rows and the rumble feel.
@@ -210,10 +212,11 @@ struct StreamDevice: Equatable, Sendable {
     /// The display's resolution while the profile has not chosen one.
     var defaultResolution: StreamResolution { .forDisplay(pixelWidth: pixelWidth, pixelHeight: pixelHeight) }
 
-    /// The catalog rows this device does not have (`SettingsCapabilities.hidden` plus the touchscreen-only categories).
+    /// The catalog rows this device does not have (`SettingsCapabilities.hidden` plus the touchscreen-only categories and
+    /// rows).
     func hides(_ spec: CatalogSpec) -> Bool {
         if spec.phoneOnly { return true }
-        if !touchscreen, ["category_onscreen_controls", "category_special_key_layout"].contains(spec.category) { return true }
+        if !touchscreen, ["category_onscreen_controls", "category_special_key_layout", "category_virtual_trackpad_settings"].contains(spec.category) { return true }
         switch spec.id {
         case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.upscalerSharpness.rawValue,
              SettingKey.upscalerSupersampling.rawValue:
@@ -222,7 +225,12 @@ struct StreamDevice: Equatable, Sendable {
         case SettingKey.enablePip.rawValue: return !pictureInPicture
         // What the system keyboard types: only iPhone and iPad raise one in a stream (`StreamMenuCapabilities.systemKeyboard`)
         case SettingKey.enableCommitText.rawValue: return !touchscreen
-        case "checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_enable_device_rumble", "list_rumble_feel", "controller_rumble_intensity",
+        // What a finger does on the screen (Android's touch-only rows, hidden without a touchscreen)
+        case SettingKey.touchMode.rawValue, SettingKey.multiTouchGestures.rawValue, SettingKey.rememberZoomPan.rawValue: return !touchscreen
+        case SettingKey.trackpadSensitivityX.rawValue, SettingKey.trackpadSensitivityY.rawValue, SettingKey.trackpadSwapAxis.rawValue:
+            return !touchscreen && !trackpad
+        // Rumble intensity scales the controller's rumble, not the device's motor: shown everywhere (Android)
+        case "checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_enable_device_rumble", "list_rumble_feel",
              SettingKey.vibrateOsc.rawValue, SettingKey.vibrateKeyboard.rawValue:
             return !haptics
         default: return false
@@ -461,6 +469,9 @@ struct StreamSettingsForm: Equatable {
         case 30: L("fps_30")
         case 90: L("fps_90")
         case 120: L("fps_120")
+        case 144: L("fps_144")
+        case 165: L("fps_165")
+        case 240: L("fps_240")
         default: L("fps_60")
         }
     }

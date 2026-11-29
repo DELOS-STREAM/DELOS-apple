@@ -192,7 +192,7 @@ enum SettingsCatalog {
             CatalogSpec(
                 id: "controller_rumble_intensity", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.strength,
                 label: L("title_controller_rumble_intensity"), help: L("help_controller_rumble_intensity"),
-                kind: .slider(range: 0...200, step: 5, divisor: 1, unit: "%"), dependency: "checkbox_enable_rumble"),
+                kind: .slider(range: 0...100, step: 5, divisor: 1, unit: "%"), dependency: "checkbox_enable_rumble"),
             CatalogSpec(
                 id: "checkbox_vibrate_fallback", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceVibration,
                 label: "", help: nil, kind: .typed, dependency: "checkbox_enable_rumble"),

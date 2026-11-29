@@ -662,6 +662,7 @@ extension StreamDevice {
             device.safePixelHeight = Int(safe.height.rounded())
         }
         device.touchscreen = DeviceHardware.touchscreen
+        device.trackpad = DeviceHardware.trackpad
         device.deviceMotion = DeviceHardware.motion
         device.haptics = DeviceHardware.haptics
         device.pictureInPicture = DeviceHardware.pictureInPicture

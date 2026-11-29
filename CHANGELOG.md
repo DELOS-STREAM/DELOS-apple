@@ -251,9 +251,13 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Changed
 
-- **Touch settings in Settings**: Settings → Controls shows the touchscreen settings: Mouse and touch has the touchscreen
-  mode, trackpad and touch sensitivity and zoom memory, and an On-screen controls section has the virtual gamepad options.
-  A touchscreen mode picked in the stream menu now stays for the next streams; the "Remember mouse mode" switch is gone.
+- **Touch settings in Settings**: on iPhone and iPad, Settings → Controls shows the touchscreen settings: Mouse and touch
+  has the touchscreen mode, trackpad and touch sensitivity and zoom memory, and an On-screen controls section has the
+  virtual gamepad options. Apple TV and Mac, which have no touchscreen, hide them; the Mac keeps the trackpad rows, which
+  tune its trackpad's scrolling. A touchscreen mode picked in the stream menu now stays for the next streams; the
+  "Remember mouse mode" switch is gone.
+- **Higher frame rates**: Frame rate also offers 144, 165 and 240 FPS on a display that reaches them, or on any display
+  with Show all frame rates. A 144, 165 or 240 Hz display's own rate keeps its Native label.
 - **Settings grouped by topic**: every Settings tab now lists its rows in sections of related items, the same as DELOS
   for Android: for example Controls has Controllers, Rumble, Motion sensors, Mouse and touch, Physical keyboard,
   On-screen keyboard, Send keys and Clipboard, and About puts the language next to the version. No setting changed its

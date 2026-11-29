@@ -85,6 +85,9 @@ import Testing
         for (key, value) in defaults { #expect(key.defaultValue == value, "\(key.rawValue)") }
         #expect(SettingKey.deadzone.range == -20...20)
         #expect(SettingKey.resolutionScaleFactor.range == 20...200)
+        // Rumble intensity is 0-100 % as Android and the stream menu (RumbleConfiguration.intensityRange)
+        #expect(SettingKey.controllerRumbleIntensity.range == 0...100)
+        if case .slider(let range, _, _, _)? = SettingsCatalog.spec("controller_rumble_intensity")?.kind { #expect(range == 0...100) } else { Issue.record("slider") }
         #expect(SettingKey.meteredBitrate.range == 0...1_000_000)
     }
 
@@ -177,6 +180,18 @@ import Testing
                                          "seekbar_trackpad_sensitivity_x", "checkbox_enable_touch_sensitivity"]))
         #expect(!phoneIDs.contains("checkbox_remember_mouse_mode"))
         #expect(macIDs.contains("seekbar_gyro_smoothing") && macIDs.contains("checkbox_gamepad_motion_sensors"))
+        // Without a touchscreen the touch rows are gone (Android's touch-only rows); the trackpad rows stay where a trackpad
+        // scrolls (the Mac); the absolute mouse and rumble intensity (the controller's rumble) show everywhere
+        let touchRows: Set = ["mouse_mode_list", "checkbox_multi_touch_gestures", "checkbox_remember_zoom_pan", "checkbox_enable_touch_sensitivity",
+                              "seekbar_touchpad_sensitivity_opacity"]
+        let trackpadRows: Set = ["seekbar_trackpad_sensitivity_x", "seekbar_trackpad_sensitivity_y", "checkbox_trackpad_swap_axis"]
+        var macBook = mac
+        macBook.trackpad = true
+        let macBookIDs = Set(StreamSettingsForm(settings: StreamSettings(), device: macBook).rows(.controls).map(\.id))
+        #expect(phoneIDs.isSuperset(of: touchRows.union(trackpadRows)))
+        #expect(macIDs.isDisjoint(with: touchRows.union(trackpadRows)))
+        #expect(macBookIDs.isDisjoint(with: touchRows) && macBookIDs.isSuperset(of: trackpadRows))
+        #expect(macIDs.isSuperset(of: ["checkbox_absolute_mouse_mode", "controller_rumble_intensity"]))
     }
 
     @Test func dependenciesDimTheirRows() {

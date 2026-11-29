@@ -18,6 +18,15 @@ enum DeviceHardware {
         #endif
     }
 
+    /// A trackpad whose scrolling the stream takes through the trackpad settings (the Mac's, AppKit's precise scrolling).
+    static var trackpad: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     /// The device's own gyroscope (iPhone and iPad).
     static var motion: Bool {
         #if os(iOS)
