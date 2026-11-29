@@ -59,7 +59,7 @@ struct GameSettingsScreen: View {
     var body: some View {
         let left = 150 + stage.safe.leading, right = 150 + stage.safe.trailing
         let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
-        // GameSettingsScreen.kt: compute the catalog once, then derive the tab and its badges.
+        // GameSettingsScreen.kt:90: compute the catalog once, then derive the tab and its badges.
         let allRows = model.rows
         let displayRows = allRows.filter { GameSettingsTab.displayRows.contains($0.id) }
         let streamRows = allRows.filter { !GameSettingsTab.displayRows.contains($0.id) }

@@ -94,7 +94,7 @@ struct Backdrop: View {
                 let game = (gameColors != nil || pending) ? state.game : nil
                 let p = game.map { BackgroundParams(colors: colors, canvas: canvas, t: t, game: $0) }
                     ?? BackgroundParams(colors: colors, canvas: canvas, t: t)
-                // ShellBackdrop.kt: a paused still background has no future tick to restore its opacity.
+                // Shell.kt:1124: a paused still background has no future tick to restore its opacity.
                 layer(p, kind: kind, unit: unit, size: proxy.size, baseAlpha: kind == .still && !heroActive ? 1 : state.baseAlpha)
                     .compositingGroup()
                     .blendMode(colors.dark ? .screen : .normal)
