@@ -347,7 +347,18 @@ public final class GameInput {
     public func rumble(controller number: UInt16, low: UInt16, high: UInt16) {
         guard running, !paused else { return }
         let matching = pads(number)
-        matching.forEach { $0.haptics.rumble(low: low, high: high) }
+        // A Joy-Con pair (two halves on this number, or the combined pair): each half gets the stronger value on both motors
+        // (JoyConRumble, ControllerHandler.java:2406-2420)
+        let halves = matching.map { JoyConRumble.half(of: $0.controller) }
+        let joyConPair = JoyConRumble.isPair(halves)
+        for (pad, half) in zip(matching, halves) {
+            if joyConPair, half != nil {
+                let both = JoyConRumble.stronger(low, high)
+                pad.haptics.rumble(low: both, high: both)
+            } else {
+                pad.haptics.rumble(low: low, high: high)
+            }
+        }
         let supports = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
         if !loggedRumbleRoute, low != 0 || high != 0 {
             loggedRumbleRoute = true

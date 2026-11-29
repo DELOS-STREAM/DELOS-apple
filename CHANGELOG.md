@@ -37,6 +37,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   error) now gives a short pulse on every connected game controller that can vibrate; the iPhone itself vibrates only
   when no such controller is connected. Toasts and announcements stay silent as before. A wired DualSense is reached
   only where the system offers its haptics to apps; not verified on a real controller.
+- **Rumble on both Joy-Con halves**: when a left and a right Joy-Con play as one controller, each half now gets the
+  stronger of the game's two motor values, so both hands feel the rumble; before, a game that used mostly one motor
+  shook only one half. A single Joy-Con and other controllers are unchanged. Not verified with real Joy-Cons.
 - **Statistics health**: the compact line and full panel warn when network delay, frame loss or frame rate need attention.
   Only the figures change colour, leaving labels and units easy to read.
 - **Stream end messages**: when the host ends a stream, the message names the PC or PlayStation console.
