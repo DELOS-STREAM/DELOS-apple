@@ -124,6 +124,8 @@ public final class GameInput {
     /// Whether the host's rumble of controller 0 with no physical controller 0 plays on this device (the on-screen controls
     /// are on, more than L3 and R3 show, `checkbox_vibrate_osc`).
     public var onScreenRumble = false
+    /// The first rumble with a strength is logged with where it goes (once per input session).
+    private var loggedRumbleRoute = false
     /// Counts down while Escape is held (``MenuKeyShortcut``).
     private var escapeHold: Task<Void, Never>?
     private let escapeHoldDuration: Duration
@@ -347,6 +349,13 @@ public final class GameInput {
         let matching = pads(number)
         matching.forEach { $0.haptics.rumble(low: low, high: high, source: source) }
         let supports = matching.contains { ControllerHaptics.capabilities(of: $0.controller).rumble }
+        if !loggedRumbleRoute, low != 0 || high != 0 {
+            loggedRumbleRoute = true
+            let device = rumbleConfiguration.usesDevice(controllerCanRumble: supports, controllerNumber: number)
+            DiagLog.i("Rumble", "First rumble for controller \(number): \(matching.count) pad(s), "
+                + "controller motors \(supports ? "yes" : "no"), device \(device ? "yes" : "no"), "
+                + "enabled \(rumbleConfiguration.enabled ? "yes" : "no"), source \(source)")
+        }
         if matching.isEmpty, number == 0, onScreenRumble {
             // The on-screen controls triggered it: the device vibrates at full strength (Android's rumbleSingleVibrator); a
             // device without a Taptic Engine (an iPad) has nothing to vibrate

@@ -1,4 +1,5 @@
 import CoreHaptics
+import DelosCore
 import Foundation
 import GameController
 import OSLog
@@ -12,6 +13,8 @@ final class ControllerHaptics {
     private var last = (low: UInt16(0), high: UInt16(0), left: UInt16(0), right: UInt16(0))
     private var lastSource = RumbleSource.host
     private(set) var problem: RumbleProblem?
+    /// Each reason a motor could not be made is logged once per controller.
+    private var loggedMotorFailures: Set<String> = []
     private(set) var adaptiveTriggerUnsupported = false
     /// The strongest amplitude, 0...255, the motors issue now (kick and smoothing included); the Debug laboratory shows it.
     var amplitude: Int { motors.values.map(\.amplitude).max() ?? 0 }
@@ -104,23 +107,48 @@ final class ControllerHaptics {
         guard active else { return nil }
         let engine: CHHapticEngine
         if let controller {
-            guard let haptics = controller.haptics, haptics.supportedLocalities.contains(locality),
-                  let created = haptics.createEngine(withLocality: locality) else { return nil }
+            let name = controller.vendorName ?? "controller"
+            guard let haptics = controller.haptics else {
+                logMotorFailure("\(name) exposes no haptics")
+                return nil
+            }
+            guard haptics.supportedLocalities.contains(locality) else {
+                let supported = haptics.supportedLocalities.map(\.rawValue).sorted().joined(separator: ", ")
+                logMotorFailure("\(name) has no \(locality.rawValue) motor (supported: \(supported))")
+                return nil
+            }
+            guard let created = haptics.createEngine(withLocality: locality) else {
+                logMotorFailure("\(name) gave no haptic engine for \(locality.rawValue)")
+                return nil
+            }
             engine = created
+            DiagLog.i("Rumble", "\(name): haptic engine for \(locality.rawValue)")
         } else {
-            guard Self.deviceAvailable else { problem = .noAmplitudeControl; return nil }
+            guard Self.deviceAvailable else {
+                if problem == nil { DiagLog.w("Rumble", "The device has no haptic engine for rumble") }
+                problem = .noAmplitudeControl
+                return nil
+            }
             do {
                 engine = try CHHapticEngine()
                 engine.playsHapticsOnly = true
             } catch {
                 problem = .failed(error.localizedDescription)
-                Self.logger.error("Device haptic engine creation failed: \(error.localizedDescription, privacy: .public)")
+                DiagLog.e("Rumble", "Device haptic engine creation failed: \(error.localizedDescription)")
                 return nil
             }
         }
-        let motor = Motor(engine: engine) { [weak self] in self?.problem = .failed($0) }
+        let motor = Motor(engine: engine) { [weak self] message in
+            if self?.problem == nil { DiagLog.e("Rumble", "Haptic playback failed: \(message)") }
+            self?.problem = .failed(message)
+        }
         motors[locality] = motor
         return motor
+    }
+
+    private func logMotorFailure(_ reason: String) {
+        guard loggedMotorFailures.insert(reason).inserted else { return }
+        DiagLog.w("Rumble", reason)
     }
 
     @MainActor
