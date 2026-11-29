@@ -472,3 +472,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   enlarged circle's ring no longer almost touches the text.
 - **PlayStation logo**: the PlayStation tab and the sign-in button show the original PlayStation logo instead of the
   earlier three-ribbon mark.
+- **PlayStation settings**: rows follow the same touch rules as Settings: the first tap focuses a row and shows its help,
+  a second flips a switch or opens the choices or the slider. Left and Right (controller or keyboard) change the focused
+  row again, a held arrow speeds a slider up, and Options opens the row's popover; before, the arrows wrote the change
+  without showing it, so for example the upscaler mode seemed stuck.
+- **Resolution names**: the resolution list names the common sizes by their 16:9 shape ("1080p · 16:9") and the sizes
+  fitted to the device's screen by it ("1080p · iPad aspect ratio") instead of a bare width and height.
+- **PlayStation tab switch**: switching back to the PC tab fades the PC background in again instead of cutting, and the
+  PlayStation page's heading and circles enter one after the other like the PC page's.

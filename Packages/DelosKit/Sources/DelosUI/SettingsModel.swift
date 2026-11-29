@@ -361,24 +361,42 @@ struct StreamSettingsForm: Equatable {
 
     // MARK: The values of the typed rows
 
-    /// The resolutions: the display's own (nil: Android has no such row; it is the default here), the presets, the presets
-    /// in the display's aspect ratio ("1080p · 1440x1080"), the native ones and the custom one.
+    /// The resolutions: the display's own (nil: Android has no such row; it is the default here), the presets ("1080p · 16:9"),
+    /// the presets in the display's aspect ratio where it is not 16:9 ("1080p · iPad aspect ratio": the bare 1440x1080 said
+    /// nothing to a player, owner 2026-11-29), the native ones and the custom one.
     var resolutionOptions: [(value: StreamResolution?, label: String)] {
-        [(nil, L("settings_screen_dot_join", L("videoformat_auto"), device.defaultResolution.text))]
-            + StreamChoices.resolutions(
-                displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, safeWidth: device.safePixelWidth,
-                safeHeight: device.safePixelHeight, custom: StreamChoices.customResolution(settings)
-            ).map { choice in
+        let wide = StreamChoices.resolutions(
+            displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, safeWidth: device.safePixelWidth,
+            safeHeight: device.safePixelHeight, custom: StreamChoices.customResolution(settings))
+        return [(nil, L("settings_screen_dot_join", L("videoformat_auto"), device.defaultResolution.text))]
+            + wide.map { choice in
                 switch choice {
-                case .preset(let r): (r, Self.presetLabel(r) ?? r.text)
+                case .preset(let r): (r, Self.presetLabel(r).map { L("settings_screen_dot_join", $0, "16:9") } ?? r.text)
                 case .aspect(let r):
                     (r, StreamResolution.presets.first { $0.height == r.height }.flatMap(Self.presetLabel)
-                        .map { L("settings_screen_dot_join", $0, r.text) } ?? r.text)
+                        .map { L("settings_resolution_device_aspect", $0, Self.deviceName) } ?? r.text)
                 case .native(let r, let portrait, let fullscreen): (r, Self.nativeLabel(r, portrait: portrait, fullscreen: fullscreen))
                 case .custom(let r): (r, L("settings_resolution_custom", r.text))
                 }
             }
     }
+
+    /// The device's kind as players call it ("iPad", "iPhone"), for the resolutions in its own aspect ratio: the letters of
+    /// the model identifier ("iPad17,4"; a simulator names the device it simulates), "Mac" on a Mac.
+    nonisolated static let deviceName: String = {
+        #if os(macOS)
+        return "Mac"
+        #else
+        var size = 0
+        sysctlbyname("hw.machine", nil, &size, nil, 0)
+        var machine = [CChar](repeating: 0, count: max(size, 1))
+        sysctlbyname("hw.machine", &machine, &size, nil, 0)
+        let hardware = String(decoding: machine.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        let identifier = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? hardware
+        let name = identifier.prefix { $0.isLetter }
+        return name.isEmpty ? "iPad" : String(name)
+        #endif
+    }()
 
     private static func nativeLabel(_ r: StreamResolution, portrait: Bool, fullscreen: Bool) -> String {
         switch (fullscreen, portrait) {

@@ -94,5 +94,17 @@
     "pt-BR": "O streaming do PlayStation ainda não está pronto.",
     "uk": "Трансляція PlayStation ще не готова.",
     "zh-Hans": "PlayStation 串流尚未准备就绪。"
+  },
+  "settings_resolution_device_aspect": {
+    "en": "%1$@ · %2$@ aspect ratio",
+    "cs": "%1$@ · poměr stran %2$@",
+    "de": "%1$@ · Seitenverhältnis des %2$@",
+    "es": "%1$@ · relación de aspecto del %2$@",
+    "fr": "%1$@ · format de l’écran %2$@",
+    "ja": "%1$@ · %2$@のアスペクト比",
+    "ko": "%1$@ · %2$@ 화면비",
+    "pt-BR": "%1$@ · proporção do %2$@",
+    "uk": "%1$@ · співвідношення сторін %2$@",
+    "zh-Hans": "%1$@ · %2$@ 宽高比"
   }
 }

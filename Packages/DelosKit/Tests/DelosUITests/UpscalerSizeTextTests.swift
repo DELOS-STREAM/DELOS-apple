@@ -31,12 +31,16 @@ import Testing
         let labels = StreamSettingsForm(settings: StreamSettings(), device: iPad13).resolutionOptions.map(\.label)
         // Automatic is the display scaled into 1920 × 1080: a 1080-line 4:3 stream
         #expect(labels.first == L("settings_screen_dot_join", L("videoformat_auto"), "1440x1080"))
-        for (preset, size) in [("resolution_720p", "960x720"), ("resolution_1080p", "1440x1080"),
-                               ("resolution_1440p", "1920x1440"), ("resolution_4k", "2880x2160")] {
-            #expect(labels.contains(L("settings_screen_dot_join", L(preset), size)))
+        // The display's aspect presets are named by the device's aspect ratio, not by their bare size (owner, 2026-11-29)
+        let values = StreamSettingsForm(settings: StreamSettings(), device: iPad13).resolutionOptions.map(\.value)
+        for (preset, width, height) in [("resolution_720p", 960, 720), ("resolution_1080p", 1440, 1080),
+                                        ("resolution_1440p", 1920, 1440), ("resolution_4k", 2880, 2160)] {
+            let label = L("settings_resolution_device_aspect", L(preset), StreamSettingsForm.deviceName)
+            #expect(labels.firstIndex(of: label).map { values[$0] } == StreamResolution(width: width, height: height))
         }
         // The 16:9 presets and the display's own resolution stay
-        #expect(labels.contains(L("resolution_1080p")) && labels.contains(L("settings_resolution_native", "2752x2064")))
+        #expect(labels.contains(L("settings_screen_dot_join", L("resolution_1080p"), "16:9"))
+                && labels.contains(L("settings_resolution_native", "2752x2064")))
         #expect(labels.count == 1 + 6 + 4 + 1)
         // A 16:9 display has no presets of its own
         #expect(StreamSettingsForm(settings: StreamSettings(), device: tv).resolutionOptions.count == 1 + 6)
@@ -48,7 +52,7 @@ import Testing
         form.pick("list_resolution", option: index)
         #expect(form.settings.resolution == StreamResolution(width: 1566, height: 1080))
         #expect(form.catalogRow("list_resolution")?.value
-            == .choice(label: L("settings_screen_dot_join", L("resolution_1080p"), "1566x1080"),
+            == .choice(label: L("settings_resolution_device_aspect", L("resolution_1080p"), StreamSettingsForm.deviceName),
                        options: form.resolutionOptions.map(\.label), selected: index))
     }
 
