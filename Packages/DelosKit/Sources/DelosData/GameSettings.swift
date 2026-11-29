@@ -398,10 +398,10 @@ public struct GameSettingsStore: Sendable {
     }
 }
 
-/// Where the stream menu keeps a change (`MenuSaveRule` of DELOS for Android, MenuAutoSave.kt:16-32; owner, 2026-11-29: "a
-/// change in the stream menu is saved where the value comes from"): a key the app already has its own value for is written
-/// as the app's override, any other key to the profile, so Settings shows it. A stream without its app (no PC or app id)
-/// writes the profile only.
+/// Where the stream menu keeps a change (`MenuSaveRule` of DELOS for Android, MenuAutoSave.kt:11-28; owner, 2026-11-29,
+/// variant A): the stream menu tunes the running app, so every per-app key it changes is written as the app's override
+/// and shows as custom in its settings; the profile (main Settings) stays as it was. A stream without its app (no PC or
+/// app id) writes the profile only.
 public enum MenuSaveRule {
     /// Writes each of [values] (by Android's key) where the rule says, in at most one write per store.
     public static func save(
@@ -414,7 +414,7 @@ public enum MenuSaveRule {
         // In the order of the keys: the overlay is shown before it is made compact
         for key in GameSettingsOverride.Key.allCases {
             guard let value = values[key.rawValue] else { continue }
-            if game?.isCustom(key) == true {
+            if game != nil {
                 game?.set(key, value)
                 own = true
             } else {

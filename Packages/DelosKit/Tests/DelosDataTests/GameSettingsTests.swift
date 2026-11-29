@@ -236,31 +236,24 @@ import Testing
         #expect(MenuSaveRule.values(.compact) == ["checkbox_enable_perf_overlay": .bool(true), "checkbox_enable_perf_overlay_lite": .bool(true)])
     }
 
-    @Test func theStreamMenuSavesWhereTheValueComesFrom() {
-        // MenuSaveRule: the app's own value where it has one, else the profile; per key
+    @Test func theStreamMenuSavesEveryChangeToTheRunningApp() {
+        // MenuSaveRule (variant A): every per-app key goes to the running app; the profile stays as it was
         let suite = "delos.tests.\(UUID().uuidString)"
         let games = GameSettingsStore(suiteName: suite), streams = StreamSettingsStore(suiteName: suite)
-        var game = GameSettingsOverride()
-        game.set(GameSettingsOverride.Key(.oscOpacity)!, .int(30))
-        game.set(GameSettingsOverride.Key(.upscaler)!, .bool(false))
-        game.set(.perfOverlay, .bool(false))
-        games.save(game, profile: "p", hostID: "pc", appID: 7)
         MenuSaveRule.save([
             SettingKey.touchMode.rawValue: .text("1"), SettingKey.oscOpacity.rawValue: .int(70), SettingKey.upscaler.rawValue: .bool(true),
             SettingKey.upscalerSharpness.rawValue: .int(80),
         ].merging(MenuSaveRule.values(.full)) { a, _ in a }, profile: "p", hostID: "pc", appID: 7, streams: streams, games: games)
         let kept = games.load(profile: "p", hostID: "pc", appID: 7)
         #expect(kept.values[SettingKey.oscOpacity.rawValue] == .int(70) && kept.values[SettingKey.upscaler.rawValue] == .bool(true))
+        #expect(kept.values[SettingKey.touchMode.rawValue] == .text("1") && kept.values[SettingKey.upscalerSharpness.rawValue] == .int(80))
         #expect(kept.values["checkbox_enable_perf_overlay"] == .bool(true))
-        #expect(kept.count == 3)
         let profile = streams.load(profile: "p")
-        #expect(profile.text(.touchMode) == "1" && profile.int(.upscalerSharpness) == 80)
-        #expect(profile.int(.oscOpacity) == SettingKey.oscOpacity.defaultValue.int && !profile.bool(.upscaler))
-        #expect(profile.statisticsOverlay == .off)
-        // Another app, and a stream without its app, write the profile
-        MenuSaveRule.save([SettingKey.oscOpacity.rawValue: .int(45)], profile: "p", hostID: "pc", appID: 8, streams: streams, games: games)
+        #expect(profile.text(.touchMode) == SettingKey.touchMode.defaultValue.text && profile.int(.oscOpacity) == SettingKey.oscOpacity.defaultValue.int)
+        #expect(!profile.bool(.upscaler) && profile.statisticsOverlay == .off)
+        // Another app stays untouched; a stream without its app writes the profile
         MenuSaveRule.save([SettingKey.gyroSmoothing.rawValue: .int(20)], profile: "p", hostID: nil, appID: nil, streams: streams, games: games)
-        #expect(streams.load(profile: "p").int(.oscOpacity) == 45 && streams.load(profile: "p").int(.gyroSmoothing) == 20)
+        #expect(streams.load(profile: "p").int(.gyroSmoothing) == 20)
         #expect(games.load(profile: "p", hostID: "pc", appID: 8).isEmpty)
     }
 
