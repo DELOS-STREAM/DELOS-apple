@@ -144,8 +144,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
     func draw(
         _ pixelBuffer: CVPixelBuffer, conversion: ColorConversion, into target: any MTLTexture,
         commandBuffer: any MTLCommandBuffer, arrival: ArrivalPose? = nil, scaleMode: VideoScaleMode = .fit,
-        topAligned: Bool = false, upscale: UpscaleRequest? = nil, generation: (time: Double, phase: Float)? = nil,
-        refinement: Bool = false, resetsPair: Bool = false
+        topAligned: Bool = false, upscale: UpscaleRequest? = nil, generation: (time: Double, phase: Float)? = nil
     ) -> Bool {
         lastReport = nil
         passTimer?.begin()
@@ -157,9 +156,8 @@ final class MetalFrameDrawer: @unchecked Sendable {
         let target: any MTLTexture
         if let generation {
             if tide == nil { tide = MetalTide(cache: cache) }
-            if resetsPair { tide?.reset() }
             guard let tide, let real = tide.target(like: output, video: (width, height), geometry: geometry) else { return false }
-            if generation.phase > 0 && !refinement {
+            if generation.phase > 0 {
                 return tide.present(into: output, phase: generation.phase, commandBuffer: commandBuffer)
             }
             // Decode-plane flow is independent of conversion, scaling, sharpening and the display's aspect ratio.
@@ -167,7 +165,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
                   let source = CVMetalTextureGetTexture(luma) else { return false }
             let range = conversion.uniforms.range
             guard tide.real(luma: source, range: SIMD2(range.x, range.y), timestamp: generation.time,
-                            hdr: conversion.isHDR, commandBuffer: commandBuffer, refinement: refinement) else { return false }
+                            hdr: conversion.isHDR, commandBuffer: commandBuffer) else { return false }
             nonisolated(unsafe) let held = (luma, pixelBuffer)
             commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
             target = real
@@ -190,7 +188,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
         }
         guard drew else { return false }
         if let tide {
-            guard tide.present(into: output, phase: generation?.phase ?? 0, commandBuffer: commandBuffer) else { return false }
+            guard tide.present(into: output, phase: 0, commandBuffer: commandBuffer) else { return false }
         }
         drawn += 1
         if drawn % 60 == 0 { CVMetalTextureCacheFlush(textureCache, 0) }

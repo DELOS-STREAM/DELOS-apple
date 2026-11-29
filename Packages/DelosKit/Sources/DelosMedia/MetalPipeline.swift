@@ -140,8 +140,6 @@ final class MetalPipeline: @unchecked Sendable {
         var frameGeneration = FrameGenerationSettings()
         var generationPacer = FrameGenerationPacer(fps: 60)
         var generationRedraw = false
-        var latestPictureTime: Double?
-        var refinement: NumberedFrame?
         /// The upscaler broke on this stream: frames are drawn directly until the stream ends.
         var upscalerFailed = false
         var upscalerFailures = 0
@@ -219,9 +217,6 @@ final class MetalPipeline: @unchecked Sendable {
         var sequence: Int
         /// When it was decoded (the clock's seconds).
         var arrival: Double
-        var pictureTime: Double? = nil
-        var damping: Float = 1
-        var resetsPair = false
     }
 
     private struct Work {
@@ -231,8 +226,6 @@ final class MetalPipeline: @unchecked Sendable {
         var scaleMode: VideoScaleMode
         var upscale: UpscaleRequest?
         var generation: (time: Double, phase: Float)? = nil
-        var refinement = false
-        var resetsPair = false
     }
 
     /// Phase lock: a refresh whose drawing waits for a frame due before `latest`. The drawable stays with it; a refresh
@@ -420,25 +413,15 @@ final class MetalPipeline: @unchecked Sendable {
     private func decoded(_ frame: DecodedFrame) {
         let now = clock()
         let generation = state.withLock { $0.frameGeneration.enabled }
-        let cadence = generation ? pictureCadence.withLock { cadence -> (Bool, Bool, Float, Bool) in
-            if cadence == nil { cadence = FramePictureCadence() }
-            let unique = cadence!.isNew(frame.pixelBuffer)
-            return (unique, cadence!.updatesPicture, cadence!.damping, cadence!.formatChanged)
-        } : (true, false, 1, false)
-        let unique = cadence.0
+        let unique = !generation || pictureCadence.withLock {
+            if $0 == nil { $0 = FramePictureCadence() }
+            return $0!.isNew(frame.pixelBuffer)
+        }
         let overflowed = state.withLock { s -> Int? in
             guard s.accepting else { return nil }
             let dropped = s.queue.counters.dropped
-            var numbered = NumberedFrame(frame: frame, sequence: s.decoded, arrival: now,
-                                         damping: cadence.2, resetsPair: cadence.3)
             if unique {
-                s.latestPictureTime = frame.sourceTime ?? now
-                s.refinement = nil
-                numbered.pictureTime = s.latestPictureTime
-                s.queue.push(numbered, arrival: now, source: frame.sourceTime)
-            } else if cadence.1 {
-                numbered.pictureTime = s.latestPictureTime
-                s.refinement = numbered
+                s.queue.push(NumberedFrame(frame: frame, sequence: s.decoded, arrival: now), arrival: now, source: frame.sourceTime)
             }
             s.decoded += 1
             s.decodeSeconds += frame.decodeSeconds
@@ -490,8 +473,6 @@ final class MetalPipeline: @unchecked Sendable {
             s.awaitingKeyFrame = true
             s.presentation.flush()
             s.generationPacer.reset()
-            s.refinement = nil
-            s.latestPictureTime = nil
             s.lastDrawnSize = (0, 0)
             s.posedOnScreen = false
             return parked
@@ -595,51 +576,36 @@ final class MetalPipeline: @unchecked Sendable {
                 return UpscaleRequest(settings: s.upscaler, sequence: frame.sequence)
             }
             if let taken {
-                var frame = taken.frame
-                if let update = s.refinement, update.pictureTime == frame.pictureTime {
-                    frame.frame = update.frame
-                    s.refinement = nil
-                }
                 if s.frameGeneration.enabled {
-                    if frame.resetsPair { s.generationPacer.reset() }
-                    s.generationPacer.real(source: frame.pictureTime ?? frame.arrival, presentedAt: tick.presentation,
-                                           refresh: tick.refresh, multiplier: s.frameGeneration.multiplier)
+                    s.generationPacer.real(source: taken.frame.frame.sourceTime ?? taken.frame.arrival, presentedAt: tick.presentation)
                 }
-                s.lastFrame = frame
+                s.lastFrame = taken.frame
                 s.lastDrawnSize = size ?? (0, 0)
                 s.posedOnScreen = pose != nil
+                // Optical flow and the pacer must share the source clock: decode-arrival jitter is not a source gap.
                 return Work(
-                    frame: frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(frame),
-                    generation: s.frameGeneration.enabled ? (frame.pictureTime ?? frame.arrival, 0) : nil,
-                    resetsPair: frame.resetsPair)
+                    frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
+                    generation: s.frameGeneration.enabled ? (taken.frame.frame.sourceTime ?? taken.frame.arrival, 0) : nil)
             }
             // No new picture: the layer keeps the last one, unless the layer's size changed, the arrival moves it, or the
             // upscaler was switched on or off
-            guard var last = s.lastFrame else { return nil }
-            var refined = false
-            if let update = s.refinement, update.pictureTime == last.pictureTime {
-                last.frame = update.frame
-                last.sequence = update.sequence
-                s.lastFrame = last
-                s.refinement = nil
-                refined = true
-            }
-            let resized = size.map { $0 != s.lastDrawnSize } ?? false
-            if s.frameGeneration.enabled, !resized, !s.generationRedraw, pose == nil, !s.posedOnScreen,
+            guard let last = s.lastFrame else { return nil }
+            if s.frameGeneration.enabled, !s.generationRedraw, pose == nil, !s.posedOnScreen,
                let phase = s.generationPacer.step(
                    at: tick.presentation, refresh: tick.refresh, multiplier: s.frameGeneration.multiplier) {
                 return Work(
                     frame: last, due: tick.presentation, pose: nil, scaleMode: s.scaleMode, upscale: nil,
-                    generation: (last.pictureTime ?? last.arrival, phase * last.damping), refinement: refined)
+                    generation: (last.frame.sourceTime ?? last.arrival, phase))
             }
+            let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
-            guard refined || resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw else { return nil }
+            guard resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw else { return nil }
             s.generationRedraw = false
             if let size { s.lastDrawnSize = size }
             s.posedOnScreen = pose != nil
             return Work(
                 frame: last, due: nil, pose: pose, scaleMode: s.scaleMode, upscale: upscale(last),
-                generation: s.frameGeneration.enabled ? (last.pictureTime ?? last.arrival, 0) : nil, refinement: refined)
+                generation: s.frameGeneration.enabled ? (last.frame.sourceTime ?? last.arrival, 0) : nil)
         }
         if let report { reportOverload(report) }
         if let perf {
@@ -700,8 +666,7 @@ final class MetalPipeline: @unchecked Sendable {
         }
         let drawn = drawer.draw(
             pixelBuffer, conversion: conversion, into: target, commandBuffer: commandBuffer, arrival: work.pose,
-            scaleMode: work.scaleMode, topAligned: topAligned, upscale: work.upscale, generation: work.generation,
-            refinement: work.refinement, resetsPair: work.resetsPair)
+            scaleMode: work.scaleMode, topAligned: topAligned, upscale: work.upscale, generation: work.generation)
         guard ((work.generation?.phase ?? 0) > 0) ? drawn : afterDrawing(
             drawn: drawn, upscaled: work.upscale != nil, report: drawer.lastReport, commandBuffer: commandBuffer, now: now)
         else {
@@ -766,15 +731,7 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     private func drawingFailed(_ work: Work) {
-        state.withLock {
-            $0.presentation.failedToEncode(newFrame: work.due != nil)
-            // As on Android, generation failure must not stop decoded video for the rest of this stream.
-            if work.generation != nil {
-                $0.frameGeneration.enabled = false
-                $0.refinement = nil
-                $0.generationPacer.reset()
-            }
-        }
+        state.withLock { $0.presentation.failedToEncode(newFrame: work.due != nil) }
         perf?.drawingFailed()
     }
 
