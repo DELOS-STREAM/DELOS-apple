@@ -5,11 +5,15 @@ import SwiftUI
 struct PlayStationBackground: View {
     @Environment(\.reducedMotion) private var reducedMotion
     private static let epoch = Date.now
-    @State private var dust: PlayStationDustRenderer?
-    @State private var pictureSize = CGSize.zero
+    /// The dust follows the Canvas's own size. It used to be made in a task keyed by a size from `onGeometryChange`, which
+    /// did not report again when the background came back (the second switch to the PlayStation tab, or after a stream),
+    /// so the new view never got its dust.
+    @State private var dust = PlayStationDust()
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reducedMotion)) { timeline in
             let time = reducedMotion ? 0 : timeline.date.timeIntervalSince(Self.epoch)
+            // A paused timeline (reduced motion) still draws again once the dust is made
+            let _ = dust.made
             Canvas { context, size in
                 let scale = min(size.width / 1920, size.height / 1080)
                 let w = size.width / scale, h = size.height / scale
@@ -43,19 +47,8 @@ struct PlayStationBackground: View {
                     context.stroke(ribbon, with: .linearGradient(Gradient(colors: [.clear, line, .clear]),
                         startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 2.8)
                 }
-                dust?.draw(in: &context, time: time)
+                dust.draw(in: &context, time: time, width: w, height: h)
             }
-        }
-        .onGeometryChange(for: CGSize.self) { geometry in
-            let size = geometry.size
-            let scale = min(size.width / 1920, size.height / 1080)
-            return scale > 0 ? CGSize(width: size.width / scale, height: size.height / scale) : .zero
-        } action: { pictureSize = $0 }
-        .task(id: pictureSize) {
-            guard pictureSize.width > 0, pictureSize.height > 0 else { return }
-            let population = await PlayStationDustPopulation.shared(width: pictureSize.width, height: pictureSize.height)
-            guard !Task.isCancelled, population.width == pictureSize.width, population.height == pictureSize.height else { return }
-            dust = PlayStationDustRenderer(population)
         }
         .ignoresSafeArea().allowsHitTesting(false)
     }
@@ -70,7 +63,7 @@ extension PlayStationDustPopulation {
     /// view tree under a stream's picture and comes back as a new view, which takes the made population at once instead of
     /// making it again. The making task is not tied to a view, so a view leaving early does not throw its result away.
     @MainActor static func shared(width: Double, height: Double) async -> PlayStationDustPopulation {
-        if let made = sharedPopulation, made.width == width, made.height == height { return made }
+        if let made = cached(width: width, height: height) { return made }
         if let making = sharedMaking, making.width == width, making.height == height { return await making.task.value }
         let task = Task.detached(priority: .userInitiated) { PlayStationDustPopulation(width: width, height: height) }
         sharedMaking = (width, height, task)
@@ -83,6 +76,40 @@ extension PlayStationDustPopulation {
         return made
     }
 
+    /// The made population of this size, if there is one.
+    @MainActor static func cached(width: Double, height: Double) -> PlayStationDustPopulation? {
+        guard let made = sharedPopulation, made.width == width, made.height == height else { return nil }
+        return made
+    }
+
     @MainActor private static var sharedPopulation: PlayStationDustPopulation?
     @MainActor private static var sharedMaking: (width: Double, height: Double, task: Task<PlayStationDustPopulation, Never>)?
+}
+
+/// One background's dust: drawn once the population of the Canvas's picture size is made, which starts from the first
+/// drawing at that size (shared by every background, ``PlayStationDustPopulation/shared(width:height:)``).
+@MainActor @Observable final class PlayStationDust {
+    /// How many populations arrived; reading it makes a still background draw again when one does.
+    private(set) var made = 0
+    @ObservationIgnored private var renderer: PlayStationDustRenderer?
+    @ObservationIgnored private var rendererSize = CGSize.zero
+    @ObservationIgnored private var requested = CGSize.zero
+
+    func draw(in context: inout GraphicsContext, time: Double, width: Double, height: Double) {
+        let size = CGSize(width: width, height: height)
+        if rendererSize != size, let population = PlayStationDustPopulation.cached(width: width, height: height) {
+            renderer = PlayStationDustRenderer(population)
+            rendererSize = size
+        }
+        if rendererSize != size, requested != size, width > 0, height > 0 {
+            requested = size
+            // The next drawing after it is made takes it from the cache
+            Task { [weak self] in
+                _ = await PlayStationDustPopulation.shared(width: width, height: height)
+                self?.made += 1
+            }
+        }
+        guard rendererSize == size else { return }
+        renderer?.draw(in: &context, time: time)
+    }
 }
