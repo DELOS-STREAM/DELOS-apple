@@ -20,7 +20,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(form.catalogRow(SettingKey.customBitrate.rawValue)?.value == .text(shown))
     }
     @Test func theHDRRowIsOfferedOnlyWithAnHDRDisplayAndAMain10Decoder() {
-        let ids = { (device: StreamDevice) in StreamSettingsForm(settings: StreamSettings(), device: device).rows(.display).map(\.id) }
+        let ids = { (device: StreamDevice) in StreamSettingsForm(settings: StreamSettings(), device: device).rows(.stream).map(\.id) }
         #expect(ids(hdrPhone).contains("checkbox_enable_hdr"))
         #expect(!ids(iPhone).contains("checkbox_enable_hdr"))
         var noDisplay = hdrPhone
@@ -33,7 +33,10 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
 
     @Test func theHDRRowShowsAndroidsLabelAndHelpAndToggles() throws {
         var form = StreamSettingsForm(settings: StreamSettings(), device: hdrPhone)
-        let row = try #require(form.rows(.display).first { $0.id == StreamSettingsForm.hdr })
+        let row = try #require(form.rows(.stream).first { $0.id == StreamSettingsForm.hdr })
+        // Settings shows it in Video right under the codec (SettingsLayout.kt:22-23)
+        let grouped = form.rows(.stream).groupedBySection().map(\.id)
+        #expect(grouped.firstIndex(of: StreamSettingsForm.hdr) == grouped.firstIndex(of: "video_format").map { $0 + 1 })
         #expect(row.label == "HDR video")
         #expect(row.help == "Brighter highlights and richer color. Needs app, PC GPU, decoder and screen support (10-bit HEVC, AV1 or PyroWave).")
         #expect(row.value == .toggle(false))
@@ -54,11 +57,11 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         var stored = StreamSettings()
         stored.hdr = true
         var form = StreamSettingsForm(settings: stored, device: iPhone)
-        #expect(form.rows(.display).contains { $0.id == StreamSettingsForm.hdr })
+        #expect(form.rows(.stream).contains { $0.id == StreamSettingsForm.hdr })
         let cleared = form.step(StreamSettingsForm.hdr, by: 1)
         #expect(cleared)
         #expect(!form.settings.hdr)
-        #expect(!form.rows(.display).contains { $0.id == StreamSettingsForm.hdr })
+        #expect(!form.rows(.stream).contains { $0.id == StreamSettingsForm.hdr })
     }
 
     @Test func theTabsHoldTheirRowsInAndroidsOrder() {

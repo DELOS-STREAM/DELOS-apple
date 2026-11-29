@@ -10,12 +10,13 @@ enum SettingsSections {
     }
 
     static let sections: [Section] = [
-        // SettingsLayout.kt:14-29 (owner's order, 2026-11-29): the four basics, the link test and its advice, the custom
-        // values in the same order, then the rest
+        // SettingsLayout.kt:14-31 (owner's order, 2026-11-29): the four basics, HDR under the codec and its PyroWave colour
+        // detail (part of the stream's format), the link test and its advice, the custom values in the same order, then
+        // the rest
         Section(titleKey: "settings_section_video", keys: [
-            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "list_pyrowave_chroma", "link_test",
-            "link_use_recommended", "edit_diy_w_h", "custom_refresh_rate", "edit_diy_bitrate", "seekbar_metered_bitrate_kbps",
-            "checkbox_unlock_fps",
+            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "list_pyrowave_chroma", "checkbox_enable_hdr",
+            "link_test", "link_use_recommended", "edit_diy_w_h", "custom_refresh_rate", "edit_diy_bitrate",
+            "seekbar_metered_bitrate_kbps", "checkbox_unlock_fps",
         ]),
         Section(titleKey: "settings_section_timing", keys: [
             "frame_pacing", "pref_low_latency_frame_balance", "checkbox_ultra_low_latency", "checkbox_async_decode",
@@ -23,7 +24,7 @@ enum SettingsSections {
         Section(titleKey: "settings_section_network", keys: ["checkbox_prevent_packet_loss"]),
         Section(titleKey: "settings_section_picture", keys: [
             "list_video_scale_mode", "seekbar_resolution_scale_factor", "checkbox_auto_orientation",
-            "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center", "checkbox_enable_hdr", "checkbox_full_range",
+            "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center", "checkbox_full_range",
         ]),
         Section(titleKey: "settings_section_enhancement", keys: [
             "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",

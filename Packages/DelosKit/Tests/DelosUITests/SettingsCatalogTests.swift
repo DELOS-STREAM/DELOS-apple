@@ -91,16 +91,21 @@ import Testing
         #expect(SettingKey.meteredBitrate.range == 0...1_000_000)
     }
 
-    @Test func tabsAreAndroidsAndTheDisplayTabHasHDR() {
+    @Test func tabsAreAndroidsAndTheStreamTabHasHDRUnderTheCodec() {
         #expect(SettingsTab.allCases == [.stream, .display, .audio, .controls, .appearance, .covers, .devices, .about])
-        #expect(SettingsCatalog.all.first { $0.id == "checkbox_enable_hdr" }?.tab == .display)
+        // HDR is part of the stream's format (ShellSettingsTest.kt:68-74): Stream → Video, right under the codec and
+        // PyroWave's colour detail (which DELOS for Apple does not have)
+        #expect(SettingsCatalog.all.first { $0.id == "checkbox_enable_hdr" }?.tab == .stream)
+        #expect(SettingsSections.place("checkbox_enable_hdr")?.order == SettingsSections.place("list_pyrowave_chroma").map { $0.order + 1 })
+        #expect(SettingsSections.place("list_pyrowave_chroma")?.order == SettingsSections.place("video_format").map { $0.order + 1 })
+        #expect(SettingsSections.place("checkbox_enable_hdr")?.title == SettingsSections.place("video_format")?.title)
         let display = SettingsCatalog.all.filter { $0.tab == .display }.map(\.id)
         #expect(display == [
             "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
             "list_frame_generation",
             "checkbox_use_virtual_display",
             "checkbox_enable_view_top_center", "seekbar_resolution_scale_factor", "list_video_scale_mode", "list_vrr",
-            "checkbox_enforce_display_mode", "checkbox_enable_hdr", "checkbox_enable_fullexdisplay", "checkbox_enable_pip",
+            "checkbox_enforce_display_mode", "checkbox_enable_fullexdisplay", "checkbox_enable_pip",
             "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "checkbox_reduce_refresh_rate", "checkbox_full_range",
         ])
     }

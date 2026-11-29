@@ -260,8 +260,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   with Show all frame rates. A 144, 165 or 240 Hz display's own rate keeps its Native label.
 - **Settings grouped by topic**: every Settings tab now lists its rows in sections of related items, the same as DELOS
   for Android: for example Controls has Controllers, Rumble, Motion sensors, Mouse and touch, Physical keyboard,
-  On-screen keyboard, Send keys and Clipboard, and About puts the language next to the version. No setting changed its
-  value or behavior.
+  On-screen keyboard, Send keys and Clipboard, and About puts the language next to the version. HDR sits in Stream →
+  Video right under the codec, as part of the stream's format. No setting changed its value or behavior.
 - **Focus-first touch**: the first tap on an unfocused library cover selects it and shows its background and info;
   tapping the focused cover starts or resumes it. Settings rows likewise use the first tap for focus and help, with
   switches and choice arrows keeping their own actions. Pointer clicks still activate immediately because hover

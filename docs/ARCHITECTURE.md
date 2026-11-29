@@ -378,7 +378,7 @@ HDR streaming (issue #11) joins the pieces. **Offer**: `HardwareProbe` creates a
 from generated 256 x 256 HEVC Main10 parameter sets and an AV1 Main 10 sequence header (`VTIsHardwareDecodeSupported` is
 per codec and proves no profile); `DecoderSupport.device` adds `hevcMain10` / `av1Main10` only when the session exists.
 `HDRDisplay` says whether the display shows HDR (iOS: potential EDR headroom above 1 or an HDR mode; Mac: the screen's
-potential EDR value; tvOS: the system's HDR modes). Settings → Stream shows Android's "Enable HDR" row (`checkbox_enable_hdr`,
+potential EDR value; tvOS: the system's HDR modes). Settings → Stream → Video shows Android's "Enable HDR" row right under the codec (`checkbox_enable_hdr`,
 also an app override) only with both, as Android hides it without an HDR10 display or a Main10 decoder; its stored value
 never changes the request on a device without them. `StreamPlan` then adds HEVC Main10 (HDR implies HEVC) and, with AV1
 chosen, AV1 Main 10 to the formats and sends `hdr: true` in the launch request; the H.264 choice stays SDR. **Metadata**: while
