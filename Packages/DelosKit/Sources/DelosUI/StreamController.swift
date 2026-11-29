@@ -1100,8 +1100,6 @@ final class StreamController {
     func frameGenerationChanged() {
         if menuVariant == .playStation {
             playStationSettings.set(SettingKey.frameGeneration.rawValue, frameGeneration.settings.storedValue)
-        } else {
-            menuSettingChanged(.frameGeneration)
         }
     }
 

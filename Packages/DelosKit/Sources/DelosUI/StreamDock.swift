@@ -387,7 +387,7 @@ struct StreamMenu: View {
             DockTile.Spec(
                 icon: Symbols.frameGeneration, label: L("stream_menu_tile_frame_gen"),
                 on: controller.frameGeneration.settings.enabled,
-                state: L(controller.frameGeneration.settings.enabled ? "common_on" : "common_off"))
+                state: controller.frameGeneration.pill)
         case .more: DockTile.Spec(icon: Symbols.moreHoriz, label: L("stream_menu_tile_more"))
         case .disconnect: DockTile.Spec(icon: Symbols.logout, label: L("stream_menu_tile_disconnect"))
         case .quit: DockTile.Spec(icon: controller.menuVariant == .playStation ? Symbols.darkMode : Symbols.powerSettingsNew, label: L(controller.menuVariant == .playStation ? "ps_menu_rest" : "stream_menu_tile_quit"))

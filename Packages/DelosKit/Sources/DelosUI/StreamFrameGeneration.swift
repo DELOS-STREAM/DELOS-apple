@@ -15,6 +15,7 @@ final class StreamFrameGeneration {
 
     var available: Bool { renderer?.supportsFrameGeneration == true }
     var help: String { available ? L("stream_help_frame_generation") : L("frame_generation_unavailable_metal") }
+    var pill: String { settings.enabled ? "\(settings.multiplier)×" : L("common_off") }
 
     func set(enabled: Bool) {
         guard available else { return }
@@ -46,9 +47,9 @@ extension StreamController {
                 value: .toggle(tide.settings.enabled), enabled: tide.available, help: tide.help,
                 activate: { tide.set(enabled: !tide.settings.enabled); self.frameGenerationChanged() }),
             StreamMenuRow(
-                id: MenuRowID.frameGenerationMultiplier.rawValue, icon: Symbols.frameRate, label: L("stream_menu_row_multiplier"),
+                id: MenuRowID.frameGenerationMultiplier.rawValue, icon: Symbols.highQuality, label: L("stream_menu_row_multiplier"),
                 value: .choice(label: multipliers[index], options: multipliers, selected: index),
-                enabled: tide.available && tide.settings.enabled, help: tide.available ? L("stream_help_multiplier") : tide.help,
+                enabled: tide.available, help: tide.available ? L("stream_help_multiplier") : tide.help,
                 activate: { change(2 + (index + 1) % 3) }, set: { change($0 + 2) },
                 step: { change(2 + ((index + $0) % 3 + 3) % 3) })
         ]
