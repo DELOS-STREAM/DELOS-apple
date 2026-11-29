@@ -78,7 +78,13 @@ struct GameSettingsScreen: View {
                 focus: focus, focusID: { "game-tab-\($0)" }, collapse: stage.compact, left: SettingsLayout.titleX,
                 right: stage.width - SettingsLayout.titleX
             ) { next in
+                // A touch or a click on a tab moves the focus to its first row, as in Settings (Android `selectTab`); on
+                // tvOS the tab itself is focusable and keeps the focus
+                #if os(tvOS)
                 select(next, sound: .select, keepFocus: true)
+                #else
+                select(next, sound: .select)
+                #endif
             }
             .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
             .frame(maxWidth: .infinity)
