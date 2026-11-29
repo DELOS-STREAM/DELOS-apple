@@ -33,7 +33,6 @@ enum StreamDockLayout {
     static let tileDelay = 100.0
     static let staggerTile = 42.0
     static let labelExtraDelay = 140.0
-    static let ringExtraDelay = 260.0
     static let labelDuration = enter * 0.8
     static let exitStagger = 8.0
     /// The gradient behind the tiles (and the blur of the stream) arrives and leaves.
@@ -55,14 +54,13 @@ enum StreamDockLayout {
 
     static func labelDelay(_ index: Int) -> Double { tileDelay(index) + labelExtraDelay }
 
-    static func ringDelay(_ index: Int) -> Double { tileDelay(index) + ringExtraDelay }
 
     /// The tile's exit starts later the further left it is: the last one leaves first.
     static func exitDelay(_ index: Int, count: Int) -> Double { Double(max(count - 1 - index, 0)) * exitStagger }
 
-    /// The time the whole entrance needs: the ring on the last tile is the last to arrive.
+    /// The last tile and its label determine the entrance lifetime; its ring uses the tile's own clock.
     static func enterTotal(count: Int) -> Double {
-        max(ringDelay(count - 1) + enter, labelDelay(count - 1) + labelDuration)
+        max(tileDelay(count - 1) + enter, labelDelay(count - 1) + labelDuration)
     }
 
     /// The time the whole exit needs: the first tile starts last.
@@ -70,6 +68,21 @@ enum StreamDockLayout {
 
     /// The dock stays mounted this long after the menu closed: the exit, then 80 ms.
     static func closeTotal(count: Int) -> Double { exitTotal(count: count) + 80 }
+}
+
+/// The focused tile and its externally drawn ring use this exact look, not independent entrance clocks.
+struct DockTileEntrance: Equatable {
+    let scale: Double
+    let rise: Double
+    let opacity: Double
+
+    init(t: Double, exitT: Double, index: Int, count: Int, reduced: Bool) {
+        let p = Motion.progress(t, delay: StreamDockLayout.tileDelay(index), duration: StreamDockLayout.enter, Motion.easeSpring)
+        let q = Motion.progress(exitT, delay: StreamDockLayout.exitDelay(index, count: count), duration: StreamDockLayout.leave, Motion.easeIn)
+        scale = reduced ? 1 : Motion.lerp(Motion.lerp(0.8, 1, p), 0.92, q)
+        rise = reduced ? 0 : 90 * (1 - p) + 46 * q
+        opacity = min(max(p, 0), 1) * (1 - q)
+    }
 }
 
 /// The stream menu (`StreamMenuRoot` of DELOS for Android): the dock of glass tiles with the game's name and the button hints
@@ -564,12 +577,8 @@ private struct DockTile: View {
 
     var body: some View {
         let on = spec.on == true
-        let p = Motion.progress(t, delay: D.tileDelay(index), duration: D.enter, Motion.easeSpring)
-        let q = Motion.progress(exitT, delay: D.exitDelay(index, count: count), duration: D.leave, Motion.easeIn)
+        let entrance = DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
         let label = Motion.progress(t, delay: D.labelDelay(index), duration: D.labelDuration, Motion.ease)
-        let entrance = reducedMotion ? 1 : Motion.lerp(Motion.lerp(0.8, 1, p), 0.92, q)
-        let rise = reducedMotion ? 0 : 90 * (1 - p) + 46 * q
-        let alpha = min(max(p, 0), 1) * (1 - q) * (dimmed ? M.tileDimmed : 1)
         let shape = RoundedRectangle(cornerRadius: stage.px(D.tileRadius), style: .continuous)
         ZStack {
             tile(shape: shape, on: on)
@@ -589,9 +598,9 @@ private struct DockTile: View {
                 .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: D.focusScale))
                 .animation(.focusScale(pressed: pressed, reduced: reducedMotion), value: TilePress(focused: focused, pressed: pressed))
                 .animation(Motion.spring(Motion.focus), value: focused)
-                .scaleEffect(entrance)
-                .offset(y: stage.px(rise))
-                .opacity(alpha)
+                .scaleEffect(entrance.scale)
+                .offset(y: stage.px(entrance.rise))
+                .opacity(entrance.opacity * (dimmed ? M.tileDimmed : 1))
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
             Text(spec.label)
                 .font(DelosFonts.figtree(stage.tpx(D.labelSize), .semibold))
@@ -665,7 +674,7 @@ private struct TilePress: Equatable {
 
 
 /// The dock's one ring: a gold 186 box that glides to the focused tile (560 ms, overshooting) and breathes (2.6 s),
-/// behind the tiles. It arrives after the first tile, from a 0.7 scale; reduced motion: it jumps and does not breathe.
+/// behind the tiles. It shares the focused tile's entrance, including its delay, opacity, scale and rise.
 private struct DockRing: View {
     let index: Int
     let t: Double
@@ -679,18 +688,19 @@ private struct DockRing: View {
     private static let breathing = CubicBezier(0.42, 0, 0.58, 1)
 
     var body: some View {
-        let p = Motion.progress(t, delay: D.ringDelay(0), duration: D.enter, Motion.easeSpring)
-        let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
+        let entrance = DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
         TimelineView(.animation(paused: reducedMotion)) { timeline in
             let phase = (timeline.date.timeIntervalSinceReferenceDate * 1000).truncatingRemainder(dividingBy: D.breathe) / D.breathe
             let b = reducedMotion ? 0 : Self.breathing(phase < 0.5 ? phase * 2 : 2 - phase * 2)
             ring(breath: b)
         }
-        .scaleEffect(reducedMotion ? 1 : Motion.lerp(0.7, 1, p))
-        .opacity(min(max(p, 0), 1) * (1 - leaving))
+        .scaleEffect(entrance.scale)
+        .opacity(entrance.opacity)
         .frame(width: stage.px(D.ring), height: stage.px(D.ring))
-        .offset(x: stage.px(D.ringLeft(index)), y: stage.px((D.tile - D.ring) / 2))
-        .animation(reducedMotion ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: D.ringGlide / 1000), value: index)
+        .animation(reducedMotion ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: D.ringGlide / 1000)) { content in
+            content.offset(x: stage.px(D.ringLeft(index)), y: stage.px((D.tile - D.ring) / 2))
+        }
+        .offset(y: stage.px(entrance.rise))
         .allowsHitTesting(false)
     }
 

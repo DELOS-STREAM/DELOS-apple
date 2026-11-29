@@ -293,7 +293,6 @@ struct SettingsScreen: View {
                     }
                     .accessibilityStepper(row.adjustable) { direction in steppedByTouch(row, direction) }
                     .id(row.id)
-                    .anchorPreference(key: SettingsRowAnchors.self, value: .bounds) { [row.id: $0] }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { rowFrames[row.id] = $0 }
                     .reportsRowFrame(row.id)
                 }
@@ -301,7 +300,7 @@ struct SettingsScreen: View {
             .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
                 GeometryReader { proxy in
                     let anchor = (focus.focused as? String).flatMap { anchors[$0] }
-                    SettingsFocusPlate(target: anchor.map { SettingsPlateGeometry.target(proxy[$0]) })
+                    SettingsFocusPlate(target: anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }, entrance: anchor?.entrance)
                         .id(tab)
                 }
             }
@@ -729,7 +728,6 @@ struct SettingRowView: View {
         HStack(spacing: stage.cpx(22)) {
             SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2 : colors.accent2.opacity(0.62), filled: focused)
                 .frame(width: stage.cpx(compact ? 44 : 52), alignment: .leading)
-                .entering(entrance)
             VStack(alignment: .leading, spacing: stage.px(4)) {
                 // Cost-bearing rows: the chips on their own line above the title, on the same left edge
                 if let impact = row.impact { ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2)) }
@@ -761,11 +759,10 @@ struct SettingRowView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .entering(entrance)
             if row.customLine != nil, let onReset {
                 RowResetButton(focused: focused && row.enabled, onReset: onReset)
             }
-            value.entering(entrance)
+            value
         }
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
@@ -774,18 +771,13 @@ struct SettingRowView: View {
         .padding(.horizontal, stage.cpx(26))
         .padding(.vertical, stage.cpx(14))
         .frame(minHeight: stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92))
-        .background {
-            if !hostedPlate {
-                GlassShape(RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2, role: .panel)
-                    .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder(colors.accent.color, lineWidth: stage.px(3)))
-                    .background { GeometryReader { PlateGlow(size: $0.size) } }
-                    .opacity(focused ? 1 : 0)
-            }
-        }
+        .background { SettingsRowPlate(focused: focused, hosted: hostedPlate) }
         .focusLift(focused, scale: 1.02)
         .zIndex(focused ? 1 : 0)
         // The scale of a focused row: the prototype's spring over Motion.ROW_FOCUS
         .animation(reduceMotion ? nil : Motion.spring(Motion.rowFocus), value: focused)
+        .modifier(SettingsRowTarget(id: row.id))
+        .staggerEntrance(index: entrance)
         // VoiceOver reads the row as its name and its value, a switch as a switch; the reset button is an action
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.accessibilityLabel)
@@ -913,13 +905,6 @@ extension View {
     }
 }
 
-extension View {
-    /// The row's content enters at place [index] of the tab's staggered entrance (`staggerEntrance` of the content, not of
-    /// the row: the plate stays put); no entrance for nil.
-    @ViewBuilder func entering(_ index: Int?) -> some View {
-        if let index { staggerEntrance(index: index) } else { self }
-    }
-}
 
 /// The on/off switch (`MotionSwitch` of the settings): 74 × 42, a veil when off, the main color into the secondary when
 /// on, the knob springing across (420 ms, the prototype's spring) while the track and the knob's color fade (280 ms).

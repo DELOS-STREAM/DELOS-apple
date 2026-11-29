@@ -226,6 +226,8 @@ private struct FocusLook: ViewModifier {
     @Environment(\.pressed) private var pressed
 
     func body(content: Content) -> some View {
+        // Keep every decoration in the item's subtree: the enclosing entrance effect composites the ring, glow and sweep
+        // with the content. Only decorations drawn by external hosts need temporary local entrance ownership.
         content
             .background {
                 // The glow with its spread: the element's shape grown by the spread, blurred (CSS blur 2 sigma) and moved down; not

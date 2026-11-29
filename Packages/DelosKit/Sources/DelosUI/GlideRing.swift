@@ -15,16 +15,29 @@ final class GlideRing {
     /// Where the ring is now (before growing by the focus scale); animated by the glide.
     private(set) var shown: CGRect?
     private(set) var alpha = 0.0
+    private(set) var entrance: EntrancePresentation?
+    let focusScale: Double
+    let ring: Double
+    let gap: Double
+
+    init(focusScale: Double = 1.16, ring: Double = 5, gap: Double = 5) {
+        self.focusScale = focusScale
+        self.ring = ring
+        self.gap = gap
+    }
+
+    var hostedAlpha: Double { entrance?.active == true ? 0 : alpha }
     @ObservationIgnored private var holder: AnyHashable?
     @ObservationIgnored private var grace: Task<Void, Never>?
     @ObservationIgnored var reduced = false
 
     /// The element [key] gained the focus; [frame] are its layout bounds in the host's space.
-    func focus(_ key: AnyHashable, _ frame: CGRect) {
+    func focus(_ key: AnyHashable, _ frame: CGRect, entrance: EntrancePresentation? = nil) {
         grace?.cancel()
         holder = key
+        self.entrance = entrance
         guard frame != .zero else { return }
-        if alpha > 0, shown != nil, !reduced {
+        if alpha > 0, shown != nil, !reduced, entrance?.active != true {
             withAnimation(.timingCurve(0.3, 1.22, 0.42, 1, duration: Motion.ring / 1000)) { shown = frame }
         } else {
             shown = frame
@@ -36,6 +49,14 @@ final class GlideRing {
         guard holder == key else { return }
         holder = nil
         grace?.cancel()
+        // There is no host ring to preserve during an entrance. Dropping its local owner must not reveal a stale ring
+        // when the outgoing item's completion fires during the normal focus-transfer grace period.
+        if entrance?.active == true {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { alpha = 0 }
+            return
+        }
         grace = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(70))
             guard !Task.isCancelled else { return }
@@ -48,7 +69,7 @@ final class GlideRing {
         guard holder == key, frame != .zero, frame != shown else { return }
         // The focus came before the first layout: the ring appears now
         if shown == nil || alpha == 0 {
-            focus(key, frame)
+            focus(key, frame, entrance: entrance)
             return
         }
         var transaction = Transaction()
@@ -75,48 +96,79 @@ private struct GlideRingHost: ViewModifier {
     let focusScale: Double
     let ring: Double
     let gap: Double
-    @State private var model = GlideRing()
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
+    @State private var model: GlideRing
     @Environment(\.reducedMotion) private var reduced
+
+    init(focusScale: Double, ring: Double, gap: Double) {
+        self.focusScale = focusScale
+        self.ring = ring
+        self.gap = gap
+        _model = State(initialValue: GlideRing(focusScale: focusScale, ring: ring, gap: gap))
+    }
 
     func body(content: Content) -> some View {
         model.reduced = reduced
         return content
             .coordinateSpace(name: GlideRing.space)
             .environment(\.glideRing, model)
+            // An ancestor entrance already contains the host and its ring; only descendants need local ownership.
+            .environment(\.entrancePresentation, nil)
             .background(alignment: .topLeading) {
                 if let rect = model.shown, model.alpha > 0 {
-                    let g = stage.px(gap), r = stage.px(ring)
-                    let width = rect.width * focusScale, height = rect.height * focusScale
-                    ZStack {
-                        // `box-shadow: 0 0 0 gap bg, 0 0 0 gap+width accent` around a round element
-                        Circle().strokeBorder(colors.bg.color, lineWidth: g).frame(width: width + 2 * g, height: height + 2 * g)
-                        Circle().strokeBorder(colors.accent.color, lineWidth: r).frame(width: RingGeometry.outerDiameter(layout: rect.width, focusScale: focusScale, ring: r, gap: g), height: RingGeometry.outerDiameter(layout: rect.height, focusScale: focusScale, ring: r, gap: g))
-                    }
-                    .frame(width: width, height: height)
-                    .opacity(model.alpha)
-                    .offset(x: rect.midX - width / 2, y: rect.midY - height / 2)
-                    .allowsHitTesting(false)
+                    CircleFocusRing(size: rect.size, focusScale: focusScale, ring: ring, gap: gap)
+                        .opacity(model.hostedAlpha)
+                        .offset(x: rect.minX, y: rect.minY)
+                        .allowsHitTesting(false)
                 }
             }
+    }
+}
+
+private struct CircleFocusRing: View {
+    let size: CGSize
+    let focusScale: Double
+    let ring: Double
+    let gap: Double
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        let g = stage.px(gap), r = stage.px(ring)
+        let width = size.width * focusScale, height = size.height * focusScale
+        ZStack {
+            Circle().strokeBorder(colors.bg.color, lineWidth: g).frame(width: width + 2 * g, height: height + 2 * g)
+            Circle().strokeBorder(colors.accent.color, lineWidth: r)
+                .frame(width: RingGeometry.outerDiameter(layout: size.width, focusScale: focusScale, ring: r, gap: g),
+                       height: RingGeometry.outerDiameter(layout: size.height, focusScale: focusScale, ring: r, gap: g))
+        }
+        .frame(width: size.width, height: size.height)
     }
 }
 
 private struct GlideTarget: ViewModifier {
     let focused: Bool
     @Environment(\.glideRing) private var ring
+    @Environment(\.entrancePresentation) private var entrance
     @State private var key = UUID()
     @State private var frame = CGRect.zero
 
     func body(content: Content) -> some View {
         content
+            .background {
+                if focused, entrance?.active == true, let ring {
+                    GeometryReader { proxy in
+                        CircleFocusRing(size: proxy.size, focusScale: ring.focusScale, ring: ring.ring, gap: ring.gap)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(GlideRing.space)) } action: { now in
                 frame = now
                 if focused { ring?.moved(key, now) }
             }
             .onChange(of: focused, initial: true) { _, now in
-                if now { ring?.focus(key, frame) } else { ring?.blur(key) }
+                if now { ring?.focus(key, frame, entrance: entrance) } else { ring?.blur(key) }
             }
             .onDisappear { ring?.blur(key) }
     }

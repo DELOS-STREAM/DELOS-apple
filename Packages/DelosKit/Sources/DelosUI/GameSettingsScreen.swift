@@ -194,7 +194,6 @@ struct GameSettingsScreen: View {
                     }
                     .accessibilityStepper(row.adjustable) { direction in steppedByTouch(row, direction) }
                     .id(row.id)
-                    .anchorPreference(key: SettingsRowAnchors.self, value: .bounds) { [row.id: $0] }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { rowFrames[row.id] = $0 }
                     .reportsRowFrame(row.id)
                 }
@@ -202,7 +201,7 @@ struct GameSettingsScreen: View {
             .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
                 GeometryReader { proxy in
                     let anchor = (focus.focused as? String).flatMap { anchors[$0] }
-                    SettingsFocusPlate(target: anchor.map { SettingsPlateGeometry.target(proxy[$0]) })
+                    SettingsFocusPlate(target: anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }, entrance: anchor?.entrance)
                         .id(current)
                 }
             }

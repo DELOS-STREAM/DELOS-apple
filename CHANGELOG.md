@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Fixed
+
+- Focus rings now enter with their focused items, including the start screen's PC / PlayStation switch, settings tabs,
+  menus and staggered lists. The shared ring takes over only after the item's entrance finishes, without a second fade;
+  reduced motion keeps the existing fade without the rise.
+
 ### Added
 
 - **Interface sound cues**: the interface uses synthesized Csound sounds with four random takes per action, without

@@ -182,17 +182,16 @@ private struct MenuCard: View {
         .padding(.horizontal, stage.px(4))
         .padding(.top, stage.px(6))
         .padding(.bottom, stage.px(2))
-        .background(alignment: .topLeading) {
-            // The one plate under the focused row: it glides from row to row, red under a destructive one. It enters with
-            // the row it first lies on (the plate of DELOS for Android follows its row's layer), so the ring arrives with
-            // that row instead of waiting for it in its place
-            if let focusedIndex {
-                RowPlate(color: danger ? menuDanger : colors.accent)
-                    .frame(height: stage.px(L.rowHeight))
-                    .padding(.horizontal, stage.px(4))
-                    .offset(y: stage.px(6 + Double(focusedIndex) * (L.rowHeight + L.rowGap)))
-                    .animation(reducedMotion ? .easeOut(duration: 0.18) : .timingCurve(0.3, 1.22, 0.42, 1, duration: Motion.rowFocus / 1000), value: focusedIndex)
-                    .staggerEntrance(index: MenuRow.place(focusedIndex), base: Motion.menuDelay)
+        .backgroundPreferenceValue(MenuRowEntrances.self) { entrances in
+            GeometryReader { _ in
+                if let focusedIndex {
+                    RowPlate(color: danger ? menuDanger : colors.accent)
+                        .frame(height: stage.px(L.rowHeight))
+                        .padding(.horizontal, stage.px(4))
+                        .offset(y: stage.px(6 + Double(focusedIndex) * (L.rowHeight + L.rowGap)))
+                        .animation(reducedMotion ? .easeOut(duration: 0.18) : .timingCurve(0.3, 1.22, 0.42, 1, duration: Motion.rowFocus / 1000), value: focusedIndex)
+                        .opacity(entrances[focusedIndex]?.active == true ? 0 : 1)
+                }
             }
         }
     }
@@ -209,6 +208,28 @@ private struct RowPlate: View {
             .overlay { shape.strokeBorder(color.color, lineWidth: stage.px(ContextMenuLayout.rowRing)) }
             .shadow(color: color.opacity(0.45).color, radius: stage.px(10))
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.rowFocus / 1000), value: color)
+    }
+}
+
+private struct MenuRowEntrances: PreferenceKey {
+    static var defaultValue: [Int: EntrancePresentation] { [:] }
+    static func reduce(value: inout [Int: EntrancePresentation], nextValue: () -> [Int: EntrancePresentation]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+/// This plate lives inside the row's entrance effect, including when focus reaches a row whose delay has not elapsed.
+private struct EnteringMenuPlate: View {
+    let index: Int
+    let focused: Bool
+    let color: RGBA
+    @Environment(\.entrancePresentation) private var entrance
+
+    var body: some View {
+        Group {
+            if focused, entrance?.active == true { RowPlate(color: color) }
+        }
+        .preference(key: MenuRowEntrances.self, value: entrance.map { [index: $0] } ?? [:])
     }
 }
 
@@ -241,6 +262,7 @@ private struct MenuRow: View {
         .frame(height: stage.px(L.rowHeight))
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(RoundedRectangle(cornerRadius: stage.px(L.rowRadius)))
+        .background { EnteringMenuPlate(index: index, focused: focused, color: item.danger ? menuDanger : colors.accent) }
         .staggerEntrance(index: Self.place(index), base: Motion.menuDelay)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)

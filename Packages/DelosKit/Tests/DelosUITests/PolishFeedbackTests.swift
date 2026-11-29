@@ -74,10 +74,28 @@ import Testing
         #expect(D.gap >= FocusSpacing.gap(reach: (D.ring - D.tile) / 2))
         #expect(D.tileDelay(0) == 100 && D.tileDelay(3) == 226)
         #expect(D.labelDelay(1) == 282)
-        #expect(D.ringDelay(3) == 486)
         #expect(D.exitDelay(3, count: 4) == 0 && D.exitDelay(0, count: 4) == 24)
-        #expect(D.enterTotal(count: 4) == 486 + 620)
+        #expect(D.enterTotal(count: 4) == 226 + 140 + 496)
         #expect(D.exitTotal(count: 4) == 24 + 240)
         #expect(D.closeTotal(count: 4) == 344)
+    }
+
+    @Test func theDockRingUsesItsFocusedTilesDelayAndFullEntranceLook() {
+        for index in 0..<4 {
+            let delay = StreamDockLayout.tileDelay(index)
+            let waiting = DockTileEntrance(t: delay - 1, exitT: -1, index: index, count: 4, reduced: false)
+            #expect(waiting.opacity == 0 && waiting.scale == 0.8 && waiting.rise == 90)
+            let start = DockTileEntrance(t: delay, exitT: -1, index: index, count: 4, reduced: false)
+            #expect(start == waiting)
+            for elapsed in [1.0, 80, 310, 619, 620] {
+                let look = DockTileEntrance(t: delay + elapsed, exitT: -1, index: index, count: 4, reduced: false)
+                let progress = Motion.progress(delay + elapsed, delay: delay, duration: StreamDockLayout.enter, Motion.easeSpring)
+                #expect(look.opacity == min(max(progress, 0), 1))
+                #expect(look.scale == Motion.lerp(0.8, 1, progress))
+                #expect(look.rise == 90 * (1 - progress))
+                let reduced = DockTileEntrance(t: delay + elapsed, exitT: -1, index: index, count: 4, reduced: true)
+                #expect(reduced.opacity == look.opacity && reduced.scale == 1 && reduced.rise == 0)
+            }
+        }
     }
 }

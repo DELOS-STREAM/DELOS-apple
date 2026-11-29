@@ -23,16 +23,51 @@ enum SettingsPlateGeometry {
     }
 }
 
+struct SettingsRowAnchor {
+    let bounds: Anchor<CGRect>
+    let entrance: EntrancePresentation?
+}
+
 struct SettingsRowAnchors: PreferenceKey {
-    static var defaultValue: [String: Anchor<CGRect>] { [:] }
-    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+    static var defaultValue: [String: SettingsRowAnchor] { [:] }
+    static func reduce(value: inout [String: SettingsRowAnchor], nextValue: () -> [String: SettingsRowAnchor]) {
         value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+/// Kept inside the entrance modifier so the shared plate receives the target's actual entrance lifetime.
+struct SettingsRowTarget: ViewModifier {
+    let id: String
+    @Environment(\.entrancePresentation) private var entrance
+
+    func body(content: Content) -> some View {
+        content.anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
+            [id: SettingsRowAnchor(bounds: $0, entrance: entrance)]
+        }
+    }
+}
+
+struct SettingsRowPlate: View {
+    let focused: Bool
+    let hosted: Bool
+    @Environment(\.entrancePresentation) private var entrance
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        if !hosted || entrance?.active == true {
+            GlassShape(RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2, role: .panel)
+                .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder(colors.accent.color, lineWidth: stage.px(3)))
+                .background { GeometryReader { PlateGlow(size: $0.size) } }
+                .opacity(focused ? 1 : 0)
+        }
     }
 }
 
 /// Lives in the scrolling content's coordinate system: scrolling carries the plate with its target row.
 struct SettingsFocusPlate: View {
     let target: CGRect?
+    var entrance: EntrancePresentation?
     @State private var previous: CGRect?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -57,6 +92,7 @@ struct SettingsFocusPlate: View {
                         value: target != nil)
             }
         }
+        .opacity(entrance?.active == true ? 0 : 1)
         .onChange(of: target, initial: true) { _, frame in if let frame { previous = frame } }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

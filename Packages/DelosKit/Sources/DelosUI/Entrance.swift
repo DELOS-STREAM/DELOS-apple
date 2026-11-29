@@ -45,9 +45,23 @@ struct EntranceLook: Equatable {
     }
 }
 
+/// A decoration outside an item's render subtree cannot inherit its entrance effect. Keep it inside the item until
+/// SwiftUI finishes that effect, then transfer it to the shared host without starting another opacity animation.
+@MainActor @Observable
+final class EntrancePresentation {
+    private(set) var active = true
+
+    func finish() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { active = false }
+    }
+}
+
 extension EnvironmentValues {
     /// The entrance window of the screen around; nil: every element with a place enters, whenever it appears (a menu, a dialog).
     @Entry var entranceWindow: EntranceWindow?
+    @Entry var entrancePresentation: EntrancePresentation?
 }
 
 private struct EntranceScope: ViewModifier {
@@ -76,9 +90,11 @@ private struct StaggerEntrance: ViewModifier {
     let step: Double
     let rises: Bool
     @Environment(\.entranceWindow) private var window
+    @Environment(\.entrancePresentation) private var inheritedPresentation
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.stage) private var stage
     @State private var state = EntranceState.undecided
+    @State private var presentation = EntrancePresentation()
 
     /// Whether an element appearing now takes part in the entrance.
     private var enters: Bool { index != nil && window?.isOpen != false }
@@ -88,16 +104,22 @@ private struct StaggerEntrance: ViewModifier {
         // element appearing late is shown at once
         let hidden = state == .waiting || (state == .undecided && enters)
         content
+            .environment(\.entrancePresentation, index != nil && (state != .undecided || enters) ? presentation : inheritedPresentation)
             .modifier(EntranceEffect(look: EntranceLook(progress: hidden ? 0 : 1, distance: rises ? stage.px(Motion.rise) : 0, reduced: reduced)))
             .onAppear {
                 guard state == .undecided else { return }
                 guard let index, enters else {
+                    presentation.finish()
                     state = .shown
                     return
                 }
                 state = .waiting
                 let delay = Motion.staggerDelay(index, base: base, step: step) / 1000
-                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: Motion.rowIn / 1000).delay(delay)) { state = .shown }
+                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: Motion.rowIn / 1000).delay(delay), completionCriteria: .removed) {
+                    state = .shown
+                } completion: {
+                    presentation.finish()
+                }
             }
     }
 }
@@ -127,8 +149,7 @@ extension View {
     /// The entrance of one element of a staggered list: it rises ``Motion/rise`` stage pixels and fades in over
     /// ``Motion/rowIn`` ms, starting [base] ms after it appears plus [step] ms for every place before [index]. The places
     /// run top-down as on DELOS for Android (`staggerEntrance(index)`); nil leaves the element alone. The element is usable
-    /// all the time, the entrance is only what it looks like. With [rises] false it only fades (a focus ring that shows
-    /// together with its row, in the row's place).
+    /// all the time, the entrance is only what it looks like. With [rises] false it only fades.
     func staggerEntrance(index: Int?, base: Double = Motion.rowDelay, step: Double = Motion.staggerRow, rises: Bool = true) -> some View {
         modifier(StaggerEntrance(index: index, base: base, step: step, rises: rises))
     }
