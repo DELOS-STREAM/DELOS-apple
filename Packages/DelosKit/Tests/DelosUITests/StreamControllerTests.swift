@@ -370,9 +370,12 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
             if ended {
                 #expect(controller.phase == .ended)
             } else {
-                // The lost video ports are listed; the fake's test cannot tell whether they are blocked
+                // The stream leaves at once with the plain text; the port test then adds the lost video ports (the fake's test
+                // cannot tell whether they are blocked)
                 let ports = PortTest.describe(PortTest.ports(termination: termination))
-                #expect(controller.phase == .failed(StreamText.termination(termination, ports: ports)!))
+                let enriched = StreamController.Phase.failed(StreamText.termination(termination, ports: ports)!)
+                await eventually { controller.phase == enriched }
+                #expect(controller.phase == enriched)
             }
         }
     }
