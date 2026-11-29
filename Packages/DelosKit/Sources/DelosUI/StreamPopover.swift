@@ -204,7 +204,7 @@ private struct PopoverContent: View {
             VStack(alignment: .leading, spacing: stage.px(4)) {
                 HStack(spacing: stage.px(14)) {
                     MarqueeLabel(text: title, active: true)
-                        .font(DelosFonts.unbounded(stage.px(M.popoverTitle)))
+                        .font(DelosFonts.unbounded(stage.tpx(M.popoverTitle)))
                         .foregroundStyle(colors.text.color)
                     if page == .upscaler { BetaBadge() }
                 }

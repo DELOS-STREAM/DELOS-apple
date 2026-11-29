@@ -67,6 +67,15 @@ final class StreamBitrate {
     /// The bitrate the host applied last in this stream (Android writes it to `prefConfig.bitrate` for the rest of the
     /// stream); nil while the stream has the one it started with.
     private(set) var appliedKbps: Int?
+    private var generation = 0
+
+    /// A reconnect has its launch bitrate, not the runtime change from the previous session.
+    func reset() {
+        generation += 1
+        busy = false
+        result = nil
+        appliedKbps = nil
+    }
 
     /// What the Apply row says on its right (`bitrateStatusText`, StreamMenuLayout.kt:613-620); nil before anything was
     /// applied.
@@ -99,16 +108,18 @@ final class StreamBitrate {
         }
         busy = true
         result = nil
+        let attempt = generation
         return Task {
-            defer { busy = false }
+            defer { if generation == attempt { busy = false } }
             do {
                 let applied = try await change(requested)
-                guard connected() else { return }
+                guard generation == attempt, connected() else { return }
                 appliedKbps = applied
                 result = applied < requested ? .limited(kbps: applied) : .accepted(kbps: applied)
             } catch is CancellationError {
                 return
             } catch {
+                guard generation == attempt, connected() else { return }
                 result = .failed(.of(error))
             }
         }

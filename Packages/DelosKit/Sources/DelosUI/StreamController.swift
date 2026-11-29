@@ -100,6 +100,8 @@ final class StreamController {
     private(set) var leavingQuit = false
     /// The leaving that runs comes from the stream menu: the exit scene plays, and the stream ends after ``leavingHold``.
     private(set) var leavingScene = false
+    /// An intentional client-side end is not a host-closed notification (Android StreamResult.kt).
+    private(set) var endedByClient = false
     /// The PC's name (the exit scene's second line).
     var pcName: String { steps.pcName }
     /// How long a leaving from the stream menu keeps the exit scene up at least (`StreamExit`: 1.5 s, 0.7 s with reduced
@@ -110,6 +112,7 @@ final class StreamController {
     /// `StreamLoader`).
     private(set) var progress = 0.0
     private(set) var menuOpen = false
+    private var menuLeaving = false
     var menuVariant: StreamMenuVariant = .pc
     var playStationActions: (any PlayStationStreamActions)?
     var playStationSettings = PlayStationSettings()
@@ -161,6 +164,9 @@ final class StreamController {
     @ObservationIgnored private var listener: Task<Void, Never>?
     /// Identifies the current attempt: what an attempt reports or returns after it ended is ignored.
     @ObservationIgnored private var attemptID = 0
+    /// Samples the reused renderer before each attempt connects, not after its first frame.
+    @ObservationIgnored var presentedFrames: (@MainActor () async -> Int)?
+    private(set) var firstFrameBaseline = 0
     /// The stop of the attempts that ended. The core runs one connection at a time, so the next attempt launches only
     /// once this is over.
     @ObservationIgnored private var cleanup: Task<Void, Never>?
@@ -296,6 +302,9 @@ final class StreamController {
         attemptID += 1
         let id = attemptID
         leavingScene = false
+        endedByClient = false
+        bitrate.reset()
+        menuLeaving = false
         phase = .connecting
         loader = LoaderCancel()
         progress = 0
@@ -311,6 +320,9 @@ final class StreamController {
         attempt = Task { [weak self] in
             await cleanup?.value
             guard self?.isCurrent(id) == true else { return }
+            let baseline = await self?.presentedFrames?() ?? 0
+            guard self?.isCurrent(id) == true else { return }
+            self?.firstFrameBaseline = baseline
             do throws(LaunchFailure) {
                 try await steps.launch(display: display)
             } catch {
@@ -440,6 +452,7 @@ final class StreamController {
             var options = controllerOptions
             if menuVariant == .playStation { options.backGameBar = false }
             let input = GameInput(sink: sink, menuButtons: menuButtons, options: options) { [weak self] in self?.openMenu() }
+            input.onMenuShortcut = { [weak self] in self?.toggleMenuShortcut() }
             input.rumbleConfiguration = rumbleConfiguration
             input.onEvent = { [weak self] event in self?.inputEvent(event) }
             inputGrabbed = true
@@ -553,8 +566,19 @@ final class StreamController {
         now.timeIntervalSince(menuOpenedAt) >= Self.menuGrace
     }
 
+    /// Recorded buttons toggle the armed menu; Home taps and Escape holds only open it (StreamMenu.kt:83-86).
+    func toggleMenuShortcut(at now: Date = .now) {
+        if menuOpen {
+            guard menuIsArmed(at: now) else { return }
+            playCue?(.back)
+            closeMenu()
+        } else {
+            openMenu()
+        }
+    }
+
     func openMenu() {
-        guard phase == .streaming, !menuOpen else { return }
+        guard phase == .streaming, !menuOpen, !menuLeaving else { return }
         menuOpen = true
         menuOpenedAt = .now
         menuOpened?()
@@ -589,6 +613,16 @@ final class StreamController {
     /// The menu plays its exit.
     func menuClosing(at now: Date = .now) -> Bool {
         !menuOpen && now.timeIntervalSince(menuClosedAt) < menuExitDuration
+    }
+
+    /// Android's `close { host.leave(...) }`: keep input paused until the dock has finished exiting.
+    func leaveFromMenu(quit: Bool) async {
+        guard menuOpen, phase == .streaming else { return }
+        menuLeaving = true
+        hideMenu()
+        try? await Task.sleep(for: .seconds(menuExitDuration))
+        guard !Task.isCancelled, phase == .streaming else { return }
+        await leave(quit: quit, scene: true)
     }
 
     // MARK: Touch popups of the rows
@@ -682,10 +716,21 @@ final class StreamController {
     }
 
     private var playStationMoreRows: [StreamMenuRow] {
-        var rows = [
-            StreamMenuRow(id: "ps-create", icon: Symbols.moreHoriz, label: L("ps_menu_create"), value: .action,
-                          help: L("ps_menu_help_create"), activate: { [self] in closeMenu(); playStationActions?.create() }),
-            StreamMenuRow(id: "ps-gyro", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_title"),
+        var rows = moreRows
+        rows.append(StreamMenuRow(id: "ps-create", icon: Symbols.consoleCreate, label: L("ps_menu_create"), value: .action,
+                          help: L("ps_menu_help_create"), activate: { [self] in closeMenu(); playStationActions?.create() }))
+        #if !os(tvOS)
+        if playStationActions?.microphoneAvailable == true {
+            rows.append(StreamMenuRow(id: "ps-microphone", icon: Symbols.microphone, label: L("stream_menu_row_microphone"),
+                                      value: .toggle(!playStationMicrophoneMuted), help: L("ps_settings_microphone_description"),
+                                      activate: { [self] in
+                                          playStationMicrophoneMuted.toggle()
+                                          playStationActions?.setMicrophoneMuted(playStationMicrophoneMuted)
+                                      }))
+        }
+        #endif
+        rows.append(
+            StreamMenuRow(id: "ps-gyro", icon: Symbols.gyroAim, label: L("ps_settings_gyro_aim_title"),
                           value: .choice(label: L(playStationSettings.gyroAim == "off" ? "ps_settings_gyro_aim_off" : playStationSettings.gyroAim == "aim" ? "ps_settings_gyro_aim_l2" : "ps_settings_gyro_aim_always"),
                                          options: [L("ps_settings_gyro_aim_off"), L("ps_settings_gyro_aim_l2"), L("ps_settings_gyro_aim_always")],
                                          selected: ["off", "aim", "always"].firstIndex(of: playStationSettings.gyroAim) ?? 0),
@@ -693,33 +738,26 @@ final class StreamController {
                           set: { [self] in
                               playStationSettings.gyroAim = ["off", "aim", "always"][min(max($0, 0), 2)]
                               playStationActions?.setGyroAim(playStationSettings.gyroAim)
-                          }, step: { [self] in setPlayStationGyro($0) }),
-            StreamMenuRow(id: "ps-gyro-h", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_h_title"),
+                          }, step: { [self] in setPlayStationGyro($0) }))
+        if playStationSettings.gyroAim != "off" {
+            rows += [
+            StreamMenuRow(id: "ps-gyro-h", icon: Symbols.gyroAimSensitivity, label: L("ps_settings_gyro_aim_h_title"),
                           value: .slider(value: playStationSettings.gyroHorizontal, range: 25...300, step: 5, unit: " %"),
                           help: L("ps_settings_gyro_aim_h_description"), activate: {},
                           set: { [self] in
                               playStationSettings.gyroHorizontal = $0
                               playStationActions?.setGyroAim(playStationSettings.gyroAim)
                           }),
-            StreamMenuRow(id: "ps-gyro-v", icon: Symbols.sportsEsports, label: L("ps_settings_gyro_aim_v_title"),
+            StreamMenuRow(id: "ps-gyro-v", icon: Symbols.gyroAimSensitivity, label: L("ps_settings_gyro_aim_v_title"),
                           value: .slider(value: playStationSettings.gyroVertical, range: 25...300, step: 5, unit: " %"),
                           help: L("ps_settings_gyro_aim_v_description"), activate: {},
                           set: { [self] in
                               playStationSettings.gyroVertical = $0
                               playStationActions?.setGyroAim(playStationSettings.gyroAim)
                           })
-        ]
-        #if !os(tvOS)
-        if playStationActions?.microphoneAvailable == true {
-            rows.insert(StreamMenuRow(id: "ps-microphone", icon: Symbols.graphicEq, label: L("ps_settings_microphone_title"),
-                                      value: .toggle(!playStationMicrophoneMuted), help: L("ps_settings_microphone_description"),
-                                      activate: { [self] in
-                                          playStationMicrophoneMuted.toggle()
-                                          playStationActions?.setMicrophoneMuted(playStationMicrophoneMuted)
-                                      }), at: 1)
+            ]
         }
-        #endif
-        rows += onScreenRows
+        rows += gyroSmoothingRows
         return rows
     }
 
@@ -733,7 +771,9 @@ final class StreamController {
     /// The More page's rows in Android's order (StreamMenuRoot.kt:548-574): what this device does not have is left out (the
     /// touch rows without a touchscreen, the system keyboard without one to raise).
     private var moreRows: [StreamMenuRow] {
-        var rows = [
+        var rows: [StreamMenuRow] = []
+        if menuVariant == .pc {
+            rows = [
             StreamMenuRow(
                 id: MenuRowID.keys.rawValue, icon: Symbols.keyboardCommandKey, label: L("stream_menu_row_send_keys"), value: .action,
                 help: L("stream_help_send_keys"), activate: { [self] in openMenuPage(.keys) }),
@@ -750,18 +790,19 @@ final class StreamController {
                 id: MenuRowID.taskManager.rawValue, icon: Symbols.taskManager, label: L("stream_menu_row_task_manager"), value: .action,
                 help: L("stream_help_task_manager"), activate: { [self] in send(SpecialKeys.taskManager) }),
         ]
+        }
         if capabilities.touchscreen {
             rows.append(StreamMenuRow(
                 id: MenuRowID.zoom.rawValue, icon: Symbols.zoomIn, label: L("stream_menu_row_zoom"), value: .toggle(zoomOn),
                 help: L("stream_help_zoom"), activate: { [self] in toggleZoom() }))
         }
-        if allowsTouchModeChange {
+        if menuVariant == .pc && allowsTouchModeChange {
             rows.append(StreamMenuRow(
                 id: MenuRowID.mouseMode.rawValue, icon: Symbols.mouse, label: L("stream_menu_row_mouse_mode"), value: .action,
                 help: L("stream_help_mouse_mode"), activate: { [self] in openMenuPage(.mouse) }))
         }
         rows += onScreenRows
-        rows += systemKeyboardRows
+        if menuVariant == .pc { rows += systemKeyboardRows }
         if capabilities.touchscreen {
             rows.append(StreamMenuRow(
                 id: MenuRowID.touchSensitivity.rawValue, icon: Symbols.touchSensitivity, label: L("stream_menu_row_touch_sensitivity"),
@@ -772,17 +813,21 @@ final class StreamController {
             value: .text(L(rumbleConfiguration.profile.labelKey)), help: L("stream_help_rumble_feel", "B"),
             activate: { [self] in openMenuPage(.rumble) }))
         // Screen brightness left the dock for More, after Rumble (StreamMenuRoot.kt's SCREEN_BRIGHTNESS row)
-        if capabilities.brightness {
+        if menuVariant == .pc && capabilities.brightness {
             if case .rows(let brightnessRows) = menuContent(.brightness) { rows += brightnessRows }
         }
+        if menuVariant == .pc { rows += gyroSmoothingRows }
+        return rows
+    }
+
+    private var gyroSmoothingRows: [StreamMenuRow] {
         // Applies at once and is kept for this game, never the profile (the Settings slider's); usable while a gyroscope source is on
         let gyroOn = controllerOptions.motionSensors || controllerOptions.motionFallbackToDevice
-        rows.append(StreamMenuRow(
+        return [StreamMenuRow(
             id: MenuRowID.gyroSmoothing.rawValue, icon: Symbols.smoothing, label: L("stream_menu_row_gyro_smoothing"),
             value: .slider(value: controllerOptions.gyroSmoothing, range: 0...100, step: 5, unit: " %", minText: L("stream_menu_gyro_off", 0)),
             enabled: gyroOn, help: L(gyroOn ? "stream_help_gyro_smoothing" : "stream_help_gyro_smoothing_disabled"), activate: {},
-            set: { [self] in setGyroSmoothing($0) }))
-        return rows
+            set: { [self] in setGyroSmoothing($0) })]
     }
 
     /// The Bitrate page (StreamMenuRoot.kt:580-600): the bitrate asked for, the link test's recommendation where there is one
@@ -1084,12 +1129,15 @@ final class StreamController {
 
     /// Apply of the Bitrate page (`applyBitrate`, StreamMenu.kt:308-331): asks the PC for [kbps] while the stream runs.
     func applyBitrate(_ kbps: Int) {
+        guard phase == .streaming else { return }
         let steps = self.steps
-        let task = bitrate.apply(kbps, connected: { [weak self] in self?.phase == .streaming }, change: { try await steps.setRuntimeBitrate($0) })
+        let id = attemptID
+        let task = bitrate.apply(kbps, connected: { [weak self] in self?.phase == .streaming && self?.attemptID == id },
+                                 change: { try await steps.setRuntimeBitrate($0) })
         // What the host applied goes onto the slider (`accepted`, StreamMenuRoot.kt:596)
         Task { [weak self] in
             await task?.value
-            guard let self else { return }
+            guard let self, self.attemptID == id else { return }
             switch self.bitrate.result {
             case .accepted(let applied)?, .limited(let applied)?: self.bitrateRequested = applied
             default: break
@@ -1100,8 +1148,6 @@ final class StreamController {
     func frameGenerationChanged() {
         if menuVariant == .playStation {
             playStationSettings.set(SettingKey.frameGeneration.rawValue, frameGeneration.settings.storedValue)
-        } else {
-            menuSettingChanged(.frameGeneration)
         }
     }
 
@@ -1292,6 +1338,7 @@ final class StreamController {
         inBackground = true
         guard phase == .connecting || phase == .streaming, !suspended, !pictureInPictureShown else { return nil }
         if menuVariant == .playStation {
+            endedByClient = true
             hideMenu()
             stopPlaytime()
             stopStatistics()

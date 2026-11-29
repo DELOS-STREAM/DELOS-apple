@@ -88,7 +88,7 @@ struct StreamScreen: View {
         .onChange(of: controller?.phase) { old, phase in
             if phase == .ended {
                 // The PC ended the session on its own (a stream that was leaving or failed is not "closed by the PC")
-                if old == .streaming || old == .connecting {
+                if (old == .streaming || old == .connecting), controller?.endedByClient != true {
                     let name = StreamEndMessage.name(playStation?.name ?? hosts.host(hostID)?.name, fallback: L("stream_result_default_pc"))
                     toasts?.show(L("stream_result_host_closed", name), icon: Symbols.info)
                 }
@@ -181,6 +181,7 @@ struct StreamScreen: View {
             controller.menuVariant = .playStation
             controller.playStationActions = bridge
         }
+        controller.presentedFrames = { await renderer.presentationCounters()?.totalFrames ?? 0 }
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
         controller.rumbleConfiguration = settings.rumble
         controller.pictureInPictureEnabled = pictureInPicture
@@ -213,7 +214,7 @@ struct StreamScreen: View {
             else { return nil }
             return BitrateRecommendation(line: guidance.line, kbps: guidance.recommendation.kbps, help: guidance.streamHelp())
         }
-        controller.menuExitDuration = StreamDockLayout.closeTotal(count: controller.capabilities.tiles.count) / 1000
+        controller.menuExitDuration = StreamDockLayout.closeTotal(count: controller.capabilities.tiles(for: controller.menuVariant).count) / 1000
         // The menu's upscaler and gyro smoothing are kept for this game (MenuAutoSave, StreamMenu.kt:345-380), never the profile
         if let profileID, playStation == nil {
             controller.saveForGame = { [hostID, appID] values in
@@ -269,6 +270,8 @@ struct StreamScreen: View {
     }
 
     private func end() {
+        // Invalidate a pending Try again immediately, before asynchronous stream cleanup.
+        controller?.dismiss()
         if let controller { navigator.releaseInput(controller) }
         controller?.restoreBrightness()
         if let controller { ExternalDisplays.shared.streamEnded(controller) }
@@ -559,7 +562,7 @@ struct StreamContent: View {
                 dockShown = true
             } else {
                 unmount = Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(Int(StreamDockLayout.closeTotal(count: controller.capabilities.tiles.count))))
+                    try? await Task.sleep(for: .milliseconds(Int(StreamDockLayout.closeTotal(count: controller.capabilities.tiles(for: controller.menuVariant).count))))
                     guard !Task.isCancelled else { return }
                     dockShown = false
                 }
@@ -673,7 +676,7 @@ struct StreamContent: View {
     private func watchFirstFrame() async {
         guard controller.phase == .streaming else { return }
         while !Task.isCancelled {
-            if let counters = await renderer.presentationCounters(), counters.totalFrames > 0 {
+            if let counters = await renderer.presentationCounters(), counters.totalFrames > controller.firstFrameBaseline {
                 director?.framePresented()
                 return
             }

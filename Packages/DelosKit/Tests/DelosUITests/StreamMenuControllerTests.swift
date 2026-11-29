@@ -108,6 +108,65 @@ private func streaming(
 @Suite struct StreamMenuControllerTests {
     private let later = Date.now.addingTimeInterval(1)
 
+    @Test func recordedShortcutClosesOnlyAnArmedMenu() async {
+        let (controller, _) = await streaming()
+        controller.toggleMenuShortcut()
+        #expect(controller.menuOpen)
+        controller.toggleMenuShortcut(at: .distantPast)
+        #expect(controller.menuOpen)
+        controller.toggleMenuShortcut(at: .distantFuture)
+        #expect(!controller.menuOpen)
+        await controller.leave(quit: false)
+    }
+
+    @Test func consoleMoreRowsFollowAndroidOrderAndHideInactiveGyroSliders() async {
+        let (controller, _) = await streaming(capabilities: .init(systemKeyboard: true, brightness: true, touchscreen: true))
+        controller.menuVariant = .playStation
+        let suite = "StreamMoreTests-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        controller.playStationSettings = PlayStationSettings(defaults: defaults)
+        controller.playStationSettings.gyroAim = "off"
+        guard case .rows(let rows) = controller.menuContent(.more) else { return }
+        #expect(rows.map(\.id) == [MenuRowID.zoom.rawValue, MenuRowID.touchSensitivity.rawValue,
+                                 MenuRowID.rumble.rawValue, "ps-create", "ps-gyro", MenuRowID.gyroSmoothing.rawValue])
+        controller.playStationSettings.gyroAim = "always"
+        guard case .rows(let enabledRows) = controller.menuContent(.more) else { return }
+        #expect(enabledRows.suffix(3).map(\.id) == ["ps-gyro-h", "ps-gyro-v", MenuRowID.gyroSmoothing.rawValue])
+        await controller.leave(quit: false)
+    }
+
+    @Test func backgroundEndingAConsoleIsNotHostInitiated() async {
+        let (controller, _) = await streaming()
+        controller.menuVariant = .playStation
+        await controller.enteredBackground()?.value
+        #expect(controller.phase == .ended)
+        #expect(controller.endedByClient)
+    }
+
+    @Test func leavingFromDockClosesItBeforeLeavingTheStream() async {
+        let (controller, _) = await streaming()
+        controller.menuExitDuration = 0.01
+        controller.openMenu()
+        let leave = Task { await controller.leaveFromMenu(quit: false) }
+        while controller.menuOpen { await Task.yield() }
+        #expect(controller.phase == .streaming)
+        controller.openMenu()
+        #expect(!controller.menuOpen)
+        await leave.value
+        #expect(controller.phase == .ended)
+    }
+
+    @Test func aNewBitrateSessionDropsThePreviousAppliedValue() async {
+        let bitrate = StreamBitrate()
+        await bitrate.apply(30_000, connected: { true }, change: { $0 })?.value
+        #expect(bitrate.appliedKbps == 30_000)
+        bitrate.reset()
+        #expect(bitrate.appliedKbps == nil)
+        #expect(bitrate.statusText == nil)
+        #expect(!bitrate.busy)
+    }
+
     @Test func popupNavigationKeepsCloseDistinctFromDeeperBack() async {
         let (controller, _) = await streaming(brightness: FakeBrightness())
         var cues: [Cue] = []
