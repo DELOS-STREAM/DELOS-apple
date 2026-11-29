@@ -1,3 +1,4 @@
+import DelosCore
 import SwiftUI
 
 /// Navy, slow blue ribbons and depth-layered dust. The still frame keeps every light under reduced motion.

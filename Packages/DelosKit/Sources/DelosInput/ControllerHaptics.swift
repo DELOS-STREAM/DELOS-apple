@@ -144,7 +144,7 @@ final class ControllerHaptics {
                 return nil
             }
         }
-        let motor = Motor(engine: engine) { [weak self] message in
+        let motor = Motor(engine: engine, endless: controller != nil) { [weak self] message in
             guard let self else { return }
             // The first start of a controller engine right after a stream's audio session came up failed with "Couldn't
             // communicate with a helper application" (the haptic server). The engine is dropped and made again at the next
@@ -194,8 +194,8 @@ final class ControllerHaptics {
             self.failed = failed
         }
 
-        convenience init(engine: CHHapticEngine, failed: @escaping @MainActor (String) -> Void) {
-            self.init(output: CoreHapticMotorOutput(engine: engine), failed: failed)
+        convenience init(engine: CHHapticEngine, endless: Bool, failed: @escaping @MainActor (String) -> Void) {
+            self.init(output: CoreHapticMotorOutput(engine: engine, endless: endless), failed: failed)
             engine.stoppedHandler = { [weak self] _ in Task { @MainActor in self?.reset() } }
             engine.resetHandler = { [weak self] in Task { @MainActor in self?.reset() } }
         }
