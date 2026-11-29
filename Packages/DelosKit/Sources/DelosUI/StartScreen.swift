@@ -310,7 +310,9 @@ public struct DelosRoot: View {
                             brand: true, navigation: search ? nil : navigation(entry),
                             pc: navigator.current.showsNavigation && !search ? connectedPC : nil, wifi: device.wifi, battery: device.battery,
                             clock: appearance.clock,
-                            cellularName: device.cellularName, networkProblem: device.networkProblem,
+                            // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
+                            // Android (Shell.kt:936, owner 2026-11-27)
+                            cellularName: device.cellularName, networkProblem: navigator.current == .start ? device.networkProblem : nil,
                             onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: capturesBack) ? {
                                 if capturesBack { _ = navigator.commandCapture?(.back) }
                                 else { feedback?.play(.back); go { navigator.back() } }
