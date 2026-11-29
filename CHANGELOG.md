@@ -75,9 +75,6 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   Swipe sideways with a finger, or with two fingers on an iPad trackpad, to bring the next item in; double-tap either side
   to seek 5 s, with repeated seeks adding to the on-screen total. A tap shows or hides the dock, which hides after
   3 s while playing but stays while paused or a slider is being dragged; hidden controls leave YouTube's own ad buttons usable.
-- **Neural upscaling**: on OS 26 or later, the Neural mode uses Apple's machine-learning video scaler to reconstruct detail,
-  then MetalFX Spatial enlarges the rest to the screen. It accepts supported 8-bit SDR stream sizes; HDR, 10-bit and
-  larger streams use Spatial, as do the first moments while the model loads. Debug diagnostics include the Neural processing time.
 - **PC discovery and pairing**: find PCs on the local network or add one by address, then pair with a PIN or a one-time
   code and passphrase from the PC's web interface. The library lists the paired PC's apps and cached box art, and subsequent
   connections trust that PC's certificate. The Devices screen lets you connect, choose a default PC, rename, wake,
@@ -168,9 +165,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   surround receivers are not verified.
 - **Metal renderer and upscaling**: an optional Metal renderer complements the default display-layer renderer, using
   VideoToolbox decoding, frame pacing and up to 120 Hz presentation.
-  MetalFX Spatial, experimental MetalFX Temporal and Sharpen only offer contrast-adaptive sharpening and optional
-  supersampling, with fallback to Sharpen only when MetalFX is unavailable.
-  Spatial is the recommended default; Temporal targets noisy, low-bitrate streams and costs substantially more GPU work.
+  MetalFX Spatial and Sharpen only offer contrast-adaptive sharpening and optional supersampling, with fallback to
+  Sharpen only when MetalFX is unavailable. Spatial is the default.
   The renderer can warn when upscaling cannot keep up; real-stream quality and GPU cost on devices are not verified.
 - **Frame pacing and recovery**: Phase lock provides a low-latency choice alongside Balanced, Smoothest video and
   Balanced with FPS limit, with Balanced remaining the default.
@@ -304,6 +300,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Removed
 
+- **MetalFX Temporal and Neural upscaling**: the upscaler offers MetalFX Spatial and Sharpen only. Temporal and Neural
+  cost much more GPU time and are gone; a stored Temporal or Neural choice becomes Spatial.
 - **Settings that do not apply**: options without a working meaning on these devices have been removed, including
   orientation toggles, unused decoder controls, layout-dependent keyboard choices and unported virtual-key import/export.
   Supported on-screen controls remain available, and old Fast V-Sync selections become Balanced.
@@ -315,6 +313,18 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **PlayStation HDR brightness**: a console sends HDR video without mastering information, which reached the screen
+  unmapped and far too bright. Such pictures are now treated as a 1,000-nit HDR10 master, so the system maps them to
+  the screen's brightness range; this applies to any host that sends no HDR metadata.
+- **PlayStation stream smoothness**: a console sends no capture time with its frames, so frame pacing used their
+  arrival times and passed the network's jitter to the screen. Console frames now follow an even clock built from
+  their frame numbers, and pacing absorbs the jitter as it does for a PC.
+- **PlayStation connection loader**: the loader froze on one line for the whole console start. It now tells waking
+  the console and opening the Remote Play session as separate steps, and the launch tunnel shows the four PlayStation
+  button shapes while a console connects.
+- **DELOS Tide on PlayStation and 60 fps games**: Tide judged every other frame of some 60 fps games an encoder repeat
+  and replaced real frames with predicted ones, costing GPU time without smoother motion. Only pictures that almost
+  did not change count as repeats now, and the statistics log how many were set aside.
 - **Cover swipes and flights** ([#24](https://github.com/DELOS-STREAM/DELOS-apple/issues/24),
   [#25](https://github.com/DELOS-STREAM/DELOS-apple/issues/25)): horizontal finger drags scroll the library again, and
   a cover focused by a tap can immediately be swiped up. The cover follows a rubber band without being clipped, and
@@ -339,10 +349,6 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **Trailer preview failures**: a trailer whose preview cannot be made is remembered for the rest of the app session,
   rather than downloading the same stream segments whenever a carousel or viewer asks.
   Changing carousel items also clears the previous item's preview state, so a reused tile cannot display another trailer's still.
-- **Neural fallback reliability**: failure to prepare or encode a Neural frame now continues through MetalFX Spatial
-  rather than dropping frames and potentially freezing the picture.
-  Eligibility checks are reused for an unchanged stream, abandoned model requests are skipped and temporary texture
-  resources are regularly released. Hardware failure recovery and its performance are not verified on a device.
 - **Game info focus and backdrop** ([#23](https://github.com/DELOS-STREAM/DELOS-apple/issues/23),
   [#32](https://github.com/DELOS-STREAM/DELOS-apple/issues/32)): the page's ring follows the real layout instead of
   drifting outward as the focused item grows, and it stays aligned when the row scrolls.
@@ -394,11 +400,6 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **Frame-rate limits**: Balanced with FPS limit now paces against the refresh rate the display actually uses, including
   Low Power Mode or a lower-refresh display mode. The PC's cap and the presentation scheduler therefore use the same
   rate instead of disagreeing about how often a frame can be shown.
-- **Temporal reconstruction**: MetalFX Temporal uses previous frames again instead of rejecting almost all history
-  on moving video, with improved motion matching around text and conflicting layers.
-  Optical flow is no longer reused a frame late under load, avoiding the drift that could cause.
-  Synthetic tests show cleaner reconstruction on some noisy moving pictures, but small text is not uniformly as clean
-  as Spatial; Temporal remains experimental and real-stream quality is not verified.
 - **Returning to the library**: coming back from Settings or another screen keeps the game background, logo and cover row
   in place instead of fading the background in twice, sliding the logo in again and gliding the row from its first cover.
   Pictures are now refreshed per game, so the bulk artwork download no longer redraws every other game's pictures.
@@ -410,8 +411,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   and a Similar game hidden by the library filter is ignored instead of focusing an invisible cover.
 - **Settings navigation**: Manage devices, Pair a PC, the on-screen controls preview, PlayStation settings and Artwork's Back
   use the screen transition and start on their first item. Touching a Settings tab moves the focus to its first row;
-  Apple TV keeps the focus on the tab with a single sound. The Neural upscaler choice is saved, and unavailable App
-  settings rows no longer change with Left or Right.
+  Apple TV keeps the focus on the tab with a single sound. Unavailable App settings rows no longer change with Left or
+  Right.
 - **Controller focus on iPhone and iPad**: Up and Down remember the item left in each row and return to it when the
   direction is reversed; the nearest item is chosen by the same beam and distance rules on every screen, and a row
   partly scrolled out of view starts at its visible edge. A second tap during a press no longer queues another action.
