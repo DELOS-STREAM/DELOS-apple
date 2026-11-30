@@ -1,4 +1,5 @@
 import CoreGraphics
+import DelosCore
 import DelosData
 import DelosMedia
 import Foundation
@@ -82,7 +83,7 @@ struct LaunchCard {
     let title: String
     /// The game's SteamGridDB logo, which replaces the title when it exists.
     var logo: CGImage?
-    /// "1920 × 1080 · Auto · 60 FPS": what the stream asks for.
+    /// "1920 × 1080 · Auto · 60 FPS": what the stream asks for, with the codec updated when known.
     let parameters: String
     /// "Calling up <PC>", told before the first stage.
     let greeting: String
@@ -91,9 +92,8 @@ struct LaunchCard {
 }
 
 enum LaunchText {
-    /// The stream's effective resolution, codec policy and frame rate (`formatLaunchStreamParameters`): read-only, from
-    /// the profile's settings. The codec is the profile's choice (Auto until the PC picks one), not the negotiated one.
-    static func parameters(settings: StreamSettings, display: DisplayInfo?) -> String {
+    /// Requested resolution and frame rate, with the negotiated codec when known and the profile's choice otherwise.
+    static func parameters(settings: StreamSettings, display: DisplayInfo?, negotiatedFormat: VideoFormats? = nil) -> String {
         guard let display else { return "" }
         let size = settings.resolution(displayWidth: display.pixelWidth, displayHeight: display.pixelHeight)
         let codec = switch settings.codec {
@@ -103,7 +103,7 @@ enum LaunchText {
         case .h264: "H.264"
         case .pyroWave: "PyroWave"
         }
-        return "\(size.width) × \(size.height) · \(codec) · \(settings.fps) FPS"
+        return "\(size.width) × \(size.height) · \(negotiatedFormat?.codecName ?? codec) · \(settings.fps) FPS"
     }
 
     /// The percentage under the bar.

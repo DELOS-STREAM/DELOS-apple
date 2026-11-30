@@ -330,11 +330,7 @@ public enum DiagLog {
 public enum StreamLogLines {
     /// What the host and the client settled on: codec, chroma, HDR, size, rate and the bitrate asked for.
     public static func negotiated(format: VideoFormats, width: Int, height: Int, fps: Int, bitrateKbps: Int) -> String {
-        let codec = if !format.isDisjoint(with: .allPyroWave) { "PyroWave" }
-            else if !format.isDisjoint(with: .allAV1) { "AV1" }
-            else if !format.isDisjoint(with: .allHEVC) { "HEVC" }
-            else if !format.isDisjoint(with: .allH264) { "H.264" }
-            else { "unknown" }
+        let codec = format.codecName ?? "unknown"
         let chroma = format.isDisjoint(with: .yuv444) ? "4:2:0" : "4:4:4"
         let hdr = format.isDisjoint(with: .tenBit) ? "8-bit (SDR)" : "10-bit (HDR)"
         return "Negotiated video: \(codec) \(chroma) \(hdr) \(width)x\(height) at \(fps) fps, bitrate \(bitrateKbps) kbps "

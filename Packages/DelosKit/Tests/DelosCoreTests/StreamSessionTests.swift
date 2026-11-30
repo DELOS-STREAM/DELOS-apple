@@ -305,6 +305,23 @@ import Testing
         #expect(recorded.order == [.sps, .pictureData])
     }
 
+    @Test func onlyAcceptedVideoSetupReportsTheNegotiatedFormat() async {
+        let sink = RecordingVideoSink(rejectedFormat: .av1Main10)
+        let (events, continuation) = AsyncStream.makeStream(of: StreamEvent.self)
+        let context = CoreContext(events: continuation, video: sink, audio: nil, onTermination: {})
+        #expect(CoreBridge.claim(context))
+        defer { CoreBridge.release(context) }
+
+        let callbacks = CoreBridge.videoCallbacks(capabilities: [])
+        #expect(callbacks.setup(VIDEO_FORMAT_AV1_MAIN10, 1920, 1080, 60, nil, 0) == -1)
+        #expect(callbacks.setup(VIDEO_FORMAT_H265_MAIN10, 1920, 1080, 60, nil, 0) == 0)
+        continuation.finish()
+
+        var received: [StreamEvent] = []
+        for await event in events { received.append(event) }
+        #expect(received == [.videoSetup(.hevcMain10)])
+    }
+
     @Test func audioCallbacksReachTheSink() {
         let sink = RecordingAudioSink()
         let (_, continuation) = AsyncStream.makeStream(of: StreamEvent.self)
@@ -352,12 +369,18 @@ private final class RecordingVideoSink: VideoDecodeUnitSink {
     let recorded = Mutex(Recorded())
     var capabilities: VideoDecoderCapabilities { [] }
 
+    private let rejectedFormat: VideoFormats?
+
+    init(rejectedFormat: VideoFormats? = nil) {
+        self.rejectedFormat = rejectedFormat
+    }
+
     func setup(format: VideoFormats, width: Int, height: Int, frameRate: Int) -> Bool {
         recorded.withLock {
             $0.format = format
             $0.size = [width, height, frameRate]
         }
-        return true
+        return format != rejectedFormat
     }
 
     func start() {}

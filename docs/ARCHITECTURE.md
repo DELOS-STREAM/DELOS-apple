@@ -645,15 +645,15 @@ specification is docs/LAUNCH_TRANSITION.md of that repository). `LaunchTimeline`
 | Part | Here |
 |---|---|
 | Scene | The hyperspace tunnel: `Launch.metal` is a line-by-line port of the AGSL shader (24 streaks, 24 clouds, the weights 1.5 / 1.3 / 0.5 of the three accents), drawn at 0.6 of the size and scaled up; the travel is integrated on the CPU (`LaunchTravel`, `LaunchTunnelRun`) so a stage's step of progress bends the speed instead of making the tunnel leap. Reduced motion: a still dark scene with the third accent glowing, no clock. Android's ring-and-cover scene for old Androids is not ported: every supported OS here has shaders |
-| Information | 100 px from the bottom, 1000 px wide: the game's SteamGridDB logo (440 × 124) or its title in Unbounded 58, "1920 × 1080 · Auto · 60 FPS" in Figtree 17 (the profile's choice: the codec is the setting, not the negotiated one), the connection line in Figtree 23, a 360 × 3 bar from the second to the main accent and its percentage |
+| Information | 100 px from the bottom, 1000 px wide: the game's SteamGridDB logo (440 × 124) or its title in Unbounded 58, "1920 × 1080 · Auto · 60 FPS" in Figtree 17 (the profile's codec choice until the PC stream configures its video decoder; then the negotiated codec), the connection line in Figtree 23, a 360 × 3 bar from the second to the main accent and its percentage |
 | Progress | 0 → 30 % over 0.7 s when the scene appears, then each stage adds 8 % up to 92 % over 0.6 s |
 | Lines | `LaunchStageQueue` (a port, with Android's contract tests): each line is told at least 1.2 s, in order; once the game runs the lines still queued are dropped |
 | Reveal | Once `connectionStarted` arrives the scene waits for the renderer's first presented frame (`presentationCounters`, polled every 50 ms), at most 3 s; the bar fills to 100 % in 0.25 s; then the exit: 2.2 s (0.5 s with reduced motion) in which the information fades during the first 34 %, the tunnel zooms and a soft aperture opens from 68 to 88 % over the real picture; the input is live meanwhile |
 | Arrival | When the exit begins, `LaunchDirector` calls the renderer's `startArrival(duration:)` with the exit's 2.2 s (`LaunchTimeline.arrivalSeconds(since:)`), and the Metal renderer draws the live picture through the arrival pass on its own clock ([The Metal renderer](#the-metal-renderer)): from 55 % of the exit, under the still opaque tunnel, the picture waits at 118 % and blurred, and from 68 %, as the aperture opens, it springs in to 100 %. The pass needs no preparation, so the exit has no readiness wait at 60 %. A scene that goes away early (`stop()`) cancels it. Reduced motion has no arrival: the picture is shown as it is under the plain fades. The display layer, the fallback where Metal cannot start, draws no effects and shows the picture as it is too, the behaviour for a GPU pass that is unavailable |
 
 The library's own part of the launch is the screen transition (Android's 0.3 s fade of the overlay over the library).
-Not ported: the negotiated codec in the parameters line; the game's cover or background in the scene (Android shows
-neither with the tunnel); the cover growing out of its tile (Android has no such thing).
+Not ported: the game's cover or background in the scene (Android shows neither with the tunnel); the cover growing out of
+its tile (Android has no such thing).
 
 The exit scene (`StreamExit`, `StreamExitScene`, `StreamExitMotion`) plays when Disconnect or Quit app is chosen in the stream
 menu: OPEN cue, the picture blurs up to 50 px over 0.45 s and zooms to 112 % over 2.4 s while the DELOS background comes in

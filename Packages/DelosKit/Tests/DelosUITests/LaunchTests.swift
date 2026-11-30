@@ -1,4 +1,5 @@
 import CoreMedia
+import DelosCore
 import DelosData
 import DelosMedia
 import Foundation
@@ -268,6 +269,24 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         settings.codec = .h264
         #expect(LaunchText.parameters(settings: settings, display: display).contains("H.264"))
         #expect(LaunchText.parameters(settings: settings, display: nil) == "")
+    }
+
+    @Test(arguments: [
+        (VideoFormats.pyroWaveHDR10_444, "PyroWave"), (.av1Main10, "AV1"),
+        (.hevcMain10, "HEVC"), (.h264High444, "H.264"),
+    ])
+    func theNegotiatedFormatOverridesTheProfileCodec(format: VideoFormats, name: String) {
+        var settings = StreamSettings()
+        settings.resolution = StreamResolution(width: 2560, height: 1440)
+        settings.codec = .hevc
+        settings.fps = 120
+        #expect(LaunchText.parameters(settings: settings, display: display, negotiatedFormat: format)
+            == "2560 × 1440 · \(name) · 120 FPS")
+    }
+
+    @Test func anUnrecognizedFormatKeepsTheProfileCodec() {
+        #expect(LaunchText.parameters(settings: StreamSettings(), display: display, negotiatedFormat: [])
+            == "1920 × 884 · \(L("stream_loader_codec_auto")) · 60 FPS")
     }
 
     @Test func thePercentageIsWholeAndClamped() {

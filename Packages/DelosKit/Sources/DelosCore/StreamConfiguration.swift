@@ -82,6 +82,14 @@ public struct VideoFormats: OptionSet, Sendable, Hashable {
     public static let tenBit = VideoFormats(rawValue: VIDEO_FORMAT_MASK_10BIT)
     /// Formats with full-resolution chroma.
     public static let yuv444 = VideoFormats(rawValue: VIDEO_FORMAT_MASK_YUV444)
+
+    package var codecName: String? {
+        if !isDisjoint(with: .allPyroWave) { return "PyroWave" }
+        if !isDisjoint(with: .allAV1) { return "AV1" }
+        if !isDisjoint(with: .allHEVC) { return "HEVC" }
+        if !isDisjoint(with: .allH264) { return "H.264" }
+        return nil
+    }
 }
 
 /// The codecs a host can encode, as the `SCM_*` bits of its server information (`ServerCodecModeSupport`).

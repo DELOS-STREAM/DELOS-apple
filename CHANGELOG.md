@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- The launch card shows the PC stream's negotiated video codec as soon as it is known, instead of keeping the profile's
+  choice (such as Auto). Not verified against a live host on an iPhone or iPad.
 - Focus rings now enter with their focused items, including the start screen's PC / PlayStation switch, settings tabs,
   menus and staggered lists. The shared ring takes over only after the item's entrance finishes, without a second fade;
   reduced motion keeps the existing fade without the rise.

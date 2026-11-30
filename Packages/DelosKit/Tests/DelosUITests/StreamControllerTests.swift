@@ -169,6 +169,34 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
         await controller.leave(quit: false)
     }
 
+    @Test func videoSetupUpdatesTheLaunchCodecAndRetryClearsIt() async {
+        let first = FakeSteps()
+        let second = FakeSteps()
+        var attempts = 0
+        let controller = StreamController { attempts += 1; return attempts == 1 ? first : second }
+        controller.start(display: iPhone)
+        await eventually { first.isConnecting }
+        #expect(controller.negotiatedVideoFormat == nil)
+
+        first.continuation.yield(.videoSetup(.hevcMain10))
+        await eventually { controller.negotiatedVideoFormat != nil }
+        #expect(controller.negotiatedVideoFormat == .hevcMain10)
+        #expect(controller.phase == .connecting)
+
+        first.connectFailure = .rejected(code: -1)
+        first.finishConnect()
+        await eventually { controller.phase != .connecting }
+        controller.retry()
+        await eventually { second.isConnecting }
+        #expect(second.isConnecting)
+        #expect(controller.negotiatedVideoFormat == nil)
+
+        second.continuation.yield(.videoSetup(.av1Main8))
+        await eventually { controller.negotiatedVideoFormat != nil }
+        #expect(controller.negotiatedVideoFormat == .av1Main8)
+        await controller.leave(quit: false)
+    }
+
     @Test func stagesTellTheirLinesThenTheStreamRuns() async {
         let steps = FakeSteps()
         steps.stages = [.platformInit, .rtspHandshake]

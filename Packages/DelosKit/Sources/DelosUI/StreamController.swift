@@ -96,6 +96,8 @@ final class StreamController {
     private(set) var greeting = ""
     /// The game's name (the launch scene's title).
     var appName: String { steps.appName }
+    /// The codec of this attempt, once the video decoder is configured.
+    private(set) var negotiatedVideoFormat: VideoFormats?
     /// The leaving that runs is Quit app (the exit scene's icon and text).
     private(set) var leavingQuit = false
     /// The leaving that runs comes from the stream menu: the exit scene plays, and the stream ends after ``leavingHold``.
@@ -309,6 +311,7 @@ final class StreamController {
         endedByClient = false
         bitrate.reset()
         menuLeaving = false
+        negotiatedVideoFormat = nil
         phase = .connecting
         loader = LoaderCancel()
         progress = 0
@@ -407,6 +410,8 @@ final class StreamController {
             guard phase == .connecting else { return }
             line = StageLines.line(StageLines.group(stage), pcName: steps.pcName)
             progress = min(progress + 0.08, 0.92)
+        case .videoSetup(let format):
+            negotiatedVideoFormat = format
         case .connectionStarted:
             connected()
         case .terminated(let termination):

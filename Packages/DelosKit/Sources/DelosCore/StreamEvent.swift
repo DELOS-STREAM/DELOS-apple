@@ -66,6 +66,8 @@ public enum StreamEvent: Sendable, Equatable {
     case stageFailed(StreamStage, errorCode: Int32)
     /// A console stream's own step (it has no core stages): the loader's next line.
     case consoleStage(ConsoleStage)
+    /// The video decoder accepted the format negotiated with the host.
+    case videoSetup(VideoFormats)
     /// All stages are done; video and audio flow.
     case connectionStarted
     case connectionStatus(ConnectionStatus)

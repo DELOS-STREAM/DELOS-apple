@@ -157,11 +157,12 @@ enum CoreBridge {
         LiInitializeVideoCallbacks(&callbacks)
         callbacks.setup = { format, width, height, frameRate, _, _ in
             guard let context = CoreBridge.current, let sink = context.video else { return 0 }
-            context.negotiatedVideo.withLock { $0 = (VideoFormats(rawValue: format), Int(width), Int(height), Int(frameRate)) }
-            let accepted = sink.setup(
-                format: VideoFormats(rawValue: format), width: Int(width), height: Int(height),
-                frameRate: Int(frameRate))
-            return accepted ? 0 : -1
+            let format = VideoFormats(rawValue: format)
+            let width = Int(width), height = Int(height), frameRate = Int(frameRate)
+            guard sink.setup(format: format, width: width, height: height, frameRate: frameRate) else { return -1 }
+            context.negotiatedVideo.withLock { $0 = (format, width, height, frameRate) }
+            context.events.yield(.videoSetup(format))
+            return 0
         }
         callbacks.start = { CoreBridge.current?.video?.start() }
         callbacks.stop = { CoreBridge.current?.video?.stop() }
