@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- Pinching while moving two fingers keeps the same part of the stream under their midpoint, unless the picture reaches
+  the edge of the screen. Verified with touch-event tests, not on a physical device.
 - Focus rings now enter with their focused items, including the start screen's PC / PlayStation switch, settings tabs,
   menus and staggered lists. The shared ring takes over only after the item's entrance finishes, without a second fade;
   reduced motion keeps the existing fade without the rise.

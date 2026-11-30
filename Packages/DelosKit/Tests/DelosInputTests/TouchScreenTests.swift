@@ -276,6 +276,24 @@ private func finger(_ id: Int, _ x: Double, _ y: Double) -> TouchSample { TouchS
         #expect(sink.sent.first == .position(480, 270, 1920, 1080))
     }
 
+    @Test func movingPinchKeepsTheSamePicturePointUnderTheFingers() {
+        let (screen, _, _, _) = touchScreen(.multiTouch)
+        screen.toggleZoomMode()
+        screen.touches(.began, [finger(1, 860, 540), finger(2, 1060, 540)], time: 0)
+
+        // Spread to twice the span while moving the midpoint from (960, 540) to (1060, 600).
+        screen.touches(.moved, [finger(1, 860, 600), finger(2, 1260, 600)], time: 10)
+        #expect(screen.zoom.scale == 2)
+        let spread = screen.zoom.picturePoint(x: 1060, y: 600)
+        #expect(spread.x == 960 && spread.y == 540)
+
+        // Close to 1.5× while moving the midpoint again; the same part of the picture follows it.
+        screen.touches(.moved, [finger(1, 850, 560), finger(2, 1150, 560)], time: 20)
+        #expect(screen.zoom.scale == 1.5)
+        let closed = screen.zoom.picturePoint(x: 1000, y: 560)
+        #expect(closed.x == 960 && closed.y == 540)
+    }
+
     @Test func thePictureStaysOnTheSurfaceAndARememberedZoomComesBack() {
         var zoom = PanZoom(surface: fullHD)
         zoom.zoom(by: 20, focusX: 0, focusY: 0, surface: fullHD)

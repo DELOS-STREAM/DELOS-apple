@@ -85,9 +85,17 @@ public struct PanZoom: Equatable, Sendable {
 
     /// A pinch: the scale times [factor] about [focusX], [focusY] (`onScale`).
     public mutating func zoom(by factor: Double, focusX: Double, focusY: Double, surface: TouchSurface) {
+        let focus = (x: focusX, y: focusY)
+        zoom(by: factor, from: focus, to: focus, surface: surface)
+    }
+
+    /// Scale and move the same point of the picture before constraining the result to the surface.
+    fileprivate mutating func zoom(
+        by factor: Double, from previous: (x: Double, y: Double), to focus: (x: Double, y: Double), surface: TouchSurface
+    ) {
         let newScale = min(max(scale * factor, 1), Self.maxScale)
-        x = focusX + (x - focusX) / scale * newScale
-        y = focusY + (y - focusY) / scale * newScale
+        x = focus.x + (x - previous.x) / scale * newScale
+        y = focus.y + (y - previous.y) / scale * newScale
         scale = newScale
         constrain(to: surface)
     }
@@ -155,13 +163,15 @@ public struct PanZoomGesture: Sendable {
             return
         }
         let (fx, fy, span) = Self.focusAndSpan(points)
-        if points.count >= 2, lastSpan > 0, span > 0 {
-            zoom.zoom(by: span / lastSpan, focusX: fx, focusY: fy, surface: surface)
-        }
         if !scrolling, let down = downFocus, ((fx - down.x) * (fx - down.x) + (fy - down.y) * (fy - down.y)).squareRoot() > slop {
             scrolling = true
         }
-        if scrolling { zoom.pan(dx: fx - last.x, dy: fy - last.y, surface: surface) }
+        if points.count >= 2, lastSpan > 0, span > 0 {
+            let focus = (x: fx, y: fy)
+            zoom.zoom(by: span / lastSpan, from: scrolling ? last : focus, to: focus, surface: surface)
+        } else if scrolling {
+            zoom.pan(dx: fx - last.x, dy: fy - last.y, surface: surface)
+        }
         lastFocus = (fx, fy)
         lastSpan = span
     }
