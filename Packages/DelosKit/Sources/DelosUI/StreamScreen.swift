@@ -614,7 +614,8 @@ struct StreamContent: View {
     /// The launch scene's words.
     private var card: LaunchCard {
         LaunchCard(
-            title: controller.appName, logo: logo, parameters: LaunchText.parameters(settings: settings, display: display),
+            title: controller.appName, logo: logo,
+            parameters: LaunchText.parameters(settings: settings, display: display, negotiated: controller.negotiatedVideo),
             greeting: controller.greeting, symbols: controller.menuVariant == .playStation)
     }
 

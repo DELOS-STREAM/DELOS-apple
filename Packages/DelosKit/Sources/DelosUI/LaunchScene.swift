@@ -1,4 +1,5 @@
 import CoreGraphics
+import DelosCore
 import DelosData
 import DelosMedia
 import Foundation
@@ -91,19 +92,22 @@ struct LaunchCard {
 }
 
 enum LaunchText {
-    /// The stream's effective resolution, codec policy and frame rate (`formatLaunchStreamParameters`): read-only, from
-    /// the profile's settings. The codec is the profile's choice (Auto until the PC picks one), not the negotiated one.
-    static func parameters(settings: StreamSettings, display: DisplayInfo?) -> String {
+    /// The stream's resolution, codec and frame rate (`StreamLoader.parameters`): before negotiation the profile's choice
+    /// honestly (Auto until the PC picks one), after setup the codec and size the PC set up ([negotiated]).
+    static func parameters(settings: StreamSettings, display: DisplayInfo?, negotiated: NegotiatedVideo? = nil) -> String {
         guard let display else { return "" }
-        let size = settings.resolution(displayWidth: display.pixelWidth, displayHeight: display.pixelHeight)
-        let codec = switch settings.codec {
+        var size = settings.resolution(displayWidth: display.pixelWidth, displayHeight: display.pixelHeight)
+        if let negotiated, negotiated.width > 0, negotiated.height > 0 {
+            size = StreamResolution(width: negotiated.width, height: negotiated.height)
+        }
+        let chosen = switch settings.codec {
         case .automatic: L("stream_loader_codec_auto")
         case .av1: "AV1"
         case .hevc: "HEVC"
         case .h264: "H.264"
         case .pyroWave: "PyroWave"
         }
-        return "\(size.width) × \(size.height) · \(codec) · \(settings.fps) FPS"
+        return "\(size.width) × \(size.height) · \(negotiated?.codecName ?? chosen) · \(settings.fps) FPS"
     }
 
     /// The percentage under the bar.

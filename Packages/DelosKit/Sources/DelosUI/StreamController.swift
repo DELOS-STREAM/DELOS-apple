@@ -46,6 +46,8 @@ protocol StreamSteps: AnyObject {
     var warnings: [String] { get }
     /// The bitrate the stream was set up with, in kbps; nil before the launch.
     var bitrateKbps: Int? { get }
+    /// The video format and size the PC set up, once ``connect()`` returned; nil before and without a real session.
+    var negotiatedVideo: NegotiatedVideo? { get }
     /// The core's connection test of [ports] (``PortTest``).
     func testPorts(_ ports: UInt32) async -> PortTest.Result
 }
@@ -63,6 +65,7 @@ extension StreamSteps {
     }
     var warnings: [String] { [] }
     var bitrateKbps: Int? { nil }
+    var negotiatedVideo: NegotiatedVideo? { nil }
     /// Without the network the test cannot tell anything.
     func testPorts(_ ports: UInt32) async -> PortTest.Result { .inconclusive }
 }
@@ -111,6 +114,8 @@ final class StreamController {
     /// The loader's progress, 0…1: each stage adds 8 % up to 92 %, the running stream fills it (Android's
     /// `StreamLoader`).
     private(set) var progress = 0.0
+    /// The video format and size the PC set up for the running stream (the launch card's parameters); nil until then.
+    private(set) var negotiatedVideo: NegotiatedVideo?
     private(set) var menuOpen = false
     private var menuLeaving = false
     var menuVariant: StreamMenuVariant = .pc
@@ -312,6 +317,7 @@ final class StreamController {
         phase = .connecting
         loader = LoaderCancel()
         progress = 0
+        negotiatedVideo = nil
         line = StageLines.line(.platform, pcName: steps.pcName)
         let steps = self.steps
         let cleanup = self.cleanup
@@ -457,6 +463,8 @@ final class StreamController {
         phase = .streaming
         loader.connected()
         progress = 1
+        // The launch card names the codec and size the PC set up (StreamLoader.kt:300, `launchStreamParameters`)
+        negotiatedVideo = steps.negotiatedVideo
         if let sink = steps.input, input == nil {
             var options = controllerOptions
             if menuVariant == .playStation { options.backGameBar = false }
@@ -1444,6 +1452,7 @@ final class StreamController {
         stopInput()
         phase = .connecting
         progress = 0
+        negotiatedVideo = nil
         return endAttempt()
     }
 

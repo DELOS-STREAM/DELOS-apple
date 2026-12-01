@@ -33,6 +33,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   an iPad without a controller with rumble. It comes back when such a controller connects.
 - **App settings on narrow screens**: On an iPhone held upright or a narrow iPad window, App settings puts the name, tabs
   and Reset all on one line, uses the full width for the list and shows the help under it, like Settings does.
+- **Launch screen codec**: Once the stream is set up, the launch screen shows the codec and resolution the PC actually
+  chose instead of "Auto".
 - Focus rings now enter with their focused items, including the start screen's PC / PlayStation switch, settings tabs,
   menus and staggered lists. The shared ring takes over only after the item's entrance finishes, without a second fade;
   reduced motion keeps the existing fade without the rise.

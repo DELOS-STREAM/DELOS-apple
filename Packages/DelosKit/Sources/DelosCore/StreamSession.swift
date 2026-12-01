@@ -1,6 +1,28 @@
 // One stream: connects the C core to a host, reports its progress and feeds the sinks.
 import CDelosCommon
 
+/// The video the PC set up for a stream: its format (one bit of ``VideoFormats``) and size.
+public struct NegotiatedVideo: Sendable, Equatable {
+    public let format: VideoFormats
+    public let width: Int
+    public let height: Int
+
+    public init(format: VideoFormats, width: Int, height: Int) {
+        self.format = format
+        self.width = width
+        self.height = height
+    }
+
+    /// The codec's name (`StreamLoader.parameters` of DELOS for Android): PyroWave, AV1, HEVC or H.264; nil for none.
+    public var codecName: String? {
+        if !format.isDisjoint(with: .allPyroWave) { return "PyroWave" }
+        if !format.isDisjoint(with: .allAV1) { return "AV1" }
+        if !format.isDisjoint(with: .allHEVC) { return "HEVC" }
+        if !format.isDisjoint(with: .allH264) { return "H.264" }
+        return nil
+    }
+}
+
 /// One connection to a host's stream.
 ///
 /// A session runs once: `start` connects, `stop` (or the host ending the stream) disconnects, and `events` finishes.
@@ -30,6 +52,8 @@ public actor StreamSession {
     private var stopWaiters: [CheckedContinuation<Void, Never>] = []
     /// What the running connection encrypts; nil before it started.
     public private(set) var encryption: StreamEncryption?
+    /// The video format and size the PC set up (the decoder's setup); nil before the stream started.
+    public private(set) var negotiatedVideo: NegotiatedVideo?
     /// The Wi-Fi keep-alive pings (``keepWiFiAwake()``); nil while off.
     private var keepAlive: Task<Void, Never>?
 
@@ -92,6 +116,7 @@ public actor StreamSession {
             self.encryption = encryption
             DiagLog.i("Stream", "Stream started")
             if let video = context.negotiatedVideo.withLock({ $0 }) {
+                negotiatedVideo = NegotiatedVideo(format: video.format, width: video.width, height: video.height)
                 DiagLog.i("Stream", StreamLogLines.negotiated(
                     format: video.format, width: video.width, height: video.height, fps: video.frameRate, bitrateKbps: configuration.bitrateKbps))
             }

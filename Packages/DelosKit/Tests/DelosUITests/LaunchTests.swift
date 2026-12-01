@@ -1,4 +1,5 @@
 import CoreMedia
+import DelosCore
 import DelosData
 import DelosMedia
 import Foundation
@@ -268,6 +269,22 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         settings.codec = .h264
         #expect(LaunchText.parameters(settings: settings, display: display).contains("H.264"))
         #expect(LaunchText.parameters(settings: settings, display: nil) == "")
+    }
+
+    @Test func afterSetupTheLineNamesTheCodecAndSizeThePCSetUp() {
+        // StreamLoader.parameters: the negotiated format replaces the profile's Auto, the decoder's size the planned one
+        var settings = StreamSettings()
+        settings.fps = 120
+        let hevc = NegotiatedVideo(format: .hevcMain10, width: 2560, height: 1440)
+        #expect(LaunchText.parameters(settings: settings, display: display, negotiated: hevc) == "2560 × 1440 · HEVC · 120 FPS")
+        #expect(LaunchText.parameters(settings: settings, display: display, negotiated: NegotiatedVideo(format: .av1Main8, width: 1920, height: 1080))
+            == "1920 × 1080 · AV1 · 120 FPS")
+        #expect(NegotiatedVideo(format: .h264, width: 1, height: 1).codecName == "H.264")
+        #expect(NegotiatedVideo(format: .pyroWave444, width: 1, height: 1).codecName == "PyroWave")
+        // No format reported: the profile's choice stays
+        let none = NegotiatedVideo(format: [], width: 0, height: 0)
+        #expect(LaunchText.parameters(settings: settings, display: display, negotiated: none)
+            == LaunchText.parameters(settings: settings, display: display))
     }
 
     @Test func thePercentageIsWholeAndClamped() {

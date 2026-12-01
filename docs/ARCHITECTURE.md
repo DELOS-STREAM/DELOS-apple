@@ -652,8 +652,10 @@ specification is docs/LAUNCH_TRANSITION.md of that repository). `LaunchTimeline`
 | Arrival | When the exit begins, `LaunchDirector` calls the renderer's `startArrival(duration:)` with the exit's 2.2 s (`LaunchTimeline.arrivalSeconds(since:)`), and the Metal renderer draws the live picture through the arrival pass on its own clock ([The Metal renderer](#the-metal-renderer)): from 55 % of the exit, under the still opaque tunnel, the picture waits at 118 % and blurred, and from 68 %, as the aperture opens, it springs in to 100 %. The pass needs no preparation, so the exit has no readiness wait at 60 %. A scene that goes away early (`stop()`) cancels it. Reduced motion has no arrival: the picture is shown as it is under the plain fades. The display layer, the fallback where Metal cannot start, draws no effects and shows the picture as it is too, the behaviour for a GPU pass that is unavailable |
 
 The library's own part of the launch is the screen transition (Android's 0.3 s fade of the overlay over the library).
-Not ported: the negotiated codec in the parameters line; the game's cover or background in the scene (Android shows
-neither with the tunnel); the cover growing out of its tile (Android has no such thing).
+The parameters line names the profile's codec choice (Auto until the PC picks one) while the stream connects and, once
+it runs, the codec and size the PC set up (`NegotiatedVideo`, `LaunchText.parameters`, Android's `StreamLoader.parameters`,
+issue #53). Not ported: the game's cover or background in the scene (Android shows neither with the tunnel); the cover
+growing out of its tile (Android has no such thing).
 
 The exit scene (`StreamExit`, `StreamExitScene`, `StreamExitMotion`) plays when Disconnect or Quit app is chosen in the stream
 menu: OPEN cue, the picture blurs up to 50 px over 0.45 s and zooms to 112 % over 2.4 s while the DELOS background comes in

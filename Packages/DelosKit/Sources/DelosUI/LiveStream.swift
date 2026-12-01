@@ -127,6 +127,8 @@ final class LiveStream: StreamSteps {
     private(set) var warnings: [String] = []
     /// The bitrate the stream was set up with.
     var bitrateKbps: Int? { plan?.configuration.bitrateKbps }
+    /// The video the PC set up, once ``connect()`` returned.
+    private(set) var negotiatedVideo: NegotiatedVideo?
 
     func testPorts(_ ports: UInt32) async -> PortTest.Result {
         await PortTest.run(ports)
@@ -135,6 +137,7 @@ final class LiveStream: StreamSteps {
     func connect() async throws(StreamError) {
         guard let plan else { throw .cancelled }
         try await session.start(server: plan.server, configuration: plan.configuration)
+        negotiatedVideo = await session.negotiatedVideo
         // `checkbox_prevent_packet_loss`: empty payloads keep the device's Wi-Fi awake between frames
         if settings.bool(.preventPacketLoss) { await session.keepWiFiAwake() }
     }
