@@ -84,25 +84,23 @@ final class StreamScreenshot {
 private enum ScreenshotPhotos {
     enum Failure: Error { case permission }
 
+    /// Saves into the DELOS album, as DELOS for Android keeps every screenshot in its Pictures/DELOS folder. An album needs
+    /// full Photos access (add-only access cannot find the album the first picture created, issue #55); with add-only or
+    /// selected access the picture is saved on its own.
     static func save(_ png: Data) async throws {
-        let permission = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard permission == .authorized || permission == .limited else { throw Failure.permission }
-        // Add-only access may only add pictures: creating or reading an album without read access raises an Objective-C
-        // exception inside the change block, which ended the app after the first permission grant. Selected Photos
-        // (limited) access cannot use an album either. The DELOS album is used only with full read access; otherwise, or
-        // when the album's transaction fails (it publishes no asset), the picture is saved on its own.
-        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else {
+        let permission = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        guard permission == .authorized else {
+            // Creating or reading an album without read access raises an Objective-C exception inside the change block
+            let add = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard add == .authorized || add == .limited || permission == .limited else { throw Failure.permission }
             _ = try await create(png, album: nil, createAlbum: false)
             return
         }
-        let defaults = UserDefaults.standard
-        let album = defaults.string(forKey: "DelosScreenshotAlbum").flatMap {
-            PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject
-        }
+        let album = existingAlbum()
         do {
             if album == nil {
                 if let created = try await create(png, album: nil, createAlbum: true) {
-                    defaults.set(created, forKey: "DelosScreenshotAlbum")
+                    UserDefaults.standard.set(created, forKey: albumKey)
                 }
             } else {
                 _ = try await create(png, album: album, createAlbum: false)
@@ -110,6 +108,23 @@ private enum ScreenshotPhotos {
         } catch {
             _ = try await create(png, album: nil, createAlbum: false)
         }
+    }
+
+    private static let albumKey = "DelosScreenshotAlbum"
+
+    /// The album the first screenshot created; else one named DELOS already in Photos (made before, or by an earlier
+    /// install), so a second one is never created.
+    private static func existingAlbum() -> PHAssetCollection? {
+        let defaults = UserDefaults.standard
+        if let id = defaults.string(forKey: albumKey),
+           let album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject {
+            return album
+        }
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "title == %@", "DELOS")
+        let album = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: options).firstObject
+        if let album { defaults.set(album.localIdentifier, forKey: albumKey) }
+        return album
     }
 
     private static func create(_ png: Data, album: PHAssetCollection?, createAlbum: Bool) async throws -> String? {

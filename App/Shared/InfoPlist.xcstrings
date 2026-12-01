@@ -1,71 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "NSPhotoLibraryAddUsageDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS ukládá pořízené snímky hry do Fotek."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS speichert deine Spiel-Screenshots in Fotos."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS saves the game screenshots you take to Photos."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS guarda las capturas del juego que haces en Fotos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS enregistre vos captures de jeu dans Photos."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOSで撮影したゲームのスクリーンショットを写真に保存します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS에서 촬영한 게임 스크린샷을 사진에 저장합니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS salva as capturas de jogo que você faz no Fotos."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS зберігає зроблені знімки гри у Фотографіях."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DELOS 将你拍摄的游戏截图保存到照片。"
-          }
-        }
-      }
-    },
     "CFBundleDisplayName": {
       "comment": "The app's name under its icon. DELOS is never translated. The catalog also gives the app bundle its languages, so iOS shows the package's strings in the user's language.",
       "extractionState": "manual",
@@ -324,6 +259,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 PlayStation 设置中开启后，DELOS 会将麦克风用于 PlayStation 语音聊天。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS ukládá pořízené snímky hry do Fotek."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS speichert deine Spiel-Screenshots in Fotos."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS saves the game screenshots you take to Photos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS guarda las capturas del juego que haces en Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS enregistre vos captures de jeu dans Photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOSで撮影したゲームのスクリーンショットを写真に保存します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS에서 촬영한 게임 스크린샷을 사진에 저장합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS salva as capturas de jogo que você faz no Fotos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS зберігає зроблені знімки гри у Фотографіях."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 将你拍摄的游戏截图保存到照片。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS ukládá pořízené snímky hry do Fotek, všechny pohromadě do alba DELOS."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS sammelt deine Spiel-Screenshots in Fotos im Album DELOS."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS keeps the game screenshots you take together in its DELOS album in Photos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS guarda juntas las capturas del juego que haces en su álbum DELOS de Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS regroupe vos captures de jeu dans son album DELOS de Photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOSで撮影したゲームのスクリーンショットを、写真のDELOSアルバムにまとめて保存します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS는 촬영한 게임 스크린샷을 사진 앱의 DELOS 앨범에 모아 저장합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DELOS guarda as capturas do jogo que você faz juntas no álbum DELOS do Fotos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS зберігає зроблені знімки гри разом в альбомі DELOS у Фото."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 会将你拍摄的游戏截图统一保存到“照片”中的 DELOS 相簿。"
           }
         }
       }

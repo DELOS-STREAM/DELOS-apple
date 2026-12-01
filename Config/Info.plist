@@ -23,6 +23,8 @@ this file with the keys it generates from the INFOPLIST_KEY_* settings in Shared
 	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>DELOS saves the game screenshots you take to Photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>DELOS keeps the game screenshots you take together in its DELOS album in Photos.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_nvstream._tcp</string>
