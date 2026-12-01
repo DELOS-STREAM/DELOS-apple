@@ -1,4 +1,6 @@
+import DelosInput
 import Foundation
+import GameController
 #if os(iOS)
 import AVKit
 import CoreHaptics
@@ -43,6 +45,14 @@ enum DeviceHardware {
         #else
         false
         #endif
+    }
+
+    /// Something can play the interface haptics (``AppearanceForm/canVibrate``): this device's motor, or a connected
+    /// controller with rumble motors, which get the cues as on Android (`Feedback.kt:419-449`). Reads the connected
+    /// controllers through ``ControllerGlyphs/controllers``, so a view that asks redraws when one comes or goes.
+    @MainActor static var interfaceHaptics: Bool {
+        _ = ControllerGlyphs.shared.controllers
+        return haptics || GCController.controllers().contains(where: ControllerCueRumbler.vibrates)
     }
 
     /// Picture in Picture for the stream (``PictureInPictureVideo``): iPhone and iPad, where AVKit starts it on its own when

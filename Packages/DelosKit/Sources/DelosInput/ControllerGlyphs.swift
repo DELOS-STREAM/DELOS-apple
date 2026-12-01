@@ -235,6 +235,9 @@ public final class ControllerGlyphs {
     /// issue #151): the hints show its keys; nil while a gamepad is (``TvGlyphChoice``), and always off Apple TV. The input
     /// kind stays the controller: the remote drives the shell as a pad does.
     public private(set) var remote: RemoteKeys?
+    /// How many game controllers are connected (the Siri Remote too): what depends on them (the Interface haptics row)
+    /// redraws when one comes or goes.
+    public private(set) var controllers = 0
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var state = InputKindState()
     @ObservationIgnored private var tvChoice = TvGlyphChoice()
@@ -352,6 +355,8 @@ public final class ControllerGlyphs {
         state.controllersChanged(hasGamepad: hasGamepad)
         let next = pad?.family ?? .generic
         if next != family { family = next }
+        let count = GCController.controllers().count
+        if count != controllers { controllers = count }
         #if os(tvOS)
         tvChoice.devicesChanged(pad: hasGamepad)
         watchRemotes()

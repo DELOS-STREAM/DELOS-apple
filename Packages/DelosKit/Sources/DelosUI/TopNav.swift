@@ -300,7 +300,7 @@ struct SideMenu: View {
                     start: FadeEdge(solid: Self.glowVertical + 16, clear: Self.glowVertical),
                     end: FadeEdge(solid: Self.glowVertical + 40, clear: Self.glowVertical))) {
                     VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
-                        let quick = QuickSettings.rows(appearance)
+                        let quick = QuickSettings.rows(appearance, canVibrate: DeviceHardware.interfaceHaptics)
                         ForEach(Array(quick.enumerated()), id: \.element.id) { index, row in
                             sideRow(row, place: index + 1) { onStep(row.id, 1) }
                         }

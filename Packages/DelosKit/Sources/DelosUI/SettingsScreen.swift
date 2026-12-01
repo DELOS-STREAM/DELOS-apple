@@ -85,7 +85,8 @@ struct SettingsScreen: View {
     }
 
     private var appearanceForm: AppearanceForm {
-        AppearanceForm(appearance: appearance, offersMaterialYou: SystemAccent.supported, systemHue: SystemAccent.hue)
+        AppearanceForm(appearance: appearance, offersMaterialYou: SystemAccent.supported, systemHue: SystemAccent.hue,
+                       canVibrate: DeviceHardware.interfaceHaptics)
     }
 
     private var coversForm: CoversForm {

@@ -14,6 +14,10 @@ struct AppearanceForm: Equatable {
     var offersMaterialYou = false
     /// The system color's hue, nil when it has none (the row then says which palette's colors stand in).
     var systemHue: Double?
+    /// Something can play the interface haptics: the device's own motor or a connected controller with rumble motors
+    /// (``ControllerCueRumbler/vibrates(_:)``). Without either (an Apple TV with only the Siri Remote, an iPad without a
+    /// rumble controller) the Interface haptics row would do nothing, so it is left out.
+    var canVibrate = true
 
     static let theme = "ui_dark"
     static let materialYou = "ui_material_you"
@@ -47,7 +51,7 @@ struct AppearanceForm: Equatable {
         switch tab {
         case .stream, .display, .covers, .devices, .about: []
         case .audio: [soundsRow]
-        case .controls: [hapticsRow]
+        case .controls: canVibrate ? [hapticsRow] : []
         case .appearance:
             [themeRow] + (offersMaterialYou ? [materialYouRow] : [])
                 + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, scaleRow, motionRow]

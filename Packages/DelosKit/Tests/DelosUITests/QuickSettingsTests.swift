@@ -5,12 +5,21 @@ import Testing
 @Suite struct QuickSettingsTests {
     @Test func theRowsAreTheThemeMaterialYouTheBackgroundTheSoundsAndTheHaptics() {
         let rows = QuickSettings.rows(Appearance())
-        #expect(rows.map(\.id) == QuickSettings.ids)
+        #expect(rows.map(\.id) == QuickSettings.ids())
         // Material You colors only where the system has a color to follow (the Mac)
         let materialYou = SystemAccent.supported ? [AppearanceForm.materialYou] : []
         #expect(rows.map(\.id) == [AppearanceForm.theme] + materialYou + [AppearanceForm.background, AppearanceForm.sounds, AppearanceForm.haptics])
         #expect(rows.map(\.label) == [L("shell_side_theme")] + (SystemAccent.supported ? [L("shell_side_material_you")] : [])
             + [L("shell_side_background"), L("shell_side_sounds"), L("shell_side_haptics")])
+    }
+
+    @Test func nothingThatVibratesLeavesTheHapticsOut() {
+        // An Apple TV with only the Siri Remote: the side menu and Settings → Controls have no haptics row
+        let rows = QuickSettings.rows(Appearance(), canVibrate: false)
+        #expect(!rows.contains { $0.id == AppearanceForm.haptics })
+        #expect(rows.map(\.id) == QuickSettings.ids(canVibrate: false))
+        #expect(AppearanceForm(appearance: Appearance(), canVibrate: false).rows(.controls).isEmpty)
+        #expect(AppearanceForm(appearance: Appearance()).rows(.controls).map(\.id) == [AppearanceForm.haptics])
     }
 
     @Test func theRowsShowTheCurrentValues() {

@@ -84,7 +84,7 @@ final class ShellRouter {
         guard !sideDrag.engaged else { return }
         feedback?.play(.open)
         sidePlaytime = actions.profilePlaytime()
-        animate(0.56) { sideMenu = FocusModel(initial: QuickSettings.ids[0]) }
+        animate(0.56) { sideMenu = FocusModel(initial: QuickSettings.ids()[0]) }
     }
 
     func closeSideMenu(sound: Cue?) {
@@ -114,7 +114,7 @@ final class ShellRouter {
             drag.engaged = true
             if opening, sideMenu == nil {
                 sidePlaytime = actions.profilePlaytime()
-                sideMenu = FocusModel(initial: QuickSettings.ids[0])
+                sideMenu = FocusModel(initial: QuickSettings.ids()[0])
             }
         }
     }

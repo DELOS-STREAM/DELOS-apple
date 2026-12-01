@@ -153,7 +153,7 @@ import Testing
         let shell = await library()
         shell.press(.menu)
         let menu = try! #require(shell.router.sideMenu)
-        #expect(menu.focused == AnyHashable(QuickSettings.ids[0]))
+        #expect(menu.focused == AnyHashable(QuickSettings.ids()[0]))
         #expect(shell.router.modalFocus === menu)
         for command in [MenuCommand.down, .down, .up, .left, .right, .options, .toastAction, .previousTab, .nextTab] {
             shell.press(command)
@@ -168,7 +168,7 @@ import Testing
         #expect(shell.focused == "app-1")
         // The menu button opens it and closes it, always on the first row
         shell.press(.menu)
-        #expect(shell.router.sideMenu?.focused == AnyHashable(QuickSettings.ids[0]))
+        #expect(shell.router.sideMenu?.focused == AnyHashable(QuickSettings.ids()[0]))
         shell.press(.menu)
         #expect(shell.router.sideMenu == nil)
     }
