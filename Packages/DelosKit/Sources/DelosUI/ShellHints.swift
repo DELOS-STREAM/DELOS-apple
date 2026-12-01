@@ -155,7 +155,9 @@ enum ShellHints {
             }
             if c.screenHints.overview { return [select, back] }
             let filter = c.screenHints.filterLabel.map { [Hint(button: .pad(.north), label: $0, tappable: true, icon: Symbols.filter)] } ?? []
-            return [hint(.south, L("shell_hint_start"))] + filter + [menu] + optionsHint
+            // B goes back to the start screen's PC and PlayStation tabs (Android Shell.kt hints, owner 2026-12-01: shown for
+            // every controller)
+            return [hint(.south, L("shell_hint_start"))] + filter + [menu] + optionsHint + [back]
         case .settings:
             if c.screenHints.settingsSearch { return [select, back] }
             return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change"))]

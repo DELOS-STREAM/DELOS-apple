@@ -815,7 +815,7 @@ struct SettingRowView: View {
         case .action(let label):
             labelled(label, arrows: arrows)
         case .text(let value):
-            labelled(value, arrows: arrows)
+            labelled(StreamSettingsForm.textValueLabel(row.id, value), arrows: arrows)
         case .appSettings(let language):
             labelled(language, arrows: arrows)
         case .info(let text):
@@ -863,7 +863,7 @@ extension SettingRow {
             SliderSpec(value: number, min: range.lowerBound, max: range.upperBound, step: step, divisor: divisor, unit: unit, minText: sliderMinText)
                 .label(number)
         case .action(let label): label ?? ""
-        case .text(let text): text
+        case .text(let text): StreamSettingsForm.textValueLabel(id, text)
         case .appSettings(let language): language
         case .info(let text): text
         }

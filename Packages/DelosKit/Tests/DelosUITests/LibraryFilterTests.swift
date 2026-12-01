@@ -114,9 +114,9 @@ private func game(genres: [Int] = [], themes: [Int] = [], hdr: NativeHDR = .unkn
 
     @Test func theHintBarOffersYWhileTheLibraryHasSomethingToFilter() {
         var context = ShellHints.Context(screen: .home(hostID: "h"))
-        #expect(ShellHints.hints(context, kind: .controller).map(\.button) == [.pad(.south), .pad(.menuLeft)])
+        #expect(ShellHints.hints(context, kind: .controller).map(\.button) == [.pad(.south), .pad(.menuLeft), .pad(.east)])
         context.screenHints.filterLabel = "Filter"
-        #expect(ShellHints.hints(context, kind: .controller).map(\.button) == [.pad(.south), .pad(.north), .pad(.menuLeft)])
+        #expect(ShellHints.hints(context, kind: .controller).map(\.button) == [.pad(.south), .pad(.north), .pad(.menuLeft), .pad(.east)])
         #expect(ShellHints.hints(context, kind: .controller).map(\.label)[1] == "Filter")
         context.screenHints.sheetOpen = true
         #expect(ShellHints.hints(context, kind: .controller).map(\.button) == [.pad(.south), .pad(.west), .pad(.north), .pad(.east)])

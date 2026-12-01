@@ -150,9 +150,11 @@ import Testing
         #expect(Stage(size: CGSize(width: 1920, height: 1080), minimumText: 0).tpx(16) == 16)
     }
 
-    @Test func aWiredConnectionShowsNoWiFiIconOnlyWhenTold() {
-        #expect(WifiStatus(satisfied: true, usesWifi: false, wired: true).icon == nil)
+    @Test func aCableShowsTheEthernetIconAndWiFiComesFirst() {
+        #expect(WifiStatus(satisfied: true, usesWifi: false, wired: true).icon == Symbols.ethernet)
+        #expect(WifiStatus(satisfied: true, usesWifi: true, wired: true) == .connected)
         #expect(WifiStatus(satisfied: true, usesWifi: false).icon == Symbols.wifiOff)
+        #expect(WifiStatus(satisfied: false, usesWifi: false, wired: true) == .none)
     }
 
     @Test func theTVCommandsAreTheOnesTheSystemHasNoEventFor() {

@@ -48,23 +48,23 @@ struct BatteryStatus: Equatable, Sendable {
     var percent: String { "\(Int((level * 100).rounded()))%" }
 }
 
-/// The Wi-Fi of the default network (`WifiStatus` of DELOS for Android). iOS gives apps no signal strength, so it is
-/// connected (full bars) or not; another network (cellular, Ethernet) shows as no Wi-Fi, as on Android. Except on Apple
-/// TV, which is often wired: a connection by cable shows no icon at all instead of a Wi-Fi that is off.
+/// The network of the status bar (`WifiStatus` and `networkStatus` of DELOS for Android, #156). iOS gives apps no signal
+/// strength, so Wi-Fi is connected (full bars) or not. Wi-Fi first (a device on both shows the Wi-Fi it streams over), else
+/// a cable shows the Ethernet icon, else no Wi-Fi (cellular, no network).
 enum WifiStatus: Equatable, Sendable {
     case connected, none, wired
 
-    /// - Parameter wired: the network is Ethernet (read on Apple TV only).
+    /// - Parameter wired: the network is Ethernet.
     init(satisfied: Bool, usesWifi: Bool, wired: Bool = false) {
         self = satisfied && usesWifi ? .connected : satisfied && wired ? .wired : .none
     }
 
-    /// The glyph of the status; nil when there is nothing to show.
-    var icon: String? {
+    /// The glyph of the status.
+    var icon: String {
         switch self {
         case .connected: Symbols.wifi
         case .none: Symbols.wifiOff
-        case .wired: nil
+        case .wired: Symbols.ethernet
         }
     }
 }
@@ -119,11 +119,7 @@ extension BatteryStatus {
         guard monitor == nil else { return }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
-            #if os(tvOS)
             let wired = path.usesInterfaceType(.wiredEthernet)
-            #else
-            let wired = false
-            #endif
             let wifi = WifiStatus(satisfied: path.status == .satisfied, usesWifi: path.usesInterfaceType(.wifi), wired: wired)
             let route: NetworkRouteWarning.Route = path.status != .satisfied ? .none :
                 path.usesInterfaceType(.wifi) ? .wifi : path.usesInterfaceType(.cellular) ? .cellular : .other
@@ -554,7 +550,7 @@ private struct StatusCluster: View {
 
     var body: some View {
         HStack(spacing: stage.px(gap)) {
-            if let icon = wifi.icon { SymbolView(symbol: icon, size: 30, color: colors.text) }
+            SymbolView(symbol: wifi.icon, size: 30, color: colors.text)
             if let cellularName {
                 Text(verbatim: cellularName)
                     .font(DelosFonts.figtree(stage.tpx(22), .semibold))

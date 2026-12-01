@@ -132,9 +132,15 @@ public struct StreamSettings: Codable, Equatable, Sendable {
     /// away and restored when it comes back. Never part of what a stream reads.
     public var codecBitrates: [String: Int] = [:]
     public var rumble = RumbleConfiguration()
-    /// The controller buttons that open the stream menu when held together (`ui_stream_menu_buttons`), by name; none by
-    /// default, since a tap of Home opens it. The names are DelosInput's `ShortcutButton` values.
+    /// The controller buttons that open the stream menu when held together (`ui_stream_menu_buttons`), by name. The names
+    /// are DelosInput's `ShortcutButton` values. A profile that never chose uses the device default (Android
+    /// `StreamMenuSettings.buttons`, #154): Select + Start on Apple TV, where the controller's Home button belongs to the
+    /// system, none elsewhere, since a tap of Home opens the menu; a stored empty list turns the shortcut off.
+    #if os(tvOS)
+    public var streamMenuButtons: [String] = ["select", "start"]
+    #else
     public var streamMenuButtons: [String] = []
+    #endif
     /// The swipe up from the band above the bottom edge opens the stream menu (`ui_stream_menu_swipe`).
     public var streamMenuSwipe = true
 

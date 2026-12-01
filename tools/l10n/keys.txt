@@ -1821,3 +1821,4 @@ help_list_aspect_ratio_21_9
 help_list_aspect_ratio_32_9
 help_list_aspect_ratio_4_3
 help_list_aspect_ratio_3_2
+settings_value_fps

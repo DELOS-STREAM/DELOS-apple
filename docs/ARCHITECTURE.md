@@ -1174,13 +1174,15 @@ the main, secondary and accent colors as 120 × 72 swatches), Clock (System, 12-
 eleven), Interface scale (a slider, 100 to 130 % in steps of 5) and Animations (Full, Reduced); Interface sounds sits in
 the Audio tab and Interface haptics in the Controls tab, all under the Interface section. Under it, the Controls tab's
 Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Stream menu buttons
-("Not set" or the recorded buttons such as "L3 + R3"; its list clears them or records new ones, and a step records) and
-Swipe up to open the menu (on by default). An appearance change goes
+("Not set" or the recorded buttons such as "L3 + R3"; its list clears them or records new ones, and a step records; a
+profile that never chose has the device default, Android's `StreamMenuSettings.buttons`: Select + Start on Apple TV, whose
+system keeps the controller's Home button, none elsewhere, and clearing stores an empty list that keeps the shortcut off)
+and Swipe up to open the menu (on by default). An appearance change goes
 into `DelosRoot`'s appearance through a binding, so the colors, the backdrop behind Settings, the clock, the interface
 scale, the sounds and the haptics change at once, and `SettingsScreen` stores it for the profile. The help is
-`NativeSettingsHelp.details` (the value with its line, then the row's description); the background row shows only the
-chosen background's line, because Android's description names its Android version, and the clock's System has no line
-of its own, because Android's names Android's setting. Reduced animations set the
+`NativeSettingsHelp.details` (a value with its own line shows that line alone, else the row's description); the
+background row shows only the chosen background's line, because Android's description names its Android version, and the
+clock's System has no line of its own, because Android's names Android's setting. Reduced animations set the
 `reducedMotion` environment value (`LocalReducedMotion`; also on with the system's Reduce Motion), which the focus
 springs, the tabs, the switches and the screen transition (a plain fade) follow.
 

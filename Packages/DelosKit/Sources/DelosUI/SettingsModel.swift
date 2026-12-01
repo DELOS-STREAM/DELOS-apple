@@ -418,6 +418,19 @@ struct StreamSettingsForm: Equatable {
         let steps = AspectRatios.values(aspect: value, width: device.pixelWidth, height: device.pixelHeight)
         if let next = AspectRatios.closest(current, in: steps) { settings.resolution = next }
     }
+    /// A typed-in value as its row shows it, with its unit (Android `GameSettingsLogic.kt · textValueLabel`, owner 2026-12-01:
+    /// every value names its unit): the custom frame rate in FPS, the custom bitrate in Mbps, the custom resolution as
+    /// "1920 × 1080". Empty when nothing is set; the row keeps the typed text for its editor.
+    nonisolated static func textValueLabel(_ id: String, _ value: String) -> String {
+        let text = value.trimmingCharacters(in: .whitespaces)
+        if text.isEmpty { return "" }
+        switch id {
+        case "custom_refresh_rate": return L("settings_value_fps", text)
+        case "edit_diy_bitrate": return "\(text) \(L("suffix_seekbar_bitrate_mbps"))"
+        case "edit_diy_w_h": return text.replacingOccurrences(of: "x", with: " × ")
+        default: return text
+        }
+    }
 
     private static func nativeLabel(_ r: StreamResolution, portrait: Bool, fullscreen: Bool) -> String {
         let size = AspectRatios.name(r)

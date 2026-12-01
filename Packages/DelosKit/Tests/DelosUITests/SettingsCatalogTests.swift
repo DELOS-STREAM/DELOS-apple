@@ -225,6 +225,13 @@ import Testing
         #expect(form.setText("custom_refresh_rate", "47.950") == nil)
         #expect(form.settings.text(.customRefreshRate) == "47.95")
         #expect(form.frameRateOptions.last?.label == "Custom (47.95 FPS)")
+        // The rows show the typed values with their units; the editor keeps the typed text (Android textValueLabel)
+        let rows = form.rows(.stream)
+        #expect(rows.first { $0.id == "custom_refresh_rate" }?.value == .text("47.95"))
+        #expect(StreamSettingsForm.textValueLabel("custom_refresh_rate", "47.95") == "47.95 FPS")
+        #expect(StreamSettingsForm.textValueLabel("edit_diy_bitrate", "12.5") == "12.5 Mbps")
+        #expect(StreamSettingsForm.textValueLabel("edit_diy_w_h", "3000x1500") == "3000 × 1500")
+        #expect(StreamSettingsForm.textValueLabel("edit_diy_bitrate", " ") == "")
         #expect(form.setText("edit_diy_bitrate", "12.5") == nil)
         #expect(form.settings.bitrateKbps == 12_500)
     }

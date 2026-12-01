@@ -7,9 +7,10 @@ import Testing
 
     @Test func theHomeScreenStartsMenuAndOptions() {
         var context = ShellHints.Context(screen: .home(hostID: "h"))
-        #expect(buttons(context) == [.pad(.south), .pad(.menuLeft)])
+        // B goes back to the start screen (Android 1.6.1: shown for every controller)
+        #expect(buttons(context) == [.pad(.south), .pad(.menuLeft), .pad(.east)])
         context.hasContextMenu = true
-        #expect(buttons(context) == [.pad(.south), .pad(.menuLeft), .pad(.menuRight)])
+        #expect(buttons(context) == [.pad(.south), .pad(.menuLeft), .pad(.menuRight), .pad(.east)])
     }
 
     @Test func layersAndThePortalComeFirst() {
@@ -146,7 +147,7 @@ import Testing
         ])
         var home = ShellHints.Context(screen: .home(hostID: "h"))
         home.hasContextMenu = true
-        #expect(adapted(.keyboard, home) == [.key(.returnKey), .key(.tab), .key(.letterO)])
+        #expect(adapted(.keyboard, home) == [.key(.returnKey), .key(.tab), .key(.letterO), .key(.escape)])
         #expect(adapted(.controller, settings) == buttons(settings))
     }
 
@@ -160,7 +161,7 @@ import Testing
         var home = ShellHints.Context(screen: .home(hostID: "h"))
         home.hasContextMenu = true
         #expect(ShellHints.adapt(ShellHints.hints(home, kind: .controller), to: .controller, remote: .siriRemote).map(\.button)
-            == [.pad(.south), .pad(.menuRight)])
+            == [.pad(.south), .pad(.menuRight), .pad(.east)])
         // The remote changes nothing for the other kinds of input
         #expect(ShellHints.adapt(ShellHints.hints(home, kind: .controller), to: .keyboard, remote: .siriRemote).map(\.button)
             == adapted(.keyboard, home))
@@ -170,7 +171,7 @@ import Testing
         var home = ShellHints.Context(screen: .home(hostID: "h"))
         home.screenHints.filterLabel = "Filter"
         let keyboard = ShellHints.adapt(ShellHints.hints(home, kind: .controller), to: .keyboard)
-        #expect(keyboard.map(\.button) == [.key(.returnKey), .key(.letterF), .key(.tab)])
+        #expect(keyboard.map(\.button) == [.key(.returnKey), .key(.letterF), .key(.tab), .key(.escape)])
         #expect(keyboard.allSatisfy { !$0.tappable })
         // A finger and the pointer press the pill
         #expect(ShellHints.adapt(ShellHints.hints(home, kind: .controller), to: .pointer).map(\.tappable).contains(true))

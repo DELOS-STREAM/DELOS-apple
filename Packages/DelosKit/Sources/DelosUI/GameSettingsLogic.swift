@@ -128,7 +128,7 @@ final class GameSettingsModel {
 
     func currentLabel(_ id: String) -> String { rows.first { $0.id == id }.map(Self.valueLabel) ?? "" }
 
-    /// [row]'s value as a short label (`profileValueLabel`): "On", "1080p", "225 Mbps".
+    /// [row]'s value as a short label (`profileValueLabel`): "On", "1920 × 1080", "225 Mbps".
     static func valueLabel(_ row: SettingRow) -> String {
         switch row.value {
         case .choice(let label, _, _): label
@@ -136,7 +136,7 @@ final class GameSettingsModel {
         case let .slider(value, _, _, divisor, unit):
             (value % divisor == 0 ? String(value / divisor) : String(format: "%.1f", Double(value) / Double(divisor))) + unit
         case .action(let label): label ?? ""
-        case .text(let value): value
+        case .text(let value): StreamSettingsForm.textValueLabel(row.id, value)
         case .appSettings(let language): language
         case .info(let text): text
         }

@@ -21,9 +21,14 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **Clearer settings help**: Every option now explains what it does and when to pick it, in all ten languages. Each palette
   has its own description too.
 - **Resolutions by their numbers**: Resolutions show their exact size, such as 1920 × 1080, instead of names like 1080p.
+- **Small touches**: A Back hint in the library, and units next to typed values (FPS, Mbps).
 
 ### Fixed
 
+- **Stream menu on Apple TV**: Press Select + Start on a controller to open it, since Apple TV keeps the controller's
+  Home button for itself. You can change or turn off this shortcut in Settings → Controls.
+- **Ethernet**: A device on a cable now shows an Ethernet icon in the status bar instead of a crossed-out Wi-Fi icon or
+  none.
 - Focus rings now enter with their focused items, including the start screen's PC / PlayStation switch, settings tabs,
   menus and staggered lists. The shared ring takes over only after the item's entrance finishes, without a second fade;
   reduced motion keeps the existing fade without the rise.

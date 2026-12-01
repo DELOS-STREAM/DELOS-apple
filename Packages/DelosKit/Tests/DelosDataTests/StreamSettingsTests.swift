@@ -46,17 +46,25 @@ import Testing
         #expect(store.load(profile: "b").statisticsOverlay == .off)
     }
 
-    /// `ui_stream_menu_buttons` and `ui_stream_menu_swipe`: no buttons and the swipe on by default, both kept by the profile.
+    /// `ui_stream_menu_buttons` and `ui_stream_menu_swipe`: the device's default buttons (Select + Start on Apple TV, none
+    /// elsewhere) and the swipe on, both kept by the profile.
     @Test func theStreamMenuButtonsAndSwipeAreKeptByTheProfile() throws {
+        #if os(tvOS)
+        #expect(StreamSettings().streamMenuButtons == ["select", "start"])
+        #else
         #expect(StreamSettings().streamMenuButtons.isEmpty)
+        #endif
         #expect(StreamSettings().streamMenuSwipe)
         var s = StreamSettings()
         s.streamMenuButtons = ["l3", "r3"]
         s.streamMenuSwipe = false
         #expect(try JSONDecoder().decode(StreamSettings.self, from: JSONEncoder().encode(s)) == s)
-        // Settings stored before these rows existed: none and on
+        // Settings stored before these rows existed: the device default and on
         let old = try JSONDecoder().decode(StreamSettings.self, from: Data(#"{"fps":90}"#.utf8))
-        #expect(old.streamMenuButtons.isEmpty && old.streamMenuSwipe)
+        #expect(old.streamMenuButtons == StreamSettings().streamMenuButtons && old.streamMenuSwipe)
+        // A cleared shortcut stays off, also where the default has buttons
+        let cleared = try JSONDecoder().decode(StreamSettings.self, from: Data(#"{"streamMenuButtons":[]}"#.utf8))
+        #expect(cleared.streamMenuButtons.isEmpty)
     }
 
     @Test func settersClampToTheRanges() {
