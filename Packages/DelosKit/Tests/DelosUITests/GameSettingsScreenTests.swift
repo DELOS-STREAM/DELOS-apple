@@ -45,6 +45,11 @@ import Testing
         #expect(model.rows.map(\.id) == GameSettingsOverride.Key.allCases.map(\.rawValue).filter(shown.contains))
         #expect(model.rows.allSatisfy { $0.customLine == nil && $0.note == "From profile" })
         #expect(model.overrides.isEmpty)
+        // Compact: the dock under the list says where the focused value comes from, so a plain row keeps only the bitrate's
+        // recommendation (GameSettingsScreen.kt:336)
+        let compact = model.rows(.stream, compact: true)
+        #expect(compact.allSatisfy { $0.note == nil || $0.id == StreamSettingsForm.bitrate })
+        #expect(compact.map(\.id) == model.rows(.stream).map(\.id))
     }
 
     @Test func eachTabShowsSettingsRowsInTheirSectionsLessTheAppWideOnes() {

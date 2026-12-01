@@ -84,8 +84,10 @@ final class GameSettingsModel {
         (form.nativeRows(tab) + form.catalogRows(tab)).filter { !appWide.contains($0.id) }.groupedBySection()
     }
 
-    /// The rows of [tab]: each says where its value comes from, the bitrate row with its recommendation.
-    func rows(_ tab: SettingsTab) -> [SettingRow] {
+    /// The rows of [tab]: each says where its value comes from, the bitrate row with its recommendation. [compact]: the help
+    /// dock under the list says where the focused value comes from, so a row the profile sets keeps only the recommendation
+    /// (GameSettingsScreen.kt:336).
+    func rows(_ tab: SettingsTab, compact: Bool = false) -> [SettingRow] {
         let profileRows = Dictionary(Self.tabRows(profileForm, tab).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let custom = overrides.keys
         let hint = tab == .stream ? bitrateHint : nil
@@ -96,14 +98,14 @@ final class GameSettingsModel {
             if let key = GameSettingsOverride.Key(rawValue: row.id), custom.contains(key) {
                 row.customLine = joined(L("settings_game_profile_line", profileRows[row.id].map(Self.valueLabel) ?? ""))
             } else {
-                row.note = joined(L("settings_game_from_profile"))
+                row.note = compact ? rowHint : joined(L("settings_game_from_profile"))
             }
             return row
         }
     }
 
     /// Every row, the tabs in turn.
-    var rows: [SettingRow] { Self.tabs.flatMap(rows) }
+    var rows: [SettingRow] { Self.tabs.flatMap { rows($0) } }
 
     func isCustom(_ id: String) -> Bool {
         GameSettingsOverride.Key(rawValue: id).map(overrides.isCustom) ?? false

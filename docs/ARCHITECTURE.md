@@ -1172,7 +1172,9 @@ choice next to the whole rates (`StreamSettings.customFrameRateChosen`) that lau
 Light), Color palette (all eight; the value shows a dot of the palette's main hue, `hsl(accent, 90, 60)`, and the panel
 the main, secondary and accent colors as 120 × 72 swatches), Clock (System, 12-hour, 24-hour), Animated background (all
 eleven), Interface scale (a slider, 100 to 130 % in steps of 5) and Animations (Full, Reduced); Interface sounds sits in
-the Audio tab and Interface haptics in the Controls tab, all under the Interface section. Under it, the Controls tab's
+the Audio tab and Interface haptics in the Controls tab, all under the Interface section (Interface haptics, and its side
+menu switch, only where something can vibrate: the device's own motor or a connected controller with rumble motors,
+`DeviceHardware.interfaceHaptics`; an Apple TV with only the Siri Remote has neither). Under it, the Controls tab's
 Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Stream menu buttons
 ("Not set" or the recorded buttons such as "L3 + R3"; its list clears them or records new ones, and a step records; a
 profile that never chose has the device default, Android's `StreamMenuSettings.buttons`: Select + Start on Apple TV, whose
@@ -1652,7 +1654,12 @@ settings has a tune pill beside the hidden one. The banner (`GameBanner`, 290 px
 box art blurred like the app's background over the placeholder art, under a scrim and fading into the page; the list
 starts at x 132 and ends 38 px before the panel (`GameSettingsLayout`), with Settings' section headings; the panel is the
 global settings' glass panel with the impact legend; the four tabs (`TabRow`, L1/R1) carry the count of custom settings as
-a badge and the panel's summary names all four counts (`settings_game_summary`).
+a badge and the panel's summary names all four counts (`settings_game_summary`). On a compact stage (issue #51,
+`GameSettingsScreen.kt:231-352`) the banner is 220 px and one header row at y 124 holds the name (at least 240 px), the
+collapsed tabs (centred while the name leaves room, else flush before the circle) and Reset all as a glass circle with the
+custom count as its accent badge; the list spans the width between the compact margins and the panel is the help dock
+under it (`HelpDockLayout`): the row's name, then where its value comes from, the help, the impact legend and the autosave
+note in one scrolling body. A row the profile sets then keeps only the bitrate's recommendation as its note.
 
 The stream menu saves where the value comes from (`MenuSaveRule`, DelosData; Android's MenuAutoSave.kt:16-32): a key the
 app already has its own value for is written as the app's override, any other key to the profile, so Settings shows it.

@@ -51,60 +51,75 @@ struct GameSettingsScreen: View {
 
     @State private var tab = SettingsTab.stream
     @State private var heroBlur: Int
-    private var rows: [SettingRow] { model.rows(tab) }
+    @State private var tabsX = 0.0
+    private var rows: [SettingRow] { model.rows(tab, compact: stage.compact) }
     private var focusedRow: SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
 
     var body: some View {
+        let compact = stage.compact
         let left = 150 + stage.safe.leading, right = 150 + stage.safe.trailing
+        let margin = SettingsLayout.margin(stage)
         let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
         // GameSettingsScreen.kt:118-139: the shown tab's rows once, and every tab's custom count for its badge.
         let current = tab
-        let rows = model.rows(current)
+        let rows = model.rows(current, compact: compact)
         let focusedRow = rows.first { focus.focused == AnyHashable($0.id) }
         let count = model.overrides.count
         let counts = model.customCounts
+        // Compact (GameSettingsScreen.kt:231-246): one header row on a shorter banner, the list at full width under it and the
+        // description as a dock under the list
+        let listTop = (compact ? GameSettingsLayout.compactListTop : GameSettingsLayout.listTop) + stage.safe.top
+        let dockHeight = HelpDockLayout.height(
+            stageHeight: stage.height, rowsTop: listTop + GameSettingsLayout.innerTop(compact),
+            bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))
+        let panel = GameSettingsPanel(
+            app: app.title, row: focusedRow.map { row in
+                (row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row))
+            }, counts: counts)
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
-            header(count: count)
-                .frame(height: stage.px(GameSettingsLayout.headHeight))
-                .padding(.leading, stage.px(left))
-                .padding(.trailing, stage.px(right))
-                .padding(.top, stage.px(GameSettingsLayout.headTop + stage.safe.top))
-            // Centred on the stage, like the global settings' tabs
-            TabRow(
-                tabs: GameSettingsModel.tabs.enumerated().map { index, tab in
-                    TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index])
-                }, selected: current,
-                focus: focus, focusID: { "game-tab-\($0)" }, collapse: stage.compact, left: SettingsLayout.titleX,
-                right: stage.width - SettingsLayout.titleX
-            ) { next in
-                // A touch or a click on a tab moves the focus to its first row, as in Settings (Android `selectTab`); on
-                // tvOS the tab itself is focusable and keeps the focus
-                #if os(tvOS)
-                select(next, sound: .select, keepFocus: true)
-                #else
-                select(next, sound: .select)
-                #endif
+            if compact {
+                compactHeader(count: count, counts: counts, current: current, margin: margin)
+                    .frame(height: stage.px(GameSettingsLayout.compactHeadHeight))
+                    .offset(y: stage.px(GameSettingsLayout.compactHeadTop + stage.safe.top))
+            } else {
+                header(count: count)
+                    .frame(height: stage.px(GameSettingsLayout.headHeight))
+                    .padding(.leading, stage.px(left))
+                    .padding(.trailing, stage.px(right))
+                    .padding(.top, stage.px(GameSettingsLayout.headTop + stage.safe.top))
+                // Centred on the stage, like the global settings' tabs
+                tabRow(counts: counts, current: current, left: SettingsLayout.titleX, right: stage.width - SettingsLayout.titleX)
+                    .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
+                    .frame(maxWidth: .infinity)
+                    .tvFocusSection()
+                    .offset(y: stage.px(SettingsLayout.tabsY + stage.safe.top))
             }
-            .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
-            .frame(maxWidth: .infinity)
-            .tvFocusSection()
-            .offset(y: stage.px(SettingsLayout.tabsY + stage.safe.top))
-            // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
-            list(rows, current: current)
-                .frame(width: stage.px(stage.width - GameSettingsLayout.listWidthLess - stage.safe.leading - stage.safe.trailing))
-                .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
-                .padding(.top, stage.px(GameSettingsLayout.listTop + stage.safe.top))
-                .padding(.bottom, stage.px(bottom))
-            GameSettingsPanel(
-                app: app.title, row: focusedRow.map { row in
-                    (row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row))
-                }, counts: counts)
-                .frame(width: stage.px(520))
-                .padding(.trailing, stage.px(right))
-                .padding(.top, stage.px(SettingsLayout.listTop + stage.safe.top))
-                .padding(.bottom, stage.px(bottom))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            if compact {
+                list(rows, current: current)
+                    .frame(width: stage.px(stage.width - 2 * (margin - 18)))
+                    .padding(.leading, stage.px(margin - 18))
+                    .padding(.top, stage.px(listTop))
+                    .padding(.bottom, stage.px(bottom + dockHeight + HelpDockLayout.listGap))
+                panel
+                    .frame(height: stage.px(dockHeight))
+                    .padding(.horizontal, stage.px(margin))
+                    .padding(.bottom, stage.px(bottom))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            } else {
+                // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
+                list(rows, current: current)
+                    .frame(width: stage.px(stage.width - GameSettingsLayout.listWidthLess - stage.safe.leading - stage.safe.trailing))
+                    .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
+                    .padding(.top, stage.px(listTop))
+                    .padding(.bottom, stage.px(bottom))
+                panel
+                    .frame(width: stage.px(520))
+                    .padding(.trailing, stage.px(right))
+                    .padding(.top, stage.px(SettingsLayout.listTop + stage.safe.top))
+                    .padding(.bottom, stage.px(bottom))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
                     row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
@@ -140,6 +155,69 @@ struct GameSettingsScreen: View {
     }
 
     // MARK: Header
+
+    /// The tabs with their custom counts (`TabPill`s with `tabCustom`), collapsed on a compact stage.
+    private func tabRow(counts: [Int], current: SettingsTab, left: Double, right: Double,
+                        onPlace: ((TabRowLayout.Placement) -> Void)? = nil) -> some View {
+        TabRow(
+            tabs: GameSettingsModel.tabs.enumerated().map { index, tab in
+                TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index])
+            }, selected: current,
+            focus: focus, focusID: { "game-tab-\($0)" }, collapse: stage.compact, left: left, right: right, onPlace: onPlace
+        ) { next in
+            // A touch or a click on a tab moves the focus to its first row, as in Settings (Android `selectTab`); on
+            // tvOS the tab itself is focusable and keeps the focus
+            #if os(tvOS)
+            select(next, sound: .select, keepFocus: true)
+            #else
+            select(next, sound: .select)
+            #endif
+        }
+    }
+
+    /// The compact header row (`CompactGameHeader`): the title block at the left, the tabs and Reset all as a circle flush with
+    /// the content's right edge, its accent badge the count of custom settings. The tabs are exactly centred on the stage while
+    /// the name leaves them room (it keeps at least ``GameSettingsLayout/titleMin``), else their R1 badge sits
+    /// ``SettingsLayout/searchGap`` before the circle; the name has what is left of them.
+    private func compactHeader(count: Int, counts: [Int], current: SettingsTab, margin: Double) -> some View {
+        let size = SettingsLayout.searchSize(stage)
+        let gap = 24.0
+        let titleWidth = max(tabsX + ShoulderLabel.outset - gap - margin, 0)
+        return ZStack(alignment: .leading) {
+            tabRow(counts: counts, current: current, left: margin + GameSettingsLayout.titleMin + gap,
+                   right: stage.width - margin - size - SettingsLayout.searchGap) { tabsX = $0.x }
+                .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
+                .tvFocusSection()
+            title
+                .frame(width: stage.px(titleWidth), alignment: .leading)
+                .offset(x: stage.px(margin))
+            resetCircle(count: count, size: size)
+                .offset(x: stage.px(stage.width - margin - size))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Reset all as a glass circle (the compact header's), dimmed and out of the focus while nothing is custom.
+    private func resetCircle(count: Int, size: Double) -> some View {
+        ZStack(alignment: .topTrailing) {
+            if count > 0 {
+                FocusItem(id: Self.resetAllID, model: focus, action: { resetAll() }) { focused in
+                    CircleIconButton(icon: Symbols.reset, focused: focused, size: size)
+                }
+                .accessibilityLabel(L("settings_game_reset_all") + " · " + GameSettingsText.customLabel(count))
+                Text("\(count)")
+                    .font(DelosFonts.figtree(stage.tpx(18), .bold))
+                    .foregroundStyle(colors.onAccent.color)
+                    .padding(.horizontal, stage.px(8))
+                    .frame(minWidth: stage.px(30), minHeight: stage.px(30))
+                    .background(Capsule().fill(colors.accent.color))
+                    .offset(y: stage.px(-10))
+                    .allowsHitTesting(false)
+            } else {
+                CircleIconButton(icon: Symbols.reset, focused: false, size: size).opacity(0.4)
+            }
+        }
+    }
 
     private func header(count: Int) -> some View {
         HStack(spacing: stage.px(16)) {
@@ -209,7 +287,7 @@ struct GameSettingsScreen: View {
                 }
             }
             .padding(.horizontal, stage.px(18))
-            .padding(.top, stage.px(GameSettingsLayout.listInnerTop))
+            .padding(.top, stage.px(GameSettingsLayout.innerTop(stage.compact)))
             .padding(.bottom, stage.px(140))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
@@ -410,7 +488,9 @@ private struct CustomChip: View {
 
 /// The glass panel on the right (`GameSettingsPanel`): the focused row's icon on an accent disc, its name, where its value
 /// comes from (custom for this app with the profile's value, or the profile's), its help and the autosave note. With
-/// nothing focused it sums up how many settings the app customises.
+/// nothing focused it sums up how many settings the app customises. On a compact stage it is the dock under the list
+/// (`HelpDock`): one scrolling body under the name, where the value comes from first, then the help, what the impact chips
+/// mean and the autosave note.
 private struct GameSettingsPanel: View {
     let app: String
     let row: (row: SettingRow, custom: Bool, profile: String, current: String)?
@@ -421,6 +501,61 @@ private struct GameSettingsPanel: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
+        if stage.compact { dock } else { panel }
+    }
+
+    private var dock: some View {
+        VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.bodyGap)) {
+            HStack(spacing: stage.px(HelpDockLayout.titleGap)) {
+                ZStack {
+                    Circle().fill(colors.accent.color)
+                    SymbolView(symbol: row?.row.icon ?? Symbols.tune, size: 28, color: colors.onAccent, filled: true)
+                }
+                .frame(width: stage.px(HelpDockLayout.disc), height: stage.px(HelpDockLayout.disc))
+                Text(row?.row.label ?? L("settings_game_panel_title"))
+                    .font(DelosFonts.unbounded(stage.tpx(22)))
+                    .foregroundStyle(colors.text.color)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: stage.px(HelpDockLayout.disc))
+            AutoScrollingHelp(identity: "\(row?.row.id ?? "game"):\(row?.row.help ?? "")", edgeFade: HelpDockLayout.fade) {
+                VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
+                    sourceBox
+                    Text(helpText)
+                        .font(DelosFonts.figtree(stage.tpx(21)))
+                        .lineSpacing(stage.tpx(21 * 0.45))
+                        .foregroundStyle(colors.text2.color)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if row?.row.impact != nil {
+                        ImpactLegend(sentence: false)
+                        ImpactLegendSentence()
+                    }
+                    savedNote
+                }
+            }
+        }
+        .padding(.horizontal, stage.px(HelpDockLayout.padX))
+        .padding(.vertical, stage.px(HelpDockLayout.padY))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            GlassShape(RoundedRectangle(cornerRadius: stage.px(28)), tint: colors.surface, role: .panel)
+                .overlay(RoundedRectangle(cornerRadius: stage.px(28)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        }
+    }
+
+    /// The autosave note, under the help.
+    private var savedNote: some View {
+        HStack(spacing: stage.px(8)) {
+            SymbolView(symbol: Symbols.checkCircle, size: 20, color: colors.text3)
+            Text(L("settings_game_saved_note"))
+                .font(DelosFonts.figtree(stage.tpx(17)))
+                .foregroundStyle(colors.text3.color)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var panel: some View {
         VStack(alignment: .leading, spacing: stage.px(18)) {
             ZStack {
                 Circle().fill(colors.accent.color)
@@ -441,14 +576,8 @@ private struct GameSettingsPanel: View {
             }
             // What the three chips of the focused row mean
             if row?.row.impact != nil { ImpactLegend() }
-            HStack(spacing: stage.px(8)) {
-                SymbolView(symbol: Symbols.checkCircle, size: 20, color: colors.text3)
-                Text(L("settings_game_saved_note"))
-                    .font(DelosFonts.figtree(stage.tpx(17)))
-                    .foregroundStyle(colors.text3.color)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, stage.px(10))
+            savedNote
+                .padding(.top, stage.px(10))
         }
         .padding(stage.px(44))
         .frame(maxHeight: .infinity, alignment: .top)
@@ -583,6 +712,14 @@ enum GameSettingsLayout {
     static let listTop = 296.0, listInnerTop = 30.0, listX = 132.0
     /// The list spans from ``listX`` to the panel's left edge (38 px short of it): the stage width less this, 1080 at 1920.
     static let listWidthLess = 840.0
+    /// The compact stage: a shorter banner and ONE header row 20 px under the status bar (the name, the 66 px tabs and the Reset
+    /// all circle); the list at full width starts where the row ends, its first row ``compactListInnerTop`` further down.
+    static let compactHeadTop = 124.0, compactHeadHeight = 88.0, compactListTop = 212.0, compactListInnerTop = 20.0
+    /// The app's name keeps at least this much of the compact header row; the tabs scroll in the rest.
+    static let titleMin = 240.0
+
+    /// The padding above the list's first row.
+    static func innerTop(_ compact: Bool) -> Double { compact ? compactListInnerTop : listInnerTop }
 }
 
 /// The banner (`GameBanner`): the app's artwork blurred like the app's background (the hero, else the cover, else the PC's box

@@ -26,6 +26,8 @@ struct TabRow<ID: Hashable>: View {
     var right = Stage.designWidth - SettingsLayout.titleX
     /// Exactly centred on the stage, or (false) flush with [right] (the artwork screen's).
     var centred = true
+    /// Where the row went (stage px), for a title beside it that takes the rest (the compact App settings header).
+    var onPlace: ((TabRowLayout.Placement) -> Void)? = nil
     let onSelect: (ID) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -64,6 +66,7 @@ struct TabRow<ID: Hashable>: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .opacity(natural > 0 ? 1 : 0)
+        .onChange(of: placement, initial: true) { _, now in if natural > 0 { onPlace?(now) } }
     }
 
     @ViewBuilder private func tabView(_ tab: TabSpec<ID>) -> some View {
