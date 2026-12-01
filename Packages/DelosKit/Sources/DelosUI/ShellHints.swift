@@ -56,25 +56,34 @@ enum ShellHints {
         var screenHints = ScreenHints()
     }
 
-    /// The hints for the kind of input in use: the controller's own, or what the other kinds do (``adapt(_:to:)``).
+    /// The hints for the kind of input in use: the controller's own, or what the other kinds do (``adapt(_:to:remote:)``).
     @MainActor static func hints(_ c: Context, kind: InputKind = ControllerGlyphs.shared.kind) -> [Hint] {
-        adapt(padHints(c), to: kind)
+        adapt(padHints(c), to: kind, remote: ControllerGlyphs.shared.remote)
     }
 
     /// The hints written for a controller, turned into the ones of [kind]. The rules (docs/ARCHITECTURE.md, "Input kind"):
-    /// - controller: unchanged;
+    /// - controller: unchanged; while a TV [remote] is the controller, without the hints for keys it lacks (Android
+    ///   `HintKinds.adaptedTo`);
     /// - touch: only the primary action stays, with the tap symbol (every other action has a control on the screen), and a
     ///   tappable hint (the library's Filter), which the bar draws as a glass pill with its symbol;
     /// - pointer (mouse, trackpad): the primary action with the click, the right menu button (the context menu) with the
     ///   secondary click, and the tappable hint as a pill;
     /// - keyboard: every button with its key (``KeyCap/of(_:)``: Return, Esc, Tab, O, F, [ and ], the arrows), the tappable
     ///   hint too (a key is pressed, not the pill); X and the right menu button are both O, so it shows once.
-    nonisolated static func adapt(_ hints: [Hint], to kind: InputKind) -> [Hint] {
+    nonisolated static func adapt(_ hints: [Hint], to kind: InputKind, remote: RemoteKeys? = nil) -> [Hint] {
         func map(_ hint: Hint, _ button: HintButton?) -> Hint? {
             button.map { Hint(button: $0, label: hint.label, shortLabel: hint.shortLabel) }
         }
         switch kind {
-        case .controller: return hints
+        case .controller:
+            guard let remote else { return hints }
+            return hints.filter { hint in
+                switch hint.button {
+                case .pad(let role): remote.shows(role)
+                case .pair(let first, let second): remote.shows(first) && remote.shows(second)
+                default: true
+                }
+            }
         case .touch:
             // A tappable hint (Filter) stays: it is the control on the screen, as a glass pill with its symbol
             return hints.compactMap { $0.tappable ? $0 : map($0, $0.button == .pad(.south) ? .tap : nil) }

@@ -208,7 +208,9 @@ public final class MenuInput {
         } else {
             active = false
         }
-        if active { glyphs.note(.controller) }
+        guard active else { return }
+        glyphs.padUsed()
+        glyphs.note(.controller)
     }
 
     /// Ends the repeats of [source] (nil: of whoever holds a direction).

@@ -231,11 +231,18 @@ public final class ControllerGlyphs {
 
     public private(set) var family = PadFamily.generic
     public private(set) var kind = InputKind.platformDefault
+    /// The keys of the TV remote while the remote is the controller in use (Apple TV; Android `ControllerGlyphs.remote`,
+    /// issue #151): the hints show its keys; nil while a gamepad is (``TvGlyphChoice``), and always off Apple TV. The input
+    /// kind stays the controller: the remote drives the shell as a pad does.
+    public private(set) var remote: RemoteKeys?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var state = InputKindState()
+    @ObservationIgnored private var tvChoice = TvGlyphChoice()
     #if DEBUG
     /// The demo harness pretends a gamepad is connected (`-DelosDemoInput controller`).
     @ObservationIgnored private var debugPad = false
+    /// The demo harness shows the Siri Remote's keys (`-DelosDemoInput remote`): the simulator reports its remote as a gamepad.
+    @ObservationIgnored private var debugRemote = false
     #endif
 
     init() {}
@@ -276,6 +283,14 @@ public final class ControllerGlyphs {
         state.used(kind)
         evaluate()
     }
+
+    /// The demo harness (`-DelosDemoInput remote`): the controller with the Siri Remote's keys, on any simulator.
+    public func debugForceRemote() {
+        debugRemote = true
+        state.used(.controller)
+        updateRemote()
+        evaluate()
+    }
     #endif
 
     /// The player used [input] on purpose: the hints show it from now on.
@@ -283,6 +298,48 @@ public final class ControllerGlyphs {
         state.used(input)
         evaluate()
     }
+
+    /// A gamepad's button or stick was used: on Apple TV the hints show the gamepad's buttons again.
+    public func padUsed() {
+        tvChoice.padUsed()
+        updateRemote()
+    }
+
+    /// The TV remote was used: its keys are the hints' from now on (Android `ControllerGlyphs.key` for a TV remote).
+    public func remoteUsed() {
+        tvChoice.remoteUsed()
+        updateRemote()
+        note(.controller)
+    }
+
+    /// On Apple TV the remote's keys unless a gamepad is the choice; elsewhere never (Android `updateRemote`). Every Apple TV
+    /// has its remote, so it is the default.
+    private func updateRemote() {
+        #if os(tvOS)
+        var next: RemoteKeys? = tvChoice.padChosen ? nil : .siriRemote
+        #else
+        var next: RemoteKeys? = nil
+        #endif
+        #if DEBUG
+        if debugRemote { next = .siriRemote }
+        #endif
+        if next != remote { remote = next }
+    }
+
+    #if os(tvOS)
+    /// Follows the presses of the Siri Remote (a micro gamepad without the full gamepad): a press or a swipe of its touch
+    /// surface is the remote's use. Observing does not take the presses from the focus engine.
+    private func watchRemotes() {
+        for controller in GCController.controllers() where controller.extendedGamepad == nil && controller.microGamepad != nil {
+            controller.physicalInputProfile.valueDidChangeHandler = { [weak self] _, element in
+                let pressed = (element as? GCControllerButtonInput)?.isPressed == true
+                    || (element as? GCControllerDirectionPad).map { max(abs($0.xAxis.value), abs($0.yAxis.value)) >= 0.5 } == true
+                guard pressed else { return }
+                MainActor.assumeIsolated { self?.remoteUsed() }
+            }
+        }
+    }
+    #endif
 
     private func refresh() {
         let connected = GCController.controllers().filter { $0.extendedGamepad != nil }.map(PadDescriptor.init)
@@ -295,6 +352,11 @@ public final class ControllerGlyphs {
         state.controllersChanged(hasGamepad: hasGamepad)
         let next = pad?.family ?? .generic
         if next != family { family = next }
+        #if os(tvOS)
+        tvChoice.devicesChanged(pad: hasGamepad)
+        watchRemotes()
+        #endif
+        updateRemote()
         evaluate()
     }
 

@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **Aspect ratio setting**: A new first row in Stream settings picks the shape of the stream: the device's own shape,
   16:9, 16:10, 21:9, 32:9, 4:3 or 3:2. Video resolution then lists four sizes of that shape, and changing the shape picks
   the closest size for you.
+- **Siri Remote button hints**: On Apple TV the button hints show the Siri Remote's own buttons: Select, Back and
+  Play/Pause. Hints for buttons the remote does not have are hidden. When a game controller connects or is used, the
+  hints switch to its buttons, and pressing the remote switches them back.
 
 ### Changed
 

@@ -198,8 +198,13 @@ struct GlyphButton: View {
         Group {
             switch shown {
             case .pad(let role):
-                fontCap(ControllerFontGlyph.symbol(role, family: ControllerGlyphs.shared.family), side: side)
-                    .frame(width: side, height: side)
+                // The TV remote's own key while the remote is the controller (Android `GlyphButton`, RemoteCap)
+                if ControllerGlyphs.shared.kind == .controller, let key = ControllerGlyphs.shared.remote?.forRole(role) {
+                    RemoteCap(key: key, size: size)
+                } else {
+                    fontCap(ControllerFontGlyph.symbol(role, family: ControllerGlyphs.shared.family), side: side)
+                        .frame(width: side, height: side)
+                }
             case .key(let cap):
                 HStack(spacing: stage.px(4 * k)) {
                     ForEach(cap.symbols, id: \.self) { fontCap($0, side: side) }

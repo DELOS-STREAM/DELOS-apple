@@ -150,6 +150,22 @@ import Testing
         #expect(adapted(.controller, settings) == buttons(settings))
     }
 
+    @Test func theSiriRemoteKeepsOnlyTheHintsOfItsKeys() {
+        // Android HintKinds.adaptedTo: Select, Back, Play/Pause (the right menu button) and the adjust cue stay; L1 / R1, Y and
+        // the left menu button, which the Siri Remote lacks, are left out
+        var settings = ShellHints.Context(screen: .settings)
+        settings.screenHints.adjustable = true
+        let remote = ShellHints.adapt(ShellHints.hints(settings, kind: .controller), to: .controller, remote: .siriRemote)
+        #expect(remote.map(\.button) == [.adjust, .pad(.south), .pad(.east)])
+        var home = ShellHints.Context(screen: .home(hostID: "h"))
+        home.hasContextMenu = true
+        #expect(ShellHints.adapt(ShellHints.hints(home, kind: .controller), to: .controller, remote: .siriRemote).map(\.button)
+            == [.pad(.south), .pad(.menuRight)])
+        // The remote changes nothing for the other kinds of input
+        #expect(ShellHints.adapt(ShellHints.hints(home, kind: .controller), to: .keyboard, remote: .siriRemote).map(\.button)
+            == adapted(.keyboard, home))
+    }
+
     @Test func theKeyboardPressesTheFilterKeyInsteadOfThePill() {
         var home = ShellHints.Context(screen: .home(hostID: "h"))
         home.screenHints.filterLabel = "Filter"

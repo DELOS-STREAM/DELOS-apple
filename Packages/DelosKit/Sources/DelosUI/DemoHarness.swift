@@ -105,7 +105,7 @@ enum DemoHarness {
         guard !inputForced, let name = UserDefaults.standard.string(forKey: "DelosDemoInput") else { return }
         inputForced = true
         let kinds: [String: InputKind] = ["controller": .controller, "touch": .touch, "keyboard": .keyboard, "pointer": .pointer]
-        if let kind = kinds[name] { ControllerGlyphs.shared.debugForce(kind) }
+        if name == "remote" { ControllerGlyphs.shared.debugForceRemote() } else if let kind = kinds[name] { ControllerGlyphs.shared.debugForce(kind) }
     }
 
     @MainActor private static var inputForced = false

@@ -961,7 +961,7 @@ One code base; the differences are in `FocusItem`, the root's commands, the stag
 
 The focus model's `unregister` leaves the focus where it was when a whole screen goes away, so going back returns to the item that was focused.
 
-Not verified: a real Apple TV (focus, the Siri Remote's touch surface and long press, the system keyboard, the Menu button of controllers, wired network, HDR and streaming). The simulator reports its remote as an extended gamepad, so Menu opening the stream menu without a controller is covered by unit tests only.
+Not verified: a real Apple TV (focus, the Siri Remote's touch surface and long press, the Siri Remote's key hints and their switch to a gamepad and back, the system keyboard, the Menu button of controllers, wired network, HDR and streaming). The simulator reports its remote as an extended gamepad, so Menu opening the stream menu without a controller is covered by unit tests only.
 
 ## Sounds and haptics
 
@@ -1684,6 +1684,16 @@ pointer, touch) and, for a controller, the glyph family (`PadFamily`). The hint 
   from the key map below, drawn with the shared font's Mac key caps (`KeyCap`), X and the right menu button (both O)
   once. A tappable hint (the library's Filter) stays a pill for touch and pointer and becomes its key (F) for the
   keyboard. The toast's action shows its Y button only for a controller; a finger or a pointer presses the chip.
+- **TV remote hints** (Apple TV; a port of Android's `RemoteGlyphs.kt`, issue #62). While the Siri Remote is the controller
+  in use (`ControllerGlyphs.remote`) the hints draw its own keys (`RemoteCap`: a white disc; Select is a ring with four
+  arrow tips, Back an arrow pointing left, Play/Pause its symbol) and drop the hints for keys it lacks (`ShellHints.adapt`
+  with `RemoteKeys.shows`). `RemoteKeys.forRole` maps the pad roles as Android does: south Select, east Back, the right menu
+  button Play/Pause; X (blue key or Menu), Y (yellow), the left menu button (red) and L1 / R1 (Channel) have no Siri Remote
+  key, so those hints are left out (a gap: the Siri Remote has no colour keys, Channel or Android's Menu key; the long press
+  on its touch surface opens the context menu, and the Settings tabs take the focus instead of L1 / R1). The remote is the
+  default on Apple TV; a gamepad connecting is the choice, a press of the Siri Remote (its micro gamepad,
+  `physicalInputProfile`) turns the hints back to the remote, a press of the gamepad again (`TvGlyphChoice`). The
+  simulator reports its remote as a gamepad; `-DelosDemoInput remote` shows the remote's keys there.
 - **Key map** (`MenuInput.keyCommand`, the keys are positions, HID usages, the same on every layout): the arrows move;
   Return, Enter and Space are A (start, select, change; in the library filter Space toggles a chip and Return on a chip
   applies the choices, `MenuInput.fromReturn`, `Navigator.commandFromReturn`); Esc is B (back, close); Tab is the left menu button (the side
