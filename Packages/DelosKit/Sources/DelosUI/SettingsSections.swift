@@ -10,11 +10,11 @@ enum SettingsSections {
     }
 
     static let sections: [Section] = [
-        // SettingsLayout.kt:14-31 (owner's order, 2026-11-29): the four basics, HDR under the codec and its PyroWave colour
-        // detail (part of the stream's format), the link test and its advice, the custom values in the same order, then
-        // the rest
+        // SettingsLayout.kt:14-31 (owner's order, 2026-11-29): the aspect ratio first (it filters the resolutions, 2026-12-01),
+        // the four basics, HDR under the codec and its PyroWave colour detail (part of the stream's format), the link test and
+        // its advice, the custom values in the same order, then the rest
         Section(titleKey: "settings_section_video", keys: [
-            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "list_pyrowave_chroma", "checkbox_enable_hdr",
+            "list_aspect_ratio", "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "list_pyrowave_chroma", "checkbox_enable_hdr",
             "link_test", "link_use_recommended", "edit_diy_w_h", "custom_refresh_rate", "edit_diy_bitrate",
             "seekbar_metered_bitrate_kbps", "checkbox_unlock_fps",
         ]),

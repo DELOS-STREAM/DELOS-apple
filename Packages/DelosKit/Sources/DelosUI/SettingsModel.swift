@@ -262,6 +262,7 @@ struct StreamSettingsForm: Equatable {
             safeWidth: device.safePixelWidth, safeHeight: device.safePixelHeight, pyroWave: device.pyroWave)
     }
 
+    static let aspectRatio = SettingKey.aspectRatio.rawValue
     static let resolution = "list_resolution"
     static let frameRate = "list_fps"
     static let bitrate = "seekbar_bitrate_kbps"
@@ -384,49 +385,47 @@ struct StreamSettingsForm: Equatable {
 
     // MARK: The values of the typed rows
 
-    /// The resolutions: the display's own (nil: Android has no such row; it is the default here), the presets ("1080p · 16:9"),
-    /// the presets in the display's aspect ratio where it is not 16:9 ("1080p · iPad aspect ratio": the bare 1440x1080 said
-    /// nothing to a player, owner 2026-11-29), the native ones and the custom one.
+    /// The resolutions: the display's own (nil: Android has no such row; it is the default here), then the four steps of the
+    /// chosen aspect ratio by their numbers ("1920 × 1200", Android 1.6.1 `AspectRatios.name`), the native ones and the
+    /// custom one.
     var resolutionOptions: [(value: StreamResolution?, label: String)] {
-        let wide = StreamChoices.resolutions(
+        let steps = StreamChoices.resolutions(
             displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, safeWidth: device.safePixelWidth,
-            safeHeight: device.safePixelHeight, custom: StreamChoices.customResolution(settings))
-        return [(nil, L("settings_screen_dot_join", L("videoformat_auto"), device.defaultResolution.text))]
-            + wide.map { choice in
+            safeHeight: device.safePixelHeight, custom: StreamChoices.customResolution(settings), aspect: settings.text(.aspectRatio))
+        return [(nil, L("settings_screen_dot_join", L("videoformat_auto"), AspectRatios.name(device.defaultResolution)))]
+            + steps.map { choice in
                 switch choice {
-                case .preset(let r): (r, Self.presetLabel(r).map { L("settings_screen_dot_join", $0, "16:9") } ?? r.text)
-                case .aspect(let r):
-                    (r, StreamResolution.presets.first { $0.height == r.height }.flatMap(Self.presetLabel)
-                        .map { L("settings_resolution_device_aspect", $0, Self.deviceName) } ?? r.text)
+                case .preset(let r): (r, AspectRatios.name(r))
                 case .native(let r, let portrait, let fullscreen): (r, Self.nativeLabel(r, portrait: portrait, fullscreen: fullscreen))
-                case .custom(let r): (r, L("settings_resolution_custom", r.text))
+                case .custom(let r): (r, L("settings_resolution_custom", AspectRatios.name(r)))
                 }
             }
     }
 
-    /// The device's kind as players call it ("iPad", "iPhone"), for the resolutions in its own aspect ratio: the letters of
-    /// the model identifier ("iPad17,4"; a simulator names the device it simulates), "Mac" on a Mac.
-    nonisolated static let deviceName: String = {
-        #if os(macOS)
-        return "Mac"
-        #else
-        var size = 0
-        sysctlbyname("hw.machine", nil, &size, nil, 0)
-        var machine = [CChar](repeating: 0, count: max(size, 1))
-        sysctlbyname("hw.machine", &machine, &size, nil, 0)
-        let hardware = String(decoding: machine.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        let identifier = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? hardware
-        let name = identifier.prefix { $0.isLetter }
-        return name.isEmpty ? "iPad" : String(name)
-        #endif
-    }()
+    /// The aspect ratios, Device native first labelled with the screen's ratio ("Device native (16:9)").
+    var aspectRatioOptions: [(value: String, label: String)] {
+        AspectRatios.choices.map { value in
+            (value, value == AspectRatios.native
+                ? L("settings_aspect_native", AspectRatios.label(width: device.pixelWidth, height: device.pixelHeight)) : value)
+        }
+    }
+
+    /// A new aspect ratio keeps the resolution when it is in the ratio's steps, else takes the same width, else the nearest
+    /// height (Android `StreamSettingsStore.write` with `SettingsCapabilities.resolutionValues`); Automatic stays Automatic.
+    private mutating func chooseAspectRatio(_ value: String) {
+        settings.set(.aspectRatio, .text(value))
+        guard let current = settings.resolution else { return }
+        let steps = AspectRatios.values(aspect: value, width: device.pixelWidth, height: device.pixelHeight)
+        if let next = AspectRatios.closest(current, in: steps) { settings.resolution = next }
+    }
 
     private static func nativeLabel(_ r: StreamResolution, portrait: Bool, fullscreen: Bool) -> String {
-        switch (fullscreen, portrait) {
-        case (true, true): L("settings_resolution_native_fullscreen_portrait", r.text)
-        case (true, false): L("settings_resolution_native_fullscreen", r.text)
-        case (false, true): L("settings_resolution_native_portrait", r.text)
-        case (false, false): L("settings_resolution_native", r.text)
+        let size = AspectRatios.name(r)
+        return switch (fullscreen, portrait) {
+        case (true, true): L("settings_resolution_native_fullscreen_portrait", size)
+        case (true, false): L("settings_resolution_native_fullscreen", size)
+        case (false, true): L("settings_resolution_native_portrait", size)
+        case (false, false): L("settings_resolution_native", size)
         }
     }
 
@@ -450,18 +449,6 @@ struct StreamSettingsForm: Equatable {
 
     var codecOptions: [(value: VideoCodec, label: String)] {
         VideoCodec.choices(decodable: device.decodable, pyroWave: device.pyroWave).map { ($0, Self.codecLabel($0)) }
-    }
-
-    private static func presetLabel(_ r: StreamResolution) -> String? {
-        switch StreamResolution.presets.firstIndex(of: r) {
-        case 0: L("resolution_360p")
-        case 1: L("resolution_480p")
-        case 2: L("resolution_720p")
-        case 3: L("resolution_1080p")
-        case 4: L("resolution_1440p")
-        case 5: L("resolution_4k")
-        default: nil
-        }
     }
 
     private static func presetLabel(fps: Int) -> String {
@@ -599,6 +586,7 @@ struct StreamSettingsForm: Equatable {
     /// ``AppLanguageSetting``'s.
     private func typedRow(_ spec: CatalogSpec) -> SettingRow? {
         switch spec.id {
+        case Self.aspectRatio: aspectRatioRow(spec)
         case Self.resolution: resolutionRow(spec)
         case Self.frameRate: frameRateRow(spec)
         case Self.bitrate: bitrateRow(spec)
@@ -636,6 +624,31 @@ struct StreamSettingsForm: Equatable {
             id: spec.id, tab: spec.tab, section: spec.section, icon: spec.icon, label: spec.label,
             value: .choice(label: label, options: labels, selected: selected),
             help: details(spec, value: label, explanation: explanation, unavailable: selected == nil))
+    }
+
+    /// The aspect ratio row (Android 1.6.1 `AspectRatios.KEY`): each ratio explains itself (`help_list_aspect_ratio_16_9`).
+    private func aspectRatioRow(_ spec: CatalogSpec) -> SettingRow {
+        let options = aspectRatioOptions
+        let current = settings.text(.aspectRatio)
+        let selected = options.firstIndex { $0.value == current }
+        let label = selected.map { options[$0].label } ?? current
+        let explanation = selected.map { Self.aspectRatioHelp(options[$0].value) }
+        return SettingRow(
+            id: spec.id, tab: spec.tab, section: spec.section, icon: spec.icon, label: spec.label,
+            value: .choice(label: label, options: options.map(\.label), selected: selected),
+            help: details(spec, value: label, explanation: explanation, unavailable: selected == nil))
+    }
+
+    private static func aspectRatioHelp(_ value: String) -> String {
+        switch value {
+        case "16:9": L("help_list_aspect_ratio_16_9")
+        case "16:10": L("help_list_aspect_ratio_16_10")
+        case "21:9": L("help_list_aspect_ratio_21_9")
+        case "32:9": L("help_list_aspect_ratio_32_9")
+        case "4:3": L("help_list_aspect_ratio_4_3")
+        case "3:2": L("help_list_aspect_ratio_3_2")
+        default: L("help_list_aspect_ratio_native")
+        }
     }
 
     private func resolutionRow(_ spec: CatalogSpec) -> SettingRow {
@@ -819,6 +832,7 @@ struct StreamSettingsForm: Equatable {
     mutating func step(_ id: String, by direction: Int) -> Bool {
         let before = settings
         switch id {
+        case Self.aspectRatio: chooseAspectRatio(Self.next(settings.text(.aspectRatio), in: AspectRatios.choices, direction))
         case Self.resolution: settings.resolution = Self.next(settings.resolution, in: resolutionOptions.map(\.value), direction)
         case Self.frameRate:
             let choices = frameRateOptions.map(\.value)
@@ -855,6 +869,7 @@ struct StreamSettingsForm: Equatable {
     mutating func pick(_ id: String, option index: Int) {
         let before = settings
         switch id {
+        case Self.aspectRatio: if AspectRatios.choices.indices.contains(index) { chooseAspectRatio(AspectRatios.choices[index]) }
         case Self.resolution: if resolutionOptions.indices.contains(index) { settings.resolution = resolutionOptions[index].value }
         case Self.frameRate: if frameRateOptions.indices.contains(index) { chooseFrameRate(frameRateOptions[index].value) }
         case Self.codec: if codecOptions.indices.contains(index) { setCodec(codecOptions[index].value) }

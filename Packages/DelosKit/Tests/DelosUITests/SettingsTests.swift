@@ -66,7 +66,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
 
     @Test func theTabsHoldTheirRowsInAndroidsOrder() {
         let form = StreamSettingsForm(settings: StreamSettings(), device: iPhone)
-        #expect(form.rows(.stream).prefix(5).map(\.id) == ["list_resolution", "list_fps", "seekbar_bitrate_kbps", "seekbar_metered_bitrate_kbps", "frame_pacing"])
+        #expect(form.rows(.stream).prefix(6).map(\.id) == ["list_aspect_ratio", "list_resolution", "list_fps", "seekbar_bitrate_kbps", "seekbar_metered_bitrate_kbps", "frame_pacing"])
         #expect(form.rows(.audio).map(\.id) == ["list_audio_config", "checkbox_host_audio"])
         #expect(Set(form.rows(.stream).map(\.section)) == ["Video Settings", "Advanced Settings"])
         #expect(form.rows(.audio)[1].section == "Host Settings")
@@ -85,12 +85,9 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         func value(_ id: String) -> SettingValue? { rows.first { $0.id == id }?.value }
         let display = StreamResolution.forDisplay(pixelWidth: 1290, pixelHeight: 2796)
         guard case let .choice(resolution, options, selected) = value("list_resolution") else { Issue.record("resolution"); return }
-        #expect(resolution == "Automatic · \(display.text)")
+        #expect(resolution == "Automatic · \(AspectRatios.name(display))")
         #expect(selected == 0)
-        let device = StreamSettingsForm.deviceName
-        #expect(options == ["Automatic · \(display.text)", "360p · 16:9", "480p · 16:9", "720p · 16:9", "1080p · 16:9", "1440p · 16:9",
-                            "4K · 16:9", "720p · \(device) aspect ratio", "1080p · \(device) aspect ratio", "1440p · \(device) aspect ratio",
-                            "Native (2796x1290)"])
+        #expect(options == ["Automatic · \(AspectRatios.name(display))", "1560 × 720", "2340 × 1080", "Native (2796 × 1290)", "3122 × 1440", "4682 × 2160"])
         guard case let .choice(fps, rates, _) = value("list_fps") else { Issue.record("fps"); return }
         #expect(fps == "60 FPS")
         #expect(rates == ["30 FPS", "60 FPS", "90 FPS", "120 FPS"])
@@ -115,11 +112,11 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         form.step("list_fps", by: 1)
         #expect(form.settings.fps == 90)
         form.step("list_resolution", by: 1)
-        #expect(form.settings.resolution == StreamResolution(width: 640, height: 360))
+        #expect(form.settings.resolution == StreamResolution(width: 1560, height: 720))
         form.step("list_resolution", by: -1)
         #expect(form.settings.resolution == nil)
         form.step("list_resolution", by: -1)
-        #expect(form.settings.resolution == StreamResolution(width: 2796, height: 1290))
+        #expect(form.settings.resolution == StreamResolution(width: 4682, height: 2160))
         form.step("checkbox_host_audio", by: 1)
         #expect(form.settings.playAudioOnHost)
         // Balanced by default; Android's order (phase lock, balanced, cap, smoothness, Warp, Warp 2), wrapping
@@ -138,8 +135,8 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
 
     @Test func aPickedValueIsStored() {
         var form = StreamSettingsForm(settings: StreamSettings(), device: iPhone)
-        form.pick("list_resolution", option: 4)
-        #expect(form.settings.resolution == StreamResolution(width: 1920, height: 1080))
+        form.pick("list_resolution", option: 2)
+        #expect(form.settings.resolution == StreamResolution(width: 2340, height: 1080))
         form.pick("list_fps", option: 3)
         #expect(form.settings.fps == 120)
         form.pick("video_format", option: 1)

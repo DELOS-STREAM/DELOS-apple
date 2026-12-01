@@ -111,43 +111,78 @@ import Testing
 
     // MARK: Value lists
 
-    @Test func theResolutionsArePresetsThenTheDisplaysAspectThenTheDisplay() {
-        // iPhone 14 Pro Max, portrait pixels as UIScreen reports them: its 19.5:9 presets up to 1440 lines (4K's 4681 is too wide)
-        let list = StreamChoices.resolutions(displayWidth: 1290, displayHeight: 2796)
-        let presets = StreamResolution.presets.map(StreamChoices.Resolution.preset)
-        #expect(Array(list.prefix(6)) == presets)
-        #expect(Array(list.dropFirst(6)) == [
-            .aspect(StreamResolution(width: 1560, height: 720)), .aspect(StreamResolution(width: 2340, height: 1080)),
-            .aspect(StreamResolution(width: 3122, height: 1440)), .native(StreamResolution(width: 2796, height: 1290), portrait: false),
-        ])
-        // A 16:9 1080p display: no presets of its own, and its native resolution is the 1080p preset, listed once
-        #expect(StreamChoices.resolutions(displayWidth: 1920, displayHeight: 1080).count == 6)
-        #expect(StreamChoices.resolutions(displayWidth: 3840, displayHeight: 2160) == presets)
-        // A squarish display (aspect below 1.3) also gets its portrait resolution, first; its 1440-line preset is its own
-        // resolution and keeps the Native name
-        let square = StreamChoices.resolutions(displayWidth: 1600, displayHeight: 1440)
-        #expect(Array(square.dropFirst(6)) == [
-            .aspect(StreamResolution(width: 800, height: 720)), .aspect(StreamResolution(width: 1200, height: 1080)),
-            .aspect(StreamResolution(width: 2400, height: 2160)),
-            .native(StreamResolution(width: 1440, height: 1600), portrait: true),
-            .native(StreamResolution(width: 1600, height: 1440), portrait: false),
-        ])
+    private func sizes(_ list: [(Int, Int)]) -> [StreamResolution] { list.map { StreamResolution(width: $0.0, height: $0.1) } }
+
+    @Test func eachAspectRatioOffersItsFourClasses() {
+        // Android AspectRatiosTest: wide shapes keep the class's height, tall ones its width
+        #expect(AspectRatios.resolutions(aspect: "16:9", width: 1920, height: 1080) == sizes([(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)]))
+        #expect(AspectRatios.resolutions(aspect: "16:10", width: 1920, height: 1080) == sizes([(1280, 800), (1920, 1200), (2560, 1600), (3840, 2400)]))
+        #expect(AspectRatios.resolutions(aspect: "21:9", width: 1920, height: 1080) == sizes([(1720, 720), (2560, 1080), (3440, 1440), (5120, 2160)]))
+        for r in AspectRatios.resolutions(aspect: "4:3", width: 1920, height: 1080) {
+            #expect(abs(Double(r.width) / Double(r.height) - 4.0 / 3) < 0.01)
+        }
+        // Device native: the classes in the screen's shape plus the screen itself, in either orientation
+        #expect(AspectRatios.resolutions(aspect: "native", width: 1920, height: 1080) == sizes([(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)]))
+        #expect(AspectRatios.resolutions(aspect: "native", width: 2400, height: 1080) == sizes([(1600, 720), (2400, 1080), (3200, 1440), (4800, 2160)]))
+        #expect(AspectRatios.resolutions(aspect: "native", width: 1600, height: 2560) == sizes([(1280, 800), (1920, 1200), (2560, 1600), (3840, 2400)]))
+        // 13" iPad Pro, 4:3: its own 2752 × 2064 between the classes
+        #expect(AspectRatios.resolutions(aspect: "native", width: 2064, height: 2752)
+            == sizes([(1280, 960), (1920, 1440), (2560, 1920), (2752, 2064), (3840, 2880)]))
+        let all = AspectRatios.resolutions(aspect: AspectRatios.all, width: 2400, height: 1080)
+        #expect(sizes([(854, 480), (1920, 1080), (2560, 1080), (1920, 1200), (1920, 1440), (2400, 1080)]).allSatisfy(all.contains))
     }
 
-    @Test(arguments: [
-        // 13" iPad Pro (M4, M5), 4:3
-        (2064, 2752, [(960, 720), (1440, 1080), (1920, 1440), (2880, 2160)]),
-        // 11" iPad Pro (M4, M5), 1.45:1
-        (1668, 2420, [(1044, 720), (1566, 1080), (2090, 1440), (3134, 2160)]),
-        // A 16:10 Mac display
-        (2560, 1600, [(1152, 720), (1728, 1080), (2304, 1440), (3456, 2160)]),
-        // A 16:9 TV, and a panel within the 2 % tolerance of 16:9
-        (3840, 2160, []),
-        (2400, 1334, []),
-    ])
-    func theDisplaysAspectHasPresetsOfItsOwn(width: Int, height: Int, expected: [(Int, Int)]) {
-        let presets = StreamChoices.aspectPresets(displayWidth: width, displayHeight: height)
-        #expect(presets == expected.map { StreamResolution(width: $0.0, height: $0.1) })
+    @Test func theOfferedSizesStayWithinWhatTheDecoderHandles() {
+        // A quarter more pixels than 4K: 16:10 at 3840 stays, 21:9 at 5120 and 4:3 at 3840 do not
+        #expect(AspectRatios.values(aspect: "16:10", width: 1920, height: 1080).last == StreamResolution(width: 3840, height: 2400))
+        #expect(AspectRatios.values(aspect: "21:9", width: 1920, height: 1080).last == StreamResolution(width: 3440, height: 1440))
+        #expect(AspectRatios.values(aspect: "4:3", width: 1920, height: 1080).last == StreamResolution(width: 2560, height: 1920))
+    }
+
+    @Test func theNativeChoiceNamesTheScreensRatio() {
+        #expect(AspectRatios.label(width: 1920, height: 1080) == "16:9")
+        #expect(AspectRatios.label(width: 2560, height: 1600) == "16:10")
+        #expect(AspectRatios.label(width: 2400, height: 1080) == "20:9")
+        #expect(AspectRatios.label(width: 2340, height: 1080) == "19.5:9")
+        #expect(AspectRatios.label(width: 3440, height: 1440) == "21:9")
+        #expect(AspectRatios.label(width: 2064, height: 2752) == "4:3")
+    }
+
+    @Test func aNewRatioKeepsTheWidthElseTheNearestHeight() {
+        let ultrawide = AspectRatios.resolutions(aspect: "21:9", width: 1920, height: 1080)
+        #expect(AspectRatios.closest(StreamResolution(width: 1920, height: 1080), in: ultrawide) == StreamResolution(width: 2560, height: 1080))
+        #expect(AspectRatios.closest(StreamResolution(width: 3440, height: 1440), in: ultrawide) == StreamResolution(width: 3440, height: 1440))
+        #expect(AspectRatios.closest(StreamResolution(width: 1920, height: 1080), in: AspectRatios.resolutions(aspect: "16:10", width: 1920, height: 1080))
+            == StreamResolution(width: 1920, height: 1200))
+        #expect(AspectRatios.closest(StreamResolution(width: 1920, height: 1080), in: AspectRatios.resolutions(aspect: "4:3", width: 1920, height: 1080))
+            == StreamResolution(width: 1920, height: 1440))
+        // A tie in height takes the larger
+        #expect(AspectRatios.closest(StreamResolution(width: 1366, height: 760), in: sizes([(1280, 720), (1280, 800)])) == StreamResolution(width: 1280, height: 800))
+        #expect(AspectRatios.name(StreamResolution(width: 1920, height: 1200)) == "1920 × 1200")
+    }
+
+    @Test func theResolutionsAreTheRatiosStepsWithTheDisplaysOwnNamedNative() {
+        // iPhone 14 Pro Max, portrait pixels as UIScreen reports them: 19.5:9 steps, its own size Native between them
+        #expect(StreamChoices.resolutions(displayWidth: 1290, displayHeight: 2796) == [
+            .preset(StreamResolution(width: 1560, height: 720)), .preset(StreamResolution(width: 2340, height: 1080)),
+            .native(StreamResolution(width: 2796, height: 1290), portrait: false),
+            .preset(StreamResolution(width: 3122, height: 1440)), .preset(StreamResolution(width: 4682, height: 2160)),
+        ])
+        // A 16:9 1080p display: its native resolution is the Full HD step, listed once
+        #expect(StreamChoices.resolutions(displayWidth: 1920, displayHeight: 1080).count == 4)
+        // In another ratio the screen's own size leaves the list
+        let ultrawide = StreamChoices.resolutions(displayWidth: 1290, displayHeight: 2796, aspect: "21:9")
+        #expect(ultrawide.map(\.resolution) == sizes([(1720, 720), (2560, 1080), (3440, 1440)]))
+        // A squarish display (aspect below 1.3) also gets its portrait resolution
+        let square = StreamChoices.resolutions(displayWidth: 1600, displayHeight: 1440)
+        #expect(square.contains(.native(StreamResolution(width: 1440, height: 1600), portrait: true)))
+    }
+
+    @Test func aSavedResolutionOfAnotherRatioIsNotDropped() {
+        var settings = StreamSettings(resolution: StreamResolution(width: 2560, height: 1080))
+        settings.set(.aspectRatio, .text("16:9"))
+        let normalized = StreamChoices.normalized(settings, displayWidth: 1920, displayHeight: 1080, maxFramesPerSecond: 60, decodable: [.h264])
+        #expect(normalized.resolution == StreamResolution(width: 2560, height: 1080))
     }
 
     @Test(arguments: [

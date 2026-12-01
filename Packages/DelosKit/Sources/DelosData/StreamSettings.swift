@@ -292,9 +292,8 @@ public enum StreamChoices {
     /// A resolution in the list: one of the presets, a preset in the display's aspect ratio, the display's own, or the one
     /// typed as the custom resolution.
     public enum Resolution: Hashable, Sendable {
+        /// One of the four steps of the chosen aspect ratio (``AspectRatios``).
         case preset(StreamResolution)
-        /// A preset's line count in the display's aspect ratio (``StreamChoices/aspectPresets(displayWidth:displayHeight:)``).
-        case aspect(StreamResolution)
         /// The display's resolution (`settings_resolution_native`); [portrait] on a squarish display; [fullscreen] the
         /// whole panel of a display whose safe area is smaller (`settings_resolution_native_fullscreen`).
         case native(StreamResolution, portrait: Bool, fullscreen: Bool = false)
@@ -303,7 +302,7 @@ public enum StreamChoices {
 
         public var resolution: StreamResolution {
             switch self {
-            case .preset(let r), .aspect(let r), .native(let r, _, _), .custom(let r): r
+            case .preset(let r), .native(let r, _, _), .custom(let r): r
             }
         }
     }
@@ -361,35 +360,14 @@ public enum StreamChoices {
         return .custom(min(max(Int(value.rounded()), 1), 1000), text: settings.text(.customRefreshRate))
     }
 
-    /// The line counts the display's aspect ratio repeats: those of the 720p, 1080p, 1440p and 4K presets.
-    public static let aspectPresetLines = [720, 1080, 1440, 2160]
-
-    /// How far the display's aspect ratio may be from the presets' 16:9 before it has presets of its own (2 %).
-    static let aspectTolerance = 0.02
-
-    /// The presets of a display whose aspect ratio is not 16:9 (an iPad's 4:3, a Mac's 16:10, an iPhone's 19.5:9): each
-    /// of ``aspectPresetLines`` with the width of the display's landscape aspect ratio, rounded to even, and none wider or
-    /// taller than the largest preset (3840 × 2160). Empty on a 16:9 display, whose presets are the fixed ones. A stream in
-    /// the display's shape fills it without black bars, and the upscaler enlarges all of it.
-    public static func aspectPresets(displayWidth: Int, displayHeight: Int) -> [StreamResolution] {
-        let w = max(displayWidth, displayHeight), h = min(displayWidth, displayHeight)
-        guard w > 0, h > 0, let largest = StreamResolution.presets.last else { return [] }
-        let aspect = Double(w) / Double(h)
-        guard abs(aspect / (16.0 / 9.0) - 1) > aspectTolerance else { return [] }
-        return aspectPresetLines.compactMap { lines in
-            let width = Int((Double(lines) * aspect / 2).rounded()) * 2
-            return width <= largest.width && lines <= largest.height ? StreamResolution(width: width, height: lines) : nil
-        }
-    }
-
-    /// Every preset (VideoToolbox decodes 4K on every device of the minimum systems, which lifts Android's display-based
-    /// cap of the presets to 3840), then the presets in the display's aspect ratio where it is not 16:9
-    /// (``aspectPresets(displayWidth:displayHeight:)``), then the display's resolution in landscape; on a squarish display
-    /// (aspect below 1.3) its portrait one first. Where the safe area ([safeWidth] × [safeHeight]) is smaller than the
-    /// panel, the safe area's resolution comes first and the whole panel's is the fullscreen one, as Android does for a
-    /// display cutout. Then the [custom] resolution. A value the list has already is not repeated.
+    /// The four steps of the chosen [aspect] ratio (``AspectRatios``, Android 1.6.1 `SettingsCapabilities.choices`), then the
+    /// display's resolution in landscape (only in ``AspectRatios/native`` or ``AspectRatios/all``, or when it has the chosen
+    /// shape); on a squarish display (aspect below 1.3) its portrait one first. Where the safe area ([safeWidth] ×
+    /// [safeHeight]) is smaller than the panel, the safe area's resolution comes first and the whole panel's is the fullscreen
+    /// one, as Android does for a display cutout. Then the [custom] resolution. A value the list has already is not repeated.
     public static func resolutions(
-        displayWidth: Int, displayHeight: Int, safeWidth: Int? = nil, safeHeight: Int? = nil, custom: StreamResolution? = nil
+        displayWidth: Int, displayHeight: Int, safeWidth: Int? = nil, safeHeight: Int? = nil, custom: StreamResolution? = nil,
+        aspect: String = AspectRatios.native
     ) -> [Resolution] {
         var natives: [Resolution] = []
         func add(_ width: Int, _ height: Int, fullscreen: Bool) {
@@ -404,10 +382,11 @@ public enum StreamChoices {
             && (safeWidth != displayWidth || safeHeight != displayHeight)
         if cutout, let safeWidth, let safeHeight { add(safeWidth & ~1, safeHeight & ~1, fullscreen: false) }
         add(displayWidth, displayHeight, fullscreen: cutout)
-        // A display-aspect preset that is the display's own resolution keeps its Native name
-        let aspect = aspectPresets(displayWidth: displayWidth, displayHeight: displayHeight)
-            .filter { r in !natives.contains { $0.resolution == r } }.map(Resolution.aspect)
-        let list = StreamResolution.presets.map(Resolution.preset) + aspect + natives + (custom.map { [.custom($0)] } ?? [])
+        let shape = AspectRatios.resolutions(aspect: aspect, width: displayWidth, height: displayHeight)
+        let steps = AspectRatios.values(aspect: aspect, width: displayWidth, height: displayHeight)
+        // The screen's own sizes keep their Native name; in a preset ratio only those of that shape stay
+        let shown = natives.filter { aspect == AspectRatios.native || aspect == AspectRatios.all || shape.contains($0.resolution) }
+        let list = steps.map { step in shown.first { $0.resolution == step } ?? .preset(step) } + shown + (custom.map { [.custom($0)] } ?? [])
         return unique(list, by: \.resolution)
     }
 
@@ -436,9 +415,10 @@ public enum StreamChoices {
     ) -> StreamSettings {
         var next = settings
         if let chosen = settings.resolution {
+            // Device rules only: a saved resolution of another aspect ratio is never dropped here, only when the ratio changes
             let list = resolutions(
                 displayWidth: displayWidth, displayHeight: displayHeight, safeWidth: safeWidth, safeHeight: safeHeight,
-                custom: customResolution(settings))
+                custom: customResolution(settings), aspect: AspectRatios.all)
             if !list.contains(where: { $0.resolution == chosen }) { next.resolution = StreamResolution.presets.last }
         }
         let rates = frameRates(

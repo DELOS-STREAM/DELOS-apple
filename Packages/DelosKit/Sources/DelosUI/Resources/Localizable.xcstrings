@@ -37134,6 +37134,526 @@
         }
       }
     },
+    "help_list_aspect_ratio": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tvar obrazu streamu. Rozlišení videa pak nabídne jen velikosti v tomto tvaru. Podle zařízení odpovídá této obrazovce, takže ji obraz vyplní bez pruhů."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Form des Streambilds. Die Videoauflösung listet dann nur Größen dieser Form. „Gerätenativ“ passt zu diesem Bildschirm, sodass das Bild ihn ohne Balken füllt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shape of the stream picture. Video resolution then lists only sizes of this shape. Device native matches this screen, so the picture fills it without bars."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La forma de la imagen del stream. Resolución de vídeo mostrará solo tamaños con esta forma. Nativa del dispositivo coincide con esta pantalla, así que la imagen la llena sin franjas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La forme de l'image du stream. Résolution vidéo ne liste alors que les tailles de cette forme. Natif de l'appareil correspond à cet écran, l'image le remplit donc sans bandes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリーム映像の形です。映像の解像度にはこの形のサイズだけが表示されます。「デバイスに合わせる」はこの画面に一致するため、映像が黒帯なしで画面全体に表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 화면의 비율이에요. 영상 해상도 목록에는 이 비율의 크기만 표시돼요. 기기 기본값은 이 화면에 맞춰서 여백 없이 화면을 채워요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O formato da imagem do stream. A resolução de vídeo passa a listar só tamanhos nesse formato. Nativo do dispositivo corresponde a esta tela, então a imagem a preenche sem barras."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Форма зображення стріму. Тоді в списку «Роздільність відео» будуть лише розміри цієї форми. «Як на пристрої» відповідає цьому екрану, тож зображення заповнює його без смуг."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流画面的形状。视频分辨率随后只列出这种形状的尺寸。“设备原生”与本屏幕一致，画面可铺满屏幕且无黑边。"
+          }
+        }
+      }
+    },
+    "help_list_aspect_ratio_16_10": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O něco vyšší než 16:9, běžný u notebooků a některých handheldů. Vyber ho, když má tato obrazovka nebo obrazovka PC poměr 16:10; hry ukážou trochu víc nahoře a dole."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas höher als 16:9, verbreitet bei Laptops und einigen Handhelds. Wähle sie, wenn dieser Bildschirm oder der des PCs 16:10 hat; Spiele zeigen dann oben und unten etwas mehr."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slightly taller than 16:9, common on laptops and some handhelds. Pick it when this screen or the PC's screen is 16:10; games show a bit more above and below."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo más alta que 16:9, habitual en portátiles y algunas consolas portátiles. Elígela si esta pantalla o la del PC es 16:10; los juegos muestran un poco más por arriba y por abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un peu plus haut que le 16:9, courant sur les portables et certaines consoles portables. Choisis-le si cet écran ou celui du PC est en 16:10 ; les jeux affichent un peu plus en haut et en bas."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "16:9より少し縦長で、ノートPCや一部の携帯機によく見られます。この画面またはPCの画面が16:10の場合に選んでください。ゲームの上下が少し多く表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "16:9보다 약간 세로로 길며 노트북과 일부 휴대용 기기에서 흔해요. 이 화면이나 PC 화면이 16:10일 때 선택하세요. 게임에서 위아래가 조금 더 보여요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um pouco mais alto que 16:9, comum em notebooks e alguns portáteis. Escolha quando esta tela ou a tela do PC for 16:10; os jogos mostram um pouco mais acima e abaixo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трохи вища за 16:9, поширена на ноутбуках і деяких портативних консолях. Обери її, якщо цей екран або екран ПК має 16:10; ігри показують трохи більше згори й знизу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比16:9略高，常见于笔记本电脑和部分掌机。本屏幕或电脑屏幕为16:10时选择它；游戏上下方会显示更多内容。"
+          }
+        }
+      }
+    },
+    "help_list_aspect_ratio_16_9": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardní tvar televizí a monitorů. Vyber ho, když má obrazovka PC poměr 16:9 nebo když je toto zařízení handheld či TV 16:9. Na vyšší nebo širší obrazovce budou mít obraz pruhy."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Standardform von TVs und Monitoren. Wähle sie, wenn der Bildschirm des PCs 16:9 hat oder dieses Gerät ein 16:9-Handheld oder -TV ist. Auf höheren oder breiteren Bildschirmen bekommt das Bild Balken."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The standard TV and monitor shape. Pick it when the PC's screen is 16:9 or this device is a 16:9 handheld or TV. On a taller or wider screen the picture gets bars."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La forma estándar de televisores y monitores. Elígela si la pantalla del PC es 16:9 o si este dispositivo es una consola portátil o un televisor 16:9. En una pantalla más alta o más ancha, la imagen tendrá franjas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La forme standard des TV et moniteurs. Choisis-la si l'écran du PC est en 16:9 ou si cet appareil est une console portable ou une TV 16:9. Sur un écran plus haut ou plus large, l'image a des bandes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テレビやモニターの標準的な形です。PCの画面が16:9の場合や、このデバイスが16:9の携帯機やテレビの場合に選んでください。より縦長または横長の画面では映像に黒帯が入ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반적인 TV와 모니터 비율이에요. PC 화면이 16:9이거나 이 기기가 16:9 휴대용 기기 또는 TV일 때 선택하세요. 더 길거나 넓은 화면에서는 여백이 생겨요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O formato padrão de TVs e monitores. Escolha quando a tela do PC for 16:9 ou este dispositivo for um portátil ou TV 16:9. Em uma tela mais alta ou mais larga, a imagem fica com barras."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стандартна форма телевізорів і моніторів. Обери її, якщо екран ПК має 16:9 або цей пристрій — портативна консоль чи телевізор 16:9. На вищому чи ширшому екрані з’являться смуги."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标准电视和显示器形状。电脑屏幕为16:9，或本设备是16:9掌机或电视时选择它。在更高或更宽的屏幕上，画面会出现黑边。"
+          }
+        }
+      }
+    },
+    "help_list_aspect_ratio_21_9": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultraširoký. Vyber ho pro ultraširoký monitor nebo telefon, případně pro hry, které podporují širší záběr. Na obrazovce 16:9 bude mít obraz pruhy nahoře a dole."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultrawide. Wähle sie für einen Ultrawide-Monitor oder ein entsprechendes Smartphone oder für Spiele mit breiterer Ansicht. Auf einem 16:9-Bildschirm bekommt das Bild oben und unten Balken."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultrawide. Pick it for an ultrawide monitor or phone, or games that support a wider view. On a 16:9 screen the picture gets bars above and below."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultrapanorámica. Elígela para un monitor o un móvil ultrapanorámico, o para juegos que admitan una vista más ancha. En una pantalla 16:9, la imagen tendrá franjas arriba y abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultralarge. Choisis-le pour un moniteur ou un téléphone ultralarge, ou pour les jeux qui gèrent une vue plus large. Sur un écran 16:9, l'image a des bandes en haut et en bas."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウルトラワイドです。ウルトラワイドのモニターやスマートフォン、より広い視野に対応したゲームに選んでください。16:9の画面では映像の上下に黒帯が入ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "울트라와이드예요. 울트라와이드 모니터나 휴대폰, 더 넓은 시야를 지원하는 게임에 선택하세요. 16:9 화면에서는 위아래에 여백이 생겨요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultrawide. Escolha para um monitor ou celular ultrawide, ou jogos que suportam uma visão mais larga. Em uma tela 16:9, a imagem fica com barras acima e abaixo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ультраширока. Обери її для ультраширокого монітора чи телефона або ігор, що підтримують ширший огляд. На екрані 16:9 з’являться смуги згори й знизу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超宽屏。适用于超宽显示器或手机，或支持更宽视野的游戏。在16:9屏幕上，画面上下会出现黑边。"
+          }
+        }
+      }
+    },
+    "help_list_aspect_ratio_32_9": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Super ultraširoký, jako dvě obrazovky 16:9 vedle sebe. Jen pro super ultraširoké monitory; jinde je obraz jen tenký proužek."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Super-Ultrawide, wie zwei 16:9-Bildschirme nebeneinander. Nur für Super-Ultrawide-Monitore; sonst ist das Bild ein schmaler Streifen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Super ultrawide, like two 16:9 screens side by side. Only for super ultrawide monitors; elsewhere the picture is a thin strip."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Superultrapanorámica, como dos pantallas 16:9 una al lado de otra. Solo para monitores superultrapanorámicos; en otras pantallas, la imagen es una franja estrecha."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Super ultralarge, comme deux écrans 16:9 côte à côte. Uniquement pour les moniteurs super ultralarges ; ailleurs, l'image n'est qu'une fine bande."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スーパーウルトラワイドで、16:9の画面を2つ並べたような形です。スーパーウルトラワイドモニター専用で、それ以外では映像が細い帯状になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "16:9 화면 두 개를 나란히 놓은 듯한 슈퍼 울트라와이드예요. 슈퍼 울트라와이드 모니터 전용이며, 다른 화면에서는 가느다란 띠처럼 보여요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Super ultrawide, como duas telas 16:9 lado a lado. Só para monitores super ultrawide; em outras telas, a imagem vira uma faixa fina."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Суперультраширока, як два екрани 16:9 поруч. Лише для суперультрашироких моніторів; на інших зображення буде вузькою смужкою."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超级超宽屏，相当于两块16:9屏幕并排。仅适用于超级超宽显示器；在其他屏幕上画面只是一条细带。"
+          }
+        }
+      }
+    },
+    "help_list_aspect_ratio_3_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyšší než 16:10, používá se u některých notebooků a tabletů, například zařízení Surface. Vyber ho, když má tato obrazovka nebo obrazovka PC poměr 3:2."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höher als 16:10, genutzt bei einigen Laptops und Tablets wie Surface-Geräten. Wähle sie, wenn dieser Bildschirm oder der des PCs 3:2 hat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taller than 16:10, used on some laptops and tablets such as Surface devices. Pick it when this screen or the PC's screen is 3:2."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más alta que 16:10, usada en algunos portátiles y tabletas como los dispositivos Surface. Elígela si esta pantalla o la del PC es 3:2."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus haut que le 16:10, utilisé sur certains portables et tablettes comme les appareils Surface. Choisis-le si cet écran ou celui du PC est en 3:2."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "16:10より縦長で、Surfaceなど一部のノートPCやタブレットで使われています。この画面またはPCの画面が3:2の場合に選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "16:10보다 세로로 길며 Surface 기기 같은 일부 노트북과 태블릿에서 사용돼요. 이 화면이나 PC 화면이 3:2일 때 선택하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais alto que 16:10, usado em alguns notebooks e tablets, como os dispositivos Surface. Escolha quando esta tela ou a tela do PC for 3:2."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вища за 16:10, використовується на деяких ноутбуках і планшетах, як-от пристрої Surface. Обери її, якщо цей екран або екран ПК має 3:2."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比16:10更高，用于部分笔记本电脑和平板，例如Surface设备。本屏幕或电脑屏幕为3:2时选择它。"
+          }
+        }
+      }
+    },
+    "help_list_aspect_ratio_4_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starší, téměř čtvercový tvar. Vyber ho pro retro hry a emulátory určené pro 4:3; na široké obrazovce bude mít obraz pruhy po stranách."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die ältere, fast quadratische Form. Wähle sie für Retro-Spiele und Emulatoren, die für 4:3 gemacht sind; auf breiten Bildschirmen bekommt das Bild seitliche Balken."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The older, almost square shape. Pick it for retro games and emulators made for 4:3; on a wide screen the picture gets bars at the sides."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La forma antigua, casi cuadrada. Elígela para juegos retro y emuladores pensados para 4:3; en una pantalla ancha, la imagen tendrá franjas a los lados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'ancienne forme, presque carrée. Choisis-la pour les jeux rétro et les émulateurs conçus en 4:3 ; sur un écran large, l'image a des bandes sur les côtés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "昔ながらの、ほぼ正方形の形です。4:3向けに作られたレトロゲームやエミュレーターに選んでください。ワイド画面では映像の左右に黒帯が入ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예전의 거의 정사각형에 가까운 비율이에요. 4:3용으로 만든 레트로 게임과 에뮬레이터에 선택하세요. 넓은 화면에서는 양옆에 여백이 생겨요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O formato antigo, quase quadrado. Escolha para jogos retrô e emuladores feitos para 4:3; em uma tela larga, a imagem fica com barras nas laterais."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Старіша, майже квадратна форма. Обери її для ретроігор та емуляторів, створених під 4:3; на широкому екрані з’являться смуги з боків."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "较旧、接近正方形的形状。适用于为4:3制作的复古游戏和模拟器；在宽屏上，画面两侧会出现黑边。"
+          }
+        }
+      }
+    },
+    "help_list_aspect_ratio_native": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použije tvar této obrazovky. Obraz ji vyplní od kraje ke kraji, bez černých pruhů a bez oříznutí. Nejlepší volba pro většinu lidí."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzt die Form dieses Bildschirms. Das Bild füllt ihn randlos, ohne schwarze Balken und ohne Beschnitt. Für die meisten die beste Wahl."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses the shape of this screen. The picture fills it edge to edge, with no black bars and nothing cut off. The best choice for most people."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa la forma de esta pantalla. La imagen la llena de borde a borde, sin franjas negras y sin recortes. La mejor opción para la mayoría."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilise la forme de cet écran. L'image le remplit d'un bord à l'autre, sans bandes noires ni rognage. Le meilleur choix pour la plupart des gens."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画面の形を使います。映像が端から端まで表示され、黒帯も切れる部分もありません。ほとんどの人に最適な選択です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 화면의 비율을 사용해요. 검은 여백이나 잘리는 부분 없이 화면을 가장자리까지 채워요. 대부분의 사용자에게 가장 좋은 선택이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa o formato desta tela. A imagem a preenche de ponta a ponta, sem barras pretas e sem cortes. A melhor opção para a maioria das pessoas."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовує форму цього екрана. Зображення заповнює його від краю до краю, без чорних смуг і без обрізання. Найкращий вибір для більшості."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用本屏幕的形状。画面从边到边铺满屏幕，没有黑边，也不会裁切。适合大多数人的最佳选择。"
+          }
+        }
+      }
+    },
     "help_list_audio_config": {
       "extractionState": "manual",
       "localizations": {
@@ -72552,396 +73072,6 @@
         }
       }
     },
-    "resolution_1080p": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1080p"
-          }
-        }
-      }
-    },
-    "resolution_1440p": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1440p"
-          }
-        }
-      }
-    },
-    "resolution_360p": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "360p"
-          }
-        }
-      }
-    },
-    "resolution_480p": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "480p"
-          }
-        }
-      }
-    },
-    "resolution_4k": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4K"
-          }
-        }
-      }
-    },
-    "resolution_720p": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "720p"
-          }
-        }
-      }
-    },
     "row_badge_custom": {
       "extractionState": "manual",
       "localizations": {
@@ -75148,6 +75278,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存"
+          }
+        }
+      }
+    },
+    "settings_aspect_native": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nativní zařízení (%1$@)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerät nativ (%1$@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device native (%1$@)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nativa del dispositivo (%1$@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natif de l’appareil (%1$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイスネイティブ（%1$@）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 기본 (%1$@)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nativa do dispositivo (%1$@)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рідне для пристрою (%1$@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备原生（%1$@）"
           }
         }
       }
@@ -87526,71 +87721,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "自定义（%1$@）"
-          }
-        }
-      }
-    },
-    "settings_resolution_device_aspect": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · poměr stran %2$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · Seitenverhältnis des %2$@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@ aspect ratio"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · relación de aspecto del %2$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · format de l’écran %2$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@のアスペクト比"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@ 화면비"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · proporção do %2$@"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · співвідношення сторін %2$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@ 宽高比"
           }
         }
       }
@@ -115323,6 +115453,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "滚动摇杆"
+          }
+        }
+      }
+    },
+    "title_aspect_ratio": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poměr stran"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seitenverhältnis"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspect ratio"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relación de aspecto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format d’image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アスペクト比"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 비율"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proporção da tela"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Співвідношення сторін"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宽高比"
           }
         }
       }

@@ -1099,24 +1099,28 @@ keeps one per profile the same way (key `stream.<profile id>`), lenient and clam
 
 | Field | Android key | Default | Values |
 |---|---|---|---|
-| `resolution` | `list_resolution` | nil: the display's resolution capped at 1080p (`StreamResolution.forDisplay`) | the six presets (360p to 4K), on a display that is not 16:9 the 720, 1080, 1440 and 2160-line presets in its aspect ratio, and the display's own, portrait too on a squarish display (`StreamChoices.resolutions`) |
+| `resolution` | `list_resolution` | nil: the display's resolution capped at 1080p (`StreamResolution.forDisplay`) | the four steps of the chosen aspect ratio and the display's own, portrait too on a squarish display (`StreamChoices.resolutions`) |
 | `fps` | `list_fps` | 60 | 30, 60, 90, 120 up to the display's highest rate (`maximumFramesPerSecond`, at least 60, 2 Hz to spare), and that rate when it is none of them (`StreamChoices.frameRates`) |
 | `bitrateKbps` | `seekbar_bitrate_kbps` | nil: `StreamPlan.defaultBitrateKbps` of the resolution and frame rate, so it follows them until the slider moves | 1 to 1000 Mbps in steps of 1 Mbps |
 | `codec` | `video_format` (same stored values) | Automatic | Automatic (H.264, HEVC), AV1, HEVC, H.264, each only when the device decodes it (`VideoCodec.choices`); `formats(decodable:)` is what the stream offers, Android's decoder choice |
 | `playAudioOnHost` | `checkbox_host_audio` | off | |
 
-Android caps the presets by the display and the decoder; VideoToolbox decodes 4K on every device of the minimum systems,
-so all six are offered. Android has only the 16:9 presets, which letterbox on an iPad's 4:3 panel; here a display more than
-2 % away from 16:9 also gets `StreamChoices.aspectPresets`: the 720, 1080, 1440 and 2160 lines at the display's landscape
-aspect, widths rounded to even, none beyond 3840 × 2160 (13" iPad Pro: 960x720, 1440x1080, 1920x1440, 2880x2160; iPhone
-14 Pro Max: 1560x720, 2340x1080, 3122x1440), labelled "1080p · 1440x1080"; one that equals the display's own resolution
-keeps its Native name. Only an iPhone gives the native resolutions a safe area (a notch or the Dynamic Island, Android's
-display cutout); an iPad's status bar and home indicator insets are none, so its Native is the whole panel
-(`StreamDevice.current`). A stored value the device does not offer is replaced when Settings opens (`StreamChoices.normalized`,
-Android's `normalize`): the last preset, 60 fps, Automatic. Android has no "Automatic" resolution: here it is the first
-choice and reads "Automatic · 1920x884" (`videoformat_auto` and the display's resolution, joined by
-`settings_screen_dot_join`). Optimize game settings (GeForce Experience's `sops`) is no setting: DELOS for Android always
-sends it off, and so does `StreamPlan`.
+The first row of the Video section is the aspect ratio (`list_aspect_ratio`, `AspectRatios`, a port of Android's
+`AspectRatios.kt`): Device native (the default, labelled with the screen's ratio, "Device native (4:3)"), 16:9, 16:10, 21:9,
+32:9, 4:3 and 3:2. It only filters the resolution list; the stream uses the chosen resolution. Each ratio offers four steps
+(HD, Full HD, 2K, 4K in its shape: wide shapes keep the class's height, tall ones its width); Device native offers them in
+the screen's shape plus the screen itself (13" iPad Pro: 1280 × 960, 1920 × 1440, 2560 × 1920, Native (2752 × 2064)). Sizes
+above 4K plus a quarter (`AspectRatios.pixelLimit`) are left out. Every resolution is labelled by its numbers
+(`AspectRatios.name`); one that equals the display's own resolution keeps its Native name and stays only in Device native or
+a ratio of the same shape. A new ratio keeps the resolution when it is among its steps, else takes the step of the same
+width, else the nearest height (`AspectRatios.closest`). Only an iPhone gives the native resolutions a safe area (a notch or
+the Dynamic Island, Android's display cutout); an iPad's status bar and home indicator insets are none, so its Native is the
+whole panel (`StreamDevice.current`). A stored value the device does not offer is replaced when Settings opens
+(`StreamChoices.normalized`, Android's `normalize`, checked against every ratio's sizes so the filter alone never drops one):
+the last preset, 60 fps, Automatic. Android has no "Automatic" resolution: here it is the first choice and reads
+"Automatic · 1920 × 884" (`videoformat_auto` and the display's resolution, joined by `settings_screen_dot_join`).
+Optimize game settings (GeForce Experience's `sops`) is no setting: DELOS for Android always sends it off, and so does
+`StreamPlan`.
 
 `SettingsScreen` (DelosUI) is Android's settings screen: on a stage that is not compact the title at (150, 124), the
 tabs between their L1 and R1 badges at y 206, centred, the rows from y 312 and the 520 px description panel 56 px to

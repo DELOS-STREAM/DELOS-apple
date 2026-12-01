@@ -29,31 +29,32 @@ import Testing
 
     @Test func theIPadOffersFourByThreeStreams() {
         let labels = StreamSettingsForm(settings: StreamSettings(), device: iPad13).resolutionOptions.map(\.label)
-        // Automatic is the display scaled into 1920 × 1080: a 1080-line 4:3 stream
-        #expect(labels.first == L("settings_screen_dot_join", L("videoformat_auto"), "1440x1080"))
-        // The display's aspect presets are named by the device's aspect ratio, not by their bare size (owner, 2026-11-29)
-        let values = StreamSettingsForm(settings: StreamSettings(), device: iPad13).resolutionOptions.map(\.value)
-        for (preset, width, height) in [("resolution_720p", 960, 720), ("resolution_1080p", 1440, 1080),
-                                        ("resolution_1440p", 1920, 1440), ("resolution_4k", 2880, 2160)] {
-            let label = L("settings_resolution_device_aspect", L(preset), StreamSettingsForm.deviceName)
-            #expect(labels.firstIndex(of: label).map { values[$0] } == StreamResolution(width: width, height: height))
-        }
-        // The 16:9 presets and the display's own resolution stay
-        #expect(labels.contains(L("settings_screen_dot_join", L("resolution_1080p"), "16:9"))
-                && labels.contains(L("settings_resolution_native", "2752x2064")))
-        #expect(labels.count == 1 + 6 + 4 + 1)
-        // A 16:9 display has no presets of its own
-        #expect(StreamSettingsForm(settings: StreamSettings(), device: tv).resolutionOptions.count == 1 + 6)
+        // Automatic is the display scaled into 1920 × 1080; then Device native's steps by their numbers (4:3's 3840 × 2880 is
+        // above the decoder's limit) with the display's own size named Native
+        #expect(labels == [L("settings_screen_dot_join", L("videoformat_auto"), "1440 × 1080"), "1280 × 960", "1920 × 1440",
+                           "2560 × 1920", L("settings_resolution_native", "2752 × 2064")])
+        #expect(StreamSettingsForm(settings: StreamSettings(), device: tv).resolutionOptions.map(\.label).dropFirst()
+            == ["1280 × 720", L("settings_resolution_native", "1920 × 1080"), "2560 × 1440", "3840 × 2160"])
     }
 
-    @Test func aDisplayAspectPresetCanBeChosen() throws {
-        var form = StreamSettingsForm(settings: StreamSettings(), device: iPad11)
-        let index = try #require(form.resolutionOptions.firstIndex { $0.value == StreamResolution(width: 1566, height: 1080) })
-        form.pick("list_resolution", option: index)
-        #expect(form.settings.resolution == StreamResolution(width: 1566, height: 1080))
-        #expect(form.catalogRow("list_resolution")?.value
-            == .choice(label: L("settings_resolution_device_aspect", L("resolution_1080p"), StreamSettingsForm.deviceName),
-                       options: form.resolutionOptions.map(\.label), selected: index))
+    @Test func aNewAspectRatioPicksAFittingResolution() throws {
+        var form = StreamSettingsForm(settings: StreamSettings(resolution: StreamResolution(width: 1920, height: 1080)), device: tv)
+        let row = try #require(form.catalogRow("list_aspect_ratio"))
+        #expect(row.value == .choice(label: L("settings_aspect_native", "16:9"),
+                                     options: [L("settings_aspect_native", "16:9"), "16:9", "16:10", "21:9", "32:9", "4:3", "3:2"], selected: 0))
+        #expect(row.help == L("settings_aspect_native", "16:9") + "\n" + L("help_list_aspect_ratio_native"))
+        // Same width first (Full HD 16:10 is 1920 × 1200), else the nearest height
+        form.pick("list_aspect_ratio", option: 2)
+        #expect(form.settings.text(.aspectRatio) == "16:10")
+        #expect(form.settings.resolution == StreamResolution(width: 1920, height: 1200))
+        form.step("list_aspect_ratio", by: 1)
+        #expect(form.settings.resolution == StreamResolution(width: 2560, height: 1080))
+        #expect(form.resolutionOptions.compactMap(\.value) == [StreamResolution(width: 1720, height: 720),
+            StreamResolution(width: 2560, height: 1080), StreamResolution(width: 3440, height: 1440)])
+        // Automatic stays Automatic
+        var automatic = StreamSettingsForm(settings: StreamSettings(), device: tv)
+        automatic.pick("list_aspect_ratio", option: 5)
+        #expect(automatic.settings.resolution == nil)
     }
 
     // MARK: Settings

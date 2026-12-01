@@ -56,7 +56,7 @@ struct SettingsScreen: View {
     private let appearances = AppearanceStore()
 
     /// The row the screen opens with.
-    static let initialFocus = StreamSettingsForm.resolution
+    static let initialFocus = StreamSettingsForm.aspectRatio
 
     init(profileID: String, appearance: Binding<Appearance>, focus: FocusModel, navigator: Navigator, feedback: Feedback?, actions: ShellActions,
          tab: SettingsTab? = nil) {
@@ -73,7 +73,7 @@ struct SettingsScreen: View {
     /// The first row of [tab], which the screen opens with on that tab (the shell's own rows come first, as on Android).
     static func firstRow(_ tab: SettingsTab) -> String {
         switch tab {
-        case .stream: StreamSettingsForm.resolution
+        case .stream: StreamSettingsForm.aspectRatio
         case .display: "list_video_scale_mode"
         case .audio: "list_audio_config"
         case .controls: "checkbox_multi_controller"

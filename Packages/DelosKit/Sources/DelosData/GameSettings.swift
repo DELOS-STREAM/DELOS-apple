@@ -55,9 +55,10 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         public static let rumbleDevice = Key("checkbox_enable_device_rumble")
         public static let rumbleStrength = Key("seekbar_vibrate_fallback_strength")
 
-        /// `STREAM_KEYS`: Video (HDR under the codec, SettingsLayout.kt:22-23), Timing, Network.
+        /// `STREAM_KEYS`: Video (the aspect ratio first, then HDR under the codec, SettingsLayout.kt:14-23), Timing, Network.
         public static let stream: [Key] = [
-            .resolution, .frameRate, .bitrate, .codec, .hdr, Key("edit_diy_w_h"), Key("custom_refresh_rate"), Key("edit_diy_bitrate"),
+            Key(SettingKey.aspectRatio.rawValue), .resolution, .frameRate, .bitrate, .codec, .hdr, Key("edit_diy_w_h"),
+            Key("custom_refresh_rate"), Key("edit_diy_bitrate"),
             Key("seekbar_metered_bitrate_kbps"), Key("checkbox_unlock_fps"),
             .framePacing, Key("checkbox_async_decode"),
             Key("checkbox_prevent_packet_loss"),

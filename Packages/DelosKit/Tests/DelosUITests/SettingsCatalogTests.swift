@@ -17,7 +17,7 @@ import Testing
 
     /// Every key of Android's preferences.xml, in its order.
     static let androidXMLKeys = """
-        list_resolution list_fps seekbar_bitrate_kbps seekbar_metered_bitrate_kbps frame_pacing checkbox_async_decode checkbox_sgsr \
+        list_aspect_ratio list_resolution list_fps seekbar_bitrate_kbps seekbar_metered_bitrate_kbps frame_pacing checkbox_async_decode checkbox_sgsr \
         list_sgsr_quality seekbar_sgsr_sharpness list_sgsr_supersampling_level list_frame_generation pref_low_latency_frame_balance checkbox_ultra_low_latency \
         checkbox_use_virtual_display checkbox_auto_orientation checkbox_auto_invert_video_resolution checkbox_enable_view_top_center \
         seekbar_resolution_scale_factor list_video_scale_mode list_vrr edit_diy_w_h edit_diy_bitrate custom_refresh_rate \
@@ -167,7 +167,7 @@ import Testing
     @Test func theStreamTabFollowsAndroid() {
         let form = StreamSettingsForm(settings: StreamSettings(), device: phone)
         #expect(form.rows(.stream).map(\.id) == [
-            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "seekbar_metered_bitrate_kbps", "frame_pacing",
+            "list_aspect_ratio", "list_resolution", "list_fps", "seekbar_bitrate_kbps", "seekbar_metered_bitrate_kbps", "frame_pacing",
             "checkbox_async_decode", "edit_diy_w_h", "edit_diy_bitrate",
             "custom_refresh_rate", "video_format", "checkbox_unlock_fps", "checkbox_prevent_packet_loss",
         ])
@@ -220,7 +220,7 @@ import Testing
         var form = StreamSettingsForm(settings: StreamSettings(), device: phone)
         #expect(form.setText("edit_diy_w_h", "19x") == "Use width x height, for example 1920x1080")
         #expect(form.setText("edit_diy_w_h", " 3000X1500 ") == nil)
-        #expect(form.resolutionOptions.last?.label == "Custom (3000x1500)")
+        #expect(form.resolutionOptions.last?.label == "Custom (3000 × 1500)")
         #expect(form.setText("custom_refresh_rate", "0") == "Enter a frame rate above 0 and up to 1000")
         #expect(form.setText("custom_refresh_rate", "47.950") == nil)
         #expect(form.settings.text(.customRefreshRate) == "47.95")
@@ -266,8 +266,8 @@ import Testing
 
     @Test func theNotchGivesFullscreenResolutions() {
         let labels = StreamSettingsForm(settings: StreamSettings(), device: phone).resolutionOptions.map(\.label)
-        #expect(labels.contains("Native (2556x1290)"))
-        #expect(labels.contains("Native fullscreen (2796x1290)"))
+        #expect(labels.contains("Native (2556 × 1290)"))
+        #expect(labels.contains(L("settings_resolution_native_fullscreen", "2796 × 1290")))
     }
 
     @Test func theStatisticsOverlayIsTwoSwitches() {

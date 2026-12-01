@@ -35,7 +35,7 @@ struct GameSettingsScreen: View {
     static let resetAllID = "game-reset-all"
     static let space = "game-settings"
 
-    static func firstFocus() -> String { StreamSettingsForm.resolution }
+    static func firstFocus() -> String { StreamSettingsForm.aspectRatio }
 
     init(hostID: String, app: HostApp, focus: FocusModel, navigator: Navigator, actions: ShellActions, profileID: String) {
         self.hostID = hostID

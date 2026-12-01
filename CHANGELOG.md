@@ -7,10 +7,17 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+
+- **Aspect ratio setting**: A new first row in Stream settings picks the shape of the stream: the device's own shape,
+  16:9, 16:10, 21:9, 32:9, 4:3 or 3:2. Video resolution then lists four sizes of that shape, and changing the shape picks
+  the closest size for you.
+
 ### Changed
 
 - **Clearer settings help**: Every option now explains what it does and when to pick it, in all ten languages. Each palette
   has its own description too.
+- **Resolutions by their numbers**: Resolutions show their exact size, such as 1920 × 1080, instead of names like 1080p.
 
 ### Fixed
 
@@ -24,11 +31,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   when the interruption ends or DELOS becomes active again.
 - The PlayStation settings' Stream tab is ordered as on PC: resolution, frame rate, bitrate with Automatic bitrate right
   under it, codec, HDR, higher bitrate, then frame pacing in its own Timing section. Every PlayStation settings tab now
-  groups its rows under the same section headings as DELOS for Android (for example Picture, Enhancement, Displays and
+  groups its rows under the same section headings as the main Settings (for example Picture, Enhancement, Displays and
   Statistics); Picture-in-Picture moves from Network to Picture → Displays.
 - A console that refuses a stream for its Remote Play version now says the version is not supported yet and to update
-  the console's system software or DELOS. PlayStation texts, the rumble intensity help and other help texts use DELOS
-  for Android's latest wording, and Korean texts use the polite 해요 style.
+  the console's system software or DELOS. PlayStation texts, the rumble intensity help and other help texts use the latest
+  wording, and Korean texts use the polite 해요 style.
 
 ### Added
 
@@ -277,8 +284,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   "Remember mouse mode" switch is gone.
 - **Higher frame rates**: Frame rate also offers 144, 165 and 240 FPS on a display that reaches them, or on any display
   with Show all frame rates. A 144, 165 or 240 Hz display's own rate keeps its Native label.
-- **Settings grouped by topic**: every Settings tab now lists its rows in sections of related items, the same as DELOS
-  for Android: for example Controls has Controllers, Rumble, Motion sensors, Mouse and touch, Physical keyboard,
+- **Settings grouped by topic**: every Settings tab now lists its rows in sections of related items: for example
+  Controls has Controllers, Rumble, Motion sensors, Mouse and touch, Physical keyboard,
   On-screen keyboard, Send keys and Clipboard, and About puts the language next to the version. HDR sits in Stream →
   Video right under the codec, as part of the stream's format. No setting changed its value or behavior.
 - **Focus-first touch**: the first tap on an unfocused library cover selects it and shows its background and info;

@@ -17,6 +17,8 @@ public enum StoredSetting: Codable, Equatable, Hashable, Sendable {
 
 /// A setting of Settings that DELOS for Android stores under [rawValue] in the profile's preferences.
 public enum SettingKey: String, CaseIterable, Codable, Sendable {
+    /// The stream's aspect ratio (Android `AspectRatios.KEY`, 1.6.1): filters the resolutions; Device native by default.
+    case aspectRatio = "list_aspect_ratio"
     case meteredBitrate = "seekbar_metered_bitrate_kbps"
     case asyncDecode = "checkbox_async_decode"
     case frameGeneration = "list_frame_generation"
@@ -97,6 +99,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     /// Android's default (`android:defaultValue`; a slider without one starts at its minimum).
     public var defaultValue: StoredSetting {
         switch self {
+        case .aspectRatio: .text(AspectRatios.native)
         case .frameGeneration: .text("0")
         case .meteredBitrate: .int(0)
         case .asyncDecode: .bool(false)
@@ -202,6 +205,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     /// The stored values a choice may have (`android:entryValues`); nil for a setting that is not a list.
     public var choices: [String]? {
         switch self {
+        case .aspectRatio: AspectRatios.choices
         case .frameGeneration: ["0", "2", "3", "4"]
         case .upscalerMode: ["standard", "sharpen"]
         case .upscalerSupersampling: ["1", "2"]

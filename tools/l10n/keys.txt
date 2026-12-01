@@ -457,12 +457,6 @@ settings_fps_native
 category_video_settings
 category_host_settings
 title_resolution_list
-resolution_360p
-resolution_480p
-resolution_720p
-resolution_1080p
-resolution_1440p
-resolution_4k
 title_fps_list
 fps_30
 fps_60
@@ -1817,3 +1811,13 @@ stream_menu_section_controller
 stream_menu_section_input
 stream_menu_section_pc
 stream_screenshot_failed
+title_aspect_ratio
+help_list_aspect_ratio
+settings_aspect_native
+help_list_aspect_ratio_native
+help_list_aspect_ratio_16_9
+help_list_aspect_ratio_16_10
+help_list_aspect_ratio_21_9
+help_list_aspect_ratio_32_9
+help_list_aspect_ratio_4_3
+help_list_aspect_ratio_3_2

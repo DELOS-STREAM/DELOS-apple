@@ -55,6 +55,9 @@ enum SettingsCatalog {
     /// Every row, in Android's order, in the app's language (built once: the app language does not change while it runs).
     static let all: [CatalogSpec] = [
             CatalogSpec(
+                id: "list_aspect_ratio", tab: .stream, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.aspectRatio,
+                label: L("title_aspect_ratio"), help: L("help_list_aspect_ratio"), kind: .typed),
+            CatalogSpec(
                 id: "list_resolution", tab: .stream, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.resolution,
                 label: L("title_resolution_list"), help: L("help_list_resolution"), kind: .typed),
             CatalogSpec(
