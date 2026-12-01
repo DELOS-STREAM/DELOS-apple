@@ -151,12 +151,12 @@ struct AppearanceForm: Equatable {
 
     private var paletteRow: SettingRow {
         let label = Self.label(appearance.palette)
-        // A palette needs no explanation of its own: the description panel shows its three colors
+        // Each palette has its own text (Android `NativeSettingsHelp.kt:69 · palettes`); Material You leaves the row off with its note
         return SettingRow(
             id: Self.palette, tab: .appearance, section: interface, icon: Symbols.palette, label: L("settings_native_palette_title"),
             value: .choice(label: label, options: PaletteName.allCases.map(Self.label), selected: PaletteName.allCases.firstIndex(of: appearance.palette)),
             help: Self.details(
-                value: label, explanation: nil,
+                value: label, explanation: materialYouOn ? nil : L("settings_native_help_palette_\(appearance.palette.rawValue)"),
                 about: L(materialYouOn ? "settings_native_needs_material_you_off" : "settings_native_palette_description")),
             swatch: Self.swatch(appearance.palette), enabled: !materialYouOn)
     }
@@ -251,9 +251,11 @@ struct AppearanceForm: Equatable {
             value: .toggle(appearance.haptics), help: L("settings_native_haptics_description"))
     }
 
-    /// `NativeSettingsHelp.details`: the chosen value with its explanation, a blank line, then what the row does.
+    /// `NativeSettingsHelp.details` (Android `NativeSettingsHelp.kt:17`, owner 2026-12-01): the chosen value with its own
+    /// explanation alone; what the row does only when the value has no text of its own.
     static func details(value: String, explanation: String?, about: String?) -> String {
-        [explanation.map { "\(value)\n\($0)" } ?? value, about].compactMap { $0 }.joined(separator: "\n\n")
+        if let explanation, !explanation.isEmpty { return "\(value)\n\(explanation)" }
+        return about ?? value
     }
 
     // MARK: Changes

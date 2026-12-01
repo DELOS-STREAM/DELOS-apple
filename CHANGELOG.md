@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Changed
+
+- **Clearer settings help**: Every option now explains what it does and when to pick it, in all ten languages. Each palette
+  has its own description too.
+
 ### Fixed
 
 - Focus rings now enter with their focused items, including the start screen's PC / PlayStation switch, settings tabs,

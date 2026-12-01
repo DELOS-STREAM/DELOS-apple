@@ -799,15 +799,16 @@ struct StreamSettingsForm: Equatable {
         Self.details(value: value, explanation: explanation, unavailable: unavailable, note: contextNote(spec.id), about: spec.help)
     }
 
-    /// `SettingsHelp.details`: the chosen [value] with its [explanation], the note that it is unavailable and the [note] the
-    /// other settings add, a blank line, then what the setting does ([about]).
+    /// `SettingsHelp.details` (Android `SettingsHelp.kt:43`, owner 2026-12-01): the chosen [value] with its own [explanation] alone,
+    /// never followed by what the setting does; the setting's description ([about]) only when there is no chosen value with a
+    /// text of its own. The note that it is unavailable and the [note] the other settings add follow either.
     static func details(value: String?, explanation: String?, unavailable: Bool, note: String? = nil, about: String?) -> String {
-        let state = [
-            value.flatMap { value in explanation.map { "\(value)\n\($0)" } },
+        let head = value.flatMap { value in explanation.flatMap { $0.isEmpty ? nil : "\(value)\n\($0)" } } ?? about
+        return [
+            head?.isEmpty == false ? head : nil,
             unavailable ? L("help_note_unavailable") : nil,
             note,
         ].compactMap { $0 }.joined(separator: "\n")
-        return [state, about ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     // MARK: Changes

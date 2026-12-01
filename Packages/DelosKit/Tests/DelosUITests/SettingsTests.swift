@@ -38,7 +38,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         let grouped = form.rows(.stream).groupedBySection().map(\.id)
         #expect(grouped.firstIndex(of: StreamSettingsForm.hdr) == grouped.firstIndex(of: "video_format").map { $0 + 1 })
         #expect(row.label == "HDR video")
-        #expect(row.help == "Brighter highlights and richer color. Needs app, PC GPU, decoder and screen support (10-bit HEVC, AV1 or PyroWave).")
+        #expect(row.help == L("help_checkbox_enable_hdr"))
         #expect(row.value == .toggle(false))
         let on = form.step(StreamSettingsForm.hdr, by: 1)
         #expect(on)
@@ -100,7 +100,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         guard case let .choice(codec, codecs, _) = value("video_format") else { Issue.record("codec"); return }
         #expect(codec == "Automatic")
         #expect(codecs == ["Automatic", "H.264", "HEVC (H.265)"])
-        #expect(rows.first { $0.id == "video_format" }?.help.hasPrefix("Automatic\nPicks H.264 or HEVC.") == true)
+        #expect(rows.first { $0.id == "video_format" }?.help == "Automatic\n" + L("help_video_format_auto"))
         let hostAudio = form.rows(.audio).first { $0.id == "checkbox_host_audio" }
         #expect(hostAudio?.value == .toggle(false))
         #expect(hostAudio?.label == "Sound on the PC")
@@ -187,10 +187,11 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
     }
 
     @Test func theHelpPutsTheValueBeforeWhatTheSettingDoes() {
+        // A chosen value with its own text shows that text alone (Android SettingsHelp.kt:43, owner 2026-12-01)
         #expect(StreamSettingsForm.details(value: "1080p", explanation: "Requests a 1920 × 1080 stream.", unavailable: false, about: "About.")
-            == "1080p\nRequests a 1920 × 1080 stream.\n\nAbout.")
+            == "1080p\nRequests a 1920 × 1080 stream.")
         #expect(StreamSettingsForm.details(value: "x", explanation: nil, unavailable: true, about: "About.")
-            == "The saved choice is unavailable\n\nAbout.")
+            == "About.\n" + L("help_note_unavailable"))
         #expect(StreamSettingsForm.details(value: "x", explanation: nil, unavailable: false, about: "About.") == "About.")
     }
 
@@ -205,7 +206,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         let buttons = try #require(rows.first)
         #expect(buttons.label == "Stream menu buttons")
         #expect(buttons.value == .choice(label: "Not set", options: ["Not set", "Record buttons"], selected: 0))
-        #expect(buttons.help.hasPrefix("Not set\n\nA tap of Guide or Back opens the stream menu"))
+        #expect(buttons.help == L("settings_native_menu_buttons_description"))
         form.setMenuButtons([.r3, .l3])
         #expect(form.settings.streamMenuButtons == ["l3", "r3"])
         #expect(form.streamMenuRows(.controls)[0].value == .choice(label: "L3 + R3", options: ["Not set", "Record buttons"], selected: nil))

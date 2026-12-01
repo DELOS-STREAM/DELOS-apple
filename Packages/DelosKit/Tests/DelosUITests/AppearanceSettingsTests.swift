@@ -45,12 +45,13 @@ import Testing
 
     @Test func theClockAndScaleRowsHaveAndroidsHelp() {
         var appearance = Appearance()
-        #expect(AppearanceForm(appearance: appearance).rows(.appearance)[3].help == "System\n\nTime format in the status bar.")
+        // System has no text of its own here (Android's names Android's setting): the row's description shows
+        #expect(AppearanceForm(appearance: appearance).rows(.appearance)[3].help == L("settings_native_clock_description"))
         appearance.clock = .h12
         let rows = AppearanceForm(appearance: appearance).rows(.appearance)
-        #expect(rows[3].help == "12-hour\n12-hour clock with AM or PM.\n\nTime format in the status bar.")
+        #expect(rows[3].help == "12-hour\n" + L("settings_native_help_clock_12"))
         #expect(rows[8].label == "Interface scale")
-        #expect(rows[8].help == "Size of text, status bar and button hints.")
+        #expect(rows[8].help == L("settings_native_scale_description"))
     }
 
     @Test func theScaleStepsOnItsGridAndStopsAtItsEnds() {
@@ -87,9 +88,9 @@ import Testing
         let rows = AppearanceForm(appearance: appearance).rows(.appearance)
         #expect(rows[1].swatch == hsl(150, 90, 60))
         #expect(rows[0].swatch == nil)
-        #expect(rows[0].help == "Dark\nDark surfaces with light text.\n\nDark or light interface.")
-        #expect(rows[1].help == "Seafoam\n\nColors of the interface and animated backgrounds.")
-        #expect(rows[4].help == "Contour\nSmooth moving contour lines in the selected colors.")
+        #expect(rows[0].help == "Dark\n" + L("settings_native_help_theme_dark"))
+        #expect(rows[1].help == "Seafoam\n" + L("settings_native_help_palette_mint"))
+        #expect(rows[4].help == "Contour\n" + L("settings_native_help_background_contour"))
         #expect(AppearanceForm(appearance: appearance).rows(.audio)[0].value == .toggle(true))
     }
 
@@ -97,7 +98,7 @@ import Testing
         var appearance = Appearance()
         var rows = AppearanceForm(appearance: appearance).rows(.appearance)
         #expect(rows[2].label == "Match the app's colors" && rows[2].value == .toggle(true))
-        #expect(rows[2].help == "The animated background takes the main color of the selected app's background image.")
+        #expect(rows[2].help == L("settings_native_match_colors_description"))
         #expect(rows[5].label == "App background" && rows[5].value == .toggle(true))
         #expect(rows[6].label == "App background blur")
         #expect(rows[6].value == .slider(value: 5, range: 0...40, step: 5, divisor: 1, unit: " px"))

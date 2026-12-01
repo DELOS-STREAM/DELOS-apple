@@ -12,7 +12,7 @@ import Testing
         #expect(row.icon == Symbols.language)
         #expect(row.label == "Language")
         #expect(row.value == .appSettings(language: "Czech"))
-        #expect(row.help == "Language of the shell, its help and the stream messages.")
+        #expect(row.help == L("help_list_languages"))
     }
 
     @Test func regionalLanguageNameDoesNotCollapseToTheGenericLanguage() throws {
