@@ -3,11 +3,14 @@ import Foundation
 
 enum Tutorial {
     /// The tutorial's three chapters (owner, 2026-11-24): getting around, playing, the PlayStation's own buttons.
-    enum Chapter: Sendable, Hashable {
-        case navigate
+    enum Chapter: Int, Sendable, Hashable {
+        case navigate = 1
         case play
         case playStation
-        
+
+        /// Its number on its card ("Chapter 1").
+        var number: Int { rawValue }
+
         var titleKey: String {
             switch self {
             case .navigate: return "tutorial_chapter_navigate"
@@ -63,6 +66,37 @@ enum Tutorial {
             case .tap: return 1800
             }
         }
+
+        /// Where the finger is at [t] (0 to 1 of the cycle) in stage pixels from the stage's middle, how visible, how far it
+        /// presses and how full its hold ring is (`GhostPath.at` of `TutorialParts.kt:398`).
+        func at(_ t: Double) -> GhostState {
+            func ease(_ x: Double) -> Double { Motion.easeOut(min(max(x, 0), 1)) }
+            func fade(_ from: Double, _ to: Double) -> Double {
+                if t < from { return 0 }
+                if t < from + 0.08 { return (t - from) / 0.08 }
+                if t < to - 0.08 { return 1 }
+                if t < to { return (to - t) / 0.08 }
+                return 0
+            }
+            func down(_ from: Double, _ to: Double) -> Double { t >= from && t <= to ? 1 : 0 }
+            switch self {
+            case .swipeLeft: return GhostState(x: 220 - 440 * ease((t - 0.15) / 0.5), y: 40, alpha: fade(0.05, 0.8), press: down(0.12, 0.7))
+            case .doubleTap: return GhostState(x: 0, y: 40, alpha: fade(0.05, 0.8), press: max(down(0.25, 0.32), down(0.45, 0.52)))
+            case .pullUp: return GhostState(x: 0, y: 120 - 240 * ease((t - 0.2) / 0.45), alpha: fade(0.05, 0.8), press: down(0.15, 0.68))
+            case .hold:
+                return GhostState(x: 0, y: 40, alpha: fade(0.05, 0.85), press: down(0.15, 0.75),
+                                  hold: t > 0.75 ? 0 : min(max((t - 0.15) / 0.45, 0), 1))
+            case .edgeRight: return GhostState(x: -400 + 380 * ease((t - 0.2) / 0.45), y: 0, alpha: fade(0.05, 0.8), press: down(0.15, 0.68))
+            case .swipeUpBottom: return GhostState(x: 0, y: 300 - 260 * ease((t - 0.2) / 0.45), alpha: fade(0.05, 0.8), press: down(0.15, 0.68))
+            case .tap: return GhostState(x: 0, y: 0, alpha: fade(0.05, 0.7), press: down(0.3, 0.4))
+            }
+        }
+    }
+
+    struct GhostState: Equatable {
+        let x: Double, y: Double, alpha: Double
+        var press = 0.0
+        var hold = 0.0
     }
     
     /// Glyphs for tutorial lessons
@@ -77,6 +111,20 @@ enum Tutorial {
         case r1
         case backButton
         case guide
+
+        /// The controller button it stands for (nil: a finger's tap, or Back, which Apple's controllers do not report).
+        var role: GlyphRole? {
+            switch self {
+            case .tap, .backButton: nil
+            case .dpadHorizontal, .dpadDown: .dpad
+            case .a: .south
+            case .b: .east
+            case .menuLeft: .menuLeft
+            case .menuRight: .menuRight
+            case .r1: .rightShoulder
+            case .guide: .guide
+            }
+        }
     }
     
     /// A lesson in the tutorial
@@ -289,33 +337,27 @@ enum Tutorial {
         .streamTouch, .trackpad, .osc, .leaveTouch, .psTouch
     ]
     
-    /// Generate pages for the tutorial
-    static func pages(touch: Bool, replay: Bool, tv: Bool, menuButtons: Set<String>) -> [Page] {
-        var result: [Page] = []
-        
-        if replay {
-            result.append(.intro)
-        }
-        
-        result.append(.input)
-        
-        var chapter: Chapter? = nil
-        let lessons = touch ? touchLessons : padLessons
-        
-        for lesson in lessons {
-            // Skip certain lessons for TV mode with specific conditions
-            if tv && (lesson == .holdGuide || (lesson == .stream && menuButtons.isEmpty)) {
-                continue
-            }
-            
+    /// The pages in order (`pages` of `TutorialScreen.kt:138`): the intro on a replay, "How do you play?", then each chapter's
+    /// card before its lessons, and the end.
+    /// - tv: Apple TV, where the system keeps Guide (Home): no hold-for-Guide lesson, and the stream menu lesson only with
+    ///   the stream menu's own buttons set ([shortcut]).
+    /// - remote: the Siri Remote is the controller: the lessons for buttons it lacks (the left menu button, R1) are left
+    ///   out, as its hints are.
+    /// The PlayStation buttons lesson is not on Apple: a PlayStation stream here sends Select as Create and has no
+    /// tap-and-hold stand-ins for the touchpad and the PS button to teach.
+    static func pages(touch: Bool, replay: Bool, tv: Bool, shortcut: Bool, remote: RemoteKeys? = nil) -> [Page] {
+        var result: [Page] = replay ? [.intro, .input] : [.input]
+        var chapter: Chapter?
+        for lesson in touch ? touchLessons : padLessons {
+            if lesson == .psButtons { continue }
+            if tv && (lesson == .holdGuide || (lesson == .stream && !shortcut)) { continue }
+            if let remote, lesson.glyphs.contains(where: { $0.role.map { !remote.shows($0) } ?? false }) { continue }
             if lesson.chapter != chapter {
                 chapter = lesson.chapter
                 result.append(.opening(lesson.chapter))
             }
-            
             result.append(.learn(lesson))
         }
-        
         result.append(.end)
         return result
     }

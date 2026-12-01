@@ -302,7 +302,13 @@ public struct DelosRoot: View {
                                    metadata: metadata)
         _actions = State(initialValue: actions)
         _router = State(initialValue: ShellRouter(navigator: navigator, layers: layers, toasts: toasts, actions: actions))
-        if !profiles.isFirstRun && !WelcomeIntroStore.needsIntro() { navigator.reset(to: .start, focus: actions.startFocus()) }
+        if !profiles.isFirstRun && TutorialStore.shouldShow(seen: TutorialStore.seen(), hasProfiles: true, deferForStream: links.pending != nil) {
+            // Someone with profiles who has not seen the tutorial: the welcome film and the tutorial, then the start screen
+            navigator.reset(to: .start, focus: actions.startFocus())
+            navigator.push(.tutorial(replay: true))
+        } else if !profiles.isFirstRun && !WelcomeIntroStore.needsIntro() {
+            navigator.reset(to: .start, focus: actions.startFocus())
+        }
         #if DEBUG
         if DemoHarness.on { DemoHarness.navigate(navigator, actions: actions) }
         // -DelosDemoInput also works with the real data, for screenshots of the real library with the controller's hints
@@ -333,6 +339,7 @@ public struct DelosRoot: View {
         switch defaults.string(forKey: "DelosScreen") {
         case "intro": navigator.reset(to: .boot, focus: "begin")
         case "create": navigator.push(.createProfile(editing: false), focus: CreateProfileScreen.avatarID(0))
+        case "tutorial" where !profiles.isFirstRun: navigator.push(.tutorial(replay: false))
         case "profile" where !profiles.isFirstRun: navigator.openFromNavigation(.profile, focus: "change-avatar")
         default: break
         }
@@ -446,7 +453,7 @@ public struct DelosRoot: View {
                     artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
                 // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
                 // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
-                if navigator.current == .boot {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview {} else {
+                if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview {} else {
                     ShellHintBar(
                         hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
                         libraryRow: showsLibraryRow,
@@ -565,6 +572,7 @@ public struct DelosRoot: View {
         }
         .onChange(of: links.pending, initial: true) { openLink() }
         .onChange(of: profiles.isFirstRun) { openLink() }
+        .onChange(of: navigator.current.isTutorial) { openLink() }
         #if os(iOS)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -780,6 +788,8 @@ public struct DelosRoot: View {
         case .debugInfo:
             DebugInfoScreen(
                 profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions)
+        case .tutorial(let replay):
+            TutorialScreen(replay: replay, focus: entry.focus, actions: actions, appearance: appearance, playback: introPlayback)
         }
     }
 
@@ -893,7 +903,7 @@ public struct DelosRoot: View {
 
     /// The link waiting in the inbox, handled once a profile exists (`Shell.kt`'s link effect).
     private func openLink() {
-        guard !profiles.isFirstRun, navigator.current != .boot, links.pending != nil, let link = links.take() else { return }
+        guard !profiles.isFirstRun, navigator.current != .boot, !navigator.current.isTutorial, links.pending != nil, let link = links.take() else { return }
         actions.openLink(link)
     }
 

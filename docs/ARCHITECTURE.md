@@ -1233,8 +1233,8 @@ when selection, size, motion preference or view lifetime changes. `PolishMotionT
 plate target, session memory, and localized announcement text/priority.
 
 
-About also has Based on (an info row, `SettingValue.info`) and Replay the welcome (the boot screen again above Settings; Create then ends
-at the start screen); Covers' Choose artwork row only says where the game menu's Artwork screen is. Not ported yet: the Display and Devices
+About also has Based on (an info row, `SettingValue.info`) and Replay the welcome (the welcome film and the tutorial again above Settings;
+Done returns to Settings); Covers' Choose artwork row only says where the game menu's Artwork screen is. Not ported yet: the Display and Devices
 tabs, the rest of About (version: its text says Android; updates; diagnostics, issue #71), the other rows of Audio and Controls, search, the impact
 chips, and
 Android's link guidance rows.
@@ -1252,7 +1252,7 @@ stored under its id (`AppearanceStore`, `StreamSettingsStore`, `StartupStore`), 
 profile's appearance.
 
 Without a profile DELOS is on its first run: `DelosRoot` starts on the boot screen, "Get started" opens the
-create-profile page, and creating the profile goes on to pairing, above the start screen. The start screen greets the
+create-profile page, and creating the profile goes on to the tutorial, then to pairing above the start screen. The start screen greets the
 current profile and shows its chip at the top; the chip opens the profiles menu (the profiles, the current one
 checked, and New profile; switching says "Playing as …"). The profile screen has Change avatar, Rename (the profile
 name dialog), Switch profile (the profiles menu), Add profile and Delete profile (at once; the toast's Undo brings it
@@ -1264,6 +1264,31 @@ its badge gradient. A missing image keeps the avatar's font icon.
 
 Not ported yet: the welcome toast, Skip to home (it needs paired PCs), the name dialog of the create-profile page (the
 name is typed into its field) and the sideways scrolling avatar rows of a stage 1500 to 1800 px wide.
+
+### The tutorial
+
+`TutorialScreen` is Android's `TutorialScreen.kt` and `TutorialParts.kt` (issue #35): after the first profile, and from About's
+Replay the welcome (then with the welcome film first), "How do you play?" picks Controller or Touch (Apple TV: Controller only), then
+each chapter's card and its lessons, one per page, each showing a real element on a lit stage and waiting for the real input, and the
+end. `Tutorial.pages` (TutorialModel) chooses the lessons. Someone with profiles who never saw it gets it at the next plain start
+(`TutorialStore`, kept per device); a start that opens a stream link skips it for that session. Y skips a lesson ("How do you play?":
+the whole tutorial); B goes one page back.
+
+The commands come through the navigator's capture; Guide (Home) and the stream menu's own buttons, which the shell's commands do not
+carry, come from `TutorialButtons` (DelosInput), which reads the gamepads as `MenuButtonCapture` does and asks the system to leave
+Home to the app. The Back lesson, the Options lesson and Touch's Hold lesson open the shell's real context menu layer; the stream
+lessons show the stream menu's real tiles (`DockTile`). The Windows Back lesson changes the profile's real Back for Game Bar and Task
+View setting.
+
+Differences from Android, each from a limit of the platform:
+
+| Android | Apple | Why |
+|---|---|---|
+| Tap or hold Back or Guide for the stream menu and Guide | Guide only (`tutorial_stream_apple_body`, `tutorial_hold_apple_body`) | Apple's controllers report no Back button; a stream opens its menu with Guide |
+| Android TV: the stream menu's buttons, no Guide lessons | The same on Apple TV, and on iPhone and iPad whenever the stream menu's buttons are set (`tutorial_stream_buttons_body`) | The system keeps Home on Apple TV |
+| Touch: swipe up or the phone's Back gesture | Swipe up from the bottom edge (`tutorial_stream_touch_apple_body`) | iOS has no Back gesture |
+| PlayStation buttons lesson (Select and Back stand in for the touchpad, Create and PS) | Left out | A PlayStation stream here sends Select as Create and has no tap-and-hold stand-ins |
+| A TV remote's colour keys | The Siri Remote skips the lessons for buttons it lacks (side menu, R1) | The Siri Remote has no colour keys or channel keys |
 
 ## Artwork
 

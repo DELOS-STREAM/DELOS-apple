@@ -471,8 +471,7 @@ final class ShellActions {
     }
 
     /// Create / Save on the profile page (`CreateProfileScreen`'s `onDone` in `Shell.kt`), acknowledged in a toast. A
-    /// profile made in the first run goes on to pairing, unless PCs are paired already (then to the start screen); one
-    /// added or changed from the profile screen returns there.
+    /// profile made in the first run goes on to the tutorial; one added or changed from the profile screen returns there.
     func profileDone(editing: Bool, name: String, avatar: Int) {
         if editing {
             if let id = profiles.current?.id { _ = profiles.update(id, name: name, avatar: avatar) }
@@ -482,21 +481,29 @@ final class ShellActions {
         }
         _ = profiles.create(name: name, avatar: avatar)
         toasts.show(L("shell_welcome", name), icon: Symbols.wavingHand, kind: .success)
-        let landing = FirstRunLanding.after(fromBoot: navigator.stack.contains { $0.screen == .boot }, pairedPCs: !hosts.paired.isEmpty)
+        let fromBoot = navigator.stack.contains { $0.screen == .boot }
+        go { if fromBoot { navigator.reset(to: .tutorial(replay: false), focus: nil) } else { navigator.back() } }
+    }
+
+    /// The tutorial's Let's start or Done (`TutorialScreen`'s `onDone` in `Shell.kt`): it is seen; the first run goes on to
+    /// pairing, unless PCs are paired already (then to the start screen); a replay returns where it was opened.
+    func tutorialDone(replay: Bool) {
+        TutorialStore.markSeen()
+        if replay {
+            go { if navigator.canGoBack { navigator.back() } else { navigator.reset(to: .start, focus: startFocus()) } }
+            return
+        }
+        let landing = FirstRunLanding.after(fromBoot: true, pairedPCs: !hosts.paired.isEmpty)
         go {
-            switch landing {
-            case .pair:
-                navigator.reset(to: .start, focus: startFocus())
-                navigator.push(.pair, focus: PairPCScreen.firstFocus(hosts.hosts))
-            case .start: navigator.reset(to: .start, focus: startFocus())
-            case .back: navigator.back()
-            }
+            navigator.reset(to: .start, focus: startFocus())
+            if landing == .pair { navigator.push(.pair, focus: PairPCScreen.firstFocus(hosts.hosts)) }
         }
     }
 
-    /// Settings → About → Replay the welcome. Profiles and paired PCs are kept; finishing returns to Settings.
+    /// Settings → About → Replay the welcome (`about_welcome`): the welcome film, then the tutorial. Profiles and paired PCs
+    /// are kept; finishing returns to Settings.
     func replayWelcome() {
-        go { navigator.push(.boot, focus: "begin") }
+        go { navigator.push(.tutorial(replay: true), focus: nil) }
     }
 
     /// "Skip to home" on the boot screen (shown only when PCs are paired already): a default profile, then the first online

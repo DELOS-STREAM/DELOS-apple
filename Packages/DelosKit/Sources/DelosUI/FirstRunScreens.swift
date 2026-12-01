@@ -197,7 +197,8 @@ struct ValuePill: View {
     }
 }
 
-/// Where Create goes after a profile was made (`CreateProfileScreen`'s `onDone` in `Shell.kt`).
+/// Where the first run goes once its tutorial ends, and where Create goes for a profile added later (`CreateProfileScreen`'s
+/// and `TutorialScreen`'s `onDone` in `Shell.kt`).
 enum FirstRunLanding: Equatable {
     /// The first run, no PC paired yet: the start screen with the pairing screen above it.
     case pair

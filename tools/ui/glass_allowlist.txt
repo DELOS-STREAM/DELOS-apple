@@ -88,3 +88,9 @@ StreamCamera.swift | Capsule().fill(Color(red: 5 / 255, green: 7 / 255, blue: 15
 ScreenshotEffect.swift | with: .color(.white.opacity(0.16 * flash)) | a transient shutter flash, not an interface surface
 ScreenshotEffect.swift | with: .color(color.opacity(alpha)) | emissive capture motes, not surfaces holding content
 WelcomeIntro.swift | context.fill(disc(9 * u * halo) | the logo's animated moon halo, not a content surface
+TutorialParts.swift | colors.accent.opacity(0.55) : colors.text.opacity(0.16) | the tutorial's progress dots, an indicator track
+TutorialParts.swift | Capsule().fill(tutorialGreen.opacity(0.14).color) | the Connected badge's tint inside the glass choice card
+TutorialParts.swift | context.fill(circle(r), with: .color(.white.opacity(0.38 * state.alpha))) | the ghost finger's disc, an animated cue, not a surface
+TutorialParts.swift | Color(red: 1, green: 0xD5 / 255, blue: 0x8A / 255).opacity(0)] | a gradient stop of the stand-in game's sun
+TutorialParts.swift | Circle().fill(.black.opacity(0.35)) | the hold ring's dark disc over the stand-in game, as Android draws it
+TutorialScreen.swift | Color.black.opacity(0.4 * open) | the scrim behind the tutorial's side menu

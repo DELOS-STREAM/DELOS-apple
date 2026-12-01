@@ -545,7 +545,7 @@ private struct CaptionShift: ViewModifier {
 /// One tile with its label: 150 px of glass, the icon, and for a toggle the On / Off pill. The focus lifts it to 1.12 with
 /// the spring, lights its glass, fills its icon and turns the label gold and 8 px lower; a toggle that is on has accent
 /// glass and an accent icon. While a popover is open the tiles but the one that opened it dim.
-private struct DockTile: View {
+struct DockTile: View {
     struct Spec {
         let icon: String
         let label: String

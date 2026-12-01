@@ -39,11 +39,19 @@ public enum Screen: Hashable, Sendable {
     /// The device, its displays and controllers, the diagnostic log and the vibration tests (`Screen.DebugInfo`: Settings → About
     /// → Debug info).
     case debugInfo
+    /// The controls tutorial (`Screen.Tutorial`): after the first profile, or again from Settings → About ([replay]: with the
+    /// welcome film first, ending back where it was opened).
+    case tutorial(replay: Bool)
+
+    var isTutorial: Bool {
+        if case .tutorial = self { return true }
+        return false
+    }
 
     /// Full-screen experiences without the top bar and hint bar.
     var hidesChrome: Bool {
         switch self {
-        case .boot, .stream, .playStationStream, .oscPreview: true
+        case .boot, .stream, .playStationStream, .oscPreview, .tutorial: true
         default: false
         }
     }
