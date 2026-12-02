@@ -52,6 +52,9 @@ struct SettingsScreen: View {
     @State private var importingSpecialKeys = false
     /// "Keep diagnostic logs" (device-wide, ``DiagLog``).
     @State private var diagnosticLogs = DiagLog.isEnabled
+    #if os(macOS)
+    @State private var macLanguageSelection = MacAppLanguageSetting().selected
+    #endif
     private let store = StreamSettingsStore()
     private let appearances = AppearanceStore()
 
@@ -117,8 +120,26 @@ struct SettingsScreen: View {
         LinkGuidanceRows.apply(
             form.catalogRows(tab), guidance: linkGuidance, host: linkHost, form: form,
             nowMs: Int64((Date().timeIntervalSince1970 * 1000).rounded()), transport: .current)
-            + AppLanguageSetting.rows(tab) + DebugInfoSetting.rows(tab)
+            + languageRows(for: tab) + DebugInfoSetting.rows(tab)
     }
+
+    private func languageRows(for tab: SettingsTab) -> [SettingRow] {
+        #if os(macOS)
+        MacAppLanguageSetting.rows(tab, selected: macLanguageSelection)
+        #else
+        AppLanguageSetting.rows(tab)
+        #endif
+    }
+
+    #if os(macOS)
+    @discardableResult
+    private func chooseMacLanguage(_ index: Int) -> Bool {
+        guard MacAppLanguageSetting().choose(index) else { return false }
+        macLanguageSelection = index
+        actions.toasts.show(L("settings_mac_language_restart"), icon: Symbols.info)
+        return true
+    }
+    #endif
 
     /// The PC the link guidance talks about, and the guidance for it and the profile's stream.
     private var linkHost: HostRecord? { LinkGuidanceRows.settingsHost(libraryHostID: actions.libraryHostID, hosts: actions.hosts) }
@@ -480,6 +501,10 @@ struct SettingsScreen: View {
     @discardableResult
     private func step(_ id: String, by direction: Int) -> Bool {
         switch id {
+        #if os(macOS)
+        case AppLanguageSetting.id:
+            return chooseMacLanguage(macLanguageSelection + direction)
+        #endif
         case CoversForm.automaticID:
             actions.artwork.automatic.toggle()
             return true
@@ -557,6 +582,13 @@ struct SettingsScreen: View {
 
     private func pick(_ id: String, _ index: Int) {
         feedback?.play(.select)
+        #if os(macOS)
+        if id == AppLanguageSetting.id {
+            chooseMacLanguage(index)
+            closePopup()
+            return
+        }
+        #endif
         if AppearanceForm.ids.contains(id) {
             var next = appearanceForm
             next.pick(id, option: index)

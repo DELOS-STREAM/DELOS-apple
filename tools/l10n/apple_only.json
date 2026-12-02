@@ -1,4 +1,28 @@
 {
+  "settings_mac_language_system": {
+    "en": "System default",
+    "cs": "Výchozí jazyk systému",
+    "de": "Systemstandard",
+    "es": "Predeterminado del sistema",
+    "fr": "Langue du système",
+    "ja": "システムのデフォルト",
+    "ko": "시스템 기본값",
+    "pt-BR": "Padrão do sistema",
+    "uk": "Мова системи",
+    "zh-Hans": "系统默认"
+  },
+  "settings_mac_language_restart": {
+    "en": "Quit and reopen the app to change its language.",
+    "cs": "Změna jazyka se projeví po ukončení a opětovném otevření aplikace.",
+    "de": "Beende die App und öffne sie erneut, um die Sprache zu ändern.",
+    "es": "Cierra y vuelve a abrir la aplicación para cambiar su idioma.",
+    "fr": "Quittez et rouvrez l’application pour changer sa langue.",
+    "ja": "アプリを終了して開き直すと、言語が切り替わります。",
+    "ko": "언어를 변경하려면 앱을 종료한 후 다시 여세요.",
+    "pt-BR": "Feche e reabra o aplicativo para mudar o idioma.",
+    "uk": "Закрийте й знову відкрийте застосунок, щоб змінити мову.",
+    "zh-Hans": "退出并重新打开应用以更改语言。"
+  },
   "rumble_feel_haptic": {
     "en": "Haptic",
     "cs": "Haptický",

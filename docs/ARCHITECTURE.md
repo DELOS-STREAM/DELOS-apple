@@ -936,7 +936,7 @@ Mac parts are behind `#if os(macOS)` in `App/` and in the package.
 | Key sound | A local `NSEvent` monitor drops key-down events that the interface does not use, so AppKit does not beep for each key the game keyboard reads; Command shortcuts and keys typed into a text field pass |
 | Activity | During a stream a process activity keeps the display awake and App Nap off (the Mac's `isIdleTimerDisabled`); a Mac does not suspend a window that other windows cover, so the iOS rule to close the stream in the background is off |
 | Status bar | The battery from IOKit power sources once a minute (`BatteryStatus(powerSource:)`; none on a Mac without one); the back button and the profile and settings entries of the profile menu are shown for the mouse |
-| Language | The About tab with its language row is omitted, as on tvOS; the app language is chosen in System Settings |
+| Language | Settings → About → Language chooses System default or a supported language for this app. The change takes effect after quitting and reopening it. |
 
 ### Signing and sandbox
 

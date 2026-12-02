@@ -1146,3 +1146,48 @@ enum AppLanguageSetting {
             help: L("help_list_languages"))]
     }
 }
+
+#if os(macOS)
+/// `AppLanguage.kt:31–53` and `arrays.xml:145–170`: system default followed by the supported language autonyms.
+struct MacAppLanguageSetting {
+    private static let key = "AppleLanguages"
+    private static let languages = [
+        ("en", "English"), ("cs", "Čeština"), ("es", "Español"), ("pt-BR", "Português do Brasil"),
+        ("fr", "Français"), ("de", "Deutsch"), ("ja", "日本語"), ("ko", "한국어"),
+        ("zh-Hans", "中文(简体)"), ("uk", "Українська"),
+    ]
+
+    private let defaults: UserDefaults
+    private let domain: String
+
+    init(defaults: UserDefaults = .standard, domain: String = Bundle.main.bundleIdentifier ?? "") {
+        self.defaults = defaults
+        self.domain = domain
+    }
+
+    var selected: Int {
+        // Reading the merged defaults would mistake macOS's global AppleLanguages for an app override.
+        let tags = defaults.persistentDomain(forName: domain)?[Self.key] as? [String]
+        guard let tag = tags?.first?.replacingOccurrences(of: "_", with: "-") else { return 0 }
+        let canonical = tag.caseInsensitiveCompare("zh-CN") == .orderedSame ? "zh-Hans" : tag
+        return Self.languages.firstIndex { $0.0.caseInsensitiveCompare(canonical) == .orderedSame }.map { $0 + 1 } ?? 0
+    }
+
+    @discardableResult
+    func choose(_ index: Int) -> Bool {
+        guard (0...Self.languages.count).contains(index), index != selected else { return false }
+        if index == 0 { defaults.removeObject(forKey: Self.key) }
+        else { defaults.set([Self.languages[index - 1].0], forKey: Self.key) }
+        return true
+    }
+
+    static func rows(_ tab: SettingsTab, selected: Int) -> [SettingRow] {
+        guard tab == .about else { return [] }
+        let options = [L("settings_mac_language_system")] + languages.map(\.1)
+        return [SettingRow(
+            id: AppLanguageSetting.id, tab: .about, section: L("title_settings_misc"), icon: Symbols.language,
+            label: L("title_language_list"), value: .choice(label: options[selected], options: options, selected: selected),
+            help: L("help_list_languages"))]
+    }
+}
+#endif

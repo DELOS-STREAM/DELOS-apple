@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **App language on Mac**: Choose a language in Settings → About. It takes effect the next time you open the app.
+
 - **Aspect ratio setting**: A new first row in Stream settings picks the shape of the stream: the device's own shape,
   16:9, 16:10, 21:9, 32:9, 4:3 or 3:2. Video resolution then lists four sizes of that shape, and changing the shape picks
   the closest size for you.
