@@ -1674,17 +1674,20 @@ final class StreamController {
                 if onScreen.touch(id, oscPhase, x: x, y: y, time: time * 1000) { continue }
                 if touchPhase == .began, onScreen.mode == .move || onScreen.mode == .resize { continue }
             }
-            switch touchPhase {
-            case .began:
-                if sample.tool == .finger, menuSwipe, swipe.began(id, at: point, zone: area.swipeZone) { continue }
-            case .moved:
-                let (owned, open) = swipe.moved(id, to: point, height: area.height)
-                if open { openMenu() }
-                if owned { continue }
-            case .ended, .cancelled:
-                if swipe.ended(id) { continue }
+            // StreamMenu.kt (#159): the touch reaches the game until it is recognized as the menu swipe
+            let decision: MenuSwipe.Decision = switch touchPhase {
+            case .began: sample.tool == .finger && menuSwipe ? swipe.began(id, at: point, zone: area.swipeZone) : .pass
+            case .moved: swipe.moved(id, to: point, height: area.height)
+            case .ended, .cancelled: swipe.ended(id)
             }
-            rest.append(sample)
+            switch decision {
+            case .pass: rest.append(sample)
+            case .consume: continue
+            case .capture:
+                // The menu opens; the touch is cancelled at the game with the others below
+                openMenu()
+                rest.append(sample)
+            }
         }
         guard !rest.isEmpty else { return }
         // The swipe opened the menu: the other touches are over for the PC

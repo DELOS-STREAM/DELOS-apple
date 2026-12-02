@@ -403,20 +403,31 @@ import Testing
         #expect(StreamMenuSwipe.opens(start: CGPoint(x: 100, y: 1000), now: CGPoint(x: 150, y: 800), height: 1080))
     }
 
-    @Test func aTouchInTheBandIsTheSwipesForItsWholeLifeAndOpensOnce() {
+    @Test func aTouchInTheBandReachesTheGameUntilItIsAClearSwipe() {
         var swipe = MenuSwipe()
         let zone = StreamMenuSwipe.zone(height: 1080, gestureInset: 0, minDeadEdge: 24)
-        // Above the band, and in the system's strip: not the swipe's
-        let above = swipe.began(1, at: CGPoint(x: 500, y: 500), zone: zone)
-        let strip = swipe.began(3, at: CGPoint(x: 500, y: 1070), zone: zone)
-        let band = swipe.began(2, at: CGPoint(x: 500, y: 1000), zone: zone)
-        #expect(!above && !strip && band)
+        // A tap in the band is the game's
+        #expect(swipe.began(1, at: CGPoint(x: 500, y: 1000), zone: zone) == .pass)
+        #expect(swipe.moved(1, to: CGPoint(x: 505, y: 995), height: 1080) == .pass)
+        #expect(swipe.ended(1) == .pass)
+        // A swipe up: passes until recognized, captured once, then consumed to its end
+        #expect(swipe.began(2, at: CGPoint(x: 500, y: 1000), zone: zone) == .pass)
         let moves = [950.0, 870, 700].map { swipe.moved(2, to: CGPoint(x: 500, y: $0), height: 1080) }
-        #expect(moves.map(\.owned) == [true, true, true])
-        #expect(moves.map(\.open) == [false, true, false])
-        let stray = swipe.moved(1, to: CGPoint(x: 500, y: 100), height: 1080)
-        #expect(!stray.owned && !stray.open)
-        let ended = (swipe.ended(2), swipe.ended(1))
-        #expect(ended == (true, false))
+        #expect(moves == [.pass, .capture, .consume])
+        #expect(swipe.ended(2) == .consume)
+        // Above the band: never the menu's
+        #expect(swipe.began(3, at: CGPoint(x: 500, y: 500), zone: zone) == .pass)
+        #expect(swipe.moved(3, to: CGPoint(x: 500, y: 100), height: 1080) == .pass)
+        #expect(swipe.ended(3) == .pass)
+    }
+
+    @Test func aSecondFingerKeepsTheGestureForTheGame() {
+        var swipe = MenuSwipe()
+        let zone = StreamMenuSwipe.zone(height: 1080, gestureInset: 0, minDeadEdge: 24)
+        #expect(swipe.began(1, at: CGPoint(x: 500, y: 1000), zone: zone) == .pass)
+        #expect(swipe.began(2, at: CGPoint(x: 700, y: 1000), zone: zone) == .pass)
+        #expect(swipe.moved(1, to: CGPoint(x: 500, y: 700), height: 1080) == .pass)
+        #expect(swipe.ended(1) == .pass)
+        #expect(swipe.ended(2) == .pass)
     }
 }

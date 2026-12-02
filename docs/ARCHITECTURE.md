@@ -810,7 +810,9 @@ double Start, held the second time for more than 750 ms, opens it too (`StartBut
 A swipe up opens it on the touch screen (`StreamMenuSwipe`, unless the profile turned it off): it starts in the band
 between 82 % of the window's height and the strip the system keeps at the bottom edge (the home indicator's safe area,
 at least 24 points), and the menu opens once it has gone up 12 % of the height and more up than sideways. A touch that
-starts in the band belongs to the swipe for its whole life and never reaches the PC; `defersSystemGestures` keeps the
+starts in the band reaches the PC in the chosen touchscreen mode until it is recognized as that swipe (`MenuSwipe`, issue
+#159 of DELOS for Android): then the menu opens and the touch is cancelled at the PC; a second finger leaves the gesture
+to the game; `defersSystemGestures` keeps the
 home indicator's own swipe from firing on the first touch. A hardware keyboard opens it with Control + Option + Shift + M or by
 holding Escape for a second (`MenuKeyShortcut`, [the Mac app](#the-mac-app)).
 While it is open, `GameInput` sends nothing and releases every held button, key and mouse button at the PC.
