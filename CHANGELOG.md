@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **PlayStation sign-in on Mac**: The sign-in sheet is large enough to display Sony's page.
 - **Stream menu on Apple TV**: Press Select + Start on a controller to open it, since Apple TV keeps the controller's
   Home button for itself. You can change or turn off this shortcut in Settings → Controls.
 - **Ethernet**: A device on a cable now shows an Ethernet icon in the status bar instead of a crossed-out Wi-Fi icon or

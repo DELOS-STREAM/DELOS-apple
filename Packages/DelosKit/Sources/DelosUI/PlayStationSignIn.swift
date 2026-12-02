@@ -13,6 +13,10 @@ struct PlayStationSignIn: View {
                 .navigationTitle(L("ps_sign_in_title"))
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common_cancel")) { dismiss() } } }
         }
+        #if os(macOS)
+        // A macOS sheet sizes to its content; WKWebView has no intrinsic size.
+        .frame(width: 640, height: 560)
+        #endif
     }
 }
 
