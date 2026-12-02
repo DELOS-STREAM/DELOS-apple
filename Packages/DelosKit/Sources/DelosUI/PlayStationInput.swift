@@ -23,7 +23,25 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     private let touchscreenTouchpad: Bool
     private var playStationController = true
 
-    init(touchscreenTouchpad: Bool = true) { self.touchscreenTouchpad = touchscreenTouchpad }
+    typealias SelectScheduler = @Sendable (Int, @escaping @Sendable () -> Void) -> Void
+    private let scheduleSelect: SelectScheduler
+    private let observeButtons: (@Sendable (UInt32) -> Void)?
+    private var selectGeneration = 0
+    private var selectDown: Int?
+    private var selectPulse: Int?
+    private var selectExtra: UInt32 = 0
+
+    // PsConnection.kt:1092–1095
+    private static let selectHoldMs = 500
+    private static let tapPulseMs = 80
+
+    init(touchscreenTouchpad: Bool = true, scheduleSelect: @escaping SelectScheduler = { delay, action in
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(delay), execute: action)
+    }, observeButtons: (@Sendable (UInt32) -> Void)? = nil) {
+        self.touchscreenTouchpad = touchscreenTouchpad
+        self.scheduleSelect = scheduleSelect
+        self.observeButtons = observeButtons
+    }
 
     /// Gyro aiming as the PlayStation settings have it: "off", "aim" (while L2 is held) or "always", and the two sensitivities
     /// in percent (sideways, up and down). The stream menu changes them live.
@@ -52,13 +70,17 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
         set { lock.withLock { streamRef = newValue } }
     }
 
-    private func update(_ change: (inout PSControllerState) -> Void) {
-        let (s, target) = lock.withLock { () -> (PSControllerState, PSStream?) in
+    private func update(when isCurrent: () -> Bool = { true }, _ change: (inout PSControllerState) -> Void) {
+        lock.withLock {
+            guard isCurrent() else { return }
             change(&state)
             state.touches = Array(touches.values).sorted { $0.id < $1.id }
-            return (state, streamRef)
+            var outgoing = state
+            outgoing.buttons |= selectExtra
+            // Enqueue in state order so a timer cannot publish an older press after its release.
+            streamRef?.updateController(outgoing)
+            observeButtons?(outgoing.buttons)
         }
-        target?.updateController(s)
     }
 
     static func buttons(_ b: ControllerButtons) -> UInt32 {
@@ -75,16 +97,24 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
     func sendControllerArrival(number: UInt8, activeGamepadMask: UInt16, type: ControllerType, supportedButtons: ControllerButtons,
                                capabilities: ControllerCapabilities) throws(InputError) {
         guard number == 0 else { return }
-        lock.withLock { playStationController = type == .playStation }
+        lock.withLock {
+            let isPlayStation = type == .playStation
+            if playStationController != isPlayStation {
+                selectDown = nil
+                selectPulse = nil
+                selectExtra = 0
+            }
+            playStationController = isPlayStation
+        }
     }
 
     func sendController(number: UInt8, activeGamepadMask: UInt16, state c: ControllerState) throws(InputError) {
         guard number == 0 else { return }
         update { s in
             s.buttons = Self.buttons(c.buttons)
-            if !playStationController, c.buttons.contains(.back) {
+            if !playStationController {
                 s.buttons &= ~PSButton.share.mask
-                s.buttons |= PSButton.touchpad.mask
+                handheldSelect(down: c.buttons.contains(.back))
             }
             s.l2 = Int(c.leftTrigger)
             s.r2 = Int(c.rightTrigger)
@@ -96,6 +126,39 @@ final class PlayStationInput: StreamInputSink, @unchecked Sendable {
             aimHeld = c.leftTrigger > Self.aimTrigger
             s.rx = aimed(baseRx, aimX)
             s.ry = aimed(baseRy, aimY)
+        }
+    }
+
+    // PsConnection.kt:486–493,503–524. Called with the state lock held; the scheduler must not run work inline.
+    private func handheldSelect(down: Bool) {
+        if down, selectDown == nil {
+            selectGeneration += 1
+            let press = selectGeneration
+            selectDown = press
+            scheduleSelect(Self.selectHoldMs) { [weak self] in
+                guard let self else { return }
+                self.update(when: { self.selectDown == press }) { _ in
+                    self.selectPulse = nil
+                    self.selectExtra = PSButton.share.mask
+                }
+            }
+        } else if !down, selectDown != nil {
+            selectDown = nil
+            if selectExtra == PSButton.share.mask {
+                selectExtra = 0
+            } else {
+                selectGeneration += 1
+                let pulse = selectGeneration
+                selectPulse = pulse
+                selectExtra = PSButton.touchpad.mask
+                scheduleSelect(Self.tapPulseMs) { [weak self] in
+                    guard let self else { return }
+                    self.update(when: { self.selectPulse == pulse }) { _ in
+                        self.selectPulse = nil
+                        self.selectExtra = 0
+                    }
+                }
+            }
         }
     }
 
