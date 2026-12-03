@@ -13,7 +13,8 @@ keeps the mark as large in the icon as on Android.
   tinted is Android's monochrome layer in white on black, which the system colours.
 - macOS: Apple's template: an 824 px continuous-corner square (radius 185.4) centred in 1024 px with its drop shadow
   (28 px blur, 12 px down, 50 % black), drawn at each of the ten sizes.
-- tvOS: layered icons (Back: the background colour, Front: the mark on transparency) and the Top Shelf images.
+- tvOS: the layered icons and the Top Shelf images are artwork (the island scene with the sun and moon of the mark,
+  approved by the owner 2026-12-03), kept as PNG masters in tools/icon/tvos/ and copied into the catalog as they are.
 """
 from pathlib import Path
 import json
@@ -73,16 +74,6 @@ def on_background(width, height, background=BACKGROUND, monochrome=False):
     image = Image.new("RGBA", (width, height), background + (255,))
     image.alpha_composite(mark(height, monochrome), ((width - height) // 2, 0))
     return image.convert("RGB")
-
-
-def front(width, height):
-    image = Image.new("RGBA", (width, height))
-    image.alpha_composite(mark(height), ((width - height) // 2, 0))
-    return image
-
-
-def back(width, height):
-    return Image.new("RGB", (width, height), BACKGROUND)
 
 
 def cubic(p0, p1, p2, p3, steps=64):
@@ -162,30 +153,42 @@ def app_icon():
     contents(folder, {"images": images})
 
 
-def image_set(folder, name, width, height, scales, draw):
+TVOS_ART = Path(__file__).resolve().parent / "tvos"
+
+
+def artwork(file):
+    """A tvOS image from its approved artwork master, checked against the size its slot needs."""
+    def draw(width, height):
+        image = Image.open(TVOS_ART / file)
+        if image.size != (width, height):
+            raise SystemExit(f"tools/icon/tvos/{file} is {image.size}, its slot needs {(width, height)}")
+        return image
+    return draw
+
+
+def image_set(folder, name, width, height, scales):
     images = []
     for scale in scales:
         file = f"{name}@{scale}x.png"
-        save(folder, file, draw(width * scale, height * scale))
+        save(folder, file, artwork(file)(width * scale, height * scale))
         images.append({"filename": file, "idiom": "tv", "scale": f"{scale}x"})
     contents(folder, {"images": images})
 
 
 def image_stack(folder, name, width, height, scales):
-    layers = (("Front", front), ("Back", back))
-    for layer, draw in layers:
+    layers = ("Front", "Back")
+    for layer in layers:
         contents(folder / f"{layer}.imagestacklayer", {})
-        image_set(folder / f"{layer}.imagestacklayer/Content.imageset", f"{name}-{layer.lower()}", width, height,
-                  scales, draw)
-    contents(folder, {"layers": [{"filename": f"{layer}.imagestacklayer"} for layer, _ in layers]})
+        image_set(folder / f"{layer}.imagestacklayer/Content.imageset", f"{name}-{layer.lower()}", width, height, scales)
+    contents(folder, {"layers": [{"filename": f"{layer}.imagestacklayer"} for layer in layers]})
 
 
 def tv():
     folder = CATALOG / TV
     image_stack(folder / "App Icon.imagestack", "icon", 400, 240, (1, 2))
     image_stack(folder / "App Icon - App Store.imagestack", "icon-store", 1280, 768, (1,))
-    image_set(folder / "Top Shelf Image.imageset", "top-shelf", 1920, 720, (1, 2), on_background)
-    image_set(folder / "Top Shelf Image Wide.imageset", "top-shelf-wide", 2320, 720, (1, 2), on_background)
+    image_set(folder / "Top Shelf Image.imageset", "top-shelf", 1920, 720, (1, 2))
+    image_set(folder / "Top Shelf Image Wide.imageset", "top-shelf-wide", 2320, 720, (1, 2))
     contents(folder, {"assets": [
         {"filename": "App Icon.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "400x240"},
         {"filename": "App Icon - App Store.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "1280x768"},
