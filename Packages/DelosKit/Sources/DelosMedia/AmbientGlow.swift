@@ -167,9 +167,9 @@ public struct AmbientGlow: Sendable {
     public static func lobe(index i: Int, strength p: Float, flare: Float, t: Float, seed: Float, slice: Float, bar: Float) -> Lobe {
         let x = Float(i)
         let pulse = 1 + 0.05 * sin(t * 2.1 + x * 0.7)
-        let reach = bar * (0.4 + 1.1 * pow(p, 0.6)) * (1 + 0.25 * noise(x * 0.21, t, seed) + 0.35 * flare) * pulse
+        let reach = bar * (0.5 + 1.35 * pow(p, 0.6)) * (1 + 0.25 * noise(x * 0.21, t, seed) + 0.35 * flare) * pulse
         let halfWidth = slice * (1.8 + 1.4 * p) * (1 + 0.25 * noise(x * 0.3, t * 0.8, seed + 5))
-        let intensity = min(1, 2.4 * (slice / halfWidth) * pow(p, 0.6) * (1 + 0.3 * flare))
+        let intensity = min(1, 2.8 * (slice / halfWidth) * pow(p, 0.6) * (1 + 0.3 * flare))
         return Lobe(reach: reach, halfWidth: halfWidth, intensity: intensity, tilt: 0.25 * noise(x * 0.25, t * 0.6, seed + 3))
     }
 

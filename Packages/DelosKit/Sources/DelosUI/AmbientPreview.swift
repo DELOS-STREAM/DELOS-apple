@@ -90,7 +90,8 @@ struct AmbientPreview: View {
             if let glow {
                 let topAndBottom = screen.height - picture.height >= screen.width - picture.width
                 TimelineView(.animation(paused: reducedMotion)) { timeline in
-                    let state = glow.advance(to: timeline.date, topAndBottom: topAndBottom)
+                    // Held still with Reduce Motion: the light as it stands once the smoothing has settled
+                    let state = reducedMotion ? glow.settled(topAndBottom: topAndBottom) : glow.advance(to: timeline.date, topAndBottom: topAndBottom)
                     Canvas { context, size in
                         Self.drawGlow(state, in: &context, screen: size, picture: picture, margin: Float(margin))
                     }
@@ -232,6 +233,8 @@ final class AmbientPreviewGlow {
     private var profiles: [[SIMD3<Float>]] = []
     private var last: Date?
     private var time: Float = 0
+    /// The state comes from ``settled(topAndBottom:)`` (Reduce Motion), not the display's frames.
+    private var isSettled = false
 
     init(source: Source) {
         self.source = source
@@ -245,10 +248,28 @@ final class AmbientPreviewGlow {
             profiles = source.profiles(slices: slices, topAndBottom: topAndBottom)
             last = nil
         }
+        isSettled = false
         let dt = Float(last.map { date.timeIntervalSince($0) } ?? 0)
         last = date
         time += min(AmbientGlow.maximumStep, max(0, dt))
         glow?.step(profiles: profiles, dt: dt)
+        return (glow!, time)
+    }
+
+    /// The state after three seconds of steps at once (Android's `PreviewGlow.settle`): a single step of a paused timeline would
+    /// leave every slice dark.
+    func settled(topAndBottom: Bool) -> (glow: AmbientGlow, time: Float) {
+        let slices = AmbientGlow.slices(topAndBottom: topAndBottom)
+        if glow?.slices != slices || !isSettled {
+            glow = AmbientGlow(slices: slices)
+            profiles = source.profiles(slices: slices, topAndBottom: topAndBottom)
+            last = nil
+            for _ in 0..<Int(3 / AmbientGlow.maximumStep) {
+                time += AmbientGlow.maximumStep
+                glow?.step(profiles: profiles, dt: AmbientGlow.maximumStep)
+            }
+            isSettled = true
+        }
         return (glow!, time)
     }
 

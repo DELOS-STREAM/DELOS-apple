@@ -123,14 +123,14 @@ fragment float4 ambientGlowFragment(AmbientVertex in [[stage_in]],
             float4 s = slices[e * count + i];
             float strength = s.a;
             if (strength < 0.01) continue;
-            int f = 2 * count + (e * count + i);
+            int f = 8 * count + (e * count + i);
             float flare = slices[f / 4][f % 4];
             float x = float(i);
             float pulse = 1.0 + 0.05 * sin(u.time * 2.1 + x * 0.7);
-            float reach = reachBase * (0.4 + 1.1 * pow(strength, 0.6))
+            float reach = reachBase * (0.5 + 1.35 * pow(strength, 0.6))
                 * (1.0 + 0.25 * ambientNoise(x * 0.21, u.time, seed) + 0.35 * flare) * pulse;
             float halfWidth = slice * (1.8 + 1.4 * strength) * (1.0 + 0.25 * ambientNoise(x * 0.3, u.time * 0.8, seed + 5.0));
-            float intensity = min(1.0, 2.4 * (slice / halfWidth) * pow(strength, 0.6) * (1.0 + 0.3 * flare));
+            float intensity = min(1.0, 2.8 * (slice / halfWidth) * pow(strength, 0.6) * (1.0 + 0.3 * flare));
             float tilt = 0.25 * ambientNoise(x * 0.25, u.time * 0.6, seed + 3.0);
             float position = start + (x + 0.5) * slice;
             float2 anchor = tb ? float2(position, edgeLine) : float2(edgeLine, position);
