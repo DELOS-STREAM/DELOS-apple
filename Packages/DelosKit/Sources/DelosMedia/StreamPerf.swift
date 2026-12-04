@@ -35,7 +35,7 @@ import Synchronization
 ///   `gpufail`: failed command buffers; `late`: GPU completion after the estimated presentation time.
 /// - `up`: the upscaler that drew (`off`, `spatial`, `sharpen`). The drawing's passes
 ///   (``GPUPassTimer``): `conv` the conversion to RGB, `sharp` Sharpen only, `present` the pass into
-///   the drawable. Render samples cover the fragment stage, not the entire render pass. `fx` and `rest` are unclassified
+///   the drawable, `amb` Ambient mode's passes. Render samples cover the fragment stage, not the entire render pass. `fx` and `rest` are unclassified
 ///   residual command-buffer time with/without MetalFX respectively, not measurements of MetalFX cost or compositor work.
 /// - `glass`: drawable callbacks with a positive system timestamp, including redraws; `lost`: callbacks reporting no
 ///   presentation; `off`: observed minus estimated presentation time. Simulators expose no presented time.
@@ -455,7 +455,7 @@ public final class StreamPerf: Sendable {
             + "encode=\(times(w.encode)) over=\(w.over) gpu=\(times(w.gpu)) gpufail=\(w.gpuFailures) late=\(w.late) "
             + "up=\(upscaler.map(name) ?? "off") "
             + "conv=\(pass(.conversion)) fx=\(times(w.passes[extra])) sharp=\(pass(.sharpen)) "
-            + "present=\(pass(.present)) rest=\(times(w.passes[extra + 1])) "
+            + "present=\(pass(.present)) rest=\(times(w.passes[extra + 1])) amb=\(pass(.ambient)) "
             + "glass=\(w.onGlass) lost=\(w.neverShown) off=\(times(w.offTarget)) "
             + "thermal=\(name(thermal)) lpm=\(lowPower ? 1 : 0)"
     }

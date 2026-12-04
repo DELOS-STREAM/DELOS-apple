@@ -7,6 +7,8 @@ import MetalFX
 /// The GPU passes of an upscaled drawing that a ``GPUPassObserver`` can time apart.
 enum GPUPass: Int, CaseIterable, Sendable {
     case conversion, metalFX, sharpen, present
+    /// Ambient mode's passes (``MetalAmbient``), together.
+    case ambient
 }
 
 /// Sees each pass descriptor before its encoder is made (to attach counter sample buffers, for example). MetalFX's own
@@ -51,25 +53,27 @@ final class MetalPipelineCache {
     /// The crop that shows the whole picture.
     static let wholePicture = SIMD4<Float>(0, 0, 1, 1)
 
-    /// A pass that clears `texture` to black (or keeps nothing of it) and stores what is drawn.
-    static func pass(into texture: any MTLTexture, clear: Bool = true) -> MTLRenderPassDescriptor {
+    /// A pass that clears `texture` to black (or keeps nothing of it, or with `load` keeps what it holds) and stores what is
+    /// drawn.
+    static func pass(into texture: any MTLTexture, clear: Bool = true, load: Bool = false) -> MTLRenderPassDescriptor {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = texture
-        pass.colorAttachments[0].loadAction = clear ? .clear : .dontCare
+        pass.colorAttachments[0].loadAction = load ? .load : clear ? .clear : .dontCare
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         pass.colorAttachments[0].storeAction = .store
         return pass
     }
 
-    /// Encodes one full-viewport draw of `fragment` into `target` from `textures`, with `uniforms` at fragment buffer 0;
-    /// `pass` is what ``passObserver`` is told the draw is.
+    /// Encodes one full-viewport draw of `fragment` into `target` from `textures`, with `uniforms` at fragment buffer 0 and
+    /// `data` (at most 4 KB) at fragment buffer 1; `load` keeps what the target holds outside the viewport. `pass` is what
+    /// ``passObserver`` is told the draw is.
     @discardableResult
     func draw<Uniforms: BitwiseCopyable>(
         _ fragment: String, into target: any MTLTexture, textures: [any MTLTexture], uniforms: Uniforms?,
-        viewport: MTLViewport? = nil, crop: SIMD4<Float> = wholePicture, clear: Bool = false, pass: GPUPass = .present,
-        commandBuffer: any MTLCommandBuffer
+        viewport: MTLViewport? = nil, crop: SIMD4<Float> = wholePicture, clear: Bool = false, load: Bool = false,
+        data: [SIMD4<Float>]? = nil, pass: GPUPass = .present, commandBuffer: any MTLCommandBuffer
     ) -> Bool {
-        let descriptor = Self.pass(into: target, clear: clear)
+        let descriptor = Self.pass(into: target, clear: clear, load: load)
         passObserver?.willEncode(pass, render: descriptor)
         guard let pipeline = render(fragment, for: target.pixelFormat),
               let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor)
@@ -82,6 +86,9 @@ final class MetalPipelineCache {
         for (index, texture) in textures.enumerated() { encoder.setFragmentTexture(texture, index: index) }
         if var uniforms {
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+        }
+        if let data {
+            data.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
         }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()

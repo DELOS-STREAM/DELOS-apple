@@ -40,6 +40,9 @@ public protocol VideoRenderer: Sendable {
 
     /// How the picture fills the view, from the next drawing on.
     func setScaleMode(_ mode: VideoScaleMode)
+    /// Ambient mode in the bars of a fitted picture, from the next drawing on (the stream menu's Visuals page). Only the
+    /// Metal renderer draws it.
+    func setAmbient(_ settings: AmbientSettings)
     /// The upscaler's switch, mode, sharpness and supersampling, from the next drawing on (the stream menu's Upscaler
     /// page; Android `StreamSurfaceController.setUpscaling*`).
     func setUpscaler(_ settings: UpscalerSettings)
@@ -68,6 +71,7 @@ extension VideoRenderer {
     public func startArrival(duration: Double) {}
     public func cancelArrival() {}
     public func setScaleMode(_ mode: VideoScaleMode) {}
+    public func setAmbient(_ settings: AmbientSettings) {}
     public func setUpscaler(_ settings: UpscalerSettings) {}
     public var upscalerSettings: UpscalerSettings { UpscalerSettings() }
     public var upscalerStatus: UpscalerStatus { .off }

@@ -80,6 +80,7 @@ public final class MetalRenderer: VideoRenderer {
     }
 
     public func setScaleMode(_ mode: VideoScaleMode) { pipeline.setScaleMode(mode) }
+    public func setAmbient(_ settings: AmbientSettings) { pipeline.setAmbient(settings) }
     public func setUpscaler(_ settings: UpscalerSettings) { pipeline.setUpscaler(settings) }
     public var upscalerSettings: UpscalerSettings { pipeline.upscaler }
     public var upscalerStatus: UpscalerStatus { pipeline.upscalerStatus }

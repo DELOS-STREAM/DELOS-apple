@@ -90,6 +90,7 @@ public final class WatchdogVideoRenderer: VideoRenderer {
     public func startArrival(duration: Double) { renderer.startArrival(duration: duration) }
     public func cancelArrival() { renderer.cancelArrival() }
     public func setScaleMode(_ mode: VideoScaleMode) { renderer.setScaleMode(mode) }
+    public func setAmbient(_ settings: AmbientSettings) { renderer.setAmbient(settings) }
     public func setUpscaler(_ settings: UpscalerSettings) { renderer.setUpscaler(settings) }
     public var upscalerSettings: UpscalerSettings { renderer.upscalerSettings }
     public var upscalerStatus: UpscalerStatus { renderer.upscalerStatus }

@@ -137,6 +137,9 @@ final class MetalPipeline: @unchecked Sendable {
         var posedOnScreen = false
         var scaleMode: VideoScaleMode
         var scaleModeRedraw = false
+        var ambient = AmbientSettings()
+        /// Ambient mode changed: the last picture is drawn again even without a new frame (a paused game).
+        var ambientRedraw = false
         var upscaler: UpscalerSettings
         var frameGeneration = FrameGenerationSettings()
         var generationPacer = FrameGenerationPacer(fps: 60)
@@ -227,6 +230,7 @@ final class MetalPipeline: @unchecked Sendable {
         var scaleMode: VideoScaleMode
         var upscale: UpscaleRequest?
         var generation: (time: Double, phase: Float)? = nil
+        var ambient: AmbientRequest? = nil
     }
 
     /// Phase lock: a refresh whose drawing waits for a frame due before `latest`. The drawable stays with it; a refresh
@@ -288,6 +292,7 @@ final class MetalPipeline: @unchecked Sendable {
         state.withLock {
             $0.frameGeneration = options.frameGeneration
             $0.generationPacer = FrameGenerationPacer(fps: fps)
+            $0.ambient = options.ambient
         }
         decoder = VideoDecoder(
             asynchronous: options.asyncDecode, perf: perf,
@@ -330,6 +335,17 @@ final class MetalPipeline: @unchecked Sendable {
             $0.scaleModeRedraw = true
         }
     }
+
+    /// Ambient mode (the stream menu's Visuals page), from the next drawing on; the picture on screen is drawn again.
+    func setAmbient(_ settings: AmbientSettings) {
+        state.withLock {
+            guard $0.ambient != settings else { return }
+            $0.ambient = settings
+            $0.ambientRedraw = true
+        }
+    }
+
+    var ambient: AmbientSettings { state.withLock { $0.ambient } }
 
     /// The stream menu's upscaler controls. Switching on after a failure tries again (Android `setUpscalingEnabled`).
     func setUpscaler(_ settings: UpscalerSettings) {
@@ -580,6 +596,9 @@ final class MetalPipeline: @unchecked Sendable {
                 guard upscaling else { return nil }
                 return UpscaleRequest(settings: s.upscaler, sequence: frame.sequence)
             }
+            func ambient(_ frame: NumberedFrame) -> AmbientRequest? {
+                s.ambient.enabled ? AmbientRequest(settings: s.ambient, sequence: frame.sequence) : nil
+            }
             if let taken {
                 if s.frameGeneration.enabled {
                     s.generationPacer.real(source: taken.frame.frame.sourceTime ?? taken.frame.arrival, presentedAt: tick.presentation)
@@ -588,15 +607,17 @@ final class MetalPipeline: @unchecked Sendable {
                 s.lastDrawnSize = size ?? (0, 0)
                 s.posedOnScreen = pose != nil
                 s.scaleModeRedraw = false
+                s.ambientRedraw = false
                 // Optical flow and the pacer must share the source clock: decode-arrival jitter is not a source gap.
                 return Work(
                     frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
-                    generation: s.frameGeneration.enabled ? (taken.frame.frame.sourceTime ?? taken.frame.arrival, 0) : nil)
+                    generation: s.frameGeneration.enabled ? (taken.frame.frame.sourceTime ?? taken.frame.arrival, 0) : nil,
+                    ambient: ambient(taken.frame))
             }
             // No new picture: the layer keeps the last one, unless the layer's size changed, the arrival moves it, or the
             // upscaler or scale mode changed
             guard let last = s.lastFrame else { return nil }
-            if s.frameGeneration.enabled, !s.generationRedraw, !s.scaleModeRedraw, pose == nil, !s.posedOnScreen,
+            if s.frameGeneration.enabled, !s.generationRedraw, !s.scaleModeRedraw, !s.ambientRedraw, pose == nil, !s.posedOnScreen,
                let phase = s.generationPacer.step(
                    at: tick.presentation, refresh: tick.refresh, multiplier: s.frameGeneration.multiplier) {
                 return Work(
@@ -605,14 +626,17 @@ final class MetalPipeline: @unchecked Sendable {
             }
             let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
-            guard resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw || s.scaleModeRedraw else { return nil }
+            guard resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw || s.scaleModeRedraw
+                    || s.ambientRedraw
+            else { return nil }
             s.generationRedraw = false
             s.scaleModeRedraw = false
+            s.ambientRedraw = false
             if let size { s.lastDrawnSize = size }
             s.posedOnScreen = pose != nil
             return Work(
                 frame: last, due: nil, pose: pose, scaleMode: s.scaleMode, upscale: upscale(last),
-                generation: s.frameGeneration.enabled ? (last.frame.sourceTime ?? last.arrival, 0) : nil)
+                generation: s.frameGeneration.enabled ? (last.frame.sourceTime ?? last.arrival, 0) : nil, ambient: ambient(last))
         }
         if let report { reportOverload(report) }
         if let perf {
@@ -673,7 +697,8 @@ final class MetalPipeline: @unchecked Sendable {
         }
         let drawn = drawer.draw(
             pixelBuffer, conversion: conversion, into: target, commandBuffer: commandBuffer, arrival: work.pose,
-            scaleMode: work.scaleMode, topAligned: topAligned, upscale: work.upscale, generation: work.generation)
+            scaleMode: work.scaleMode, topAligned: topAligned, upscale: work.upscale, generation: work.generation,
+            ambient: work.ambient)
         guard ((work.generation?.phase ?? 0) > 0) ? drawn : afterDrawing(
             drawn: drawn, upscaled: work.upscale != nil, report: drawer.lastReport, commandBuffer: commandBuffer, now: now)
         else {

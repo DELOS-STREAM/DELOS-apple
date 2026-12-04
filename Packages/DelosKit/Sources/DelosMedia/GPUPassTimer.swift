@@ -4,7 +4,7 @@ import Synchronization
 
 /// The GPU's time in each part of one drawing, in seconds; nil where the part did not run.
 struct GPUPassTimes: Sendable, Equatable {
-    private var seconds = SIMD4<Double>(repeating: 0)
+    private var seconds = SIMD8<Double>(repeating: 0)
     private var ran = 0
 
     subscript(pass: GPUPass) -> Double? {

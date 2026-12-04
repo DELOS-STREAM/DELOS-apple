@@ -161,6 +161,8 @@ public final class PictureInPictureVideo: VideoRenderer {
         if !sharesLayer { source.setScaleMode(mode) }
     }
 
+    /// Picture in Picture's window shows the picture alone: only the main renderer fills bars.
+    public func setAmbient(_ settings: AmbientSettings) { main.setAmbient(settings) }
     public func setUpscaler(_ settings: UpscalerSettings) { main.setUpscaler(settings) }
     public var upscalerSettings: UpscalerSettings { main.upscalerSettings }
     public var upscalerStatus: UpscalerStatus { main.upscalerStatus }

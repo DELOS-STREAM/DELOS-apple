@@ -80,6 +80,8 @@ final class MetalFrameDrawer: @unchecked Sendable {
     private let textureCache: CVMetalTextureCache
     private let upscaler: MetalUpscaler
     private var tide: MetalTide?
+    /// Ambient mode's textures and Glow's state while it is on.
+    private var ambient: MetalAmbient?
     /// The arrival pass's source (``LaunchArrival``), kept from frame to frame while it runs.
     private var arrivalTexture: (any MTLTexture)?
     /// The picture converted to RGB at its own size, the upscaler's input (Android's `colorTexture`).
@@ -140,11 +142,13 @@ final class MetalFrameDrawer: @unchecked Sendable {
     /// request the upscaler draws it (``lastReport`` says what it did). With an `arrival` pose the picture (converted, or
     /// upscaled) is first drawn into an RGB texture with mip levels (8-bit, or half floats for 10-bit pictures, which keep
     /// HDR's encoded values), and the arrival pass draws it posed. False when the buffer's format is not drawable or a
-    /// texture or pass could not be made.
+    /// texture or pass could not be made. With an `ambient` request that is on, a fitted picture's bars are filled
+    /// (``MetalAmbient``); a fill that cannot be drawn leaves them black and does not fail the drawing.
     func draw(
         _ pixelBuffer: CVPixelBuffer, conversion: ColorConversion, into target: any MTLTexture,
         commandBuffer: any MTLCommandBuffer, arrival: ArrivalPose? = nil, scaleMode: VideoScaleMode = .fit,
-        topAligned: Bool = false, upscale: UpscaleRequest? = nil, generation: (time: Double, phase: Float)? = nil
+        topAligned: Bool = false, upscale: UpscaleRequest? = nil, generation: (time: Double, phase: Float)? = nil,
+        ambient request: AmbientRequest? = nil
     ) -> Bool {
         lastReport = nil
         passTimer?.begin()
@@ -187,6 +191,18 @@ final class MetalFrameDrawer: @unchecked Sendable {
                 commandBuffer: commandBuffer, arrival: arrival)
         }
         guard drew else { return false }
+        if let request, request.settings.enabled, scaleMode == .fit {
+            if ambient == nil { ambient = MetalAmbient(cache: cache) }
+            // Drawn into the real picture, so Tide's generated frames keep it
+            _ = ambient?.draw(
+                request, picture: (width, height), wide: wide, into: target, geometry: geometry, commandBuffer: commandBuffer
+            ) { texture, viewport, crop in
+                convert(pixelBuffer, conversion: conversion, into: texture, viewport: viewport, crop: crop, pass: .ambient,
+                        commandBuffer: commandBuffer)
+            }
+        } else {
+            ambient = nil
+        }
         if let tide {
             guard tide.present(into: output, phase: 0, commandBuffer: commandBuffer) else { return false }
         }

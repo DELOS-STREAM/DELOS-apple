@@ -64,6 +64,46 @@ public struct UpscalerSettings: Sendable, Equatable {
     static func clampLevel(_ value: Int) -> Int { value >= 2 ? 2 : 1 }
 }
 
+/// Ambient mode (DELOS-android #174): the black bars of a fitted picture filled with a soft background made from the game
+/// itself (`checkbox_ambient_mode`, `list_ambient_style`, `seekbar_ambient_opacity`, `seekbar_ambient_blur`). Only Fit has
+/// bars; Fill and Stretch draw nothing extra.
+public struct AmbientSettings: Sendable, Equatable {
+    public enum Style: String, CaseIterable, Sendable {
+        /// The live picture enlarged to fill the screen, blurred.
+        case blur
+        /// Light where bright, colourful content touches the picture's edges (``AmbientGlow``).
+        case glow
+
+        /// The stored value's style; anything unknown is Blur, the default.
+        public init(value: String) {
+            self = Self(rawValue: value) ?? .blur
+        }
+    }
+
+    public static let opacityRange = 5...100
+    public static let blurRange = 20...100
+    /// The sliders' step, in percent and in pixels.
+    public static let step = 5
+    /// Blur lifts the colour of its fill a little (the prototype's CSS `saturate(1.15)`).
+    public static let blurSaturation: Float = 1.15
+
+    public var enabled: Bool
+    public var style: Style
+    /// 5–100 %.
+    public var opacity: Int { didSet { opacity = Self.clamp(opacity, Self.opacityRange) } }
+    /// 20–100 px of a 1920-pixel-wide screen (the prototype's stage): the fill's blur, or how soft Glow's beams are.
+    public var blur: Int { didSet { blur = Self.clamp(blur, Self.blurRange) } }
+
+    public init(enabled: Bool = false, style: Style = .blur, opacity: Int = 60, blur: Int = 40) {
+        self.enabled = enabled
+        self.style = style
+        self.opacity = Self.clamp(opacity, Self.opacityRange)
+        self.blur = Self.clamp(blur, Self.blurRange)
+    }
+
+    static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int { max(range.lowerBound, min(range.upperBound, value)) }
+}
+
 /// What the upscaler is doing right now, for the stream menu's status pill.
 public enum UpscalerStatus: Sendable, Equatable {
     /// Not requested and not running.
@@ -126,12 +166,14 @@ public struct VideoRenderOptions: Sendable, Equatable {
     /// (`kVTDecodeFrame_EnableAsynchronousDecompression`), so it hands the next frame on without waiting for the picture;
     /// off, it decodes each frame before the next. Either way the core's receive thread only hands the frame over.
     public var asyncDecode: Bool
+    /// Ambient mode in the bars of a fitted picture.
+    public var ambient: AmbientSettings
 
     public init(
         scaleMode: VideoScaleMode = .fit, upscaler: UpscalerSettings = UpscalerSettings(), vrr: VariableRefreshRate = .auto,
         reduceRefreshRate: Bool = false, enforceDisplayMode: Bool = false, streamWidth: Int = 0, streamHeight: Int = 0,
         frameRate: Int = 0, hdr: Bool = false, topAligned: Bool = false, asyncDecode: Bool = false,
-        frameGeneration: FrameGenerationSettings = FrameGenerationSettings()
+        frameGeneration: FrameGenerationSettings = FrameGenerationSettings(), ambient: AmbientSettings = AmbientSettings()
     ) {
         self.scaleMode = scaleMode
         self.upscaler = upscaler
@@ -145,6 +187,7 @@ public struct VideoRenderOptions: Sendable, Equatable {
         self.hdr = hdr
         self.topAligned = topAligned
         self.asyncDecode = asyncDecode
+        self.ambient = ambient
     }
 
     /// The refresh rate plan for `display`: `pacing` and `fps` are the renderer's (fps is used when no configured frame
