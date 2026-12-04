@@ -152,7 +152,7 @@ struct StreamScreen: View {
             brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, playtime: playtime,
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
             onScreenControls: makeOnScreenControls(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
-            frameGeneration: StreamFrameGeneration(renderer: renderer)
+            frameGeneration: StreamFrameGeneration(renderer: renderer), stops: .shared
         ) { [hosts, hostID, appID, settings, toasts, playStation, bridge] in
             if let ps = playStation {
                 let steps = PlayStationLiveStream(

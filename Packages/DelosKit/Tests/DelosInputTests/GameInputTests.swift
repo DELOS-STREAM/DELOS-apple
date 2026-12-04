@@ -220,6 +220,26 @@ private final class Record {
         #expect(sink.keys.map(\.pressed) == [true, false], "right Control got its release")
     }
 
+    /// The stream menu takes the input (DelosStreamActivity.releaseHeldInput of DELOS for Android, StreamInput.menuChanged of
+    /// DELOS for Linux): held keys and mouse buttons are let go on the PC as it opens, once.
+    @Test func theMenuTakingTheInputLetsGoOfHeldKeysAndMouseButtons() {
+        let sink = EventSink()
+        let input = GameInput(sink: sink, menuButtons: []) {}
+        input.key(0x04, pressed: true)
+        input.mouseButton(.left, pressed: true)
+        sink.clear()
+        input.paused = true
+        #expect(sink.keys.map(\.pressed) == [false])
+        #expect(sink.sent.contains(.mouseButton(.left, false)))
+        sink.clear()
+        // The releases that come later belong to the menu: nothing more reaches the PC, and closing the menu sends nothing
+        input.key(0x04, pressed: false)
+        input.mouseButton(.left, pressed: false)
+        input.paused = false
+        #expect(sink.keys.isEmpty)
+        #expect(!sink.sent.contains(.mouseButton(.left, false)))
+    }
+
     @Test func recordedKeysUseTheToggleCallbackEvenWhilePaused() {
         let input = GameInput(sink: EventSink(), menuButtons: [.key(0x3A)]) {
             Issue.record("The shortcut must not use the open-only callback")

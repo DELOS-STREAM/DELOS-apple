@@ -150,7 +150,10 @@ public actor StreamSession {
             await withCheckedContinuation { stopWaiters.append($0) }
         case .running(let context):
             state = .stopping
-            await runOnCoreThread("DELOS core stop") { LiStopConnection() }
+            // A stop that hangs holds the next stream: the log says so while it hangs (DelosStreamActivity.java:1740-1743)
+            await slowStopWarning(limitMs: stopWarnMs, warn: { DiagLog.w("Stream", $0) }) {
+                await runOnCoreThread("DELOS core stop") { LiStopConnection() }
+            }
             finish(context)
             DiagLog.i("Stream", "Stream stopped")
         case .stopping:

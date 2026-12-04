@@ -85,6 +85,12 @@ enum StreamText {
         return ResultText(title: L("stream_result_start_title"), sentence: sentence, details: details + portsHint(ports))
     }
 
+    /// No frame was shown ``StreamController/noFrameMs`` after the connection started: the result of a video decoder that could
+    /// not start at the video stream stage (`describeNoVideoFrame`, StreamResult.kt of DELOS for Android).
+    static func noVideoFrame() -> ResultText {
+        stageFailure(stage: StreamStage.videoStreamStart.name, errorCode: StreamTermination.noVideoFrame.errorCode, decoderFailed: true)
+    }
+
     /// The ports to check under the details, one per line (`stream_result_ports_hint`); nothing without ports.
     private static func portsHint(_ ports: String?) -> String {
         guard let ports, !ports.isEmpty else { return "" }

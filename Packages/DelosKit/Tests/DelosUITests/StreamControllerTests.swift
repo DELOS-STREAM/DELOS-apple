@@ -1081,3 +1081,90 @@ extension StreamControllerTests {
         }
     }
 }
+
+/// The admission of a new stream (StreamStopsTest.kt of DELOS for Android) and the first-frame deadline.
+@MainActor
+@Suite struct StreamLifecycleParityTests {
+    @Test func aNewStreamWaitsUntilTheOldStreamsStopAndQuitAreOver() async {
+        let stops = StreamStops()
+        let old = FakeSteps()
+        let oldStream = StreamController(stops: stops) { old }
+        oldStream.start(display: iPhone)
+        await eventually { old.isConnecting }
+        old.finishConnect()
+        await eventually { oldStream.phase == .streaming }
+        old.holdsStop = true
+        let leaving = Task { await oldStream.leave(quit: true) }
+        await eventually { old.isStopping }
+
+        let new = FakeSteps()
+        let newStream = StreamController(stops: stops) { new }
+        newStream.start(display: iPhone)
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(new.launchedOn == nil, "launched while the old stream still stops")
+        old.finishStop()
+        await leaving.value
+        #expect(old.quits == 1)
+        await eventually { new.isConnecting }
+        #expect(new.launchedOn == iPhone)
+        #expect(!stops.busy)
+        await newStream.leave(quit: false)
+    }
+
+    @Test func aStreamLeftWhileItWaitsNeverContactsThePC() async {
+        let stops = StreamStops()
+        let running = stops.begin()
+        let steps = FakeSteps()
+        let controller = StreamController(stops: stops) { steps }
+        controller.start(display: iPhone)
+        try? await Task.sleep(for: .milliseconds(150))
+        await controller.leave(quit: false)
+        running.end()
+        try? await Task.sleep(for: .milliseconds(250))
+        #expect(steps.launchedOn == nil)
+        #expect(controller.phase == .ended)
+    }
+
+    @Test func endingAStopTwiceDoesNotReleaseAnotherOne() async {
+        let stops = StreamStops()
+        let first = stops.begin()
+        let second = stops.begin()
+        first.end()
+        first.end()
+        #expect(stops.busy, "the second stop still runs")
+        second.end()
+        #expect(!stops.busy)
+        #expect(await stops.awaitIdle { false })
+    }
+
+    @Test func aConnectionWithoutAnyShownFrameFailsToStartAndStops() async {
+        let steps = FakeSteps()
+        let controller = StreamController { steps }
+        controller.presentedFrames = { 0 }
+        controller.noFrameDeadline = .milliseconds(50)
+        controller.start(display: iPhone)
+        await eventually { steps.isConnecting }
+        steps.finishConnect()
+        await eventually { controller.phase != .connecting && controller.phase != .streaming }
+        #expect(controller.phase == .failed(StreamText.noVideoFrame()))
+        #expect(StreamText.noVideoFrame().sentence == L("stream_result_decoder"))
+        await eventually { steps.stops == 1 }
+        #expect(steps.stops == 1)
+    }
+
+    @Test func aShownFrameKeepsTheStream() async {
+        let steps = FakeSteps()
+        let frames = PresentedFrameCount()
+        let controller = StreamController { steps }
+        controller.presentedFrames = { frames.value }
+        controller.noFrameDeadline = .milliseconds(50)
+        controller.start(display: iPhone)
+        await eventually { steps.isConnecting }
+        frames.value += 1
+        steps.finishConnect()
+        await eventually { controller.phase == .streaming }
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(controller.phase == .streaming)
+        await controller.leave(quit: false)
+    }
+}

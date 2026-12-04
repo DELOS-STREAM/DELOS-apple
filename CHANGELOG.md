@@ -36,6 +36,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **Starting a game right after Quit game**: A game started while the previous one is still being quit waits on its
+  loader until the quit is done, so the late quit can no longer close the new game. (by
+  [@waspsoton](https://github.com/waspsoton))
+- **Black stream**: A stream that connects but never shows a picture now ends after 10 seconds with "This device
+  couldn't start the video decoder" instead of staying black. (by [@waspsoton](https://github.com/waspsoton))
 - **Settings with a controller**: A switch such as Ambient mode now turns on and off every time you press A, not only
   the first time. The rows under it, like the Ambient style, opacity and blur, stay reachable with the D-pad after you
   flip it, in Settings, the PlayStation settings and the stream menu.

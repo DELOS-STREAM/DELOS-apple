@@ -424,3 +424,20 @@ private final class RoundTripReads: Sendable {
         }
     }
 }
+
+@Suite struct SlowStopTests {
+    @Test func aSlowStopIsReportedWhileItRunsAndWithItsTime() async {
+        let warnings = Mutex<[String]>([])
+        await slowStopWarning(limitMs: 100, warn: { text in warnings.withLock { $0.append(text) } }) {
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+        let slow = warnings.withLock { $0 }
+        #expect(slow.count == 2, "\(slow)")
+        #expect(slow.first?.contains("takes longer than 100 ms") == true)
+        #expect(slow.last?.hasPrefix("Stopping the connection took ") == true)
+        warnings.withLock { $0.removeAll() }
+        await slowStopWarning(limitMs: 1_000, warn: { text in warnings.withLock { $0.append(text) } }) {}
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(warnings.withLock { $0.isEmpty }, "a quick stop says nothing")
+    }
+}

@@ -174,6 +174,14 @@ final class StreamController {
     /// The stop of the attempts that ended. The core runs one connection at a time, so the next attempt launches only
     /// once this is over.
     @ObservationIgnored private var cleanup: Task<Void, Never>?
+    /// The running stops of every stream (``StreamStops/shared`` for the app's streams): a new attempt contacts the PC only once
+    /// earlier streams' stops and Quit game are over (DelosStreamActivity.java:1643-1651, `stageStarting`).
+    @ObservationIgnored private let stops: StreamStops
+    /// How long after the connection started the first presented frame may take (``noFrameMs``; tests shorten it).
+    @ObservationIgnored var noFrameDeadline = Duration.milliseconds(StreamController.noFrameMs)
+    /// The connection's own first-frame budget (common-c's FIRST_FRAME_TIMEOUT_SEC), which already covers the network:
+    /// `NO_FRAME_MS` of StreamResult.kt.
+    static let noFrameMs = 10_000
     @ObservationIgnored private var statisticsTask: Task<Void, Never>?
     @ObservationIgnored private(set) var input: GameInput?
     var rumbleConfiguration = RumbleConfiguration() {
@@ -269,12 +277,13 @@ final class StreamController {
         statisticsOverlay: StatisticsOverlay = .off, playtime: PlaytimeTracker? = nil, playtimeFlushInterval: Duration = .seconds(30),
         menuButtons: Set<ShortcutButton> = [], menuSwipe: Bool = true, onScreenControls: OnScreenControls? = nil,
         upscaler: (any UpscalerControl)? = nil, frameGeneration: StreamFrameGeneration = StreamFrameGeneration(),
-        fullKeyboard: FullKeyboardState = FullKeyboardState(),
+        fullKeyboard: FullKeyboardState = FullKeyboardState(), stops: StreamStops = StreamStops(),
         makeSteps: @escaping @MainActor () -> any StreamSteps
     ) {
         self.playtime = playtime
         self.playtimeFlushInterval = playtimeFlushInterval
         self.makeSteps = makeSteps
+        self.stops = stops
         self.statisticsOverlay = statisticsOverlay
         self.menuButtons = menuButtons
         self.menuSwipe = menuSwipe
@@ -334,6 +343,12 @@ final class StreamController {
         attempt = Task { [weak self] in
             await cleanup?.value
             guard self?.isCurrent(id) == true else { return }
+            // An earlier stream's stop and Quit game must be over first, or a late quit of that stream would quit the game
+            // launched now; cancelling the loader ends the wait (DelosStreamActivity.java:1643-1651)
+            if let stops = self?.stops, stops.busy {
+                DiagLog.i("Stream", "Waiting for the previous stream to stop")
+                guard await stops.awaitIdle(keepWaiting: { self?.isCurrent(id) == true }) else { return }
+            }
             let baseline = await self?.presentedFrames?() ?? 0
             guard self?.isCurrent(id) == true else { return }
             self?.firstFrameBaseline = baseline
@@ -398,9 +413,11 @@ final class StreamController {
         attempt = nil
         let steps = self.steps
         let previous = cleanup
+        let running = stops.begin()
         let stop = Task {
             await steps.stop()
             await previous?.value
+            running.end()
         }
         cleanup = stop
         return stop
@@ -488,6 +505,25 @@ final class StreamController {
         startPlaytime()
         // Smart Clipboard Sync sends this device's clipboard once the stream runs (DelosStreamActivity.java:1808-1809)
         steps.clipboard?.handleFocusChange(true, connected: true)
+        watchFirstFrame(attemptID)
+    }
+
+    /// The connection runs, but a decoder that rejects every frame would leave the player in front of a black stream: with no
+    /// presented frame ``noFrameDeadline`` after the connection started, the start fails with the result of a video decoder that
+    /// could not start and the attempt stops (`firstFrameDeadline`, DelosStreamActivity.java:246-261 of DELOS for Android). The
+    /// connection's own watchdog only covers the network. After Lee's (@waspsoton) NO_VIDEO readiness rule.
+    private func watchFirstFrame(_ id: Int) {
+        guard let presentedFrames else { return }
+        let deadline = noFrameDeadline
+        Task { [weak self] in
+            try? await Task.sleep(for: deadline)
+            guard let self, self.isCurrent(id), self.phase == .streaming, !self.suspended else { return }
+            let frames = await presentedFrames()
+            guard self.isCurrent(id), self.phase == .streaming, frames <= self.firstFrameBaseline else { return }
+            DiagLog.e("Stream", "No video frame was shown \(StreamController.noFrameMs / 1000) s after the connection started")
+            self.fail(StreamText.noVideoFrame())
+            self.endAttempt()
+        }
     }
 
     /// What the input asks for: the keyboard's own combinations (`StreamKeyHandler.Host` of DELOS for Android) are the
@@ -1635,7 +1671,10 @@ final class StreamController {
         let psRest = quit && menuVariant == .playStation
         let psActions = playStationActions
         let hold = scene ? leavingHold : .zero
+        // A new stream waits until this stop and Quit game's request are over (StreamStops; DelosStreamActivity.java:1710-1722)
+        let running = stops.begin()
         let task = Task { @MainActor [weak self] in
+            defer { running.end() }
             let began = ContinuousClock.now
             if psRest { await psActions?.restMode() }
             guard let owner = self else { return }
@@ -1649,6 +1688,7 @@ final class StreamController {
                 // DelosStreamActivity.java:1642-1647: a long success toast
                 self?.toast?(StreamText.quitSuccess(appName: steps.appName), .success, ToastTiming.streamLongMs)
             }
+            running.end()
             // The exit scene plays out before the library comes back
             try? await ContinuousClock().sleep(until: began.advanced(by: hold))
             self?.phase = .ended
