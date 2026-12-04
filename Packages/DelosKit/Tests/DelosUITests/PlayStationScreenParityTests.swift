@@ -30,14 +30,17 @@ import Testing
         // PsSettingsLogicTest.kt:56-87 (`console tabs pin localized section order and every visible key occurs once`)
         #expect(PlayStationSettingsScreen.tabSections.map { $0.map(\.titleKey) } == [
             ["settings_section_video", "settings_section_timing"],
-            ["settings_section_picture", "settings_section_enhancement", "settings_native_section_displays", "settings_native_section_statistics"],
+            ["settings_section_picture", "title_ambient_mode", "settings_section_enhancement", "settings_native_section_displays",
+             "settings_native_section_statistics"],
             ["settings_section_network"],
             ["settings_section_controllers", "settings_section_rumble", "settings_section_motion"],
             ["settings_section_stream_audio"],
         ])
-        // Picture keeps Video scale mode alone; Picture-in-Picture sits under Displays
+        // Picture keeps Video scale mode alone, Ambient mode under it as on a PC; Picture-in-Picture sits under Displays
         #expect(PlayStationSettingsScreen.tabSections[1][0].keys == ["list_video_scale_mode"])
-        #expect(PlayStationSettingsScreen.tabSections[1][2].keys == ["checkbox_enable_pip"])
+        #expect(PlayStationSettingsScreen.tabSections[1][1].keys
+                == ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur"])
+        #expect(PlayStationSettingsScreen.tabSections[1][3].keys == ["checkbox_enable_pip"])
         #expect(PlayStationSettingsScreen.tabKeys[3] == [
             "seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad",
             "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",

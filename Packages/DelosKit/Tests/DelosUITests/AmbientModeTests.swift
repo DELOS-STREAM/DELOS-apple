@@ -83,6 +83,8 @@ import Testing
         controller.playStationSettings = PlayStationSettings(defaults: defaults)
         guard case .rows(let more) = controller.menuContent(.more) else { Issue.record("More has rows"); return }
         #expect(more.map(\.id).contains(MenuRowID.categoryVisuals.rawValue))
+        // The console's own settings start at the same defaults as a profile
+        #expect(PlayStationSettings(defaults: defaults).streamSettings.ambientSettings == AmbientSettings())
         controller.setAmbient(AmbientSettings(enabled: true, style: .blur, opacity: 45, blur: 90))
         #expect(PlayStationSettings(defaults: defaults).streamSettings.ambientSettings
                 == AmbientSettings(enabled: true, style: .blur, opacity: 45, blur: 90))

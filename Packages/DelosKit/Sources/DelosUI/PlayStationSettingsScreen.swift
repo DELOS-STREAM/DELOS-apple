@@ -99,9 +99,9 @@ struct PlayStationSettingsScreen: View {
     private var help: some View {
         VStack(alignment: .leading, spacing: stage.px(10)) {
             if stage.compact {
-                CompactHelpDock(tab: .stream, row: helpRow, appearance: Appearance())
+                CompactHelpDock(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings)
             } else {
-                DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance())
+                DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings)
             }
             HStack(spacing: stage.px(8)) {
                 SymbolView(symbol: Symbols.checkCircle, size: 18, color: colors.text3)
@@ -267,6 +267,10 @@ struct PlayStationSettingsScreen: View {
         // Picture
         [
             Section(titleKey: "settings_section_picture", keys: ["list_video_scale_mode"]),
+            // Ambient mode (DELOS-android #174), as Settings → Appearance on a PC, right under the scale mode it needs (Fit)
+            Section(titleKey: "title_ambient_mode", keys: [
+                "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+            ]),
             Section(titleKey: "settings_section_enhancement", keys: [
                 "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
             ]),

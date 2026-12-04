@@ -10,8 +10,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 ### Added
 
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself: a blurred copy
-  of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance or in the stream menu under
-  More → Visuals.
+  of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (PlayStation settings → Picture
+  for a console) or in the stream menu under More → Visuals.
 - **App language on Mac**: Choose a language in Settings → About. It takes effect the next time you open the app.
 
 - **Aspect ratio setting**: A new first row in Stream settings picks the shape of the stream: the device's own shape,
