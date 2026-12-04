@@ -28,7 +28,7 @@ struct ScreenshotEffect: View {
                             }
                             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                             .clipped()
-                            .blur(radius: controller.menu.page == .upscaler ? 0 : stage.px(StreamDockLayout.videoBlur))
+                            .blur(radius: controller.menu.page.showsVideoSharp ? 0 : stage.px(StreamDockLayout.videoBlur))
                             .layerEffect(ShaderLibrary.bundle(.module).delosScreenshotWave(
                                 .float2(origin.x, origin.y), .float(radius), .float(stage.px(60 + 100 * p)),
                                 .float(stage.px(22) * fade), .float(0.07 * fade), .float(appear)),

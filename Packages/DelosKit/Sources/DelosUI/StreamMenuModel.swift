@@ -95,6 +95,10 @@ enum MenuPage: Equatable, Sendable {
         }
     }
 
+    /// The stream behind the menu is sharp while this page is open, so its changes to the picture can be judged
+    /// (StreamMenuRoot.kt:186-191,329-331): the Upscaler page and More → Visuals, whose rows are only Ambient mode's.
+    var showsVideoSharp: Bool { self == .upscaler || self == .category(.visuals) }
+
     /// The row of the parent page that opened this page (the focus returns to it), or nil when the dock's tile did.
     var openedByRow: MenuRowID? {
         switch self {

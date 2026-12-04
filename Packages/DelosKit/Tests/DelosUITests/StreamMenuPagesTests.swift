@@ -114,4 +114,12 @@ import Testing
         #expect(StreamMenuText.helpLine("Off\n\nTurns it on.") == "Off \u{00B7} Turns it on.")
         #expect(StreamMenuText.helpLine("One.\nTwo") == "One. Two")
     }
+
+    @Test func onlyTheUpscalerAndVisualsPagesShowTheStreamSharp() {
+        #expect(MenuPage.upscaler.showsVideoSharp)
+        #expect(MenuPage.category(.visuals).showsVideoSharp)
+        let blurred: [MenuPage] = [.main, .more, .keys, .commands, .brightness, .bitrate, .frameGeneration, .mouse, .rumble]
+            + StreamMoreSection.allCases.filter { $0 != .visuals }.map { .category($0) }
+        #expect(blurred.allSatisfy { !$0.showsVideoSharp })
+    }
 }

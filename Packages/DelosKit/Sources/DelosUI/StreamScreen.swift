@@ -483,9 +483,9 @@ struct StreamContent: View {
                     .ignoresSafeArea()
                     .opacity(pictureOpacity(cover))
                     // The stream behind the menu is blurred (it follows the gradient behind the tiles)
-                    // Sharp while the Upscaler page is open, so its changes can be judged (StreamMenuRoot.kt:167-170,298-300)
-                    .blur(radius: controller.menuOpen && controller.menu.page != .upscaler ? stage.px(StreamDockLayout.videoBlur) : 0)
-                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: StreamDockLayout.gradientIn / 1000), value: controller.menu.page == .upscaler)
+                    // Sharp while the Upscaler or Visuals page is open, so its changes can be judged (StreamMenuRoot.kt:167-170,298-300)
+                    .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: StreamDockLayout.gradientIn / 1000), value: controller.menu.page.showsVideoSharp)
                     .animation(
                         .timingCurve(0.25, 0.1, 0.25, 1, duration: (controller.menuOpen ? StreamDockLayout.gradientIn : StreamDockLayout.gradientOut) / 1000),
                         value: controller.menuOpen)
@@ -497,7 +497,7 @@ struct StreamContent: View {
             if let onScreen = controller.onScreen, controller.phase == .streaming {
                 OnScreenControlsCanvas(controls: onScreen, palette: palette)
                     .ignoresSafeArea()
-                    .blur(radius: controller.menuOpen && controller.menu.page != .upscaler ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
             }
             #endif
             // The Delos full keyboard over the picture and the on-screen controls, under the launch scene and the menu
