@@ -141,7 +141,10 @@ struct HarnessRoot: View {
             OnScreenControlsPreview(profileID: fx.profiles.current?.id ?? "", palette: .delos, onBack: { navigator.back() })
         case .debugInfo:
             DebugInfoScreen(profileID: fx.profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: nil, actions: fx.actions)
-        case .pin, .pairCode, .stream, .playStationStream, .playStationSettings, .tutorial: Color.clear
+        case .playStationSettings:
+            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, settings: fx.playStationSettings)
+                .environment(\.delosColors, .playStation)
+        case .pin, .pairCode, .stream, .playStationStream, .tutorial: Color.clear
         }
     }
 }

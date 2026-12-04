@@ -89,9 +89,10 @@ struct StreamMenuRow: Identifiable {
         }
     }
 
-    /// VoiceOver's swipe up and down steps the row as left and right do: a choice or a slider that can change.
+    /// VoiceOver's swipe up and down steps the row as left and right do: a choice or a slider that can change. Also while
+    /// the row is switched off, whose step is then refused: the stepper coming and going with the row's state replaced the
+    /// row's ``FocusItem``, which dropped out of the D-pad (Ambient mode's rows after the switch).
     var adjustable: Bool {
-        guard enabled else { return false }
         switch value {
         case .choice: return step != nil
         case .slider: return set != nil
@@ -99,8 +100,9 @@ struct StreamMenuRow: Identifiable {
         }
     }
 
-    /// One step of an adjustable row, -1 or +1.
+    /// One step of an adjustable row, -1 or +1; none while the row is switched off.
     @MainActor func adjust(_ direction: Int) {
+        guard enabled else { return }
         if let step {
             step(direction)
         } else if let next = stepped(direction) {

@@ -264,6 +264,20 @@ public final class FocusModel {
         }
     }
 
+    /// [id] was drawn again: A, its cue, its context menu and its D-pad exits are the ones of this drawing, not of the last
+    /// time its frame moved (a settings row's A flips the value it shows now and knows whether it is switched on now). The
+    /// frame is reported apart (``register(_:frame:moves:menu:cue:clip:action:)``), only when it changes.
+    func refresh(
+        _ id: AnyHashable, moves: [FocusDirection: AnyHashable], menu: (@MainActor () -> ContextMenu?)?, cue: Cue?,
+        action: @escaping @MainActor () -> Void
+    ) {
+        guard frames[id] != nil else { return }
+        actions[id] = action
+        cues[id] = cue
+        self.moves[id] = moves
+        menus[id] = menu
+    }
+
     func unregister(_ id: AnyHashable) {
         let last = frames[id]
         frames[id] = nil
@@ -652,6 +666,8 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     }
 
     public var body: some View {
+        // A and the menu are this drawing's: the frame is registered only when it moves (``FocusModel/refresh``)
+        let _ = model.refresh(AnyHashable(id), moves: moves, menu: menu, cue: clickCue, action: pressAction)
         // The element a layer belongs to keeps its focus look while the layer has the system focus
         let item = content(systemFocused || (blocked && model.focused == AnyHashable(id)))
             .pressLook(pressed)
@@ -701,6 +717,8 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     }
     #else
     public var body: some View {
+        // A and the menu are this drawing's: the frame is registered only when it moves (``FocusModel/refresh``)
+        let _ = model.refresh(AnyHashable(id), moves: moves, menu: menu, cue: clickCue, action: pressAction)
         // Only this item's own focus: a move redraws the item that loses the focus and the one that gains it
         let focused = model.isFocused(AnyHashable(id))
         let item = content(focused)

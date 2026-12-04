@@ -25,11 +25,13 @@ import Testing
         #expect(row(.toggle(true)).accessibilityLabel == "Bitrate")
     }
 
-    @Test func onlyAnAvailableChoiceOrSliderIsAdjustable() {
+    /// A row that is switched off stays adjustable (its step is refused): the stepper must not come and go with the row's
+    /// state, which replaced the row's view and took it out of the D-pad.
+    @Test func aChoiceOrSliderIsAdjustableAlsoWhileSwitchedOff() {
         #expect(row(.choice(label: "A", options: ["A", "B"], selected: 0)).adjustable)
         #expect(row(.slider(value: 1, range: 0...2, step: 1, divisor: 1, unit: "")).adjustable)
         #expect(!row(.toggle(true)).adjustable)
-        #expect(!row(.choice(label: "A", options: ["A", "B"], selected: 0), enabled: false).adjustable)
+        #expect(row(.choice(label: "A", options: ["A", "B"], selected: 0), enabled: false).adjustable)
     }
 
     @MainActor @Test func aStreamMenuSliderStepsOnItsGridAndAChoiceThroughItsStep() {
@@ -47,6 +49,13 @@ import Testing
             step: { steps.append($0) })
         #expect(choice.adjustable && choice.accessibilityValue == "B")
         choice.adjust(-1)
+        #expect(steps == [-1])
+        // Switched off (Ambient mode's style while Ambient mode is off): still adjustable, the step is refused
+        let off = StreamMenuRow(
+            id: "o", icon: "", label: "", value: .choice(label: "B", options: ["A", "B"], selected: 1), enabled: false, help: "",
+            activate: {}, step: { steps.append($0) })
+        #expect(off.adjustable)
+        off.adjust(1)
         #expect(steps == [-1])
         let toggle = StreamMenuRow(id: "t", icon: "", label: "", value: .toggle(true), help: "", activate: {})
         #expect(!toggle.adjustable && toggle.accessibilityValue == L("common_on"))

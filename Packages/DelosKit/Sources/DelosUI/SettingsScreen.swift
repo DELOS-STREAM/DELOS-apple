@@ -903,10 +903,12 @@ extension SettingRow {
     }
 
     /// VoiceOver's swipe up and down steps the row as the arrows and a controller's left and right do
-    /// (``View/accessibilityStepper(_:step:)``): a choice or a slider.
+    /// (``View/accessibilityStepper(_:step:)``): a choice or a slider. Also while the row is switched off, whose step is then
+    /// refused as the arrows' is: the stepper coming and going with the row's state replaced the row's ``FocusItem``, which
+    /// dropped out of the D-pad (Ambient mode's rows after the switch).
     var adjustable: Bool {
         switch value {
-        case .choice, .slider: enabled
+        case .choice, .slider: true
         default: false
         }
     }

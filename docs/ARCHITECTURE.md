@@ -94,7 +94,11 @@ it (Android `RowNavigation`). A focus on an item that is not there (a library th
 or has no games) falls to the first item in reading order (`FocusModel.focusFirstItem`), never to an arbitrary one. A direction held down repeats as a held key does on
 Android (after 500 ms, every 50 ms); the handler gets the number of the repeat (`Navigator.commandRepeat`), which the
 settings use to speed up a slider and to stop a held Up at the first row.
-`FocusItem` wraps a view for both engines.
+`FocusItem` wraps a view for both engines. It registers its frame when the frame changes and refreshes its action, cue,
+menu and `moves` at every drawing (`FocusModel.refresh`), so A runs what the item shows now (a settings switch flips the
+value it shows, a row switched on by another one takes A). A modifier around a `FocusItem` must not come and go with the
+item's state: the item would be replaced, and the old item's leaving removes the new one's registration, which takes it
+out of the D-pad.
 A `FocusItem` can name where a direction leads instead of the nearest item (`moves`): the avatar grid continues a
 row's end in the next row. Items can form a restoring group (`FocusModel.restoreFocus(in:items:)`): a move that enters the
 group from outside lands on the group's item that had the focus last instead of the nearest one, so Down from the top
@@ -236,7 +240,8 @@ changes at once) and whose context menu, if any, is the named action Menu; an it
 and an artwork tile read the game's name or the image's title and their badges; a selected avatar, PC, tab or chip
 carries the selected trait; headings carry the header trait. A settings or stream menu row reads its name and its value
 (a switch On or Off, a slider its number with the unit), a switch has the toggle trait, a choice or slider is adjustable
-(swipe up and down step it as left and right do, `accessibilityStepper`), and a custom row's reset is a named action.
+(swipe up and down step it as left and right do, `accessibilityStepper`; also while it is switched off, when the step is
+refused, so the row's item is not replaced as it is switched on and off), and a custom row's reset is a named action.
 An open layer (context menu, dialog) is modal and VoiceOver's escape gesture goes back as B does. Nothing of this
 changes what is drawn. What VoiceOver actually speaks and focuses is not verified on a device.
 

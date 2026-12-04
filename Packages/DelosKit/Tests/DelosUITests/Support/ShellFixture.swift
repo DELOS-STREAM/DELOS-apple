@@ -54,6 +54,9 @@ final class ShellFixture {
     let metadata: GameMetadataModel
     let actions: ShellActions
     let suite = "delos.nav.\(UUID().uuidString)"
+    /// The console's settings, in their own defaults (the PlayStation settings screen edits these).
+    private(set) lazy var playStationSettings = PlayStationSettings(
+        defaults: UserDefaults(suiteName: "\(suite).ps")!, profileID: nil, streamStore: StreamSettingsStore(suiteName: "\(suite).stream"))
 
     static let hostID = "PC-A"
 

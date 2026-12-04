@@ -15,10 +15,16 @@ struct PlayStationSettingsScreen: View {
     @Environment(Layers.self) private var layers: Layers?
     /// One store for the screen's life: the controller's commands run in a closure installed once, and a store made anew
     /// with every view value left them writing to one the screen no longer showed (Left and Right did not seem to work).
-    @State private var settings = PlayStationSettings()
+    @State private var settings: PlayStationSettings
     @State private var tab = 0
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
+
+    init(focus: FocusModel, navigator: Navigator, settings: PlayStationSettings = PlayStationSettings()) {
+        self.focus = focus
+        self.navigator = navigator
+        _settings = State(wrappedValue: settings)
+    }
 
     static let space = "ps-settings"
 
