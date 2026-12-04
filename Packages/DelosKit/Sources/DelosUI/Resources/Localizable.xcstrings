@@ -112532,6 +112532,71 @@
         }
       }
     },
+    "summary_checkbox_sound_on_device": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S DualSense připojeným přes USB hraje zvuk streamu z reproduktoru nebo sluchátek zařízení, ne z gamepadu. Tlačítka hlasitosti pak nastavují hlasitost streamu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit einem USB-DualSense läuft der Stream-Ton über Lautsprecher oder Kopfhörer des Geräts, nicht über den Controller. Die Lautstärketasten regeln dann die Stream-Lautstärke."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With a DualSense connected by USB, stream audio plays on the device’s speaker or headphones, not the controller. Volume keys adjust the stream volume."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con un DualSense por USB, el audio del stream sale por el altavoz o los auriculares del dispositivo, no por el mando. Las teclas de volumen ajustan entonces el volumen del stream."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avec un DualSense USB, le son du stream sort du haut-parleur ou du casque de l’appareil, pas de la manette. Les touches de volume règlent alors le volume du stream."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB接続のDualSenseを使うとき、ストリーム音声をコントローラーではなく端末のスピーカーやヘッドホンで再生します。音量キーでストリーム音量を調整できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB로 DualSense를 연결하면 스트림 소리를 컨트롤러가 아닌 기기의 스피커나 헤드폰으로 재생해요. 볼륨 키로 스트림 볼륨을 조절할 수 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com um DualSense via USB, o som do stream sai pelo alto-falante ou pelos fones do dispositivo, não pelo controle. As teclas de volume passam a ajustar o volume do stream."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "З DualSense через USB звук стріму відтворюється через динамік або навушники пристрою, а не контролер. Клавіші гучності тоді регулюють гучність стріму."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接USB DualSense时，串流声音通过设备的扬声器或耳机播放，而非手柄。音量键此时可调节串流音量。"
+          }
+        }
+      }
+    },
     "summary_debug_info": {
       "extractionState": "manual",
       "localizations": {
@@ -117858,6 +117923,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示屏幕按键"
+          }
+        }
+      }
+    },
+    "title_checkbox_sound_on_device": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zvuk na tomto zařízení"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton auf diesem Gerät"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound on this device"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonido en este dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son sur cet appareil"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末で音声を再生"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서 소리 재생"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Som neste dispositivo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звук на цьому пристрої"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在本设备上播放声音"
           }
         }
       }

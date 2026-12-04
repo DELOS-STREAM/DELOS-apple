@@ -1714,6 +1714,8 @@ ps_settings_note
 ps_settings_purpose
 ps_settings_swap_channels_description
 ps_settings_swap_channels_title
+summary_checkbox_sound_on_device
+title_checkbox_sound_on_device
 ps_settings_tab_network
 ps_settings_tab_picture
 ps_settings_title

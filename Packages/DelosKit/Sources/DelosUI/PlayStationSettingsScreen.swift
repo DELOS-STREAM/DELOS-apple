@@ -242,6 +242,7 @@ struct PlayStationSettingsScreen: View {
         case "ps_keyframe_on_loss": Symbols.refresh
         case "ps_visible_loss": Symbols.highQuality
         case "ps_swap_channels": Symbols.swapHoriz
+        case "ps_sound_on_device": Symbols.playerVolumeLow
         case "ps_microphone": Symbols.graphicEq
         case "ps_touchscreen_touchpad": Symbols.padDualsenseTouchpad
         default: Symbols.sportsEsports
@@ -260,9 +261,9 @@ struct PlayStationSettingsScreen: View {
 
     /// Each tab's sections and rows in Android's order (`PsSettingsTab`, PsSettingsLayout.kt:10-87; presentation only, the
     /// console's settings keep their own store and dependencies). Android rows DELOS for Apple does not have are left out:
-    /// `checkbox_prevent_packet_loss` and `ps_video_queue` (Network; the console stream here has neither setting),
-    /// `ps_dualsense_usb` (Controllers; no USB DualSense driver) and `ps_sound_on_device` (Stream audio; the stream's sound
-    /// always plays on this device). The microphone is left out on Apple TV, which has none.
+    /// `ps_video_queue` (Network; frames go straight from the receive queue to the decoder, there is no queue to size) and
+    /// `ps_dualsense_usb` (Controllers; no USB DualSense driver). Sound on device shows on iPhone and iPad only (a USB
+    /// DualSense is an audio output only there); the microphone is left out on Apple TV, which has none.
     static let tabSections: [[Section]] = [
         // Stream, as on PC (PsSettingsLayout.kt:12-25, owner's order): bitrate with its automatic switch right after it,
         // codec, HDR, then the bitrate extra; timing in its own section
@@ -283,7 +284,7 @@ struct PlayStationSettingsScreen: View {
             Section(titleKey: "settings_native_section_statistics", keys: ["checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"]),
         ],
         // Network
-        [Section(titleKey: "settings_section_network", keys: ["ps_keyframe_on_loss", "ps_visible_loss"])],
+        [Section(titleKey: "settings_section_network", keys: ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss"])],
         // Controller
         [
             Section(titleKey: "settings_section_controllers", keys: ["seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad"]),
@@ -296,7 +297,7 @@ struct PlayStationSettingsScreen: View {
             ]),
         ],
         // Audio
-        [Section(titleKey: "settings_section_stream_audio", keys: ["ps_audio_buffer", "ps_swap_channels", "ps_microphone"])],
+        [Section(titleKey: "settings_section_stream_audio", keys: ["ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone"])],
         // Appearance: only Ambient mode (DELOS-android #174), the same section as Settings → Appearance on a PC; the values
         // are the console's own
         [Section(titleKey: "title_ambient_mode", keys: [
@@ -339,6 +340,12 @@ struct PlayStationSettingsScreen: View {
             return psChoice(key, "ps_settings_audio_buffer_title", "ps_settings_audio_buffer_description",
                             [L("ps_settings_audio_buffer_low"), L("ps_settings_audio_buffer_normal"), L("ps_settings_audio_buffer_high")])
         case "ps_swap_channels": return toggle(key, "ps_settings_swap_channels_title", "ps_settings_swap_channels_description")
+        case "ps_sound_on_device":
+            #if os(iOS)
+            return toggle(key, "title_checkbox_sound_on_device", "summary_checkbox_sound_on_device")
+            #else
+            return nil
+            #endif
         case "ps_microphone":
             #if os(tvOS)
             return nil

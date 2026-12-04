@@ -50,8 +50,8 @@ automatic bitrate then takes the 720p ceiling, a fixed one is kept. The constant
 | PSN sign-in on Apple TV | The account ID is typed in | tvOS has no web view |
 | Session in the background | Not kept for minutes | iOS suspends the app shortly after it leaves the foreground |
 | USB DualSense settings | Not offered | GameController owns the DualSense over USB and Bluetooth; no raw USB transport is exposed here |
-| Sound on device | Not offered | The PlayStation audio output has no preference consumer for this setting |
-| Video queue, prevent packet loss | Not offered | The PlayStation stream has no consumer for these preferences |
+| Sound on device | iPhone and iPad only | A USB DualSense is an audio output only there; Apple TV has no USB and the Mac plays on the output chosen in macOS |
+| Video queue | Not offered | Android's `VideoFeeder` waits up to 2, 4 or 8 frames for its decoder thread (`PsConnection.kt:697-725`); here each frame goes from the stream's receive queue straight into VideoToolbox (`Receiver.psStreamVideo` → `VideoOutput.submit`), so no frame waits and there is no queue to size |
 | Frame generation | Not part of this port | Its own work item |
 | Microphone on Apple TV | Not offered | No microphone input for apps |
 
@@ -116,6 +116,11 @@ The output renderer emits silence while a rejected DualSense route is active; it
 haptic PCM into the controller. The existing audio watchdog restarts playback on the corrected route. Logs in
 category `Audio` record the decision, USB port channel count, and resulting route. USB voice-coil output and the
 6 kHz → 48 kHz conversion are intentionally not implemented: that output conflicts with the required sound route.
+With **Sound on device** off (`ps_sound_on_device`, Android's `PsPrefs.SOUND_ON_DEVICE`) the DualSense output is kept and
+not silenced: the stream's sound plays on the controller, as on Android (`AndroidAudioRenderer.java:158-166`).
+
+**Prevent packet loss** (`checkbox_prevent_packet_loss`) sends an empty datagram to the console every 20 ms from 1 s after
+the start (`PSStream.ping`, Android's `PsStream.ping` and `DelosStreamActivity.backgroundPing`), through a reconnect too.
 
 ## Settings and pairing
 
@@ -124,8 +129,8 @@ Choice help starts with the current value. Settings use the same safe-area spaci
 The tabs, section headings and row order are Android's `PsSettingsTab` (`PlayStationSettingsScreen.tabSections`):
 Stream has Video (resolution, frame rate, bitrate, automatic bitrate, codec, HDR, higher bitrate) and Timing (frame
 pacing); Picture has Picture, Enhancement, Displays and Statistics; Network, Controller (Controllers, Rumble, Motion)
-and Audio follow. Android rows without a setting here (`checkbox_prevent_packet_loss`, `ps_video_queue`,
-`ps_dualsense_usb`, `ps_sound_on_device`) are left out.
+and Audio follow. Android rows without a setting here (`ps_video_queue`, `ps_dualsense_usb`) are left out; see the
+platform limits.
 Pairing keeps a saved account as the first, primary action. Local search remains in the console row, with awake consoles
 marked by a green dot and pulse. Manual address entry is available separately.
 

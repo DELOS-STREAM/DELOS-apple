@@ -643,6 +643,12 @@ public final class PSStream: @unchecked Sendable {
             .message(6, PSProtoWriter().uint(1, UInt64(from)).uint(2, UInt64(to))).toByteArray())
     }
 
+    /// An empty datagram to the console: keeps a power-saving Wi-Fi radio awake between frames ("prevent packet loss",
+    /// PsStream.kt:448-449).
+    public func ping() {
+        queue.async { self.send([]) }
+    }
+
     /// Asks the console for a keyframe now (the decoder lost its reference).
     public func requestKeyframe(rewrittenPictureRejected: Bool = false) {
         queue.async {

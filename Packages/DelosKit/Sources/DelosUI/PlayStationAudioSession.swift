@@ -14,13 +14,18 @@ struct PlayStationAudioRoutePolicy {
 
     enum Action: Equatable { case keep, speaker }
 
-    static func action(outputs: [Port]) -> Action {
-        outputs.contains(where: \.isDualSense) ? .speaker : .keep
+    /// `soundOnDevice` (`ps_sound_on_device`, Android's PsPrefs.SOUND_ON_DEVICE): the stream's sound leaves a plugged-in
+    /// DualSense for the device; off, it plays on the controller (AndroidAudioRenderer.java:158-166).
+    static func action(outputs: [Port], soundOnDevice: Bool = true) -> Action {
+        soundOnDevice && outputs.contains(where: \.isDualSense) ? .speaker : .keep
     }
 }
 
 /// Owns the session before STREAMINFO starts playback and until both playback and microphone engines stop.
 @MainActor final class PlayStationAudioSession {
+    /// Whether a USB DualSense's output is left for the device (``PlayStationAudioRoutePolicy/action(outputs:soundOnDevice:)``).
+    private let soundOnDevice: Bool
+    init(soundOnDevice: Bool = true) { self.soundOnDevice = soundOnDevice }
     #if !os(macOS)
     private var previous: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
     private var observers: [any NSObjectProtocol] = []
@@ -84,7 +89,7 @@ struct PlayStationAudioRoutePolicy {
         let session = AVAudioSession.sharedInstance()
         let outputs = session.currentRoute.outputs.map(Self.port)
         let route = outputs.map { "\($0.kind):\($0.name)(\($0.channels)ch)" }.joined(separator: ",")
-        let action = PlayStationAudioRoutePolicy.action(outputs: outputs)
+        let action = PlayStationAudioRoutePolicy.action(outputs: outputs, soundOnDevice: soundOnDevice)
         DiagLog.i("Audio", "PlayStation route decision \(action) (\(reason)); outputs=\(route)")
         if action == .speaker {
             // Android DualSenseHaptics.kt:62–82 opens USB independently. iOS cannot keep USB alongside

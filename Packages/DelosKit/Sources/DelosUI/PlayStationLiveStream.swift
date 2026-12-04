@@ -37,7 +37,11 @@ final class PlayStationLiveStream: StreamSteps {
     /// The microphone for the console's voice chat (the PlayStation setting with the permission granted); nil without one.
     private var microphone: MicrophoneCapture?
     private let wantsMicrophone: Bool
-    private let audioSession = PlayStationAudioSession()
+    private let audioSession: PlayStationAudioSession
+    /// `checkbox_prevent_packet_loss`: an empty datagram every 20 ms from 1 s after the start (DelosStreamActivity.java:290-295,
+    /// 1952-1954); the task that sends them.
+    private let preventPacketLoss: Bool
+    private var keepAlive: Task<Void, Never>?
     /// Reconnects after silence (PsConnection.kt:188-229): the count of quiet ones, the running one, and whether the stream
     /// was stopped meanwhile.
     private var reconnect = PSReconnect()
@@ -48,7 +52,9 @@ final class PlayStationLiveStream: StreamSteps {
 
     init(host: String, console: PSRegisteredConsole, name: String, request: PSStreamRequest, stepDownRequest: PSStreamRequest,
          options: PSStream.Options, audioBufferFrames: (start: Int, max: Int), microphone: Bool, swapChannels: Bool = false,
-         touchscreenTouchpad: Bool = true, renderer: any VideoRenderer) {
+         touchscreenTouchpad: Bool = true, soundOnDevice: Bool = true, preventPacketLoss: Bool = false, renderer: any VideoRenderer) {
+        audioSession = PlayStationAudioSession(soundOnDevice: soundOnDevice)
+        self.preventPacketLoss = preventPacketLoss
         #if os(tvOS)
         wantsMicrophone = false
         #else
@@ -70,7 +76,7 @@ final class PlayStationLiveStream: StreamSteps {
         let session = session
         statisticsSource = StreamStatisticsSource(video: video.statistics, renderer: renderer, watchdog: watchdog,
                                                   roundTrip: { await session.stream?.estimatedRoundTrip() })
-        receiver = Receiver(video: video, audio: AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: true),
+        receiver = Receiver(video: video, audio: AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: soundOnDevice),
                             hdr: request.hdr, hevc: request.codec != .h264, fps: request.fps,
                             buffer: audioBufferFrames, swapChannels: swapChannels, events: continuation)
         controls = PlayStationInput(touchscreenTouchpad: touchscreenTouchpad)
@@ -132,6 +138,16 @@ final class PlayStationLiveStream: StreamSteps {
         current.stream = stream
         receiver.silent = { [weak self] in Task { @MainActor in self?.silenceReached() } }
         emit.yield(.connectionStarted)
+        if preventPacketLoss {
+            let current = current
+            keepAlive = Task.detached {
+                try? await Task.sleep(for: .seconds(1))
+                while !Task.isCancelled {
+                    current.stream?.ping()
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+            }
+        }
         // The console always takes the controller's motion (its state packet carries gyro and acceleration): the input sends
         // the sensors at 200 Hz as a PC host asks for them (LI_MOTION_TYPE_ACCEL 1, LI_MOTION_TYPE_GYRO 2)
         emit.yield(.motionEventState(controller: 0, motionType: 1, reportRateHz: 200))
@@ -157,6 +173,8 @@ final class PlayStationLiveStream: StreamSteps {
         reconnecting = nil
         microphone?.stop()
         microphone = nil
+        keepAlive?.cancel()
+        keepAlive = nil
         controls.stream = nil
         current.stream = nil
         await session.close()

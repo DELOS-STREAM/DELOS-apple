@@ -30,7 +30,7 @@ public final class PlayStationSettings {
             "ps_audio_buffer": "low", "ps_gyro_aim": "off",
             "ps_gyro_aim_h": 100, "ps_gyro_aim_v": 180, "ps_touchscreen_touchpad": true,
             "frame_pacing": "balanced", "checkbox_enable_rumble": true, "list_rumble_feel": "ORIGINAL",
-            "checkbox_vibrate_fallback": true
+            "checkbox_vibrate_fallback": true, "ps_sound_on_device": true
         ])
         if let old = defaults.string(forKey: "ps_gyro_aim_sensitivity") {
             let factor = old == "low" ? 0.5 : old == "high" ? 2.0 : 1.0

@@ -20,6 +20,13 @@ struct PlayStationAudioRouteTests {
         #expect(PlayStationAudioRoutePolicy.action(outputs: [port("iPad Speaker", .speaker)]) == .keep)
     }
 
+    /// `ps_sound_on_device` off (AndroidAudioRenderer.java:158-166): the stream's sound stays on a plugged-in DualSense.
+    @Test func soundOnDeviceOffKeepsTheControllerOutput() {
+        let controller = port("DualSense Wireless Controller", .usb, channels: 4)
+        #expect(PlayStationAudioRoutePolicy.action(outputs: [controller], soundOnDevice: false) == .keep)
+        #expect(PlayStationAudioRoutePolicy.action(outputs: [controller], soundOnDevice: true) == .speaker)
+    }
+
     @Test func pluggingUnpluggingAndControlCenterSelectionsOnlyEscapeTheController() {
         let speaker = port("iPad Speaker", .speaker)
         let controller = port("DualSense Wireless Controller", .usb, channels: 4)

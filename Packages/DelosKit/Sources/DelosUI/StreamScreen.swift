@@ -159,7 +159,8 @@ struct StreamScreen: View {
                     host: ps.host, console: ps.console, name: ps.name, request: ps.request, stepDownRequest: ps.stepDownRequest,
                     options: ps.options,
                     audioBufferFrames: ps.audioBuffer, microphone: ps.microphone, swapChannels: ps.swapChannels,
-                    touchscreenTouchpad: ps.touchscreenTouchpad, renderer: renderer)
+                    touchscreenTouchpad: ps.touchscreenTouchpad, soundOnDevice: ps.soundOnDevice,
+                    preventPacketLoss: ps.settings.bool(.preventPacketLoss), renderer: renderer)
                 steps.setGyroAim(mode: ps.gyroAim.mode, horizontal: ps.gyroAim.horizontal, vertical: ps.gyroAim.vertical)
                 bridge.stream = steps
                 return steps

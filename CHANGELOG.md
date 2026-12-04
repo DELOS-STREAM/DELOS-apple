@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **PlayStation reconnects by itself**: When the console's picture stops for 10 seconds (Wi-Fi gone for a moment),
   DELOS opens a new connection on its own and the game comes back, instead of ending the stream. If the connection
   drops again right away, it comes back at 720p, which a weak connection carries more easily.
+- **Two more PlayStation settings**: Prevent packet loss (Network) keeps the Wi-Fi awake between frames, and on iPhone and
+  iPad, Sound on device (Audio) can be turned off to hear the game on a DualSense plugged in by cable.
 
 - **Aspect ratio setting**: A new first row in Stream settings picks the shape of the stream: the device's own shape,
   16:9, 16:10, 21:9, 32:9, 4:3 or 3:2. Video resolution then lists four sizes of that shape, and changing the shape picks

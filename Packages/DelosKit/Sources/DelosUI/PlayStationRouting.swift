@@ -19,6 +19,8 @@ struct PlayStationStreamTarget {
     let settings: StreamSettings
     let swapChannels: Bool
     let touchscreenTouchpad: Bool
+    /// `ps_sound_on_device`: the stream's sound leaves a plugged-in DualSense for the device (PsPrefs.kt:74-75).
+    let soundOnDevice: Bool
 
     private static let resolutions = [(640, 360), (960, 540), (1280, 720), (1920, 1080)]
 
@@ -54,7 +56,7 @@ struct PlayStationStreamTarget {
             audioBuffer: (buffer.initial, buffer.maximum), microphone: settings.microphone,
             gyroAim: (settings.gyroAim, settings.gyroHorizontal, settings.gyroVertical),
             settings: snapshot, swapChannels: settings.bool("ps_swap_channels"),
-            touchscreenTouchpad: settings.bool("ps_touchscreen_touchpad"))
+            touchscreenTouchpad: settings.bool("ps_touchscreen_touchpad"), soundOnDevice: settings.bool("ps_sound_on_device"))
     }
 }
 

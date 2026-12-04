@@ -47,6 +47,10 @@ import Testing
             "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",
             "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
         ])
+        // PsSettingsLayout.kt:46-53,76-83: Prevent packet loss opens Network, Sound on device opens Stream audio; the
+        // video queue has no Apple counterpart (no queue before the decoder)
+        #expect(PlayStationSettingsScreen.tabKeys[2] == ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss"])
+        #expect(PlayStationSettingsScreen.tabKeys[4] == ["ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone"])
         // Every section title has a text
         for section in PlayStationSettingsScreen.tabSections.flatMap({ $0 }) {
             #expect(L(section.titleKey) != section.titleKey, "\(section.titleKey)")
