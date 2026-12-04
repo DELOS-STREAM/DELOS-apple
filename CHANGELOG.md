@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 ### Changed
 
 - **PlayStation consoles**: PS4 and PS5 now have distinct icons in the console picker.
+- **TV remote**: The tutorial shows a remote control icon when you use a TV remote.
 - **Apple TV home screen**: A new app icon and top shelf picture: the island of DELOS at sunset with the sun and the
   moon of the logo. The icon moves in layers when you hover over it.
 - **Clearer settings help**: Every option now explains what it does and when to pick it, in all ten languages. Each palette

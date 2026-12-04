@@ -438,6 +438,12 @@ struct TutorialScreen: View {
 }
 
 /// "How do you play?" (`InputPage`): a controller or a finger; the controller's card says when one is connected.
+extension RemoteKeys {
+    /// The remote as a device, rather than one of its individual keys (Android `shell/ui/RemoteGlyphs.kt:35 · deviceIcon`);
+    /// the tutorial's input choice shows it instead of the gamepad (Android `shell/screens/TutorialScreen.kt:389`).
+    var deviceIcon: String { Symbols.remoteTv }
+}
+
 private struct InputPage: View {
     let focus: FocusModel
     let showsTouch: Bool
@@ -464,7 +470,7 @@ private struct InputPage: View {
             let layout = stage.compact ? AnyLayout(VStackLayout(spacing: stage.px(48))) : AnyLayout(HStackLayout(spacing: stage.px(64)))
             layout {
                 FocusItem(id: "input-pad", model: focus, action: { onPick(false) }) { focused in
-                    TutorialChoiceCard(title: L("tutorial_controller"), note: L("tutorial_controller_note"), icon: Symbols.sportsEsports,
+                    TutorialChoiceCard(title: L("tutorial_controller"), note: L("tutorial_controller_note"), icon: ControllerGlyphs.shared.remote?.deviceIcon ?? Symbols.sportsEsports,
                                        badge: ControllerGlyphs.shared.kind == .controller ? L("tutorial_controller_connected") : nil,
                                        focused: focused)
                 }
