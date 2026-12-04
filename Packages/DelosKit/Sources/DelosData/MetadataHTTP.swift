@@ -37,10 +37,10 @@ public struct URLSessionMetadataTransport: MetadataTransport {
 public struct MetadataHTTP: Sendable {
     private let transport: any MetadataTransport
     public init(transport: any MetadataTransport = URLSessionMetadataTransport()) { self.transport = transport }
-    public func send(_ request: URLRequest) async throws -> Data {
+    public func send(_ request: URLRequest, timeout: TimeInterval = 30) async throws -> Data {
         try Task.checkCancellation()
         var request = request
-        request.timeoutInterval = 30
+        request.timeoutInterval = timeout
         let response = try await transport.response(for: request)
         try Task.checkCancellation()
         guard (200..<300).contains(response.status) else { throw MetadataError.httpStatus(response.status) }

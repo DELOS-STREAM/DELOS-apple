@@ -1508,6 +1508,27 @@ This works on every Apple platform, Apple TV included.
 Browse snapshots share the asynchronous `OverviewVideo.snapshot` path. AVPlayer's video output keeps its native pixel
 format; a single buffer is copied when browsing, and Core Image renders it outside the main actor.
 
+The trailer's quality is `TrailerQuality`'s, on every platform (owner, 2026-12-04; Android `TrailerQuality.kt`,
+`docs/gui/GAME_INFO.md` §9.4 item 5 there): the trailer always starts at the best variant of Steam's HLS master
+playlist, whatever the screen's size: the variants are ordered by pixels, then by bandwidth (Steam lists 1920 × 1080 at
+5.8 Mbit/s, 1280 × 720, 854 × 480 and 640 × 360). It never picks a variant by the screen's size and never ramps up from
+a bandwidth estimate. Only a stall steps down, exactly one variant, at the position the trailer is at: running dry while
+playing (AVPlayer waiting `toMinimizeStalls`, not after a seek or a step), or the part loaded ahead falling below 5 s
+after it once held that much, unless the rest of the trailer is loaded. A further stall steps one more; the lowest
+variant stays, and it never steps back up. The diagnostic log notes each step (tag `OverviewNativePlayer`). A
+progressive MP4 has nothing to step down to. The master playlist is read first (`TrailerVariants`, 15 s, HTTPS only);
+its ladder is `HLSVariants` (Android desktop `HlsVariants.kt`: bandwidth, resolution and the variant's sound rendition,
+the default one, else the autoselected one, else the first; URIs resolved against the master's).
+
+A gap of the platform: AVPlayer cannot be pinned to one variant of a master playlist (`preferredPeakBitRate` and
+`preferredMaximumResolution` are only ceilings under which it still switches by its own estimate). So the player never
+gets Steam's master playlist: each quality is a master playlist of its own listing only that variant and its sound
+(`HLSVariants.Choice.master`, absolute HTTPS URIs), given to an `AVURLAsset` under the `delos-trailer` scheme and
+answered by `TrailerMasterLoader` (an `AVAssetResourceLoaderDelegate` that serves only that one request); the media
+playlists and segments load from Steam directly. A step replaces the player's item with the next quality's, seeks it
+to the position exactly and resumes; the last frame of the old variant covers the picture until the new one shows its
+own.
+
 The overlay is the dock (`OverviewDock`, `GameOverviewDock.swift`): one glass panel 64 px from the sides, radius 46, over
 the bottom of the stage. Its glass is the system's `.ultraThinMaterial` (a real backdrop blur of whatever is under it,
 the player's view and the video included) with a 0.20 tint of `#0A1020`, a top highlight and a hairline. A video

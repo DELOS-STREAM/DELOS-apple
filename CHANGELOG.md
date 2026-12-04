@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **Clearer settings help**: Every option now explains what it does and when to pick it, in all ten languages. Each palette
   has its own description too.
 - **Resolutions by their numbers**: Resolutions show their exact size, such as 1920 × 1080, instead of names like 1080p.
+- **Trailer quality**: Steam trailers always start in the best quality, whatever the screen. Only if your connection
+  cannot keep up does the picture drop one step at a time.
 - **Small touches**: A Back hint in the library, and units next to typed values (FPS, Mbps).
 
 ### Fixed
