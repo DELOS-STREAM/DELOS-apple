@@ -116,12 +116,19 @@ struct AmbientPreview: View {
         for (e, edge) in glow.edges.enumerated() {
             let seed = e == 0 ? AmbientGlow.seeds.0 : AmbientGlow.seeds.1
             let line = topAndBottom ? (e == 0 ? origin.y : origin.y + picture.height) : (e == 0 ? origin.x : origin.x + picture.width)
+            // Each edge lights only its own half of the screen, as `ambientGlowFragment`
+            let middle = topAndBottom ? origin.y + picture.height / 2 : origin.x + picture.width / 2
+            var edgeContext = context
+            edgeContext.clip(to: Path(
+                topAndBottom
+                    ? CGRect(x: 0, y: e == 0 ? 0 : middle, width: screen.width, height: e == 0 ? middle : screen.height - middle)
+                    : CGRect(x: e == 0 ? 0 : middle, y: 0, width: e == 0 ? middle : screen.width - middle, height: screen.height)))
             for i in 0..<glow.slices where edge.envelope[i] >= AmbientGlow.visible {
                 let lobe = AmbientGlow.lobe(
                     index: i, strength: edge.envelope[i], flare: edge.flare[i], t: state.time, seed: seed, slice: slice,
                     bar: bar + margin)
                 let along = CGFloat(Float(i) + 0.5) * CGFloat(slice) + (topAndBottom ? origin.x : origin.y)
-                var lobeContext = context
+                var lobeContext = edgeContext
                 lobeContext.translateBy(x: topAndBottom ? along : line, y: topAndBottom ? line : along)
                 lobeContext.rotate(by: .radians(Double(lobe.tilt)))
                 let squeeze = CGFloat(lobe.halfWidth / lobe.reach)
@@ -132,10 +139,9 @@ struct AmbientPreview: View {
                 lobeContext.fill(
                     Path(ellipseIn: CGRect(x: -reach, y: -reach, width: 2 * reach, height: 2 * reach)),
                     with: .radialGradient(
-                        Gradient(stops: [
-                            .init(color: colour.opacity(a), location: 0), .init(color: colour.opacity(0.7 * a), location: 0.22),
-                            .init(color: colour.opacity(0.22 * a), location: 0.55), .init(color: colour.opacity(0), location: 1),
-                        ]),
+                        Gradient(stops: AmbientGlow.falloffStops.map {
+                            .init(color: colour.opacity(a * Double($0.light)), location: CGFloat($0.r))
+                        }),
                         center: .zero, startRadius: 0, endRadius: reach))
             }
         }

@@ -65,8 +65,10 @@ import Testing
         // White along the middle of the top edge, black everywhere else
         let patch = try picture { x, y in x >= 96 && x < 160 && y < 12 ? (235, 128, 128) : (16, 128, 128) }
         let pixel = try render(patch, ambient: AmbientSettings(enabled: true, style: .glow, opacity: 100, blur: 20), frames: 24)
-        // Above the patch the top bar glows; its far corners and the whole bottom bar (a dark edge) stay black
+        // Above the patch the top bar glows out to the screen's edge; its far corners and the whole bottom bar (a dark edge,
+        // beyond the top lights' long reach) stay black
         #expect(pixel(128, 56).x > 0.2, "\(pixel(128, 56))")
+        #expect(pixel(128, 2).x > 0.55, "\(pixel(128, 2))")
         #expect(pixel(8, 56).x < 0.02, "\(pixel(8, 56))")
         #expect(pixel(128, 200).x < 0.02, "\(pixel(128, 200))")
         #expect(pixel(128, 160).x < 0.02, "the picture itself")

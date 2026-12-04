@@ -27,7 +27,20 @@ public struct AmbientGlow: Sendable {
     /// A slice below this strength draws nothing.
     public static let visible: Float = 0.01
     /// Glow's beams are softened by this share of the blur value.
-    public static let softness: Float = 0.45
+    public static let softness: Float = 0.35
+    /// Step 2: a slice glows above `thresholdBase + thresholdMean × the edge's mean luminance`; its contrast above that goes
+    /// through `min(1, contrastGain × contrast^contrastExponent)` and is weighed `greyWeight + (1 − greyWeight) × saturation`.
+    public static let thresholdBase: Float = 0.10
+    public static let thresholdMean: Float = 0.35
+    public static let contrastExponent: Float = 1.2
+    public static let contrastGain: Float = 1.3
+    public static let greyWeight: Float = 0.7
+    /// Step 4: the light's saturation, `min(1, saturationGain × S + saturationLift)`; greys (S ≤ 0.04) get no lift.
+    public static let saturationGain: Float = 2.4
+    public static let saturationLift: Float = 0.2
+    /// The lobe's falloff from its anchor (0) to its ellipse's rim (1), linear between the stops; `ambientFalloff` in
+    /// AmbientShaders.metal has the same stops.
+    public static let falloffStops: [(r: Float, light: Float)] = [(0, 1), (0.25, 0.75), (0.6, 0.35), (1, 0)]
     /// The noise seeds of the first and second edge: the edges are never mirrored.
     public static let seeds: (Float, Float) = (1.3, 4.7)
 
@@ -86,7 +99,8 @@ public struct AmbientGlow: Sendable {
                 edge.envelope[i] += change * (change > 0 ? attack : decay)
                 // 4 Colour: the hue kept, the saturation pushed, full value
                 let hsv = Self.hsv(samples[i])
-                let boosted = Self.rgb(hue: hsv.x, saturation: min(1, hsv.y * 1.9 + (hsv.y > 0.04 ? 0.12 : 0)), value: 1)
+                let boosted = Self.rgb(
+                    hue: hsv.x, saturation: min(1, hsv.y * Self.saturationGain + (hsv.y > 0.04 ? Self.saturationLift : 0)), value: 1)
                 edge.colour[i] += (boosted - edge.colour[i]) * colour
             }
             edges[e] = edge
@@ -99,10 +113,10 @@ public struct AmbientGlow: Sendable {
         guard !samples.isEmpty else { return [] }
         let luma = samples.map { 0.2126 * $0.x + 0.7152 * $0.y + 0.0722 * $0.z }
         let mean = luma.reduce(0, +) / Float(luma.count)
-        let threshold = 0.1 + 0.45 * mean
+        let threshold = thresholdBase + thresholdMean * mean
         let raw = samples.indices.map { i -> Float in
             let contrast = max(0, min(1, (luma[i] - threshold) / (1 - threshold)))
-            return pow(contrast, 1.7) * (0.6 + 0.4 * hsv(samples[i]).y)
+            return min(1, contrastGain * pow(contrast, contrastExponent)) * (greyWeight + (1 - greyWeight) * hsv(samples[i]).y)
         }
         let last = raw.count - 1
         return raw.indices.map { 0.25 * raw[max(0, $0 - 1)] + 0.5 * raw[$0] + 0.25 * raw[min(last, $0 + 1)] }
@@ -153,17 +167,19 @@ public struct AmbientGlow: Sendable {
     public static func lobe(index i: Int, strength p: Float, flare: Float, t: Float, seed: Float, slice: Float, bar: Float) -> Lobe {
         let x = Float(i)
         let pulse = 1 + 0.05 * sin(t * 2.1 + x * 0.7)
-        let reach = bar * (0.3 + 1.25 * pow(p, 0.8)) * (1 + 0.25 * noise(x * 0.21, t, seed) + 0.35 * flare) * pulse
-        let halfWidth = slice * (1.6 + 1.2 * p) * (1 + 0.25 * noise(x * 0.3, t * 0.8, seed + 5))
-        let intensity = min(1, 3 * (slice / halfWidth) * pow(p, 0.7) * (1 + 0.3 * flare))
+        let reach = bar * (0.4 + 1.1 * pow(p, 0.6)) * (1 + 0.25 * noise(x * 0.21, t, seed) + 0.35 * flare) * pulse
+        let halfWidth = slice * (1.8 + 1.4 * p) * (1 + 0.25 * noise(x * 0.3, t * 0.8, seed + 5))
+        let intensity = min(1, 2.4 * (slice / halfWidth) * pow(p, 0.6) * (1 + 0.3 * flare))
         return Lobe(reach: reach, halfWidth: halfWidth, intensity: intensity, tilt: 0.25 * noise(x * 0.25, t * 0.6, seed + 3))
     }
 
-    /// The lobe's light at `r` (0 at its anchor, 1 at its ellipse's rim): stops 0 → 1, 0.22 → 0.7, 0.55 → 0.22, 1 → 0.
+    /// The lobe's light at `r` (0 at its anchor, 1 at its ellipse's rim), through ``falloffStops``.
     public static func falloff(_ r: Float) -> Float {
-        if r <= 0.22 { return 1 - 0.3 * r / 0.22 }
-        if r <= 0.55 { return 0.7 - 0.48 * (r - 0.22) / 0.33 }
-        if r < 1 { return 0.22 * (1 - (r - 0.55) / 0.45) }
+        var previous = falloffStops[0]
+        for stop in falloffStops.dropFirst() {
+            if r <= stop.r { return previous.light + (stop.light - previous.light) * (max(0, r) - previous.r) / (stop.r - previous.r) }
+            previous = stop
+        }
         return 0
     }
 

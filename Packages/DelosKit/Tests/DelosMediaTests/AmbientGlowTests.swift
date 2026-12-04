@@ -102,7 +102,7 @@ import Testing
         let colour = glow.edges[0].colour[7]
         let hsv = AmbientGlow.hsv(colour), source = AmbientGlow.hsv(SIMD3(0.6, 0.45, 0.3))
         #expect(abs(hsv.x - source.x) < 0.01)
-        #expect(abs(hsv.y - min(1, source.y * 1.9 + 0.12)) < 0.01)
+        #expect(abs(hsv.y - min(1, source.y * AmbientGlow.saturationGain + AmbientGlow.saturationLift)) < 0.01)
         #expect(abs(hsv.z - 1) < 0.01)
     }
 

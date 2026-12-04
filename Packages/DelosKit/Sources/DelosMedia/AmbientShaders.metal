@@ -68,7 +68,7 @@ fragment float4 ambientBandFragment(AmbientVertex in [[stage_in]],
 }
 
 // Glow, step 6: the light field, additive over black. Each slice of each edge that faces a bar draws one soft elliptical
-// lobe anchored at its own place on the edge (AmbientGlow.lobe in Swift computes the same). Only the ±6 slices around the
+// lobe anchored at its own place on the edge (AmbientGlow.lobe in Swift computes the same). Only the ±8 slices around the
 // pixel's place along the edge can reach it.
 struct AmbientGlowUniforms {
     // The target's size in pixels
@@ -90,10 +90,11 @@ static float ambientNoise(float x, float t, float seed) {
         + 0.2 * sin(x * 4.1 + t * 0.67 + seed * 2.9);
 }
 
+// AmbientGlow.falloffStops: 0 → 1, 0.25 → 0.75, 0.6 → 0.35, 1 → 0
 static float ambientFalloff(float r) {
-    if (r <= 0.22) return 1.0 - 0.3 * r / 0.22;
-    if (r <= 0.55) return 0.7 - 0.48 * (r - 0.22) / 0.33;
-    if (r < 1.0) return 0.22 * (1.0 - (r - 0.55) / 0.45);
+    if (r <= 0.25) return 1.0 - 0.25 * r / 0.25;
+    if (r <= 0.6) return 0.75 - 0.4 * (r - 0.25) / 0.35;
+    if (r < 1.0) return 0.35 * (1.0 - (r - 0.6) / 0.4);
     return 0.0;
 }
 
@@ -109,14 +110,16 @@ fragment float4 ambientGlowFragment(AmbientVertex in [[stage_in]],
     float along = tb ? p.x : p.y;
     int centre = int(floor((along - start) / slice));
     float3 light = 0.0;
+    // Each edge lights only its own half of the target, so a long reach never spills into the opposite bar
+    bool firstHalf = (tb ? p.y : p.x) < (tb ? u.viewport.y + 0.5 * u.viewport.w : u.viewport.x + 0.5 * u.viewport.z);
     for (int e = 0; e < 2; e++) {
         float bar = e == 0 ? u.bars.x : u.bars.y;
-        if (bar <= 0.0) continue;
+        if (bar <= 0.0 || (e == 0) != firstHalf) continue;
         float reachBase = bar + u.margin;
         float seed = e == 0 ? u.seeds.x : u.seeds.y;
         float edgeLine = tb ? (e == 0 ? u.viewport.y : u.viewport.y + u.viewport.w)
                             : (e == 0 ? u.viewport.x : u.viewport.x + u.viewport.z);
-        for (int i = max(0, centre - 6); i <= min(count - 1, centre + 6); i++) {
+        for (int i = max(0, centre - 8); i <= min(count - 1, centre + 8); i++) {
             float4 s = slices[e * count + i];
             float strength = s.a;
             if (strength < 0.01) continue;
@@ -124,10 +127,10 @@ fragment float4 ambientGlowFragment(AmbientVertex in [[stage_in]],
             float flare = slices[f / 4][f % 4];
             float x = float(i);
             float pulse = 1.0 + 0.05 * sin(u.time * 2.1 + x * 0.7);
-            float reach = reachBase * (0.3 + 1.25 * pow(strength, 0.8))
+            float reach = reachBase * (0.4 + 1.1 * pow(strength, 0.6))
                 * (1.0 + 0.25 * ambientNoise(x * 0.21, u.time, seed) + 0.35 * flare) * pulse;
-            float halfWidth = slice * (1.6 + 1.2 * strength) * (1.0 + 0.25 * ambientNoise(x * 0.3, u.time * 0.8, seed + 5.0));
-            float intensity = min(1.0, 3.0 * (slice / halfWidth) * pow(strength, 0.7) * (1.0 + 0.3 * flare));
+            float halfWidth = slice * (1.8 + 1.4 * strength) * (1.0 + 0.25 * ambientNoise(x * 0.3, u.time * 0.8, seed + 5.0));
+            float intensity = min(1.0, 2.4 * (slice / halfWidth) * pow(strength, 0.6) * (1.0 + 0.3 * flare));
             float tilt = 0.25 * ambientNoise(x * 0.25, u.time * 0.6, seed + 3.0);
             float position = start + (x + 0.5) * slice;
             float2 anchor = tb ? float2(position, edgeLine) : float2(edgeLine, position);
@@ -139,7 +142,11 @@ fragment float4 ambientGlowFragment(AmbientVertex in [[stage_in]],
             light += s.rgb * intensity * ambientFalloff(length(local / axes));
         }
     }
-    return float4(saturate(light), 1.0);
+    // Exposure: the brightest channel m becomes 1 − e^(−1.6 m) and the others follow it, so faint light is lifted, light
+    // that adds up past full rolls off softly instead of flattening, and the colour keeps its hue (clipping each channel
+    // would turn orange into yellow)
+    float m = max(light.r, max(light.g, light.b));
+    return float4(m > 0.0 ? light * ((1.0 - exp(-1.6 * m)) / m) : light, 1.0);
 }
 
 // The fill drawn into one bar: the ambient layer (the whole target's) with Blur's colour lift and the opacity, over black.
