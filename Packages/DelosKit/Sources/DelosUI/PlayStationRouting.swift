@@ -10,6 +10,8 @@ struct PlayStationStreamTarget {
     let host: String
     let console: PSRegisteredConsole
     let request: PSStreamRequest
+    /// The request of a second reconnect in a row: 720p at most (PsConnection.kt:202-206, automatic step-down F8).
+    let stepDownRequest: PSStreamRequest
     let options: PSStream.Options
     let audioBuffer: (start: Int, max: Int)
     let microphone: Bool
@@ -20,11 +22,12 @@ struct PlayStationStreamTarget {
 
     private static let resolutions = [(640, 360), (960, 540), (1280, 720), (1920, 1080)]
 
-    /// The request from the settings: the largest size not above the chosen height (1080p at most on a PS5, 720p on a PS4),
-    /// H.264 when chosen or on a PS4, else HEVC with or without HDR; automatic bitrate takes the ceiling of the size.
-    @MainActor static func request(settings: PlayStationSettings, target: PSTarget) -> PSStreamRequest {
+    /// The request from the settings: the largest size not above the chosen height (1080p at most on a PS5, 720p on a PS4
+    /// and after repeated drops, `stepDown`), H.264 when chosen or on a PS4, else HEVC with or without HDR; automatic
+    /// bitrate takes the ceiling of the size (PsConnection.kt:248-260).
+    @MainActor static func request(settings: PlayStationSettings, target: PSTarget, stepDown: Bool = false) -> PSStreamRequest {
         let size = resolutions.last { $0.1 <= settings.height } ?? resolutions[0]
-        let maxHeight = target.isPS5 ? 1080 : 720
+        let maxHeight = stepDown ? 720 : target.isPS5 ? 1080 : 720
         let (w, h) = size.1 > maxHeight ? resolutions.last { $0.1 <= maxHeight }! : size
         let codec: PSCodec = settings.codec == "neverh265" || !target.isPS5 ? .h264 : settings.hdr ? .hevcHDR : .hevc
         let bitrate = settings.autoBitrate ? PlayStationSettings.autoCeilingKbps(height: h) : settings.bitrateKbps
@@ -46,7 +49,8 @@ struct PlayStationStreamTarget {
         snapshot.codec = request.codec == .h264 ? .h264 : .hevc
         return PlayStationStreamTarget(
             consoleID: record.id, name: record.name, host: record.address, console: console,
-            request: request, options: options,
+            request: request, stepDownRequest: Self.request(settings: settings, target: console.target, stepDown: true),
+            options: options,
             audioBuffer: (buffer.initial, buffer.maximum), microphone: settings.microphone,
             gyroAim: (settings.gyroAim, settings.gyroHorizontal, settings.gyroVertical),
             settings: snapshot, swapChannels: settings.bool("ps_swap_channels"),

@@ -174,6 +174,13 @@ struct RecoveryTests {
         #expect(reconnect.consecutive == 1)
     }
 
+    /// PsConnection.kt:202-204: only a second reconnect in a row asks for 720p at most.
+    @Test func secondReconnectInARowStepsDown() {
+        var reconnect = PSReconnect()
+        let steps = [true, false, false, true].map { _ = reconnect.begin(packetSinceLast: $0); return reconnect.stepDown }
+        #expect(steps == [false, true, true, false])
+    }
+
     @Test func connectStartTimesOut() async {
         let waiter = PSStreamStartWaiter()
         do {

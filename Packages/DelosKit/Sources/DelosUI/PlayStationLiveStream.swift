@@ -19,11 +19,15 @@ final class PlayStationLiveStream: StreamSteps {
     var clipboard: ClipboardSync? { nil }
     var waiting: (@MainActor () -> Void)?
     let warnings: [String] = []
-    var bitrateKbps: Int? { request.bitrateKbps }
+    var bitrateKbps: Int? { active.bitrateKbps }
 
     private let host: String
     private let console: PSRegisteredConsole
     private let request: PSStreamRequest
+    /// A second reconnect in a row asks for this one: 720p at most (PsConnection.kt:202-206).
+    private let stepDownRequest: PSStreamRequest
+    /// The request of the running session.
+    private var active: PSStreamRequest
     private let options: PSStream.Options
     private let session: PSSession
     private let receiver: Receiver
@@ -40,8 +44,8 @@ final class PlayStationLiveStream: StreamSteps {
     private var reconnecting: Task<Void, Never>?
     private var stopped = false
 
-    init(host: String, console: PSRegisteredConsole, name: String, request: PSStreamRequest, options: PSStream.Options,
-         audioBufferFrames: (start: Int, max: Int), microphone: Bool, swapChannels: Bool = false,
+    init(host: String, console: PSRegisteredConsole, name: String, request: PSStreamRequest, stepDownRequest: PSStreamRequest,
+         options: PSStream.Options, audioBufferFrames: (start: Int, max: Int), microphone: Bool, swapChannels: Bool = false,
          touchscreenTouchpad: Bool = true, renderer: any VideoRenderer) {
         #if os(tvOS)
         wantsMicrophone = false
@@ -51,6 +55,8 @@ final class PlayStationLiveStream: StreamSteps {
         self.host = host
         self.console = console
         self.request = request
+        self.stepDownRequest = stepDownRequest
+        active = request
         self.options = options
         pcName = name
         let (stream, continuation) = AsyncStream<StreamEvent>.makeStream()
@@ -185,7 +191,13 @@ final class PlayStationLiveStream: StreamSteps {
         let until = ContinuousClock.now + .seconds(PSReconnect.seconds)
         while !stopped, ContinuousClock.now < until {
             do {
+                // Automatic step-down (F8): a second reconnect in a row asks for 720p at most (the upscaler enlarges it);
+                // the decoder takes the new size from the session's parameter sets
+                let stepDown = reconnect.stepDown
+                if stepDown { DiagLog.i("PlayStation", "Reconnecting at 720p at most after repeated drops") }
+                let request = stepDown ? stepDownRequest : self.request
                 try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3, configure: configure)
+                active = request
                 guard !stopped else { await session.close(); return false }
                 guard let stream = await session.stream else { throw PSSession.Failure.stream("no stream") }
                 controls.stream = stream
@@ -210,7 +222,7 @@ final class PlayStationLiveStream: StreamSteps {
     /// The console has no app to quit from here: the stream ends, the game keeps running.
     func quitApp() async -> Bool { false }
 
-    func setRuntimeBitrate(_ kbps: Int) async throws -> Int { request.bitrateKbps }
+    func setRuntimeBitrate(_ kbps: Int) async throws -> Int { active.bitrateKbps }
 
     func testPorts(_ ports: UInt32) async -> PortTest.Result { await PortTest.run(0) }
 

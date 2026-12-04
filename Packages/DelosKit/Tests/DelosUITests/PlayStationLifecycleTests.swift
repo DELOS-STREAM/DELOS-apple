@@ -52,6 +52,24 @@ import Testing
         #expect(request.bitrateKbps == 8_000)
     }
 
+    /// PsConnection.kt:248-260: the step-down request is 720p at most, an automatic bitrate takes that size's ceiling and a
+    /// fixed one is kept.
+    @Test func stepDownRequestIs720pAtMost() {
+        let suite = "ps-routing-test-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = PlayStationSettings(defaults: defaults)
+        settings.resolution = "1920x1080"
+        let automatic = PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true)
+        #expect(automatic.width == 1280 && automatic.height == 720)
+        #expect(automatic.bitrateKbps == 20_000)
+        settings.autoBitrate = false
+        settings.bitrateKbps = 35_000
+        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true).bitrateKbps == 35_000)
+        settings.resolution = "640x360"
+        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true).height == 360)
+    }
+
     @Test func restModeFinishesBeforeStreamCloseAndNeverQuitsAGame() async {
         let calls = ConsoleCalls()
         let controller = StreamController { ConsoleSteps(calls) }

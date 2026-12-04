@@ -154,6 +154,9 @@ public struct PSReconnect: Sendable, Equatable {
         consecutive = packetSinceLast ? 1 : consecutive + 1
         return consecutive <= Self.maxQuietReconnects
     }
+
+    /// A second reconnect in a row asks for 720p at most (automatic step-down F8, PsConnection.kt:202-204).
+    public var stepDown: Bool { consecutive >= 2 }
 }
 
 /// A queue-confined connect waiter. Timeout, cancellation and ready compete for one completion only.
