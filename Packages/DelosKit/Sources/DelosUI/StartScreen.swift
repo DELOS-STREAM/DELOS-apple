@@ -35,11 +35,19 @@ struct StartScreen: View {
         _playStation = State(initialValue: playStation ?? PlayStationWorld())
     }
 
+    /// PC | PlayStation (L1 / R1, a tab, a swipe): only a change of world moves the focus, to the first place of the new one,
+    /// as Android's `switchMode` does. The current world's tab (L1 on the PC page, R1 on the PlayStation page) does nothing:
+    /// the focus stays where the D-pad put it.
     private func pickWorld(_ active: Bool) {
-        let changed = playStation.active != active
+        guard playStation.active != active else { return }
         playStation.active = active
-        if changed { actions.feedback?.play(.tab) }
-        focus.focus(active ? playStation.store.consoles.first.map { "ps-\($0.id)" } ?? "ps-pair" : initialPC)
+        actions.feedback?.play(.tab)
+        focusWorld()
+    }
+
+    /// The focus on the first place of the world shown: the first console (or pairing one), else the start PC.
+    private func focusWorld() {
+        focus.focus(playStation.active ? playStation.store.consoles.first.map { "ps-\($0.id)" } ?? "ps-pair" : initialPC)
     }
 
     private func installWorldInput() {
@@ -103,7 +111,7 @@ struct StartScreen: View {
         .onAppear {
             hosts.startDiscovery()
             installWorldInput()
-            if playStation.active { pickWorld(true) }
+            if playStation.active { focusWorld() }
             #if DEBUG
             pairing = PlayStationPreview.pairing()
             #endif
