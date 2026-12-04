@@ -10,22 +10,24 @@ struct PillButton: View {
     var primary = false
     let focused: Bool
     var glyph: GlyphRole? = nil
+    /// The smaller pill (`compact`, Controls.kt:203-223): 64 px high, a 30 px icon and 24 px text.
+    var compact = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
 
     var body: some View {
         let content = primary ? colors.onAccent : colors.text
-        HStack(spacing: stage.px(14)) {
+        HStack(spacing: stage.px(compact ? 12 : 14)) {
             if let glyph { GlyphButton(glyph, size: 34, disc: content, ink: primary ? colors.accent : colors.bg) }
-            if let icon { SymbolView(symbol: icon, size: 32, color: content, filled: focused) }
+            if let icon { SymbolView(symbol: icon, size: compact ? 30 : 32, color: content, filled: focused) }
             Text(label)
-                .font(DelosFonts.figtree(stage.tpx(26), .semibold))
+                .font(DelosFonts.figtree(stage.tpx(compact ? 24 : 26), .semibold))
                 .foregroundStyle(content.color)
                 .lineLimit(1)
         }
-        .padding(.horizontal, stage.px(glyph == nil ? 40 : 28))
-        .frame(height: stage.px(76))
+        .padding(.horizontal, stage.px(glyph == nil && !compact ? 40 : 28))
+        .frame(height: stage.px(compact ? 64 : 76))
         .background {
             if primary {
                 Capsule().fill(colors.accent.color)

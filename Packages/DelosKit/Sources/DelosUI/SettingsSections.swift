@@ -94,7 +94,7 @@ enum SettingsSections {
         ]),
         Section(titleKey: "settings_native_section_interface", keys: ["ui_scale", "ui_reduced_motion", "ui_clock", "checkbox_disable_warnings"]),
         Section(titleKey: "settings_native_section_steamgriddb", keys: [
-            "covers_sgdb_key", "covers_sgdb_auto", "covers_sgdb_missing", "covers_sgdb_refresh", "covers_sgdb_choose",
+            "covers_sgdb_key", "covers_sgdb_phone", "covers_sgdb_auto", "covers_sgdb_missing", "covers_sgdb_refresh", "covers_sgdb_choose",
         ]),
         Section(titleKey: "settings_native_section_paired_pcs", keys: ["devices_manage", "devices_pair"]),
         Section(titleKey: "settings_native_section_startup", keys: ["ui_default_pc", "ui_skip_start"]),

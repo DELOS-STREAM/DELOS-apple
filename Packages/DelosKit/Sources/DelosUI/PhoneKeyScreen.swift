@@ -1,0 +1,363 @@
+import Darwin
+import DelosData
+import Foundation
+import Observation
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// The text colors of a result (`StatusColors`, Colors.kt:64-68 of DELOS for Android), in every palette.
+enum StatusColors {
+    static let ok = RGBA(red: 0x9F / 255, green: 0xEB / 255, blue: 0xBD / 255)
+    static let warn = RGBA(red: 0xFF / 255, green: 0xD0 / 255, blue: 0x8A / 255)
+    static let bad = RGBA(red: 0xFF / 255, green: 0xCD / 255, blue: 0xD4 / 255)
+}
+
+/// Where the phone reaches this device, and its name on the page (PhoneKeyNetwork.android.kt, DeviceIdentity.android.kt).
+enum PhoneKeyNetwork {
+    /// The device's site-local IPv4 address on Wi-Fi or Ethernet (an `en` interface that is up), where a phone on the same
+    /// network can reach it; nil without one.
+    static func localAddress() -> String? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return nil }
+        defer { freeifaddrs(list) }
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let flags = Int32(entry.pointee.ifa_flags)
+            guard let address = entry.pointee.ifa_addr, address.pointee.sa_family == sa_family_t(AF_INET),
+                  flags & IFF_UP != 0, flags & IFF_RUNNING != 0, flags & IFF_LOOPBACK == 0,
+                  String(cString: entry.pointee.ifa_name).hasPrefix("en") else { continue }
+            var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            let ipv4 = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+            var raw = ipv4
+            guard inet_ntop(AF_INET, &raw, &text, socklen_t(text.count)) != nil else { continue }
+            let string = String(decoding: text.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            if isSiteLocal(string) { return string }
+        }
+        return nil
+    }
+
+    /// Java's `isSiteLocalAddress` for IPv4: 10/8, 172.16/12, 192.168/16.
+    static func isSiteLocal(_ address: String) -> Bool {
+        let parts = address.split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 4 else { return false }
+        return parts[0] == 10 || (parts[0] == 172 && (16...31).contains(parts[1])) || (parts[0] == 192 && parts[1] == 168)
+    }
+
+    /// The device's name for "Sending to …".
+    @MainActor static var deviceName: String {
+        #if canImport(UIKit)
+        UIDevice.current.name
+        #else
+        Host.current().localizedName ?? DeviceModel.name
+        #endif
+    }
+}
+
+/// One showing of the code (`PhoneKeyScreen`'s state): the receiver, what it reported and the seconds left. A new code
+/// (``renew()``) starts a new receiver.
+@MainActor @Observable
+final class PhoneKeySession {
+    private(set) var receiver: PhoneKeyReceiver?
+    private(set) var state: PhoneKeyReceiver.State?
+    private(set) var seconds = Int(PhoneKeyReceiver.lifetimeMs / 1000)
+    /// Bumped by every new code.
+    private(set) var round = 0
+    @ObservationIgnored private let page: PhoneKeyPage
+    @ObservationIgnored private let validate: @Sendable (String) async -> Bool
+    @ObservationIgnored private let save: @MainActor (String) -> Void
+    @ObservationIgnored private let address: () -> String?
+
+    init(page: PhoneKeyPage, validate: @escaping @Sendable (String) async -> Bool, save: @escaping @MainActor (String) -> Void,
+         address: @escaping () -> String? = PhoneKeyNetwork.localAddress) {
+        self.page = page
+        self.validate = validate
+        self.save = save
+        self.address = address
+    }
+
+    /// A live code: waiting for the phone, or after a key SteamGridDB did not take.
+    var liveCode: Bool { receiver != nil && (state == nil || state == .rejected) }
+
+    func open() {
+        receiver?.close()
+        state = nil
+        seconds = Int(PhoneKeyReceiver.lifetimeMs / 1000)
+        let page = page
+        let save = save
+        receiver = address().flatMap { address in
+            try? PhoneKeyReceiver.open(
+                address: address, page: { page.render($0) }, validate: validate,
+                save: { key in Task { @MainActor in save(key) } },
+                onState: { [weak self] state in Task { @MainActor in self?.state = state } })
+        }
+    }
+
+    func renew() {
+        round += 1
+        open()
+    }
+
+    func close() {
+        receiver?.close()
+    }
+
+    /// Counts the seconds down until the page closes (or the key is saved).
+    func countDown() async {
+        guard let receiver else { return }
+        while !Task.isCancelled, state != .saved, state != .expired {
+            let now = PhoneKeyReceiver.monotonicMs()
+            let remaining = receiver.endsAt > now ? receiver.endsAt - now : 0
+            seconds = Int((remaining + 999) / 1000)
+            if remaining == 0 { break }
+            try? await Task.sleep(for: .milliseconds((remaining - 1) % 1000 + 1))
+        }
+    }
+}
+
+/// The SteamGridDB key from a phone (`PhoneKeyScreen` of DELOS for Android, PhoneKeyScreen.kt; Settings → Covers → Scan QR
+/// code, or the key dialog's "Use your phone"): a QR code and the address of a page on this device where the phone pastes
+/// the key; DELOS checks it with SteamGridDB and saves it. Typing 32 characters with a remote is slow (#157). The page takes
+/// the palette's colors, so the session is made once the screen knows them.
+struct PhoneKeyScreen: View {
+    let focus: FocusModel
+    let artwork: ArtworkStore
+    let toasts: Toasts
+    let onBack: @MainActor () -> Void
+    @State private var session: PhoneKeySession?
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        Group {
+            if let session { PhoneKeyView(focus: focus, session: session, onBack: onBack) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            guard session == nil else { return }
+            let artwork = artwork
+            let toasts = toasts
+            session = PhoneKeySession(
+                page: PhoneKeyPage(device: PhoneKeyNetwork.deviceName, colors: colors), validate: artwork.keyCheck,
+                save: { key in
+                    do { try artwork.setAPIKey(key) } catch { toasts.show(L("artwork_error_save_failed"), icon: Symbols.error) }
+                })
+        }
+    }
+}
+
+/// The phone key screen for one session: the code, the steps and the status, or the saved tick.
+struct PhoneKeyView: View {
+    let focus: FocusModel
+    let session: PhoneKeySession
+    let onBack: @MainActor () -> Void
+    @State private var entrance = 0.0
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    static let actionID = "phone-key-action"
+    /// How long the saved tick stays before the screen goes back to Settings (SAVED_BACK_MS).
+    static let savedBackMs = 2_600
+
+    var body: some View {
+        Group {
+            if session.state == .saved { saved } else { waiting }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            session.open()
+            focus.focus(Self.actionID)
+        }
+        .onDisappear { session.close() }
+        .task(id: session.round) { await session.countDown() }
+    }
+
+    /// A saved key ends the screen like the tutorial ends: the green tick, then back to Settings on its own.
+    private var saved: some View {
+        VStack(spacing: 0) {
+            SuccessCheck(entrance: entrance)
+                .frame(width: stage.px(400), height: stage.px(400))
+                .frame(width: stage.px(200), height: stage.px(200))
+            Text(L("phone_key_page_saved"))
+                .font(DelosFonts.unbounded(stage.tpx(64), .bold))
+                .foregroundStyle(colors.text.color)
+                .padding(.top, stage.px(40))
+                .tutorialStagger(entrance, 400)
+            Text(L("phone_key_saved"))
+                .font(DelosFonts.figtree(stage.tpx(28)))
+                .foregroundStyle(colors.text2.color)
+                .frame(maxWidth: stage.px(1100))
+                .padding(.top, stage.px(22))
+                .tutorialStagger(entrance, 480)
+        }
+        .multilineTextAlignment(.center)
+        .modifier(TutorialEntrance(value: $entrance))
+        .task {
+            try? await Task.sleep(for: .milliseconds(Self.savedBackMs))
+            onBack()
+        }
+    }
+
+    private var waiting: some View {
+        let stacked = stage.width < 1412
+        return CenterColumn(gap: 36) {
+            // A smaller title than the shared Heading: the QR code and the steps are the point of this screen
+            VStack(spacing: stage.px(14)) {
+                Text(L("phone_key_title"))
+                    .font(DelosFonts.unbounded(stage.tpx(42)))
+                    .foregroundStyle(colors.text.color)
+                Text(L("phone_key_note"))
+                    .font(DelosFonts.figtree(stage.tpx(24)))
+                    .foregroundStyle(colors.text2.color)
+                    .frame(maxWidth: stage.px(1100))
+            }
+            .multilineTextAlignment(.center)
+            .padding(.top, stage.px(56))
+            .staggerEntrance(index: 0)
+            if stacked {
+                VStack(spacing: stage.px(32)) { cards(url: session.receiver?.url) }
+            } else {
+                HStack(spacing: stage.px(56)) { cards(url: session.receiver?.url) }
+            }
+            status
+            FocusItem(id: Self.actionID, model: focus, action: action) { focused in
+                PillButton(label: actionLabel, icon: actionIcon, focused: focused)
+            }
+        }
+    }
+
+    @ViewBuilder private func cards(url: String?) -> some View {
+        PhoneKeyQRCard(url: url, active: session.liveCode)
+        let card = RoundedRectangle(cornerRadius: stage.px(32), style: .continuous)
+        VStack(alignment: .leading, spacing: stage.px(26)) {
+            PhoneKeyStep(number: 1, text: L("phone_key_step_open"), url: url)
+            PhoneKeyStep(number: 2, text: L("phone_key_step_paste"))
+            PhoneKeyStep(number: 3, text: L("phone_key_step_save"))
+        }
+        .padding(.horizontal, stage.px(52))
+        .padding(.vertical, stage.px(44))
+        // As tall as the QR card beside it
+        .frame(width: stage.px(900), height: stage.px(360), alignment: .leading)
+        .background {
+            GlassShape(card, tint: colors.surface, role: .panel)
+                .overlay(card.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        }
+    }
+
+    private var status: some View {
+        let (message, glyph, tint): (String, String?, RGBA) = switch session.state {
+        case _ where session.receiver == nil: ("phone_key_no_network", Symbols.warning, StatusColors.warn)
+        case .checking: ("phone_key_checking", nil, colors.text2)
+        case .saved: ("phone_key_saved", Symbols.checkCircle, StatusColors.ok)
+        case .rejected: ("phone_key_rejected", Symbols.warning, StatusColors.warn)
+        case .expired: ("phone_key_expired", Symbols.timer, StatusColors.warn)
+        case nil: ("phone_key_waiting", nil, colors.text2)
+        }
+        return VStack(spacing: stage.px(12)) {
+            HStack(spacing: stage.px(16)) {
+                if let glyph { SymbolView(symbol: glyph, size: 34, color: tint) } else { Spinner() }
+                Text(L(message))
+                    .font(DelosFonts.figtree(stage.tpx(26)))
+                    .foregroundStyle(tint.color)
+                    .multilineTextAlignment(.center)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.updatesFrequently)
+            if session.receiver != nil, session.state != .saved, session.state != .expired {
+                Text(L("phone_key_countdown", session.seconds / 60, session.seconds % 60))
+                    .font(DelosFonts.figtree(stage.tpx(22)))
+                    .foregroundStyle(colors.text3.color)
+            }
+        }
+    }
+
+    private var actionLabel: String {
+        switch session.state {
+        case .expired: L("phone_key_renew")
+        case .saved: L("phone_key_page_saved_action")
+        default: session.receiver == nil ? L("shell_hint_back") : L("pairing_cancel")
+        }
+    }
+
+    private var actionIcon: String {
+        switch session.state {
+        case .expired: Symbols.key
+        case .saved: Symbols.checkCircle
+        default: Symbols.close
+        }
+    }
+
+    private func action() {
+        if session.state == .expired {
+            session.renew()
+        } else {
+            session.close()
+            onBack()
+        }
+    }
+}
+
+/// The QR code on its light card; dimmed while the code cannot be used (`QrCard`).
+private struct PhoneKeyQRCard: View {
+    let url: String?
+    let active: Bool
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let code = url.flatMap(PhoneKeyQR.init)
+        Canvas { context, size in
+            guard let code else { return }
+            let cell = max(floor(min(size.width, size.height) / Double(code.width)), 1)
+            let inset = floor((min(size.width, size.height) - Double(code.width) * cell) / 2)
+            var path = Path()
+            for y in 0..<code.height { for x in 0..<code.width where code[x, y] {
+                path.addRect(CGRect(x: inset + Double(x) * cell, y: inset + Double(y) * cell, width: cell, height: cell))
+            } }
+            context.fill(path, with: .color(.black))
+        }
+        .padding(stage.px(26))
+        .frame(width: stage.px(360), height: stage.px(360))
+        .background(Color(red: 0xF4 / 255, green: 0xF1 / 255, blue: 0xEA / 255))
+        .clipShape(RoundedRectangle(cornerRadius: stage.px(32), style: .continuous))
+        .opacity(active ? 1 : 0.25)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One numbered step beside the code; the first carries the page's address (`PhoneStep`).
+private struct PhoneKeyStep: View {
+    let number: Int
+    let text: String
+    var url: String?
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        HStack(alignment: .top, spacing: stage.px(20)) {
+            // The step number: a small accent disc, like the selected badge of a device circle
+            Text("\(number)")
+                .font(DelosFonts.unbounded(stage.tpx(20)))
+                .foregroundStyle(colors.onAccent.color)
+                .frame(width: stage.px(44), height: stage.px(44))
+                .background(Circle().fill(colors.accent.color))
+            VStack(alignment: .leading, spacing: stage.px(14)) {
+                Text(text)
+                    .font(DelosFonts.figtree(stage.tpx(24)))
+                    .foregroundStyle(colors.text2.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let url {
+                    let shape = RoundedRectangle(cornerRadius: stage.px(18), style: .continuous)
+                    Text(url)
+                        .font(DelosFonts.figtree(stage.tpx(22), .semibold).monospacedDigit())
+                        .foregroundStyle(colors.accent2.color)
+                        .padding(.horizontal, stage.px(20))
+                        .padding(.vertical, stage.px(12))
+                        .background {
+                            GlassShape(shape, tint: colors.surface2, role: .panel)
+                                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                        }
+                }
+            }
+            .padding(.top, stage.px(6))
+        }
+    }
+}

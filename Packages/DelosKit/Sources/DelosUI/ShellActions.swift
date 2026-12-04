@@ -359,7 +359,11 @@ final class ShellActions {
             title: L("settings_native_sgdb_key_title"), note: L("settings_native_sgdb_key_note"),
             fields: [DialogField(icon: Symbols.key, initial: artwork.apiKey, placeholder: L("settings_native_sgdb_key_placeholder"),
                                  maxLength: 64, secret: true)],
-            confirm: L("settings_native_sgdb_key_save")
+            confirm: L("settings_native_sgdb_key_save"),
+            // Typing 32 characters with a remote is slow: the same dialog offers the phone (#157)
+            alternative: DialogAlternative(icon: Symbols.qrCode, label: L("phone_key_action")) { [self] in
+                go { navigator.push(.phoneKey) }
+            }
         ) { [self] values in
             do {
                 try artwork.setAPIKey(values[0])

@@ -2,8 +2,9 @@ import DelosData
 import Foundation
 
 /// The rows of Settings → Covers (the SteamGridDB rows of `nativeSettings` in DELOS for Android): the API key (a dialog;
-/// the value says whether one is added), Download automatically, Download missing artwork and Download all artwork
-/// again; the last three need a key. "Choose artwork" only tells where the game menu's Artwork screen is.
+/// the value says whether one is added), Scan QR code under it (the key from a phone), Download automatically, Download
+/// missing artwork and Download all artwork again; the last three need a key. "Choose artwork" only tells where the game
+/// menu's Artwork screen is.
 struct CoversForm: Equatable {
     /// SteamGridDB has a key.
     var enabled: Bool
@@ -12,11 +13,13 @@ struct CoversForm: Equatable {
     var pcName: String?
 
     static let key = "covers_sgdb_key"
+    /// The key from a phone (NativeSettings.kt:289-293): attached under the key row, a second way to set it.
+    static let phone = "covers_sgdb_phone"
     static let automaticID = "covers_sgdb_auto"
     static let missing = "covers_sgdb_missing"
     static let refresh = "covers_sgdb_refresh"
     static let choose = "covers_sgdb_choose"
-    static let ids: Set<String> = [key, automaticID, missing, refresh]
+    static let ids: Set<String> = [key, phone, automaticID, missing, refresh]
 
     func rows(_ tab: SettingsTab) -> [SettingRow] {
         guard tab == .covers else { return [] }
@@ -27,6 +30,9 @@ struct CoversForm: Equatable {
                 id: Self.key, tab: .covers, section: section, icon: Symbols.key, label: L("settings_native_sgdb_key_title"),
                 value: .action(label: enabled ? L("settings_native_sgdb_key_added") : L("settings_native_sgdb_key_not_set")),
                 help: L("settings_native_sgdb_key_description")),
+            SettingRow(
+                id: Self.phone, tab: .covers, section: section, icon: Symbols.qrCode, label: L("phone_key_scan"),
+                value: .action(label: nil), help: L("phone_key_note"), attached: true),
             SettingRow(
                 id: Self.automaticID, tab: .covers, section: section, icon: Symbols.cloudDownload, label: L("settings_native_sgdb_auto_title"),
                 value: .toggle(automatic), help: L("settings_native_sgdb_auto_description"), enabled: enabled),

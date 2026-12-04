@@ -33,3 +33,7 @@ The security model of the finished app will match DELOS for Android
 ([SECURITY.md of DELOS-STREAM/DELOS-android](https://github.com/DELOS-STREAM/DELOS-android/blob/main/SECURITY.md#security-model)): pairing with a
 PIN that is never sent, a pinned host certificate, encrypted input. It is documented here when the Apple implementation
 exists and has been tested.
+
+| Local listener | When and where | Access and lifetime | Data |
+|---|---|---|---|
+| SteamGridDB phone entry (HTTP, `PhoneKeyReceiver`) | While the **Scan QR code** screen (Settings → Covers) is open; a single site-local Wi-Fi/Ethernet IPv4 address and a port the system picks | Exact path with a random 48-bit token (8 URL characters), matching HTTP Host, no cross-site form submission; stops on Back, after five minutes, or after the first successful key | The submitted key is unencrypted on the LAN. Use a trusted network; the key is not echoed or logged, is checked over HTTPS with SteamGridDB, and only a valid key is saved, in the Keychain. |

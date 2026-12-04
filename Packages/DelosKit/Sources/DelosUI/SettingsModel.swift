@@ -133,6 +133,9 @@ struct SettingRow: Identifiable, Equatable {
     /// A slider's text at its minimum instead of the number (`RowValue.Slider.minText`: Gyro smoothing's "0 % (off)").
     var sliderMinText: String? = nil
     var sliderZones: [SliderZone] = []
+    /// A second way to do the row above (`SettingsItem.attached`): indented under its icon, joined to it by a rounded
+    /// connector, compact.
+    var attached = false
 }
 
 /// A slider segment ends at this value; the next segment starts there.

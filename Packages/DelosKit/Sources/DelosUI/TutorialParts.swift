@@ -567,7 +567,7 @@ struct TutorialEndPage: View {
     var body: some View {
         VStack(spacing: 0) {
             // The ring's glow reaches past its 200 px box
-            TutorialCheck(entrance: entrance)
+            SuccessCheck(entrance: entrance)
                 .frame(width: stage.px(400), height: stage.px(400))
                 .frame(width: stage.px(200), height: stage.px(200))
             TutorialKicker(text: L(replay ? "tutorial_end_replay_kicker" : "tutorial_end_kicker"), color: tutorialGreen)
@@ -600,8 +600,10 @@ struct TutorialEndPage: View {
     }
 }
 
-/// The end's ring and check, drawn as the entrance runs, and its sparks.
-private struct TutorialCheck: View, Animatable {
+/// The success mark of the tutorial's end and of a saved SteamGridDB key (`SuccessCheck`, TutorialParts.kt:441-475): a green
+/// ring drawing itself round a check, and a burst of accent and green dots, all driven by the page's entrance (0 to 1). Its
+/// glow reaches past its 200 px box: give it a 400 px frame inside a 200 px one.
+struct SuccessCheck: View, Animatable {
     var entrance: Double
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage

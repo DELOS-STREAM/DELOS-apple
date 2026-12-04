@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   drops again right away, it comes back at 720p, which a weak connection carries more easily.
 - **Two more PlayStation settings**: Prevent packet loss (Network) keeps the Wi-Fi awake between frames, and on iPhone and
   iPad, Sound on device (Audio) can be turned off to hear the game on a DualSense plugged in by cable.
+- **SteamGridDB key from your phone**: Settings → Covers → Scan QR code (or "Use your phone" in the key dialog) shows a
+  code. Scan it, paste the key on your phone and DELOS checks and saves it, with no typing on a TV remote.
 
 - **Aspect ratio setting**: A new first row in Stream settings picks the shape of the stream: the device's own shape,
   16:9, 16:10, 21:9, 32:9, 4:3 or 3:2. Video resolution then lists four sizes of that shape, and changing the shape picks

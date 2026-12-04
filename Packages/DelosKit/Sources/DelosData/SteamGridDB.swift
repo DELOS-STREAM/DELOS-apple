@@ -171,6 +171,14 @@ public struct SteamGridDB: Sendable {
 
     // MARK: Calls
 
+    /// Whether SteamGridDB takes this key: the autocomplete search used by artwork searches, answered with `"success": true`
+    /// (`SteamGridDbClient.acceptsKey`, SteamGridDb.kt:169-171). Any failure is a no.
+    public func acceptsKey() async -> Bool {
+        guard let request = searchRequest("Steam"), let reply = try? await call(request),
+              let object = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any] else { return false }
+        return (object["success"] as? Bool) == true
+    }
+
     public func search(_ term: String) async throws -> [SteamGridDBGame] {
         guard let request = searchRequest(term) else { return [] }
         return try Self.parseGames(try await call(request))

@@ -34,6 +34,7 @@ struct DialogLayer: View {
     static func fieldID(_ index: Int) -> AnyHashable { AnyHashable("dialog-field-\(index)") }
     static let confirmID: AnyHashable = "dialog-confirm"
     static let cancelID: AnyHashable = "dialog-cancel"
+    static let alternativeID: AnyHashable = "dialog-alternative"
 
     /// Where the focus starts: the first field, or the confirm button of a dialog without fields (a question).
     static func firstFocus(_ spec: DialogSpec) -> AnyHashable { spec.fields.isEmpty ? confirmID : fieldID(0) }
@@ -78,6 +79,16 @@ struct DialogLayer: View {
             }
             .padding(.top, stage.px(DialogLayout.buttonsGap - DialogLayout.stackGap))
             .staggerEntrance(index: spec.fields.count + 2, base: Motion.menuDelay)
+            if let alternative = spec.alternative {
+                FocusItem(id: Self.alternativeID, model: layers.focus, action: {
+                    layers.close()
+                    alternative.open()
+                }) { focused in
+                    PillButton(label: alternative.label, icon: alternative.icon, focused: focused, compact: true)
+                }
+                .padding(.top, stage.px(8))
+                .staggerEntrance(index: spec.fields.count + 3, base: Motion.menuDelay)
+            }
         }
         .multilineTextAlignment(.center)
         .padding(stage.px(padding))

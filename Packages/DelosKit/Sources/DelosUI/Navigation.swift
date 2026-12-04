@@ -39,6 +39,8 @@ public enum Screen: Hashable, Sendable {
     /// The device, its displays and controllers, the diagnostic log and the vibration tests (`Screen.DebugInfo`: Settings → About
     /// → Debug info).
     case debugInfo
+    /// The SteamGridDB key from a phone by a QR code (`Screen.PhoneKey`: Settings → Covers → Scan QR code).
+    case phoneKey
     /// The controls tutorial (`Screen.Tutorial`): after the first profile, or again from Settings → About ([replay]: with the
     /// welcome film first, ending back where it was opened).
     case tutorial(replay: Bool)

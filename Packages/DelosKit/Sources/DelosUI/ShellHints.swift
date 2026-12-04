@@ -174,6 +174,7 @@ enum ShellHints {
                 ? [select, hint(.east, L("shell_hint_back_to_library"), short: L("shell_hint_back"))] : []
         case .oscPreview: return []
         case .debugInfo: return adjustHint + [select, back]
+        case .phoneKey: return [select, back]
         case .tutorial: return [] // Each page draws its own input-aware hints
         case .artwork:
             if c.screenHints.artworkBuiltIn { return [hint(.south, L("shell_hint_back")), back] }

@@ -401,6 +401,7 @@ struct SettingsScreen: View {
         }
         switch row.id {
         case CoversForm.key: actions.openSteamGridDBKeyDialog()
+        case CoversForm.phone: go { navigator.push(.phoneKey) }
         case CoversForm.missing: Task { await actions.downloadArtwork(hostID: actions.libraryHostID, refresh: false) }
         case CoversForm.refresh: Task { await actions.downloadArtwork(hostID: actions.libraryHostID, refresh: true) }
         case DevicesSetting.manageID: go { navigator.openFromNavigation(.devices, focus: actions.devicesFocus()) }
@@ -762,6 +763,20 @@ struct SettingRowView: View {
     @Environment(\.reducedMotion) private var reduceMotion
 
     var body: some View {
+        if row.attached {
+            // AttachedRow (SettingsScreen.kt:399-422): indented past the parent's icon, joined to it by a thin rounded connector
+            HStack(spacing: 0) {
+                AttachedConnector(rowGap: SettingsLayout.rowGap)
+                    .stroke(colors.text3.opacity(0.55).color, style: StrokeStyle(lineWidth: stage.px(2.5), lineCap: .round))
+                    .frame(width: stage.px(AttachedConnector.indent))
+                plate(compact: true)
+            }
+        } else {
+            plate(compact: compact)
+        }
+    }
+
+    private func plate(compact: Bool) -> some View {
         HStack(spacing: stage.cpx(22)) {
             SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2 : colors.accent2.opacity(0.62), filled: focused)
                 .frame(width: stage.cpx(compact ? 44 : 52), alignment: .leading)
@@ -1398,5 +1413,26 @@ private struct TouchStepArea: ViewModifier {
             .contentShape(Rectangle())
             .pressTap { onStep(1) }
             .padding(-stage.px(24))
+    }
+}
+
+/// The connector of an attached row (`AttachedRow`, SettingsScreen.kt:402-419): a stem under the centre of the parent row's
+/// icon, from the gap above down to the row's middle, turning with a rounded corner towards the row. Stroked by the caller;
+/// it reaches [rowGap] above its own box.
+struct AttachedConnector: Shape {
+    /// How far an attached row is indented, and where the stem runs (ATTACHED_INDENT, ATTACHED_STEM_X), stage pixels.
+    static let indent = 76.0
+    static let stemX = 44.0
+    let rowGap: Double
+
+    func path(in rect: CGRect) -> Path {
+        let u = rect.width / Self.indent
+        let x = Self.stemX * u, mid = rect.height / 2, r = 18 * u
+        var path = Path()
+        path.move(to: CGPoint(x: x, y: -rowGap * u))
+        path.addLine(to: CGPoint(x: x, y: mid - r))
+        path.addQuadCurve(to: CGPoint(x: x + r, y: mid), control: CGPoint(x: x, y: mid))
+        path.addLine(to: CGPoint(x: rect.width - 10 * u, y: mid))
+        return path
     }
 }

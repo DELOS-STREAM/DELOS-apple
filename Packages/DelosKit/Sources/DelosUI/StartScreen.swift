@@ -796,6 +796,8 @@ public struct DelosRoot: View {
         case .debugInfo:
             DebugInfoScreen(
                 profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions)
+        case .phoneKey:
+            PhoneKeyScreen(focus: entry.focus, artwork: actions.artwork, toasts: toasts, onBack: { go { navigator.back() } })
         case .tutorial(let replay):
             TutorialScreen(replay: replay, focus: entry.focus, actions: actions, appearance: appearance, playback: introPlayback)
         }

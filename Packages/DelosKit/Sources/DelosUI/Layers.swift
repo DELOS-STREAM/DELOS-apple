@@ -61,14 +61,23 @@ struct DialogField {
     var address = false
 }
 
-/// A small dialog (`DialogSpec`): title, note, fields and a confirm button. [onConfirm] gets the values and returns
-/// whether the dialog may close.
+/// A small dialog (`DialogSpec`): title, note, fields and a confirm button, and an [alternative] way to get the value
+/// under the buttons. [onConfirm] gets the values and returns whether the dialog may close.
 struct DialogSpec {
     let title: String
     let note: String
     let fields: [DialogField]
     let confirm: String
+    var alternative: DialogAlternative? = nil
     let onConfirm: @MainActor ([String]) -> Bool
+}
+
+/// [DialogSpec.alternative] (`DialogAlternative`, ShellState.kt:192-193): a glyph, a label and what it opens once the
+/// dialog has closed.
+struct DialogAlternative {
+    let icon: String
+    let label: String
+    let open: @MainActor () -> Void
 }
 
 /// The layers above the current screen (`Layer` and the layer half of `ShellState` in DELOS for Android): a context menu,

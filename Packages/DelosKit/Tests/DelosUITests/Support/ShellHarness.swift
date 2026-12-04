@@ -144,7 +144,7 @@ struct HarnessRoot: View {
         case .playStationSettings:
             PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, settings: fx.playStationSettings)
                 .environment(\.delosColors, .playStation)
-        case .pin, .pairCode, .stream, .playStationStream, .tutorial: Color.clear
+        case .pin, .pairCode, .stream, .playStationStream, .tutorial, .phoneKey: Color.clear
         }
     }
 }

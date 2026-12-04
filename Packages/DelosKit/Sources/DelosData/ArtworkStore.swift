@@ -116,6 +116,13 @@ public final class ArtworkStore {
 
     public var enabled: Bool { !apiKey.isEmpty }
 
+    /// Asks SteamGridDB whether a key is accepted before it is kept (the phone entry, `SteamGridDbClient.acceptsKey`); runs
+    /// off the main actor.
+    public var keyCheck: @Sendable (String) async -> Bool {
+        let transport = transport
+        return { key in await SteamGridDB(key: key, transport: transport).acceptsKey() }
+    }
+
     /// Stores the key (trimmed; empty removes it and turns SteamGridDB off).
     public func setAPIKey(_ key: String) throws {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
