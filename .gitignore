@@ -11,3 +11,6 @@ Packages/*/.build/
 Packages/*/.swiftpm/
 tools/bench/*/.build/
 tools/bench/*/.swiftpm/
+
+# Python bytecode from the check scripts
+__pycache__/
