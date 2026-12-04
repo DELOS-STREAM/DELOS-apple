@@ -69,7 +69,7 @@ struct PlayStationStartContent: View {
                     FocusItem(id: "ps-\(console.id)", model: focus, menu: { menu(console) }, action: {
                         (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
                     }) { focused in
-                        CircleItem(icon: Symbols.consolePs5, label: console.name, meta: L("ps_console_meta"),
+                        CircleItem(icon: PlayStationConsoleIcon.glyph(console), label: console.name, meta: L("ps_console_meta"),
                                    selected: false, focused: focused)
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
@@ -126,5 +126,15 @@ enum WorldSwipe {
     static func target(position: Double, predictedDx: Double, width: Double) -> Bool {
         if width > 0, abs(predictedDx) > width / 2 { return predictedDx < 0 }
         return position >= 0.5
+    }
+}
+
+/// The console glyph: PS5 consoles keep theirs, PS4 consoles get their own (Android PsScreens.kt:143 and :236).
+enum PlayStationConsoleIcon {
+    static func glyph(ps5: Bool) -> String { ps5 ? Symbols.consolePs5 : Symbols.consolePs4 }
+
+    /// A saved console, by its saved target (Android `c.console.target.ps5`).
+    static func glyph(_ console: PSConsoleRecord) -> String {
+        glyph(ps5: PSTarget(rawValue: console.targetRawValue)?.isPS5 ?? true)
     }
 }

@@ -195,7 +195,7 @@ struct PlayStationPairingScreen: View {
                         FocusItem(id: "ps-found-\(host.address)", model: focus, action: {
                             model.selected = host; model.step = .account
                         }) { focused in
-                            CircleItem(icon: Symbols.consolePs5, label: host.name ?? host.address,
+                            CircleItem(icon: PlayStationConsoleIcon.glyph(ps5: host.ps5), label: host.name ?? host.address,
                                        meta: L(host.awake ? "ps_find_on" : "ps_find_rest"),
                                        metaDot: host.awake ? .onlineGreen : nil, pulse: host.awake, focused: focused)
                         }
