@@ -30,6 +30,16 @@ datagrams received, maximum packet-processing time, current queue depth and peak
 Periodic frame losses alone do not prove socket overflow. Compare these counters with video-loss, audio-gap and
 assembly-time lines in a device capture; a processing stall can now grow the handoff queue without stopping reads.
 
+## Silence and reconnect
+
+As Android's `PsConnection.watchdog` and `reconnect` (`PsConnection.kt:188-229,341-355`), `PSStream`'s 500 ms watchdog
+shows the poor-connection notice after 2.5 s without a packet and, after 10 s, closes the stream and reports
+`psStreamSilent`. `PlayStationLiveStream` then closes the session, forgets the console's address and Senkusha result
+(`PSSession.forgetPath`) and opens a new session (3 ctrl tries) for up to 20 s, keeping the stream screen, decoder and
+audio; the microphone is connected again. A reconnect that brings no video or audio packet counts as quiet: the fourth
+quiet reconnect in a row ends the stream (`PSReconnect`). The constants are Android's `POOR_MS`, `SILENCE_MS`,
+`RECONNECT_MS` and `MAX_QUIET_RECONNECTS`.
+
 ## Platform limits
 
 | Area | Apple | Reason |

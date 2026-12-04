@@ -161,8 +161,17 @@ struct RecoveryTests {
         #expect(PSStreamWatchdog.decision(quietMs: 2_500) == .healthy)
         #expect(PSStreamWatchdog.decision(quietMs: 2_501) == .poor)
         #expect(PSStreamWatchdog.decision(quietMs: 10_000) == .poor)
-        #expect(PSStreamWatchdog.decision(quietMs: 10_001) == .end)
+        #expect(PSStreamWatchdog.decision(quietMs: 10_001) == .silent)
         #expect(PSStreamWatchdog.decision(quietMs: 1) == .healthy)
+    }
+
+    /// PsConnection.kt:191-192: a silence after packets always reconnects; three reconnects in a row without a packet are
+    /// the last, the fourth ends the stream; a packet in between starts the count over.
+    @Test func reconnectEndsAfterThreeQuietSessions() {
+        var reconnect = PSReconnect()
+        let answers = [true, false, false, false, true].map { reconnect.begin(packetSinceLast: $0) }
+        #expect(answers == [true, true, true, false, true])
+        #expect(reconnect.consecutive == 1)
     }
 
     @Test func connectStartTimesOut() async {

@@ -101,7 +101,7 @@ public actor PSSession {
     /// PsConnection.kt:231-236 locate and :1039-1054 search: where the console answered a search in the last minute, else a
     /// 1.5 s search for its host id (its MAC), else the paired address.
     private func locate(discovery: PSDiscovery) async -> String {
-        let id = console.mac.map { String(format: "%02X", $0) }.joined()
+        let id = consoleID
         if let known = await PSFoundAddresses.shared.address(for: id) { return known }
         let answers = (try? await discovery.searchLocalNetwork(timeout: .milliseconds(1500)) {
             $0.hostID?.caseInsensitiveCompare(id) == .orderedSame
@@ -113,6 +113,15 @@ public actor PSSession {
         if found.address != host { DiagLog.i("PlayStation", "console found at a new address") }
         await PSFoundAddresses.shared.store(found.address, for: id)
         return found.address
+    }
+
+    private var consoleID: String { console.mac.map { String(format: "%02X", $0) }.joined() }
+
+    /// The path may have changed (a reconnect after silence, another access point): the next start searches for the
+    /// console again and Senkusha measures again (PsConnection.kt:196-198).
+    public func forgetPath() async {
+        await PSNetworkCache.shared.forget(console.mac)
+        await PSFoundAddresses.shared.forget(consoleID)
     }
 
     /// Reads ctrl until the session id arrives (10 s), then keeps reading in the background (heartbeats are answered there).
@@ -222,4 +231,5 @@ actor PSFoundAddresses {
     }
 
     func store(_ address: String, for id: String) { found[id] = (address, .now) }
+    func forget(_ id: String) { found[id] = nil }
 }

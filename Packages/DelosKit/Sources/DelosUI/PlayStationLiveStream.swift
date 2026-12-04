@@ -34,6 +34,11 @@ final class PlayStationLiveStream: StreamSteps {
     private var microphone: MicrophoneCapture?
     private let wantsMicrophone: Bool
     private let audioSession = PlayStationAudioSession()
+    /// Reconnects after silence (PsConnection.kt:188-229): the count of quiet ones, the running one, and whether the stream
+    /// was stopped meanwhile.
+    private var reconnect = PSReconnect()
+    private var reconnecting: Task<Void, Never>?
+    private var stopped = false
 
     init(host: String, console: PSRegisteredConsole, name: String, request: PSStreamRequest, options: PSStream.Options,
          audioBufferFrames: (start: Int, max: Int), microphone: Bool, swapChannels: Bool = false,
@@ -91,16 +96,18 @@ final class PlayStationLiveStream: StreamSteps {
             DiagLog.i("PlayStation", "Console session open after \(Int(started.duration(to: .now) / .milliseconds(1))) ms")
             emit.yield(.consoleStage(.session))
         }
+        let configure: @Sendable (PSStream) -> Void = { stream in
+            receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) }
+        }
         do {
             try audioSession.prepare(microphone: wantsMicrophone)
-            try await session.start(request: request, options: options, listener: receiver, opened: opened,
-                                    configure: { stream in receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) } })
+            try await session.start(request: request, options: options, listener: receiver, opened: opened, configure: configure)
         } catch PSSession.Failure.noSessionID {
             // A console just waking: one more try with a fresh session (PsConnection's SESSION_ID_TRIES)
             await session.close()
             do {
                 try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3, opened: opened,
-                                        configure: { stream in receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) } })
+                                        configure: configure)
             } catch {
                 DiagLog.e("PlayStation", "Connection retry failed: \(error)")
                 throw Self.connectionFailure(error)
@@ -114,6 +121,7 @@ final class PlayStationLiveStream: StreamSteps {
         guard let stream = await session.stream else { throw .stageFailed(.videoStreamStart, errorCode: -1) }
         DiagLog.i("PlayStation", "Stream started after \(Int(started.duration(to: .now) / .milliseconds(1))) ms")
         controls.stream = stream
+        receiver.silent = { [weak self] in Task { @MainActor in self?.silenceReached() } }
         emit.yield(.connectionStarted)
         // The console always takes the controller's motion (its state packet carries gyro and acceleration): the input sends
         // the sensors at 200 Hz as a PC host asks for them (LI_MOTION_TYPE_ACCEL 1, LI_MOTION_TYPE_GYRO 2)
@@ -134,6 +142,9 @@ final class PlayStationLiveStream: StreamSteps {
     }
 
     func stop() async {
+        stopped = true
+        reconnecting?.cancel()
+        reconnecting = nil
         microphone?.stop()
         microphone = nil
         controls.stream = nil
@@ -141,6 +152,59 @@ final class PlayStationLiveStream: StreamSteps {
         receiver.cleanup()
         audioSession.restore()
         emit.finish()
+    }
+
+    /// The console sent nothing for 10 s (Wi-Fi gone for a while, a roam): a new session in the background, and only when
+    /// that fails the stream ends (PsConnection.kt:351-352).
+    private func silenceReached() {
+        guard !stopped, reconnecting == nil else { return }
+        reconnecting = Task { [weak self] in
+            guard let self else { return }
+            let reconnected = await reconnectSession()
+            reconnecting = nil
+            if !reconnected, !stopped { emit.yield(.terminated(.error(-1))) }
+        }
+    }
+
+    /// PsConnection.kt:188-225: the old session is closed and a new one opened for up to ``PSReconnect/seconds``, keeping the
+    /// stream screen, the decoder and the audio; the console's first frame of the new session is a keyframe.
+    private func reconnectSession() async -> Bool {
+        guard reconnect.begin(packetSinceLast: receiver.takePacketSinceReconnect()) else {
+            DiagLog.i("PlayStation", "No packet after \(PSReconnect.maxQuietReconnects) reconnects")
+            return false
+        }
+        DiagLog.i("PlayStation", "No packet for \(PSReconnect.silenceMs / 1000) s: reconnecting")
+        controls.stream = nil
+        await session.close()
+        // The path may have changed (another access point): Senkusha measures it again, the console is searched for again
+        await session.forgetPath()
+        let receiver = receiver
+        let configure: @Sendable (PSStream) -> Void = { stream in
+            receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) }
+        }
+        let until = ContinuousClock.now + .seconds(PSReconnect.seconds)
+        while !stopped, ContinuousClock.now < until {
+            do {
+                try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3, configure: configure)
+                guard !stopped else { await session.close(); return false }
+                guard let stream = await session.stream else { throw PSSession.Failure.stream("no stream") }
+                controls.stream = stream
+                emit.yield(.connectionStatus(.okay))
+                // The new ctrl session has no microphone until it is told again (8.5 step 1)
+                if let microphone {
+                    await session.connectMicrophone()
+                    await session.setMicrophoneMuted(microphone.muted)
+                }
+                DiagLog.i("PlayStation", "Reconnected")
+                return true
+            } catch {
+                if stopped || error is CancellationError { return false }
+                DiagLog.e("PlayStation", "Reconnect: \(error)")
+                await session.close()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        return false
     }
 
     /// The console has no app to quit from here: the stream ends, the game keeps running.
@@ -180,6 +244,21 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     /// The console's frames on an even clock (it sends no capture time), for phase lock and Tide's pacer.
     private var clock: PSFrameClock
     var keyframe: (@Sendable (Bool) -> Void)?
+    /// Set once the stream runs: the console went silent and the stream closed itself (PSStream's watchdog).
+    var silent: (@Sendable () -> Void)?
+    /// Whether a video or audio packet came since the last reconnect (PsConnection.kt:229 packetSinceReconnect).
+    private let packetLock = NSLock()
+    private var packetSinceReconnect = true
+
+    /// Whether a packet came since the last call, and starts the next count.
+    func takePacketSinceReconnect() -> Bool {
+        packetLock.withLock {
+            defer { packetSinceReconnect = false }
+            return packetSinceReconnect
+        }
+    }
+
+    private func packetArrived() { packetLock.withLock { packetSinceReconnect = true } }
 
     init(video: VideoOutput, audio: AudioOutput, hdr: Bool, hevc: Bool, fps: Int, buffer: (start: Int, max: Int),
          swapChannels: Bool = false, events: AsyncStream<StreamEvent>.Continuation) {
@@ -220,6 +299,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     func psStreamVideo(_ unit: PSVideoAccessUnit) {
         guard videoReady else { return }
+        packetArrived()
         if video.submit(annexB: unit.data, frameNumber: unit.frameNumber, keyFrame: unit.isIDRFrame, receiveTimeUs: unit.receiveTimeUs,
                         hostTimeUs: clock.sourceTimeUs(index: unit.frameNumber, receivedUs: unit.receiveTimeUs), hdr: hdr) == .needIDRFrame {
             keyframe?(unit.referenceRewritten)
@@ -230,6 +310,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     func psStreamAudio(opus: [UInt8], frameIndex: Int) {
         guard audioReady else { return }
+        packetArrived()
         audio.receiveAudioUnit()
         for packet in jitter.offer(opus, index: frameIndex) {
             if let packet { packet.withUnsafeBytes { audio.decodeAndPlay($0, countUnit: false) } }
@@ -253,6 +334,10 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     func psStreamRtt(ms: Int, varianceMs: Int) {}
 
     func psStreamConnectionStatus(poor: Bool) { events.yield(.connectionStatus(poor ? .poor : .okay)) }
+
+    func psStreamSilent() {
+        if let silent { silent() } else { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds") }
+    }
 
     func psStreamEnded(reason: String) {
         DiagLog.e("PlayStation", reason)

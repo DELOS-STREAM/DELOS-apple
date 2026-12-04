@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (also in the PlayStation
   settings) or in the stream menu under More → Visuals.
 - **App language on Mac**: Choose a language in Settings → About. It takes effect the next time you open the app.
+- **PlayStation reconnects by itself**: When the console's picture stops for 10 seconds (Wi-Fi gone for a moment),
+  DELOS opens a new connection on its own and the game comes back, instead of ending the stream.
 
 - **Aspect ratio setting**: A new first row in Stream settings picks the shape of the stream: the device's own shape,
   16:9, 16:10, 21:9, 32:9, 4:3 or 3:2. Video resolution then lists four sizes of that shape, and changing the shape picks

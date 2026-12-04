@@ -119,12 +119,40 @@ public struct PSVideoRecovery: Sendable {
     }
 }
 
-/// Decisions use monotonic elapsed time, independently of the timer and network implementation.
+/// Decisions use monotonic elapsed time, independently of the timer and network implementation. After
+/// ``PSReconnect/poorMs`` the poor-connection notice shows, after ``PSReconnect/silenceMs`` the stream is silent: a new
+/// session is tried (PsConnection.kt:341-355 watchdog of DELOS for Android).
 struct PSStreamWatchdog: Sendable {
-    enum Decision: Equatable { case healthy, poor, end }
+    enum Decision: Equatable { case healthy, poor, silent }
     static func decision(quietMs: UInt64) -> Decision {
-        if quietMs > 10_000 { return .end }
-        return quietMs > 2_500 ? .poor : .healthy
+        if quietMs > PSReconnect.silenceMs { return .silent }
+        return quietMs > PSReconnect.poorMs ? .poor : .healthy
+    }
+}
+
+/// When a console that went silent is tried again (PsConnection.kt:188-229 reconnect of DELOS for Android): every
+/// silence opens a new session for up to ``seconds``, keeping the stream screen, the decoder and the audio; a session that
+/// opens but never sends a packet is not tried for ever: ``maxQuietReconnects`` such reconnects in a row end the stream.
+public struct PSReconnect: Sendable, Equatable {
+    /// No packet for this long shows the poor-connection notice (POOR_MS, PsConnection.kt:1009).
+    public static let poorMs: UInt64 = 2_500
+    /// No packet for this long starts a reconnect (SILENCE_MS, PsConnection.kt:1007).
+    public static let silenceMs: UInt64 = 10_000
+    /// How long a reconnect after silence keeps trying (RECONNECT_MS, PsConnection.kt:1011).
+    public static let seconds = 20
+    /// Reconnects in a row without a packet before the stream ends (MAX_QUIET_RECONNECTS, PsConnection.kt:1013).
+    public static let maxQuietReconnects = 3
+
+    /// Reconnects in a row that brought no packet.
+    public private(set) var consecutive = 0
+
+    public init() {}
+
+    /// One more silence; `packetSinceLast` tells whether a packet came since the previous reconnect. False: the stream
+    /// ends (PsConnection.kt:191-192).
+    public mutating func begin(packetSinceLast: Bool) -> Bool {
+        consecutive = packetSinceLast ? 1 : consecutive + 1
+        return consecutive <= Self.maxQuietReconnects
     }
 }
 

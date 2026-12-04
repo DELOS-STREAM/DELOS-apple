@@ -21,11 +21,15 @@ public protocol PSStreamListener: AnyObject, Sendable {
     func psStreamConnectionStatus(poor: Bool)
     /// Console-reported quality; RTT units are unspecified, unlike psStreamRtt's measured milliseconds.
     func psStreamConnectionQuality(rtt: Double, targetKbps: Int)
+    /// No packet for ``PSReconnect/silenceMs``: this stream is closed, its owner may open a new session
+    /// (PsConnection.kt:351-352). Without an owner that does, the stream ends.
+    func psStreamSilent()
 }
 
 public extension PSStreamListener {
     func psStreamConnectionStatus(poor: Bool) {}
     func psStreamConnectionQuality(rtt: Double, targetKbps: Int) {}
+    func psStreamSilent() { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds") }
 }
 
 public struct PSStreamError: Error, Sendable, CustomStringConvertible {
@@ -662,7 +666,7 @@ public final class PSStream: @unchecked Sendable {
             poorConnection = poor
             listener?.psStreamConnectionStatus(poor: poor)
         }
-        if decision == .end { endOnQueue(reason: "No packets from the console for 10 seconds") }
+        if decision == .silent { silentOnQueue() }
     }
 
     /// Ends on ctrl failure as well as UDP failure; notification precedes listener teardown.
@@ -673,6 +677,12 @@ public final class PSStream: @unchecked Sendable {
     private func endOnQueue(reason: String) {
         guard running else { return }
         listener?.psStreamEnded(reason: reason)
+        closeOnQueue(sayGoodbye: false)
+    }
+
+    private func silentOnQueue() {
+        guard running else { return }
+        listener?.psStreamSilent()
         closeOnQueue(sayGoodbye: false)
     }
 
