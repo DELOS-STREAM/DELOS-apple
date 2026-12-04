@@ -1,0 +1,38 @@
+name: Port from Android
+description: Bring a merged DELOS-android change to DELOS for Apple, 1:1.
+title: "Port: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Android first, then port (DELOS-android CONTRIBUTING.md, "Platforms and ports"). A port follows the merged
+        Android code 1:1, with file:line references, and does not redesign.
+  - type: input
+    id: source
+    attributes:
+      label: Android issue and commit
+      description: The DELOS-android issue and the merged commit to port.
+      placeholder: "DELOS-STREAM/DELOS-android#174, abc1234"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Target platform
+      options:
+        - DELOS for Apple
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: What to port
+      description: Behaviour, constants, strings and tests that must match Android; known platform limits.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance
+      description: Checks that prove parity (tests, device checks, screenshots side by side).
