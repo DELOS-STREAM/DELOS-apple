@@ -472,7 +472,8 @@ made from the same frame. Settings: `checkbox_ambient_mode` (off), `list_ambient
 `seekbar_ambient_opacity` (5–100 %, 60) and `seekbar_ambient_blur` (20–100 px of a 1920-pixel-wide screen, 40), in
 Settings → Appearance (its own section after Backgrounds, with a live preview in the help) and in the stream menu's
 More → Visuals, which changes them live; they are profile values. A console keeps its own in its settings, as its scale
-mode: the PlayStation settings' Picture tab has the same Ambient mode section (with the preview) under the scale mode.
+mode: the PlayStation settings end with an Appearance tab (the PC tab's name and icon) holding only the same Ambient mode
+section, with the preview.
 
 `MetalAmbient` runs after the picture is drawn, only in Fit and only where there are bars (`AmbientBars`; none in Fill,
 Stretch or a matching aspect ratio). Each bar is filled by `ambientCompositeFragment` with a load pass, so nothing is drawn

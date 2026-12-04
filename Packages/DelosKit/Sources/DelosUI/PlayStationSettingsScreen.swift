@@ -23,8 +23,11 @@ struct PlayStationSettingsScreen: View {
     static let space = "ps-settings"
 
     private var tabs: [TabSpec<Int>] {
-        ["settings_tab_stream", "ps_settings_tab_picture", "ps_settings_tab_network", "settings_tab_controls", "settings_tab_audio"].enumerated().map {
-            TabSpec(id: $0.offset, icon: [Symbols.cast, Symbols.monitor, Symbols.networkCheck, Symbols.sportsEsports, Symbols.graphicEq][$0.offset], label: L($0.element))
+        // Appearance last, after Controls and Audio, as in Settings on a PC, with its name and icon
+        ["settings_tab_stream", "ps_settings_tab_picture", "ps_settings_tab_network", "settings_tab_controls", "settings_tab_audio",
+         "settings_tab_appearance"].enumerated().map {
+            TabSpec(id: $0.offset, icon: [Symbols.cast, Symbols.monitor, Symbols.networkCheck, Symbols.sportsEsports, Symbols.graphicEq,
+                                          SettingsTab.appearance.icon][$0.offset], label: L($0.element))
         }
     }
     private var focused: SettingRow? { rows.first { AnyHashable($0.id) == focus.focused } }
@@ -267,10 +270,6 @@ struct PlayStationSettingsScreen: View {
         // Picture
         [
             Section(titleKey: "settings_section_picture", keys: ["list_video_scale_mode"]),
-            // Ambient mode (DELOS-android #174), as Settings → Appearance on a PC, right under the scale mode it needs (Fit)
-            Section(titleKey: "title_ambient_mode", keys: [
-                "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
-            ]),
             Section(titleKey: "settings_section_enhancement", keys: [
                 "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
             ]),
@@ -292,6 +291,11 @@ struct PlayStationSettingsScreen: View {
         ],
         // Audio
         [Section(titleKey: "settings_section_stream_audio", keys: ["ps_audio_buffer", "ps_swap_channels", "ps_microphone"])],
+        // Appearance: only Ambient mode (DELOS-android #174), the same section as Settings → Appearance on a PC; the values
+        // are the console's own
+        [Section(titleKey: "title_ambient_mode", keys: [
+            "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+        ])],
     ]
 
     /// Each tab's rows in order.
