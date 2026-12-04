@@ -95,14 +95,14 @@ import Testing
         #expect(abs(sixty.edges[0].envelope[20] - thirty.edges[0].envelope[20]) < 0.03)
     }
 
-    @Test func theLightKeepsTheHueWithBoostedSaturationAtFullValue() {
+    @Test func theLightKeepsTheHueAndSaturationAtFullValue() {
         var glow = AmbientGlow(slices: 36)
         let dull = Self.edge(36, bright: [7], colour: SIMD3(0.6, 0.45, 0.3))
         Self.run(&glow, [dull, dull], seconds: 4)
         let colour = glow.edges[0].colour[7]
         let hsv = AmbientGlow.hsv(colour), source = AmbientGlow.hsv(SIMD3(0.6, 0.45, 0.3))
         #expect(abs(hsv.x - source.x) < 0.01)
-        #expect(abs(hsv.y - min(1, source.y * AmbientGlow.saturationGain + AmbientGlow.saturationLift)) < 0.01)
+        #expect(abs(hsv.y - source.y) < 0.01)
         #expect(abs(hsv.z - 1) < 0.01)
     }
 

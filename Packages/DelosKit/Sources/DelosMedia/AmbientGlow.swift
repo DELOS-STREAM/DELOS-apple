@@ -35,9 +35,6 @@ public struct AmbientGlow: Sendable {
     public static let contrastExponent: Float = 1.2
     public static let contrastGain: Float = 1.3
     public static let greyWeight: Float = 0.7
-    /// Step 4: the light's saturation, `min(1, saturationGain × S + saturationLift)`; greys (S ≤ 0.04) get no lift.
-    public static let saturationGain: Float = 2.4
-    public static let saturationLift: Float = 0.2
     /// The lobe's falloff from its anchor (0) to its ellipse's rim (1), linear between the stops; `ambientFalloff` in
     /// AmbientShaders.metal has the same stops.
     public static let falloffStops: [(r: Float, light: Float)] = [(0, 1), (0.25, 0.75), (0.6, 0.35), (1, 0)]
@@ -52,7 +49,7 @@ public struct AmbientGlow: Sendable {
         public var envelope: [Float]
         /// The flare of a sudden rise, 0–1.
         public var flare: [Float]
-        /// The light's colour (step 4): the sample's hue, boosted saturation, full value.
+        /// The light's colour (step 4): the sample's own hue and saturation, full value.
         public var colour: [SIMD3<Float>]
 
         init(slices: Int) {
@@ -97,11 +94,10 @@ public struct AmbientGlow: Sendable {
                 let flareTarget: Float = change > 0.03 ? min(1, change * 4) : 0
                 edge.flare[i] += (flareTarget - edge.flare[i]) * (flareTarget > edge.flare[i] ? rise : fade)
                 edge.envelope[i] += change * (change > 0 ? attack : decay)
-                // 4 Colour: the hue kept, the saturation pushed, full value
+                // 4 Colour: the game's own hue and saturation, full value
                 let hsv = Self.hsv(samples[i])
-                let boosted = Self.rgb(
-                    hue: hsv.x, saturation: min(1, hsv.y * Self.saturationGain + (hsv.y > 0.04 ? Self.saturationLift : 0)), value: 1)
-                edge.colour[i] += (boosted - edge.colour[i]) * colour
+                let light = Self.rgb(hue: hsv.x, saturation: hsv.y, value: 1)
+                edge.colour[i] += (light - edge.colour[i]) * colour
             }
             edges[e] = edge
         }
@@ -167,9 +163,9 @@ public struct AmbientGlow: Sendable {
     public static func lobe(index i: Int, strength p: Float, flare: Float, t: Float, seed: Float, slice: Float, bar: Float) -> Lobe {
         let x = Float(i)
         let pulse = 1 + 0.05 * sin(t * 2.1 + x * 0.7)
-        let reach = bar * (0.5 + 1.35 * pow(p, 0.6)) * (1 + 0.25 * noise(x * 0.21, t, seed) + 0.35 * flare) * pulse
+        let reach = bar * (0.45 + 1.22 * pow(p, 0.6)) * (1 + 0.25 * noise(x * 0.21, t, seed) + 0.35 * flare) * pulse
         let halfWidth = slice * (1.8 + 1.4 * p) * (1 + 0.25 * noise(x * 0.3, t * 0.8, seed + 5))
-        let intensity = min(1, 2.8 * (slice / halfWidth) * pow(p, 0.6) * (1 + 0.3 * flare))
+        let intensity = min(1, 2.6 * (slice / halfWidth) * pow(p, 0.6) * (1 + 0.3 * flare))
         return Lobe(reach: reach, halfWidth: halfWidth, intensity: intensity, tilt: 0.25 * noise(x * 0.25, t * 0.6, seed + 3))
     }
 
