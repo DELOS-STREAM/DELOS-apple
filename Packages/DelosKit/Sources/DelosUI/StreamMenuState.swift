@@ -111,13 +111,14 @@ struct StreamMenuRow: Identifiable {
 
 /// Android's More categories, each opening an existing popover page.
 enum StreamMoreSection: String, CaseIterable, Sendable {
-    case input, controller, display, pc, console
+    case input, controller, display, visuals, pc, console
 
     var label: String {
         switch self {
         case .input: L("stream_menu_section_input")
         case .controller: L("stream_menu_section_controller")
         case .display: L("stream_menu_section_display")
+        case .visuals: L("stream_menu_section_visuals")
         case .pc: L("stream_menu_section_pc")
         case .console: L("stream_menu_section_console")
         }
@@ -128,6 +129,7 @@ enum StreamMoreSection: String, CaseIterable, Sendable {
         case .input: .categoryInput
         case .controller: .categoryController
         case .display: .categoryDisplay
+        case .visuals: .categoryVisuals
         case .pc: .categoryPC
         case .console: .categoryConsole
         }
@@ -138,19 +140,24 @@ enum StreamMoreSection: String, CaseIterable, Sendable {
         case .input: Symbols.keyboardCommandKey
         case .controller: Symbols.joystick
         case .display: Symbols.brightnessMedium
+        case .visuals: Symbols.sparkle
         case .pc: Symbols.terminal
         case .console: Symbols.consoleCreate
         }
     }
 
+    /// Ambient mode's rows (DELOS-android #174), next to Display on a PC and on a console.
+    private static let visualRows = ["more-ambient", "more-ambient-style", "more-ambient-opacity", "more-ambient-blur"]
     private static let consoleGroups: [(StreamMoreSection, [String])] = [
         (.console, ["ps-create", "ps-microphone"]),
         (.display, ["list_video_scale_mode", "more-zoom"]),
+        (.visuals, visualRows),
         (.controller, ["more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h", "ps-gyro-v", "more-gyro-smoothing"]),
         (.input, ["more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity"])
     ]
     private static let pcGroups: [(StreamMoreSection, [String])] = [
         (.display, ["more-zoom", "brightness-screen"]),
+        (.visuals, visualRows),
         (.controller, ["more-rumble", "controller_rumble_intensity", "more-gyro-smoothing"]),
         (.input, ["more-mouse-mode", "more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard", "more-keys"]),
         (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])

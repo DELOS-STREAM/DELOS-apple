@@ -9,6 +9,7 @@ import Testing
     @Test func moreCategoriesOpenOrderedSubpagesAndHideEmptyCategories() {
         let pcGroups: [(StreamMoreSection, [String])] = [
             (.display, ["more-zoom", "brightness-screen"]),
+            (.visuals, ["more-ambient", "more-ambient-style", "more-ambient-opacity", "more-ambient-blur"]),
             (.controller, ["more-rumble", "controller_rumble_intensity", "more-gyro-smoothing"]),
             (.input, ["more-mouse-mode", "more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity", "more-system-keyboard", "more-keys"]),
             (.pc, ["more-send-clipboard", "more-get-clipboard", "more-commands", "more-task-manager"])
@@ -16,6 +17,7 @@ import Testing
         let psGroups: [(StreamMoreSection, [String])] = [
             (.console, ["ps-create", "ps-microphone"]),
             (.display, ["list_video_scale_mode", "more-zoom"]),
+            (.visuals, ["more-ambient", "more-ambient-style", "more-ambient-opacity", "more-ambient-blur"]),
             (.controller, ["more-rumble", "controller_rumble_intensity", "ps-gyro", "ps-gyro-h", "ps-gyro-v", "more-gyro-smoothing"]),
             (.input, ["more-touch-sensitivity", "more-onscreen-controls", "more-osc-opacity"])
         ]

@@ -245,6 +245,9 @@ final class StreamController {
     @ObservationIgnored var rumbleIntensityChosen: (@MainActor (Int) -> Void)?
     var videoScaleMode = VideoScaleMode.fit
     @ObservationIgnored var videoScaleModeChosen: (@MainActor (VideoScaleMode) -> Void)?
+    /// Ambient mode (More → Visuals); the screen hands each change to the renderer.
+    var ambient = AmbientSettings()
+    @ObservationIgnored var ambientChosen: (@MainActor (AmbientSettings) -> Void)?
     /// Keeps what the menu changes on a PC where its value comes from (`MenuSaveRule`: the game's own value, else the profile):
     /// the debounced upscaler, frame generation and gyro smoothing, and the on-screen controls, touch sensitivity and local
     /// cursor switches (`keepPcSetting`, StreamMenu.kt:368-370). Nil for a PlayStation stream.
@@ -255,6 +258,7 @@ final class StreamController {
             case .upscaler: UpscalerSave.values(upscaler)
             case .frameGeneration: frameGeneration.saveValues
             case .gyroSmoothing: [.gyroSmoothing: .int(min(max(controllerOptions.gyroSmoothing, 0), 100))]
+            case .ambient: Self.ambientValues(ambient)
             }
         },
         write: { [unowned self] values in saveMenuSettings?(values) })
@@ -871,7 +875,67 @@ final class StreamController {
             if case .rows(let brightnessRows) = menuContent(.brightness) { rows += brightnessRows }
         }
         if menuVariant == .pc { rows += gyroSmoothingRows }
+        rows += visualsRows
         return rows
+    }
+
+    /// More → Visuals (DELOS-android #174, the approved prototype): Ambient mode and, greyed while it is off, its style,
+    /// opacity and blur. They apply at once and are kept like the other live values.
+    private var visualsRows: [StreamMenuRow] {
+        let styles = AmbientSettings.Style.allCases
+        let labels = [L("ambient_style_blur"), L("ambient_style_glow")]
+        let selected = styles.firstIndex(of: ambient.style) ?? 0
+        let on = ambient.enabled
+        func with(_ change: (inout AmbientSettings) -> Void) {
+            var next = ambient
+            change(&next)
+            setAmbient(next)
+        }
+        return [
+            StreamMenuRow(
+                id: MenuRowID.ambient.rawValue, icon: Symbols.screenShare, label: L("title_ambient_mode"), value: .toggle(on),
+                help: L("help_checkbox_ambient_mode"), activate: { with { $0.enabled.toggle() } }),
+            StreamMenuRow(
+                id: MenuRowID.ambientStyle.rawValue, icon: Symbols.magicWand, label: L("title_ambient_style"),
+                value: .choice(label: labels[selected], options: labels, selected: selected), enabled: on,
+                help: L("help_list_ambient_style"),
+                activate: { with { $0.style = styles[(selected + 1) % styles.count] } },
+                set: { index in with { $0.style = styles[min(max(index, 0), styles.count - 1)] } },
+                step: { direction in with { $0.style = styles[((selected + direction) % styles.count + styles.count) % styles.count] } }),
+            StreamMenuRow(
+                id: MenuRowID.ambientOpacity.rawValue, icon: Symbols.opacity, label: L("title_ambient_opacity"),
+                value: .slider(value: ambient.opacity, range: AmbientSettings.opacityRange, step: AmbientSettings.step, unit: " %"),
+                enabled: on, help: L("help_seekbar_ambient_opacity"), activate: {}, set: { value in with { $0.opacity = value } }),
+            StreamMenuRow(
+                id: MenuRowID.ambientBlur.rawValue, icon: Symbols.blurOn, label: L("title_ambient_blur"),
+                value: .slider(value: ambient.blur, range: AmbientSettings.blurRange, step: AmbientSettings.step, unit: " px"),
+                enabled: on, help: L("help_seekbar_ambient_blur"), activate: {}, set: { value in with { $0.blur = value } }),
+        ]
+    }
+
+    /// The four stored values of Ambient mode.
+    static func ambientValues(_ settings: AmbientSettings) -> [SettingKey: StoredSetting] {
+        [.ambientMode: .bool(settings.enabled), .ambientStyle: .text(settings.style.rawValue),
+         .ambientOpacity: .int(settings.opacity), .ambientBlur: .int(settings.blur)]
+    }
+
+    /// Ambient mode as More → Visuals changed it: drawn from the next picture on and kept, on a PC once it settles
+    /// (MenuAutoSave), on a console at once in its own settings (as gyro smoothing).
+    func setAmbient(_ settings: AmbientSettings) {
+        guard ambient != settings else { return }
+        ambient = settings
+        ambientChosen?(settings)
+        guard menuVariant == .playStation else {
+            menuSettingChanged(.ambient)
+            return
+        }
+        for (key, value) in Self.ambientValues(settings) {
+            switch value {
+            case .bool(let on): playStationSettings.set(key.rawValue, on)
+            case .int(let number): playStationSettings.set(key.rawValue, number)
+            case .text(let text): playStationSettings.set(key.rawValue, text)
+            }
+        }
     }
 
     private var gyroSmoothingRows: [StreamMenuRow] {

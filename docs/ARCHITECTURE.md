@@ -464,6 +464,31 @@ Upscaler page uses.
 The scale mode (`list_video_scale_mode`) places the picture in both renderers: the display layer's `videoGravity`
 (`resizeAspect`, `resizeAspectFill`, `resize`) and the Metal drawer's `PictureGeometry`.
 
+### Ambient mode
+
+Ambient mode (DELOS-android #174, built for the iPad first by the owner's decision; the approved prototype is
+`build/ambient-proto/ambient.html` of DELOS for Android, local) fills the bars of a fitted picture with a soft background
+made from the same frame. Settings: `checkbox_ambient_mode` (off), `list_ambient_style` (`blur`, `glow`),
+`seekbar_ambient_opacity` (5–100 %, 60) and `seekbar_ambient_blur` (20–100 px of a 1920-pixel-wide screen, 40), in
+Settings → Appearance (its own section after Backgrounds, with a live preview in the help) and in the stream menu's
+More → Visuals, which changes them live; they are profile values (a console keeps its own, as its scale mode).
+
+`MetalAmbient` runs after the picture is drawn, only in Fit and only where there are bars (`AmbientBars`; none in Fill,
+Stretch or a matching aspect ratio). Each bar is filled by `ambientCompositeFragment` with a load pass, so nothing is drawn
+over the picture; with Tide the fill goes into the real picture and the generated frames keep it.
+
+| Style | Passes (`AmbientShaders.metal`) |
+|---|---|
+| Blur | The frame covers the screen plus the prototype's margin (twice the blur plus 40 px), converted at 1/12 of the screen's size; a two-pass Gaussian (`ambientBlurFragment`, standard deviation = the blur value); drawn with `saturate(1.15)` and the opacity |
+| Glow | Per new frame, the whole picture at four pixels per slice, and `ambientBandFragment` averages the 2.5 % bands along the two edges that face bars into 64 slices (top and bottom) or 36 (left and right). The averages are copied into a shared buffer and read when the GPU has finished, one frame late, never waiting. `AmbientGlow` smooths them as the prototype (samples 300 ms, attack 150 ms, decay 700 ms, flare 120 / 600 ms, colour 250 ms; contrast against the edge's mean, so dark stretches stay black). `ambientGlowFragment` draws each slice's lobe at 1/4 of the screen's size (±6 slices around a pixel), blurred by 0.45 × the blur value, then the opacity |
+
+Glow's time moves with new frames only, so a redraw of the same frame (a slider while the game is paused:
+`MetalPipeline` redraws on an Ambient change) looks the same. HDR pictures keep their encoded values in half-float
+textures, as the arrival does. The display layer renderer and Picture in Picture's window draw no fill. GPU time is the
+`amb` pass of the `StreamPerf` line. Tests: `AmbientGlowTests` (the smoothing, black gaps, merging),
+`AmbientRenderingTests` (the fill on the GPU), `AmbientModeTests` (settings and the menu). Not verified: the look and cost
+on an iPad.
+
 `DisplayRefreshPlanner` is `StreamDisplayPlanner.java` line by line, with its tests' vectors. The view describes the display
 (`StreamDisplay`): an iPhone or iPad panel as its highest rate and the whole fractions of it down to 24 Hz (the rates its
 display link can ask for; Low Power Mode or a serious thermal state hold ProMotion at 60 Hz, Android's battery saver
@@ -725,10 +750,10 @@ Live stream values and presentation-delay behavior on physical Apple devices are
 ### The stream menu
 
 More shows category rows opening subpages, matching Android's `StreamMenuLayout.kt:112-125` order and `:31-37` parents.
-PC order is Display (Zoom, Screen brightness), Controller (Rumble feel, controller rumble intensity, Gyro smoothing),
+PC order is Display (Zoom, Screen brightness), Visuals (Ambient mode, style, opacity, blur), Controller (Rumble feel, controller rumble intensity, Gyro smoothing),
 Input (Mouse mode, Touch sensitivity, On-screen controls, opacity, system keyboard, Send keys),
 PC (Send clipboard, Get clipboard, Commands, Task manager). PlayStation order is Console (Create, Microphone),
-Display (Video scale mode, Zoom), Controller (Rumble feel, controller rumble intensity, Gyro aiming, left/right,
+Display (Video scale mode, Zoom), Visuals (Ambient mode, style, opacity, blur), Controller (Rumble feel, controller rumble intensity, Gyro aiming, left/right,
 up/down, Gyro smoothing), Input (Touch sensitivity, On-screen controls, opacity). Existing platform and session visibility
 conditions remain: empty categories are omitted. Category rows reuse ordinary action icons and chevrons; as in
 `StreamMenuRoot.kt:607-615`, their help is the first visible child's help. Categories use the existing morphing popover.

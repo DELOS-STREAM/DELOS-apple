@@ -61,8 +61,13 @@ import Testing
         "import_keyboard_file", "export_keyboard_file",
     ]
 
+    /// Rows DELOS for Apple has before Android (iPad first, DELOS-android #174), after the row they follow.
+    static let appleFirst = (after: "checkbox_disable_warnings",
+                             keys: ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur"])
+
     @Test func everyAndroidKeyIsInTheCatalogInAndroidsOrder() {
-        let expected = Self.androidXMLKeys.filter { !Self.notApplicable.contains($0) && !Self.removedOnApple.contains($0) }
+        var expected = Self.androidXMLKeys.filter { !Self.notApplicable.contains($0) && !Self.removedOnApple.contains($0) }
+        expected.insert(contentsOf: Self.appleFirst.keys, at: expected.firstIndex(of: Self.appleFirst.after)! + 1)
         #expect(SettingsCatalog.all.map(\.id) == expected)
         #expect(Self.removedOnApple.allSatisfy { SettingKey(rawValue: $0) == nil })
     }

@@ -75,6 +75,7 @@ public enum Symbols {
     public static let fastForward = "\u{E6A6}"
     public static let group = "\u{E68E}"
     public static let hdrOn = "\u{E6A2}"
+    public static let sparkle = "\u{E6A2}"
     public static let highQuality = "\u{EA8E}"
     public static let image = "\u{E2CA}"
     public static let photoLibrary = "\u{E836}"

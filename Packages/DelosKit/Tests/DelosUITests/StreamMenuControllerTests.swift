@@ -130,7 +130,7 @@ private func streaming(
         controller.playStationSettings = PlayStationSettings(defaults: defaults)
         controller.playStationSettings.gyroAim = "off"
         guard case .rows(let categories) = controller.menuContent(.more) else { return }
-        #expect(categories.map(\.id) == [MenuRowID.categoryConsole, .categoryDisplay, .categoryController, .categoryInput].map(\.rawValue))
+        #expect(categories.map(\.id) == [MenuRowID.categoryConsole, .categoryDisplay, .categoryVisuals, .categoryController, .categoryInput].map(\.rawValue))
         guard case .rows(let rows) = controller.menuContent(.category(.controller)) else { return }
         #expect(rows.map(\.id) == [MenuRowID.rumble.rawValue, "controller_rumble_intensity",
                                  "ps-gyro", MenuRowID.gyroSmoothing.rawValue])
@@ -287,7 +287,7 @@ private func streaming(
         controller.openMenuPage(.more)
         #expect(controller.menu.page == .more && controller.menu.isOpen)
         // The focus starts on the page's first row; the popover has a focus of its own
-        #expect(controller.menu.focus.focused == AnyHashable(StreamMenuState.rowID(MenuRowID.categoryController.rawValue)))
+        #expect(controller.menu.focus.focused == AnyHashable(StreamMenuState.rowID(MenuRowID.categoryVisuals.rawValue)))
         controller.openMenuPage(.more)
         #expect(controller.menu.page == .main && controller.menuOpen, "the same tile again closes the popover, not the menu")
     }
@@ -509,8 +509,8 @@ private func streaming(
         let long = "A very long command name that goes on and on forever"
         let (controller, _) = await streaming(brightness: FakeBrightness(), commands: ["Steam", long])
         guard case let .rows(more) = controller.menuContent(.more) else { Issue.record("More has rows"); return }
-        #expect(more.map(\.id) == [MenuRowID.categoryDisplay, .categoryController, .categoryInput, .categoryPC].map(\.rawValue))
-        for category in [StreamMoreSection.display, .controller, .input, .pc] {
+        #expect(more.map(\.id) == [MenuRowID.categoryDisplay, .categoryVisuals, .categoryController, .categoryInput, .categoryPC].map(\.rawValue))
+        for category in [StreamMoreSection.display, .visuals, .controller, .input, .pc] {
             let row = more.first { $0.id == category.rowID.rawValue }
             controller.openMenu()
             row?.activate()

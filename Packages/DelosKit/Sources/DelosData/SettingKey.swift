@@ -95,6 +95,12 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case preventPacketLoss = "checkbox_prevent_packet_loss"
     /// Settings → Display → Statistics: the corner of the full statistics panel (`ui_stats_position`).
     case statsPosition = "ui_stats_position"
+    /// Settings → Appearance → Ambient mode, also the stream menu's More → Visuals (DELOS-android #174): the bars of a
+    /// fitted picture filled from the game, its style, opacity and blur.
+    case ambientMode = "checkbox_ambient_mode"
+    case ambientStyle = "list_ambient_style"
+    case ambientOpacity = "seekbar_ambient_opacity"
+    case ambientBlur = "seekbar_ambient_blur"
 
     /// Android's default (`android:defaultValue`; a slider without one starts at its minimum).
     public var defaultValue: StoredSetting {
@@ -175,6 +181,10 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .fullRange: .bool(false)
         case .preventPacketLoss: .bool(false)
         case .statsPosition: .text("TOP_LEFT")
+        case .ambientMode: .bool(false)
+        case .ambientStyle: .text("blur")
+        case .ambientOpacity: .int(60)
+        case .ambientBlur: .int(40)
         }
     }
 
@@ -198,6 +208,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .touchSensitivityOpacityY: 10...300
         case .touchpadSensitivityOpacity: 10...300
         case .touchpadSensitivityYOpacity: 10...300
+        case .ambientOpacity: 5...100
+        case .ambientBlur: 20...100
         default: nil
         }
     }
@@ -216,6 +228,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .touchMode: ["0", "1", "2", "3", "4", "5"]
         case .onscreenKeyboardAlignMode: ["left", "center", "right"]
         case .statsPosition: ["TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT"]
+        case .ambientStyle: ["blur", "glow"]
         default: nil
         }
     }

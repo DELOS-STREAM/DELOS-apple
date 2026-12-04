@@ -279,6 +279,22 @@ enum SettingsCatalog {
             CatalogSpec(
                 id: "checkbox_disable_warnings", tab: .appearance, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.warning,
                 label: L("title_checkbox_disable_warnings"), help: L("help_checkbox_disable_warnings"), kind: .toggle),
+            // Ambient mode (DELOS-android #174, DELOS for Apple first): the same values as the stream menu's More → Visuals
+            CatalogSpec(
+                id: "checkbox_ambient_mode", tab: .appearance, category: "category_ui_settings", section: L("title_ambient_mode"), icon: Symbols.screenShare,
+                label: L("title_ambient_mode"), help: L("help_checkbox_ambient_mode"), kind: .toggle),
+            CatalogSpec(
+                id: "list_ambient_style", tab: .appearance, category: "category_ui_settings", section: L("title_ambient_mode"), icon: Symbols.magicWand,
+                label: L("title_ambient_style"), help: L("help_list_ambient_style"), kind: .choice([
+                CatalogChoice(value: "blur", label: L("ambient_style_blur")),
+                CatalogChoice(value: "glow", label: L("ambient_style_glow")),
+            ]), dependency: "checkbox_ambient_mode"),
+            CatalogSpec(
+                id: "seekbar_ambient_opacity", tab: .appearance, category: "category_ui_settings", section: L("title_ambient_mode"), icon: Symbols.opacity,
+                label: L("title_ambient_opacity"), help: L("help_seekbar_ambient_opacity"), kind: .slider(range: 5...100, step: 5, divisor: 1, unit: " %"), dependency: "checkbox_ambient_mode"),
+            CatalogSpec(
+                id: "seekbar_ambient_blur", tab: .appearance, category: "category_ui_settings", section: L("title_ambient_mode"), icon: Symbols.blurOn,
+                label: L("title_ambient_blur"), help: L("help_seekbar_ambient_blur"), kind: .slider(range: 20...100, step: 5, divisor: 1, unit: " px"), dependency: "checkbox_ambient_mode"),
             CatalogSpec(
                 id: "checkbox_remember_zoom_pan", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.remember,
                 label: L("title_checkbox_remember_zoom_pan"), help: L("help_checkbox_remember_zoom_pan"), kind: .toggle),

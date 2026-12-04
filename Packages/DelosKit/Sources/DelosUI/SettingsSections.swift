@@ -88,6 +88,10 @@ enum SettingsSections {
         Section(titleKey: "settings_native_section_interface", keys: ["ui_haptics"]),
         Section(titleKey: "settings_section_colors", keys: ["ui_dark", "ui_material_you", "ui_palette", "ui_match_game_colors"]),
         Section(titleKey: "settings_section_backgrounds", keys: ["ui_background", "ui_hero_background", "ui_hero_blur", "ui_hero_opacity"]),
+        // Ambient mode (DELOS-android #174): between Backgrounds and Interface, as in the approved prototype
+        Section(titleKey: "title_ambient_mode", keys: [
+            "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+        ]),
         Section(titleKey: "settings_native_section_interface", keys: ["ui_scale", "ui_reduced_motion", "ui_clock", "checkbox_disable_warnings"]),
         Section(titleKey: "settings_native_section_steamgriddb", keys: [
             "covers_sgdb_key", "covers_sgdb_auto", "covers_sgdb_missing", "covers_sgdb_refresh", "covers_sgdb_choose",

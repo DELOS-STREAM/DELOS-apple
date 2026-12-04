@@ -166,6 +166,9 @@ enum SettingsSearch {
             "always use device's motion sensors motion sensors " + L("settings_search_alias_motion_sensors")
         case SettingKey.gyroSmoothing.rawValue:
             "gyroscope stabilisation stabilization motion sensors " + L("settings_search_alias_gyro_smoothing")
+        case SettingKey.ambientMode.rawValue, SettingKey.ambientStyle.rawValue, SettingKey.ambientOpacity.rawValue,
+             SettingKey.ambientBlur.rawValue:
+            "ambilight bias lighting letterbox black bars background glow blur"
         case SettingKey.vrr.rawValue:
             "vrr arr adaptive refresh rate freesync g-sync variable"
         case AppearanceForm.matchColors, AppearanceForm.heroBackground, AppearanceForm.heroBlur, AppearanceForm.heroOpacity,

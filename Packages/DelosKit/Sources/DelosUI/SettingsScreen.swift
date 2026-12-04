@@ -263,7 +263,7 @@ struct SettingsScreen: View {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
-                    CompactHelpDock(tab: tab, row: focusedRow, appearance: appearance)
+                    CompactHelpDock(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
                         .frame(height: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: SettingsLayout.compactListTop + stage.safe.top + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
@@ -275,7 +275,7 @@ struct SettingsScreen: View {
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
-                    DescriptionPanel(tab: tab, row: focusedRow, appearance: appearance)
+                    DescriptionPanel(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
                         .frame(width: stage.px(520))
                 }
                 .padding(.leading, stage.px(left))
@@ -1161,6 +1161,7 @@ internal struct CompactHelpDock: View {
     let tab: SettingsTab
     let row: SettingRow?
     let appearance: Appearance
+    var ambient = AmbientSettings()
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @State private var titleWidth = 0.0
@@ -1216,7 +1217,7 @@ internal struct CompactHelpDock: View {
                             .lineSpacing(stage.tpx(22 * 0.3))
                             .foregroundStyle(colors.accent.color)
                     }
-                    HelpExtras(row: row, appearance: appearance)
+                    HelpExtras(row: row, appearance: appearance, ambient: ambient)
                     // The legend goes into the body when the header has no room for it
                     if row?.impact != nil {
                         if !legendInHeader { ImpactLegend(sentence: false) }
@@ -1242,6 +1243,7 @@ internal struct DescriptionPanel: View {
     let tab: SettingsTab
     let row: SettingRow?
     let appearance: Appearance
+    var ambient = AmbientSettings()
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -1275,7 +1277,7 @@ internal struct DescriptionPanel: View {
                             .lineSpacing(stage.tpx(22 * 0.3))
                             .foregroundStyle(colors.accent.color)
                     }
-                    HelpExtras(row: row, appearance: appearance)
+                    HelpExtras(row: row, appearance: appearance, ambient: ambient)
                 }
             }
             // What the three chips of the focused row mean
@@ -1292,10 +1294,12 @@ internal struct DescriptionPanel: View {
 }
 
 /// What the help of a few rows shows besides its text: the palette's three colors (main, secondary, accent), and for the rows
-/// that change the app background a preview of it, as it looks with the current blur and opacity (`GAME_BACKGROUND_ROWS`).
+/// that change the app background a preview of it, as it looks with the current blur and opacity (`GAME_BACKGROUND_ROWS`), and
+/// for the Ambient mode rows the game on this screen's shape with the ambient look (``AmbientPreview``).
 private struct HelpExtras: View {
     let row: SettingRow?
     let appearance: Appearance
+    let ambient: AmbientSettings
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -1303,6 +1307,9 @@ private struct HelpExtras: View {
         if row?.id == AppearanceForm.palette { swatches }
         if let id = row?.id, [AppearanceForm.heroBackground, AppearanceForm.heroBlur, AppearanceForm.heroOpacity].contains(id) {
             BackgroundPreview(appearance: appearance)
+        }
+        if let id = row?.id, AmbientPreview.rows.contains(id) {
+            AmbientPreview(settings: ambient, reducedMotion: appearance.reducedMotion)
         }
     }
 

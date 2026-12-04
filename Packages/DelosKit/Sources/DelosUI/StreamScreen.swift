@@ -175,6 +175,8 @@ struct StreamScreen: View {
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
         controller.rumbleConfiguration = settings.rumble
         controller.videoScaleMode = options.scaleMode
+        controller.ambient = options.ambient
+        controller.ambientChosen = { renderer.setAmbient($0) }
         controller.pictureInPictureEnabled = pictureInPicture
         controller.controllerOptions = ControllerOptions(settings: settings)
         controller.keyboardOptions = FullKeyboardOptions(settings)

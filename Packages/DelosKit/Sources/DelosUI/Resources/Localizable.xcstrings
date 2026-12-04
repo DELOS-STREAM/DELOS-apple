@@ -196,6 +196,136 @@
         }
       }
     },
+    "ambient_style_blur": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozostření"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unschärfe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blur"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desenfoque"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flou"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ぼかし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "블러"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfoque"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмиття"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模糊"
+          }
+        }
+      }
+    },
+    "ambient_style_glow": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Záře"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leuchten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glow"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resplandor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lueur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グロー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "글로우"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brilho"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сяйво"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光晕"
+          }
+        }
+      }
+    },
     "analogscroll_left": {
       "extractionState": "manual",
       "localizations": {
@@ -33494,6 +33624,71 @@
         }
       }
     },
+    "help_checkbox_ambient_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyplní černé pruhy kolem obrazu hry jemným ambientním pozadím vytvořeným ze samotné hry. Mění se jen pruhy; obraz si zachová velikost i ostrost."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füllt die schwarzen Balken um das Spielbild mit einem sanften Ambient-Hintergrund aus dem Spiel selbst. Nur die Balken ändern sich; das Bild behält Größe und Schärfe."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fills the black bars around the game picture with a soft ambient background made from the game itself. Only the bars change; the picture keeps its size and sharpness."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rellena las barras negras alrededor de la imagen del juego con un fondo ambiental suave creado a partir del propio juego. Solo cambian las barras; la imagen conserva su tamaño y nitidez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplit les bandes noires autour de l’image du jeu avec un fond d’ambiance doux tiré du jeu lui-même. Seules les bandes changent ; l’image garde sa taille et sa netteté."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲーム画面の周りの黒い帯を、ゲーム自体から作ったやわらかなアンビエント背景で埋めます。変わるのは帯だけで、画面のサイズとシャープさはそのままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 화면 주위의 검은 띠를 게임 자체로 만든 부드러운 앰비언트 배경으로 채워요. 띠만 바뀌고 화면의 크기와 선명도는 그대로예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preenche as barras pretas ao redor da imagem do jogo com um fundo ambiente suave feito do próprio jogo. Só as barras mudam; a imagem mantém o tamanho e a nitidez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заповнює чорні смуги навколо зображення гри м’яким фоновим підсвічуванням, створеним із самої гри. Змінюються лише смуги; зображення зберігає розмір і чіткість."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用游戏画面本身生成的柔和氛围背景填充画面周围的黑边。只改变黑边，画面的大小和清晰度保持不变。"
+          }
+        }
+      }
+    },
     "help_checkbox_disable_warnings": {
       "extractionState": "manual",
       "localizations": {
@@ -37130,6 +37325,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "为“发送按键”和特殊按键控件导入自定义组合键，替换此个人资料当前的自定义命令。请使用文档中的文件格式，以便正确读取命令。"
+          }
+        }
+      }
+    },
+    "help_list_ambient_style": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozostření vyplní pruhy živým obrazem, zvětšeným a rozmazaným. Záře rozsvítí pruhy jen tam, kde se okrajů obrazu dotýkají jasné, barevné části, jako ambientní podsvícení za televizí."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unschärfe füllt die Balken mit dem Live-Bild, vergrößert und weichgezeichnet. Leuchten erhellt die Balken nur dort, wo helle, farbige Bildteile die Ränder berühren, wie eine Hintergrundbeleuchtung hinter dem Fernseher."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blur fills the bars with the live picture, enlarged and blurred. Glow lights the bars only where bright, colorful parts of the picture touch its edges, like ambient lighting behind a TV."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desenfoque rellena las barras con la imagen en vivo, ampliada y desenfocada. Resplandor ilumina las barras solo donde partes brillantes y coloridas de la imagen tocan sus bordes, como la luz ambiental detrás de un televisor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flou remplit les bandes avec l’image en direct, agrandie et floutée. Lueur éclaire les bandes seulement là où des parties vives et colorées de l’image touchent ses bords, comme un éclairage d’ambiance derrière une télé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ぼかしは、拡大してぼかしたライブ映像で帯を埋めます。グローは、明るくカラフルな部分が画面の端に触れている所だけ帯を照らします。テレビの背面ライトのような効果です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "블러는 확대해 흐리게 만든 실시간 화면으로 띠를 채워요. 글로우는 밝고 화려한 부분이 화면 가장자리에 닿는 곳만 띠를 밝혀요. TV 뒤의 앰비언트 조명과 비슷해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfoque preenche as barras com a imagem ao vivo, ampliada e desfocada. Brilho ilumina as barras só onde partes claras e coloridas da imagem tocam as bordas, como a luz ambiente atrás de uma TV."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмиття заповнює смуги живим зображенням, збільшеним і розмитим. Сяйво освітлює смуги лише там, де яскраві, кольорові частини зображення торкаються його країв, як підсвічування за телевізором."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模糊：用放大并模糊的实时画面填充黑边。光晕：只在画面明亮、多彩的部分接触边缘处点亮黑边，就像电视背后的氛围灯。"
           }
         }
       }
@@ -41160,6 +41420,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "无需开始串流即可打开诊断：设备详情、手柄标识符和传感器、震动测试以及控件预览。可用于检查硬件支持或收集问题信息。"
+          }
+        }
+      }
+    },
+    "help_seekbar_ambient_blur": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak jemné je ambientní pozadí. U stylu Záře určuje, jak měkké jsou paprsky světla."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie weich der Ambient-Hintergrund ist. Bei Leuchten bestimmt es, wie weich die Lichtstrahlen sind."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How soft the ambient background is. With Glow it sets how soft the beams of light are."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo suave que es el fondo ambiental. Con Resplandor, define lo suaves que son los haces de luz."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La douceur du fond d’ambiance. Avec Lueur, règle la douceur des faisceaux de lumière."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アンビエント背景のやわらかさです。グローでは光の筋のやわらかさを決めます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앰비언트 배경이 얼마나 부드러운지 정해요. 글로우에서는 빛줄기의 부드러움을 정해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quão suave é o fundo ambiente. Com Brilho, define a suavidade dos feixes de luz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наскільки м’яке фонове підсвічування. Для Сяйва визначає, наскільки м’які промені світла."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "氛围背景的柔和程度。在光晕样式下，它决定光束的柔和程度。"
+          }
+        }
+      }
+    },
+    "help_seekbar_ambient_opacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak výrazně je ambientní pozadí vidět. Nižší hodnoty nechají pruhy tmavší a klidnější."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie stark der Ambient-Hintergrund zu sehen ist. Niedrigere Werte halten die Balken dunkler und ruhiger."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How strongly the ambient background shows. Lower values keep the bars darker and calmer."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuánto se ve el fondo ambiental. Los valores bajos dejan las barras más oscuras y tranquilas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’intensité du fond d’ambiance. Des valeurs basses gardent les bandes plus sombres et plus calmes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アンビエント背景の見え方の強さです。値を下げると、帯は暗く落ち着いた印象になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앰비언트 배경이 얼마나 강하게 보이는지 정해요. 값이 낮을수록 띠가 더 어둡고 차분해져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto o fundo ambiente aparece. Valores menores deixam as barras mais escuras e calmas."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наскільки помітне фонове підсвічування. Менші значення залишають смуги темнішими й спокійнішими."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "氛围背景显示的强度。数值越低，黑边越暗、越安静。"
           }
         }
       }
@@ -106162,6 +106552,71 @@
         }
       }
     },
+    "stream_menu_section_visuals": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efekty"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effekte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visuals"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efectos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effets"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エフェクト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "효과"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efeitos"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ефекти"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视觉效果"
+          }
+        }
+      }
+    },
     "stream_menu_tile_bitrate": {
       "extractionState": "manual",
       "localizations": {
@@ -115388,6 +115843,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "战争"
+          }
+        }
+      }
+    },
+    "title_ambient_blur": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozostření ambientu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient-Unschärfe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient blur"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desenfoque del ambiente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flou de l’ambiance"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アンビエントのぼかし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앰비언트 블러"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfoque do ambiente"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмиття підсвітки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "氛围模糊"
+          }
+        }
+      }
+    },
+    "title_ambient_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambientní režim"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient-Modus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient mode"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo ambiente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode ambiance"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アンビエントモード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앰비언트 모드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo ambiente"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим підсвітки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "氛围模式"
+          }
+        }
+      }
+    },
+    "title_ambient_opacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neprůhlednost ambientu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient-Deckkraft"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient opacity"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacidad del ambiente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacité de l’ambiance"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アンビエントの不透明度"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앰비언트 불투명도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacidade do ambiente"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Непрозорість підсвітки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "氛围不透明度"
+          }
+        }
+      }
+    },
+    "title_ambient_style": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambientní styl"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient-Stil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient style"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estilo de ambiente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Style d’ambiance"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アンビエントのスタイル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앰비언트 스타일"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estilo do ambiente"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стиль підсвітки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "氛围样式"
           }
         }
       }
