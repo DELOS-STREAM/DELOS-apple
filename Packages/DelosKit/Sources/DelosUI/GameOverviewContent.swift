@@ -41,10 +41,10 @@ struct OverviewContent: Equatable {
             var still: URL? = nil
         }
         let kind: Kind
-        /// IGDB's image id of a screenshot, the YouTube id of a video; `steam-movie-<id>` and `steam-shot-<id>` for Steam's.
+        /// IGDB's image id of a screenshot; `steam-movie-<id>` and `steam-shot-<id>` for Steam's.
         let id: String
         let name: String?
-        /// Steam's media; nil for IGDB's screenshots and YouTube's videos.
+        /// Steam's media (every video is a Steam movie); nil for IGDB's screenshots.
         var steam: Steam? = nil
     }
 
@@ -77,8 +77,8 @@ struct OverviewContent: Equatable {
     let sections: [Section]
 
     /// [library]: the PC's apps, to find similar games the player owns; [region]: the device's region, which age rating
-    /// comes first; [unplayable]: the videos YouTube does not let play in the app (``OverviewVideos``), left out.
-    init(details: GameDetails, library: [HostApp], region: String?, unplayable: Set<String> = []) {
+    /// comes first.
+    init(details: GameDetails, library: [HostApp], region: String?) {
         self.details = details
         critics = Rating(value: details.criticRating, count: details.criticRatingCount)
         players = Rating(value: details.rating, count: details.ratingCount)
@@ -110,7 +110,7 @@ struct OverviewContent: Equatable {
         add(.keywords, Array(details.keywords.prefix(5)))
         self.groups = groups
 
-        media = Self.media(details, unplayable: unplayable)
+        media = Self.media(details)
 
         var links = details.websites.compactMap { site -> Link? in
             guard let url = URL(string: site.url), ["https", "http"].contains(url.scheme?.lowercased() ?? "") else { return nil }
@@ -146,11 +146,10 @@ struct OverviewContent: Equatable {
     /// The narrowest picture the carousel and the viewer take: Steam's own 293 px movie poster is never stretched.
     static let posterWidth = 600
 
-    /// Steam's movies (the ones AVPlayer can play) first, then Steam's screenshots. YouTube's videos come only when Steam
-    /// has no movie (never on Apple TV, which has no web view, and never the ones in [unplayable]); IGDB's screenshots only
-    /// when Steam has no screenshot. A movie's picture is its own poster when that is at least ``posterWidth`` wide, else
-    /// Steam's first screenshot, else none (the surface).
-    static func media(_ details: GameDetails, unplayable: Set<String>) -> [Media] {
+    /// Steam's movies (the ones AVPlayer can play) first, then Steam's screenshots; a game without such a movie shows no
+    /// video. IGDB's screenshots only when Steam has no screenshot. A movie's picture is its own poster when that is at
+    /// least ``posterWidth`` wide, else Steam's first screenshot, else none (the surface).
+    static func media(_ details: GameDetails) -> [Media] {
         let shots = (details.steam?.screenshots ?? []).compactMap { shot -> Media? in
             guard let full = SteamMedia.url(shot.full) else { return nil }
             return Media(kind: .screenshot, id: "steam-shot-\(shot.id)", name: nil, steam: .init(thumb: SteamMedia.url(shot.thumbnail) ?? full, full: full))
@@ -163,18 +162,8 @@ struct OverviewContent: Equatable {
             return Media(kind: .video, id: "steam-movie-\(movie.id)", name: movie.name,
                          steam: .init(thumb: own ?? poster?.thumb, full: own ?? poster?.full, stream: stream, still: still))
         }
-        #if os(tvOS)
-        let youTube: [Media] = []
-        #else
-        let youTube = youTubeVideos(details).filter { !unplayable.contains($0.videoId) }.map { Media(kind: .video, id: $0.videoId, name: $0.name) }
-        #endif
         let screenshots = shots.isEmpty ? details.screenshots.map { Media(kind: .screenshot, id: $0.imageId, name: nil) } : shots
-        return (movies.isEmpty ? youTube : movies) + screenshots
-    }
-
-    /// IGDB's YouTube videos, the fallback: none when Steam has a movie that plays.
-    static func youTubeVideos(_ details: GameDetails) -> [GameDetails.Video] {
-        details.steam?.movies.contains { $0.stream != nil } == true ? [] : details.videos
+        return movies + screenshots
     }
 
     static func multiplayer(_ m: GameDetails.Multiplayer?) -> [String] {

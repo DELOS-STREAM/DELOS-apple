@@ -28,7 +28,7 @@ import UniformTypeIdentifiers
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
 ///   -DelosDemoProblem YES               the offer to report a crash of the last run (``ProblemOfferCard``) over the first screen
-///   -DelosMuteMedia YES                 every trailer of the overview starts muted (Steam's and YouTube's) and the interface cues are silent: simulators stay silent
+///   -DelosMuteMedia YES                 every trailer of the overview starts muted and the interface cues are silent: simulators stay silent
 enum DemoHarness {
     static var on: Bool { UserDefaults.standard.bool(forKey: "DelosDemo") }
     static let hostID = "demo-pc"
@@ -81,7 +81,7 @@ enum DemoHarness {
         return MetadataStore(providers: Providers(), cache: DiskCache(directory: dir, budget: 1 << 20, maxEntryBytes: 1 << 16))
     }
 
-    /// The overview's images: generated pictures for IGDB's and YouTube's image URLs, in a temporary cache.
+    /// The overview's images: generated pictures for IGDB's and Steam's image URLs, in a temporary cache.
     static func imageStore() -> IGDBImageStore {
         let dir = FileManager.default.temporaryDirectory.appending(path: "delos-demo-igdb-\(UUID().uuidString)", directoryHint: .isDirectory)
         return IGDBImageStore(cache: DiskCache(directory: dir, budget: 64 << 20, maxEntryBytes: 8 << 20),

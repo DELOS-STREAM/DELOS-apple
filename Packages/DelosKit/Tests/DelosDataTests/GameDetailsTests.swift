@@ -37,7 +37,6 @@ import Testing
         #expect(d.platforms[1] == .init(name: "PlayStation 5", abbreviation: nil))
         #expect(d.developers == ["Driftlight Studios"] && d.publishers == ["Northvale Interactive"])
         #expect(d.screenshots.map(\.imageId) == ["sc6abc", "sc6abd"] && d.screenshots[1].width == nil)
-        #expect(d.videos == [.init(name: "Launch Trailer", videoId: "dQw4w9WgXcQ")])
         #expect(d.similarGames[1].coverImageId == nil)
         #expect(d.series == "Meridian" && d.steamAppID == 2741160)
         #expect(d.multiplayer?.onlineCoopMax == 4)
@@ -115,17 +114,6 @@ import Testing
         #expect(IGDBImage.url("sc6abc", size: .screenshotMed)?.absoluteString == "https://images.igdb.com/igdb/image/upload/t_screenshot_med/sc6abc.jpg")
         #expect(IGDBImage.url("co1abc", size: .coverBig, retina: true)?.absoluteString == "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1abc.jpg")
         #expect(IGDBImage.url("../etc", size: .full) == nil)
-        #expect(IGDBImage.videoThumbnail("dQw4w9WgXcQ")?.absoluteString == "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
-        #expect(IGDBImage.videoThumbnailMax("dQw4w9WgXcQ")?.absoluteString == "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg")
-    }
-
-    @Test func youTubeEmbedCheck() {
-        #expect(YouTubeEmbed.oEmbedURL("dQw4w9WgXcQ")?.absoluteString
-            == "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ&format=json")
-        #expect(YouTubeEmbed.oEmbedURL("a&b=c") == nil)
-        // Embedding disabled (401), gone or invalid (400, 404), forbidden (403): not playable; anything else keeps the video
-        for status in [400, 401, 403, 404] { #expect(!YouTubeEmbed.playable(status: status)) }
-        for status in [200, 429, 500, 503] { #expect(YouTubeEmbed.playable(status: status)) }
     }
 
     @Test func detailsRequestAndNotFound() async throws {

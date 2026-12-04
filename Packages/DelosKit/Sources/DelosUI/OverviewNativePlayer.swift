@@ -144,7 +144,7 @@ final class OverviewNativePlayback {
         if let video { video.detach(self) }
     }
 
-    /// The player's state as YouTube's codes (1 playing, 3 buffering, 2 paused, 0 ended), its time, length, the share
+    /// The player's state (1 playing, 3 buffering, 2 paused, 0 ended), its time, length, the share
     /// loaded ahead of the start, the sound.
     private func refresh() {
         guard current, let video, let item = player.currentItem else { return }

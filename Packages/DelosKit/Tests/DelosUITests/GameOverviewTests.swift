@@ -12,8 +12,8 @@ import Testing
 @MainActor
 @Suite struct GameOverviewTests {
     private let complete = DemoOverview.complete(1)
-    /// The complete game without Steam's media: YouTube's videos and IGDB's screenshots.
-    private let youTube = { var details = DemoOverview.complete(1); details.steam = nil; return details }()
+    /// The complete game without Steam's media: IGDB's screenshots only, no video.
+    private let noSteam = { var details = DemoOverview.complete(1); details.steam = nil; return details }()
     private let sparse = DemoOverview.sparse(3)
 
     @Test func viewerSlideThresholdsAndNeighbors() {
@@ -394,47 +394,47 @@ import Testing
         #expect(controls.visible && controls.remaining(at: start + .seconds(5)) == .seconds(2))
     }
 
+    /// A native player of [video] for a file that does not exist: it takes the commands, nothing plays.
+    private func attachPlayer(_ video: OverviewVideo, _ id: String) -> OverviewNativePlayback {
+        video.reset(id)
+        let playback = OverviewNativePlayback(url: URL(fileURLWithPath: "/nonexistent-trailer.mp4"), video: video)
+        video.attach(playback, generation: video.generation)
+        return playback
+    }
+
     @Test func viewerCommands() {
-        let session = OverviewSession(hostID: "h", app: HostApp(id: 1, title: "G"), coverID: AnyHashable("app-1"), source: .zero, details: youTube)
-        let media = OverviewContent(details: youTube, library: [], region: nil).media
-        var sent: [String] = []
-        func player(_ id: String) {
-            session.video.reset(id)
-            session.video.run = { sent.append($0) }
-        }
+        let session = OverviewSession(hostID: "h", app: HostApp(id: 1, title: "G"), coverID: AnyHashable("app-1"), source: .zero, details: complete)
+        let media = OverviewContent(details: complete, library: [], region: nil).media
         // A video that plays: Left and Right seek, A plays or pauses, Y mutes, L1 and R1 browse
         session.viewer = 0
-        player(media[0].id)
+        let playback = attachPlayer(session.video, media[0].id)
+        defer { playback.invalidate() }
         OverviewViewer.handle(.left, session: session, media: media)
         OverviewViewer.handle(.right, session: session, media: media)
         #expect(session.viewer == 0)
-        #expect(sent.count == 2 && sent[0].contains("getCurrentTime()+-5.0") && sent[1].contains("getCurrentTime()+5.0"))
+        session.video.report(state: 1, time: 12.5, duration: 90, muted: false, loaded: 0, volume: 100)
+        #expect(session.video.playing && session.video.duration == 90)
         OverviewViewer.handle(.accept, session: session, media: media)
-        #expect(sent.last?.contains("player.playVideo()") == true)
-        session.video.receive(#"{"type":"status","state":1,"time":12.5,"duration":90,"muted":false}"#)
-        #expect(session.video.playing && session.video.started && session.video.duration == 90)
-        OverviewViewer.handle(.accept, session: session, media: media)
-        #expect(sent.last?.contains("player.pauseVideo()") == true)
+        #expect(playback.player.rate == 0)
         OverviewViewer.handle(.toastAction, session: session, media: media)
-        #expect(sent.last?.contains("player.mute()") == true)
+        #expect(playback.player.isMuted)
         // M on a keyboard does what Y does: once the player reports the mute, it turns the sound on again
-        session.video.receive(#"{"type":"status","state":1,"time":13,"duration":90,"muted":true}"#)
+        session.video.report(state: 1, time: 13, duration: 90, muted: true, loaded: 0, volume: 100)
         OverviewViewer.handle(.mute, session: session, media: media)
-        #expect(sent.last?.contains("player.unMute()") == true)
+        #expect(!playback.player.isMuted)
         OverviewViewer.handle(.previousTab, session: session, media: media)
         #expect(session.viewer == 0)
         OverviewViewer.handle(.nextTab, session: session, media: media)
         #expect(session.viewer == 1 && session.viewerDirection == 1)
-        // A video that cannot play browses like a screenshot, and is left out of the carousel from now on
-        player(media[1].id)
-        session.video.receive(#"{"type":"error","code":150}"#)
-        #expect(session.video.error == 150 && OverviewVideos.shared.unplayable.contains(media[1].id))
+        // A video that cannot play browses like a screenshot
+        session.video.reset(media[1].id)
+        session.video.fail(-1)
+        #expect(session.video.error == -1)
         // Only L1 and R1 browse: there the D-pad walks the dock (previous, next; next first) and A presses the focused one
-        let count = sent.count
         OverviewViewer.handle(.right, session: session, media: media)
         #expect(session.viewer == 1 && session.video.controls.focus == .next)
         OverviewViewer.handle(.accept, session: session, media: media)
-        #expect(sent.count == count && session.viewer == 2 && session.video.controls.focus == .next)
+        #expect(session.viewer == 2 && session.video.controls.focus == .next)
         OverviewViewer.handle(.nextTab, session: session, media: media)
         #expect(session.viewer == 3)
         OverviewViewer.handle(.left, session: session, media: media)
@@ -446,18 +446,18 @@ import Testing
     }
 
     @Test func viewerMorphPreservesSharedFocusAndReleasesPlayer() {
-        let session = OverviewSession(hostID: "h", app: HostApp(id: 1, title: "G"), coverID: AnyHashable("app-1"), source: .zero, details: youTube)
+        let session = OverviewSession(hostID: "h", app: HostApp(id: 1, title: "G"), coverID: AnyHashable("app-1"), source: .zero, details: complete)
         let media: [OverviewContent.Media] = [
             .init(kind: .video, id: "v", name: nil),
             .init(kind: .screenshot, id: "s", name: nil)
         ]
         session.viewer = 0
-        session.video.reset("v")
+        let playback = attachPlayer(session.video, "v")
+        defer { playback.invalidate() }
         session.video.controls.focus = .previous
-        session.video.run = { _ in }
         OverviewViewer.handle(.nextTab, session: session, media: media)
         #expect(session.viewer == 1 && session.video.controls.focus == .previous)
-        #expect(session.video.videoID == nil && session.video.run == nil)
+        #expect(session.video.videoID == nil && session.video.native == nil)
         OverviewViewer.handle(.previousTab, session: session, media: media)
         #expect(session.viewer == 0 && session.video.controls.focus == .previous)
         #expect(OverviewDockFocus.back.surviving(playable: false, direction: 1) == .previous)
@@ -469,12 +469,11 @@ import Testing
     }
 
     @Test func viewerDockFocusAndSeekFlash() {
-        let session = OverviewSession(hostID: "h", app: HostApp(id: 1, title: "G"), coverID: AnyHashable("app-1"), source: .zero, details: youTube)
-        let media = OverviewContent(details: youTube, library: [], region: nil).media
+        let session = OverviewSession(hostID: "h", app: HostApp(id: 1, title: "G"), coverID: AnyHashable("app-1"), source: .zero, details: complete)
+        let media = OverviewContent(details: complete, library: [], region: nil).media
         session.viewer = 0
-        session.video.reset(media[0].id)
-        var sent: [String] = []
-        session.video.run = { sent.append($0) }
+        let playback = attachPlayer(session.video, media[0].id)
+        defer { playback.invalidate() }
         let controls = session.video.controls
         // The timeline first; Down reaches play, Right walks to the sound, Up goes back, Up again reaches close
         OverviewViewer.handle(.down, session: session, media: media)
@@ -482,7 +481,8 @@ import Testing
         for _ in 0..<4 { OverviewViewer.handle(.right, session: session, media: media) }
         #expect(controls.focus == .volume)
         OverviewViewer.handle(.left, session: session, media: media)
-        #expect(controls.focus == .volume && sent.last?.contains("player.setVolume(90)") == true)
+        // AVPlayer's volume is a Float: the reported volume is 90 within its precision
+        #expect(controls.focus == .volume && abs(session.video.volume - 90) < 0.01 && playback.player.volume == 0.9)
         OverviewViewer.handle(.up, session: session, media: media)
         OverviewViewer.handle(.up, session: session, media: media)
         #expect(controls.focus == .close)
@@ -555,31 +555,26 @@ import Testing
         return (CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1), CGPoint(x: sx / sum, y: sy / sum))
     }
 
-    @Test func playerErrorsAndClock() {
-        #expect([100, 101, 150].allSatisfy(OverviewVideo.unplayable(code:)))
-        #expect(![-1, 2, 5, 153].contains(where: OverviewVideo.unplayable(code:)))
-        #expect(OverviewVideo.blocked(code: 101) && OverviewVideo.blocked(code: 150) && !OverviewVideo.blocked(code: 100))
+    @Test func playerErrorAndClock() {
         #expect(OverviewVideo.clock(0) == "0:00" && OverviewVideo.clock(75.9) == "1:15" && OverviewVideo.clock(3723) == "1:02:03")
-        // A transient error shows, but the video stays in the carousel
+        // An error shows once; a fresh video starts without it
         let video = OverviewVideo()
-        video.reset("transient1")
-        video.receive(#"{"type":"error","code":5}"#)
-        #expect(video.error == 5 && !OverviewVideos.shared.unplayable.contains("transient1"))
+        video.reset("steam-movie-1")
+        video.fail(-1)
+        video.fail(5)
+        #expect(video.error == -1)
+        video.reset("steam-movie-2")
+        #expect(video.error == nil)
     }
 
-    @Test func unplayableVideosLeftOut() {
-        let all = OverviewContent(details: youTube, library: [], region: nil).media
-        let kept = OverviewContent(details: youTube, library: [], region: nil, unplayable: ["x7mer01"]).media
-        #expect(all.filter { $0.kind == .video }.map(\.id) == ["x7mer01", "x7mer02"])
-        #expect(kept.filter { $0.kind == .video }.map(\.id) == ["x7mer02"] && kept.count == all.count - 1 && kept.first?.kind == .video)
-    }
-
-    @Test func steamMediaComeFirstAndYouTubeOnlyFallsBack() throws {
-        // Steam's movies, then Steam's screenshots; YouTube's videos and IGDB's screenshots are not shown
+    @Test func onlySteamMoviesAreVideos() throws {
+        // Steam's movies, then Steam's screenshots; IGDB's screenshots are not shown
         let media = OverviewContent(details: complete, library: [], region: nil).media
         #expect(media.map(\.id).prefix(3) == ["steam-movie-257052901", "steam-movie-256938596", "steam-shot-0"])
         #expect(media.count == 11 && media.allSatisfy { $0.steam != nil })
-        #expect(OverviewContent.youTubeVideos(complete).isEmpty)
+        // Without Steam: IGDB's screenshots and no video at all
+        let igdbOnly = OverviewContent(details: noSteam, library: [], region: nil).media
+        #expect(igdbOnly.count == 9 && igdbOnly.allSatisfy { $0.kind == .screenshot && $0.steam == nil })
         // Steam's 293 px poster is never shown: a movie takes Steam's first screenshot (600 px in the carousel, 1920 px
         // in the viewer); the screenshots their own two sizes
         let shot = try #require(media.first { $0.kind == .screenshot }?.steam)
@@ -597,24 +592,20 @@ import Testing
         noShots.steam?.movies = [.init(id: 5, thumbnail: "https://shared.akamai.steamstatic.com/x/movie.640x360.jpg", mp4: "http://cdn.akamai.steamstatic.com/x/movie_max.mp4")]
         let own = try #require(OverviewContent(details: noShots, library: [], region: nil).media.first?.steam)
         #expect(own.thumb?.lastPathComponent == "movie.640x360.jpg" && own.stream?.absoluteString == "https://cdn.akamai.steamstatic.com/x/movie_max.mp4")
-        // Steam's movies that AVPlayer cannot play (DASH or WebM only): YouTube's videos stay the fallback
+        // Steam's movies that AVPlayer cannot play (DASH or WebM only): no video
         var dashOnly = complete
         dashOnly.steam?.movies = [.init(id: 6, dash: "https://video.akamai.steamstatic.com/x/dash_h264.mpd", webm: "https://video.akamai.steamstatic.com/x/movie_max.webm")]
         let videos = OverviewContent(details: dashOnly, library: [], region: nil).media.filter { $0.kind == .video }
-        #if os(tvOS)
         #expect(videos.isEmpty)
-        #else
-        #expect(videos.map(\.id) == ["x7mer01", "x7mer02"] && videos.allSatisfy { $0.steam == nil })
-        #endif
     }
 
-    @Test func nativePlayerReportsLikeYouTubes() {
+    @Test func nativePlayerReports() {
         let video = OverviewVideo()
         video.reset("steam-movie-1")
         video.report(state: 3, time: 0, duration: 0, muted: false, loaded: 0, volume: 100)
         #expect(video.playing && !video.started)
         video.report(state: 1, time: 2.5, duration: 90, muted: false, loaded: 0.25, volume: 100)
-        #expect(video.duration == 90 && video.loaded == 0.25 && video.started)
+        #expect(video.duration == 90 && video.loaded == 0.25 && !video.started)
         video.reset("steam-movie-1")
         video.firstFrame()
         #expect(video.started)
@@ -622,21 +613,6 @@ import Testing
         video.setVolume(40)
         #expect(video.volume == 100)
     }
-
-    #if !os(tvOS)
-    @Test func playerStaysOnItsPage() {
-        let origin = "https://io.github.meitoncz.delos"
-        let page = URL(string: "https://io.github.meitoncz.delos")
-        #expect(OverviewVideoPlayer.allows(targetMainFrame: true, url: page, firstLoad: true, origin: origin))
-        #expect(!OverviewVideoPlayer.allows(targetMainFrame: true, url: page, firstLoad: false, origin: origin))
-        #expect(!OverviewVideoPlayer.allows(targetMainFrame: true, url: URL(string: "https://www.youtube.com/watch?v=x"), firstLoad: true, origin: origin))
-        #expect(OverviewVideoPlayer.allows(targetMainFrame: true, url: URL(string: "about:blank"), firstLoad: false, origin: origin))
-        #expect(OverviewVideoPlayer.allows(targetMainFrame: false, url: URL(string: "https://www.youtube-nocookie.com/embed/x"), firstLoad: false, origin: origin))
-        #expect(!OverviewVideoPlayer.allows(targetMainFrame: nil, url: URL(string: "https://www.youtube.com/watch?v=x"), firstLoad: false, origin: origin))
-        let html = OverviewVideoPlayer.html(videoID: "abc_DEF-123", origin: origin)
-        #expect(html.contains("videoId:'abc_DEF-123'") && html.contains("origin:'\(origin)'") && html.contains("webkit.messageHandlers.delos"))
-    }
-    #endif
 
     @Test func overviewHints() {
         var hints = ScreenHints()

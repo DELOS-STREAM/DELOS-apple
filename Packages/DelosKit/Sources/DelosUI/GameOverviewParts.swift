@@ -496,18 +496,12 @@ struct RemoteImage: View {
 enum OverviewImageSizes {
     static func thumb(_ media: OverviewContent.Media, tall: Bool) -> URL? {
         if let steam = media.steam { return steam.thumb }
-        switch media.kind {
-        case .video: return IGDBImage.videoThumbnail(media.id)
-        case .screenshot: return IGDBImage.url(media.id, size: tall ? .screenshotBig : .screenshotMed)
-        }
+        return IGDBImage.url(media.id, size: tall ? .screenshotBig : .screenshotMed)
     }
 
     static func full(_ media: OverviewContent.Media, tall: Bool) -> URL? {
         if let steam = media.steam { return steam.full }
-        switch media.kind {
-        case .video: return IGDBImage.videoThumbnailMax(media.id)
-        case .screenshot: return IGDBImage.url(media.id, size: tall ? .full : .screenshotHuge)
-        }
+        return IGDBImage.url(media.id, size: tall ? .full : .screenshotHuge)
     }
 }
 

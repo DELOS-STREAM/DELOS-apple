@@ -3,8 +3,8 @@ import DelosData
 import Foundation
 
 /// DEBUG only: the demo's game overview data (the prototype's invented games, in the Worker's game-details shape) and its
-/// images. Every game gets the complete one (storyline, Steam's 2 movies and 9 screenshots over IGDB's 9 screenshots and
-/// 2 YouTube videos, PEGI and ESRB) except every third IGDB id, which gets the sparse one (no storyline, no critics'
+/// images. Every game gets the complete one (storyline, Steam's 2 movies and 9 screenshots over IGDB's 9 screenshots,
+/// PEGI and ESRB) except every third IGDB id, which gets the sparse one (no storyline, no critics'
 /// rating, 23 player ratings, no age rating, IGDB's 4 screenshots, one link), so both rules for missing data show. The
 /// movies stream Steam's real HLS trailers (DREDGE's), so the native player and the dock over it can be checked.
 enum DemoOverview {
@@ -43,7 +43,7 @@ enum DemoOverview {
                         .init(name: "Glasswork Tech", supporting: true)],
             ageRatings: [.init(organization: "PEGI", rating: "18", descriptors: ["Violence", "Bad Language"]),
                          .init(organization: "ESRB", rating: "M", descriptors: ["Blood and Gore", "Intense Violence", "Strong Language"])],
-            screenshots: shots("mer\(id)x", 9), videos: [.init(name: "Launch Trailer", videoId: "x7mer01"), .init(name: "Gameplay Overview", videoId: "x7mer02")],
+            screenshots: shots("mer\(id)x", 9),
             websites: [.init(url: "https://hollowmeridian.example", type: "Official Website"),
                        .init(url: "https://store.steampowered.com/app/2741160", type: "Steam"),
                        .init(url: "https://twitch.tv/directory/category/hollow-meridian", type: "Twitch")],
@@ -70,12 +70,12 @@ enum DemoOverview {
             languages: ["English", "French", "German"])
     }
 
-    /// Answers IGDB's, YouTube's and Steam's image URLs with generated pictures: screenshots and video thumbnails 16:9,
+    /// Answers IGDB's and Steam's image URLs with generated pictures: screenshots 16:9,
     /// covers 2:3. The movies' HLS streams are not pictures: AVPlayer loads them from Steam itself.
     struct ImageTransport: MetadataTransport {
         func response(for request: URLRequest) async throws -> MetadataHTTPResponse {
             let url = request.url!
-            // A stable seed per picture (the video thumbnails share their file name, not their path)
+            // A stable seed per picture
             let seed = url.path().unicodeScalars.reduce(7) { ($0 * 31 + Int($1.value)) % 9973 } + 1
             let cover = url.path().contains("cover")
             return MetadataHTTPResponse(data: DemoHarness.png(seed: seed, kind: cover ? "cover" : "shot"), status: 200)

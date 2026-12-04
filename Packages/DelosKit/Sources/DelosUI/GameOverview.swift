@@ -246,7 +246,7 @@ struct GameOverview: View {
 
     var body: some View {
         let content = session.details.map {
-            OverviewContent(details: $0, library: library, region: Locale.current.region?.identifier, unplayable: OverviewVideos.shared.unplayable)
+            OverviewContent(details: $0, library: library, region: Locale.current.region?.identifier)
         }
         ZStack(alignment: .topLeading) {
             OverviewBackdrop(session: session)
@@ -278,8 +278,6 @@ struct GameOverview: View {
                 withAnimation(.easeOut(duration: 0.3)) { session.details = details }
             }
             session.detailsSettled = true
-            // Check which videos YouTube lets play in the app (only the fallback's: Steam's movies play natively).
-            await OverviewVideos.shared.check(session.details.map(OverviewContent.youTubeVideos)?.map(\.videoId) ?? [])
         }
     }
 

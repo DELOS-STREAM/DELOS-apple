@@ -130,14 +130,14 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   Back, Up from the header or pulling down at the top returns to the dashboard; choosing a similar game you own opens its info.
 - **Steam trailers and screenshots**: games with Steam media use its trailers and full-size screenshots first.
   Trailers play inside DELOS without ads, including on Apple TV, and each gets its own preview frame rather than sharing
-  one poster; a preview that cannot be made falls back to the game's screenshot. Games without Steam media use IGDB
-  screenshots and, on iPhone, iPad and Mac, YouTube trailers that allow in-app playback. Nothing opens a browser or the YouTube app.
+  one poster; a preview that cannot be made falls back to the game's screenshot. Games without Steam trailers show only
+  their screenshots (IGDB's when Steam has none); there are no YouTube videos. Nothing opens a browser.
 - **Screenshot and trailer viewer**: open a media tile for a full-screen picture with a glass dock, a timeline, play/pause,
   5 s back and forward, previous/next, mute and volume; screenshots show page dots instead.
   L1/R1 browse with a controller, while Left/Right on a video's timeline seek and Down reaches the playback buttons.
   Swipe sideways with a finger, or with two fingers on an iPad trackpad, to bring the next item in; double-tap either side
   to seek 5 s, with repeated seeks adding to the on-screen total. A tap shows or hides the dock, which hides after
-  3 s while playing but stays while paused or a slider is being dragged; hidden controls leave YouTube's own ad buttons usable.
+  3 s while playing but stays while paused or a slider is being dragged.
 - **PC discovery and pairing**: find PCs on the local network or add one by address, then pair with a PIN or a one-time
   code and passphrase from the PC's web interface. The library lists the paired PC's apps and cached box art, and subsequent
   connections trust that PC's certificate. The Devices screen lets you connect, choose a default PC, rename, wake,

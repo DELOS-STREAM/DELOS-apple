@@ -45,29 +45,15 @@ struct OverviewViewer: View {
             Color.black.ignoresSafeArea()
                 .opacity(flies(item, target: target) ? zoom : 1)
             ViewerTrack(state: track) { slide in
-            if item.kind == .video, settled == index, !closing, video.error == nil, video.videoID == item.id {
-                if let stream = item.steam?.stream {
-                    // A Steam movie in AVPlayer: an ordinary view under the dock, whose glass blurs the video
-                    OverviewNativePlayer(url: stream, video: video)
-                        .offset(x: slide)
-                        .frame(width: target.width, height: target.height)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                        .transition(.identity)
-                        .transaction { $0.animation = nil; $0.disablesAnimations = true }
-                } else {
-                    #if !os(tvOS)
-                    // While the overlay is hidden YouTube's own surface takes the touches and clicks (an ad's Skip); a tap
-                    // there also brings the overlay back. While it shows, the overlay's tap layer takes them
-                    OverviewVideoPlayer(videoID: item.id, video: video, interactive: !controls.visible, onTap: { controls.onInput() })
-                        .offset(x: slide)
-                        .frame(width: target.width, height: target.height)
-                        .allowsHitTesting(!controls.visible)
-                        .accessibilityHidden(true)
-                        .transition(.identity)
-                        .transaction { $0.animation = nil; $0.disablesAnimations = true }
-                    #endif
-                }
+            if item.kind == .video, settled == index, !closing, video.error == nil, video.videoID == item.id, let stream = item.steam?.stream {
+                // A Steam movie in AVPlayer: an ordinary view under the dock, whose glass blurs the video
+                OverviewNativePlayer(url: stream, video: video)
+                    .offset(x: slide)
+                    .frame(width: target.width, height: target.height)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.identity)
+                    .transaction { $0.animation = nil; $0.disablesAnimations = true }
             }
             picture(item, tall: stage.height > 1200, target: target)
                 .offset(x: slide)
@@ -90,8 +76,8 @@ struct OverviewViewer: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
-            if item.kind == .video, let error = video.error {
-                OverviewVideoError(code: error, steam: item.steam != nil).frame(width: target.width, height: target.height).offset(x: slide)
+            if item.kind == .video, video.error != nil {
+                OverviewVideoError().frame(width: target.width, height: target.height).offset(x: slide)
             }
             }
             #if !os(tvOS)
@@ -245,9 +231,7 @@ struct OverviewViewer: View {
     #if !os(tvOS)
     /// Over the picture, under the dock. Touch: a tap shows or hides the overlay, a double tap in the left or right third
     /// seeks ``OverviewViewerControls/seekStep``. Pointer: a click shows or hides the overlay as a tap does (Play is the
-    /// dock's button); a trackpad's two-finger swipe sideways browses. While the overlay is hidden over a YouTube video it
-    /// lets the touches through to YouTube's surface
-    /// (``OverviewVideoPlayer/interactive``); over a Steam movie it always takes them.
+    /// dock's button); a trackpad's two-finger swipe sideways browses.
     private func tapLayer(_ item: OverviewContent.Media) -> some View {
         let controls = video.controls
         return GeometryReader { proxy in
@@ -272,7 +256,6 @@ struct OverviewViewer: View {
                 }))
                 #endif
         }
-        .allowsHitTesting(controls.visible || item.kind != .video || item.steam != nil || video.videoID != item.id)
         .accessibilityHidden(true)
     }
     #endif
@@ -695,8 +678,7 @@ private struct ViewerImage: View {
                 image = await load(url, pixels: tall ? 900 : 600)
             }
             guard !Task.isCancelled, let url = OverviewImageSizes.full(item, tall: tall) else { return }
-            // YouTube's missing `maxresdefault` is a 120 × 90 placeholder: the thumbnail stays.
-            if let full = await load(url, pixels: maxPixels), full.width > 120, !Task.isCancelled { image = full }
+            if let full = await load(url, pixels: maxPixels), !Task.isCancelled { image = full }
         }
     }
 

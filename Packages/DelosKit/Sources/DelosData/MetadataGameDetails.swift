@@ -34,11 +34,6 @@ public struct GameDetails: Codable, Equatable, Sendable {
         public let height: Int?
         public init(imageId: String, width: Int? = nil, height: Int? = nil) { self.imageId = imageId; self.width = width; self.height = height }
     }
-    public struct Video: Codable, Equatable, Sendable {
-        public let name: String?
-        public let videoId: String
-        public init(name: String?, videoId: String) { self.name = name; self.videoId = videoId }
-    }
     public struct Website: Codable, Equatable, Sendable {
         public let url: String
         /// IGDB's website type name ("Official Website", "Steam", "GOG", ...), nil when IGDB has none.
@@ -148,7 +143,6 @@ public struct GameDetails: Codable, Equatable, Sendable {
     public var ageRatings: [AgeRating]
     public var screenshots: [Image]
     public var artworks: [Image]
-    public var videos: [Video]
     public var websites: [Website]
     public var similarGames: [SimilarGame]
     public var franchises: [String]
@@ -165,21 +159,21 @@ public struct GameDetails: Codable, Equatable, Sendable {
                 rating: Double? = nil, ratingCount: Int = 0, criticRating: Double? = nil, criticRatingCount: Int = 0,
                 genres: [String] = [], themes: [String] = [], modes: [String] = [], perspectives: [String] = [],
                 platforms: [Platform] = [], companies: [Company] = [], ageRatings: [AgeRating] = [], screenshots: [Image] = [],
-                artworks: [Image] = [], videos: [Video] = [], websites: [Website] = [], similarGames: [SimilarGame] = [],
+                artworks: [Image] = [], websites: [Website] = [], similarGames: [SimilarGame] = [],
                 franchises: [String] = [], collections: [String] = [], engines: [String] = [], keywords: [String] = [],
                 languages: [String] = [], multiplayer: Multiplayer? = nil, externalGames: [ExternalGame] = [], steam: Steam? = nil) {
         self.id = id; self.name = name; self.summary = summary; self.storyline = storyline; self.firstReleaseDate = firstReleaseDate
         self.rating = rating; self.ratingCount = ratingCount; self.criticRating = criticRating; self.criticRatingCount = criticRatingCount
         self.genres = genres; self.themes = themes; self.modes = modes; self.perspectives = perspectives; self.platforms = platforms
         self.companies = companies; self.ageRatings = ageRatings; self.screenshots = screenshots; self.artworks = artworks
-        self.videos = videos; self.websites = websites; self.similarGames = similarGames; self.franchises = franchises
+        self.websites = websites; self.similarGames = similarGames; self.franchises = franchises
         self.collections = collections; self.engines = engines; self.keywords = keywords; self.languages = languages
         self.multiplayer = multiplayer; self.externalGames = externalGames; self.steam = steam
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, summary, storyline, firstReleaseDate, rating, ratingCount, criticRating, criticRatingCount, genres, themes, modes,
-             perspectives, platforms, companies, ageRatings, screenshots, artworks, videos, websites, similarGames, franchises,
+             perspectives, platforms, companies, ageRatings, screenshots, artworks, websites, similarGames, franchises,
              collections, engines, keywords, languages, multiplayer, externalGames, steam
     }
 
@@ -206,7 +200,7 @@ public struct GameDetails: Codable, Equatable, Sendable {
                   criticRating: value(.criticRating), criticRatingCount: value(.criticRatingCount) ?? 0,
                   genres: list(.genres), themes: list(.themes), modes: list(.modes), perspectives: list(.perspectives),
                   platforms: list(.platforms), companies: list(.companies), ageRatings: list(.ageRatings), screenshots: list(.screenshots),
-                  artworks: list(.artworks), videos: list(.videos), websites: list(.websites), similarGames: list(.similarGames),
+                  artworks: list(.artworks), websites: list(.websites), similarGames: list(.similarGames),
                   franchises: list(.franchises), collections: list(.collections), engines: list(.engines), keywords: list(.keywords),
                   languages: list(.languages), multiplayer: value(.multiplayer), externalGames: list(.externalGames), steam: value(.steam))
     }
@@ -272,24 +266,6 @@ public enum IGDBImage {
         guard validID.firstMatch(in: imageID, range: NSRange(imageID.startIndex..., in: imageID)) != nil else { return nil }
         return URL(string: "https://images.igdb.com/igdb/image/upload/t_\(size.rawValue)\(retina ? "_2x" : "")/\(imageID).jpg")
     }
-
-    /// A YouTube video's thumbnail (IGDB `videos.video_id` is a YouTube id).
-    public static func videoThumbnail(_ videoID: String) -> URL? {
-        guard validID.firstMatch(in: videoID, range: NSRange(videoID.startIndex..., in: videoID)) != nil else { return nil }
-        return URL(string: "https://i.ytimg.com/vi/\(videoID)/hqdefault.jpg")
-    }
-
-    /// The video's largest thumbnail (1280 × 720, `maxresdefault`); not every video has one (YouTube answers 404 with a
-    /// 120 × 90 placeholder), so ``videoThumbnail(_:)`` stays the fallback.
-    public static func videoThumbnailMax(_ videoID: String) -> URL? {
-        guard validID.firstMatch(in: videoID, range: NSRange(videoID.startIndex..., in: videoID)) != nil else { return nil }
-        return URL(string: "https://i.ytimg.com/vi/\(videoID)/maxresdefault.jpg")
-    }
-
-    /// Whether [id] is safe to put in a URL path or a query: letters, digits, `_` and `-` only.
-    public static func validVideoID(_ id: String) -> Bool {
-        validID.firstMatch(in: id, range: NSRange(id.startIndex..., in: id)) != nil
-    }
 }
 
 /// Steam's media servers (`*.steamstatic.com`, `*.steampowered.com`): only their URLs are loaded, always over HTTPS (older
@@ -308,35 +284,5 @@ public enum SteamMedia {
         let name = url.lastPathComponent.split(separator: ".")
         guard name.count >= 3, let size = name.dropLast().last?.split(separator: "x"), size.count == 2 else { return nil }
         return Int(size[0])
-    }
-}
-
-/// Whether YouTube lets a video play in another app's player: its oEmbed endpoint answers 401 for a video whose owner
-/// disabled embedding and 400 or 404 for one that is gone or invalid. Asked without cookies and without a cache.
-public enum YouTubeEmbed {
-    public static func oEmbedURL(_ videoID: String) -> URL? {
-        guard IGDBImage.validVideoID(videoID) else { return nil }
-        return URL(string: "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D\(videoID)&format=json")
-    }
-
-    /// False for the answers that say the video cannot be embedded (400, 401, 403, 404); any other answer keeps it.
-    public static func playable(status: Int) -> Bool { ![400, 401, 403, 404].contains(status) }
-
-    private static let session: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 15
-        configuration.timeoutIntervalForResource = 20
-        configuration.httpCookieStorage = nil
-        configuration.httpShouldSetCookies = false
-        configuration.urlCache = nil
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        return URLSession(configuration: configuration)
-    }()
-
-    /// Asks YouTube whether [videoID] can be embedded; nil when no answer came (the caller keeps the video: fails open).
-    public static func embeddable(_ videoID: String) async -> Bool? {
-        guard let url = oEmbedURL(videoID) else { return false }
-        guard let (_, response) = try? await session.data(from: url), let http = response as? HTTPURLResponse else { return nil }
-        return playable(status: http.statusCode)
     }
 }

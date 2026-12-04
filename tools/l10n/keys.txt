@@ -1648,13 +1648,10 @@ overview_swipe_up_game_info
 overview_unavailable
 overview_video
 overview_video_back
-overview_video_blocked
-overview_video_failed
 overview_video_failed_steam
 overview_video_forward
 overview_video_unavailable
 overview_video_volume
-overview_video_youtube
 overview_viewer_count
 
 # PlayStation Remote Play
