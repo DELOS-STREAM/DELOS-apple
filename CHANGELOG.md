@@ -41,6 +41,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   none.
 - **Interface haptics**: The switch is hidden where nothing can vibrate, such as an Apple TV with only the Siri Remote or
   an iPad without a controller with rumble. It comes back when such a controller connects.
+- **PC | PlayStation tabs**: L1 on the PC tab and R1 on the PlayStation tab no longer move the focus to the first circle;
+  the shoulder buttons only switch the tabs.
 - **App settings on narrow screens**: On an iPhone held upright or a narrow iPad window, App settings puts the name, tabs
   and Reset all on one line, uses the full width for the list and shows the help under it, like Settings does.
 - **Launch screen codec**: Once the stream is set up, the launch screen shows the codec and resolution the PC actually

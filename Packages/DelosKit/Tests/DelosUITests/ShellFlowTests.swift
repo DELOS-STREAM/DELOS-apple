@@ -113,6 +113,32 @@ import Testing
         #expect(shell.focused == "pair")
     }
 
+    // MARK: PC | PlayStation
+
+    /// L1 / R1 only switch the start screen's worlds (Android's `switchMode`): the current world's shoulder leaves the focus
+    /// where the D-pad put it, a real switch puts it on the new world's first place.
+    @Test func theCurrentWorldsShoulderLeavesTheFocusAlone() async {
+        let shell = ShellHarness()
+        await shell.waitFor(pc)
+        await shell.waitFor("pair")
+        shell.press(.right)
+        #expect(shell.focused == "pair")
+        shell.press(.previousTab)
+        #expect(shell.focused == "pair", "L1 on the PC tab must not move the focus to the PC")
+        shell.press(.nextTab)
+        #expect(shell.focused?.hasPrefix("ps-") == true, "R1 switches to PlayStation")
+        await shell.waitFor("ps-settings")
+        // The PC page's circles have left
+        await shell.host.until { shell.navigator.focus.registeredFrames["pair"] == nil }
+        shell.press(.down)
+        #expect(shell.focused == "ps-settings")
+        shell.press(.nextTab)
+        #expect(shell.focused == "ps-settings", "R1 on the PlayStation tab must not move the focus")
+        shell.press(.previousTab)
+        await shell.waitFor(pc)
+        #expect(shell.focused == pc, "L1 back to PC puts the focus on the start PC")
+    }
+
     // MARK: The context menu
 
     @Test func aGameMenuHoldsTheCommandsAndGivesTheFocusBack() async {
