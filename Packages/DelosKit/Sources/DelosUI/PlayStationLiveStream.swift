@@ -43,6 +43,8 @@ final class PlayStationLiveStream: StreamSteps {
     private var reconnect = PSReconnect()
     private var reconnecting: Task<Void, Never>?
     private var stopped = false
+    /// The running session's stream for the microphone's audio thread: a reconnect replaces it (PsConnection's `stream?`).
+    private let current = CurrentPSStream()
 
     init(host: String, console: PSRegisteredConsole, name: String, request: PSStreamRequest, stepDownRequest: PSStreamRequest,
          options: PSStream.Options, audioBufferFrames: (start: Int, max: Int), microphone: Bool, swapChannels: Bool = false,
@@ -127,6 +129,7 @@ final class PlayStationLiveStream: StreamSteps {
         guard let stream = await session.stream else { throw .stageFailed(.videoStreamStart, errorCode: -1) }
         DiagLog.i("PlayStation", "Stream started after \(Int(started.duration(to: .now) / .milliseconds(1))) ms")
         controls.stream = stream
+        current.stream = stream
         receiver.silent = { [weak self] in Task { @MainActor in self?.silenceReached() } }
         emit.yield(.connectionStarted)
         // The console always takes the controller's motion (its state packet carries gyro and acceleration): the input sends
@@ -134,7 +137,8 @@ final class PlayStationLiveStream: StreamSteps {
         emit.yield(.motionEventState(controller: 0, motionType: 1, reportRateHz: 200))
         emit.yield(.motionEventState(controller: 0, motionType: 2, reportRateHz: 200))
         if wantsMicrophone {
-            let capture = MicrophoneCapture { frame in stream.sendMicrophone(frame) }
+            let current = current
+            let capture = MicrophoneCapture { frame in current.stream?.sendMicrophone(frame) }
             do {
                 guard try capture.start() else { throw NSError(domain: "PlayStationMicrophone", code: -1) }
                 microphone = capture
@@ -154,6 +158,7 @@ final class PlayStationLiveStream: StreamSteps {
         microphone?.stop()
         microphone = nil
         controls.stream = nil
+        current.stream = nil
         await session.close()
         receiver.cleanup()
         audioSession.restore()
@@ -181,6 +186,7 @@ final class PlayStationLiveStream: StreamSteps {
         }
         DiagLog.i("PlayStation", "No packet for \(PSReconnect.silenceMs / 1000) s: reconnecting")
         controls.stream = nil
+        current.stream = nil
         await session.close()
         // The path may have changed (another access point): Senkusha measures it again, the console is searched for again
         await session.forgetPath()
@@ -201,6 +207,7 @@ final class PlayStationLiveStream: StreamSteps {
                 guard !stopped else { await session.close(); return false }
                 guard let stream = await session.stream else { throw PSSession.Failure.stream("no stream") }
                 controls.stream = stream
+                current.stream = stream
                 emit.yield(.connectionStatus(.okay))
                 // The new ctrl session has no microphone until it is told again (8.5 step 1)
                 if let microphone {
@@ -239,6 +246,16 @@ final class PlayStationLiveStream: StreamSteps {
         await session.setMicrophoneMuted(muted)
     }
     func setGyroAim(mode: String, horizontal: Int, vertical: Int) { controls.setGyroAim(mode: mode, horizontal: horizontal, vertical: vertical) }
+}
+
+/// A stream reference that threads off the main actor read (the microphone's audio thread, the keep-alive pings).
+final class CurrentPSStream: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: PSStream?
+    var stream: PSStream? {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
+    }
 }
 
 /// What the console sends, on the stream's queue: video into the decoder, audio through a jitter buffer into the audio output.
