@@ -21,7 +21,7 @@ import Testing
     }
 
     @Test func aChangeShowsTheDialFromTheLevelBeforeAndHidesItAfterAPause() async throws {
-        let model = VolumeDialModel()
+        let model = VolumeDialModel(hold: .milliseconds(50))
         #expect(!model.visible)
         model.changed(to: 0.5, route: .bluetooth)
         #expect(model.visible)
@@ -30,7 +30,8 @@ import Testing
         // A second key while it shows keeps the ring's start and the dial
         model.changed(to: 0.5625, route: .bluetooth)
         #expect(model.initialLevel == 0)
-        try await Task.sleep(for: .milliseconds(VolumeDialModel.holdMilliseconds + 300))
+        // Gone after the hold (the main actor may be busy with other tests: wait up to 5 s)
+        for _ in 0..<100 where model.visible { try await Task.sleep(for: .milliseconds(50)) }
         #expect(!model.visible)
     }
 

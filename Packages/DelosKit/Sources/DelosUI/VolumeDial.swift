@@ -57,7 +57,12 @@ final class VolumeDialModel {
     private var observation: NSKeyValueObservation?
     #endif
 
-    init() {}
+    /// How long the dial stays after a change (``holdMilliseconds``; shorter in tests).
+    private let hold: Duration
+
+    init(hold: Duration = .milliseconds(VolumeDialModel.holdMilliseconds)) {
+        self.hold = hold
+    }
 
     /// The percentage the dial shows for a system volume.
     static func percent(_ level: Double) -> Int { Int((min(max(level, 0), 1) * 100).rounded()) }
@@ -84,7 +89,8 @@ final class VolumeDialModel {
         visible = true
         hide?.cancel()
         hide = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(Self.holdMilliseconds))
+            guard let hold = self?.hold else { return }
+            try? await Task.sleep(for: hold)
             guard !Task.isCancelled else { return }
             self?.visible = false
         }
