@@ -38,7 +38,18 @@ public final class PlayStationSettings {
             defaults.set(min(max(Int(180 * factor), 25), 300), forKey: "ps_gyro_aim_v")
             defaults.removeObject(forKey: "ps_gyro_aim_sensitivity")
         }
+        // Phase lock, which the console does not offer (framePacingChoices), goes back to the default, so the settings show
+        // what the stream uses (Android PsPrefs.prefs)
+        if defaults.string(forKey: "frame_pacing") == FramePacing.phaseLock.rawValue { defaults.removeObject(forKey: "frame_pacing") }
     }
+
+    /// The `frame_pacing` modes a console stream offers (Android `PsPrefs.FRAME_PACING`): every mode but Phase lock, which needs
+    /// frame timing (a pacing timer) on the host as well, and a console has none (owner, 2026-12-05).
+    nonisolated public static let framePacingChoices = ["fast-vsync", "latency", "balanced", "cap-fps", "smoothness"]
+
+    /// The mode a console stream uses for [pacing], the stored one or a debug A/B override (Android `PsPrefs.framePacing`):
+    /// Phase lock streams with the console's default, Balanced.
+    nonisolated public static func framePacing(_ pacing: FramePacing) -> FramePacing { pacing == .phaseLock ? .balanced : pacing }
 
     public func bool(_ key: String) -> Bool { _ = revision; return defaults.bool(forKey: key) }
     public func string(_ key: String) -> String { _ = revision; return defaults.string(forKey: key) ?? "" }

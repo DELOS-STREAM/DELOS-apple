@@ -1,3 +1,4 @@
+import DelosMedia
 import Foundation
 import Testing
 @testable import DelosData
@@ -62,6 +63,25 @@ struct PlayStationSettingsTests {
         #expect(PlayStationSettings.autoCeilingKbps(height: 720) == 20000)
         #expect(PlayStationSettings.idealBitrateKbps(height: 1080) == 30000)
         #expect(PlayStationSettings.autoCeilingKbps(height: 1080) == 50000)
+    }
+    /// Phase lock needs the host's frame timing, which a console lacks (owner, 2026-12-05): never offered, a stored one and an
+    /// A/B one stream with the console's default.
+    @Test func consoleStreamsNeverUsePhaseLock() {
+        let suite = "ps-settings-test-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(!PlayStationSettings.framePacingChoices.contains(FramePacing.phaseLock.rawValue))
+        #expect(PlayStationSettings.framePacingChoices.contains(FramePacing.fastVSync.rawValue))
+        defaults.set("phase-lock", forKey: "frame_pacing")
+        let settings = PlayStationSettings(defaults: defaults)
+        #expect(settings.string("frame_pacing") == "balanced")
+        #expect(settings.streamSettings.framePacing == .balanced)
+        settings.set("frame_pacing", "fast-vsync")
+        #expect(PlayStationSettings(defaults: defaults).streamSettings.framePacing == .fastVSync)
+        settings.set("frame_pacing", "latency")
+        #expect(PlayStationSettings(defaults: defaults).streamSettings.framePacing == .lowestLatency)
+        #expect(PlayStationSettings.framePacing(.phaseLock) == .balanced)
+        #expect(PlayStationSettings.framePacing(.fastVSync) == .fastVSync)
     }
     @Test func migratesGyroAndKeepsConsoleBufferDefaults() {
         let suite = "ps-settings-test-\(UUID())"

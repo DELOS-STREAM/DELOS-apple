@@ -125,6 +125,8 @@ struct StreamScreen: View {
         // Debug builds: the A/B measurement may ask for another pacing mode for this stream (StreamAb, `ab_frame_pacing`)
         var settings = self.settings
         settings.framePacing = StreamAb.framePacing(stored: settings.framePacing)
+        // A console has no host-side frame timing for Phase lock: an A/B Phase lock streams with the console's default
+        if playStation != nil { settings.framePacing = PlayStationSettings.framePacing(settings.framePacing) }
         // The Metal renderer unless the debug switch asks for the display layer (RendererChoice); the Display settings
         // (scale mode, upscaler, refresh rate) go with it
         let device = StreamDevice.current
