@@ -23,6 +23,9 @@ public final class AudioRing: @unchecked Sendable {
     private let submitted = Atomic<Int>(0)
     private let callbacks = Atomic<Int>(0)
     private let units = Atomic<Int>(0)
+    private let underruns = Atomic<Int>(0)
+    private let staleFrames = Atomic<Int>(0)
+    private let overflowFrames = Atomic<Int>(0)
 
     func receiveUnit() { units.wrappingAdd(1, ordering: .relaxed) }
     func renderCallback() { callbacks.wrappingAdd(1, ordering: .relaxed) }
@@ -30,6 +33,12 @@ public final class AudioRing: @unchecked Sendable {
     var activity: (units: Int, submitted: Int, written: Int, callbacks: Int) {
         (units.load(ordering: .relaxed), submitted.load(ordering: .relaxed),
          written.load(ordering: .acquiring), callbacks.load(ordering: .relaxed))
+    }
+
+    /// Since the ring was made: reads that ran short once sound had begun (an underrun, heard as a gap), frames skipped as
+    /// too old (a burst past ``maxFrames``) and frames a full ring could not take.
+    public var health: (underruns: Int, staleFrames: Int, overflowFrames: Int) {
+        (underruns.load(ordering: .relaxed), staleFrames.load(ordering: .relaxed), overflowFrames.load(ordering: .relaxed))
     }
 
     public init(channels: Int, capacityFrames: Int, maxFrames: Int) {
@@ -59,6 +68,7 @@ public final class AudioRing: @unchecked Sendable {
         let written = self.written.load(ordering: .relaxed)
         let free = capacity - (written - self.read.load(ordering: .acquiring))
         let count = min(samples.count, free - free % channels)
+        if count < samples.count { overflowFrames.wrappingAdd((samples.count - count) / channels, ordering: .relaxed) }
         guard count > 0 else { return }
         let start = written % capacity
         let first = min(count, capacity - start)
@@ -75,8 +85,13 @@ public final class AudioRing: @unchecked Sendable {
         let capacity = storage.count
         let written = self.written.load(ordering: .acquiring)
         var read = self.read.load(ordering: .relaxed)
-        read = max(read, written - maxFrames * channels)
+        let stale = written - maxFrames * channels - read
+        if stale > 0 {
+            staleFrames.wrappingAdd(stale / channels, ordering: .relaxed)
+            read += stale
+        }
         let count = min(output.count - output.count % channels, written - read)
+        if written > 0 && count < output.count - output.count % channels { underruns.wrappingAdd(1, ordering: .relaxed) }
         let start = read % capacity
         let first = min(count, capacity - start)
         destination.update(from: storage.baseAddress! + start, count: first)

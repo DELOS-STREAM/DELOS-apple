@@ -7,11 +7,13 @@ struct UDPSocketTests {
     private final class Packets: @unchecked Sendable {
         let lock = NSLock()
         var values: [[UInt8]] = []
-        func append(_ packet: [UInt8]) { lock.withLock { values.append(packet) } }
+        var arrivals: [UInt64] = []
+        func append(_ packet: [UInt8], arrivedNs: UInt64) { lock.withLock { values.append(packet); arrivals.append(arrivedNs) } }
         var snapshot: [[UInt8]] { lock.withLock { values } }
+        var arrivalSnapshot: [UInt64] { lock.withLock { arrivals } }
     }
 
-    @Test func drainsWhileProcessingQueueIsBlockedAndPreservesDatagrams() throws {
+    @Test func drainsWhileProcessingQueueIsBlockedAndAudioAndControlOvertakeVideo() throws {
         let peer = Darwin.socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         #expect(peer >= 0)
         defer { Darwin.close(peer) }
@@ -39,7 +41,7 @@ struct UDPSocketTests {
         defer { gate.signal() }
         let received = DispatchSemaphore(value: 0)
         let packets = Packets()
-        socket.start(on: queue, receivedAt: { _ in received.signal() }, receive: { packets.append($0) },
+        socket.start(on: queue, receivedAt: { _ in received.signal() }, receive: { packets.append($0, arrivedNs: $1) },
                      failed: { _ in Issue.record("Unexpected socket failure") })
         // Discover the client's ephemeral source port using the same connected socket used for feedback/acks.
         socket.send([0x42])
@@ -71,13 +73,22 @@ struct UDPSocketTests {
         #expect(queued.pending == 128)
         #expect(queued.peakPending == 128)
         #expect(packets.snapshot.isEmpty)
+        // The queue stays blocked a while longer: each datagram must keep the time the reader took it, and the wait shows
+        Thread.sleep(forTimeInterval: 0.02)
+        let released = DispatchTime.now().uptimeNanoseconds
         gate.signal()
         queue.sync {}
-        #expect(packets.snapshot == expected)
+        // Control, audio and other types (first byte's low nibble not 2) come first, then the video, each in arrival order
+        let delivered = expected.filter { !PSUDPSocket.isVideo($0[0]) } + expected.filter { PSUDPSocket.isVideo($0[0]) }
+        #expect(expected.contains { PSUDPSocket.isVideo($0[0]) })
+        #expect(packets.snapshot == delivered)
+        #expect(packets.arrivalSnapshot.allSatisfy { $0 < released })
         let drained = socket.takeStatistics()
         #expect(drained.received == 0)
         #expect(drained.pending == 0)
         #expect(drained.maxProcessingNs > 0)
+        #expect(drained.maxWaitNs >= 20_000_000)
+        #expect(drained.maxPriorityWaitNs >= 20_000_000)
         // Cancellation while work is queued must discard it, without reporting a receive error.
         queue.async { gate.wait() }
         let extra: [UInt8] = [0xEF]
@@ -91,7 +102,7 @@ struct UDPSocketTests {
         socket.stop()
         gate.signal()
         queue.sync {}
-        #expect(packets.snapshot == expected)
+        #expect(packets.snapshot == delivered)
         socket.stop()
         socket.stop()
         socket.send([0xFF])
@@ -103,7 +114,7 @@ struct UDPSocketTests {
         socket.stop()
         socket.start(on: DispatchQueue(label: "udp-test.stopped"), receivedAt: { _ in
             Issue.record("Stopped socket received a datagram")
-        }, receive: { _ in Issue.record("Stopped socket delivered a datagram") },
+        }, receive: { _, _ in Issue.record("Stopped socket delivered a datagram") },
                      failed: { _ in Issue.record("Stopped socket reported a failure") })
         #expect(socket.takeStatistics().pending == 0)
     }

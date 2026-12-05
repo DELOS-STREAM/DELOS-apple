@@ -58,6 +58,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **PlayStation sound and Network value in busy scenes**: At a high bitrate a console stream no longer falls behind, so
+  the sound no longer stutters and the picture no longer lags. The Network value in the statistics shows the real
+  network delay instead of jumping to about 200 ms.
 - **PlayStation HDR on a screen without HDR**: The PlayStation settings show the HDR switch only where the screen shows
   HDR, and a console is no longer asked for HDR on such a screen. HDR also needs a screen that shows HDR10.
 - **Starting a game right after Quit game**: A game started while the previous one is still being quit waits on its

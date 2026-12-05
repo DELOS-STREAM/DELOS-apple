@@ -77,6 +77,45 @@ struct VideoTests {
         let escaped = PSHEVCReferences.escape(data)
         #expect(PSHEVCReferences.unescape(escaped, from: 0, to: escaped.count) == data)
     }
+    /// The header read of every frame unescapes only the start of the picture, and still yields its first 64 bytes when every
+    /// third byte is an emulation-prevention byte.
+    @Test func rbspOfALongPictureWithDenseEscapes() {
+        let nal: [UInt8] = [0, 0, 1, 0x26, 1] + (0..<200).flatMap { _ in [0, 0, 3] as [UInt8] }
+        let rbsp = PSNAL.rbsp(nal, from: 5)
+        #expect(rbsp.count == 64)
+        #expect(rbsp == Array(PSHEVCReferences.unescape(nal, from: 5, to: nal.count).prefix(64)))
+    }
+    @Test func splitAtStartCodes() {
+        // A 4-byte start code is kept whole; a unit too short to hold its header is dropped
+        #expect(PSNAL.split([0, 0, 0, 1, 0x40, 1, 0, 0, 1, 0x42, 0, 0, 1]) == [[0, 0, 0, 1, 0x40, 1], [0, 0, 1, 0x42]])
+        #expect(PSNAL.split([0, 0, 1, 0, 0, 1, 0x26]) == [[0, 0, 1, 0x26]])
+        #expect(PSNAL.split([0, 0, 1, 0, 0, 0, 1, 0x26]) == [[0, 0, 0, 1, 0x26]])
+        #expect(PSNAL.split([7, 1, 0, 1, 0, 0]) == [[7, 1, 0, 1, 0, 0]])
+        #expect(PSNAL.split([0, 1]) == [[0, 1]])
+        #expect(PSNAL.split([]) == [])
+    }
+    /// The start codes found are those of a byte-by-byte scan, in data full of zeros and ones where codes touch and overlap.
+    @Test func splitMatchesAByteScan() {
+        func byteScan(_ data: [UInt8]) -> [[UInt8]] {
+            var starts: [Int] = []; var i = 0
+            while i + 3 <= data.count {
+                if data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 { starts.append(i > 0 && data[i - 1] == 0 ? i - 1 : i); i += 3 } else { i += 1 }
+            }
+            if starts.isEmpty { return data.isEmpty ? [] : [data] }
+            return starts.enumerated().compactMap { n, start in
+                let nal = Array(data[start..<(n + 1 < starts.count ? starts[n + 1] : data.count)])
+                return nal.count > PSNAL.payloadOffset(nal) ? nal : nil
+            }
+        }
+        var seed: UInt32 = 0x2026_1205
+        for length in 0..<400 {
+            let data = (0..<length).map { _ -> UInt8 in
+                seed = seed &* 1_664_525 &+ 1_013_904_223
+                return [0, 0, 0, 1, 2][Int(seed >> 24) % 5]
+            }
+            #expect(PSNAL.split(data) == byteScan(data))
+        }
+    }
     private func unit(_ data: [UInt8], size: Int) -> [UInt8] {
         let padding = size - data.count - 2
         return [UInt8(padding >> 8), UInt8(padding & 255)] + data + Array(repeating: 0, count: padding)

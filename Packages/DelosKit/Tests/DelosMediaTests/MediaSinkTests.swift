@@ -65,6 +65,25 @@ import Testing
         #expect(ring.queuedFrames == 0)
     }
 
+    /// The audio diagnostic's counts: gaps heard once sound began, frames skipped from a late burst, frames a full ring
+    /// could not take.
+    @Test func countsUnderrunsAndDroppedFrames() {
+        let ring = AudioRing(channels: 2, capacityFrames: 4, maxFrames: 2)
+        var out = [Float](repeating: 0, count: 4)
+        // Silence before the first sound is not an underrun
+        _ = out.withUnsafeMutableBufferPointer { ring.read(into: $0) }
+        #expect(ring.health == (0, 0, 0))
+        // 6 frames into room for 4: 2 do not fit; reading keeps the newest 2 of the 4, skipping 2 as stale
+        (1...12).map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        #expect(ring.health == (0, 0, 2))
+        #expect(out.withUnsafeMutableBufferPointer { ring.read(into: $0) } == 4)
+        #expect(ring.health == (0, 2, 2))
+        // One frame for a read of two: an underrun
+        [13, 14].map(Float.init).withUnsafeBufferPointer { ring.write($0) }
+        #expect(out.withUnsafeMutableBufferPointer { ring.read(into: $0) } == 2)
+        #expect(ring.health == (1, 2, 2))
+    }
+
     /// The decoder's thread writes while the render thread reads, without a lock: every frame arrives once, in order,
     /// with its channels together.
     @Test func aWriterAndAReaderOnTwoThreadsSeeEveryFrameInOrder() async {

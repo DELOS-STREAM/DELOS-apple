@@ -130,8 +130,7 @@ public final class PSStream: @unchecked Sendable {
     private let handshakeKey = PSControlSession.randomBytes(16)
     private let ecdh = PSECDH()
     private var unacked: [UInt32: (datagram: [UInt8], tries: Int)] = [:]
-    private var sentAt: [UInt32: UInt64] = [:]
-    private var rttMs: Double = -1, rttVarianceMs: Double = 0
+    private var roundTrip: PSRoundTrip
     private var running = false
     private var reorder: [UInt32: PSTakionPacket.Control] = [:]
     private var fragments: [UInt16: [UInt8]] = [:]
@@ -175,8 +174,8 @@ public final class PSStream: @unchecked Sendable {
     public func estimatedRoundTrip() async -> (rtt: Duration, variance: Duration)? {
         await withCheckedContinuation { continuation in
             queue.async {
-                continuation.resume(returning: self.rttMs >= 0
-                    ? (.milliseconds(self.rttMs), .milliseconds(self.rttVarianceMs)) : nil)
+                continuation.resume(returning: self.roundTrip.ms >= 0
+                    ? (.milliseconds(self.roundTrip.ms), .milliseconds(self.roundTrip.varianceMs)) : nil)
             }
         }
     }
@@ -190,7 +189,7 @@ public final class PSStream: @unchecked Sendable {
         self.request = request
         self.options = options
         v12 = target.takionVersion >= 12
-        rttMs = Double(request.rttMs)
+        roundTrip = PSRoundTrip(initialMs: Double(request.rttMs))
         recovery = PSVideoRecovery(hevc: request.codec != .h264)
         assembler = PSVideoAssembler(hevc: request.codec != .h264) { units, sources, parities in
             PSFEC.decode(&units, sources: sources, parities: parities)
@@ -242,8 +241,8 @@ public final class PSStream: @unchecked Sendable {
                 socket.start(on: self.queue, receivedAt: { [weak self] now in
                     guard let self else { return }
                     self.receiveClock.withLock { self.lastReceiveNs = now }
-                }, receive: { [weak self] datagram in
-                    self?.receive(&datagram)
+                }, receive: { [weak self] datagram, arrivedNs in
+                    self?.receive(&datagram, arrivedNs: arrivedNs)
                 }, failed: { [weak self] error in
                     self?.endOnQueue(reason: "UDP receive failed: \(error)")
                 })
@@ -375,24 +374,26 @@ public final class PSStream: @unchecked Sendable {
                                            chunkType: PSTakionPacket.chunkData, flags: part.flags, payload: payload)
             macControl(&d, position: position)
             unacked[tsn] = (d, 0)
-            sentAt[tsn] = DispatchTime.now().uptimeNanoseconds
+            roundTrip.sent(tsn, at: DispatchTime.now().uptimeNanoseconds)
             send(d)
         }
     }
 
     private func resend() {
         for (tsn, entry) in unacked {
-            if entry.tries >= 25 { unacked[tsn] = nil; sentAt[tsn] = nil; continue }
+            roundTrip.resent(tsn)
+            if entry.tries >= 25 { unacked[tsn] = nil; continue }
             unacked[tsn] = (entry.datagram, entry.tries + 1)
             send(entry.datagram)
         }
     }
 
-    /// The socket's only reference to [d]: an AV packet is decrypted in place without a copy.
-    private func receive(_ d: inout [UInt8]) {
+    /// The socket's only reference to [d], taken from the socket at [arrivedNs]: an AV packet is decrypted in place without a
+    /// copy.
+    private func receive(_ d: inout [UInt8], arrivedNs: UInt64) {
         guard running, !d.isEmpty else { return }
         switch d[0] & 0x0F {
-        case 0: onControl(d)
+        case 0: onControl(d, arrivedNs: arrivedNs)
         case 2, 3: onAV(&d)
         default: break
         }
@@ -401,7 +402,7 @@ public final class PSStream: @unchecked Sendable {
     private func logReceiveStatistics() {
         guard let stats = connection?.takeStatistics() else { return }
         // Darwin has no public per-socket UDP overflow counter; do not confuse protocol loss with kernel drops.
-        DiagLog.i("PlayStation", "UDP receive 10 s: datagrams=\(stats.received) sent=\(stats.sent) socket-drops=unavailable processing-max-ms=\(Double(stats.maxProcessingNs) / 1_000_000) queue=\(stats.pending) queue-peak=\(stats.peakPending)")
+        DiagLog.i("PlayStation", "UDP receive 10 s: datagrams=\(stats.received) sent=\(stats.sent) socket-drops=unavailable processing-max-ms=\(Double(stats.maxProcessingNs) / 1_000_000) queue=\(stats.pending) queue-peak=\(stats.peakPending) queue-wait-max-ms=\(Double(stats.maxWaitNs) / 1_000_000) audio-control-wait-max-ms=\(Double(stats.maxPriorityWaitNs) / 1_000_000)")
         guard !stats.longGaps.isEmpty else { return }
         // Each silence over 20 ms as "<seconds since the previous one>:<length ms>", to show whether stalls are periodic
         var previous = stats.longGaps[0].endedNs
@@ -419,7 +420,7 @@ public final class PSStream: @unchecked Sendable {
         return candidate
     }
 
-    private func onControl(_ d: [UInt8]) {
+    private func onControl(_ d: [UInt8], arrivedNs: UInt64) {
         guard let c = PSTakionPacket.parseControl(d) else { return }
         if consoleTag == 0 || cookie == nil, c.chunkType == PSTakionPacket.chunkInitAck, c.payload.count >= 48 {
             consoleTag = UInt32(c.payload[0]) << 24 | UInt32(c.payload[1]) << 16 | UInt32(c.payload[2]) << 8 | UInt32(c.payload[3])
@@ -441,22 +442,15 @@ public final class PSStream: @unchecked Sendable {
         case PSTakionPacket.chunkData: onData(c)
         case PSTakionPacket.chunkDataAck where c.payload.count >= 4:
             let acked = UInt32(c.payload[0]) << 24 | UInt32(c.payload[1]) << 16 | UInt32(c.payload[2]) << 8 | UInt32(c.payload[3])
-            let now = DispatchTime.now().uptimeNanoseconds
-            var sample: Double?
-            if let e = unacked[acked], e.tries == 0, let at = sentAt[acked] { sample = Double(now - at) / 1_000_000 }
-            for tsn in unacked.keys where Int32(bitPattern: acked &- tsn) >= 0 { unacked[tsn] = nil; sentAt[tsn] = nil }
-            if let sample { onRttSample(sample) }
+            for tsn in unacked.keys where Int32(bitPattern: acked &- tsn) >= 0 { unacked[tsn] = nil }
+            guard let sample = roundTrip.acked(acked, arrivedNs: arrivedNs, processedNs: DispatchTime.now().uptimeNanoseconds) else { return }
+            if sample.slow {
+                DiagLog.i("PlayStation", String(format: "Round trip over %.0f ms: source=%@ network-ms=%.1f queue-wait-ms=%.1f",
+                                                PSRoundTrip.slowMs, sample.source, sample.networkMs, sample.queueMs))
+            }
+            listener?.psStreamRtt(ms: Int(roundTrip.ms.rounded()), varianceMs: Int(roundTrip.varianceMs.rounded()))
         default: break
         }
-    }
-
-    /// Smoothed round trip and its mean deviation (RFC 6298 weights) from the acks of reliable messages.
-    private func onRttSample(_ ms: Double) {
-        if rttMs < 0 { rttMs = ms; rttVarianceMs = ms / 2 } else {
-            rttVarianceMs = rttVarianceMs * 0.75 + abs(rttMs - ms) * 0.25
-            rttMs = rttMs * 0.875 + ms * 0.125
-        }
-        listener?.psStreamRtt(ms: Int(rttMs.rounded()), varianceMs: Int(rttVarianceMs.rounded()))
     }
 
     private func onData(_ c: PSTakionPacket.Control) {

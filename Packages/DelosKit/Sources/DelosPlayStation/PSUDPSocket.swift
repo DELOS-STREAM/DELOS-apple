@@ -2,7 +2,12 @@ import Darwin
 import Foundation
 
 /// Android's connected Takion socket and 400 KiB receive buffer. The reader never runs protocol or listener work.
-/// The lock protects descriptor lifetime and diagnostics; protocol state remains on the stream queue.
+/// The lock protects descriptor lifetime, the waiting datagrams and diagnostics; protocol state remains on the stream queue.
+///
+/// Datagrams wait for the stream queue in two lanes: control and audio (Takion types 0 and 3, acks, messages, sound and
+/// haptics) before video (type 2), each lane in arrival order. Every handoff block takes the most urgent datagram waiting,
+/// so a backlog of video never holds back the sound or an ack (Android's receive thread hands its sound to the audio
+/// thread, `PsConnection.AudioSource`). The stream queue still runs one datagram per block, between its timers and input.
 final class PSUDPSocket: @unchecked Sendable {
     static let requestedReceiveBuffer: Int32 = 0x19000 * 4
     struct Statistics {
@@ -10,6 +15,11 @@ final class PSUDPSocket: @unchecked Sendable {
         let pending: Int
         let peakPending: Int
         let maxProcessingNs: UInt64
+        /// The longest a datagram waited in the stream queue between the reader and its processing: the app's delay, which
+        /// a network figure must not include.
+        let maxWaitNs: UInt64
+        /// The same for control and audio datagrams alone: what the sound and the acks waited.
+        let maxPriorityWaitNs: UInt64
         /// The longest silence between two datagrams, and every silence over ``longGapNs`` (when it ended, how long),
         /// at most ``gapCapacity`` per interval: a stall of the radio or the network shows here, not in processing.
         let maxGapNs: UInt64
@@ -28,6 +38,10 @@ final class PSUDPSocket: @unchecked Sendable {
     private var pending = 0
     private var peakPending = 0
     private var maxProcessingNs: UInt64 = 0
+    private var maxWaitNs: UInt64 = 0
+    private var maxPriorityWaitNs: UInt64 = 0
+    private var priority = DatagramLane()
+    private var video = DatagramLane()
     static let longGapNs: UInt64 = 20_000_000
     static let gapCapacity = 48
     private var lastReceivedNs: UInt64 = 0
@@ -81,9 +95,11 @@ final class PSUDPSocket: @unchecked Sendable {
 
     deinit { stop() }
 
-    /// [receive] gets the only reference to each datagram, so the stream decrypts it in place without copying it again.
+    /// [receive] gets the only reference to each datagram, so the stream decrypts it in place without copying it again, and
+    /// the time the reader took it from the socket (`DispatchTime` nanoseconds), before any wait in [queue]. Control and
+    /// audio datagrams reach it ahead of video that is still waiting.
     func start(on queue: DispatchQueue, receivedAt: @escaping @Sendable (UInt64) -> Void,
-               receive: @escaping @Sendable (inout [UInt8]) -> Void,
+               receive: @escaping @Sendable (inout [UInt8], UInt64) -> Void,
                failed: @escaping @Sendable (Int32) -> Void) {
         let descriptor: Int32? = lock.withLock {
             guard !started, !stopped else { return nil }
@@ -112,8 +128,10 @@ final class PSUDPSocket: @unchecked Sendable {
                 // Zero-length UDP datagrams are legal but contain no Takion packet.
                 guard count > 0 else { continue }
                 let now = DispatchTime.now().uptimeNanoseconds
-                let datagram = DatagramHandoff(Array(buffer.prefix(count)))
+                let datagram = DatagramHandoff(Array(buffer.prefix(count)), arrivedNs: now)
+                let isVideo = Self.isVideo(buffer[0])
                 lock.withLock {
+                    if isVideo { video.append(datagram) } else { priority.append(datagram) }
                     received += 1
                     pending += 1
                     peakPending = max(peakPending, pending)
@@ -127,16 +145,25 @@ final class PSUDPSocket: @unchecked Sendable {
                     }
                     lastReceivedNs = now
                 }
+                // One block per datagram, each taking the most urgent one waiting (not necessarily this one)
                 queue.async { [self] in
                     let begin = DispatchTime.now().uptimeNanoseconds
-                    if !lock.withLock({ stopped }) {
-                        var bytes = datagram.take()
-                        receive(&bytes)
+                    let (taken, urgent, closed) = lock.withLock { () -> (DatagramHandoff?, Bool, Bool) in
+                        if let datagram = priority.pop() { return (datagram, true, stopped) }
+                        return (video.pop(), false, stopped)
+                    }
+                    guard let next = taken else { return }
+                    if !closed {
+                        var bytes = next.take()
+                        receive(&bytes, next.arrivedNs)
                     }
                     let elapsed = DispatchTime.now().uptimeNanoseconds - begin
+                    let waited = begin - next.arrivedNs
                     lock.withLock {
                         pending -= 1
                         maxProcessingNs = max(maxProcessingNs, elapsed)
+                        maxWaitNs = max(maxWaitNs, waited)
+                        if urgent { maxPriorityWaitNs = max(maxPriorityWaitNs, waited) }
                     }
                 }
                 receivedAt(now)
@@ -146,6 +173,9 @@ final class PSUDPSocket: @unchecked Sendable {
         thread.qualityOfService = .userInteractive
         thread.start()
     }
+
+    /// A Takion video datagram (type 2); everything else goes ahead of waiting video.
+    static func isVideo(_ firstByte: UInt8) -> Bool { firstByte & 0x0F == 2 }
 
     func send(_ bytes: [UInt8]) {
         lock.withLock {
@@ -174,12 +204,15 @@ final class PSUDPSocket: @unchecked Sendable {
     func takeStatistics() -> Statistics {
         lock.withLock {
             let snapshot = Statistics(received: received, pending: pending, peakPending: peakPending,
-                                      maxProcessingNs: maxProcessingNs, maxGapNs: maxGapNs, longGaps: longGaps,
-                                      longGapCount: longGapCount, sent: sent)
+                                      maxProcessingNs: maxProcessingNs, maxWaitNs: maxWaitNs,
+                                      maxPriorityWaitNs: maxPriorityWaitNs, maxGapNs: maxGapNs,
+                                      longGaps: longGaps, longGapCount: longGapCount, sent: sent)
             sent = 0
             received = 0
             peakPending = pending
             maxProcessingNs = 0
+            maxWaitNs = 0
+            maxPriorityWaitNs = 0
             maxGapNs = 0
             longGaps.removeAll(keepingCapacity: true)
             longGapCount = 0
@@ -191,14 +224,41 @@ final class PSUDPSocket: @unchecked Sendable {
 /// Moves a datagram from the receive thread to the stream queue as its only reference: a captured array would keep a
 /// second reference, and the in-place decryption would then copy it.
 private final class DatagramHandoff: @unchecked Sendable {
+    /// When the reader took it from the socket (`DispatchTime` nanoseconds).
+    let arrivedNs: UInt64
     // Written on the receive thread before the queue's block is submitted, taken once on the queue.
     private var bytes: [UInt8]
 
-    init(_ bytes: [UInt8]) { self.bytes = bytes }
+    init(_ bytes: [UInt8], arrivedNs: UInt64) {
+        self.bytes = bytes
+        self.arrivedNs = arrivedNs
+    }
 
     func take() -> [UInt8] {
         var taken: [UInt8] = []
         swap(&taken, &bytes)
         return taken
+    }
+}
+
+/// Datagrams waiting in arrival order; confined to the socket's lock.
+private struct DatagramLane {
+    private var items: [DatagramHandoff] = []
+    private var head = 0
+
+    mutating func append(_ datagram: DatagramHandoff) { items.append(datagram) }
+
+    mutating func pop() -> DatagramHandoff? {
+        guard head < items.count else { return nil }
+        let next = items[head]
+        head += 1
+        if head == items.count {
+            items.removeAll(keepingCapacity: true)
+            head = 0
+        } else if head >= 1024 {
+            items.removeFirst(head)
+            head = 0
+        }
+        return next
     }
 }
