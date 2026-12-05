@@ -414,6 +414,22 @@ simulator; a time under 1 ms after the hand-over is no presentation); `cpuPct` i
 the duration, `drops` (lost on the network, dropped before drawing, never presented) and `stalls` (windows that drew
 under half the stream's rate). `tools/bench/apple-ab-report.sh` prints the last summaries side by side.
 
+## Volume dial
+
+The hardware volume keys show one display-only dial on iPhone and iPad, over the shell and the stream (stream menu
+included), as DELOS for Android does (1.4.0, its `docs/gui/STREAM_MENU.md` §1.7): `VolumeDialHost` above the toasts,
+centred 864 of the stage's 1080 pixels down, 248 stage pixels, a glass circle with the gold level ring (radius 91, stroke
+8, 420 ms spring), the output's icon (speaker, headphones, headphones with a Bluetooth badge, muted) and the percentage;
+280 ms fade and 16 px rise, 240 ms exit, gone 1.5 s after the last change, at once with reduced motion. No focus, touch or
+controller target. A `MPVolumeView` kept in the window makes iOS leave its own volume display out; the dial follows the
+audio session's `outputVolume` (KVO) and the current route's first output.
+
+Limits: iOS reports the volume, not the key, so Volume Up at full and Volume Down at zero show nothing, and the dial shows
+the percentage of iOS's 16 steps (Android: 15). It uses the default palette on PlayStation streams (Android switches to the
+PlayStation palette). Apple TV's volume belongs to the TV or the receiver (the remote's volume button reaches no app) and
+the Mac's volume keys belong to the system, which shows its own display; neither shows the dial. Android's DualSense level
+matching has no counterpart: no DualSense audio path on Apple.
+
 ## The Metal renderer
 
 The second path of decision L4 (issues #9 and #12; it also prepares #11 HDR and #13 PyroWave, which need to draw

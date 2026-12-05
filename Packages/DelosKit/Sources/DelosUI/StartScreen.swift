@@ -480,6 +480,8 @@ public struct DelosRoot: View {
                     }
                 }
                 ToastHost(toasts: toasts)
+                // The hardware volume keys' dial, over the shell and the stream (iPhone and iPad)
+                if VolumeDialModel.isSupported { VolumeDialHost() }
             }
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }
