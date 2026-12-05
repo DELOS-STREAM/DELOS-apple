@@ -72,6 +72,17 @@ then at most one peak-strength line per second with nonzero haptics. A short bur
 No first-unit line means no valid PCM unit reached the reducer; classic rumble and adaptive triggers do not prove PCM
 arrival. Real-device feel still needs checking on an iPad with a DualSense; these tests do not exercise physical motors.
 
+### Raw DualSense haptics: the GameController limit
+
+Android plays the console's haptic PCM on a USB DualSense's voice coils (`PsStream.kt:151-178`: `listener.onHaptics`
+returns true and the motor fallback is skipped). GameController cannot do that on any Apple platform: a controller's
+haptics are only `GCDeviceHaptics.createEngine(withLocality:)` (the installed SDK's
+`GameController.framework/Headers/GCDeviceHaptics.h:37,56`), a Core Haptics engine that plays haptic events
+(continuous or transient, with intensity and sharpness). It has no PCM input or path to the controller's haptic audio
+channels. So on Apple the console's PCM drives the controller through that engine as strengths, Android's own fallback
+for a controller without the USB path. The only other route is the DualSense's USB audio interface, whose limits on iPad
+follow. Decision recorded in DELOS-apple #38 (2026-12-05).
+
 ### USB voice-coil routing constraints on iPad
 
 Android's `DualSenseHaptics.kt:12–15,62–82,95–112` opens a device-specific 48 kHz, four-channel audio output.
