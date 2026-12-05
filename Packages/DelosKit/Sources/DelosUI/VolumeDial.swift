@@ -147,7 +147,8 @@ struct VolumeDial: View {
     var body: some View {
         let muted = VolumeDialModel.percent(level) == 0
         ZStack {
-            Circle().fill(.ultraThinMaterial)
+            // Glass (DESIGN_SYSTEM: every translucent surface), tinted with the prototype's darker glass colour
+            GlassShape(Circle(), tint: RGBA(red: 0x0A / 255, green: 0x11 / 255, blue: 0x1D / 255, alpha: 0.72), role: .panel, share: 1)
             Circle().fill(LinearGradient(colors: [Self.glassTop, Self.glassBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
             Circle().strokeBorder(Self.text2.opacity(0.18), lineWidth: stage.px(1))
             Circle()
