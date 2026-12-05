@@ -94,6 +94,9 @@ struct StreamMenu: View {
     let focus: FocusModel
     let controller: StreamController
     let open: Bool
+    /// Where the statistics that stay over the open menu lie, stage pixels; nil while none do. The Screenshot button keeps
+    /// clear of them (Android `StreamMenuHost.statsInMenu`).
+    var statsBox: StageBox? = nil
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
@@ -104,6 +107,8 @@ struct StreamMenu: View {
     /// The horizontal center of each tile in the menu's space, stage pixels: the caret of the popover points at it.
     @State private var tileCenters: [BarItem: Double] = [:]
     @State private var cameraReturnID = Self.resumeID
+    /// The width of the game's name and the hints, stage pixels (Android `onHeadWidth`).
+    @State private var headWidth = 0.0
     @Environment(Toasts.self) private var toasts: Toasts?
 
     private typealias D = StreamDockLayout
@@ -117,23 +122,68 @@ struct StreamMenu: View {
 
     // MARK: Geometry
 
-    private var labelHeight: Double { D.labelSize * stage.textScale * M.labelLineHeight }
-    /// The caption's top edge below the tiles' top edge (below the label, its gap and 8).
-    private var captionTop: Double { D.tile + D.labelGap + labelHeight + M.captionGap + 8 }
-
     /// How far the dock rises so that its caption stays clear of the safe area (the home indicator).
-    private var lift: Double {
+    static func lift(_ stage: Stage) -> Double {
+        let labelHeight = D.labelSize * stage.textScale * M.labelLineHeight
+        // The caption's top edge below the tiles' top edge (below the label, its gap and 8)
+        let captionTop = D.tile + D.labelGap + labelHeight + M.captionGap + 8
         let bottom = stage.height - D.topFromBottom + captionTop + M.captionHeight(textScale: stage.textScale)
         return max(0, bottom - (stage.height - stage.safe.bottom - 16))
     }
 
     /// The tiles' top edge on the stage.
-    private var top: Double { stage.height - D.topFromBottom - lift }
+    static func tilesTop(_ stage: Stage) -> Double { stage.height - D.topFromBottom - lift(stage) }
+
+    /// A low compact stage has no room for the two hints one above the other: side by side there.
+    static func hintsInRow(_ stage: Stage) -> Bool { stage.compact && stage.height < 800 }
+
+    /// The top edge of the dock's head (the name over the hints) on [stage] (Android `dockHeadTop`).
+    static func headTop(_ stage: Stage) -> Double { M.dockHeadTop(tilesTop: tilesTop(stage), hintsInRow: hintsInRow(stage)) }
+
+    private var labelHeight: Double { D.labelSize * stage.textScale * M.labelLineHeight }
+    /// The caption's top edge below the tiles' top edge (below the label, its gap and 8).
+    private var captionTop: Double { D.tile + D.labelGap + labelHeight + M.captionGap + 8 }
+    private var lift: Double { Self.lift(stage) }
+    private var top: Double { Self.tilesTop(stage) }
 
     private var geometry: DockGeometry { DockGeometry(count: tiles.count, width: stage.width) }
 
+    /// The Screenshot button at rest, above the last tile ([StreamMenuLayout.screenshotButtonBox]).
+    private var cameraRest: StageBox {
+        M.screenshotButtonBox(geometry, tilesTop: top, width: M.cameraWidth(textScale: stage.textScale))
+    }
+
+    /// Whether the Screenshot button shows (Android `StreamMenuRoot`, owner 2026-12-05): it fades and shrinks away while it
+    /// would touch the open card and its caret, the name and hints, the focused tile's ring or the statistics over the
+    /// menu, and while the picker is up. Only iOS has the button.
+    private var cameraShows: Bool {
+        #if os(iOS)
+        guard controller.picker == nil else { return false }
+        let shift = popOpen ? M.dockShift : 0
+        var others: [StageBox] = []
+        if !headHidden(geometry) {
+            others.append(M.dockHeadBox(geometry, tilesTop: top, headTop: Self.headTop(stage), headWidth: headWidth, shift: shift))
+        }
+        if popOpen {
+            let page = controller.menu.shownPage
+            let place = PopoverPlacement.of(
+                page: page, content: controller.menuContent(page), anchorX: anchorX, stage: stage,
+                maxHeight: M.maxHeight(stageHeight: stage.height, lift: lift, top: stage.safe.top))
+            others.append(M.popoverBox(place, cardBottom: stage.height - M.popoverBottom - M.caretHeight - lift))
+        }
+        if let item = BarItem(id: focus.focused) ?? controller.menu.page.barItem, let center = tileCenters[item] {
+            others.append(M.tileRingBox(tileCenter: center, tilesTop: top, shift: shift))
+        }
+        if let statsBox { others.append(statsBox) }
+        return M.screenshotButtonShows(cameraRest.shifted(dx: 0, dy: shift), others: others)
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         let count = tiles.count
+        let cameraShows = cameraShows
         ZStack(alignment: .topLeading) {
             TimelineView(.animation(paused: !animating)) { timeline in
                 let now = timeline.date
@@ -142,9 +192,9 @@ struct StreamMenu: View {
                 ZStack(alignment: .topLeading) {
                     ScreenshotEffect(controller: controller)
                     backdrop(t: t, exitT: exitT)
-                    dock(t: t, exitT: exitT)
+                    dock(t: t, exitT: exitT, cameraShows: cameraShows)
                     #if os(iOS)
-                    camera(t: t, exitT: exitT)
+                    camera(t: t, exitT: exitT, shows: cameraShows)
                     #endif
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -207,24 +257,37 @@ struct StreamMenu: View {
             guard let opener = page.barItem, focus.focused != AnyHashable(opener.id) else { return }
             focus.focus(opener.id)
         }
+        // The button hiding under the focus gives it back to the tile it came from
+        .onChange(of: cameraShows) { _, shows in
+            guard !shows, focus.focused == AnyHashable(StreamScreenshot.focusID) else { return }
+            focus.focus(cameraReturnID)
+        }
     }
 
     #if os(iOS)
-    private func camera(t: Double, exitT: Double) -> some View {
+    /// The Screenshot button (Android `StreamCamera`, owner 2026-12-05): just above the tile row, its right edge on the last
+    /// tile's, sinking with the dock; it pops in and out on the popover's spring around its bottom-right corner as it shows
+    /// and hides ([shows]), and enters and leaves with the dock's head.
+    private func camera(t: Double, exitT: Double, shows: Bool) -> some View {
         let p = min(1, max(0, Motion.progress(t, delay: 60, duration: D.enter, Motion.easeOut)))
         let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
+        let rest = cameraRest
+        let sink = popOpen ? M.dockShift : 0
         return StreamCamera(focus: focus, screenshot: controller.screenshot, returnID: cameraReturnID) {
             controller.screenshot.capture(feedback: layers?.feedback) {
                 toasts?.show(L("stream_screenshot_failed"), icon: Symbols.error, kind: .error)
             }
         }
         .fixedSize()
-        .frame(width: stage.px(stage.width - 218), alignment: .trailing)
-        .offset(x: stage.px(109), y: stage.px(109 - (reducedMotion ? 0 : 24 * (1 - p))))
-        .opacity(p * (1 - leaving) * (popOpen || controller.picker != nil ? 0 : 1))
-        .animation(reducedMotion ? nil : .easeOut(duration: Motion.fade / 1000), value: popOpen)
-        .allowsHitTesting(open && !popOpen && controller.picker == nil)
-        .accessibilityHidden(popOpen || controller.picker != nil)
+        .scaleEffect(shows || reducedMotion ? 1 : M.hiddenScale, anchor: .bottomTrailing)
+        .opacity(shows ? 1 : 0)
+        .animation(reducedMotion ? nil : shows ? Motion.spring(Motion.popIn) : Motion.out(Motion.exit), value: shows)
+        .frame(width: stage.px(rest.right), alignment: .trailing)
+        .offset(y: stage.px(rest.top + sink + (reducedMotion ? 0 : 24 * (1 - p))))
+        .animation(reducedMotion ? nil : Motion.out(M.dockSink), value: popOpen)
+        .opacity(p * (1 - leaving))
+        .allowsHitTesting(open && shows)
+        .accessibilityHidden(!shows)
     }
     #endif
 
@@ -273,12 +336,12 @@ struct StreamMenu: View {
 
     // MARK: Dock
 
-    private func dock(t: Double, exitT: Double) -> some View {
+    private func dock(t: Double, exitT: Double, cameraShows: Bool) -> some View {
         let geometry = geometry
         let sink = popOpen ? M.dockShift : 0
         return ZStack(alignment: .topLeading) {
-            tilesRow(t: t, exitT: exitT, geometry: geometry)
-            DockHead(title: controller.appName, t: t, exitT: exitT, hidden: headHidden(geometry))
+            tilesRow(t: t, exitT: exitT, geometry: geometry, cameraShows: cameraShows)
+            DockHead(title: controller.appName, t: t, exitT: exitT, hidden: headHidden(geometry), onWidth: { headWidth = $0 })
                 .offset(x: stage.px(geometry.tilesLeft))
             DockCaption(text: caption, popOpen: popOpen || focus.focused == AnyHashable(StreamScreenshot.focusID), t: t, exitT: exitT)
                 .frame(width: stage.px(M.captionWidth), height: stage.px(M.captionHeight(textScale: stage.textScale)), alignment: .top)
@@ -309,13 +372,13 @@ struct StreamMenu: View {
         return StreamMenuText.caption(BarItem(id: focus.focused) ?? tiles.first ?? .resume, upscaler: controller.upscaler, capabilities: controller.capabilities)
     }
 
-    private func tilesRow(t: Double, exitT: Double, geometry: DockGeometry) -> some View {
+    private func tilesRow(t: Double, exitT: Double, geometry: DockGeometry, cameraShows: Bool) -> some View {
         let focusedIndex = tiles.firstIndex { focus.focused == AnyHashable($0.id) }
         let row = ZStack(alignment: .topLeading) {
             DockRing(index: focusedIndex ?? 0, t: t, exitT: exitT, count: tiles.count)
                 .opacity(focus.focused == AnyHashable(StreamScreenshot.focusID) ? 0 : 1)
             ForEach(Array(tiles.enumerated()), id: \.element) { index, item in
-                tile(item, index: index, t: t, exitT: exitT)
+                tile(item, index: index, t: t, exitT: exitT, cameraShows: cameraShows)
                     .offset(x: stage.px(D.tileLeft(index)))
             }
         }
@@ -338,7 +401,7 @@ struct StreamMenu: View {
         return AnyView(row.offset(x: stage.px(geometry.tilesLeft)))
     }
 
-    private func tile(_ item: BarItem, index: Int, t: Double, exitT: Double) -> some View {
+    private func tile(_ item: BarItem, index: Int, t: Double, exitT: Double, cameraShows: Bool) -> some View {
         let last = tiles.count - 1
         var moves: [FocusDirection: AnyHashable] = [:]
         // The dock wraps: Right on the last tile goes to the first, Left on the first to the last
@@ -347,7 +410,8 @@ struct StreamMenu: View {
             if index == last { moves[.right] = AnyHashable(tiles[0].id) }
         }
         #if os(iOS)
-        if !popOpen { moves[.up] = AnyHashable(StreamScreenshot.focusID) }
+        // Up goes to the Screenshot button while it shows
+        if cameraShows { moves[.up] = AnyHashable(StreamScreenshot.focusID) }
         #endif
         let works = StreamMenuNavigation.tileWorks(opensPage: item.page != nil, popoverOpen: popOpen)
         return FocusItem(
@@ -439,6 +503,8 @@ private struct DockHead: View {
     let exitT: Double
     /// The popover lies over it (a compact stage): it fades out.
     var hidden = false
+    /// Reports the width of the name and the hints, stage pixels (Android `onWidth`).
+    var onWidth: (Double) -> Void = { _ in }
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
@@ -473,7 +539,9 @@ private struct DockHead: View {
         Color.clear
             .frame(width: 0, height: 0)
             .overlay(alignment: .bottomLeading) {
-                block.frame(width: room, alignment: .leading).fixedSize().offset(y: -stage.px(M.headBottom))
+                block
+                    .onGeometryChange(for: Double.self) { $0.size.width } action: { onWidth($0 / stage.scale) }
+                    .frame(width: room, alignment: .leading).fixedSize().offset(y: -stage.px(M.headBottom))
             }
             .opacity(min(max(p, 0), 1) * (1 - leaving) * (hidden ? 0 : 1))
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: hidden)

@@ -156,6 +156,9 @@ final class MetalPipeline: @unchecked Sendable {
         var overloadReported = 0
         /// Refreshes that drew nothing because two drawings' GPU work was still running while a frame waited.
         var gpuBusySkipped = 0
+        /// The GPU time of DELOS Tide's generated drawings in this statistics window, seconds, and their count (the overlay's
+        /// Frame generation reading, Android `SharpenMeter.generationMs`).
+        var generation = (seconds: 0.0, count: 0)
         /// Smoothed GPU time per upscaled frame, milliseconds (Android `getGpuTimeMs`).
         var upscalerMilliseconds = 0.0
         var sharpen = SharpenMeter()
@@ -297,8 +300,9 @@ final class MetalPipeline: @unchecked Sendable {
     /// the refresh takes the next frame due before its latest drawing time, as Android's compositor latches the newest
     /// frame just before the refresh.
     private let parks: Bool
-    /// Debug builds: the A/B measurement's per-frame figures (``StreamAb``); nil while it is not armed.
-    let abFrames: AbFrames?
+    /// The per-frame figures of the A/B measurement (``StreamAb``) and of the statistics overlay (#162): always kept, a
+    /// few assignments under one lock per frame (Android starts them with the overlay, `setLiveStatsEnabled`).
+    let abFrames: AbFrames
 
     /// - Parameter ab: the debug A/B measurement (``StreamAb``): whether its figures are recorded, and whether the frames
     ///   are presented as Android presents them since DELOS-android #173 (`-ab_pacing new`) or as before (the default).
@@ -314,7 +318,7 @@ final class MetalPipeline: @unchecked Sendable {
         parks = pacing == .phaseLock || pacing == .fastVSync || pacing == .lowestLatency
             || (pacing == .balanced && !ab.legacyPacing)
         topAligned = options.topAligned
-        abFrames = ab.armed ? AbFrames(pacing: pacing, legacyPacing: ab.legacyPacing, fps: fps) : nil
+        abFrames = AbFrames(pacing: pacing, legacyPacing: ab.legacyPacing, fps: fps)
         state = Mutex(State(
             queue: FrameQueue(pacing: pacing, fps: fps, legacy: ab.legacyPacing), scaleMode: options.scaleMode,
             upscaler: options.upscaler))
@@ -426,7 +430,7 @@ final class MetalPipeline: @unchecked Sendable {
 
     func retime(fps: Int) {
         state.withLock { $0.queue.retime(fps: fps); $0.generationPacer = FrameGenerationPacer(fps: fps) }
-        abFrames?.setStreamFPS(fps)
+        abFrames.setStreamFPS(fps)
     }
 
     /// The rate the display link asks for, for the throughput line.
@@ -482,10 +486,8 @@ final class MetalPipeline: @unchecked Sendable {
             return s.queue.counters.dropped - dropped
         }
         guard let overflowed else { return }
-        if let abFrames {
-            abFrames.onDecoded(decodeSeconds: frame.handedSeconds)
-            abFrames.onSkipped(overflowed)
-        }
+        abFrames.onDecoded(decodeSeconds: frame.handedSeconds)
+        abFrames.onSkipped(overflowed)
         if let perf {
             perf.decodeReturned(seconds: frame.decodeSeconds)
             if unique { perf.queued() } else { perf.samePicture() }
@@ -571,7 +573,7 @@ final class MetalPipeline: @unchecked Sendable {
         // asynchronous VideoToolbox frames able to enter the freshly flushed queue.
         decoder.invalidate()
         pictureCadence.withLock { $0 = nil }
-        abFrames?.forgetPending()
+        abFrames.forgetPending()
         // The waiting refresh leaves the lock first: its drawable is released outside it (see `expireParked`)
         let released = state.withLock { s -> ParkedRefresh? in
             s.queue.flush()
@@ -648,7 +650,7 @@ final class MetalPipeline: @unchecked Sendable {
     private func tickLocked(_ tick: RefreshTick) -> ParkedRefresh? {
         guard state.withLock({ $0.accepting }) else { return nil }
         let now = clock()
-        abFrames?.setRefresh(tick.refresh)
+        abFrames.setRefresh(tick.refresh)
         var refresh = StreamPerf.Refresh(
             presentation: tick.presentation, lead: tick.presentation - now, budget: tick.deadline.map { $0 - now })
         guard parks else {
@@ -753,7 +755,7 @@ final class MetalPipeline: @unchecked Sendable {
                 generation: s.frameGeneration.enabled ? (last.frame.sourceTime ?? last.arrival, 0) : nil, ambient: ambient(last))
         }
         if let report { reportOverload(report) }
-        abFrames?.onSkipped(skipped)
+        abFrames.onSkipped(skipped)
         if let perf {
             perf.tick(refresh)
             perf.dropped(.skipped, count: skipped)
@@ -848,6 +850,7 @@ final class MetalPipeline: @unchecked Sendable {
         nonisolated(unsafe) let parts = work.upscale == nil ? nil : drawer.lastReport.map { ($0.preparation, $0.pass) }
         let mode = work.upscale == nil ? nil : drawer.lastReport?.mode
         let passes = drawer.lastPasses, timer = drawer.passTimer, parks = parks
+        let generated = (work.generation?.phase ?? 0) > 0
         commandBuffer.addCompletedHandler { [weak self, perf] buffer in
             let succeeded = buffer.status == .completed
             let late = succeeded && onDisplay && timing.gpuFinishedLate(at: buffer.gpuEndTime)
@@ -860,6 +863,7 @@ final class MetalPipeline: @unchecked Sendable {
                 s.presentation.gpuCompleted(ticket: ticket, succeeded: succeeded)
                 if late { s.lateRefreshes += 1 }
                 if parks, succeeded { s.gpuTimes.add(total) }
+                if generated, succeeded { s.generation = (s.generation.seconds + total, s.generation.count + 1) }
             }
             guard let perf else { return }
             perf.gpuFinished(
@@ -868,8 +872,10 @@ final class MetalPipeline: @unchecked Sendable {
         }
         commandBuffer.commit()
         let submitted = clock()
-        if let abFrames, work.due != nil, (work.generation?.phase ?? 0) == 0 {
-            abFrames.onReleased(sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted)
+        if work.due != nil, (work.generation?.phase ?? 0) == 0 {
+            abFrames.onReleased(
+                sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted,
+                completeAt: numbered.frame.handedSeconds.map { numbered.arrival - $0 })
         }
         if parks { state.withLock { $0.encodeTimes.add(submitted - timing.callback) } }
         perf?.drawingSubmitted(
@@ -899,7 +905,7 @@ final class MetalPipeline: @unchecked Sendable {
             return PresentedFrame(sequence: frame.sequence, due: frame.due, presentation: time)
         }
         guard let frame else { return false }
-        if let abFrames, !generated { abFrames.onPresented(sequence: frame.sequence, at: time) }
+        if !generated { abFrames.onPresented(sequence: frame.sequence, at: time) }
         observers.withLock { $0 }.presented?(frame)
         return true
     }
@@ -992,6 +998,10 @@ final class MetalPipeline: @unchecked Sendable {
             counters.renderLatency = s.renderLatency.summarize()
             counters.vrr = s.vrr
             counters.gpuBusySkipped = s.gpuBusySkipped
+            if s.frameGeneration.enabled, s.generation.count > 0 {
+                counters.generationMilliseconds = s.generation.seconds * 1000 / Double(s.generation.count)
+            }
+            s.generation = (0, 0)
             let sharpen = s.sharpen.summarize()
             if let report = s.upscaledOnScreen {
                 counters.upscalingMilliseconds = s.upscalerMilliseconds

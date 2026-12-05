@@ -222,13 +222,6 @@ enum StreamMenuLayout {
     static let labelDimmed = 0.4
     static let scrimPopover = 0.22
 
-    /// The compact statistics line at the top center (`StreamMenuLayout.STATS_COMPACT_*`): its top gap, its vertical padding, its
-    /// text size and its line height.
-    static let statsCompactTop = 20.0
-    static let statsCompactPaddingY = 8.0
-    static let statsCompactTextSize = 18.0
-    static let statsCompactLineHeight = 1.4
-
     // The popover
     static let popoverRadius = 44.0
     static let popoverPaddingX = 40.0
@@ -244,7 +237,8 @@ enum StreamMenuLayout {
     /// sunk tile's ring.
     static let popoverBottom = 322.0
     static let caretMinInset = 72.0
-    /// The card's gap to the left, right and top edges of the stage.
+    /// The card's gap to the left, right and top edges of the stage. It clears the Compact statistics pill at the top edge
+    /// (bottom edge 110, ``compactStatsBottom(safeTop:)``) by 10, so the pill can stay over the open menu.
     static let popoverMargin = 120.0
     static let hiddenScale = 0.86
 

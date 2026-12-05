@@ -42,6 +42,12 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Changed
 
+- **New stream statistics**: The Overlay tile shows a clearer glass panel with every step from the network to the screen,
+  a frame-time graph, jitter and judder, measured the way Moonlight measures them. Compact is a slim bar that pages
+  through the same readings. Statistics appear once the game is on screen and stay at the top while the stream menu is
+  open.
+- **Screenshot button**: In the stream menu it now sits just above the last tile and steps aside when something would
+  cover it.
 - **Quicker, steady frame pacing**: Balanced now shows the newest picture at every screen refresh and waits a moment for
   a frame that is just late, so the game reaches the screen sooner without skipped frames. Smoothest video and Balanced
   with FPS limit show every frame in turn without an extra wait.

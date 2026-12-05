@@ -41,6 +41,8 @@ public struct VideoPresentationCounters: Sendable, Equatable {
     public var sharpen: SharpenCost?
     /// Refresh callbacks blocked by the two-drawing GPU limit, cumulative; queued frames wait rather than being discarded.
     public var gpuBusySkipped: Int?
+    /// The average GPU time of DELOS Tide's generated drawings since the previous reading; nil while Tide draws none.
+    public var generationMilliseconds: Double?
     /// Variable refresh rate is active for this stream.
     public var vrr = false
     public var generatedFrames = 0
@@ -121,6 +123,18 @@ public struct StreamStatistics: Sendable, Equatable {
     public var encryption: StreamEncryption?
     /// Missing reassembled video frames in the window (the A/B summary's drops).
     public var lostFrames = 0
+    /// Complete video units received in the window, megabits per second: the video alone, without audio and control
+    /// (Android `StreamReceiveWindow.rateMbps`); nil without a unit.
+    public var receiveMbps: Double?
+    /// The standard deviation of the spacing of complete video units, milliseconds (Android `StreamReceiveWindow.jitterMs`);
+    /// nil with fewer than two spacings.
+    public var jitterMilliseconds: Double?
+    /// The statistics overlay's per-frame figures (Android `StreamMeasurements`); nil while the renderer measures none.
+    public var measurements: StreamMeasurements?
+    /// A PlayStation stream's own figures (Android `StreamStats.console`); nil for a PC stream.
+    public var console: ConsoleStatistics?
+    /// The bitrate the stream was asked for, kilobits per second (Android `diagBitrateKbps`); set by the stream screen.
+    public var targetKbps: Int?
 
     /// The delay summed up (`StreamStats.totalMs`): the network round trip, the PC's processing when it reports it, the
     /// decoding and the upscaler's pass. Nil without the network reading.
@@ -150,6 +164,12 @@ public final class VideoStatistics: Sendable {
         var renderer: VideoPresentationCounters?
         var rendererSampledAt: UInt64 = 0
         var rendererName = ""
+        /// The spacing of complete units (Android `StreamReceiveWindow`): the previous one's time, and Welford's running
+        /// mean and sum of squares of this window's spacings, microseconds.
+        var previousCompleteUs: UInt64?
+        var spacings = 0
+        var spacingMean = 0.0
+        var spacingM2 = 0.0
     }
 
     private let state = Mutex(State())
@@ -164,12 +184,24 @@ public final class VideoStatistics: Sendable {
         }
     }
 
-    /// No allocation, formatting, wall clock or UI work per frame.
-    func record(frameNumber: UInt32, bytes: Int, hostLatencyTenths: UInt16, hdr: Bool) {
+    /// No allocation, formatting, wall clock or UI work per frame. `completeUs`: when the unit was complete, microseconds
+    /// on any steady clock (0: unknown).
+    func record(frameNumber: UInt32, bytes: Int, hostLatencyTenths: UInt16, hdr: Bool, completeUs: UInt64 = 0) {
         state.withLock { s in
             s.frames += 1
             s.bytes += UInt64(max(0, bytes))
             s.hdr = hdr
+            if completeUs > 0 {
+                // Android `StreamReceiveWindow.record`: spacings over a second are a pause, not jitter
+                if let previous = s.previousCompleteUs, completeUs > previous, completeUs - previous < 1_000_000 {
+                    let delta = Double(completeUs - previous)
+                    s.spacings += 1
+                    let difference = delta - s.spacingMean
+                    s.spacingMean += difference / Double(s.spacings)
+                    s.spacingM2 += difference * (delta - s.spacingMean)
+                }
+                s.previousCompleteUs = completeUs
+            }
             if let previous = s.previousFrame {
                 let advance = frameNumber &- previous
                 // Duplicates/reordering do not create an enormous gap; UInt32 rollover is valid.
@@ -242,6 +274,9 @@ public final class VideoStatistics: Sendable {
                 queueWaitingPeak: extra.queueWaitingPeak, repeatedRefreshesPerSecond: extra.repeatedRefreshesPerSecond,
                 lateRefreshesPerSecond: extra.lateRefreshesPerSecond)
             result.lostFrames = Int(s.lost)
+            // Android `StreamReceiveWindow.drain`
+            result.receiveMbps = s.frames > 0 ? Double(s.bytes) * 8 / seconds / 1_000_000 : nil
+            result.jitterMilliseconds = s.spacings >= 2 ? (s.spacingM2 / Double(s.spacings)).squareRoot() / 1000 : nil
             if let renderer {
                 result.gameFPS = extra.gameFPS
                 result.onePercentLowFPS = renderer.onePercentLowFPS
@@ -255,6 +290,7 @@ public final class VideoStatistics: Sendable {
             s.sampledAt = now
             s.frames = 0; s.bytes = 0; s.received = 0; s.lost = 0
             s.hostCount = 0; s.hostSum = 0; s.hostMinimum = .greatestFiniteMagnitude; s.hostMaximum = 0
+            s.spacings = 0; s.spacingMean = 0; s.spacingM2 = 0
             return result
         }
     }
@@ -325,6 +361,11 @@ public actor StreamStatisticsSource {
     private var abRecorder: AbRecorder?
     private var abNoted = false
     private var abLostFrames = 0
+    /// A console stream's own figures (Android `PsConnection.consoleStats`); nil for a PC stream.
+    private let console: (@Sendable () async -> ConsoleStatistics?)?
+    /// The previous console reading's repaired frames and its time, for the repairs per second
+    /// (Android `DelosStreamActivity.onPerfStats`).
+    private var lastRepaired: (frames: Int, at: Double)?
 
     public init(video: VideoStatistics, renderer: any VideoRenderer, session: StreamSession, watchdog: WatchdogVideoRenderer) {
         self.video = video
@@ -332,16 +373,20 @@ public actor StreamStatisticsSource {
         self.session = session
         self.watchdog = watchdog
         roundTrip = nil
+        console = nil
         abSource = "gamestream"
     }
 
-    /// A console session supplies its measured reliable-message RTT without creating a PC streaming core.
+    /// A console session supplies its measured reliable-message RTT without creating a PC streaming core, and its own
+    /// figures (the bitrate it aims at, FEC repairs, keyframe waits).
     public init(video: VideoStatistics, renderer: any VideoRenderer, watchdog: WatchdogVideoRenderer,
-                roundTrip: @escaping @Sendable () async -> (rtt: Duration, variance: Duration)?) {
+                roundTrip: @escaping @Sendable () async -> (rtt: Duration, variance: Duration)?,
+                console: @escaping @Sendable () async -> ConsoleStatistics?) {
         self.video = video
         self.renderer = renderer
         self.watchdog = watchdog
         self.roundTrip = roundTrip
+        self.console = console
         session = nil
         abSource = "ps"
     }
@@ -357,13 +402,28 @@ public actor StreamStatisticsSource {
         var reading = video.sample(
             renderer: presentation, roundTrip: roundTrip, videoPackets: packets?.packets ?? 0, fecPackets: packets?.fecPackets ?? 0)
         reading?.encryption = await session?.encryption
-        if let reading, StreamAb.current.armed { recordAB(reading) }
+        let now = Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
+        // One window of the per-frame figures for the overlay and the A/B measurement (Android drains it once for both)
+        let window = renderer.abFrames?.drain(now: now)
+        if let frames = renderer.abFrames, let window, window.seconds > 0 {
+            reading?.measurements = StreamMeasurements(window: window, frames: frames, streamFPS: frames.streamFPS)
+            reading?.measurements?.generationMilliseconds = presentation?.generationMilliseconds
+            reading?.measurements?.colourMilliseconds = presentation?.sharpen.flatMap { $0.gpuTimed ? $0.prepareAverageMilliseconds : nil }
+        }
+        if let console, let figures = await console() {
+            reading?.console = figures
+            if let last = lastRepaired, now > last.at, figures.repairedFrames >= last.frames {
+                reading?.console?.repairedPerSecond = Double(figures.repairedFrames - last.frames) / (now - last.at)
+            }
+            lastRepaired = (figures.repairedFrames, now)
+        }
+        if let reading, StreamAb.current.armed { recordAB(reading, window: window, now: now) }
         return reading
     }
 
     /// One statistics window of the A/B measurement (Android `MediaCodecDecoderRenderer.recordAbWindow`): the renderer's
     /// frame figures and this window's network figures; unknown values stay unknown, never 0.
-    private func recordAB(_ reading: StreamStatistics) {
+    private func recordAB(_ reading: StreamStatistics, window: AbFrames.Window?, now: Double) {
         guard let frames = renderer.abFrames else {
             if !abNoted {
                 abNoted = true
@@ -371,7 +431,6 @@ public actor StreamStatisticsSource {
             }
             return
         }
-        let now = Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
         abLostFrames += reading.lostFrames
         let recorder: AbRecorder
         if let abRecorder {
@@ -385,7 +444,7 @@ public actor StreamStatisticsSource {
                 renderer.upscalerSettings.enabled ? "on" : "off", reading.codec, reading.hdr ? " HDR" : "", reading.width,
                 reading.height, frames.streamFPS, frames.displayHz.map { AbMetrics.number($0) + "Hz" } ?? "-"))
         }
-        guard let window = frames.drain(now: now) else { return }
+        guard let window else { return }
         let network = AbRecorder.Network(
             receivedFPS: reading.incomingFPS, lossPercent: reading.lostFramesPercent,
             rttMilliseconds: reading.networkMilliseconds, rttVarianceMilliseconds: reading.networkVarianceMilliseconds,
@@ -398,5 +457,78 @@ public actor StreamStatisticsSource {
     public func finishAB() {
         guard let abRecorder, let frames = renderer.abFrames else { return }
         abRecorder.summary(drops: abLostFrames + frames.droppedTotal, now: Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000)
+    }
+}
+
+/// The statistics overlay's per-frame figures of one window (Android `StreamMeasurements`, #162): Moonlight's decode, the
+/// frame wait, queue, hand-off and render-plus-sync stages, the frame complete to its presentation, the cadence of what
+/// the display really presented (its real presented times, `presentedTime`), and the display's refresh. A figure nobody
+/// measured is nil, never 0.
+public struct StreamMeasurements: Sendable, Equatable {
+    public var decodedFPS: Double?
+    public var decodeMilliseconds: Double?
+    public var frameWaitMilliseconds: Double?
+    public var handOffMilliseconds: Double?
+    public var completeToPresentMilliseconds: Double?
+    public var presentedOnePercentLowFPS: Double?
+    public var refreshHz: Double?
+    /// The last presentation intervals, milliseconds, oldest first (the trace); nil with fewer than two.
+    public var presentIntervalsMilliseconds: [Double]?
+    public var judderPerSecond: Double?
+    public var queueMilliseconds: Double?
+    public var renderSyncMilliseconds: Double?
+    /// DELOS Tide's generated drawings' GPU time.
+    public var generationMilliseconds: Double?
+    /// The colour conversion before Sharpen only (its preparation).
+    public var colourMilliseconds: Double?
+
+    public init() {}
+
+    /// The figures of [window] and of [frames]' presentations (Android `MediaCodecDecoderRenderer`, the overlay's
+    /// `StreamMeasurements`), for a stream at [streamFPS].
+    public init(window: AbFrames.Window, frames: AbFrames, streamFPS: Int) {
+        decodedFPS = Double(window.decoded) / window.seconds
+        decodeMilliseconds = window.decode?.averageMilliseconds
+        frameWaitMilliseconds = window.frameWait?.averageMilliseconds
+        handOffMilliseconds = window.handOff?.averageMilliseconds
+        completeToPresentMilliseconds = window.completeToPresent?.averageMilliseconds
+        presentedOnePercentLowFPS = frames.presentedOnePercentLowFPS
+        refreshHz = frames.displayHz
+        let intervals = frames.presentIntervals
+        presentIntervalsMilliseconds = intervals.count >= 2 ? intervals : nil
+        judderPerSecond = Self.judder(intervals, fps: streamFPS)
+        queueMilliseconds = window.queue?.averageMilliseconds
+        renderSyncMilliseconds = window.renderSync?.averageMilliseconds
+    }
+
+    /// Missed frame opportunities per second, estimated from validated presentation intervals rather than display refresh
+    /// repeats (Android `statsJudder`): an interval of n frame times missed n − 1.
+    public static func judder(_ intervals: [Double], fps: Int) -> Double? {
+        guard intervals.count >= 2, fps > 0 else { return nil }
+        var duration = 0.0
+        var missed = 0
+        for interval in intervals {
+            duration += interval
+            missed += max(0, Int((interval * Double(fps) / 1000).rounded()) - 1)
+        }
+        return Double(missed) * 1000 / duration
+    }
+}
+
+/// A console stream's figures since it started (Android `ConsoleStats`): the bitrate the console aims at (its connection
+/// quality message; nil before the first), frames FEC repaired and lost, and how often the picture waited for a keyframe.
+public struct ConsoleStatistics: Sendable, Equatable {
+    public var targetKbps: Int?
+    public var repairedFrames: Int
+    public var lostFrames: Int
+    public var keyframeWaits: Int
+    /// FEC repairs per second since the previous reading; nil on the first.
+    public var repairedPerSecond: Double?
+
+    public init(targetKbps: Int?, repairedFrames: Int, lostFrames: Int, keyframeWaits: Int) {
+        self.targetKbps = targetKbps
+        self.repairedFrames = repairedFrames
+        self.lostFrames = lostFrames
+        self.keyframeWaits = keyframeWaits
     }
 }

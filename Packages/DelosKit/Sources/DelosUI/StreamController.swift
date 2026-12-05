@@ -1485,9 +1485,12 @@ final class StreamController {
                 var elapsed = 0
                 while !Task.isCancelled {
                     try await Task.sleep(for: .seconds(1))
-                    let reading = await source.sample()
+                    var reading = await source.sample()
                     guard !Task.isCancelled else { return }
                     guard let self else { return }
+                    // The bitrate asked for (Android `diagBitrateKbps`): the menu's live change, else the launch's
+                    let target = self.currentBitrateKbps
+                    reading?.targetKbps = target > 0 ? target : nil
                     self.statistics = reading
                     elapsed += 1
                     if abSeconds > 0, elapsed == abSeconds {

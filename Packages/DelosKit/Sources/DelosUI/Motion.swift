@@ -92,6 +92,17 @@ enum Motion {
     static let popFromPill = 0.6
     static let dialogFromScale = 0.96
 
+    /// A box that rolls up to its header and unrolls again (the Full statistics under the stream menu, #162; Android
+    /// `Motion.ROLL_STEP`, ui/Motion.kt:152-163): its second part (the box after the readings sank, or the readings after the
+    /// box grew) starts this long after the first. The box takes ``popIn``, the readings ``rowIn`` ``staggerRow`` apart, all
+    /// on ``easeSpring``.
+    static let rollStep = 260.0
+    /// Stage pixels a rolling box springs past its end height: taller when it unrolls, shorter when it rolls up.
+    static let rollBounce = 8.0
+    /// The most ``easeSpring`` overshoots, as a share of its distance (about .098); a rolling box is ``rollBounce`` past its
+    /// end there.
+    static let springPeak: Double = (1..<200).map { easeSpring(Double($0) / 200) }.max()! - 1
+
     /// The eased progress of an animation of [duration] ms that starts [delay] ms after 0, at [time] ms.
     static func progress(_ time: Double, delay: Double, duration: Double, _ easing: CubicBezier) -> Double {
         easing(min(max((time - delay) / duration, 0), 1))

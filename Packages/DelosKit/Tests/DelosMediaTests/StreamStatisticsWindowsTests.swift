@@ -59,22 +59,53 @@ import Testing
         #expect(cost.map { abs(($0.prepareAverageMilliseconds ?? 0) - 0.5) < 1e-9 } == true)
     }
 
-    @Test func theRowsReadAsAndroidsPanel() {
-        var stats = sampled()
-        stats.renderLatency = StageSummary(count: 60, averageMilliseconds: 12.34, p95Milliseconds: 15.06, maximumMilliseconds: 21)
-        stats.onePercentLowFPS = 57.94
-        stats.upscalingMilliseconds = 1.234
-        stats.sharpen = SharpenCost(
-            gpuTimed: true, passAverageMilliseconds: 0.42, passMaximumMilliseconds: 0.9, prepareAverageMilliseconds: 0.31,
-            prepareMaximumMilliseconds: 0.5, prepareName: "conversion", samples: 60)
-        stats.gpuBusySkippedPerSecond = 12
-        #expect(stats.renderLatencyText == "12.3 / 15.1 / 21.0 ms avg/p95/max")
-        #expect(stats.onePercentLowText == "57.9 FPS")
-        #expect(stats.upscalingText == "1.23 ms")
-        #expect(stats.sharpenPassText == "0.42 ms avg / 0.90 max · conversion 0.31 ms")
-        #expect(stats.frameQueueText?.hasSuffix("12.0 GPU busy /s") == true)
-        stats.upscalingMilliseconds = 0
-        #expect(stats.upscalingText == nil)
+    /// Android `StreamStatsMeasurementTest.receiveRateUsesVideoBytesAndJitterUsesCompleteFrameSpacing`.
+    @Test func theReceiveRateCountsVideoBytesAndJitterTheSpacingOfCompleteFrames() throws {
+        let video = VideoStatistics()
+        video.configure(width: 1920, height: 1080, codec: "HEVC", now: 0)
+        for (number, complete) in [(1, 100_000), (2, 110_000), (3, 122_000)] {
+            video.record(frameNumber: UInt32(number), bytes: 10_000, hostLatencyTenths: 0, hdr: false, completeUs: UInt64(complete))
+        }
+        let s = try #require(video.sample(renderer: nil, roundTrip: nil, now: 1_000_000_000))
+        #expect(abs(try #require(s.receiveMbps) - 0.24) < 1e-9)
+        #expect(abs(try #require(s.jitterMilliseconds) - 1) < 1e-9)
+        // A window without a complete frame has no rate and no jitter, not 0
+        let empty = try #require(video.sample(renderer: nil, roundTrip: nil, now: 2_000_000_000))
+        #expect(empty.receiveMbps == nil && empty.jitterMilliseconds == nil)
+    }
+
+    /// Android `StreamStatsMeasurementTest.anEchoedRenderTimeUsesTheCompositorEstimateOrNothing`, with Apple's real presented
+    /// times: a time right at the hand-over is no presentation; a real one gives complete to present, render and sync, and
+    /// the trace's intervals.
+    @Test func onlyARealPresentationReachesTheOverlaysStagesAndTrace() throws {
+        let frames = AbFrames(pacing: .balanced, legacyPacing: false, fps: 60)
+        _ = frames.drain(now: 0)
+        frames.onReleased(sequence: 0, decodedAt: 0.011, releaseStart: 0.012, releaseEnd: 0.013, completeAt: 0.010)
+        frames.onPresented(sequence: 0, at: 0.0125)
+        let echoed = try #require(frames.drain(now: 0.1))
+        #expect(echoed.completeToPresent == nil && echoed.renderSync == nil)
+        #expect(abs(try #require(echoed.queue?.averageMilliseconds) - 1) < 1e-9)
+
+        frames.onReleased(sequence: 1, decodedAt: 0.101, releaseStart: 0.102, releaseEnd: 0.103, completeAt: 0.100)
+        frames.onPresented(sequence: 1, at: 0.106)
+        frames.onReleased(sequence: 2, decodedAt: 0.181, releaseStart: 0.182, releaseEnd: 0.183, completeAt: 0.180)
+        frames.onPresented(sequence: 2, at: 0.192)
+        let shown = try #require(frames.drain(now: 0.2))
+        #expect(abs(try #require(shown.completeToPresent?.averageMilliseconds) - 9) < 1e-9)
+        #expect(abs(try #require(shown.renderSync?.averageMilliseconds) - 7) < 1e-9)
+        #expect(frames.presentIntervals.count == 1)
+        #expect(abs(frames.presentIntervals[0] - 86) < 1e-9)
+        // A flush forgets the cadence: the next presentation starts a new trace
+        frames.forgetPending()
+        #expect(frames.presentIntervals.isEmpty)
+    }
+
+    /// Android `statsJudder`: an interval of n frame times missed n − 1 opportunities.
+    @Test func judderCountsMissedFrameOpportunitiesPerSecond() throws {
+        let judder = try #require(StreamMeasurements.judder([16.7, 33.3, 16.7], fps: 60))
+        #expect(abs(judder - 1000 / 66.7) < 1e-9)
+        #expect(StreamMeasurements.judder([16.7], fps: 60) == nil)
+        #expect(StreamMeasurements.judder([16.7, 16.7], fps: 0) == nil)
     }
 
     @Test func theRendererWindowsReachTheStatistics() {

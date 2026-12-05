@@ -36,8 +36,6 @@ import Testing
         #expect(s.repeatedRefreshesPerSecond == 3)
         #expect(s.lateRefreshesPerSecond == 1.5)
         #expect(abs(try #require(s.presentationDelayMilliseconds) - 2) < 1e-9)
-        #expect(s.decodingText == "2.00 ms · 120.0 FPS")
-        #expect(s.frameQueueText == "0.5 avg / 2 max waiting · 6.0 skipped /s · 3.0 repeated /s · 1.5 late /s")
     }
 
     @Test func theDisplayLayerReportsOnlyWhatTheSystemCounts() throws {
@@ -54,14 +52,12 @@ import Testing
         #expect(s.decodeMilliseconds == nil)
         #expect(s.queueWaitingAverage == nil)
         #expect(s.lateRefreshesPerSecond == nil)
-        #expect(s.decodingText == nil)
-        #expect(s.frameQueueText == "20.0 skipped /s")
     }
 
     @Test func aRendererWithoutCountersLeavesTheReadingsEmpty() throws {
         let c = collector(renderer: "AVSampleBufferDisplayLayer")
         let s = try #require(c.sample(renderer: nil, roundTrip: nil, now: 1_000_000_000))
-        #expect(s.decodedFPS == nil && s.droppedFramesPerSecond == nil && s.frameQueueText == nil)
+        #expect(s.decodedFPS == nil && s.droppedFramesPerSecond == nil && s.queueWaitingAverage == nil)
     }
 
     @Test func aResetOfTheDecodeCounterDoesNotGiveNegativeRates() throws {

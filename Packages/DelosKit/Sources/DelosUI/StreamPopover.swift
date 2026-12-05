@@ -7,6 +7,22 @@ struct PopoverPlacement: Equatable {
     var width: Double
     var caretX: Double
     var height: Double
+
+    /// The card of [page] with [content] above the tile at [anchorX], between the margins, as tall as its rows and help need
+    /// up to [maxHeight] (the Screenshot button keeps clear of it too, ``screenshotButtonShows(_:others:)``).
+    static func of(page: MenuPage, content: StreamMenuContent, anchorX: Double, stage: Stage, maxHeight: Double) -> PopoverPlacement {
+        typealias M = StreamMenuLayout
+        let margin = M.popoverMargin + max(stage.safe.leading, stage.safe.trailing)
+        let width = M.popoverWidth(page, stageWidth: stage.width, margin: margin)
+        let left = M.popoverLeft(anchorX: anchorX, width: width, stageWidth: stage.width, margin: margin)
+        let rows: Int
+        switch content {
+        case .rows(let list): rows = list.count
+        case .pills: rows = 1
+        }
+        let height = min(M.naturalHeight(rows: rows, textScale: stage.textScale), maxHeight)
+        return PopoverPlacement(left: left, width: width, caretX: M.caretCenter(anchorX: anchorX, left: left, width: width), height: height)
+    }
 }
 
 /// The popover of the stream menu (`StreamMenuPopover` of DELOS for Android): a frosted card above the tile that opened it
@@ -66,7 +82,7 @@ private struct StreamPopover: View {
         let menu = controller.menu
         let page = menu.shownPage
         let content = controller.menuContent(page)
-        let place = placement(page: page, content: content)
+        let place = PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: maxHeight)
         let shape = StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1))
         let tip = UnitPoint(x: place.caretX / place.width, y: (place.height + M.caretHeight / 2) / (place.height + M.caretHeight))
         let visible = appeared && !leaving
@@ -90,20 +106,6 @@ private struct StreamPopover: View {
         .offset(x: stage.px(place.left), y: stage.px(bottom - place.height))
         .animation(menu.morph && !reducedMotion ? Self.follow : nil, value: place)
         .onAppear { appeared = true }
-    }
-
-    /// The card above its tile, between the margins, as tall as its rows and help need up to the shared maximum.
-    private func placement(page: MenuPage, content: StreamMenuContent) -> PopoverPlacement {
-        let margin = M.popoverMargin + max(stage.safe.leading, stage.safe.trailing)
-        let width = M.popoverWidth(page, stageWidth: stage.width, margin: margin)
-        let left = M.popoverLeft(anchorX: anchorX, width: width, stageWidth: stage.width, margin: margin)
-        let rows: Int
-        switch content {
-        case .rows(let list): rows = list.count
-        case .pills: rows = 1
-        }
-        let height = min(M.naturalHeight(rows: rows, textScale: stage.textScale), maxHeight)
-        return PopoverPlacement(left: left, width: width, caretX: M.caretCenter(anchorX: anchorX, left: left, width: width), height: height)
     }
 
     private func glass(_ shape: StreamCardShape) -> some View {

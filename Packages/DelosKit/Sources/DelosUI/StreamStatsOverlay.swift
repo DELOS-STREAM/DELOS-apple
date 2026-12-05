@@ -4,109 +4,187 @@ import DelosMedia
 import Foundation
 import SwiftUI
 
-/// Android's statistics overlay (`StreamStatsPanel`, StreamStats.kt:196-293): the full panel in the profile's corner
-/// (`ui_stats_position`), or the compact line at the top center. Technical units match Android; every phrase comes from its
-/// catalog. The frame rate is Android's green (`FPS_GREEN`).
+/// The statistics overlay as approved in `build/stats-proto` (DELOS for Android `StatsOverlay`, StatsOverlay.kt:79-150, #162):
+/// Full is the C panel (660 stage px, a 62 % plate of Liquid Glass with an accent wash, the frame-time trace, grouped
+/// two-column readings) in the profile's corner (`ui_stats_position`); Compact the F capsule (Liquid Glass, the sign, three
+/// pins, one cross-fading page of fixed slots spread over the remaining width, the page marker) at the top or bottom edge.
+/// Every reading has a fixed right-aligned JetBrains Mono slot; an unavailable one shows "—".
+///
+/// [motion] is the panel's appearing and going and Full's roll-up under the open menu (``StatsMotion``); [pageEpoch] is when
+/// Compact was turned on, its page clock.
 struct StreamStatsOverlay: View {
     let statistics: StreamStatistics
-    let overlay: StatisticsOverlay
+    let compact: Bool
     var position = StatsPosition.topLeft
     var sentFPS: Double = 0
+    let motion: StatsMotion
+    var pageEpoch = Date.distantPast
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
+    @Environment(\.reducedMotion) private var reducedMotion
 
-    /// The frame rate's colour in both forms (`FPS_GREEN`, StreamStats.kt:322).
-    static let fpsGreen = RGBA(red: 0x7E / 255, green: 0xE2 / 255, blue: 0xA8 / 255)
+    private typealias M = StreamMenuLayout
+
+    /// How long one Compact page stays before the next one cross-fades in (Android `STATS_PAGE_MS`).
+    static let pageSeconds = 5.0
 
     var body: some View {
-        switch overlay {
-        case .off: EmptyView()
-        case .full: fullPanel
-        case .compact: compactLine
-        }
-    }
-
-    /// The compact line: one capsule of text at the top center (`CompactLine`): 18 px text, 24 px beside it and 8 px
-    /// above and below, 20 px under the top of the stage. A compact stage may break it in two balanced, centered lines, only after a
-    /// separator.
-    private var compactLine: some View {
-        let wraps = stage.compact
-        let runs = StatisticsLine.runs(statistics, tail: L("stream_stats_compact_tail"), low: L("stream_stats_compact_low"))
-        let shape = Capsule()
-        func figures(_ text: String) -> String { wraps ? StatisticsLine.keepingFiguresTogether(text) : text }
-        return runs.reduce(Text(verbatim: "")) { text, run in
-            text + Text(verbatim: figures(run.text)).foregroundStyle(color(run.metric))
-        }
-            .font(DelosFonts.figtree(stage.tpx(StreamMenuLayout.statsCompactTextSize)))
-            .lineSpacing(stage.tpx(StreamMenuLayout.statsCompactTextSize) * (StreamMenuLayout.statsCompactLineHeight - 1.2))
-            .multilineTextAlignment(.center)
-            .monospacedDigit()
-            .foregroundStyle(colors.text.color)
-            .padding(.horizontal, stage.px(24))
-            .padding(.vertical, stage.px(StreamMenuLayout.statsCompactPaddingY))
-            .background { GlassShape(shape, tint: colors.surface, role: .panel) }
-            .overlay { shape.stroke(colors.line.color, lineWidth: stage.px(1)) }
-            .padding(.horizontal, stage.px(40 + max(stage.safe.leading, stage.safe.trailing)))
-            .padding(.top, stage.px(StreamMenuLayout.statsCompactTop + stage.safe.top))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .environment(\.glassOverMedia, true)
-            .allowsHitTesting(false)
-    }
-
-    @ViewBuilder private var fullPanel: some View {
-        let readings = rows
-        VStack(alignment: .leading, spacing: stage.px(10)) {
-            HStack(spacing: 0) {
-                Text(verbatim: "\(statistics.width) × \(statistics.height) · ")
-                if let game = statistics.gameFPS {
-                    figureText(number(game), health: .fps(game, sent: sentFPS), good: Self.fpsGreen.color)
-                    Text(verbatim: " / \(number(statistics.renderingFPS)) FPS" + (statistics.vrr ? " VRR" : ""))
-                        .foregroundStyle(Self.fpsGreen.color)
+        // Formatted once per reading, not per animation frame
+        let readings = values
+        let labels = names
+        TimelineView(.animation(paused: !motion.running)) { timeline in
+            // Settled, the values are final at any time; running, every frame takes the timeline's
+            let now = motion.running ? statsClock(timeline.date) : statsClock()
+            if motion.visible(at: now) {
+                if compact {
+                    compactPill(now: now, readings: readings, labels: labels)
                 } else {
-                    figureText(number(statistics.renderingFPS), health: .fps(statistics.renderingFPS, sent: sentFPS), good: Self.fpsGreen.color)
-                    Text(verbatim: " FPS" + (statistics.vrr ? " VRR" : ""))
-                }
-                Text(verbatim: " · \(statistics.codec)\(statistics.hdr ? " HDR" : "")")
-            }
-            .font(DelosFonts.figtree(stage.tpx(20), .semibold))
-            // The upscaler's sizes under the first line: the stream, what it reconstructs at, the picture (StreamStats.kt:246-252)
-            if let upscale = statistics.upscale {
-                Text(verbatim: UpscalerSizeText.statistics(streamWidth: statistics.width, streamHeight: statistics.height, sizes: upscale))
-                    .font(DelosFonts.figtree(stage.tpx(17)))
-                    .foregroundStyle(colors.text.color.opacity(0.75))
-            }
-            Grid(alignment: .leading, horizontalSpacing: stage.px(24), verticalSpacing: 0) {
-                ForEach(readings.indices, id: \.self) { index in
-                    GridRow {
-                        Text(readings[index].label).foregroundStyle(colors.text2.color)
-                        figureText(readings[index].value, health: rowHealth(readings[index].label))
-                    }
-                    .frame(minHeight: stage.px(25.5), alignment: .leading)
+                    fullPanel(now: now, readings: readings, labels: labels)
                 }
             }
-            .font(DelosFonts.figtree(stage.tpx(17)))
         }
-        .monospacedDigit()
-        .foregroundStyle(colors.text.color)
-        .padding(.horizontal, stage.px(22))
-        .padding(.vertical, stage.px(16))
-        .background {
-            GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: colors.surface, role: .panel)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: stage.px(18)).stroke(colors.line.color, lineWidth: stage.px(1))
-        }
-        .fixedSize()
-        .padding(.leading, stage.px(40 + stage.safe.leading))
-        .padding(.trailing, stage.px(40 + stage.safe.trailing))
-        .padding(.top, stage.px(32 + stage.safe.top))
-        .padding(.bottom, stage.px(32 + stage.safe.bottom))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Self.alignment(position))
         .environment(\.glassOverMedia, true)
         .allowsHitTesting(false)
     }
 
-    /// Where the full panel sits for [position] (StreamStats.kt:188-206).
+    // MARK: Shared
+
+    private var locale: Locale { Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en") }
+
+    /// The readings in ``StatsMetric`` order.
+    private var values: [String] {
+        statsValues(statistics, active: L("stats_overlay_active"), inactive: L("stats_overlay_inactive"),
+                    encryption: statistics.encryption.map(statsEncryptionText), locale: locale)
+    }
+
+    /// The readings' names; jitter is the standard deviation of frame spacing, its symbol JetBrains Mono's own.
+    private var names: [String] {
+        StatsMetric.allCases.map { $0 == .jitter ? L(Self.labelKey($0)) + " σ" : L(Self.labelKey($0)) }
+    }
+
+    static func labelKey(_ metric: StatsMetric) -> String {
+        switch metric {
+        case .received: "stats_overlay_received"
+        case .decoded: "stats_overlay_decoded"
+        case .drawn: "stats_overlay_drawn"
+        case .low: "stats_overlay_low"
+        case .jitter: "stats_overlay_jitter"
+        case .judder: "stats_overlay_judder"
+        case .complete: "stats_overlay_complete"
+        case .host: "stats_overlay_host"
+        case .decode: "stats_overlay_decode"
+        case .queue: "stats_overlay_queue"
+        case .wait: "stats_overlay_wait"
+        case .handoff: "stats_overlay_handoff"
+        case .render: "stats_overlay_render"
+        case .upscale: "stats_overlay_upscale"
+        case .generation: "stats_overlay_generation"
+        case .pyrowave: "stats_overlay_pyrowave"
+        case .colour: "stats_overlay_colour"
+        case .sharpen: "stats_overlay_sharpen"
+        case .rtt: "stats_overlay_rtt"
+        case .variation: "stats_overlay_variation"
+        case .loss: "stats_overlay_loss"
+        case .target: "stats_overlay_target"
+        case .receiveRate: "stats_overlay_rate"
+        case .repairs: "stats_overlay_repairs"
+        case .keyframeWaits: "stats_overlay_keyframe"
+        case .resolution: "stats_overlay_resolution"
+        case .codec: "stats_overlay_codec"
+        case .range: "stats_overlay_range"
+        case .decoder: "stats_overlay_decoder"
+        case .display: "stats_overlay_display"
+        case .vrr: "stats_overlay_vrr"
+        case .gameShown: "stats_overlay_game"
+        case .encryption: "stats_overlay_encryption"
+        }
+    }
+
+    /// Compact's page tags in ``StatsMetric/pages`` order; the three timing pages are numbered (Android `pageTag`).
+    private func pageTag(_ section: Int) -> String {
+        switch section {
+        case 0: L("stats_overlay_page_cadence")
+        case 1, 2, 3: L("stats_overlay_page_timing", section)
+        case 4: L("stats_overlay_link")
+        case 5: L("stats_overlay_recovery")
+        case 6: L("stats_overlay_picture")
+        default: L("stats_overlay_output")
+        }
+    }
+
+    /// A reading's colour: its health for the drawn frame rate, the 1 % low, the round trip and the loss (Android
+    /// `statsColor`); else the text colour.
+    private func color(_ metric: StatsMetric) -> RGBA {
+        let health: StatisticsHealth? = switch metric {
+        case .drawn: .fps(statistics.renderingFPS, sent: sentFPS)
+        case .low: statistics.measurements?.presentedOnePercentLowFPS.map { .low($0, sent: sentFPS) }
+        case .rtt: statistics.networkMilliseconds.map { .network($0) }
+        case .loss: statistics.lostFramesPercent.map { .loss($0) }
+        default: nil
+        }
+        switch health {
+        case .good?: return StatusColors.ok
+        case .warning?: return StatusColors.warn
+        case .error?: return StatusColors.bad
+        case nil: return colors.text
+        }
+    }
+
+    /// A reading in its fixed slot: [zero] is the width of one digit, points.
+    private func value(_ metric: StatsMetric, _ text: String, size: CGFloat, weight: Double, zero: CGFloat) -> some View {
+        let unavailable = text == "—"
+        return Text(verbatim: text)
+            .font(DelosFonts.mono(size, weight: unavailable ? 400 : weight))
+            .foregroundStyle((unavailable ? colors.text2 : color(metric)).color)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(width: zero * CGFloat(metric.slots), alignment: .trailing)
+    }
+
+    /// Stage pixels grown with the interface scale, in points: the C panel's geometry belongs to its text, so a larger text
+    /// scale enlarges the whole panel (Android `spx`).
+    private func spx(_ value: Double) -> CGFloat { stage.px(value * stage.textScale) }
+
+    // MARK: Full
+
+    private func fullPanel(now: Double, readings: [String], labels: [String]) -> some View {
+        let shape = RoundedRectangle(cornerRadius: spx(18), style: .continuous)
+        let bounce = spx(Motion.rollBounce)
+        let box = motion.box.value(at: now)
+        // Past either end the box goes rollBounce at the spring's peak, whatever its height
+        func past(_ over: Double) -> CGFloat { CGFloat(min(max(over / Motion.springPeak, 0), 1)) * bounce }
+        return StatsShrinkLayout(shrink: past(-box)) {
+            VStack(alignment: .leading, spacing: 0) {
+                fullHeader
+                if motion.bodyDrawn(at: now) {
+                    StatsRollLayout(open: box, overshoot: past(box - 1)) { fullBody(now: now, readings: readings, labels: labels) }
+                        .clipped()
+                }
+            }
+        }
+        .padding(.horizontal, spx(16))
+        .padding(.vertical, spx(12))
+        .frame(width: spx(M.statsFullWidth))
+        .background {
+            ZStack {
+                GlassShape(shape, tint: colors.bg.opacity(0.62), role: .panel)
+                shape.fill(LinearGradient(
+                    stops: [.init(color: colors.accent.opacity(0.1).color, location: 0), .init(color: .clear, location: 1)],
+                    startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)))
+                    .mask(alignment: .top) { Rectangle().frame(height: spx(58)) }
+            }
+        }
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(colors.line.color, lineWidth: spx(1)) }
+        .opacity(min(max(motion.pill.value(at: now), 0), 1))
+        .padding(.leading, stage.px(M.statsEdgeInset + stage.safe.leading))
+        .padding(.trailing, stage.px(M.statsEdgeInset + stage.safe.trailing))
+        .padding(.top, position.top ? stage.px(M.statsEdgeInset + stage.safe.top) : 0)
+        .padding(.bottom, position.top ? 0 : stage.px(M.statsEdgeInset + stage.safe.bottom))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Self.alignment(position))
+    }
+
+    /// Where the full panel sits for [position].
     static func alignment(_ position: StatsPosition) -> Alignment {
         switch position {
         case .topLeft: .topLeading
@@ -116,128 +194,321 @@ struct StreamStatsOverlay: View {
         }
     }
 
-    /// The panel's rows in Android's order (StreamStats.kt:255-270); a reading the stream does not have is left out with its
-    /// label.
-    private var rows: [(label: String, value: String)] {
-        var result = [(L("stream_stats_decoder"), statistics.renderer)]
-        result.append((L("stream_stats_incoming"), "\(number(statistics.incomingFPS)) FPS"))
-        if let fps = statistics.renderingFPS {
-            result.append((L("stream_stats_rendering"), "\(number(fps)) FPS"))
-        }
-        if let low = statistics.onePercentLowText {
-            result.append((L("stream_stats_one_percent_low", 1), low))
-        }
-        if let network = statistics.networkMilliseconds, let variance = statistics.networkVarianceMilliseconds {
-            result.append((L("stream_stats_network"), "\(number(network, places: 0)) ms ± \(number(variance, places: 0)) ms"))
-        }
-        if let average = statistics.hostAverageMilliseconds,
-           let minimum = statistics.hostMinimumMilliseconds, let maximum = statistics.hostMaximumMilliseconds {
-            result.append((L("stream_stats_pc_processing"), "\(number(average)) ms (\(number(minimum))–\(number(maximum)))"))
-        }
-        if let decoding = statistics.decodingText {
-            result.append((L("stream_stats_decoding"), decoding))
-        }
-        if let upscaling = statistics.upscalingText {
-            result.append((L("stream_stats_upscaling"), upscaling))
-        }
-        if let queue = statistics.frameQueueText {
-            result.append((L("stream_stats_frame_queue"), queue))
-        }
-        if let sharpen = statistics.sharpenPassText {
-            result.append((L("stream_stats_sharpen_pass"), sharpen))
-        }
-        // The renderer's decoded-to-presented latency; the display layer reports only how late its frames were shown
-        if let latency = statistics.renderLatencyText {
-            result.append((L("stream_stats_render_latency"), latency))
-        } else if let delay = statistics.presentationDelayMilliseconds {
-            result.append((L("stream_stats_render_latency"), "\(number(delay, places: 2)) ms"))
-        }
-        if let total = statistics.totalMilliseconds {
-            result.append((L("stream_stats_total_latency"), "\(number(total)) ms"))
-        }
-        result.append((L("stream_stats_bandwidth"), StatisticsLine.bandwidth(kibPerSecond: statistics.bandwidthKiBPerSecond)))
-        if let loss = statistics.lostFramesPercent {
-            result.append((L("stream_stats_lost_frames"), "\(number(loss, places: 2)) %"))
-        }
-        if let encryption = statistics.encryption {
-            result.append((L("stream_stats_encryption"), Self.encryptionText(encryption)))
-        }
-        return result
+    private func kicker(_ text: String, size: Double, tracking: Double, color: RGBA) -> some View {
+        Text(verbatim: text.uppercased(with: locale))
+            .font(DelosFonts.mono(spx(size), weight: 650))
+            .tracking(spx(size) * tracking)
+            .foregroundStyle(color.color)
+            .lineLimit(1)
     }
 
-    /// "Video: On · Audio: Off · Control: On" (`StreamEncryption.text`, diag/StreamEncryption.kt:21-36).
-    static func encryptionText(_ encryption: StreamEncryption) -> String {
-        func word(_ value: Bool?) -> String {
-            switch value {
-            case true?: L("common_on")
-            case false?: L("common_off")
-            case nil: L("stream_encryption_unknown")
+    /// The kicker and the drawn FPS.
+    private var fullHeader: some View {
+        let lead = spx(27)
+        let drawn = statistics.renderingFPS.flatMap { $0 >= 0 ? String(min(Int($0.rounded()), 999)) : nil } ?? "—"
+        return HStack(spacing: 0) {
+            SymbolView(symbol: Symbols.overlay, size: 20, color: colors.accent)
+            Spacer().frame(width: spx(10))
+            kicker(L("stats_overlay_title"), size: 12, tracking: 0.075, color: colors.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: spx(10)) {
+                Text(verbatim: drawn)
+                    .font(DelosFonts.mono(lead, weight: 650))
+                    .foregroundStyle(colors.text.color)
+                    .lineLimit(1)
+                    .frame(width: DelosFonts.width("000", DelosFonts.monoFont(lead, weight: 650)), alignment: .trailing)
+                Text(L("stats_overlay_fps_drawn"))
+                    .font(DelosFonts.mono(spx(13), weight: 450))
+                    .foregroundStyle(colors.text2.color)
+                    .lineLimit(1)
             }
         }
-        return L("stream_encryption_value", word(encryption.video), word(encryption.audio), word(encryption.control))
     }
 
-    private func number(_ value: Double?, places: Int = 1) -> String {
-        guard let value else { return "—" }
-        return String(format: "%.*f", locale: Locale(identifier: "en_US_POSIX"), places, value)
-    }
-
-    private func health(_ metric: StatisticsLine.Metric?) -> StatisticsHealth {
-        switch metric {
-        case .fps: .fps(statistics.renderingFPS, sent: sentFPS)
-        case .low: .low(statistics.onePercentLowFPS, sent: sentFPS)
-        case .network: .network(statistics.networkMilliseconds)
-        case .loss: .loss(statistics.lostFramesPercent)
-        case nil: .good
+    private func fullBody(now: Double, readings: [String], labels: [String]) -> some View {
+        let base = spx(16)
+        let zero = DelosFonts.width("0", DelosFonts.monoFont(base))
+        let rise = spx(Motion.rise)
+        func band(_ i: Int) -> (opacity: Double, offset: CGFloat) {
+            let risen = motion.bands[i].value(at: now)
+            return (min(max(risen, 0), 1), CGFloat(1 - risen) * rise)
+        }
+        func datum(_ metric: StatsMetric, rule: Bool = false) -> some View {
+            HStack(alignment: .lastTextBaseline, spacing: spx(8)) {
+                Text(verbatim: labels[metric.rawValue])
+                    .font(DelosFonts.mono(base))
+                    .foregroundStyle(colors.text2.color)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                value(metric, readings[metric.rawValue], size: base, weight: 550, zero: zero)
+            }
+            .padding(.vertical, spx(1))
+            .overlay(alignment: .bottom) {
+                if rule { Rectangle().fill(colors.line.color).frame(height: stage.px(1)) }
+            }
+            .shadow(color: colors.bg.color, radius: spx(1), y: spx(1))
+        }
+        func group(_ title: String, _ metrics: [StatsMetric], rules: Bool = false) -> some View {
+            VStack(alignment: .leading, spacing: 0) {
+                kicker(title, size: 12, tracking: 0.08, color: colors.accent2).padding(.bottom, spx(2))
+                ForEach(metrics, id: \.self) { datum($0, rule: rules) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        let intervals = statistics.measurements?.presentIntervalsMilliseconds
+        let target = sentFPS > 0 ? 1000 / sentFPS : 0
+        let small = DelosFonts.mono(spx(12))
+        let format = StatsMetric.pages[6] + StatsMetric.pages[7]
+        return VStack(alignment: .leading, spacing: 0) {
+            // The rule under the header
+            Rectangle().fill(colors.line.color).frame(height: stage.px(1)).padding(.top, spx(8) - stage.px(1))
+            Spacer().frame(height: spx(6))
+            // Frame time trace: the last 42 real presentation intervals around the target line; nothing drawn without them
+            VStack(spacing: spx(2)) {
+                HStack {
+                    Text(L("stats_overlay_trace")).lineLimit(1)
+                    Spacer(minLength: spx(8))
+                    Text(intervals != nil && target > 0
+                         ? L("stats_overlay_chart_target", String(format: "%.1f", locale: locale, target))
+                         : L("stats_overlay_unmeasured"))
+                        .lineLimit(1)
+                }
+                .font(small)
+                .foregroundStyle(colors.text2.color)
+                StatsTrace(intervals: target > 0 ? intervals : nil, target: target, line: colors.line, stroke: colors.accent2,
+                           width: spx(1.55), dot: stage.px(1))
+                    .frame(height: spx(30))
+            }
+            .padding(.top, spx(4)).padding(.bottom, spx(5))
+            .opacity(band(0).opacity).offset(y: band(0).offset)
+            HStack(alignment: .top, spacing: spx(12)) {
+                VStack(spacing: spx(6)) {
+                    group(L("stats_overlay_cadence"), StatsMetric.range(.received, through: .judder))
+                        .opacity(band(1).opacity).offset(y: band(1).offset)
+                    group(L("stats_overlay_link"), StatsMetric.range(.rtt, through: .keyframeWaits))
+                        .opacity(band(2).opacity).offset(y: band(2).offset)
+                }
+                .frame(maxWidth: .infinity)
+                group(L("stats_overlay_timing"), StatsMetric.range(.complete, through: .sharpen), rules: true)
+                    .opacity(band(1).opacity).offset(y: band(1).offset)
+            }
+            Spacer().frame(height: spx(6))
+            VStack(alignment: .leading, spacing: 0) {
+                kicker(L("stats_overlay_format"), size: 12, tracking: 0.08, color: colors.accent2).padding(.bottom, spx(2))
+                HStack(alignment: .top, spacing: spx(12)) {
+                    ForEach(0..<2, id: \.self) { column in
+                        VStack(spacing: 0) {
+                            ForEach(format.enumerated().filter { $0.offset % 2 == column }.map(\.element), id: \.self) { datum($0) }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            .opacity(band(3).opacity).offset(y: band(3).offset)
         }
     }
 
-    private func color(_ metric: StatisticsLine.Metric?) -> Color {
-        healthColor(health(metric), good: metric == .fps ? Self.fpsGreen.color : colors.text.color)
+    // MARK: Compact
+
+    /// The F capsule at its fixed stage size (Android `CompactStrip`, StatsOverlay.kt:268-337): a 64 px pill, labels 16 px,
+    /// readings 22 px and the three pinned readings 24 px; at most ``StreamMenuLayout/statsCompactPageSlots`` readings per
+    /// page, spread over the width between the pins and the page marker. It does not grow with the interface scale.
+    private func compactPill(now: Double, readings: [String], labels: [String]) -> some View {
+        let shape = Capsule()
+        let grown = motion.pill.value(at: now)
+        let px = { (value: Double) in stage.px(value) }
+        let labelFont = DelosFonts.monoFont(px(16))
+        let zero = DelosFonts.width("0", DelosFonts.monoFont(px(22), weight: 650))
+        let pinZero = DelosFonts.width("0", DelosFonts.monoFont(px(24), weight: 650))
+        let labelWidths = labels.map { DelosFonts.width($0, labelFont) }
+        let datumGap = px(8)
+        let sizes = StatsMetric.allCases.map { labelWidths[$0.rawValue] + datumGap + zero * CGFloat($0.slots) }
+        let sign = L("stats_overlay_sign")
+        let tags = (0..<StatsMetric.pages.count).map { pageTag($0).uppercased(with: locale) }
+        let tagFont = DelosFonts.monoFont(px(13), weight: 650)
+        let tagWidth = tags.map { DelosFonts.width($0, tagFont) + px(13) * 0.045 * CGFloat($0.count) }.max() ?? 0
+        let signWidth = DelosFonts.width(sign, DelosFonts.monoFont(px(15), weight: 650)) + px(15) * 0.07 * CGFloat(sign.count)
+        let pinWidths = StatsMetric.pins.reduce(0) { $0 + labelWidths[$1.rawValue] + datumGap + pinZero * CGFloat($1.slots) }
+        let inner = M.statsEdgeInset * 2 + stage.safe.leading + stage.safe.trailing + 2 * 28
+        let available = px(stage.width - inner)
+        let fixed = px(24 + 10 + 4 * 20 + 2 * 20 + 1 * 2 + 70 + 20)
+        let pageWidth = available - signWidth - pinWidths - fixed - tagWidth
+        let pages = statsPages(width: pageWidth, gap: px(32), maxPerPage: M.statsCompactPageSlots) { sizes[$0.rawValue] }
+
+        func datum(_ metric: StatsMetric, pin: Bool) -> some View {
+            HStack(spacing: px(8)) {
+                Text(verbatim: labels[metric.rawValue])
+                    .font(DelosFonts.mono(px(16)))
+                    .foregroundStyle((pin ? colors.accent : colors.text2).color)
+                    .lineLimit(1)
+                    .fixedSize()
+                value(metric, readings[metric.rawValue], size: px(pin ? 24 : 22), weight: 650, zero: pin ? pinZero : zero)
+            }
+        }
+        func divider() -> some View { Rectangle().fill(colors.line.color).frame(width: px(1), height: px(28)) }
+
+        return HStack(spacing: px(20)) {
+            HStack(spacing: px(10)) {
+                Text(verbatim: Symbols.overlay)
+                    .font(DelosFonts.symbol(px(24), filled: false))
+                    .foregroundStyle(colors.accent.color)
+                Text(verbatim: sign)
+                    .font(DelosFonts.mono(px(15), weight: 650))
+                    .tracking(px(15) * 0.07)
+                    .foregroundStyle(colors.accent.color)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            divider()
+            HStack(spacing: px(20)) {
+                ForEach(StatsMetric.pins, id: \.self) { datum($0, pin: true) }
+            }
+            divider()
+            // The page follows one clock from [pageEpoch] (Compact turned on), so every view that draws the capsule shows
+            // the same page
+            TimelineView(.periodic(from: pageEpoch, by: Self.pageSeconds)) { clock in
+                let page = Self.page(at: clock.date, epoch: pageEpoch, count: pages.count)
+                HStack(spacing: px(20)) {
+                    ZStack {
+                        let (section, metrics) = pages[min(page, pages.count - 1)]
+                        HStack(spacing: 0) {
+                            Text(verbatim: tags[section])
+                                .font(DelosFonts.mono(px(13), weight: 650))
+                                .tracking(px(13) * 0.045)
+                                .foregroundStyle(colors.accent2.color)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .frame(width: tagWidth, alignment: .leading)
+                            ForEach(metrics, id: \.self) { metric in
+                                Spacer(minLength: 0)
+                                datum(metric, pin: false)
+                            }
+                        }
+                        .id(page)
+                        .transition(.opacity)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .animation(reducedMotion ? nil : Motion.fastOutSlowIn(290), value: page)
+                    Text(verbatim: "\(page + 1) / \(pages.count)")
+                        .font(DelosFonts.mono(px(14)))
+                        .foregroundStyle(colors.text2.color)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .frame(minWidth: px(70), alignment: .trailing)
+                }
+            }
+        }
+        .opacity(min(max(motion.readings.value(at: now), 0), 1))
+        .padding(.horizontal, px(28))
+        .frame(maxWidth: .infinity, minHeight: px(M.statsCompactHeight), alignment: .leading)
+        .background {
+            ZStack {
+                GlassShape(shape, tint: colors.bg.opacity(0.72), role: .panel)
+                shape.fill(LinearGradient(
+                    stops: [.init(color: colors.accent.opacity(0.1).color, location: 0), .init(color: .clear, location: 0.42)],
+                    startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(colors.line.color, lineWidth: px(1)) }
+        // Appearing, the pill grows out of its centre on the popover spring, scaling and fading in, then its readings fade
+        // in; going, the reverse
+        .scaleEffect(x: Motion.popFromPill + (1 - Motion.popFromPill) * grown, y: Motion.popFromScale + (1 - Motion.popFromScale) * grown)
+        .opacity(min(max(grown, 0), 1))
+        .padding(.leading, px(M.statsEdgeInset + stage.safe.leading))
+        .padding(.trailing, px(M.statsEdgeInset + stage.safe.trailing))
+        .padding(.top, position.top ? px(M.statsEdgeInset + stage.safe.top) : 0)
+        .padding(.bottom, position.top ? 0 : px(M.statsEdgeInset + stage.safe.bottom))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: position.top ? .top : .bottom)
     }
 
-    private func healthColor(_ health: StatisticsHealth, good: Color) -> Color {
-        switch health {
-        case .good: good
-        case .warning: Color(.sRGB, red: 1, green: 0xD0 / 255, blue: 0x8A / 255)
-        case .error: Color(.sRGB, red: 1, green: 0xCD / 255, blue: 0xD4 / 255)
+    /// The Compact page shown at [date] on the clock that started at [epoch] (Android `pageNow`).
+    static func page(at date: Date, epoch: Date, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return Int(max(0, date.timeIntervalSince(epoch)) / pageSeconds) % count
+    }
+}
+
+/// Full's frame-time trace (StatsOverlay.kt:201-216): a dashed target line 28/43 of the way down and the intervals around it,
+/// 1.48 units per millisecond off the target.
+private struct StatsTrace: View {
+    let intervals: [Double]?
+    let target: Double
+    let line: RGBA
+    let stroke: RGBA
+    let width: CGFloat
+    let dot: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            let unit = size.height / 43
+            let axis = 28 * unit
+            var dashes = Path()
+            dashes.move(to: CGPoint(x: 0, y: axis))
+            dashes.addLine(to: CGPoint(x: size.width, y: axis))
+            context.stroke(dashes, with: .color(line.color), style: StrokeStyle(lineWidth: dot, dash: [3 * unit, 3 * unit]))
+            guard let intervals, intervals.count >= 2 else { return }
+            let step = size.width / 41
+            let first = AbFrames.traceLength - intervals.count
+            var path = Path()
+            for (i, value) in intervals.enumerated() {
+                let point = CGPoint(x: CGFloat(first + i) * step, y: (28 - CGFloat(value - target) * 1.48) * unit)
+                if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            context.stroke(path, with: .color(stroke.color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
         }
     }
+}
 
-    private func rowHealth(_ label: String) -> StatisticsHealth {
-        switch label {
-        case L("stream_stats_rendering"): health(.fps)
-        case L("stream_stats_one_percent_low", 1): health(.low)
-        case L("stream_stats_network"): health(.network)
-        case L("stream_stats_lost_frames"): health(.loss)
-        default: .good
-        }
+/// Full's body unrolled to [open] of its height (1 whole, 0 nothing), [overshoot] points taller while the box springs past
+/// its end (Android `FullPanel`'s body `layout`); drawn from its top, the rest cut off by the caller.
+private struct StatsRollLayout: Layout {
+    var open: Double
+    var overshoot: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let body = subviews.first else { return .zero }
+        let size = body.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: size.width, height: max(0, size.height * CGFloat(min(max(open, 0), 1)) + overshoot))
     }
 
-    /// Only the figures change colour; units and punctuation retain the panel's ordinary text colour.
-    private func figureText(_ value: String, health: StatisticsHealth, good: Color? = nil) -> Text {
-        let tint = healthColor(health, good: good ?? colors.text.color)
-        var result = Text(verbatim: "")
-        var start = value.startIndex
-        for match in value.matches(of: /\d+(?:\.\d+)?/) {
-            result = result + Text(verbatim: String(value[start..<match.range.lowerBound]))
-                + Text(verbatim: String(value[match.range])).foregroundStyle(tint)
-            start = match.range.upperBound
-        }
-        return result + Text(verbatim: String(value[start...]))
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let body = subviews.first else { return }
+        let size = body.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        body.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: size.height))
+    }
+}
+
+/// The panel [shrink] points shorter than its content, which keeps its place (rolling up, the plate springs a little above
+/// the header's foot, into its own padding; Android `FullPanel`'s outer `layout`).
+private struct StatsShrinkLayout: Layout {
+    var shrink: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let panel = subviews.first else { return .zero }
+        let size = panel.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: size.width, height: max(0, size.height - shrink))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let panel = subviews.first else { return }
+        let size = panel.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        panel.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: size.height))
     }
 }
 
 #if DEBUG
 /// `-DelosDemo YES -DelosScreen stats -DelosStatsPreview compact|full`: an offline UI fixture, not a stream.
 struct StatisticsHealthPreview: View {
+    @State private var motion = StatsMotion(shown: true)
+
     var body: some View {
         ZStack {
             LinearGradient(colors: [.black, Color(red: 0.04, green: 0.12, blue: 0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
-            StreamStatsOverlay(statistics: .healthPreview,
-                               overlay: UserDefaults.standard.string(forKey: "DelosStatsPreview") == "full" ? .full : .compact,
-                               sentFPS: 60)
+            StreamStatsOverlay(statistics: .healthPreview, compact: UserDefaults.standard.string(forKey: "DelosStatsPreview") != "full",
+                               sentFPS: 60, motion: motion, pageEpoch: Date())
         }
     }
 }

@@ -40,8 +40,8 @@ enum PipelineReplay {
         let clock = VirtualClock()
         let pipeline = try #require(MetalPipeline(pacing: pacing, fps: fps, options: options, clock: clock.reading, ab: ab))
         defer { pipeline.invalidate() }
-        // An armed A/B measurement's first window opens with the run
-        _ = pipeline.abFrames?.drain(now: 0)
+        // The per-frame figures' first window opens with the run
+        _ = pipeline.abFrames.drain(now: 0)
         let shown = Mutex<[MetalPipeline.PresentedFrame]>([])
         pipeline.observePresented { frame in shown.withLock { $0.append(frame) } }
         var stream = try ReplayStream(fixture: fixture, codec: codec)

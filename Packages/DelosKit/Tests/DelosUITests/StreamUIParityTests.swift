@@ -39,20 +39,6 @@ import Testing
         #expect(StatisticsHealth.low(59.99, sent: 100) == .warning)
     }
 
-    @Test func onlyTheTranslatedPlaceholdersAreTinted() {
-        let statistics = StreamStatistics(
-            width: 1920, height: 1080, codec: "HEVC", hdr: false, incomingFPS: 60, renderingFPS: 48,
-            bandwidthKiBPerSecond: 2400, lostFramesPercent: 5, networkMilliseconds: 60, networkVarianceMilliseconds: 2,
-            hostMinimumMilliseconds: nil, hostMaximumMilliseconds: nil, hostAverageMilliseconds: nil,
-            presentationDelayMilliseconds: nil, videoPackets: 0, fecPackets: 0, onePercentLowFPS: 32)
-        let runs = StatisticsLine.runs(statistics,
-            tail: "Lost %4$@ %%  ·  Network %1$d ms", low: "1%% low %1$d")
-        #expect(runs.filter { $0.metric != nil }.map(\.text) == ["48", "32", "5.0", "60"])
-        #expect(runs.filter { $0.metric != nil }.map(\.metric) == [.fps, .low, .loss, .network])
-        #expect(runs.map(\.text).joined().contains("1% low 32"))
-        #expect(runs.map(\.text).joined().hasSuffix("Lost 5.0 %  ·  Network 60 ms"))
-    }
-
     @Test func hostClosedUsesTheNameOrTheLocalizedFallback() {
         #expect(StreamEndMessage.name("Gaming PC", fallback: "the PC") == "Gaming PC")
         #expect(StreamEndMessage.name("PS5", fallback: "the PC") == "PS5")

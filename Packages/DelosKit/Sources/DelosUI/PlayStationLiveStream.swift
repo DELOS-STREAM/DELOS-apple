@@ -74,11 +74,19 @@ final class PlayStationLiveStream: StreamSteps {
         let watchdog = WatchdogVideoRenderer(renderer: renderer)
         let video = VideoOutput(renderer: watchdog, supportedFormats: DecoderSupport.device)
         let session = session
+        let receiver = Receiver(video: video, audio: AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: soundOnDevice),
+                                hdr: request.hdr, hevc: request.codec != .h264, fps: request.fps,
+                                buffer: audioBufferFrames, swapChannels: swapChannels, events: continuation)
+        self.receiver = receiver
         statisticsSource = StreamStatisticsSource(video: video.statistics, renderer: renderer, watchdog: watchdog,
-                                                  roundTrip: { await session.stream?.estimatedRoundTrip() })
-        receiver = Receiver(video: video, audio: AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: soundOnDevice),
-                            hdr: request.hdr, hevc: request.codec != .h264, fps: request.fps,
-                            buffer: audioBufferFrames, swapChannels: swapChannels, events: continuation)
+                                                  roundTrip: { await session.stream?.estimatedRoundTrip() },
+                                                  console: { [weak receiver] in
+            // Android `PsConnection.consoleStats`
+            guard let receiver, let counters = await session.stream?.counters() else { return nil }
+            let own = receiver.consoleFigures
+            return ConsoleStatistics(targetKbps: own.targetKbps, repairedFrames: counters.repaired, lostFrames: counters.lost,
+                                     keyframeWaits: own.keyframeWaits)
+        })
         controls = PlayStationInput(touchscreenTouchpad: touchscreenTouchpad)
     }
 
@@ -327,6 +335,13 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     /// Whether a video or audio packet came since the last reconnect (PsConnection.kt:229 packetSinceReconnect).
     private let packetLock = NSLock()
     private var packetSinceReconnect = true
+    /// The bitrate the console aims at (its connection quality message, kilobits per second; nil before the first) and how
+    /// often the picture waited for a keyframe (Android `PsConnection.consoleTargetKbps/keyframeWaits`).
+    private var targetKbps: Int?
+    private var keyframeWaits = 0
+
+    /// The console's own figures for the statistics overlay.
+    var consoleFigures: (targetKbps: Int?, keyframeWaits: Int) { packetLock.withLock { (targetKbps, keyframeWaits) } }
 
     /// Whether a packet came since the last call, and starts the next count.
     func takePacketSinceReconnect() -> Bool {
@@ -349,7 +364,10 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     }
 
     func takeBack() {
-        packetLock.withLock { playback = .awaitingKeyframe(dropped: 0) }
+        packetLock.withLock {
+            playback = .awaitingKeyframe(dropped: 0)
+            keyframeWaits += 1
+        }
         if audioReady { audio.start() }
         keyframe?(false)
     }
@@ -391,6 +409,11 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     func psStreamStatus(_ text: String) {}
 
+    /// Android `PsConnection.onConnectionQuality`: the field carries bits per second.
+    func psStreamConnectionQuality(rtt: Double, targetKbps: Int) {
+        packetLock.withLock { self.targetKbps = targetKbps / 1000 }
+    }
+
     func psStreamInfo(width: Int, height: Int, videoHeader: [UInt8], audioHeader: [UInt8]?) {
         let format: VideoFormats = hevc ? (hdr ? .hevcMain10 : .hevc) : .h264
         videoReady = video.setup(format: format, width: width, height: height, frameRate: fps)
@@ -422,6 +445,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         guard admitted.play else { return }
         if video.submit(annexB: unit.data, frameNumber: unit.frameNumber, keyFrame: unit.isIDRFrame, receiveTimeUs: unit.receiveTimeUs,
                         hostTimeUs: clock.sourceTimeUs(index: unit.frameNumber, receivedUs: unit.receiveTimeUs), hdr: hdr) == .needIDRFrame {
+            packetLock.withLock { keyframeWaits += 1 }
             keyframe?(unit.referenceRewritten)
         }
     }

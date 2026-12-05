@@ -107,7 +107,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
             completeUs: unit.enqueueTimeUs, hostTimeUs: unit.presentationTimeUs)
         statistics.record(
             frameNumber: UInt32(truncatingIfNeeded: unit.frameNumber), bytes: unit.fullLength,
-            hostLatencyTenths: unit.hostProcessingLatencyTenthsOfMs, hdr: unit.hdrActive)
+            hostLatencyTenths: unit.hostProcessingLatencyTenthsOfMs, hdr: unit.hdrActive, completeUs: unit.enqueueTimeUs)
         frame.removeAll(keepingCapacity: true)
         frame.reserveCapacity(unit.fullLength)
         unit.forEachBuffer { _, bytes in
@@ -144,7 +144,8 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
             perf.received(frameNumber: wraps << 16 | index, bytes: frame.count, firstPacketUs: receiveTimeUs,
                           completeUs: started / 1000, hostTimeUs: hostTimeUs)
         }
-        statistics.record(frameNumber: UInt32(truncatingIfNeeded: frameNumber), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr)
+        statistics.record(frameNumber: UInt32(truncatingIfNeeded: frameNumber), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr,
+                          completeUs: DispatchTime.now().uptimeNanoseconds / 1000)
         if keyFrame, hdr != hdrActive { hdrActive = hdr; renderer.setHDR(hdr) }
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
         let accepted = sample.map { renderer.enqueue($0) } ?? false

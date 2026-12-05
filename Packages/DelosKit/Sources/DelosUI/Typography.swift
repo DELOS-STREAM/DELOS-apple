@@ -2,9 +2,10 @@ import CoreText
 import Foundation
 import SwiftUI
 
-/// The bundled fonts: Unbounded for headings and the wordmark, Figtree for text, Phosphor (Regular and Fill) for icons.
+/// The bundled fonts: Unbounded for headings and the wordmark, Figtree for text, Phosphor (Regular and Fill) for icons,
+/// JetBrains Mono for the statistics overlay's readings.
 public enum DelosFonts {
-    private static let files = ["unbounded", "figtree", "phosphor_regular", "phosphor_fill"]
+    private static let files = ["unbounded", "figtree", "phosphor_regular", "phosphor_fill", "jetbrains_mono"]
 
     /// Registers the bundled fonts for this process; call once at launch. Returns the files that failed to register.
     @discardableResult
@@ -28,6 +29,32 @@ public enum DelosFonts {
 
     static func figtree(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .custom("Figtree", fixedSize: size).weight(weight)
+    }
+
+    /// JetBrains Mono at a weight of its variable axis (100–800): the statistics overlay's readings and labels, with
+    /// Android's exact weights (`FontWeight(650)` and the like, StatsOverlay.kt), which `Font.Weight` cannot express.
+    static func mono(_ size: CGFloat, weight: Double = 400) -> Font {
+        Font(monoFont(size, weight: weight))
+    }
+
+    /// ``mono(_:weight:)`` as a Core Text font, for measuring.
+    static func monoFont(_ size: CGFloat, weight: Double = 400) -> CTFont { variable("JetBrains Mono", size, weight: weight) }
+
+    /// Figtree as a Core Text font at a weight of its variable axis, for measuring.
+    static func figtreeFont(_ size: CGFloat, weight: Double = 400) -> CTFont { variable("Figtree", size, weight: weight) }
+
+    private static func variable(_ family: String, _ size: CGFloat, weight: Double) -> CTFont {
+        let attributes: [CFString: Any] = [
+            kCTFontFamilyNameAttribute: family,
+            kCTFontVariationAttribute: [NSNumber(value: 0x7767_6874): NSNumber(value: weight)],
+        ]
+        return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes(attributes as CFDictionary), size, nil)
+    }
+
+    /// The advance of [text] in [font], points.
+    static func width(_ text: String, _ font: CTFont) -> CGFloat {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
     static func symbol(_ size: CGFloat, filled: Bool) -> Font {

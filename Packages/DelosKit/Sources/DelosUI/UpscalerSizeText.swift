@@ -92,16 +92,4 @@ enum UpscalerSizeText {
         let limit = UpscalerSizes.pixelLimit
         return L("help_supersampling_too_large", size(wanted.width, wanted.height), size(limit.width, limit.height))
     }
-
-    /// The statistics panel's scale line under the first one, a technical readout in English like the rest of the panel:
-    /// the stream, what the upscaler made of it and the picture's size when that differs.
-    static func statistics(streamWidth: Int, streamHeight: Int, sizes s: UpscalerSizes) -> String {
-        let stream = size(streamWidth, streamHeight)
-        let internalSize = size(s.internalWidth, s.internalHeight)
-        let picture = size(s.presentationWidth, s.presentationHeight)
-        if s.mode == .sharpen { return "Sharpen only: \(stream)" } // l10n-ignore
-        if s.isSupersampling { return "Supersampled: \(stream) → \(internalSize) → \(picture)" } // l10n-ignore
-        guard s.enlarges(width: streamWidth, height: streamHeight) else { return "Not upscaled: \(stream) → \(picture)" } // l10n-ignore
-        return internalSize == picture ? "Upscaled: \(stream) → \(internalSize)" : "Upscaled: \(stream) → \(internalSize) → \(picture)" // l10n-ignore
-    }
 }

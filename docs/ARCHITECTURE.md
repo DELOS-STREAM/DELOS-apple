@@ -315,8 +315,12 @@ DELOS for Android keeps them in Pictures/DELOS: the first one asks for full Phot
 (issue #55). The album the first screenshot created is reused, or one named DELOS already in Photos. With add-only or
 selected-photos access the picture is saved to the library without the album.
 
-The iPhone/iPad camera pill sits outside the tile order. Up remembers the originating tile and Down returns there;
-popover and picker pages fade the pill away. `ScreenshotEffect` bends a blurred copy only inside a moving lens band under
+The iPhone/iPad camera pill sits outside the tile order, just above the tile row with its round right end 6 px past the last
+tile's right edge and its bottom edge 52 px above the tiles; it sinks with the dock (`StreamMenuLayout.screenshotButtonBox`,
+DELOS for Android `StreamMenuLayout.kt:707`, #162). It pops away on the popover spring whenever it would come within 10 px
+of the open card and its caret, the name and hints, the focused tile's ring or the statistics over the menu, and while the
+picker is up (`screenshotButtonShows`); Up reaches it only while it shows. Up remembers the originating tile and Down
+returns there. `ScreenshotEffect` bends a blurred copy only inside a moving lens band under
 the menu gradient; its flash and motes sit above the menu. Reduced motion skips those effects and switches to the check
 and “Saved” immediately after the Photos transaction succeeds. Apple TV has no camera.
 
@@ -879,42 +883,54 @@ closes the menu, and B while connecting leaves.
 
 ### Stream statistics
 
-The stream menu's Overlay tile goes round Android's three overlays (`StatisticsOverlay`, `toggleHUD`): off, the full
-panel and the compact line, then off again; its pill says Off, On or Compact. `StreamStatsOverlay` draws the full panel
-(Android's top-left panel, stage-pixel sizes, tabular figures and two columns of labels and values) or the compact line
-(`CompactLine`: one capsule at the top center, 18 px text, 24 px beside and 8 px above and below it, 20 px under the
-top of the stage; a compact stage breaks it only after a separator, `StatisticsLine.keepingFiguresTogether`). Both use the
-panel glass role with `glassOverMedia`, keep clear of the stage's safe area and do not intercept touches. Their labels and
-the pill's words come from the Android String Catalog. The compact line is the frame rate, the bandwidth and the parts of
-Android's `stream_stats_compact_tail` whose reading the stream has (Network, Decode, Lost; the parts are told apart by
-their placeholder, so a language may reorder them); the Total part and the 1 % low are left out of the line (both
-renderers report the 1 % low, `StreamStatistics.onePercentLowFPS`). The choice is kept in the profile's `StreamSettings.statisticsOverlay` like Android keeps it in the
-profile's preferences, so the next streams of the profile start with it (it is not an app setting); a profile starts
-with the overlay off.
+The stream menu's Overlay tile goes round Android's three overlays (`StatisticsOverlay`, `toggleHUD`): off, Full and Compact,
+then off again; its pill says Off, On or Compact. `StreamStatsOverlay` is DELOS for Android's overlay of #162
+(`StatsOverlay.kt`), ported 1:1:
 
-`VideoOutput` records reassembled frames, payload bytes, frame numbers, HDR and the host's processing latency in
-`VideoStatistics`, with no allocation or formatting per frame. `StreamStatisticsSource` samples on its actor;
-`StreamController.startStatistics` runs the one-second clock and publishes the result on the main actor. Leaving,
-failure, termination and background suspension cancel sampling before the core stops.
+- **Full** is the C panel in the profile's corner (`ui_stats_position`), 46 px plus the safe area from the edges: 660 stage
+  px wide (grown with the interface scale), a 62 % plate of panel Liquid Glass with an accent wash, the header (title and
+  the drawn FPS), the trace of the last 42 real presentation intervals around the target, and the readings in groups
+  (Frame cadence, Latency · client path, Link, Format & output).
+- **Compact** is the F capsule at the top or bottom edge, a fixed 64 px of Liquid Glass with labels 16, readings 22 and the
+  three pinned readings (Drawn, Network RTT, Frame loss) 24 px; the other readings page every 5 s, at most four per page,
+  on one clock from when Compact was turned on (`statsPages`).
+- Every reading has a fixed right-aligned JetBrains Mono slot (`StatsMetric.slots`); one that was not measured shows "—",
+  never 0. The drawn FPS, the 1 % low, the round trip and the loss take the status colours (`StatisticsHealth`).
+
+`StatsMotion` is Android's `StatsPresence` and `StatsRoll` on one clock: the overlay appears once the launch scene has
+handed over to the picture and goes with the overlay (Compact grows out of its centre on the popover spring, its readings
+fade in `rollStep` later; Full fades). While the menu is open Full in the top-left corner rolls up to its header (the
+readings sink band by band, then the box springs up `rollBounce` past its end; `Motion.rollStep`, `rollBounce`,
+`springPeak`), and Compact at the top stays only where it touches neither the tallest card nor the dock's head
+(`compactStatsClearOfMenu`); everything else hides. The overlay is drawn over the menu in the same view tree, so nothing
+hands over between windows. Reduced motion makes every step instant. The choice is kept in the profile's
+`StreamSettings.statisticsOverlay` like Android keeps it in the profile's preferences, so the next streams of the profile
+start with it (it is not an app setting); a profile starts with the overlay off.
+
+`VideoOutput` records reassembled frames, payload bytes, frame numbers, HDR, the host's processing latency and each unit's
+complete time in `VideoStatistics`, with no allocation or formatting per frame. `MetalPipeline` always keeps `AbFrames`, the
+per-frame figures of the A/B measurement, which the overlay reads too. `StreamStatisticsSource` samples on its actor and
+drains that window once for both; `StreamController.startStatistics` runs the one-second clock and publishes the result on
+the main actor. Leaving, failure, termination and background suspension cancel sampling before the core stops.
 
 | Reading | Source and meaning |
 |---|---|
-| Resolution and codec | The format the core negotiated in `VideoOutput.setup`, not a saved preference |
-| Incoming FPS and bandwidth | Frames and compressed video payload bytes over the actual sampling interval; bandwidth excludes audio, RTP headers and FEC, unlike Android's whole-app traffic reading |
-| Rendering FPS | Deltas of the renderer's `totalNumberOfFrames` minus `numberOfDroppedFrames`, obtained with `videoPerformanceMetrics`; the first reading establishes a baseline |
-| Network | The running core's `estimatedRoundTrip` and variance |
-| PC processing | Nonzero decode-unit host latency, converted from tenths of a millisecond; minimum, maximum and average |
-| Render latency | The renderer's accumulated presentation lateness divided by displayed frames: how long after its time (arrival plus the pacing buffer) a shown frame was shown, for the Metal renderer against the refresh's presentation time; not decoding time or button-to-screen latency |
-| Decoding | Metal renderer only: VideoToolbox's time from submit to output per picture, and the pictures decoded per second |
-| Frame queue | Frames waiting at a refresh (average and most), frames skipped per second (decoded or handed over but never shown; the display layer reports this one too, from `numberOfDroppedFrames`), refreshes per second that had no new frame, and frames per second the GPU finished drawing after the time of their refresh (Metal renderer only; the system's presented time is not in the iOS SDK) |
-| Lost frames | Gaps in decode-unit frame numbers, including UInt32 rollover, divided by expected frames in the window; not packet loss or renderer drops |
+| Received, Decoded, Drawn | Complete frames from the network, pictures VideoToolbox returned, pictures shown per second |
+| 1 % low, trace, Judder | Real presented times (`addPresentedHandler`, `presentedTime`) of the pictures the display link drew: the 1 % low of those, their last 42 intervals, and the frame opportunities missed per second (an interval of n frame times missed n − 1) |
+| Jitter σ, Receive rate | The standard deviation of the spacing of complete video units, and their bytes per second (video alone) |
+| Complete → present | From the frame complete (its decode unit handed to the decoder) until the display presented it |
+| Host processing | The host's reported processing latency, average |
+| Decode, Frame queue, Frame wait, Hand-off, Render + sync | Moonlight's decode (hand-over to the decoder until the picture came back); the picture came back until the refresh's callback took it; the same for the A/B's frame wait; that callback until the drawing was committed; that callback until the display presented it |
+| Upscaler, Sharpen, Colour conversion, Frame generation | The upscaler's GPU time per frame; Sharpen only's pass and its colour conversion; DELOS Tide's generated drawings' GPU time |
+| Network RTT, RTT variation, Frame loss | The core's `estimatedRoundTrip` and variance (a console's measured round trip); gaps in decode-unit frame numbers over the expected frames |
+| Target bitrate, FEC repairs, Keyframe waits | The bitrate asked for, or the console's own target; a console's FEC-repaired frames per second and how often its picture waited for a keyframe |
+| Display, VRR, Game / shown, Encryption | The display link's refresh rate, variable refresh rate, Tide's game and shown frame rates, what the connection encrypts |
 
-Missing readings are omitted (the header uses a dash before measured rendering FPS). The display-layer API does not
-expose actual decode duration, so with it decoding time and total latency are not shown. Current common-c RTP video loss
-counters are not populated; its packet totals are sampled but are not used to manufacture a packet-loss percentage.
-Counter resets establish a new renderer baseline, and gaps between renderer readings use their own elapsed interval.
-`StreamStatisticsTests` covers FPS/bitrate windows, loss/wrap/reordering, host timing, missing readings and resets.
-Live stream values and presentation-delay behavior on physical Apple devices are not verified.
+The display layer (`AVSampleBufferDisplayLayer`) reports no presented times and no decoding, so its present, decode and
+cadence readings show "—". DELOS for Apple has no PyroWave decoder, so that reading always shows "—". Current common-c RTP
+video loss counters are not populated; its packet totals are sampled but are not used to manufacture a packet-loss
+percentage. `StatsOverlayTests` covers the slots, pages, formats, motions and the menu geometry;
+`StreamStatisticsWindowsTests` the receive rate, jitter, presentation stages, trace and judder.
 
 
 ### The stream menu

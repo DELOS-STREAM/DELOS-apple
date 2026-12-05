@@ -442,6 +442,12 @@ struct StreamContent: View {
     /// The dock is mounted while the menu is open and for its exit after it closed.
     @State private var dockShown = false
     @State private var unmount: Task<Void, Never>?
+    /// The statistics overlay's motions, its form and Compact's page clock (#162); it appears once the stream has arrived
+    /// (the launch scene handed over to the picture).
+    @State private var statsMotion = StatsMotion(shown: false)
+    @State private var statsCompact = false
+    @State private var statsPageEpoch = Date()
+    @State private var statsArrived = false
     /// The launch scene's clock and choreography; a new one for each attempt.
     @State private var director: LaunchDirector?
     @State private var display: DisplayInfo?
@@ -527,12 +533,15 @@ struct StreamContent: View {
                 EmptyView()
             case .streaming:
                 if dockShown {
-                    StreamMenu(focus: focus, controller: controller, open: controller.menuOpen)
+                    StreamMenu(focus: focus, controller: controller, open: controller.menuOpen, statsBox: statsMenuBox)
                         .environment(\.glassOverMedia, true)
                 }
-                // Over the menu's backdrop, sharp (Android moves it into the menu's window, DelosStreamActivity.java:2046)
-                if controller.statisticsOverlay.isShown, let statistics = controller.statistics {
-                    StreamStatsOverlay(statistics: statistics, overlay: controller.statisticsOverlay, position: settings.statsPosition, sentFPS: sentFPS)
+                // In the menu's own layer, over its blurred backdrop: what stays over the open menu (Full in the top-left
+                // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
+                // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)
+                if let statistics = controller.statistics {
+                    StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
+                                       motion: statsMotion, pageEpoch: statsPageEpoch)
                 }
                 if let notice = controller.connectionNotice {
                     StreamConnectionNotice(text: notice)
@@ -575,6 +584,8 @@ struct StreamContent: View {
             if !line.isEmpty { director?.stage(line) }
         }
         .onChange(of: controller.menuOpen) { _, open in
+            // Full rolls up to its header while the menu is open (Android `StreamStatsPanel.roll`)
+            statsMotion.roll(!open, reduced: reducedMotion)
             unmount?.cancel()
             if open {
                 dockShown = true
@@ -588,7 +599,22 @@ struct StreamContent: View {
         }
         // The launch scene is over: the stream is the player's (input, touches and the menu come alive)
         .onChange(of: director?.isActive) { _, active in
-            if active == false { controller.loaderEnded() }
+            if active == false {
+                controller.loaderEnded()
+                statsArrived = true
+            }
+        }
+        // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,
+        // where it stays over the menu (Android `StreamStatsPanel.wanted`)
+        .onChange(of: statsWanted, initial: true) { _, wanted in statsMotion.present(wanted, reduced: reducedMotion) }
+        // Full and Compact; Compact starts on its first page and makes its entrance (Android `StreamStatsPanel.setCompact`)
+        .onChange(of: controller.statisticsOverlay, initial: true) { _, overlay in
+            guard overlay.isShown else { return }
+            let became = overlay == .compact && !statsCompact
+            statsCompact = overlay == .compact
+            guard became else { return }
+            statsPageEpoch = Date()
+            if statsMotion.shown { statsMotion.present(true, reduced: reducedMotion, replay: true) }
         }
         .onChange(of: controller.phase) { old, phase in
             dockShown = controller.menuOpen
@@ -598,6 +624,7 @@ struct StreamContent: View {
                 if old != .connecting { director = makeDirector() }
                 leavingSince = nil
                 exitPortal = nil
+                statsArrived = false
             case .streaming:
                 director?.gameRuns()
             case .leaving(let text):
@@ -629,6 +656,27 @@ struct StreamContent: View {
             title: controller.appName, logo: logo,
             parameters: LaunchText.parameters(settings: settings, display: display, negotiated: controller.negotiatedVideo),
             greeting: controller.greeting, symbols: controller.menuVariant == .playStation)
+    }
+
+    /// Whether the statistics overlay is wanted on screen (Android `StreamStatsPanel.wanted`).
+    private var statsWanted: Bool {
+        controller.statisticsOverlay.isShown && statsArrived && (!controller.menuOpen || statsStaysInMenu)
+    }
+
+    /// Whether the overlay as it is now stays over the open menu (Android `StreamStatsPanel.staysInMenu`): Full in the top-left
+    /// corner rolled up to its header, Compact at the top edge where it touches no part of the menu.
+    private var statsStaysInMenu: Bool {
+        let position = settings.statsPosition
+        guard controller.statisticsOverlay == .compact else { return position == .topLeft }
+        return StreamMenuLayout.compactStatsClearOfMenu(top: position.top, safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage))
+    }
+
+    /// Where the statistics that stay over the open menu lie, stage pixels; nil while none do (Android
+    /// `StreamStatsPanel.menuBox`). The menu's Screenshot button keeps clear of them.
+    private var statsMenuBox: StageBox? {
+        guard controller.statisticsOverlay.isShown, controller.statistics != nil, statsStaysInMenu else { return nil }
+        return StreamMenuLayout.statsMenuBox(compact: controller.statisticsOverlay == .compact, safe: stage.safe,
+                                             stageWidth: stage.width, textScale: stage.textScale)
     }
 
     /// The launch scene is up while the stream connects and opens over the picture.
