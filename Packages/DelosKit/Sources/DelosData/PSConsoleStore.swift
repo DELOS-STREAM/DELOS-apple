@@ -34,35 +34,38 @@ public final class PSConsoleStore {
     }
     public func add(name: String, address: String, console: PSRegisteredConsole, hostID: String? = nil) throws {
         let id = console.mac.map { String(format: "%02x", $0) }.joined()
-        let secret = try JSONEncoder().encode(Credentials(registKey: console.registKey, morning: console.morning))
-        let query = Self.query(id)
-        let status = SecItemUpdate(query as CFDictionary, [kSecValueData: secret] as CFDictionary)
-        if status == errSecItemNotFound {
-            var item = query
-            item[kSecValueData] = secret
-            item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlock
-            let added = SecItemAdd(item as CFDictionary, nil)
-            guard added == errSecSuccess else { throw StoreError.keychain(added) }
-        } else if status != errSecSuccess { throw StoreError.keychain(status) }
+        let secret = try JSONEncoder().encode(Credentials(registKey: console.registKey, morning: console.morning, keyType: console.keyType))
+        try writeSecret(secret, id: id)
         let record = PSConsoleRecord(id: id, name: name, address: address, mac: console.mac,
                                      targetRawValue: console.target.rawValue, nickname: console.nickname, hostID: hostID)
         try save(consoles.filter { $0.id != id } + [record])
     }
     public func registration(for record: PSConsoleRecord) throws -> PSRegisteredConsole {
-        var query = Self.query(record.id)
-        query[kSecReturnData] = true
-        query[kSecMatchLimit] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else { throw StoreError.keychain(status) }
+        guard let data = try readSecret(id: record.id) else { throw StoreError.keychain(errSecItemNotFound) }
         let secret = try JSONDecoder().decode(Credentials.self, from: data)
         guard let target = PSTarget(rawValue: record.targetRawValue) else { throw StoreError.invalidTarget }
-        return PSRegisteredConsole(target: target, registKey: secret.registKey, morning: secret.morning, mac: record.mac, nickname: record.nickname)
+        return PSRegisteredConsole(target: target, registKey: secret.registKey, morning: secret.morning,
+                                   mac: record.mac, nickname: record.nickname, keyType: secret.keyType)
     }
-    public func remove(id: String) throws {
+    /// Removes the record and Keychain item immediately. Only the visible toast retains the undo action and its credentials.
+    @discardableResult
+    public func remove(id: String) throws -> (@MainActor () throws -> Void)? {
+        guard let index = consoles.firstIndex(where: { $0.id == id }) else { return nil }
+        let record = consoles[index]
+        let secret = try readSecret(id: id)
         let status = SecItemDelete(Self.query(id) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw StoreError.keychain(status) }
-        try save(consoles.filter { $0.id != id })
+        var remaining = consoles
+        remaining.remove(at: index)
+        try save(remaining)
+        return { [self] in
+            // A fresh pairing owns this id and its Keychain entry now.
+            guard !consoles.contains(where: { $0.id == id }) else { return }
+            if let secret { try writeSecret(secret, id: id) }
+            var restored = consoles
+            restored.insert(record, at: min(index, restored.count))
+            try save(restored)
+        }
     }
     public func rename(id: String, name: String) throws {
         try save(consoles.map { record in
@@ -81,9 +84,32 @@ public final class PSConsoleStore {
         defaults.set(try JSONEncoder().encode(records), forKey: "ps_consoles.list")
         consoles = records
     }
+
+    private func readSecret(id: String) throws -> Data? {
+        var query = Self.query(id)
+        query[kSecReturnData] = true
+        query[kSecMatchLimit] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data else { throw StoreError.keychain(status) }
+        return data
+    }
+
+    private func writeSecret(_ secret: Data, id: String) throws {
+        let query = Self.query(id)
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData: secret] as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query
+            item[kSecValueData] = secret
+            item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlock
+            let added = SecItemAdd(item as CFDictionary, nil)
+            guard added == errSecSuccess else { throw StoreError.keychain(added) }
+        } else if status != errSecSuccess { throw StoreError.keychain(status) }
+    }
     private static func query(_ id: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: id, kSecAttrSynchronizable: false]
     }
-    private struct Credentials: Codable { let registKey: [UInt8]; let morning: [UInt8] }
+    private struct Credentials: Codable { let registKey: [UInt8]; let morning: [UInt8]; let keyType: Int? }
     public enum StoreError: Error { case keychain(OSStatus), invalidTarget }
 }

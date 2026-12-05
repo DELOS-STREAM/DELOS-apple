@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Removing a PlayStation console**: Select Undo in the removal message to get your console back without pairing again.
+
 - **Volume dial**: On iPhone and iPad the volume buttons show a round glass dial with the level and the output (speaker,
   headphones or Bluetooth) instead of the system's volume display, in the app and during a stream, in PlayStation colours
   on the PlayStation side.

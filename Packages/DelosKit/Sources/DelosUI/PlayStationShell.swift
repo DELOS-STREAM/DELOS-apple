@@ -101,7 +101,14 @@ struct PlayStationStartContent: View {
                 })
             },
             MenuItem(icon: Symbols.close, label: L("ps_console_remove")) {
-                do { try world.store.remove(id: console.id); actions.toasts.show(L("ps_console_removed", console.name), icon: Symbols.checkCircle) }
+                do {
+                    guard let restore = try world.store.remove(id: console.id) else { return }
+                    let undo = ToastAction(label: L("profile_undo")) {
+                        do { try restore() }
+                        catch { actions.toasts.show(error.localizedDescription) }
+                    }
+                    actions.toasts.show(L("ps_console_removed", console.name), icon: Symbols.checkCircle, action: undo)
+                }
                 catch { actions.toasts.show(error.localizedDescription) }
             }
         ], below: true)

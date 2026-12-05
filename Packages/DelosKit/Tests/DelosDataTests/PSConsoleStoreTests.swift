@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import DelosPlayStation
 @testable import DelosData
 
 @MainActor @Suite struct PSConsoleStoreTests {
@@ -33,6 +34,41 @@ import Testing
         try store.remove(id: record.id)
         #expect(PSConsoleStore(defaults: defaults).consoles.isEmpty)
     }
+    @Test func undoRestoresTheOriginalPositionAndRegistrationWithoutReplacingANewerPairing() throws {
+        let suite = "delos.tests.ps.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        let store = PSConsoleStore(defaults: defaults)
+        defer {
+            for record in store.consoles { _ = try? store.remove(id: record.id) }
+            defaults.removePersistentDomain(forName: suite)
+        }
+        func registration(key: UInt8) -> PSRegisteredConsole {
+            PSRegisteredConsole(target: .ps5v1, registKey: [key], morning: Array(repeating: key, count: 16),
+                                mac: withUnsafeBytes(of: UUID().uuid) { Array($0.prefix(6)) }, keyType: 2)
+        }
+        let original = registration(key: 2)
+        try store.add(name: "First", address: "192.0.2.1", console: registration(key: 1))
+        try store.add(name: "Den", address: "192.0.2.2", console: original, hostID: "test-host")
+        try store.add(name: "Last", address: "192.0.2.3", console: registration(key: 3))
+        let before = store.consoles
+        let record = before[1]
+        let undo = try #require(try store.remove(id: record.id))
+        #expect(PSConsoleStore(defaults: defaults).consoles == [before[0], before[2]])
+        #expect(throws: PSConsoleStore.StoreError.self) { try store.registration(for: record) }
+        try undo()
+        let reopened = PSConsoleStore(defaults: defaults)
+        #expect(reopened.consoles == before)
+        #expect(try reopened.registration(for: record) == original)
+
+        let staleUndo = try #require(try store.remove(id: record.id))
+        let newer = PSRegisteredConsole(target: .ps5v1, registKey: [9], morning: original.morning, mac: original.mac)
+        try store.add(name: "New pairing", address: "192.0.2.4", console: newer)
+        try staleUndo()
+        let saved = try #require(store.consoles.last)
+        #expect(saved.name == "New pairing")
+        #expect(try store.registration(for: saved) == newer)
+    }
+
     @Test func invalidMetadataDoesNotInventConsoles() {
         let name = "delos.tests.ps.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
