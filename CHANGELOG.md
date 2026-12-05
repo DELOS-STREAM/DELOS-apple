@@ -62,6 +62,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **PlayStation streaming**: Fixed a crash that could interrupt a stream when audio and video arrived close together.
+
 - **PlayStation sound and Network value in busy scenes**: At a high bitrate a console stream no longer falls behind, so
   the sound no longer stutters and the picture no longer lags. The Network value in the statistics shows the real
   network delay instead of jumping to about 200 ms.

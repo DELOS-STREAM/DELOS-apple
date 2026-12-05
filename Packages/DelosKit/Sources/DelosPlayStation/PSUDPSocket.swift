@@ -147,18 +147,20 @@ final class PSUDPSocket: @unchecked Sendable {
                 }
                 // One block per datagram, each taking the most urgent one waiting (not necessarily this one)
                 queue.async { [self] in
-                    let begin = DispatchTime.now().uptimeNanoseconds
                     let (taken, urgent, closed) = lock.withLock { () -> (DatagramHandoff?, Bool, Bool) in
                         if let datagram = priority.pop() { return (datagram, true, stopped) }
                         return (video.pop(), false, stopped)
                     }
                     guard let next = taken else { return }
+                    // This block may take a priority packet newer than the block itself.
+                    let begin = DispatchTime.now().uptimeNanoseconds
                     if !closed {
                         var bytes = next.take()
                         receive(&bytes, next.arrivedNs)
                     }
-                    let elapsed = DispatchTime.now().uptimeNanoseconds - begin
-                    let waited = begin - next.arrivedNs
+                    let end = DispatchTime.now().uptimeNanoseconds
+                    let elapsed = max(end, begin) - begin
+                    let waited = max(begin, next.arrivedNs) - next.arrivedNs
                     lock.withLock {
                         pending -= 1
                         maxProcessingNs = max(maxProcessingNs, elapsed)

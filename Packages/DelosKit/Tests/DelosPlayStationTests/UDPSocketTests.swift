@@ -89,6 +89,39 @@ struct UDPSocketTests {
         #expect(drained.maxProcessingNs > 0)
         #expect(drained.maxWaitNs >= 20_000_000)
         #expect(drained.maxPriorityWaitNs >= 20_000_000)
+
+        // Feed both lanes from this test thread while the processing queue catches up to a mixed backlog.
+        // Vary packet sizes reproducibly, without overflowing the UDP buffer or relying on the global RNG.
+        queue.async { gate.wait() }
+        var seed: UInt32 = 0xD3105
+        let burst = (0..<512).map { index -> [UInt8] in
+            seed = 1_664_525 &* seed &+ 1_013_904_223
+            let size = 4 + Int((seed >> 16) % 1_197)
+            var packet = [UInt8](repeating: 0xA7, count: size)
+            packet[0] = [2, 0, 2, 3][index % 4]
+            packet[1] = UInt8(truncatingIfNeeded: index)
+            packet[2] = UInt8(index >> 8)
+            return packet
+        }
+        for (index, packet) in burst.enumerated() {
+            if index == 64 { gate.signal() }
+            let sent = withUnsafePointer(to: &source) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { destination in
+                    packet.withUnsafeBytes { sendto(peer, $0.baseAddress, $0.count, 0, destination, sourceLength) }
+                }
+            }
+            #expect(sent == packet.count)
+            #expect(received.wait(timeout: .now() + 2) == .success)
+        }
+        queue.sync {}
+        let afterBurst = packets.snapshot
+        let mixed = afterBurst.dropFirst(delivered.count)
+        for video in [false, true] {
+            #expect(mixed.filter { PSUDPSocket.isVideo($0[0]) == video }
+                    == burst.filter { PSUDPSocket.isVideo($0[0]) == video })
+        }
+        #expect(socket.takeStatistics().pending == 0)
+
         // Cancellation while work is queued must discard it, without reporting a receive error.
         queue.async { gate.wait() }
         let extra: [UInt8] = [0xEF]
@@ -102,7 +135,7 @@ struct UDPSocketTests {
         socket.stop()
         gate.signal()
         queue.sync {}
-        #expect(packets.snapshot == delivered)
+        #expect(packets.snapshot == afterBurst)
         socket.stop()
         socket.stop()
         socket.send([0xFF])
