@@ -323,8 +323,10 @@ and “Saved” immediately after the Photos transaction succeeds. Apple TV has 
 
 ## Frame pacing
 
-`FramePacer` (DelosMedia) times the frames on screen. Balanced (the default on Apple, unlike Android's Lowest latency,
-after the owner's test on the iPad Pro M5) holds a frame up to one frame interval and Smoothest up to two; frames are
+`FramePacer` (DelosMedia) times the frames of Warp, of the display layer and of the presentation before
+DELOS-android #173 (the Metal renderer presents Balanced, Smoothest video and Balanced with FPS limit as described in the
+next section). Balanced (the default on Apple, unlike Android's Lowest latency, after the owner's test on the iPad Pro
+M5) holds a frame up to one frame interval there and Smoothest up to two; frames are
 shown at their arrival plus that buffer, never sooner than 0.9 of a frame after the previous one (the slack follows the
 host's clock), and a backlog beyond the buffer starts the schedule again instead of carrying delay.
 `DisplayLayerRenderer` gives each sample that time on a timebase that follows the host clock; the layer shows it at the
@@ -355,22 +357,35 @@ the refreshes that waited (`lock=`).
 See [Decoder equivalents](DECODER_EQUIVALENTS.md) for the verified public API boundary, platform differences and
 unverified hardware behavior; no private options are applied to the display layer's internal decoder.
 
-### Android's presentation since #173 and the A/B measurement
+### Android's presentation since #173 and the late latch
 
-DELOS for Android presents Balanced, Smoothest video and Balanced with FPS limit since DELOS-android #173 without a
-jitter buffer: the newest decoded frame wins at each refresh, Balanced shows at most one new frame per 80 % of a stream
-frame (and never holds two frames in a row), and the in-order modes cut a backlog that lasted half a second by one frame.
-`RefreshRelease` (DelosMedia) is that rule set for the display link's refreshes (Android releases each frame with a
-render timestamp; here the link asks at each refresh, and a frame decoded before the callback is due for it at once).
-`FrameQueue(refreshRelease:)` uses it for those three modes.
+Balanced, Smoothest video and Balanced with FPS limit present as DELOS for Android does since DELOS-android #173,
+without a jitter buffer: the newest decoded frame wins at each refresh, Balanced shows at most one new frame per 80 % of
+a stream frame (and never holds two frames in a row), and the in-order modes show every frame in turn and cut a backlog
+that lasted half a second by one frame. `RefreshRelease` (DelosMedia) is that rule set for the display link's refreshes
+(Android releases each frame with a render timestamp; here the link asks at each refresh, and a frame decoded before the
+refresh is drawn is due for it at once). The presentation before #173 (Balanced's one-frame and Smoothest's two-frame
+jitter buffer, `FramePacer` above) stays reachable in debug builds for the A/B (`-ab_pacing legacy`).
 
-It is not Apple's default. In Apple's iPad jitter model (`DeviceJitterReplayTests`) Balanced's newest-frame-wins shows
-about 110 of 120 frames a second (minimum 84, about 1,600 drops in 167 s) against at least 119.8 with the jitter buffer,
-for 4 to 5 ms less from arrival to the glass: the look the owner rejected on the iPad Pro M5 (DELOS-apple #9). The
-default changes only after an A/B on the iPad (decision of 2026-12-05, recorded in DELOS-apple #9 and DELOS-android
-#173). Android's second #173 fix (a held frame made every following one be held too) has no counterpart in the default
-Balanced: its 0.9 rule is a continuous minimum after the previous frame's time, not a hold to a later refresh, so an
-early frame moves by at most a tenth of a frame and the delay cannot build up (`LegacyBalancedTests`).
+Late latch: Android's compositor takes the newest frame just before the refresh, but `CAMetalDisplayLink` calls back
+two refreshes before the picture appears. Choosing at the callback made a frame that came a few milliseconds after it
+miss its refresh and land next to the following frame: one skipped, one repeated. In Apple's iPad jitter model
+(`DeviceJitterReplayTests`) that showed about 110 of 120 frames a second (minimum 84, about 1,600 drops in 167 s), the
+look of issue #9; the replay counts a replaced frame as a drop because at 120 fps on 120 Hz each one comes with a
+repeated refresh (1,553 dropped, 1,564 repeated), a visible skip and hold. It was the moment of the choice, not the
+presentation: each callback has its own drawable for one refresh, nothing overwrites a drawable queued for the same
+refresh, and the link asks for exactly the plan's rate. So a Balanced refresh with no frame waiting at its callback keeps
+its drawable, as Phase lock does, and draws the next frame decoded before its latest drawing time (the link's
+`targetTimestamp` and the presentation time less the GPU's 99th percentile, less the encoding's; `MetalPipeline`
+measures both). In the same model: 119.9 to 120.0 frames a second and 18 to 19 ms from arrival to the glass at the
+median, against 119.9 to 120.0 and 25 to 27 ms with the jitter buffer before #173. Smoothest video and Balanced with
+FPS limit show 119.7 to 119.9 a second at 24 to 25 ms. The owner made this the default on 2026-12-05 (DELOS-apple #9,
+DELOS-android #173); the iPad A/B compares it with `-ab_pacing legacy`.
+
+Android's second #173 fix (a held frame made every following one be held too) is part of `RefreshRelease`. It has no
+counterpart in the presentation before #173: its 0.9 rule is a continuous minimum after the previous frame's time, not a
+hold to a later refresh, so an early frame moves by at most a tenth of a frame and the delay cannot build up
+(`LegacyBalancedTests`).
 
 Debug builds measure a stream as Android and the Linux engine do (`StreamAb`, `AbFrames`, `AbStats.swift`): a sample
 every 5 s and a summary when the stream ends, as `[A/B apple] …` lines under the os_log category `DelosAB` and in the
@@ -381,7 +396,7 @@ same names as query items of an `art://launch` link:
 
 | Switch | Values |
 |---|---|
-| `ab_pacing` | `new` (Android's presentation since #173), `legacy` (Apple's default), `off`; without it a run measures the default |
+| `ab_pacing` | `new` (the current presentation), `legacy` (the presentation before #173), `off`; without it a run measures the current one |
 | `ab_frame_pacing` | a stored mode name (`latency` reads as `phase-lock`, `balanced`, `cap-fps`, `smoothness`, `warp`, `warp2`) for the measured streams; the stored settings are not changed |
 | `ab_seconds` | the stream ends itself after N seconds, as Disconnect does |
 
@@ -405,7 +420,7 @@ so `VideoOutput` and `VideoSamples` are unchanged:
 | Part | What it does |
 |---|---|
 | `VideoDecoder` | A `VTDecompressionSession`: hardware decoding where the device has it (not required, so the simulator falls back to software), `RealTime`, one frame at a time in arrival order (no B-frames). The core's receive thread only hands a frame over: the decoding runs on the decoder's own thread (user-interactive), as Android's `MediaCodec` decodes apart from the thread that queues its input; decoding on the receive thread held it 1.5 to 7 ms a 1080p frame (below, "120 fps"). That thread calls VideoToolbox asynchronously with `checkbox_async_decode` (`kVTDecodeFrame_EnableAsynchronousDecompression`; VideoToolbox returns the frames in decode order, and a session that goes away waits for the frames still in flight first), else it decodes each frame before the next. At most 30 frames (a quarter second at 120 fps) wait for it; beyond that they are dropped and the stream asks for a key frame, and a flush drops them too. It outputs Metal-compatible, IOSurface-backed two-plane 4:2:0 buffers, 8 or 10 bits, video or full range, and measures the time from submit to output. A new format description (new parameter sets, another resolution) builds a new session; an error or an invalidated session (the app was in the background) makes the renderer refuse non-key frames until the next key frame, which `VideoOutput` turns into an IDR request |
-| `FrameQueue` | Holds at most four decoded pictures; overflow discards the oldest. Phase lock makes a picture due at its host time plus the 99th percentile arrival (`ArrivalPhase`) and compares that with the refresh's latest drawing time; one due picture may wait behind the shown one, for a second at most, and a skipped callback's pictures are dropped. Warp at matching rates selects the oldest due picture and preserves one more; Balanced keeps one due picture and Smoothest two, drained when an arrival is late. Larger backlogs skip stale pictures; an oversampled Warp stream selects the newest due picture. Fake-clock tests cover selection independently of physical presentation |
+| `FrameQueue` | Holds at most four decoded pictures; overflow discards the oldest. Phase lock makes a picture due at its host time plus the 99th percentile arrival (`ArrivalPhase`) and compares that with the refresh's latest drawing time; one due picture may wait behind the shown one, for a second at most, and a skipped callback's pictures are dropped. Warp at matching rates selects the oldest due picture and preserves one more. Balanced shows the newest due picture (at most one per 80 % of a stream frame) and, with none waiting at the callback, takes the next one decoded before the latest drawing time; Smoothest and Balanced with FPS limit show every due picture in turn and cut a backlog that lasted half a second (`RefreshRelease`, DELOS-android #173; before it Balanced kept one due picture and Smoothest two). Larger backlogs skip stale pictures; an oversampled Warp stream selects the newest due picture. Fake-clock tests cover selection independently of physical presentation |
 | `CAMetalDisplayLink` | Supplies a drawable, CPU submission deadline (`targetTimestamp`) and estimated presentation time (`targetPresentationTimestamp`) on its own thread at the refresh plan's rate. GPU work may continue after the CPU deadline. The link owns presentation scheduling: timed-present variants are not used. A stopped ticker finishes its active callback before reattachment can encode with a replacement. Idle refreshes retain the layer's last picture; resize, upscaler changes and the launch arrival can redraw it without counting a new picture |
 | `MetalFrameDrawer` | The pixel buffer's planes become textures through a `CVMetalTextureCache` (no copy), `VideoShaders.metal` converts Y'CbCr to RGB and the picture is placed on the drawable on black by the scale mode (`PictureGeometry`: Fit, Fill with the edges cut off through the vertex shader's crop, Stretch). `ColorConversion` reads range and bit depth from the pixel format and the matrix and transfer function from the buffer's attachments; BT.601, BT.709 and BT.2020 matrices, limited and full range, 8 and 10 bits. The transfer function stays as encoded and the layer is tagged with the matching colour space (BT.709, BT.2020, PQ, HLG): tone mapping and linearising for HDR start in the shader, where `VideoUniforms.transfer` is already passed. With the upscaler on, the picture is converted at its own size first and `MetalUpscaler` draws it |
 | Arrival | The launch scene's arrival on the live picture (`LaunchArrival`, `arrivalFragment` in `VideoShaders.metal`). `startArrival(duration:)` starts it on the renderer's own clock; at each refresh the pose is computed for that refresh's presentation time from the exit's opening (0…1 over 2.2 s). From 55 % of the opening until its end the picture is converted into an RGB texture of its own size (8-bit, or half floats for 10-bit pictures, so HDR's encoded values pass unchanged), its mip levels are generated, and the pass draws it into the fitted rectangle: zoom (118 % with a blur of 20 source pixels, read from the mip levels, until 68 %), then a spring that settles to 100 % with a squash, a skew of at most 0.55°, a wave and an RGB split of up to 9 source pixels. At the end, or at `cancelArrival()` when the scene goes away early, the picture is drawn through the plain path again, byte for byte the picture without the arrival. `ArrivalRenderingTests` compares the pass with a CPU reference of the shader (0.012 per channel) and checks the blur, the identity and a 10-bit PQ picture in a half-float target; `ArrivalPipelineTests` drives it with a virtual clock |

@@ -50,16 +50,16 @@ enum QueueReplay {
     /// Pushes frame i at `arrivals[i]` and asks for a frame at every refresh of `display`, in time order. The display
     /// link calls back `lead` refreshes before the picture appears; it skips the refreshes numbered in `lost` (counted
     /// from the first one). `sources` are the host's times of the frames (phase lock's arrival estimate).
-    /// `refreshRelease`: DELOS-android #173's presentation (``RefreshRelease``) instead of Apple's default.
+    /// `legacy`: the presentation before DELOS-android #173 (the debug A/B's `-ab_pacing legacy`).
     ///
     /// Phase lock as ``MetalPipeline`` runs it: a frame can still be drawn for a refresh until `window` seconds after the
     /// callback; when the queue waits for a frame (``FrameQueue/waitsForFrame(before:)``) the refresh takes the first
     /// frame that arrives before then, and ends without a picture when none does.
     static func run(
         arrivals: [Double], pacing: FramePacing, fps: Int, display: VirtualDisplay, capacity: Int = 4, lead: Double = 1,
-        lost: Set<Int> = [], sources: [Double]? = nil, window: Double = 0, refreshRelease: Bool = false
+        lost: Set<Int> = [], sources: [Double]? = nil, window: Double = 0, legacy: Bool = false
     ) -> QueueRun {
-        var queue = FrameQueue<Int>(pacing: pacing, fps: fps, capacity: capacity, refreshRelease: refreshRelease)
+        var queue = FrameQueue<Int>(pacing: pacing, fps: fps, capacity: capacity, legacy: legacy)
         var run = QueueRun()
         let end = (arrivals.last ?? 0) + 0.1
         let ticks = display.refreshes(in: (arrivals.first ?? 0)...end)
@@ -175,11 +175,17 @@ enum QueueReplay {
         let due = 240 * refresh + 0.004
         #expect(queue.waitsForFrame(before: due + 1e-6))
         #expect(!queue.waitsForFrame(before: due - 0.0001))
-        // The other modes never wait
+        // The other modes never wait, except Balanced's late latch while no frame waits
+        var smoothest = FrameQueue<Int>(pacing: .smoothness, fps: 120)
+        smoothest.push(0, arrival: 1, source: 1)
+        _ = smoothest.take(at: 2, refresh: refresh)
+        #expect(!smoothest.waitsForFrame(before: 3))
         var balanced = FrameQueue<Int>(pacing: .balanced, fps: 120)
+        #expect(balanced.waitsForFrame(before: 3))
         balanced.push(0, arrival: 1, source: 1)
-        _ = balanced.take(at: 2, refresh: refresh)
         #expect(!balanced.waitsForFrame(before: 3))
+        let legacy = FrameQueue<Int>(pacing: .balanced, fps: 120, legacy: true)
+        #expect(!legacy.waitsForFrame(before: 3))
     }
 
     @Test func phaseLockDropsTheFramesOfARefreshTheDisplayLinkSkipped() {
@@ -213,8 +219,9 @@ enum QueueReplay {
     }
 
     @Test func aBacklogDrainsAtARefreshWithoutANewFrame() {
+        // Balanced and Smoothest as before #173 (since then Balanced shows the newest frame, RefreshReleaseTests)
         for pacing in [FramePacing.phaseLock, .warp, .balanced, .smoothness] {
-            var queue = FrameQueue<Int>(pacing: pacing, fps: 120)
+            var queue = FrameQueue<Int>(pacing: pacing, fps: 120, legacy: true)
             queue.push(1, arrival: 1.000)
             queue.push(2, arrival: 1.002)
             #expect(queue.take(at: 1.1, refresh: refresh)?.frame == 1, "\(pacing)")
@@ -227,8 +234,9 @@ enum QueueReplay {
     }
 
     /// One frame arrives per refresh while one more waits from the start; each is shown two refreshes after it arrived.
+    /// The presentation before #173 (since then a standing backlog is cut after half a second, RefreshReleaseTests).
     private func standingBacklog(_ pacing: FramePacing, refreshes: Int) -> (shown: [Int], dropped: Int) {
-        var queue = FrameQueue<Int>(pacing: pacing, fps: 120)
+        var queue = FrameQueue<Int>(pacing: pacing, fps: 120, legacy: true)
         queue.push(0, arrival: 0.999)
         var shown: [Int] = []
         for tick in 0..<refreshes {
@@ -270,7 +278,7 @@ enum QueueReplay {
     }
 
     @Test func theSmoothestModeKeepsTwoFramesOfBacklog() {
-        var queue = FrameQueue<Int>(pacing: .smoothness, fps: 120, capacity: 6)
+        var queue = FrameQueue<Int>(pacing: .smoothness, fps: 120, capacity: 6, legacy: true)
         for i in 0..<5 { queue.push(i, arrival: 1 + Double(i) * 0.0005) }
         // Five frames due: one is shown, two may wait, the two oldest are skipped
         #expect(queue.take(at: 2, refresh: refresh)?.frame == 2)
@@ -292,7 +300,7 @@ enum QueueReplay {
     }
 
     @Test func aFrameThatIsNotDueYetStaysForALaterRefresh() {
-        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120)
+        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120, legacy: true)
         // Due one frame after it arrived
         queue.push(1, arrival: 1)
         #expect(queue.take(at: 1 + 0.4 * refresh, refresh: refresh) == nil)
@@ -308,7 +316,7 @@ enum QueueReplay {
     }
 
     @Test func twoDueFramesAreShownOneAfterTheOtherInsteadOfDroppingOne() {
-        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120)
+        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120, legacy: true)
         queue.push(1, arrival: 1)
         queue.push(2, arrival: 1.001)
         // Both are due at the second refresh: the older is shown, the newer one waits for the next refresh
@@ -318,7 +326,7 @@ enum QueueReplay {
     }
 
     @Test func moreThanOneFrameOfBacklogSkipsAhead() {
-        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120, capacity: 6)
+        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120, capacity: 6, legacy: true)
         for i in 0..<4 { queue.push(i, arrival: 1 + Double(i) * 0.0005) }
         // Four frames due: one is shown, one may wait, the two oldest are skipped
         let taken = queue.take(at: 2, refresh: refresh)
@@ -359,7 +367,7 @@ enum QueueReplay {
     }
 
     @Test func aFlushDropsWaitingFramesAndTheScheduleButKeepsTheCounters() {
-        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120)
+        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120, legacy: true)
         queue.push(1, arrival: 1)
         queue.push(2, arrival: 1.001)
         queue.flush()
@@ -370,7 +378,7 @@ enum QueueReplay {
     }
 
     @Test func thePeakIsTheLargestWaitSinceTheLastReset() {
-        var queue = FrameQueue<Int>(pacing: .smoothness, fps: 120)
+        var queue = FrameQueue<Int>(pacing: .smoothness, fps: 120, legacy: true)
         queue.push(1, arrival: 1)
         queue.push(2, arrival: 1)
         _ = queue.take(at: 1.001, refresh: refresh)
@@ -400,7 +408,7 @@ enum QueueReplay {
     @Test func jitterIsAbsorbedByTheBufferInTheBalancedMode() {
         // ±3 ms of network jitter on 8.3 ms frames
         let arrivals = QueueReplay.arrivals(count: 600, fps: 120, jitter: 0.003)
-        let run = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 120, display: VirtualDisplay(refresh: refresh, phase: 0.002))
+        let run = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 120, display: VirtualDisplay(refresh: refresh, phase: 0.002), legacy: true)
         // Order is kept, almost nothing is dropped, and the intervals are mostly one refresh
         #expect(run.shown.map(\.frame) == run.shown.map(\.frame).sorted())
         #expect(run.counters.dropped <= 6)

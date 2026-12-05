@@ -7,7 +7,7 @@ import Testing
     let refresh = 1.0 / 120
 
     @Test func balancedShowsTheNewestDueFrameWithoutAJitterBuffer() {
-        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120, refreshRelease: true)
+        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120)
         // Due at once, not a frame later
         #expect(queue.push(1, arrival: 1.000) == 1.000)
         queue.push(2, arrival: 1.003)
@@ -36,7 +36,7 @@ import Testing
         // +-5 ms of jitter on 16.7 ms frames: without the rule two frames often land one refresh apart
         let arrivals = QueueReplay.arrivals(count: 600, fps: 60, jitter: 0.005)
         let display = VirtualDisplay(refresh: refresh, phase: 0.0013)
-        let run = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 60, display: display, refreshRelease: true)
+        let run = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 60, display: display)
         let newest = NewestWinsModel.run(arrivals: arrivals, display: display, lead: 1)
         func oneRefreshApart(_ intervals: [Double]) -> Int { intervals.filter { $0 < 1.5 * refresh }.count }
         #expect(oneRefreshApart(newest.intervals) > 40)
@@ -51,7 +51,7 @@ import Testing
 
     @Test func theInOrderModesShowEveryFrameInTurn() {
         for pacing in [FramePacing.smoothness, .capFPS] {
-            var queue = FrameQueue<Int>(pacing: pacing, fps: 120, capacity: 6, refreshRelease: true)
+            var queue = FrameQueue<Int>(pacing: pacing, fps: 120, capacity: 6)
             for i in 0..<5 { queue.push(i, arrival: 1 + Double(i) * 0.0005) }
             for i in 0..<5 { #expect(queue.take(at: 2 + Double(i) * refresh, refresh: refresh)?.frame == i, "\(pacing)") }
             #expect(queue.counters.dropped == 0, "\(pacing)")
@@ -59,7 +59,7 @@ import Testing
     }
 
     @Test func aBacklogThatPersistsHalfASecondIsCutByOneFrame() {
-        var queue = FrameQueue<Int>(pacing: .smoothness, fps: 120, refreshRelease: true)
+        var queue = FrameQueue<Int>(pacing: .smoothness, fps: 120)
         queue.push(0, arrival: 1)
         var next = 1
         var cutAt: Int?
@@ -77,7 +77,7 @@ import Testing
     }
 
     @Test func aBacklogThatClearsInTimeDropsNothing() {
-        var queue = FrameQueue<Int>(pacing: .smoothness, fps: 120, capacity: 6, refreshRelease: true)
+        var queue = FrameQueue<Int>(pacing: .smoothness, fps: 120, capacity: 6)
         var time = 1.0, frame = 0
         for _ in 0..<2 {
             queue.push(frame, arrival: time); frame += 1
@@ -94,7 +94,7 @@ import Testing
     }
 
     @Test func aFlushForgetsTheShownFrame() {
-        var queue = FrameQueue<Int>(pacing: .balanced, fps: 60, refreshRelease: true)
+        var queue = FrameQueue<Int>(pacing: .balanced, fps: 60)
         queue.push(1, arrival: 1)
         #expect(queue.take(at: 1.01, refresh: refresh)?.frame == 1)
         queue.flush()
@@ -103,11 +103,26 @@ import Testing
         #expect(queue.take(at: 1.01 + refresh, refresh: refresh)?.frame == 2)
     }
 
-    @Test func applesDefaultIsThePresentationBefore173() {
-        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120)
-        // One frame of jitter buffer
-        #expect(queue.push(1, arrival: 1) == 1 + refresh)
-        #expect(StreamAb.Config.off.legacyPacing)
+    @Test func theNewPresentationIsTheDefaultAndThePreviousOneStaysReachable() {
+        var current = FrameQueue<Int>(pacing: .balanced, fps: 120)
+        #expect(current.push(1, arrival: 1) == 1)
+        #expect(!StreamAb.Config.off.legacyPacing)
+        // `-ab_pacing legacy`: one frame of jitter buffer
+        var legacy = FrameQueue<Int>(pacing: .balanced, fps: 120, legacy: true)
+        #expect(legacy.push(1, arrival: 1) == 1 + refresh)
+    }
+
+    @Test func balancedLatchesLateAFrameDecodedAfterTheCallback() {
+        // The callback comes two refreshes before the picture; a frame decoded 3 ms after it still makes that refresh
+        let display = VirtualDisplay(refresh: refresh, phase: 0)
+        let arrivals = (0..<120).map { 1 + Double($0) * refresh + 0.003 }
+        let late = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 120, display: display, lead: 2, window: 0.006)
+        let atCallback = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 120, display: display, lead: 2)
+        func glass(_ run: QueueRun) -> Double {
+            run.shown.reduce(0) { $0 + $1.presentation - arrivals[$1.frame] } / Double(run.shown.count)
+        }
+        #expect(late.counters.dropped == 0)
+        #expect(abs(glass(atCallback) - glass(late) - refresh) < 1e-6)
     }
 
     @Test(arguments: ReplayStream.fixtures)

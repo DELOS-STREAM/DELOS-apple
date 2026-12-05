@@ -6,11 +6,15 @@ import Foundation
 ///
 /// Android releases each frame to SurfaceFlinger as it leaves the codec, aimed at a refresh by its render timestamp; here
 /// the display link asks for a frame at each refresh, so the same rules decide at the refresh instead. A frame decoded
-/// before a refresh's callback (its latch deadline) is due for that refresh at once: no jitter buffer delays it.
+/// before a refresh is drawn is due for that refresh at once: no jitter buffer delays it.
 ///
-/// On Apple it runs only when the debug A/B measurement asks for it (``StreamAb``, `-ab_pacing new`): in Apple's iPad
-/// jitter model (`DeviceJitterReplayTests`) Balanced's newest-frame-wins shows about 110 of 120 frames a second, the
-/// look the owner rejected on the iPad Pro M5 (DELOS-apple #9), so the default changes only after an iPad A/B.
+/// Late latch: Android's compositor takes the newest frame just before the refresh, but the display link calls back one
+/// or two refreshes earlier. Choosing at the callback made a frame that came a few milliseconds after it miss its refresh
+/// and land next to the following frame: one skipped, one repeated (about 110 of 120 frames a second in Apple's iPad
+/// jitter model, the look of DELOS-apple #9). So a Balanced refresh with no frame waiting at its callback keeps its
+/// drawable and takes the next frame decoded before its latest drawing time (``FrameQueue/waitsForFrame(before:)``,
+/// ``MetalPipeline``): 119.9 to 120 frames a second in the same model, 18 to 19 ms from arrival to the glass at the
+/// median against 25 to 27 ms with the jitter buffer before #173.
 ///
 /// - ``Policy/newest`` (Balanced): of the due frames the newest is shown and the older ones are dropped (Android: a newer
 ///   frame takes the refresh of the one still waiting, and the compositor shows only the newer). At most one new frame is

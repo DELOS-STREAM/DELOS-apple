@@ -5,10 +5,9 @@ import Synchronization
 /// `defaults` values) or the query of an `art://launch` link arm the `[A/B apple]` lines (``AbRecorder``) for the streams
 /// of this process and choose what they measure, with Android's names:
 ///
-/// - `ab_pacing` `new` (Android's presentation since #173, ``RefreshRelease``) or `legacy` (Apple's presentation, the one
-///   before #173: Balanced's one-frame and Smoothest's two-frame jitter buffer, ``FrameQueue``), `off` disarms. Apple keeps
-///   the legacy presentation by default: the newest-frame-wins look of #173 is the one the owner rejected on the iPad Pro
-///   M5 (DELOS-apple #9), so the default changes only after an iPad A/B (DELOS-android #173);
+/// - `ab_pacing` `new` (the current presentation, Android's since #173 with Apple's late latch, ``RefreshRelease``) or
+///   `legacy` (the presentation before #173: Balanced's one-frame and Smoothest's two-frame jitter buffer,
+///   ``FrameQueue``), `off` disarms;
 /// - `ab_frame_pacing` a frame pacing mode as the settings store it (`latency`, `balanced`, `cap-fps`, `smoothness`,
 ///   `phase-lock`, `warp`, `warp2`) for these streams, without touching the stored settings;
 /// - `ab_seconds` N: the stream ends itself N seconds after it started (it disconnects; the game keeps running).
@@ -21,8 +20,7 @@ public enum StreamAb {
     public static let framePacingKey = "ab_frame_pacing"
     public static let secondsKey = "ab_seconds"
 
-    /// What the switches ask for; `framePacing` nil keeps the stored setting. Without `ab_pacing` the presentation is
-    /// Apple's default, the legacy one.
+    /// What the switches ask for; `framePacing` nil keeps the stored setting.
     public struct Config: Equatable, Sendable {
         public var armed: Bool
         public var legacyPacing: Bool
@@ -36,7 +34,7 @@ public enum StreamAb {
             self.seconds = seconds
         }
 
-        public static let off = Config(armed: false, legacyPacing: true, framePacing: nil, seconds: 0)
+        public static let off = Config(armed: false, legacyPacing: false, framePacing: nil, seconds: 0)
     }
 
     /// Nil until the launch arguments were read.

@@ -10,9 +10,9 @@ import Testing
         #expect(StreamAb.parse(off, pacing: nil, framePacing: nil, seconds: nil) == nil)
     }
 
-    @Test func aPacingModeAloneArmsTheMeasurementWithApplesDefaultPresentation() {
+    @Test func aPacingModeAloneArmsTheMeasurementWithTheCurrentPresentation() {
         #expect(StreamAb.parse(off, pacing: nil, framePacing: "balanced", seconds: nil)
-            == StreamAb.Config(armed: true, legacyPacing: true, framePacing: .balanced, seconds: 0))
+            == StreamAb.Config(armed: true, legacyPacing: false, framePacing: .balanced, seconds: 0))
     }
 
     @Test func theNewPresentationArmsTheMeasurementWithTheStoredPacing() {

@@ -100,15 +100,16 @@ enum DisplayLayerModel {
 @Suite struct MetalReplayTests {
     let refresh = 1.0 / 120
 
+    /// Smoothest video shows every frame in turn (DELOS-android #173), so the pipeline's every decoded frame is on screen.
     @Test(arguments: ReplayStream.fixtures)
     func everyFixtureReplaysAt120FPSWithJitterThroughRealDecodingAndDrawing(name: String, codec: VideoCodec) throws {
         guard ReplayStream.isDecodable(codec) else { return }
         let arrivals = QueueReplay.arrivals(count: 240, fps: 120, jitter: 0.003)
         let display = VirtualDisplay(refresh: refresh, phase: 0.0021)
         let run = try PipelineReplay.run(
-            fixture: name, codec: codec, arrivals: arrivals, pacing: .balanced, fps: 120, display: display)
+            fixture: name, codec: codec, arrivals: arrivals, pacing: .smoothness, fps: 120, display: display)
         // The pipeline shows what the queue alone would: decoding and drawing change nothing about the pacing
-        let model = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 120, display: display)
+        let model = QueueReplay.run(arrivals: arrivals, pacing: .smoothness, fps: 120, display: display)
         #expect(run.shown.map(\.sequence) == model.shown.map(\.frame))
         #expect(zip(run.shown, model.shown).allSatisfy { abs($0.presentation - $1.presentation) < 1e-9 })
         // Everything was decoded and every frame is accounted for as shown or dropped
@@ -171,15 +172,16 @@ enum DisplayLayerModel {
     /// The Metal renderer's queue against the display layer as modelled, for the same arrivals, over eight phases of the
     /// stream's clock against the display's (the two clocks drift, so every phase comes round). The numbers are printed;
     /// the assertions are the design's promises: no more dropped frames, no more judder (an interval that is not one
-    /// refresh) and a delay that is at most one refresh longer, which is the price of not dropping.
+    /// refresh) and a frame on the glass no later than a refresh after the layer would show it. A frame can still be
+    /// drawn half a refresh after the callback (Phase lock's and Balanced's late latch; the app measures that time).
     @Test(arguments: [0.001, 0.002, 0.003, 0.004], FramePacing.allCases)
     func theQueueDropsAndJuddersLessThanTheDisplayLayerModelOn120HzDisplays(jitter: Double, pacing: FramePacing) {
         let arrivals = QueueReplay.arrivals(count: 1200, fps: 120, jitter: jitter, seed: 11)
-        let result = Self.compare(arrivals: arrivals, pacing: pacing, fps: 120, refresh: refresh)
+        let result = Self.compare(arrivals: arrivals, pacing: pacing, fps: 120, refresh: refresh, window: refresh / 2)
         print(result.row("120 fps on 120 Hz, jitter ±\(Int(jitter * 1000)) ms, \(pacing)"))
         #expect(result.metal.dropped <= result.layer.dropped)
         #expect(result.metal.judder <= result.layer.judder + 8)
-        #expect(result.metal.lateMilliseconds <= result.layer.lateMilliseconds + refresh * 1000 + 0.01)
+        #expect(result.metal.glassMilliseconds <= result.layer.glassMilliseconds + refresh * 1000 + 0.01)
     }
 
     @Test(arguments: FramePacing.allCases)
@@ -190,7 +192,7 @@ enum DisplayLayerModel {
             let release = arrivals[i + 2]
             for j in i...(i + 2) { arrivals[j] = release + Double(j - i) * 0.0001 }
         }
-        let result = Self.compare(arrivals: arrivals, pacing: pacing, fps: 120, refresh: refresh)
+        let result = Self.compare(arrivals: arrivals, pacing: pacing, fps: 120, refresh: refresh, window: refresh / 2)
         print(result.row("120 fps on 120 Hz, bursts every 40 frames, \(pacing)"))
         #expect(result.metal.dropped <= result.layer.dropped + 8)
         #expect(result.metal.judder <= result.layer.judder + 8)
@@ -199,11 +201,13 @@ enum DisplayLayerModel {
     @Test(arguments: FramePacing.allCases)
     func a120FPSStreamOnA60HzDisplayShowsTheDisplaysRateAsTheLayerModelDoes(pacing: FramePacing) {
         let arrivals = QueueReplay.arrivals(count: 1200, fps: 120, jitter: 0.002, seed: 3)
-        let result = Self.compare(arrivals: arrivals, pacing: pacing, fps: 120, refresh: 1.0 / 60)
+        let result = Self.compare(arrivals: arrivals, pacing: pacing, fps: 120, refresh: 1.0 / 60, window: 1.0 / 120)
         print(result.row("120 fps on 60 Hz, jitter ±2 ms, \(pacing)"))
-        // About half of the frames are shown, and the delay stays within a refresh of the model's
+        // About half of the frames are shown, and a frame reaches the glass within a refresh of the model; Smoothest video
+        // and Balanced with FPS limit show their frames in turn, so the faster stream keeps their queue (four frames) full
         #expect(abs(Double(result.metal.shown) - Double(result.layer.shown)) <= 8 * 24)
-        #expect(result.metal.lateMilliseconds <= result.layer.lateMilliseconds + 1000.0 / 60 + 0.01)
+        let inTurn = pacing == .smoothness || pacing == .capFPS
+        #expect(result.metal.glassMilliseconds <= result.layer.glassMilliseconds + (inTurn ? 4 : 1) * 1000.0 / 60 + 0.01)
     }
 
     struct Totals {
@@ -211,13 +215,17 @@ enum DisplayLayerModel {
         var dropped = 0
         var judder = 0
         var lateSum = 0.0
+        var glassSum = 0.0
         var intervals = 0
         var lateMilliseconds: Double { shown > 0 ? lateSum * 1000 / Double(shown) : 0 }
+        /// From a frame's arrival (decoded) to the refresh that showed it, on average.
+        var glassMilliseconds: Double { shown > 0 ? glassSum * 1000 / Double(shown) : 0 }
 
-        mutating func add(_ run: QueueRun, refresh: Double, fps: Int) {
+        mutating func add(_ run: QueueRun, arrivals: [Double], refresh: Double, fps: Int) {
             shown += run.counters.presented
             dropped += run.counters.dropped
             lateSum += run.counters.accumulatedLateness
+            glassSum += run.shown.reduce(0) { $0 + $1.presentation - arrivals[$1.frame] }
             // Judder: an interval a refresh or more away from the cadence the stream and the display allow (the slower of
             // the two), a frame that stayed on screen too long or too short
             let ideal = max(refresh, 1.0 / Double(fps))
@@ -233,19 +241,24 @@ enum DisplayLayerModel {
         func row(_ label: String) -> String {
             func line(_ name: String, _ t: Totals) -> String {
                 String(
-                    format: "  %@ shown %5d dropped %4d judder %4d of %5d intervals, delay past its time %5.2f ms",
-                    name, t.shown, t.dropped, t.judder, t.intervals, t.lateMilliseconds)
+                    format: "  %@ shown %5d dropped %4d judder %4d of %5d intervals, delay past its time %5.2f ms, arrival to glass %5.2f ms",
+                    name, t.shown, t.dropped, t.judder, t.intervals, t.lateMilliseconds, t.glassMilliseconds)
             }
             return "REPLAY \(label)\n\(line("metal", metal))\n\(line("layer", layer))"
         }
     }
 
-    static func compare(arrivals: [Double], pacing: FramePacing, fps: Int, refresh: Double) -> Comparison {
+    /// `window`: how long after the callback a frame can still be drawn for its refresh (Balanced's late latch).
+    static func compare(arrivals: [Double], pacing: FramePacing, fps: Int, refresh: Double, window: Double = 0) -> Comparison {
         var comparison = Comparison()
         for phase in 0..<8 {
             let display = VirtualDisplay(refresh: refresh, phase: Double(phase) * refresh / 8)
-            comparison.metal.add(QueueReplay.run(arrivals: arrivals, pacing: pacing, fps: fps, display: display), refresh: refresh, fps: fps)
-            comparison.layer.add(DisplayLayerModel.run(arrivals: arrivals, pacing: pacing, fps: fps, display: display), refresh: refresh, fps: fps)
+            comparison.metal.add(
+                QueueReplay.run(arrivals: arrivals, pacing: pacing, fps: fps, display: display, window: window), arrivals: arrivals,
+                refresh: refresh, fps: fps)
+            comparison.layer.add(
+                DisplayLayerModel.run(arrivals: arrivals, pacing: pacing, fps: fps, display: display), arrivals: arrivals,
+                refresh: refresh, fps: fps)
         }
         return comparison
     }

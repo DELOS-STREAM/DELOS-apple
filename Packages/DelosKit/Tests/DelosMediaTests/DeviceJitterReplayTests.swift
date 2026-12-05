@@ -207,21 +207,40 @@ enum NewestWinsModel {
     /// Assumed source/display drift in both directions; no host clock rate was recovered from aggregate windows.
     static let hostRates = [119.98, 119.988, 120.012, 120.02]
 
+    /// The time after the callback in which a frame is still drawn for its refresh (Phase lock's and Balanced's late
+    /// latch): a CPU deadline one refresh after the callback, the iPad log's GPU p99 of 8.2 ms before a two-refresh
+    /// presentation and 0.6 ms of encoding (`MetalPipeline` computes it at run time from the display link's deadline and
+    /// its own measurements).
+    static let window = 0.0072
+
     /// The refreshes of delay a waiting frame may add in each mode: phase lock holds a frame for its jitter margin (less
-    /// than a refresh) and may keep one more behind it.
-    static func backlog(_ pacing: FramePacing) -> Double { pacing == .smoothness || pacing == .phaseLock ? 2 : 1 }
+    /// than a refresh) and may keep one more behind it; Smoothest video and Balanced with FPS limit show every frame in
+    /// turn, up to the queue's four frames, until a backlog that lasted half a second is cut (DELOS-android #173).
+    static func backlog(_ pacing: FramePacing) -> Double {
+        switch pacing {
+        case .smoothness, .capFPS: 3
+        case .phaseLock: 2
+        default: 1
+        }
+    }
+
+    /// The least mean frame rate in a scenario without missing callbacks: Smoothest video and Balanced with FPS limit cut
+    /// a lasting backlog by a frame, so they show a few frames fewer.
+    static func meanShown(_ pacing: FramePacing) -> Double { pacing == .smoothness || pacing == .capFPS ? 119.7 : 119.8 }
 
     /// The frames' host times go with the arrivals, so phase lock measures its arrival phase against them. `window`:
-    /// phase lock's time after the callback in which a frame is still drawn for its refresh.
+    /// the time after the callback in which a frame is still drawn for its refresh. `legacy`: the presentation before
+    /// DELOS-android #173.
     private func replay(
-        _ arrivals: [Double], _ pacing: FramePacing, hostFPS: Double, lost: Set<Int> = [], window: Double = 0
+        _ arrivals: [Double], _ pacing: FramePacing, hostFPS: Double, lost: Set<Int> = [], window: Double = Self.window,
+        legacy: Bool = false
     ) -> (before: ReplaySummary, after: ReplaySummary) {
         let before = ReplaySummary(
             NewestWinsModel.run(arrivals: arrivals, display: display, lead: lead, lost: lost), arrivals: arrivals,
             display: display, lead: lead)
         let run = QueueReplay.run(
             arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead, lost: lost,
-            sources: ModeledDeviceEnvelope.sources(count: arrivals.count, hostFPS: hostFPS), window: window)
+            sources: ModeledDeviceEnvelope.sources(count: arrivals.count, hostFPS: hostFPS), window: window, legacy: legacy)
         #expect(run.shown.map(\.frame) == run.shown.map(\.frame).sorted(), "frames keep their order")
         return (before, ReplaySummary(run, arrivals: arrivals, display: display, lead: lead))
     }
@@ -235,8 +254,10 @@ enum NewestWinsModel {
         print(before.row("jitter 3.5/8 ms, host \(hostFPS) fps, before (the newest frame wins)"))
         print(after.row("jitter 3.5/8 ms, host \(hostFPS) fps, \(pacing)"))
         #expect(before.meanShown < 112)
-        #expect(after.shownPerSecond.allSatisfy { $0 >= 119 })
-        #expect(after.meanShown >= 119.8)
+        // Smoothest video and Balanced with FPS limit cut a lasting backlog by a frame: a second may show 118
+        let inTurn = pacing == .smoothness || pacing == .capFPS
+        #expect(after.shownPerSecond.allSatisfy { $0 >= (inTurn ? 118 : 119) })
+        #expect(after.meanShown >= Self.meanShown(pacing))
         #expect((after.added.max() ?? 0) <= Self.backlog(pacing) * refresh + 1e-9)
     }
 
@@ -249,8 +270,10 @@ enum NewestWinsModel {
         print(after.row("jitter 3.5/8 ms with its tail, host \(hostFPS) fps, \(pacing)"))
         #expect(before.meanShown < 112)
         #expect(after.shownPerSecond.allSatisfy { $0 >= 118 })
-        #expect(after.shownPerSecond.filter { $0 < 119 }.count <= 1)
-        #expect(after.meanShown >= 119.8)
+        // Without a jitter buffer a frame of the tail can still miss its refresh: up to three seconds of 166 show 118
+        let buffered = pacing == .phaseLock || pacing == .warp || pacing == .warp2
+        #expect(after.shownPerSecond.filter { $0 < 119 }.count <= (buffered ? 1 : 3))
+        #expect(after.meanShown >= Self.meanShown(pacing))
         #expect((after.added.max() ?? 0) <= Self.backlog(pacing) * refresh + 1e-9)
     }
 
@@ -263,8 +286,9 @@ enum NewestWinsModel {
         print(whole.before.row("aggregate-derived synthetic arrivals, host \(hostFPS) fps, before"))
         print(whole.after.row("aggregate-derived synthetic arrivals, host \(hostFPS) fps, \(pacing)"))
         #expect(whole.before.meanShown < 112)
-        #expect(whole.after.meanShown >= 119.7)
-        #expect(whole.after.shownPerSecond.filter { $0 < 119 }.count <= 4)
+        #expect(whole.after.meanShown >= 119.8)
+        // Balanced's late latch has no jitter margin: up to 6 of the 166 seconds show 118 or fewer
+        #expect(whole.after.shownPerSecond.filter { $0 < 119 }.count <= (pacing == .balanced ? 6 : 4))
         let lost = ModeledDeviceEnvelope.lostRefreshes(seed: 7)
         let delivered = Double(ModeledDeviceEnvelope.seconds.map { min(120, $0.ticks) }.reduce(0, +))
             / Double(ModeledDeviceEnvelope.seconds.count)
@@ -275,13 +299,12 @@ enum NewestWinsModel {
         #expect(modeled.after.meanShown >= delivered - 0.5)
     }
 
-    /// The replay the mode was accepted on: every scenario above, with and without the window after the callback in
-    /// which phase lock still draws a frame for its refresh. 7.2 ms models a CPU deadline one refresh after the callback,
-    /// the iPad log's GPU p99 of 8.2 ms before a two-refresh presentation and 0.6 ms of encoding (`MetalPipeline`
-    /// computes the window at run time from the display link's deadline and its own measurements). Phase lock must show
-    /// at least 119 frames a second and reach the glass sooner than Balanced, at the median.
-    @Test(arguments: hostRates, [0.0, 0.0072])
-    func phaseLockShowsTheStreamSoonerThanBalanced(hostFPS: Double, window: Double) {
+    /// The late latch against the presentation before DELOS-android #173, over every scenario above: Phase lock (with and
+    /// without the window after the callback in which it still draws a frame for its refresh) and Balanced (with the
+    /// window, as the app runs it) must show at least 119.8 frames a second, as many as the jitter buffer before #173
+    /// did with missing callbacks, and reach the glass sooner than it at the median.
+    @Test(arguments: hostRates, [(FramePacing.phaseLock, 0.0), (.phaseLock, ModeledDeviceJitterTests.window), (.balanced, ModeledDeviceJitterTests.window)])
+    func theLateLatchShowsTheStreamSoonerThanTheJitterBuffer(hostFPS: Double, mode: (pacing: FramePacing, window: Double)) {
         let lost = ModeledDeviceEnvelope.lostRefreshes(seed: 7)
         let scenarios: [(String, [Double], Set<Int>)] = [
             ("aggregate-derived", ModeledDeviceEnvelope.loggedArrivals(hostFPS: hostFPS, seed: 20_261_118), []),
@@ -291,19 +314,20 @@ enum NewestWinsModel {
         ]
         for (name, arrivals, lost) in scenarios {
             let label = "\(name), host \(hostFPS) fps"
-            let balanced = replay(arrivals, .balanced, hostFPS: hostFPS, lost: lost)
-            let locked = replay(arrivals, .phaseLock, hostFPS: hostFPS, lost: lost, window: window).after
-            print(balanced.before.row("\(label), before (the newest frame wins)"))
-            print(balanced.after.row("\(label), balanced"))
-            print(locked.row(String(format: "%@, phase lock, window %.1f ms", label, window * 1000)))
-            #expect(locked.glassPercentile(0.5) < balanced.after.glassPercentile(0.5), "\(label)")
-            #expect(locked.meanShown >= (lost.isEmpty ? 119.8 : balanced.after.meanShown - 0.1), "\(label)")
+            let buffered = replay(arrivals, .balanced, hostFPS: hostFPS, lost: lost, legacy: true)
+            let latched = replay(arrivals, mode.pacing, hostFPS: hostFPS, lost: lost, window: mode.window).after
+            print(buffered.before.row("\(label), the newest frame at the callback"))
+            print(buffered.after.row("\(label), balanced before #173"))
+            print(latched.row(String(format: "%@, %@, window %.1f ms", label, mode.pacing.rawValue, mode.window * 1000)))
+            #expect(latched.glassPercentile(0.5) < buffered.after.glassPercentile(0.5), "\(label)")
+            #expect(latched.meanShown >= (lost.isEmpty ? 119.8 : buffered.after.meanShown - 0.1), "\(label)")
         }
     }
 
     /// Synthetic arrivals through actual fixture decoding and offscreen drawing. The virtual refresh and completed
-    /// drawing are modeled presentation, not evidence of physical scanout or this machine meeting a 120 Hz budget.
-    @Test(arguments: [FramePacing.phaseLock, .balanced])
+    /// drawing are modeled presentation, not evidence of physical scanout or this machine meeting a 120 Hz budget. No
+    /// display link deadline here (the late latch's window is 0), so the pipeline's choices are the model's exactly.
+    @Test(arguments: [FramePacing.phaseLock, .smoothness])
     func modeledJitterThroughFixtureDecodeAndOffscreenDrawing(pacing: FramePacing) throws {
         let arrivals = ModeledDeviceEnvelope.typicalArrivals(seconds: 20, hostFPS: 120.012, seed: 20_261_118, longest: 8)
         let sources = ModeledDeviceEnvelope.sources(count: arrivals.count, hostFPS: 120.012)
@@ -326,22 +350,29 @@ enum NewestWinsModel {
         #expect((summary.added.max() ?? 0) <= Self.backlog(pacing) * refresh + 1e-9)
     }
 
-    /// Phase lock's wait through the pipeline: the display link's deadline one refresh after the callback lets a frame
-    /// decoded after the callback still reach that refresh, drawn on the decoder's thread.
-    @Test func phaseLockDrawsAFrameDecodedAfterTheCallbackForItsRefresh() throws {
+    /// The late latch through the pipeline (Phase lock, and Balanced since DELOS-android #173): the display link's deadline
+    /// one refresh after the callback lets a frame decoded after the callback still reach that refresh, drawn on the
+    /// decoder's thread.
+    @Test(arguments: [FramePacing.phaseLock, .balanced])
+    func theLateLatchDrawsAFrameDecodedAfterTheCallbackForItsRefresh(pacing: FramePacing) throws {
         let arrivals = ModeledDeviceEnvelope.typicalArrivals(seconds: 10, hostFPS: 120.012, seed: 20_261_118, longest: 8)
         let sources = ModeledDeviceEnvelope.sources(count: arrivals.count, hostFPS: 120.012)
         let waiting = try PipelineReplay.run(
-            fixture: "frames.hevc", codec: .hevc, arrivals: arrivals, pacing: .phaseLock, fps: 120, display: display,
+            fixture: "frames.hevc", codec: .hevc, arrivals: arrivals, pacing: pacing, fps: 120, display: display,
             lead: lead, sources: sources, deadline: refresh)
-        let atCallback = QueueReplay.run(arrivals: arrivals, pacing: .phaseLock, fps: 120, display: display, lead: lead, sources: sources)
+        let atCallback = QueueReplay.run(arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead, sources: sources)
         #expect(waiting.shown.map(\.sequence) == waiting.shown.map(\.sequence).sorted())
         let summary = ReplaySummary(
             shown: waiting.shown.map { ($0.sequence, $0.presentation) }, dropped: 0, repeated: 0, arrivals: arrivals,
             display: display, lead: lead)
         let model = ReplaySummary(atCallback, arrivals: arrivals, display: display, lead: lead)
-        print(summary.row("modeled arrivals, fixture decode, phase lock drawing until the deadline"))
+        print(summary.row("modeled arrivals, fixture decode, \(pacing) drawing until the deadline"))
         #expect(summary.shownPerSecond.allSatisfy { $0 >= 119 })
-        #expect(summary.glassPercentile(0.5) < model.glassPercentile(0.5) - 0.002)
+        if pacing == .phaseLock {
+            #expect(summary.glassPercentile(0.5) < model.glassPercentile(0.5) - 0.002)
+        } else {
+            // Balanced choosing the newest frame at the callback skips and repeats frames (DELOS-apple #9)
+            #expect(summary.meanShown > model.meanShown + 5)
+        }
     }
 }

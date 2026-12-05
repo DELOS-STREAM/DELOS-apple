@@ -163,9 +163,11 @@ final class MetalPipeline: @unchecked Sendable {
         /// Decoded to presented on the display (Android's avail->present, "Render latency").
         var renderLatency = StageWindow()
         var vrr = false
-        /// Phase lock: the refresh whose drawing waits for the next frame, until its latest drawing time.
+        /// Phase lock and Balanced's late latch: the refresh whose drawing waits for the next frame, until its latest
+        /// drawing time.
         var parked: ParkedRefresh?
-        /// Phase lock: the CPU's time to encode a drawing and the GPU's to run it, seconds, over the last frames.
+        /// Phase lock and Balanced's late latch: the CPU's time to encode a drawing and the GPU's to run it, seconds,
+        /// over the last frames.
         var encodeTimes = RunningPercentile(capacity: 120, fraction: 0.99)
         var gpuTimes = RunningPercentile(capacity: 120, fraction: 0.99)
 
@@ -274,8 +276,10 @@ final class MetalPipeline: @unchecked Sendable {
     func screenshotBuffer() -> CVPixelBuffer? { state.withLock { $0.lastFrame?.frame.pixelBuffer } }
     /// Debug builds: the per-second throughput line (``StreamPerf``).
     private let perf: StreamPerf?
-    /// The pacing is phase lock: refreshes may wait for their frame, and drawing times are measured for that.
-    private let phaseLocked: Bool
+    /// Refreshes may wait for their frame, and drawing times are measured for that: Phase lock, and Balanced's late latch
+    /// (DELOS-android #173's presentation: with no frame waiting at the callback, the refresh takes the next frame decoded
+    /// before its latest drawing time, as Android's compositor latches the newest frame just before the refresh).
+    private let parks: Bool
     /// Debug builds: the A/B measurement's per-frame figures (``StreamAb``); nil while it is not armed.
     let abFrames: AbFrames?
 
@@ -290,11 +294,11 @@ final class MetalPipeline: @unchecked Sendable {
         self.drawer = drawer
         self.clock = clock
         self.perf = perf
-        phaseLocked = pacing == .phaseLock
+        parks = pacing == .phaseLock || (pacing == .balanced && !ab.legacyPacing)
         topAligned = options.topAligned
         abFrames = ab.armed ? AbFrames(pacing: pacing, legacyPacing: ab.legacyPacing, fps: fps) : nil
         state = Mutex(State(
-            queue: FrameQueue(pacing: pacing, fps: fps, refreshRelease: !ab.legacyPacing), scaleMode: options.scaleMode,
+            queue: FrameQueue(pacing: pacing, fps: fps, legacy: ab.legacyPacing), scaleMode: options.scaleMode,
             upscaler: options.upscaler))
         state.withLock {
             $0.frameGeneration = options.frameGeneration
@@ -468,7 +472,7 @@ final class MetalPipeline: @unchecked Sendable {
             perf.dropped(.queueFull, count: overflowed)
         }
         observers.withLock { $0 }.decoded?(frame.pixelBuffer)
-        if phaseLocked { resumeParked(now: now) }
+        if parks { resumeParked(now: now) }
     }
 
     /// Phase lock: a frame came while a refresh waited for one. Before the refresh's latest drawing time the refresh
@@ -548,6 +552,7 @@ final class MetalPipeline: @unchecked Sendable {
     /// Phase lock: when no frame waits but the next one is safely due before the refresh's latest drawing time
     /// (``FrameQueue/waitsForFrame(before:)``), the refresh keeps its drawable and draws when that frame is decoded
     /// (``resumeParked(now:)``). A frame then reaches the screen at the same refresh as one decoded before the callback.
+    /// Balanced (late latch): the same whenever no frame waits at the callback.
     func tick(_ tick: RefreshTick) {
         drawing.lock()
         defer { drawing.unlock() }
@@ -556,7 +561,7 @@ final class MetalPipeline: @unchecked Sendable {
         abFrames?.setRefresh(tick.refresh)
         var refresh = StreamPerf.Refresh(
             presentation: tick.presentation, lead: tick.presentation - now, budget: tick.deadline.map { $0 - now })
-        guard phaseLocked else {
+        guard parks else {
             select(tick, now: now, latest: nil, refresh: refresh, waited: false)
             return
         }
@@ -746,7 +751,7 @@ final class MetalPipeline: @unchecked Sendable {
         }
         nonisolated(unsafe) let parts = work.upscale == nil ? nil : drawer.lastReport.map { ($0.preparation, $0.pass) }
         let mode = work.upscale == nil ? nil : drawer.lastReport?.mode
-        let passes = drawer.lastPasses, timer = drawer.passTimer, phaseLocked = phaseLocked
+        let passes = drawer.lastPasses, timer = drawer.passTimer, parks = parks
         commandBuffer.addCompletedHandler { [weak self, perf] buffer in
             let succeeded = buffer.status == .completed
             let late = succeeded && onDisplay && timing.gpuFinishedLate(at: buffer.gpuEndTime)
@@ -758,7 +763,7 @@ final class MetalPipeline: @unchecked Sendable {
             self?.state.withLock { s in
                 s.presentation.gpuCompleted(ticket: ticket, succeeded: succeeded)
                 if late { s.lateRefreshes += 1 }
-                if phaseLocked, succeeded { s.gpuTimes.add(total) }
+                if parks, succeeded { s.gpuTimes.add(total) }
             }
             guard let perf else { return }
             perf.gpuFinished(
@@ -770,7 +775,7 @@ final class MetalPipeline: @unchecked Sendable {
         if let abFrames, work.due != nil, (work.generation?.phase ?? 0) == 0 {
             abFrames.onReleased(sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted)
         }
-        if phaseLocked { state.withLock { $0.encodeTimes.add(submitted - timing.callback) } }
+        if parks { state.withLock { $0.encodeTimes.add(submitted - timing.callback) } }
         perf?.drawingSubmitted(
             seconds: submitted - timing.callback, late: onDisplay && timing.submittedLate(at: submitted))
         if !onDisplay {

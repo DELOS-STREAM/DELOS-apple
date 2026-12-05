@@ -25,17 +25,17 @@ public struct FrameQueueCounters: Sendable, Equatable {
 /// The decoded frames waiting for the display: gives each frame the time it is due, and at each refresh hands out the
 /// frame to show. Phase lock times its frames by their arrival against the host's frame times (``ArrivalPhase``);
 /// Balanced, Smoothest video and Balanced with FPS limit show each frame from its arrival on by the rules of
-/// ``RefreshRelease`` when the debug A/B measurement asks for Android's presentation since DELOS-android #173 (the newest
-/// frame wins at each refresh, no jitter buffer; ``StreamAb``); Warp, and by default those three too (Apple's presentation,
-/// the one before #173, kept until an iPad A/B: DELOS-apple #9), time them by ``FramePacer`` (the same modes as the
-/// display layer's).
+/// ``RefreshRelease`` (Android's presentation since DELOS-android #173: the newest frame wins at each refresh, no jitter
+/// buffer); Warp, and those three in the presentation before #173 that the debug A/B measurement can ask for
+/// (``StreamAb``, `-ab_pacing legacy`), time them by ``FramePacer`` (the same modes as the display layer's).
 ///
-/// With #173's presentation, Balanced, Smoothest video and Balanced with FPS limit: a frame is due at once. Balanced shows the newest due frame and
-/// drops the older ones, at most one new frame per 80 % of a stream frame; the other two show the due frames in turn,
-/// one per refresh, and cut a backlog that lasted half a second by one frame (``RefreshRelease``).
+/// Balanced, Smoothest video and Balanced with FPS limit: a frame is due at once. Balanced shows the newest due frame and
+/// drops the older ones, at most one new frame per 80 % of a stream frame, and latches late: a refresh with no frame
+/// waiting at its callback waits for the next frame until its latest drawing time (``waitsForFrame(before:)``). The
+/// other two show the due frames in turn, one per refresh, and cut a backlog that lasted half a second by one frame.
 ///
-/// Paced modes (Warp, and by default Balanced, Smoothest video and Balanced with FPS limit): a frame is due when its time is within half a refresh of the refresh's presentation time, so it is shown
-/// at the refresh nearest to its time. At a refresh the queue gives out the oldest frame that is due: frames keep their
+/// Paced modes (Warp, and the presentation before #173): a frame is due when its time is within half a refresh of the
+/// refresh's presentation time, so it is shown at the refresh nearest to its time. At a refresh the queue gives out the oldest frame that is due: frames keep their
 /// order, one per refresh, and a frame that landed in the same refresh as the one before it is shown at the next refresh
 /// instead of being dropped. Only when more than `backlog` frames would stay due behind the one shown does the queue
 /// skip ahead (the frames skipped are dropped), so a stall that caught up cannot build delay.
@@ -55,9 +55,9 @@ public struct FrameQueueCounters: Sendable, Equatable {
 /// without a new frame, which shows the waiting one instead of repeating the picture):
 /// - Warp: at most one frame, without delaying a frame that can be drawn now. A stream faster than the display keeps no
 ///   backlog: the newest due frame wins.
-/// - Balanced, Balanced with FPS limit: one frame, kept until a late arrival drains it, not on a timer that
+/// - Before #173, Balanced, Balanced with FPS limit: one frame, kept until a late arrival drains it, not on a timer that
 ///   would discard a still-useful jitter reserve.
-/// - Smoothest: two frames, kept likewise.
+/// - Before #173, Smoothest: two frames, kept likewise.
 ///
 /// A struct without a clock or a lock: the caller passes the times (seconds on one clock, the host clock in the app, a
 /// virtual one in tests) and serializes the calls.
@@ -95,17 +95,16 @@ public struct FrameQueue<Frame> {
     /// Phase lock: seconds the frames may be shown a refresh behind before the queue catches up by dropping one.
     static var behindLimit: Double { 1 }
 
-    /// - Parameter refreshRelease: Android's presentation since DELOS-android #173 (``RefreshRelease``) for Balanced,
-    ///   Smoothest video and Balanced with FPS limit. Apple keeps the presentation before it (Balanced's one-frame and
-    ///   Smoothest's two-frame jitter buffer) by default until an iPad A/B (DELOS-apple #9); the debug A/B measurement asks
-    ///   for the new one (``StreamAb``, `-ab_pacing new`).
-    public init(pacing: FramePacing, fps: Int, capacity: Int = 4, refreshRelease: Bool = false) {
+    /// - Parameter legacy: the presentation before DELOS-android #173 for Balanced, Smoothest video and Balanced with FPS
+    ///   limit (Balanced's one-frame and Smoothest's two-frame jitter buffer), which only the debug A/B measurement asks
+    ///   for (``StreamAb``, `-ab_pacing legacy`).
+    public init(pacing: FramePacing, fps: Int, capacity: Int = 4, legacy: Bool = false) {
         self.capacity = max(capacity, 1)
         unbuffered = pacing == .warp || pacing == .warp2
         backlog = pacing == .smoothness ? 2 : 1
         pacer = FramePacer(pacing: pacing, fps: fps)
         phase = pacing == .phaseLock ? ArrivalPhase() : nil
-        release = refreshRelease ? RefreshRelease.policy(for: pacing).map(RefreshRelease.init(policy:)) : nil
+        release = legacy ? nil : RefreshRelease.policy(for: pacing).map(RefreshRelease.init(policy:))
         entries.reserveCapacity(self.capacity + 1)
     }
 
@@ -137,8 +136,10 @@ public struct FrameQueue<Frame> {
 
     /// Phase lock: the next frame is safely due before `latest`, and no frame waits or the queue is catching up (the
     /// frames waiting are a refresh behind, as they have been for ``behindLimit``), so the refresh's drawing should wait
-    /// for it. Always false in the other modes.
+    /// for it. Balanced (late latch): no frame waits. Always false in the other modes.
     public func waitsForFrame(before latest: Double) -> Bool {
+        // Balanced's late latch: a refresh with no frame waiting takes the next one that comes before `latest`
+        if release?.policy == .newest { return entries.isEmpty }
         guard let next = phase?.nextDue(interval: pacer.interval), next <= latest else { return false }
         return entries.isEmpty || catchingUp && entries.allSatisfy { $0.due <= latest - pacer.interval }
     }
