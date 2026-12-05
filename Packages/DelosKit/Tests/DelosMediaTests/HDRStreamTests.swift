@@ -68,10 +68,10 @@ import VideoToolbox
     }
 
     @Test func displaysAboveStandardWhiteOrWithAnHDRModeShowHDR() {
-        #expect(HDRDisplay.supports(potentialHeadroom: 2, hdrModes: false))
-        #expect(HDRDisplay.supports(potentialHeadroom: 1, hdrModes: true))
-        #expect(!HDRDisplay.supports(potentialHeadroom: 1, hdrModes: false))
-        #expect(!HDRDisplay.supports(potentialHeadroom: nil, hdrModes: false))
+        #expect(HDRDisplay.supports(potentialHeadroom: 2, hdr10Mode: false))
+        #expect(HDRDisplay.supports(potentialHeadroom: 1, hdr10Mode: true))
+        #expect(!HDRDisplay.supports(potentialHeadroom: 1, hdr10Mode: false))
+        #expect(!HDRDisplay.supports(potentialHeadroom: nil, hdr10Mode: false))
     }
 
     // MARK: Decoder output

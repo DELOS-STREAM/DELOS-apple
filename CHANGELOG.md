@@ -50,6 +50,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **PlayStation HDR on a screen without HDR**: The PlayStation settings show the HDR switch only where the screen shows
+  HDR, and a console is no longer asked for HDR on such a screen. HDR also needs a screen that shows HDR10.
 - **Starting a game right after Quit game**: A game started while the previous one is still being quit waits on its
   loader until the quit is done, so the late quit can no longer close the new game. (by
   [@waspsoton](https://github.com/waspsoton))

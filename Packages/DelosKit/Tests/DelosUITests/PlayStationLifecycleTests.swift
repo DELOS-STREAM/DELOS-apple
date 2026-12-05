@@ -46,10 +46,23 @@ import Testing
         settings.codec = "neverh265"
         settings.hdr = true
         settings.resolution = "960x540"
-        let request = PlayStationStreamTarget.request(settings: settings, target: .ps5v1)
+        let request = PlayStationStreamTarget.request(settings: settings, target: .ps5v1, supportsHDR: true)
         #expect(request.codec == .h264 && !request.hdr)
         #expect(request.width == 960 && request.height == 540)
         #expect(request.bitrateKbps == 8_000)
+    }
+
+    /// A stored HDR switch asks a PS5 for HDR only where the device shows and decodes it (PsConnection.kt:254 with the switch
+    /// hidden by SettingsCapabilities.kt:135 elsewhere).
+    @Test func hdrIsAskedOnlyWhereTheDeviceShowsIt() {
+        let suite = "ps-routing-test-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = PlayStationSettings(defaults: defaults)
+        settings.codec = "auto"
+        settings.hdr = true
+        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, supportsHDR: true).codec == .hevcHDR)
+        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, supportsHDR: false).codec == .hevc)
     }
 
     /// PsConnection.kt:248-260: the step-down request is 720p at most, an automatic bitrate takes that size's ceiling and a
@@ -60,14 +73,14 @@ import Testing
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = PlayStationSettings(defaults: defaults)
         settings.resolution = "1920x1080"
-        let automatic = PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true)
+        let automatic = PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true, supportsHDR: true)
         #expect(automatic.width == 1280 && automatic.height == 720)
         #expect(automatic.bitrateKbps == 20_000)
         settings.autoBitrate = false
         settings.bitrateKbps = 35_000
-        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true).bitrateKbps == 35_000)
+        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true, supportsHDR: true).bitrateKbps == 35_000)
         settings.resolution = "640x360"
-        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true).height == 360)
+        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true, supportsHDR: true).height == 360)
     }
 
     @Test func restModeFinishesBeforeStreamCloseAndNeverQuitsAGame() async {

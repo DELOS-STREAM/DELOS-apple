@@ -142,7 +142,7 @@ struct HarnessRoot: View {
         case .debugInfo:
             DebugInfoScreen(profileID: fx.profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: nil, actions: fx.actions)
         case .playStationSettings:
-            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, settings: fx.playStationSettings)
+            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, settings: fx.playStationSettings, supportsHDR: true)
                 .environment(\.delosColors, .playStation)
         case .pin, .pairCode, .stream, .playStationStream, .tutorial, .phoneKey: Color.clear
         }

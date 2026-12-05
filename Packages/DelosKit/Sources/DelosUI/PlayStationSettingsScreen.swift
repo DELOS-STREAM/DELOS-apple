@@ -20,9 +20,14 @@ struct PlayStationSettingsScreen: View {
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
 
-    init(focus: FocusModel, navigator: Navigator, settings: PlayStationSettings = PlayStationSettings()) {
+    /// The device shows and decodes HDR (``PlayStationStreamTarget/supportsHDR``).
+    private let supportsHDR: Bool
+
+    init(focus: FocusModel, navigator: Navigator, settings: PlayStationSettings = PlayStationSettings(),
+         supportsHDR: Bool = PlayStationStreamTarget.supportsHDR) {
         self.focus = focus
         self.navigator = navigator
+        self.supportsHDR = supportsHDR
         _settings = State(wrappedValue: settings)
     }
 
@@ -311,11 +316,18 @@ struct PlayStationSettingsScreen: View {
     private var rows: [SettingRow] {
         Self.tabSections[tab].flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
-                guard var row = row(key) else { return nil }
+                guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr), var row = row(key) else { return nil }
                 row.section = L(section.titleKey)
                 return row
             }
         }
+    }
+
+    /// Whether `key` has a row on this device. HDR only where the device shows and decodes it, as Android leaves out the rows
+    /// `SettingsCapabilities` hides (PsSettingsScreen.kt:221, SettingsCapabilities.kt:135), and as on PC also while it is
+    /// stored as on (``StreamSettingsForm``), so the switch that asked for it can turn it off.
+    static func shows(_ key: String, supportsHDR: Bool, hdr: Bool) -> Bool {
+        key != "checkbox_enable_hdr" || supportsHDR || hdr
     }
 
     private func row(_ key: String) -> SettingRow? {

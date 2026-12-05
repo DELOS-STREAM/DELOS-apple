@@ -1,4 +1,5 @@
 import DelosData
+import DelosMedia
 import DelosPlayStation
 import Foundation
 
@@ -26,15 +27,21 @@ struct PlayStationStreamTarget {
 
     /// The request from the settings: the largest size not above the chosen height (1080p at most on a PS5, 720p on a PS4
     /// and after repeated drops, `stepDown`), H.264 when chosen or on a PS4, else HEVC with or without HDR; automatic
-    /// bitrate takes the ceiling of the size (PsConnection.kt:248-260).
-    @MainActor static func request(settings: PlayStationSettings, target: PSTarget, stepDown: Bool = false) -> PSStreamRequest {
+    /// bitrate takes the ceiling of the size (PsConnection.kt:248-260). HDR only where the device shows and decodes it
+    /// (``supportsHDR``): Android hides the switch there (SettingsCapabilities.kt:135, PsSettingsScreen.kt:221), so
+    /// its stored value never asks the console for HDR on an SDR screen, as a PC stream's (`StreamPlan`) does not.
+    @MainActor static func request(settings: PlayStationSettings, target: PSTarget, stepDown: Bool = false, supportsHDR: Bool) -> PSStreamRequest {
         let size = resolutions.last { $0.1 <= settings.height } ?? resolutions[0]
         let maxHeight = stepDown ? 720 : target.isPS5 ? 1080 : 720
         let (w, h) = size.1 > maxHeight ? resolutions.last { $0.1 <= maxHeight }! : size
-        let codec: PSCodec = settings.codec == "neverh265" || !target.isPS5 ? .h264 : settings.hdr ? .hevcHDR : .hevc
+        let codec: PSCodec = settings.codec == "neverh265" || !target.isPS5 ? .h264 : settings.hdr && supportsHDR ? .hevcHDR : .hevc
         let bitrate = settings.autoBitrate ? PlayStationSettings.autoCeilingKbps(height: h) : settings.bitrateKbps
         return PSStreamRequest(width: w, height: h, fps: settings.framesPerSecond >= 60 ? 60 : 30, bitrateKbps: bitrate, codec: codec)
     }
+
+    /// HDR needs an HDR10 display and a hardware HEVC Main10 decoder (``StreamDevice/supportsHDR``; a console sends HDR as
+    /// HEVC Main10 only).
+    @MainActor static var supportsHDR: Bool { HDRDisplay.isSupported && DecoderSupport.device.contains(.hevcMain10) }
 
     @MainActor static func make(record: PSConsoleRecord, store: PSConsoleStore, settings: PlayStationSettings) -> PlayStationStreamTarget? {
         guard let console = try? store.registration(for: record) else { return nil }
@@ -43,7 +50,8 @@ struct PlayStationStreamTarget {
         options.holdBitrate = !settings.autoBitrate
         options.visibleLossOnly = settings.bool("ps_visible_loss")
         let buffer = settings.audioBufferFrames
-        let request = request(settings: settings, target: console.target)
+        let hdr = supportsHDR
+        let request = request(settings: settings, target: console.target, supportsHDR: hdr)
         var snapshot = settings.streamSettings
         snapshot.resolution = StreamResolution(width: request.width, height: request.height)
         snapshot.fps = request.fps
@@ -51,7 +59,7 @@ struct PlayStationStreamTarget {
         snapshot.codec = request.codec == .h264 ? .h264 : .hevc
         return PlayStationStreamTarget(
             consoleID: record.id, name: record.name, host: record.address, console: console,
-            request: request, stepDownRequest: Self.request(settings: settings, target: console.target, stepDown: true),
+            request: request, stepDownRequest: Self.request(settings: settings, target: console.target, stepDown: true, supportsHDR: hdr),
             options: options,
             audioBuffer: (buffer.initial, buffer.maximum), microphone: settings.microphone,
             gyroAim: (settings.gyroAim, settings.gyroHorizontal, settings.gyroVertical),

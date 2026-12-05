@@ -458,10 +458,13 @@ against the CPU reference in a floating-point texture.
 HDR streaming (issue #11) joins the pieces. **Offer**: `HardwareProbe` creates a hardware-required `VTDecompressionSession`
 from generated 256 x 256 HEVC Main10 parameter sets and an AV1 Main 10 sequence header (`VTIsHardwareDecodeSupported` is
 per codec and proves no profile); `DecoderSupport.device` adds `hevcMain10` / `av1Main10` only when the session exists.
-`HDRDisplay` says whether the display shows HDR (iOS: potential EDR headroom above 1 or an HDR mode; Mac: the screen's
-potential EDR value; tvOS: the system's HDR modes). Settings → Stream → Video shows Android's "Enable HDR" row right under the codec (`checkbox_enable_hdr`,
-also an app override) only with both, as Android hides it without an HDR10 display or a Main10 decoder; its stored value
-never changes the request on a device without them. `StreamPlan` then adds HEVC Main10 (HDR implies HEVC) and, with AV1
+`HDRDisplay` says whether the display shows HDR (iOS: potential EDR headroom above 1 or HDR10 among the HDR modes; Mac:
+the screen's potential EDR value; tvOS: HDR10 among the system's HDR modes; HLG or Dolby Vision alone do not count, as
+Android requires `HDR_TYPE_HDR10`). Settings → Stream → Video shows Android's "Enable HDR" row right under the codec (`checkbox_enable_hdr`,
+also an app override) only with both, as Android hides it without an HDR10 display or a Main10 decoder, and also while it
+is stored as on, so it can be switched off; its stored value never changes the request on a device without them. The
+PlayStation settings follow the same rule (`PlayStationSettingsScreen.shows`), and a console is asked for HDR only with
+both (`PlayStationStreamTarget.request`). `StreamPlan` then adds HEVC Main10 (HDR implies HEVC) and, with AV1
 chosen, AV1 Main 10 to the formats and sends `hdr: true` in the launch request; the H.264 choice stays SDR. **Metadata**: while
 the host's HDR mode is on, each key frame reads `LiGetHdrMetadata` (`DelosCommonGetHdrMetadata`, a flat C copy because Swift
 cannot import the anonymous nested structs). `HDRMetadata` makes the 24-byte big-endian mastering display colour volume

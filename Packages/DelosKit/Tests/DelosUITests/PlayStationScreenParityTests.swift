@@ -14,6 +14,15 @@ import Testing
         #expect(PlayStationSettingsHelp.key(for: "frame_pacing") == nil)
     }
 
+    /// PsSettingsScreen.kt:221 with SettingsCapabilities.kt:135: no HDR switch where the device cannot show HDR, unless it is
+    /// stored as on (then it is the way to switch it off, as on PC).
+    @Test func theHDRSwitchShowsOnlyWhereTheDeviceShowsHDR() {
+        #expect(PlayStationSettingsScreen.shows("checkbox_enable_hdr", supportsHDR: true, hdr: false))
+        #expect(!PlayStationSettingsScreen.shows("checkbox_enable_hdr", supportsHDR: false, hdr: false))
+        #expect(PlayStationSettingsScreen.shows("checkbox_enable_hdr", supportsHDR: false, hdr: true))
+        #expect(PlayStationSettingsScreen.shows("video_format", supportsHDR: false, hdr: false))
+    }
+
     @Test func theStreamTabIsOrderedAsOnPC() {
         // PsSettingsLogicTest.kt:92-95 and ShellSettingsTest.kt:73-74: the automatic switch right under the bitrate slider,
         // HDR right under the codec, frame pacing in its own Timing section
