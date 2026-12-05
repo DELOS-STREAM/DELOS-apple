@@ -75,10 +75,7 @@ struct TopNav: View {
             }
         }
         .padding(stage.px(StatusBarLayout.navPadding))
-        .background {
-            GlassShape(Capsule(), tint: colors.surface, role: .chrome)
-                .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        }
+        .background { ChromeGlass(Capsule()) }
         .onChange(of: focusedID) { old, new in move(from: old, to: new) }
     }
 

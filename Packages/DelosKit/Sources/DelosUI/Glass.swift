@@ -134,3 +134,23 @@ struct CaretCardGlass<S: CaretCard>: View {
         }
     }
 }
+
+/// The chrome glass of the app's own bars (the top navigation's pill) with its rim: ``GlassRole/chrome`` glass, almost no
+/// tint, and the line token's 1 px edge. The volume dial's body wears it too, so it reads as pronounced as the bar.
+/// [tint] defaults to the surface token (the dial passes its palette's).
+struct ChromeGlass<S: InsettableShape>: View {
+    let shape: S
+    var tint: RGBA?
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    init(_ shape: S, tint: RGBA? = nil) {
+        self.shape = shape
+        self.tint = tint
+    }
+
+    var body: some View {
+        GlassShape(shape, tint: tint ?? colors.surface, role: .chrome)
+            .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+    }
+}
