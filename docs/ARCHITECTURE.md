@@ -433,7 +433,7 @@ role, tinted with the prototype's darker glass colour; one glass pass, its rim a
 level ring on it (radius 91, stroke 8, filling from the level before the keys with the 420 ms spring), the output's icon
 (speaker, headphones, headphones with a Bluetooth badge, muted) and the percentage. In the PlayStation palette on the
 PlayStation tab and in a PlayStation stream, cross-fading 600 ms when the world changes while it shows. No focus, touch or
-controller target. A `MPVolumeView` kept in the window makes iOS leave its own volume display out; the dial follows the
+controller target. `VolumeHider` keeps a 1 px `MPVolumeView` just outside the corner of every foreground key window (re-attached when a window becomes key or a scene comes to the foreground), which makes iOS leave its own volume display out in the shell and in streams; the dial follows the
 audio session's `outputVolume` (KVO) and the current route's first output.
 
 Motion (`VolumeDialMotion`, Android `VolumeHud.show`/`hide`): a 280 ms fade and a 620 ms 16 px rise, ease-out; 1.5 s after

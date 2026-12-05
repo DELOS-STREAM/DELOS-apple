@@ -140,3 +140,14 @@ import Testing
         #endif
     }
 }
+
+/// The volume hider lies in every active window, so iOS's own volume display never shows next to the dial.
+struct VolumeHiderPlanTests {
+    @Test func theActiveWindowGetsAHiderOnce() {
+        // The shell's window is key: it gets one
+        #expect(VolumeHiderPlan.attach(keyWindows: ["shell"], hosting: []) == ["shell"])
+        #expect(VolumeHiderPlan.attach(keyWindows: ["shell"], hosting: ["shell"]).isEmpty)
+        // Another window becomes key (a stream, an external display's scene): it gets one as well, the shell keeps its own
+        #expect(VolumeHiderPlan.attach(keyWindows: ["stream", "external"], hosting: ["shell"]) == ["stream", "external"])
+    }
+}
