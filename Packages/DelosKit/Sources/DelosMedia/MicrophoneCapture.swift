@@ -60,7 +60,9 @@ public final class MicrophoneCapture: @unchecked Sendable {
         encoder = enc
         delos_opus_set_cbr(enc, Self.bitrate)
         let input = engine.inputNode
-        do { try input.setVoiceProcessingEnabled(true) } catch { stop(); throw error }
+        // Voice processing switches the session to voice chat, which has a volume of its own: the app's own session
+        // change for the volume dial (AudioSessionChanges), as is starting the engine with it
+        do { try AudioSessionChanges.during { try input.setVoiceProcessingEnabled(true) } } catch { stop(); throw error }
         let native = input.outputFormat(forBus: 0)
         guard let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Self.rate, channels: 1, interleaved: true),
               let conv = AVAudioConverter(from: native, to: target) else { stop(); return false }
@@ -70,7 +72,7 @@ public final class MicrophoneCapture: @unchecked Sendable {
             self?.lock.withLock { self?.convertAndEncode(buffer, to: target) }
         }
         tapInstalled = true
-        do { try engine.start() } catch { stop(); throw error }
+        do { try AudioSessionChanges.during { try engine.start() } } catch { stop(); throw error }
         // A USB output escape also changes the input to the built-in microphone. AVAudioEngine stops on hardware
         // configuration changes; restart the existing fixed-format tap so console voice chat survives that change.
         routeObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,

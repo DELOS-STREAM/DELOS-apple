@@ -471,10 +471,21 @@ own volume showed the dial only from the second key (owner's iPad, 2026-12-05). 
 
 Limits: iOS reports the volume, not the key, so Volume Up at full and Volume Down at zero show nothing, a key within 0.5 s
 of a session change (2 s when it changed the setup) shows nothing, and the dial shows the percentage of iOS's 16 steps
-(Android: 15). A console stream with the microphone needs play-and-record with voice chat; whether iOS keeps its own
-display away there is not verified. Apple TV's volume belongs to the TV or the receiver (the remote's volume button
-reaches no app) and the Mac's volume keys belong to the system, which shows its own display; neither shows the dial.
-Android's DualSense level matching has no counterpart: no DualSense audio path on Apple.
+(Android: 15). Apple TV's volume belongs to the TV or the receiver (the remote's volume button reaches no app) and the
+Mac's volume keys belong to the system, which shows its own display; neither shows the dial. Android's DualSense level
+matching has no counterpart: no DualSense audio path on Apple.
+
+Limit, a console stream with the microphone: iOS shows its own volume display next to the dial (owner's iPad,
+2026-12-05), and no public API keeps it away. The microphone's echo cancelling (`setVoiceProcessingEnabled`, as
+Android records with `VOICE_COMMUNICATION`) switches the session to voice chat, which has a volume of its own, and the
+volume view's slider stays bound to `Audio/Video`, so the scene hides the display only for that category. Measured on
+the iPad with a diagnostic build (session set as the stream sets it, sound playing, the volume view re-created and
+re-added after each switch): playback 0.80 → slider `Audio/Video`; play-and-record with voice chat, mixable or not,
+1.00 → `Audio/Video`, also with a new view; play-and-record in the default mode 0.80 → `Audio/Video` (the media
+volume), but turning voice processing on switched the mode to voice chat again (1.00). Re-creating the view after the
+change therefore does not help, and setting the slider's category would need private API. The dial
+still follows the voice-chat volume: the microphone's voice processing and engine start are the app's own session
+changes (`MicrophoneCapture`), so their volume becomes the next key's baseline.
 
 ## The Metal renderer
 
