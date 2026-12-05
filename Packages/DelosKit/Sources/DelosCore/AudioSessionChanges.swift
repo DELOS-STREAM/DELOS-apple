@@ -8,6 +8,10 @@ import Synchronization
 public enum AudioSessionChanges {
     /// How long after a change a volume report still belongs to it.
     public static let settle: Duration = .milliseconds(500)
+    /// How long after a change a volume report with another setup (category, mode, options, output) than the last report
+    /// still belongs to it: iOS may report the new setup's volume later than ``settle``. A report with another setup after
+    /// that is a volume key: the setup changed earlier without moving the volume, so iOS reported nothing then.
+    public static let newSetupSettle: Duration = .seconds(2)
 
     private struct State {
         var running = 0
@@ -29,8 +33,9 @@ public enum AudioSessionChanges {
         return try change()
     }
 
-    /// Whether a volume report at [now] may come from the app's own change: one is running or ended within ``settle``.
-    public static func settling(at now: ContinuousClock.Instant = .now) -> Bool {
-        state.withLock { state in state.running > 0 || state.ended.map { now < $0 + settle } ?? false }
+    /// When the app last changed the session, seen at [now]: [now] while a change runs, else when the last one ended; nil
+    /// before the first.
+    public static func lastChange(at now: ContinuousClock.Instant = .now) -> ContinuousClock.Instant? {
+        state.withLock { state in state.running > 0 ? now : state.ended }
     }
 }

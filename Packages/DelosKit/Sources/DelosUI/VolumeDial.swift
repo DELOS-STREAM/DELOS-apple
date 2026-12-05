@@ -82,7 +82,7 @@ struct VolumeDialMotion: Equatable, Sendable {
 ///
 /// iOS reports the volume (0…1, 16 steps), not the key press: Volume Up at full and Volume Down at zero show nothing, and
 /// the dial shows the percentage of the system volume (Android: 0–15 steps). A volume the audio session moves itself (a
-/// stream setting up or ending its session, another output) is not a key and does not show the dial (``reported(_:setup:ownChange:at:)``).
+/// stream setting up or ending its session, another output) is not a key and does not show the dial (``reported(_:setup:lastChange:at:)``).
 /// Apple TV's volume belongs to the TV or the receiver and the Mac's volume keys to the system, so neither shows the dial
 /// (``isSupported``).
 @MainActor @Observable
@@ -117,8 +117,8 @@ final class VolumeDialModel {
 
     /// The session's setup at the last report.
     private var setup: VolumeSessionSetup?
-    /// Until then a report belongs to the session's last change.
-    private var quietUntil: ContinuousClock.Instant?
+    /// The system's last change to the session (``sessionChanged(at:)``).
+    private var systemChange: ContinuousClock.Instant?
     private var hide: Task<Void, Never>?
     private var settle: Task<Void, Never>?
     #if os(iOS)
@@ -144,12 +144,12 @@ final class VolumeDialModel {
         level = Double(session.outputVolume)
         setup = Self.setup(of: session)
         observation = session.observe(\.outputVolume, options: [.new]) { [weak self] session, _ in
-            // Read on the session's thread: the setup and the app's own changes as they are when the volume moves
+            // Read on the session's thread: the setup and the app's last own change as they are when the volume moves
             let volume = Double(session.outputVolume)
             let setup = Self.setup(of: session)
-            let own = AudioSessionChanges.settling()
             let now = ContinuousClock.now
-            Task { @MainActor in self?.reported(volume, setup: setup, ownChange: own, at: now) }
+            let own = AudioSessionChanges.lastChange(at: now)
+            Task { @MainActor in self?.reported(volume, setup: setup, lastChange: own, at: now) }
         }
         // The system's own changes: another output, an interruption (a call, Siri), a reset of the media services
         for name in [AVAudioSession.routeChangeNotification, AVAudioSession.interruptionNotification,
@@ -169,16 +169,20 @@ final class VolumeDialModel {
     }
     #endif
 
-    /// The session reported the system volume [volume] with [setup]. A volume key moves the volume and nothing else, so the
-    /// dial shows only for a new volume with the same setup, outside the app's own session changes ([ownChange],
-    /// ``AudioSessionChanges``) and ``AudioSessionChanges/settle`` after a new setup or a system change
-    /// (``sessionChanged(at:)``). Any other report only becomes the level the next key starts from: a stream starting or
-    /// ending its session does not show the dial (Android shows it for the key-down itself, which iOS does not report).
-    func reported(_ volume: Double, setup: VolumeSessionSetup, ownChange: Bool, at now: ContinuousClock.Instant = .now) {
+    /// The session reported the system volume [volume] with [setup]; [lastChange] is when the app last changed the session
+    /// (``AudioSessionChanges/lastChange(at:)``). A volume key moves the volume and nothing else, so the dial shows for a
+    /// new volume unless the app or the system (``sessionChanged(at:)``) changed the session within
+    /// ``AudioSessionChanges/settle``, or within ``AudioSessionChanges/newSetupSettle`` when the setup is not the last
+    /// report's. Any other report only becomes the level the next key starts from: a stream starting or ending its session
+    /// does not show the dial (Android shows it for the key-down itself, which iOS does not report). A setup that changed
+    /// longer ago without moving the volume (iOS reported nothing then) does not hold back the next key.
+    func reported(_ volume: Double, setup: VolumeSessionSetup, lastChange: ContinuousClock.Instant?,
+                  at now: ContinuousClock.Instant = .now) {
         let volume = min(max(volume, 0), 1)
-        if setup != self.setup { quietUntil = now + AudioSessionChanges.settle }
+        let window = setup == self.setup ? AudioSessionChanges.settle : AudioSessionChanges.newSetupSettle
         self.setup = setup
-        let quiet = ownChange || quietUntil.map { now < $0 } ?? false
+        func recent(_ change: ContinuousClock.Instant?) -> Bool { change.map { now < $0 + window } ?? false }
+        let quiet = recent(lastChange) || recent(systemChange)
         guard !quiet, abs(volume - level) >= Self.sameLevel else {
             level = volume
             return
@@ -186,10 +190,10 @@ final class VolumeDialModel {
         changed(to: volume, route: VolumeRoute.of(port: setup.output))
     }
 
-    /// The system changed the session (route, interruption, media services reset): reports within
-    /// ``AudioSessionChanges/settle`` are the session's.
+    /// The system changed the session (route, interruption, media services reset): reports soon after it are the
+    /// session's (``reported(_:setup:lastChange:at:)``).
     func sessionChanged(at now: ContinuousClock.Instant = .now) {
-        quietUntil = now + AudioSessionChanges.settle
+        systemChange = now
     }
 
     /// The volume changed by a key: the dial shows it and leaves 1.5 s after the last change.

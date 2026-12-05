@@ -449,18 +449,21 @@ drawn, so a key during the exit brings it back from there; at once with reduced 
 `TimelineView` that runs only while a phase runs. A SwiftUI transition did not work here: its offset was not animated, so
 the exit dropped the dial 16 px in one frame and only then faded it (owner's iPad, 2026-12-05).
 
-Only a volume key shows the dial. A report of the same volume, one with a new session setup (category, mode, options or
-output), one during or within 0.5 s after the app's own session change (`AudioSessionChanges.during`, around every
-`setCategory`, `setActive` and route override of the stream, the PlayStation session, the trailers, the intro and the
-interface sounds' category) and one within 0.5 s after a route change, interruption or media services reset only becomes
-the level the next key starts from.
-A PlayStation stream setting up its voice-chat session showed the dial by itself (owner's iPad, 2026-12-05).
+Only a volume key shows the dial. A report of the same volume, one during or within 0.5 s after the app's own session
+change (`AudioSessionChanges.during`, around every `setCategory`, `setActive` and route override of the stream, the
+PlayStation session, the trailers, the intro and the interface sounds' category) or after a route change, interruption
+or media services reset, and one with a new session setup (category, mode, options or output) within 2 s after such a
+change (iOS may report a new setup's volume late) only becomes the level the next key starts from.
+A PlayStation stream setting up its voice-chat session showed the dial by itself (owner's iPad, 2026-12-05). A new
+setup on its own does not hold a key back: the interface sounds and a stream set their session without moving the
+volume, so iOS reports nothing then and the first key's report is the first with that setup; taking it for the setup's
+own volume showed the dial only from the second key (owner's iPad, 2026-12-05).
 
 Limits: iOS reports the volume, not the key, so Volume Up at full and Volume Down at zero show nothing, a key within 0.5 s
-of a session change shows nothing, and the dial shows the percentage of iOS's 16 steps (Android: 15). Apple TV's volume
-belongs to the TV or the receiver (the remote's volume button reaches no app) and the Mac's volume keys belong to the
-system, which shows its own display; neither shows the dial. Android's DualSense level matching has no counterpart: no
-DualSense audio path on Apple.
+of a session change (2 s when it changed the setup) shows nothing, and the dial shows the percentage of iOS's 16 steps
+(Android: 15). Apple TV's volume belongs to the TV or the receiver (the remote's volume button reaches no app) and the
+Mac's volume keys belong to the system, which shows its own display; neither shows the dial. Android's DualSense level
+matching has no counterpart: no DualSense audio path on Apple.
 
 ## The Metal renderer
 

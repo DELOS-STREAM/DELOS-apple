@@ -3,15 +3,14 @@ import Testing
 
 /// The app's own audio session changes, which the volume dial does not take for a volume key.
 @Suite struct AudioSessionChangesTests {
-    @Test func aVolumeReportBelongsToAChangeWhileItRunsAndHalfASecondAfter() throws {
-        let inside = AudioSessionChanges.during { AudioSessionChanges.settling() }
-        #expect(inside)
-        let ended = ContinuousClock.now
-        #expect(AudioSessionChanges.settling(at: ended + .milliseconds(400)))
-        #expect(!AudioSessionChanges.settling(at: ended + .milliseconds(600)))
+    @Test func theLastChangeIsNowWhileOneRunsAndItsEndAfterIt() throws {
+        let later = ContinuousClock.now + .seconds(60)
+        #expect(AudioSessionChanges.during { AudioSessionChanges.lastChange(at: later) } == later)
+        let ended = try #require(AudioSessionChanges.lastChange(at: later))
+        #expect(ended < later && ended <= ContinuousClock.now)
         // A change that fails ends too
         struct Failed: Error {}
         #expect(throws: Failed.self) { try AudioSessionChanges.during { throw Failed() } }
-        #expect(!AudioSessionChanges.settling(at: ContinuousClock.now + .seconds(1)))
+        #expect(AudioSessionChanges.lastChange(at: later).map { $0 >= ended && $0 < later } == true)
     }
 }

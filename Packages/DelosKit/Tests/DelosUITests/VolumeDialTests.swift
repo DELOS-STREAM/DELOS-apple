@@ -94,26 +94,66 @@ import Testing
                                              options: 9, output: "Speaker")
         let t0 = ContinuousClock.now
         func at(_ ms: Int) -> ContinuousClock.Instant { t0 + .milliseconds(ms) }
-        // The first report is the baseline
-        model.reported(0.5, setup: shell, ownChange: false, at: at(0))
+        // The shell sets up its session at launch: its volume is the baseline
+        model.reported(0.5, setup: shell, lastChange: at(0), at: at(0))
         #expect(!model.visible)
         // The stream sets the category and activates the session: its volume, during and after the change
-        model.reported(0.75, setup: playStation, ownChange: true, at: at(1000))
-        model.reported(0.8125, setup: playStation, ownChange: false, at: at(1200))
+        model.reported(0.75, setup: playStation, lastChange: at(1000), at: at(1000))
+        model.reported(0.8125, setup: playStation, lastChange: at(1000), at: at(1200))
         #expect(!model.visible)
         #expect(model.level == 0.8125)
         // The same volume reported again shows nothing
-        model.reported(0.8125, setup: playStation, ownChange: false, at: at(3000))
+        model.reported(0.8125, setup: playStation, lastChange: at(1000), at: at(3000))
         #expect(!model.visible)
         // A route change by the system (a speaker override, headphones) and its volume
         model.sessionChanged(at: at(4000))
-        model.reported(0.5, setup: playStation, ownChange: false, at: at(4300))
+        model.reported(0.5, setup: playStation, lastChange: at(1000), at: at(4300))
         #expect(!model.visible)
         // A volume key in the stream: the dial, starting from the stream's volume
-        model.reported(0.5625, setup: playStation, ownChange: false, at: at(5000))
+        model.reported(0.5625, setup: playStation, lastChange: at(1000), at: at(5000))
         #expect(model.visible)
         #expect(model.level == 0.5625)
         #expect(model.initialLevel == 0.5)
+    }
+
+    /// iOS may report the volume of a new setup (the voice-chat category) later than half a second after the change, up to
+    /// ``AudioSessionChanges/newSetupSettle``: not a key either.
+    @Test func aLateReportOfANewSetupsVolumeDoesNotShowTheDial() {
+        let model = VolumeDialModel()
+        let shell = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeDefault", options: 1,
+                                       output: "Speaker")
+        let playStation = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayAndRecord", mode: "AVAudioSessionModeVoiceChat",
+                                             options: 9, output: "Speaker")
+        let t0 = ContinuousClock.now
+        model.reported(0.5, setup: shell, lastChange: t0, at: t0)
+        model.reported(0.75, setup: playStation, lastChange: t0 + .seconds(10), at: t0 + .milliseconds(11_500))
+        #expect(!model.visible)
+        #expect(model.level == 0.75)
+    }
+
+    /// The owner's iPad: the dial showed only at the second press. The interface sounds and the stream set their session
+    /// without moving the volume, so iOS reported nothing then, and the first key's report came with a setup the dial had
+    /// not seen yet: it was taken for that setup's own volume.
+    @Test func theFirstKeyAfterTheSessionChangedQuietlyShowsTheDial() {
+        let launch = VolumeSessionSetup(category: "AVAudioSessionCategorySoloAmbient", mode: "AVAudioSessionModeDefault", options: 0,
+                                        output: "Speaker")
+        let shell = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeDefault", options: 1,
+                                       output: "Speaker")
+        let stream = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeMoviePlayback", options: 0,
+                                        output: "Speaker")
+        let t0 = ContinuousClock.now
+        // The dial starts with the session as it is at launch; the interface sounds set theirs at 1 s, the first key is at 10 s
+        let shellDial = VolumeDialModel()
+        shellDial.reported(0.5, setup: launch, lastChange: t0, at: t0)
+        #expect(!shellDial.visible)
+        shellDial.reported(0.5625, setup: shell, lastChange: t0 + .seconds(1), at: t0 + .seconds(10))
+        #expect(shellDial.visible)
+        #expect(shellDial.level == 0.5625)
+        // A stream starting at 20 s: its first key at 30 s
+        let streamDial = VolumeDialModel()
+        streamDial.reported(0.5, setup: shell, lastChange: t0, at: t0)
+        streamDial.reported(0.4375, setup: stream, lastChange: t0 + .seconds(20), at: t0 + .seconds(30))
+        #expect(streamDial.visible)
     }
 
     @Test func leavingTheStreamDoesNotShowTheDial() {
@@ -123,12 +163,12 @@ import Testing
         let shell = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeDefault", options: 1,
                                        output: "Speaker")
         let t0 = ContinuousClock.now
-        model.reported(0.5, setup: stream, ownChange: false, at: t0)
+        model.reported(0.5, setup: stream, lastChange: t0, at: t0)
         // The stream deactivates its session, the interface sounds set theirs
-        model.reported(0.375, setup: stream, ownChange: true, at: t0 + .seconds(2))
-        model.reported(0.4375, setup: shell, ownChange: false, at: t0 + .milliseconds(2600))
+        model.reported(0.375, setup: stream, lastChange: t0 + .seconds(2), at: t0 + .seconds(2))
+        model.reported(0.4375, setup: shell, lastChange: t0 + .seconds(2), at: t0 + .milliseconds(2600))
         #expect(!model.visible)
-        model.reported(0.5, setup: shell, ownChange: false, at: t0 + .seconds(4))
+        model.reported(0.5, setup: shell, lastChange: t0 + .seconds(2), at: t0 + .seconds(4))
         #expect(model.visible)
     }
 
