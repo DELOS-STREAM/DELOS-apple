@@ -40,6 +40,11 @@ public struct FrameQueueCounters: Sendable, Equatable {
 /// instead of being dropped. Only when more than `backlog` frames would stay due behind the one shown does the queue
 /// skip ahead (the frames skipped are dropped), so a stall that caught up cannot build delay.
 ///
+/// Fast V-Sync: a frame is due at its target from ``NanoPacer`` while the stream runs 1:1 with the display, else at its
+/// arrival; a frame is shown at the first refresh whose latest drawing time is at or after its due time (Android releases
+/// it then, and the compositor shows it at the next refresh; a refresh with no frame waiting latches late as Balanced
+/// does), and the newest due frame wins.
+///
 /// Phase lock: a frame is due at a refresh when its safe arrival time (the time its arrival makes 99 times out of 100)
 /// is before the refresh's `latest` drawing time. So each frame goes to the earliest refresh it safely makes, and one that
 /// arrived early is held for its own refresh rather than shown a refresh before its neighbours, which would leave a gap
@@ -77,6 +82,10 @@ public struct FrameQueue<Frame> {
     /// Balanced, Smoothest video and Balanced with FPS limit with DELOS-android #173's presentation; nil in the other
     /// modes and with Apple's default presentation.
     private var release: RefreshRelease?
+    /// Fast V-Sync's pacer; nil in the other modes.
+    private var nano: NanoPacer?
+    /// Fast V-Sync: the display's refresh, seconds, from the last refresh asked about.
+    private var displayRefresh: Double?
     public private(set) var counters = FrameQueueCounters()
     private var pacer: FramePacer
     /// Phase lock's arrival estimate; nil in the other modes.
@@ -105,6 +114,7 @@ public struct FrameQueue<Frame> {
         pacer = FramePacer(pacing: pacing, fps: fps)
         phase = pacing == .phaseLock ? ArrivalPhase() : nil
         release = legacy ? nil : RefreshRelease.policy(for: pacing).map(RefreshRelease.init(policy:))
+        nano = pacing == .fastVSync ? NanoPacer() : nil
         entries.reserveCapacity(self.capacity + 1)
     }
 
@@ -120,10 +130,12 @@ public struct FrameQueue<Frame> {
     public var phaseMargin: Double? { phase?.margin }
 
     /// Adds a frame decoded at `arrival` (seconds); `source` is the host's time of the frame on the host's clock (seconds),
-    /// nil when unknown. Returns when it is due.
+    /// nil when unknown; `enqueued` when the frame was handed to the decoder (Fast V-Sync's time stamp, as Android's
+    /// presentation time stamp is the decode unit's enqueue time), nil for `arrival`. Returns when it is due.
     @discardableResult
-    public mutating func push(_ frame: Frame, arrival: Double, source: Double? = nil) -> Double {
+    public mutating func push(_ frame: Frame, arrival: Double, source: Double? = nil, enqueued: Double? = nil) -> Double {
         let due = phase?.due(arrival: arrival, source: source, interval: pacer.interval)
+            ?? fastVSyncDue(arrival: arrival, timestamp: enqueued ?? arrival)
             ?? (release != nil ? arrival : pacer.presentationTime(arrival: arrival) ?? arrival)
         counters.pushed += 1
         if entries.count == capacity {
@@ -134,12 +146,26 @@ public struct FrameQueue<Frame> {
         return due
     }
 
+    /// Fast V-Sync: the frame's target while the stream runs 1:1 with the display, else at once. A frame that still waits
+    /// for its target is replaced (Android drains the codec while it waits and keeps the newest). Nil in the other modes.
+    private mutating func fastVSyncDue(arrival: Double, timestamp: Double) -> Double? {
+        guard nano != nil else { return nil }
+        nano!.update(streamFPS: Int((1 / pacer.interval).rounded()), refreshHz: displayRefresh.map { 1 / $0 } ?? 0, now: arrival)
+        let waiting = entries.firstIndex { $0.due > arrival }
+        guard let target = nano!.target(timestamp: timestamp, now: arrival, replacesWaiting: waiting != nil) else { return arrival }
+        if let waiting {
+            counters.dropped += entries.count - waiting
+            entries.removeSubrange(waiting...)
+        }
+        return target
+    }
+
     /// Phase lock: the next frame is safely due before `latest`, and no frame waits or the queue is catching up (the
     /// frames waiting are a refresh behind, as they have been for ``behindLimit``), so the refresh's drawing should wait
-    /// for it. Balanced (late latch): no frame waits. Always false in the other modes.
+    /// for it. Balanced and Fast V-Sync (late latch): no frame waits. Always false in the other modes.
     public func waitsForFrame(before latest: Double) -> Bool {
-        // Balanced's late latch: a refresh with no frame waiting takes the next one that comes before `latest`
-        if release?.policy == .newest { return entries.isEmpty }
+        // Balanced's and Fast V-Sync's late latch: a refresh with no frame waiting takes the next one due before `latest`
+        if release?.policy == .newest || nano != nil { return entries.isEmpty }
         guard let next = phase?.nextDue(interval: pacer.interval), next <= latest else { return false }
         return entries.isEmpty || catchingUp && entries.allSatisfy { $0.due <= latest - pacer.interval }
     }
@@ -152,7 +178,8 @@ public struct FrameQueue<Frame> {
 
     /// The frame to show at the refresh whose picture appears at `presentation` (seconds), `refresh` seconds long; nil
     /// when no frame is due, which leaves the previous picture on screen. `latest`: phase lock's last moment a frame can
-    /// still be drawn for this refresh (without it, the presentation time); the paced modes do not use it.
+    /// still be drawn for this refresh (without it, the presentation time), also Fast V-Sync's; the paced modes do not use
+    /// it.
     public mutating func take(at presentation: Double, refresh: Double, latest: Double? = nil) -> (frame: Frame, due: Double)? {
         counters.refreshes += 1
         counters.waitingSum += entries.count
@@ -160,7 +187,10 @@ public struct FrameQueue<Frame> {
         let missed = lastPresentation.map { presentation - $0 > 1.5 * refresh } ?? false
         let catchingUp = catchingUp
         if phase != nil { lastPresentation = presentation }
-        let horizon = phase == nil ? presentation + Self.earlyTolerance * refresh : latest ?? presentation
+        if nano != nil { displayRefresh = refresh }
+        // Phase lock: its latest drawing time. Fast V-Sync: the latest drawing time too, the late latch (Android releases
+        // at the target and the compositor shows it at the next refresh). The paced modes: the refresh nearest to the time.
+        let horizon = phase != nil || nano != nil ? latest ?? presentation : presentation + Self.earlyTolerance * refresh
         var dueCount = 0
         while dueCount < entries.count, entries[dueCount].due <= horizon { dueCount += 1 }
         guard dueCount > 0 else {
@@ -170,6 +200,9 @@ public struct FrameQueue<Frame> {
         let skipped: Int
         if phase != nil {
             skipped = phaseLockedSkip(dueCount: dueCount, horizon: horizon, refresh: refresh, missed: missed, catchingUp: catchingUp)
+        } else if nano != nil {
+            // Fast V-Sync: the newest due frame
+            skipped = dueCount - 1
         } else if release != nil {
             guard let drop = release!.select(
                 due: dueCount, at: presentation, minInterval: RefreshRelease.cadenceShare * pacer.interval)
@@ -225,6 +258,7 @@ public struct FrameQueue<Frame> {
         pacer.reset()
         phase?.reset()
         release?.reset()
+        nano?.reset()
         lastPresentation = nil
         behindSince = nil
         shownOnce = false

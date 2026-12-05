@@ -337,8 +337,11 @@ presentation, not interpolation. The renderers pace at the plan's stream rate on
 (`FramePacer.retime(fps:)` at `attached(to:)`), the rate the host is told, so Cap FPS uses the refresh rate the display
 really runs on both sides.
 
-Phase lock replaces Android's Lowest latency on Apple (a stored `latency` reads as `phase-lock`); Fast V-Sync (Nano
-Pacer) is not offered. Lowest latency showed each frame at the first refresh after it was decoded, so on the iPad's
+Phase lock replaces Android's Lowest latency on Apple (a stored `latency` reads as `phase-lock`). Fast V-Sync (Nano
+Pacer, `fast-vsync`, DELOS-apple #12) is offered as on Android: `NanoPacer` finds a stream that runs 1:1 with the display
+and gives each frame a target on an even grid, `FrameQueue` shows the newest frame whose target is before the refresh's
+latest drawing time, and without a lock it shows the newest frame with the late latch; the display layer shows each
+frame at once. Lowest latency showed each frame at the first refresh after it was decoded, so on the iPad's
 120 Hz screen arrival jitter put two frames in one refresh and none in the next (87 to 121 shown a second on the
 owner's iPad Pro M5 before the queue kept a jitter reserve), and the reserve then made it Balanced in all but name.
 Phase lock (`ArrivalPhase`, `FrameQueue`, `MetalPipeline`) times each frame by the host: the sample carries the core's

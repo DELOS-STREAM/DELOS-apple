@@ -248,8 +248,9 @@ enum QueueReplay {
     }
 
     @Test func aUsefulJitterReserveIsNotDiscardedOnATimer() {
-        // Phase lock holds by its jitter margin instead and catches a standing frame up (above)
-        for pacing in FramePacing.allCases where pacing != .phaseLock {
+        // Phase lock holds by its jitter margin instead and catches a standing frame up (above); Fast V-Sync keeps no
+        // reserve (Android's NanoPacer shows the newest frame)
+        for pacing in FramePacing.allCases where pacing != .phaseLock && pacing != .fastVSync {
             let run = standingBacklog(pacing, refreshes: 600)
             #expect(run.shown == Array(0..<600), "\(pacing)")
             #expect(run.dropped == 0, "\(pacing)")
@@ -400,8 +401,11 @@ enum QueueReplay {
             let run = QueueReplay.run(arrivals: arrivals, pacing: pacing, fps: 120, display: VirtualDisplay(refresh: refresh, phase: 0.0031))
             #expect(run.shown.map(\.frame) == Array(0..<240), "\(pacing)")
             #expect(run.counters.dropped == 0, "\(pacing)")
-            // One frame per refresh, so every interval is one refresh
-            #expect(run.intervals.allSatisfy { abs($0 - refresh) < 1e-9 }, "\(pacing)")
+            // One frame per refresh, so every interval is one refresh; Fast V-Sync moves its grid a refresh once, when it
+            // finds the 1:1 cadence (Android's NanoPacer starts the grid a frame after that frame)
+            let steps = run.intervals.filter { abs($0 - refresh) >= 1e-9 }
+            #expect(steps.count == (pacing == .fastVSync ? 1 : 0), "\(pacing)")
+            #expect(steps.allSatisfy { abs($0 - 2 * refresh) < 1e-9 }, "\(pacing)")
         }
     }
 

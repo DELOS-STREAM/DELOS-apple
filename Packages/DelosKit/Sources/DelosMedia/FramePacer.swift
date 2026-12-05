@@ -1,12 +1,17 @@
 import Foundation
 
 /// Android's pacing choices with an honest display-layer mapping, except Lowest latency: on Apple, Phase lock takes its
-/// place. Warp requests oversampling at the host, not generated frames.
+/// place. Warp requests oversampling at the host, not generated frames. The order is Android's (`arrays.xml`
+/// `video_frame_pacing_values`).
 public enum FramePacing: String, CaseIterable, Codable, Sendable {
     /// Each frame is shown at the earliest refresh that its arrival makes 99 times out of 100 (`phase-lock`): the frames
     /// keep the host's cadence and wait only the few milliseconds of the network's jitter, not a whole frame (``FrameQueue``).
     /// The display layer (``DisplayLayerRenderer``), without a display link to lock to, shows each frame at once.
     case phaseLock = "phase-lock"
+    /// Fast V-Sync (`fast-vsync`, Android's Nano Pacer): a stream that runs 1:1 with the display is paced on an even grid
+    /// at the lower of the stream's frame rate and the display's refresh rate (``NanoPacer``), the newest frame wins; the
+    /// display layer, without a display link, shows each frame at once.
+    case fastVSync = "fast-vsync"
     /// Frames are spaced evenly with up to one frame of buffer (`balanced`).
     case balanced
     /// Balanced presentation with Android's host FPS cap just below the display refresh rate.
@@ -34,7 +39,7 @@ public enum FramePacing: String, CaseIterable, Codable, Sendable {
     /// its own measure, not by whole frames).
     var bufferFrames: Double {
         switch self {
-        case .phaseLock, .warp, .warp2: 0
+        case .phaseLock, .fastVSync, .warp, .warp2: 0
         case .balanced, .capFPS: 1
         case .smoothness: 2
         }

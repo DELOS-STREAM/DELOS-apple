@@ -839,12 +839,14 @@ shell_home_apps_on_pc
 # Settings: frame pacing
 title_frame_pacing
 pacing_phase_lock
+pacing_fast_vsync
 pacing_balanced
 pacing_balanced_alt
 pacing_smoothness
 pacing_warp
 pacing_warp2
 help_frame_pacing_phase_lock
+help_frame_pacing_fast_vsync
 help_frame_pacing_balanced
 help_frame_pacing_cap_fps
 help_frame_pacing_smoothness

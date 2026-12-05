@@ -276,9 +276,10 @@ final class MetalPipeline: @unchecked Sendable {
     func screenshotBuffer() -> CVPixelBuffer? { state.withLock { $0.lastFrame?.frame.pixelBuffer } }
     /// Debug builds: the per-second throughput line (``StreamPerf``).
     private let perf: StreamPerf?
-    /// Refreshes may wait for their frame, and drawing times are measured for that: Phase lock, and Balanced's late latch
-    /// (DELOS-android #173's presentation: with no frame waiting at the callback, the refresh takes the next frame decoded
-    /// before its latest drawing time, as Android's compositor latches the newest frame just before the refresh).
+    /// Refreshes may wait for their frame, and drawing times are measured for that: Phase lock, and the late latch of
+    /// Balanced (DELOS-android #173's presentation) and Fast V-Sync: with no frame waiting at the callback, the refresh
+    /// takes the next frame due before its latest drawing time, as Android's compositor latches the newest frame just
+    /// before the refresh.
     private let parks: Bool
     /// Debug builds: the A/B measurement's per-frame figures (``StreamAb``); nil while it is not armed.
     let abFrames: AbFrames?
@@ -294,7 +295,7 @@ final class MetalPipeline: @unchecked Sendable {
         self.drawer = drawer
         self.clock = clock
         self.perf = perf
-        parks = pacing == .phaseLock || (pacing == .balanced && !ab.legacyPacing)
+        parks = pacing == .phaseLock || pacing == .fastVSync || (pacing == .balanced && !ab.legacyPacing)
         topAligned = options.topAligned
         abFrames = ab.armed ? AbFrames(pacing: pacing, legacyPacing: ab.legacyPacing, fps: fps) : nil
         state = Mutex(State(
@@ -454,7 +455,9 @@ final class MetalPipeline: @unchecked Sendable {
             guard s.accepting else { return nil }
             let dropped = s.queue.counters.dropped
             if unique {
-                s.queue.push(NumberedFrame(frame: frame, sequence: s.decoded, arrival: now), arrival: now, source: frame.sourceTime)
+                s.queue.push(
+                    NumberedFrame(frame: frame, sequence: s.decoded, arrival: now), arrival: now, source: frame.sourceTime,
+                    enqueued: frame.handedSeconds.map { now - $0 })
             }
             s.decoded += 1
             s.decodeSeconds += frame.decodeSeconds
@@ -552,7 +555,7 @@ final class MetalPipeline: @unchecked Sendable {
     /// Phase lock: when no frame waits but the next one is safely due before the refresh's latest drawing time
     /// (``FrameQueue/waitsForFrame(before:)``), the refresh keeps its drawable and draws when that frame is decoded
     /// (``resumeParked(now:)``). A frame then reaches the screen at the same refresh as one decoded before the callback.
-    /// Balanced (late latch): the same whenever no frame waits at the callback.
+    /// Balanced and Fast V-Sync (late latch): the same whenever no frame waits at the callback.
     func tick(_ tick: RefreshTick) {
         drawing.lock()
         defer { drawing.unlock() }

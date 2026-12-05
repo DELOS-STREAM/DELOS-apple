@@ -229,7 +229,7 @@ struct PlayStationSettingsScreen: View {
         case "ps_audio_buffer": ["low", "normal", "high"]
         case "ps_video_queue": ["few", "normal", "many"]
         case "ps_gyro_aim": ["off", "aim", "always"]
-        case "frame_pacing": ["phase-lock", "balanced", "cap-fps", "smoothness"]
+        case "frame_pacing": ["phase-lock", "fast-vsync", "balanced", "cap-fps", "smoothness"]
         case "list_rumble_feel": RumblePreset.allCases.map(\.rawValue)
         default:
             if case .choice(let values) = SettingsCatalog.all.first(where: { $0.id == key })?.kind { values.map(\.value) } else { [] }
@@ -364,7 +364,7 @@ struct PlayStationSettingsScreen: View {
             let options = choices(key)
             let labels: [String]
             if key == "video_format" { labels = ["H.264", "HEVC"] }
-            else if key == "frame_pacing" { labels = [L("pacing_phase_lock"), L("pacing_balanced"), L("pacing_balanced_alt"), L("pacing_smoothness")] }
+            else if key == "frame_pacing" { labels = [L("pacing_phase_lock"), L("pacing_fast_vsync"), L("pacing_balanced"), L("pacing_balanced_alt"), L("pacing_smoothness")] }
             else if key == "list_rumble_feel" { labels = RumblePreset.allCases.map { L($0.labelKey) } }
             else if key == "list_resolution" { labels = options }
             else if case .choice(let catalog) = spec.kind { labels = catalog.map(\.label) }

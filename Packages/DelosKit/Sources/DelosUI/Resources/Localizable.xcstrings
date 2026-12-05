@@ -37004,6 +37004,71 @@
         }
       }
     },
+    "help_frame_pacing_fast_vsync": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizuje zobrazení s nižší z hodnot FPS streamu a obnovovací frekvence displeje. Zkus to pro pravidelné časování bez vyrovnávací paměti režimu Nejplynulejší obraz. Nepoužívá se s PyroWave."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisiert die Ausgabe mit dem niedrigeren Wert aus Stream-FPS und Bildwiederholrate des Displays. Probier es für regelmäßiges Timing ohne die Pufferung von „Flüssigstes Bild“. Wird mit PyroWave nicht verwendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizes presentation to the lower of stream FPS and display refresh. Try it for regular timing without the buffering of Smoothest video. Not used with PyroWave."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincroniza la presentación con el menor valor entre los FPS del stream y la frecuencia de la pantalla. Pruébalo para una sincronización regular sin el búfer de Vídeo más fluido. No se usa con PyroWave."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronise l’affichage sur la plus basse valeur entre les FPS du stream et la fréquence d’écran. Essaie-le pour un timing régulier sans la mise en tampon de Vidéo la plus fluide. Non utilisé avec PyroWave."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームのFPSとディスプレイのリフレッシュレートのうち低い方に表示を同期します。最も滑らかな映像のようなバッファリングなしで規則的なタイミングを得たいときにお試しください。PyroWaveでは使用されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 FPS와 디스플레이 주사율 중 낮은 쪽에 화면 표시를 동기화해요. 가장 부드러운 영상의 버퍼링 없이 규칙적인 타이밍을 원할 때 사용해 보세요. PyroWave에서는 사용되지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincroniza a exibição com o menor valor entre o FPS do stream e a taxa de atualização da tela. Experimente para uma sincronização regular sem o buffer de Vídeo mais suave. Não é usado com PyroWave."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронізує показ кадрів із меншим із двох значень: FPS стріму або частотою оновлення екрана. Спробуй для рівномірного таймінгу без буферизації режиму «Найплавніше відео». Не використовується з PyroWave."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将画面呈现同步到串流帧率与屏幕刷新率中较低者。想要规律的时序又不想有“最流畅画面”的缓冲时可以试试。不适用于 PyroWave。"
+          }
+        }
+      }
+    },
     "help_frame_pacing_phase_lock": {
       "extractionState": "manual",
       "localizations": {
@@ -60174,6 +60239,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "均衡（带 FPS 限制）"
+          }
+        }
+      }
+    },
+    "pacing_fast_vsync": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast V-Sync (Nano Pacer)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnelles V-Sync (Nano Pacer)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast V-Sync (Nano Pacer)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast V-Sync (Nano Pacer)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V-Sync rapide (Nano Pacer)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高速V-Sync（Nano Pacer）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast V-Sync (Nano Pacer)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V-Sync rápido (Nano Pacer)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast V-Sync (Nano Pacer)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速 V-Sync (Nano Pacer)"
           }
         }
       }

@@ -520,17 +520,17 @@ struct StreamSettingsForm: Equatable {
     /// The bitrate the slider shows: the chosen one, else the default for the resolution and frame rate.
     var effectiveBitrate: Int { settings.bitrate(at: effectiveResolution) }
 
-    /// The frame pacing modes in Android's order. Phase lock stands where Android has Lowest latency, which it replaces
-    /// (a frame reaches the earliest refresh that its arrival safely makes); Fast V-Sync, Android's Nano pacer, adds
-    /// nothing over it and is not offered.
+    /// The frame pacing modes in Android's order (`arrays.xml` `video_frame_pacing_values`). Phase lock stands where
+    /// Android has Lowest latency, which it replaces (a frame reaches the earliest refresh that its arrival safely makes).
     var framePacingOptions: [(value: FramePacing, label: String)] {
-        let order: [FramePacing] = [.phaseLock, .balanced, .capFPS, .smoothness, .warp, .warp2]
+        let order: [FramePacing] = [.phaseLock, .fastVSync, .balanced, .capFPS, .smoothness, .warp, .warp2]
         return order.map { ($0, Self.pacingLabel($0)) }
     }
 
     private static func pacingLabel(_ mode: FramePacing) -> String {
         switch mode {
         case .phaseLock: L("pacing_phase_lock")
+        case .fastVSync: L("pacing_fast_vsync")
         case .balanced: L("pacing_balanced")
         case .capFPS: L("pacing_balanced_alt")
         case .smoothness: L("pacing_smoothness")
@@ -542,6 +542,7 @@ struct StreamSettingsForm: Equatable {
     private static func pacingHelp(_ mode: FramePacing) -> String {
         switch mode {
         case .phaseLock: L("help_frame_pacing_phase_lock")
+        case .fastVSync: L("help_frame_pacing_fast_vsync")
         case .balanced: L("help_frame_pacing_balanced")
         case .capFPS: L("help_frame_pacing_cap_fps")
         case .smoothness: L("help_frame_pacing_smoothness")

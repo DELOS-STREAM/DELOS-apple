@@ -245,10 +245,11 @@ import Testing
         #expect(form.frameRateOptions.map(\.value.fps).contains(120))
     }
 
-    @Test func theFramePacingIsAndroidsWithoutFastVSync() {
+    @Test func theFramePacingIsAndroids() {
         var settings = StreamSettings()
+        // Android's order (arrays.xml video_frame_pacing_values), Phase lock in Lowest latency's place
         #expect(StreamSettingsForm(settings: settings, device: phone).framePacingOptions.map(\.value)
-            == [.phaseLock, .balanced, .capFPS, .smoothness, .warp, .warp2])
+            == [.phaseLock, .fastVSync, .balanced, .capFPS, .smoothness, .warp, .warp2])
         // Without a PyroWave decoder the codec is not offered and a stored one goes back to Automatic
         settings.codec = .pyroWave
         #expect(StreamSettingsForm(settings: settings, device: phone).settings.codec == .automatic)

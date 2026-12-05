@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Fast V-Sync frame pacing**: A new choice in Video frame pacing. When the stream runs at the
+  screen's rate it shows every frame on an even beat without extra buffering.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself: a blurred copy
   of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (also in the PlayStation
   settings) or in the stream menu under More → Visuals.
