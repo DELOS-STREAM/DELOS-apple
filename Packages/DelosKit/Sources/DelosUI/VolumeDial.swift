@@ -78,7 +78,7 @@ struct VolumeDialMotion: Equatable, Sendable {
 /// The hardware volume keys' dial (DELOS for Android 1.4.0, `docs/gui/STREAM_MENU.md` §1.7, `shell/ui/VolumeDial.kt`,
 /// `shell/VolumeHud.android.kt`), on iPhone and iPad: one display-only dial in the shell and the stream, including the
 /// stream menu, with no focus, touch or controller target. It replaces the system's volume display: a volume view kept in
-/// the window (``VolumeKeySink``) makes iOS leave its own display out, and the dial follows the system's output volume.
+/// the window (``VolumeHider``) makes iOS leave its own display out, and the dial follows the system's output volume.
 ///
 /// iOS reports the volume (0…1, 16 steps), not the key press: Volume Up at full and Volume Down at zero show nothing, and
 /// the dial shows the percentage of the system volume (Android: 0–15 steps). A volume the audio session moves itself (a
@@ -244,9 +244,6 @@ struct VolumeDialHost: View {
 
     var body: some View {
         ZStack {
-            #if os(iOS)
-            VolumeKeySink().frame(width: 1, height: 1).opacity(0.01)
-            #endif
             if let motion = model.motion {
                 GeometryReader { geometry in
                     let side = stage.px(248)
@@ -269,6 +266,9 @@ struct VolumeDialHost: View {
         .onAppear {
             model.reducedMotion = reducedMotion
             model.start()
+            #if os(iOS)
+            VolumeHider.shared.start()
+            #endif
         }
         .onChange(of: reducedMotion) { _, now in model.reducedMotion = now }
     }
@@ -366,16 +366,57 @@ struct VolumeDial: View {
     }
 }
 
+/// Where the volume hider goes: iOS shows its own volume display for the volume keys unless a system volume view
+/// (`MPVolumeView`) lies, not hidden, in a window that is on screen. Each foreground scene's key window gets one (the shell's,
+/// the stream's, an external display's), re-planned when another window becomes key or a scene comes to the foreground:
+/// a view in a SwiftUI layer was not enough, iOS showed its display next to the dial.
+enum VolumeHiderPlan {
+    /// The windows of [keyWindows] that do not hold a hider yet ([hosting]: the windows that hold one).
+    static func attach<Window: Equatable>(keyWindows: [Window], hosting: [Window]) -> [Window] {
+        keyWindows.filter { !hosting.contains($0) }
+    }
+}
+
 #if os(iOS)
-/// A system volume view kept in the window: while one is on screen, iOS does not show its own volume display for the
-/// volume keys (the dial replaces it, as Android's replaces the system panel).
-private struct VolumeKeySink: UIViewRepresentable {
-    func makeUIView(context: Context) -> MPVolumeView {
-        let view = MPVolumeView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
-        view.isUserInteractionEnabled = false
-        return view
+/// The system volume views that keep iOS's volume display away while DELOS is in the foreground: one per foreground key
+/// window, 1 × 1 pixel just outside the window's corner, opaque and not hidden (the known-good form; an alpha of 0.01 in
+/// a SwiftUI layer let the system display through).
+@MainActor
+final class VolumeHider {
+    static let shared = VolumeHider()
+    private var views: [MPVolumeView] = []
+    private var observers: [any NSObjectProtocol] = []
+
+    /// Starts keeping the hiders in place (once; ``VolumeDialHost`` calls it).
+    func start() {
+        guard observers.isEmpty else { return }
+        for name in [UIWindow.didBecomeKeyNotification, UIScene.didActivateNotification, UIScene.willEnterForegroundNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { VolumeHider.shared.update() }
+            })
+        }
+        update()
     }
 
-    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+    /// The key windows of the foreground scenes.
+    var keyWindows: [UIWindow] {
+        UIApplication.shared.connectedScenes
+            .filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+    }
+
+    /// The windows that hold a hider now.
+    var hosting: [UIWindow] { views.compactMap(\.window) }
+
+    func update() {
+        views.removeAll { $0.window == nil }
+        for window in VolumeHiderPlan.attach(keyWindows: keyWindows, hosting: hosting) {
+            let view = MPVolumeView(frame: CGRect(x: -100, y: -100, width: 1, height: 1))
+            view.isUserInteractionEnabled = false
+            view.isAccessibilityElement = false
+            window.addSubview(view)
+            views.append(view)
+        }
+    }
 }
 #endif
