@@ -1,7 +1,8 @@
+import Foundation
 import Testing
 @testable import DelosUI
 
-/// The hardware volume keys' dial (DELOS for Android `VolumeDial.kt`, STREAM_MENU §1.7).
+/// The hardware volume keys' dial (DELOS for Android `VolumeDial.kt`, `VolumeHud.android.kt`, STREAM_MENU §1.7).
 @MainActor @Suite struct VolumeDialTests {
     @Test func theOutputsIconFollowsTheRoute() {
         #expect(VolumeRoute.of(port: "Speaker") == .speaker)
@@ -20,19 +21,115 @@ import Testing
         #expect(VolumeDialModel.percent(1.2) == 100)
     }
 
-    @Test func aChangeShowsTheDialFromTheLevelBeforeAndHidesItAfterAPause() async throws {
+    @Test func aChangeShowsTheDialFromTheLevelBeforeAndRemovesItAfterItsExit() async throws {
         let model = VolumeDialModel(hold: .milliseconds(50))
         #expect(!model.visible)
         model.changed(to: 0.5, route: .bluetooth)
         #expect(model.visible)
+        #expect(model.motion?.leaving == false)
         #expect(model.level == 0.5)
         #expect(model.route == .bluetooth)
         // A second key while it shows keeps the ring's start and the dial
         model.changed(to: 0.5625, route: .bluetooth)
         #expect(model.initialLevel == 0)
-        // Gone after the hold (the main actor may be busy with other tests: wait up to 5 s)
+        // Leaving after the hold, gone after the 240 ms exit (the main actor may be busy with other tests: wait up to 5 s)
         for _ in 0..<100 where model.visible { try await Task.sleep(for: .milliseconds(50)) }
         #expect(!model.visible)
+        #expect(model.motion?.leaving ?? true)
+        for _ in 0..<100 where model.motion != nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(model.motion == nil)
+        #expect(!model.moving)
+    }
+
+    @Test func theEntranceFadesIn280MsAndRises16PxIn620Ms() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let enter = VolumeDialMotion(leaving: false, from: VolumeDialMotion.hidden, start: start)
+        func at(_ ms: Double) -> VolumeDialMotion.Frame { enter.frame(at: start.addingTimeInterval(ms / 1000)) }
+        #expect(at(0) == VolumeDialMotion.Frame(opacity: 0, drop: 16))
+        #expect(at(280).opacity == 1)
+        #expect(at(280).drop > 0)
+        #expect(at(620) == VolumeDialMotion.shown)
+        #expect(enter.duration == 620)
+    }
+
+    /// The owner's iPad: the exit dropped the dial 16 px in one frame and only then faded it out. It sinks and fades
+    /// together from where it is drawn, ease-in, over 240 ms.
+    @Test func theExitSinks16PxAndFadesTogetherWithoutAJump() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let exit = VolumeDialMotion(leaving: true, from: VolumeDialMotion.shown, start: start)
+        func at(_ ms: Double) -> VolumeDialMotion.Frame { exit.frame(at: start.addingTimeInterval(ms / 1000)) }
+        #expect(at(0) == VolumeDialMotion.shown)
+        #expect(at(240) == VolumeDialMotion.hidden)
+        #expect(exit.duration == 240)
+        // Ease-in (.5, 0, .75, 0): half way it has gone a fifth of the way, opacity and offset in step
+        let half = at(120)
+        #expect(abs(half.opacity - (1 - Motion.easeIn(0.5))) < 1e-9)
+        #expect(abs(half.drop - 16 * Motion.easeIn(0.5)) < 1e-9)
+        #expect(half.drop < 4)
+        // No frame of a 120 Hz display moves it more than 2.5 stage px or changes its opacity by more than 0.15
+        var previous = at(0)
+        for step in 1...29 {
+            let frame = at(Double(step) * 240 / 29)
+            #expect(frame.drop - previous.drop >= 0 && frame.drop - previous.drop < 2.5)
+            #expect(previous.opacity - frame.opacity >= 0 && previous.opacity - frame.opacity < 0.15)
+            previous = frame
+        }
+    }
+
+    @Test func aKeyDuringTheExitBringsTheDialBackFromWhereItIs() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let exit = VolumeDialMotion(leaving: true, from: VolumeDialMotion.shown, start: start)
+        let drawn = exit.frame(at: start.addingTimeInterval(0.2))
+        let back = VolumeDialMotion(leaving: false, from: drawn, start: start.addingTimeInterval(0.2))
+        #expect(back.frame(at: start.addingTimeInterval(0.2)) == drawn)
+        #expect(back.frame(at: start.addingTimeInterval(0.82)) == VolumeDialMotion.shown)
+    }
+
+    /// The owner's iPad: the dial showed by itself when a PlayStation stream set up its audio session.
+    @Test func onlyAVolumeKeyShowsTheDialNotTheStreamsAudioSession() {
+        let model = VolumeDialModel()
+        let shell = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeDefault", options: 1,
+                                       output: "Speaker")
+        let playStation = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayAndRecord", mode: "AVAudioSessionModeVoiceChat",
+                                             options: 9, output: "Speaker")
+        let t0 = ContinuousClock.now
+        func at(_ ms: Int) -> ContinuousClock.Instant { t0 + .milliseconds(ms) }
+        // The first report is the baseline
+        model.reported(0.5, setup: shell, ownChange: false, at: at(0))
+        #expect(!model.visible)
+        // The stream sets the category and activates the session: its volume, during and after the change
+        model.reported(0.75, setup: playStation, ownChange: true, at: at(1000))
+        model.reported(0.8125, setup: playStation, ownChange: false, at: at(1200))
+        #expect(!model.visible)
+        #expect(model.level == 0.8125)
+        // The same volume reported again shows nothing
+        model.reported(0.8125, setup: playStation, ownChange: false, at: at(3000))
+        #expect(!model.visible)
+        // A route change by the system (a speaker override, headphones) and its volume
+        model.sessionChanged(at: at(4000))
+        model.reported(0.5, setup: playStation, ownChange: false, at: at(4300))
+        #expect(!model.visible)
+        // A volume key in the stream: the dial, starting from the stream's volume
+        model.reported(0.5625, setup: playStation, ownChange: false, at: at(5000))
+        #expect(model.visible)
+        #expect(model.level == 0.5625)
+        #expect(model.initialLevel == 0.5)
+    }
+
+    @Test func leavingTheStreamDoesNotShowTheDial() {
+        let model = VolumeDialModel()
+        let stream = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeMoviePlayback", options: 0,
+                                        output: "Speaker")
+        let shell = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeDefault", options: 1,
+                                       output: "Speaker")
+        let t0 = ContinuousClock.now
+        model.reported(0.5, setup: stream, ownChange: false, at: t0)
+        // The stream deactivates its session, the interface sounds set theirs
+        model.reported(0.375, setup: stream, ownChange: true, at: t0 + .seconds(2))
+        model.reported(0.4375, setup: shell, ownChange: false, at: t0 + .milliseconds(2600))
+        #expect(!model.visible)
+        model.reported(0.5, setup: shell, ownChange: false, at: t0 + .seconds(4))
+        #expect(model.visible)
     }
 
     @Test func onlyIPhoneAndIPadShowTheDial() {

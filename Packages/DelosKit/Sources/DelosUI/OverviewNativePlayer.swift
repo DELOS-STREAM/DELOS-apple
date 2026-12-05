@@ -323,8 +323,10 @@ final class OverviewNativePlayback {
         if previousAudio == nil {
             previousAudio = (session.category, session.mode, session.categoryOptions)
         }
-        if session.category != .playback { try? session.setCategory(.playback, mode: .moviePlayback) }
-        try? session.setActive(true)
+        AudioSessionChanges.during {
+            if session.category != .playback { try? session.setCategory(.playback, mode: .moviePlayback) }
+            try? session.setActive(true)
+        }
         #endif
     }
 
@@ -332,7 +334,9 @@ final class OverviewNativePlayback {
         #if os(iOS) || os(tvOS)
         guard let previousAudio else { return }
         self.previousAudio = nil
-        try? AVAudioSession.sharedInstance().setCategory(previousAudio.category, mode: previousAudio.mode, options: previousAudio.options)
+        AudioSessionChanges.during {
+            try? AVAudioSession.sharedInstance().setCategory(previousAudio.category, mode: previousAudio.mode, options: previousAudio.options)
+        }
         #endif
     }
 }

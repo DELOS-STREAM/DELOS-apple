@@ -1,0 +1,36 @@
+import Foundation
+import Synchronization
+
+/// The app's own changes to the shared audio session: category, mode, output route, activation and deactivation. The
+/// system volume reported during one, and for ``settle`` after it, belongs to the new setup (a voice-chat category has its
+/// own volume, a deactivation gives the volume back to the system's), not to a volume key: the volume dial
+/// (`VolumeDialModel`) takes such a report as its new baseline instead of showing.
+public enum AudioSessionChanges {
+    /// How long after a change a volume report still belongs to it.
+    public static let settle: Duration = .milliseconds(500)
+
+    private struct State {
+        var running = 0
+        var ended: ContinuousClock.Instant?
+    }
+
+    private static let state = Mutex(State())
+
+    /// Runs [change] on the audio session, marked as the app's own change.
+    @discardableResult
+    public static func during<T>(_ change: () throws -> T) rethrows -> T {
+        state.withLock { $0.running += 1 }
+        defer {
+            state.withLock {
+                $0.running -= 1
+                $0.ended = .now
+            }
+        }
+        return try change()
+    }
+
+    /// Whether a volume report at [now] may come from the app's own change: one is running or ended within ``settle``.
+    public static func settling(at now: ContinuousClock.Instant = .now) -> Bool {
+        state.withLock { state in state.running > 0 || state.ended.map { now < $0 + settle } ?? false }
+    }
+}

@@ -1,4 +1,5 @@
 import AVFoundation
+import DelosCore
 import Foundation
 import OSLog
 #if os(iOS)
@@ -220,7 +221,7 @@ final class MediaCueSounds: CueSoundPlaying, @unchecked Sendable {
         let session = AVAudioSession.sharedInstance()
         // The stream owns moviePlayback and the output route; leave an existing playback session unchanged.
         if session.category != .playback {
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try AudioSessionChanges.during { try session.setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
         }
         if activate { try session.setActive(true) }
         #endif

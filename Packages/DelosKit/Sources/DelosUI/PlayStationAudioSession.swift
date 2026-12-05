@@ -41,18 +41,20 @@ struct PlayStationAudioRoutePolicy {
         let session = AVAudioSession.sharedInstance()
         previous = (session.category, session.mode, session.categoryOptions)
         do {
-            #if os(iOS)
-            self.microphone = microphone
-            try configure()
-            #else
-            try session.setCategory(.playback, mode: .moviePlayback)
-            #endif
-            try session.setPreferredIOBufferDuration(0.005)
-            try session.setActive(true)
-            #if os(iOS)
-            try recoverRoute(reason: "stream start")
-            observe()
-            #endif
+            try AudioSessionChanges.during {
+                #if os(iOS)
+                self.microphone = microphone
+                try configure()
+                #else
+                try session.setCategory(.playback, mode: .moviePlayback)
+                #endif
+                try session.setPreferredIOBufferDuration(0.005)
+                try session.setActive(true)
+                #if os(iOS)
+                try recoverRoute(reason: "stream start")
+                observe()
+                #endif
+            }
         } catch {
             DiagLog.e("Audio", "PlayStation audio session setup failed: \(error)")
             restore()
@@ -117,8 +119,10 @@ struct PlayStationAudioRoutePolicy {
                 Task { @MainActor [weak self] in
                     guard let self, self.previous != nil else { return }
                     do {
-                        if reset { try self.configure(); try session.setActive(true) }
-                        try self.recoverRoute(reason: reason)
+                        try AudioSessionChanges.during {
+                            if reset { try self.configure(); try session.setActive(true) }
+                            try self.recoverRoute(reason: reason)
+                        }
                     } catch { DiagLog.e("Audio", "PlayStation route recovery failed: \(error)") }
                 }
             })
@@ -134,12 +138,14 @@ struct PlayStationAudioRoutePolicy {
         observers = []
         let session = AVAudioSession.sharedInstance()
         do {
-            #if os(iOS)
-            if speakerOverridden { try session.overrideOutputAudioPort(.none) }
-            speakerOverridden = false
-            #endif
-            try session.setActive(false, options: .notifyOthersOnDeactivation)
-            try session.setCategory(previous.0, mode: previous.1, options: previous.2)
+            try AudioSessionChanges.during {
+                #if os(iOS)
+                if speakerOverridden { try session.overrideOutputAudioPort(.none) }
+                speakerOverridden = false
+                #endif
+                try session.setActive(false, options: .notifyOthersOnDeactivation)
+                try session.setCategory(previous.0, mode: previous.1, options: previous.2)
+            }
         } catch { DiagLog.e("Audio", "PlayStation audio session restore failed: \(error)") }
         #endif
     }

@@ -67,9 +67,11 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         if managesAudioSession {
             let session = AVAudioSession.sharedInstance()
             do {
-                try session.setCategory(.playback, mode: .moviePlayback)
-                try session.setPreferredIOBufferDuration(0.005)
-                try session.setActive(true)
+                try AudioSessionChanges.during {
+                    try session.setCategory(.playback, mode: .moviePlayback)
+                    try session.setPreferredIOBufferDuration(0.005)
+                    try session.setActive(true)
+                }
             } catch {
                 // start() and the recovery probe retry activation; setup must not permanently lose audio.
                 DiagLog.e("Audio", "Audio session setup failed: \(error)")
@@ -105,7 +107,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         var speakers: [AudioChannelLabel] = []
         #if !os(macOS)
         let session = AVAudioSession.sharedInstance()
-        try? session.setPreferredOutputNumberOfChannels(min(channels, max(session.maximumOutputNumberOfChannels, 1)))
+        AudioSessionChanges.during {
+            try? session.setPreferredOutputNumberOfChannels(min(channels, max(session.maximumOutputNumberOfChannels, 1)))
+        }
         speakers = session.currentRoute.outputs.flatMap { $0.channels ?? [] }.map(\.channelLabel)
         #endif
         if let output = outputFormat(hardware: engine.outputNode.outputFormat(forBus: 0), speakers: speakers) {
@@ -158,7 +162,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             #if !os(macOS)
             do {
                 // The console owns the category, not activation after an interruption.
-                try AVAudioSession.sharedInstance().setActive(true)
+                try AudioSessionChanges.during { try AVAudioSession.sharedInstance().setActive(true) }
             } catch {
                 DiagLog.w("Audio", "Audio session activation failed: \(error)")
                 return false
@@ -182,14 +186,16 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             self.engine = nil
             do {
                 #if !os(macOS)
-                if self.managesAudioSession { try session.setCategory(category, mode: mode, options: options) }
-                #if os(iOS)
-                if category == .playAndRecord {
-                    try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+                try AudioSessionChanges.during {
+                    if self.managesAudioSession { try session.setCategory(category, mode: mode, options: options) }
+                    #if os(iOS)
+                    if category == .playAndRecord {
+                        try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+                    }
+                    #endif
+                    try session.setPreferredIOBufferDuration(0.005)
+                    try session.setActive(true)
                 }
-                #endif
-                try session.setPreferredIOBufferDuration(0.005)
-                try session.setActive(true)
                 #endif
                 outputGate?.updateFromCurrentRoute()
                 let engine = Self.makeEngine(format: format, ring: ring, gate: outputGate)
@@ -341,7 +347,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         engine?.stop()
         #if !os(macOS)
         // Give the sound back to what played before the stream
-        if managesAudioSession { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        if managesAudioSession {
+            AudioSessionChanges.during { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        }
         #endif
         engine = nil
         decoding = nil

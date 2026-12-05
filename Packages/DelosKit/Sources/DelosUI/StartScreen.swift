@@ -364,6 +364,11 @@ public struct DelosRoot: View {
 
     /// The palette's colors, or the system's with Material You colors (Mac).
     private var colors: DelosColors { playStation.showsPlayStation ? .playStation : DelosColors(appearance) }
+    /// The volume dial's PlayStation palette (Android `VolumeHud`: `PsMode.active` in the shell, a console's stream).
+    private var showsPlayStationDial: Bool {
+        if case .playStationStream = navigator.current { return true }
+        return playStation.showsPlayStation
+    }
 
     public var body: some View {
         StageReader(textScale: Double(appearance.uiScale) / 100) {
@@ -480,8 +485,9 @@ public struct DelosRoot: View {
                     }
                 }
                 ToastHost(toasts: toasts)
-                // The hardware volume keys' dial, over the shell and the stream (iPhone and iPad)
-                if VolumeDialModel.isSupported { VolumeDialHost() }
+                // The hardware volume keys' dial, over the shell and the stream (iPhone and iPad); in the PlayStation palette on
+                // the PlayStation tab and in a PlayStation stream
+                if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial) }
             }
         }
         .onPreferenceChange(VideoCoversBackdrop.self) { videoCoversBackdrop = $0 }

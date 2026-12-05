@@ -10,7 +10,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 ### Added
 
 - **Volume dial**: On iPhone and iPad the volume buttons show a round glass dial with the level and the output (speaker,
-  headphones or Bluetooth) instead of the system's volume display, in the app and during a stream.
+  headphones or Bluetooth) instead of the system's volume display, in the app and during a stream, in PlayStation colours
+  on the PlayStation side.
 - **Fast V-Sync frame pacing**: A new choice in Video frame pacing. When the stream runs at the
   screen's rate it shows every frame on an even beat without extra buffering.
 - **Lowest latency frame pacing is back**: Video frame pacing offers Lowest latency again. It shows the newest frame at

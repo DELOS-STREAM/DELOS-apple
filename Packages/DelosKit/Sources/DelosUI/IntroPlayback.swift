@@ -1,4 +1,5 @@
 import AVFoundation
+import DelosCore
 import Foundation
 import Observation
 import OSLog
@@ -30,8 +31,10 @@ final class IntroPlayback {
             engine.connect(player, to: engine.mainMixerNode, format: file.processingFormat)
             #if os(iOS) || os(tvOS)
             let session = AVAudioSession.sharedInstance()
-            if session.category != .playback { try session.setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
-            try session.setActive(true)
+            try AudioSessionChanges.during {
+                if session.category != .playback { try session.setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
+                try session.setActive(true)
+            }
             #endif
             sampleRate = file.processingFormat.sampleRate
             frames = file.length
@@ -71,7 +74,7 @@ final class IntroPlayback {
         guard let engine, let player else { return }
         do {
             #if os(iOS) || os(tvOS)
-            try AVAudioSession.sharedInstance().setActive(true)
+            try AudioSessionChanges.during { try AVAudioSession.sharedInstance().setActive(true) }
             #endif
             try engine.start()
             player.play()

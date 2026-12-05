@@ -428,17 +428,32 @@ under half the stream's rate). `tools/bench/apple-ab-report.sh` prints the last 
 
 The hardware volume keys show one display-only dial on iPhone and iPad, over the shell and the stream (stream menu
 included), as DELOS for Android does (1.4.0, its `docs/gui/STREAM_MENU.md` §1.7): `VolumeDialHost` above the toasts,
-centred 864 of the stage's 1080 pixels down, 248 stage pixels, a glass circle with the gold level ring (radius 91, stroke
-8, 420 ms spring), the output's icon (speaker, headphones, headphones with a Bluetooth badge, muted) and the percentage;
-280 ms fade and 16 px rise, 240 ms exit, gone 1.5 s after the last change, at once with reduced motion. No focus, touch or
+centred 864 of the stage's 1080 pixels down, 248 stage pixels. Its body is one Liquid Glass circle (`GlassShape`, `panel`
+role, tinted with the prototype's darker glass colour; one glass pass, its rim and light are the glass's own) with the
+level ring on it (radius 91, stroke 8, filling from the level before the keys with the 420 ms spring), the output's icon
+(speaker, headphones, headphones with a Bluetooth badge, muted) and the percentage. In the PlayStation palette on the
+PlayStation tab and in a PlayStation stream, cross-fading 600 ms when the world changes while it shows. No focus, touch or
 controller target. A `MPVolumeView` kept in the window makes iOS leave its own volume display out; the dial follows the
 audio session's `outputVolume` (KVO) and the current route's first output.
 
-Limits: iOS reports the volume, not the key, so Volume Up at full and Volume Down at zero show nothing, and the dial shows
-the percentage of iOS's 16 steps (Android: 15). It uses the default palette on PlayStation streams (Android switches to the
-PlayStation palette). Apple TV's volume belongs to the TV or the receiver (the remote's volume button reaches no app) and
-the Mac's volume keys belong to the system, which shows its own display; neither shows the dial. Android's DualSense level
-matching has no counterpart: no DualSense audio path on Apple.
+Motion (`VolumeDialMotion`, Android `VolumeHud.show`/`hide`): a 280 ms fade and a 620 ms 16 px rise, ease-out; 1.5 s after
+the last change a 240 ms exit that fades and sinks the same 16 px together, ease-in; each phase starts from the frame
+drawn, so a key during the exit brings it back from there; at once with reduced motion. The host draws these frames in a
+`TimelineView` that runs only while a phase runs. A SwiftUI transition did not work here: its offset was not animated, so
+the exit dropped the dial 16 px in one frame and only then faded it (owner's iPad, 2026-12-05).
+
+Only a volume key shows the dial. A report of the same volume, one with a new session setup (category, mode, options or
+output), one during or within 0.5 s after the app's own session change (`AudioSessionChanges.during`, around every
+`setCategory`, `setActive` and route override of the stream, the PlayStation session, the trailers, the intro and the
+interface sounds' category) and one within 0.5 s after a route change, interruption or media services reset only becomes
+the level the next key starts from.
+A PlayStation stream setting up its voice-chat session showed the dial by itself (owner's iPad, 2026-12-05).
+
+Limits: iOS reports the volume, not the key, so Volume Up at full and Volume Down at zero show nothing, a key within 0.5 s
+of a session change shows nothing, and the dial shows the percentage of iOS's 16 steps (Android: 15). Apple TV's volume
+belongs to the TV or the receiver (the remote's volume button reaches no app) and the Mac's volume keys belong to the
+system, which shows its own display; neither shows the dial. Android's DualSense level matching has no counterpart: no
+DualSense audio path on Apple.
 
 ## The Metal renderer
 
