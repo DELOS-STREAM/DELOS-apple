@@ -1840,6 +1840,8 @@ stream_menu_section_controller
 stream_menu_section_input
 stream_menu_section_pc
 stream_screenshot_failed
+stream_menu_screenshot
+stream_menu_screenshot_saved
 title_aspect_ratio
 help_list_aspect_ratio
 settings_aspect_native
@@ -1851,6 +1853,18 @@ help_list_aspect_ratio_32_9
 help_list_aspect_ratio_4_3
 help_list_aspect_ratio_3_2
 settings_value_fps
+# Ambient mode (Settings and the stream menu's Visuals)
+stream_menu_section_visuals
+title_ambient_mode
+help_checkbox_ambient_mode
+title_ambient_style
+help_list_ambient_style
+ambient_style_glow
+ambient_style_blur
+title_ambient_opacity
+help_seekbar_ambient_opacity
+title_ambient_blur
+help_seekbar_ambient_blur
 # Tutorial
 tutorial_back_body
 tutorial_back_title

@@ -82,7 +82,32 @@ class CheckUsageTest(unittest.TestCase):
         self.assertIn("'partial' has no", found[1])
 
     def test_plurals_read_with_lplural_count_as_used(self):
-        self.assertEqual(check_usage.USE.findall('LPlural("a", 1) + L("b") + XL("c")'), ["a", "b"])
+        names, _ = check_usage.scan({"a.swift": 'let t = LPlural("a", 1) + L("b") + XL("c") // L("d")\n'})
+        self.assertEqual(sorted(names), ["a", "b"])
+
+    def test_both_sides_of_a_conditional_count_but_not_its_condition(self):
+        names, _ = check_usage.scan({"a.swift": 'L(mode == "off" ? "x_off" : saved ? "x_saved" : "x_shot")\n'})
+        self.assertEqual(sorted(names), ["x_off", "x_saved", "x_shot"])
+
+    def test_a_helper_that_passes_its_parameter_to_a_lookup_counts(self):
+        # The stream menu's screenshot button: word("stream_menu_screenshot") reached the screen as its raw name
+        source = ('private func word(_ key: String, visible: Bool) -> some View {\n    Text(L(key))\n}\n'
+                  'func row(_ id: String, title: String) -> Row { Row(id: id, label: tr(title)) }\n'
+                  'private func tr(_ key: String) -> String { L(key) }\n'
+                  'let a = word("shot", visible: true)\nlet b = row("not_a_name", title: "row_title")\n')
+        names, _ = check_usage.scan({"a.swift": source})
+        self.assertEqual(names, {"shot": "a.swift:6", "row_title": "a.swift:7"})
+
+    def test_an_interpolated_name_must_match_a_catalog_entry(self):
+        _, templates = check_usage.scan({"a.swift": 'L("mode_\\(m.rawValue)_title")\n'})
+        catalog = {"strings": {"mode_fit_title": {}}}
+        self.assertEqual(check_usage.unmatched(templates, catalog), [])
+        self.assertEqual(len(check_usage.unmatched(templates, {"strings": {"mode_fit": {}}})), 1)
+
+    def test_a_catalog_entry_that_no_list_names_is_reported(self):
+        found = check_usage.unlisted({"strings": {"listed": {}, "by_hand": {}}}, {"listed"})
+        self.assertEqual(len(found), 1)
+        self.assertIn("'by_hand'", found[0])
 
     def test_an_entry_without_every_language_is_reported_even_when_unused(self):
         found = check_usage.incomplete(self.catalog, "x.xcstrings")
@@ -105,6 +130,27 @@ class CheckUsageTest(unittest.TestCase):
             catalog = check_usage.json.loads(file.read_text(encoding="utf-8"))
             self.assertEqual(check_usage.incomplete(catalog, file.name), [])
             self.assertEqual(check_usage.android_only(catalog, file.name), [])
+
+
+class ObsoleteKeyTest(unittest.TestCase):
+    def test_a_name_android_no_longer_has_keeps_its_catalog_entry(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as android:
+            values = Path(android) / import_android.RES / "values"
+            values.mkdir(parents=True)
+            (values / "strings.xml").write_text('<resources><string name="kept">Kept</string></resources>')
+            entry = {"extractionState": "manual", "localizations": {"en": import_android.unit("Gone on Android")}}
+            catalog, problems = import_android.build(Path(android), ["kept", "renamed"], current={"strings": {"renamed": entry}})
+        self.assertEqual(catalog["strings"]["renamed"], entry)
+        self.assertEqual(catalog["strings"]["kept"]["localizations"]["en"], import_android.unit("Kept"))
+        self.assertIn("renamed: not in Android's resources, kept from the catalog", problems)
+
+    def test_a_name_in_neither_fails(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as android:
+            (Path(android) / import_android.RES / "values").mkdir(parents=True)
+            with self.assertRaises(SystemExit):
+                import_android.build(Path(android), ["missing"], current={"strings": {}})
 
 
 class AppleOnlyTest(unittest.TestCase):

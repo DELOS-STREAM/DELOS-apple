@@ -11,7 +11,9 @@ string arrays) of the Android checkout. The catalog keys are the Android names; 
 Placeholders are converted to Apple's format (`%1$s` -> `%1$@`, `%s` -> `%@`; numbers stay), Android escapes are
 resolved (`\\'`, `\\"`, `\\n`, `\\@`, `\\?`), and a plural becomes a variation by plural category (a substitution
 when its forms do not show the number, which Apple's variations must). Every name must have an
-English text; a missing translation is left out (the app shows English) and listed on standard error.
+English text; a missing translation is left out (the app shows English) and listed on standard error. A name that
+Android no longer has (renamed or removed there, still used here) keeps its current catalog entry and is listed on
+standard error; only a name that is in neither fails.
 Apple-only strings come from tools/l10n/apple_only.json (key -> all ten language texts), merged after the imported keys.
 Standard library only. Tests: python3 -m unittest discover -s tools/l10n
 """
@@ -158,8 +160,11 @@ def number(text: str) -> str:
     return LONE.sub(lambda m: m.group(0) if m.group(0) == "%%" else f"%{next(count)}$", text)
 
 
-def build(android: Path, keys: list[str], extra: tuple[Path, ...] = ()) -> tuple[dict, list[str]]:
+def build(android: Path, keys: list[str], extra: tuple[Path, ...] = (), current: dict | None = None) -> tuple[dict, list[str]]:
+    """The catalog of [keys] from [android] (and the unmerged [extra] checkouts); [current] is the catalog's present
+    content, which keeps the entries of names Android no longer has."""
     resources = read_resources(android)
+    kept = (current or {}).get("strings", {})
     # Strings that exist only on an Android feature branch (not merged yet) come from its worktree: they fill gaps only
     for root in extra:
         for language, entries in read_resources(root).items():
@@ -169,7 +174,11 @@ def build(android: Path, keys: list[str], extra: tuple[Path, ...] = ()) -> tuple
     problems: list[str] = []
     for key in keys:
         if key not in resources["en"]:
-            raise SystemExit(f"import_android: '{key}' has no English text in {android / RES}/values")
+            if key not in kept:
+                raise SystemExit(f"import_android: '{key}' has no English text in {android / RES}/values")
+            problems.append(f"{key}: not in Android's resources, kept from the catalog")
+            strings[key] = kept[key]
+            continue
         localizations = {}
         for language in LANGUAGES.values():
             value = resources[language].get(key)
@@ -201,7 +210,8 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     roots = [Path(a) for a in argv if not a.startswith("-")]
-    catalog, problems = build(roots[0], read_keys(), tuple(roots[1:]))
+    current = json.loads(CATALOG.read_text(encoding="utf-8")) if CATALOG.exists() else None
+    catalog, problems = build(roots[0], read_keys(), tuple(roots[1:]), current)
     for problem in problems:
         print(f"import_android: {problem}", file=sys.stderr)
     text = render(catalog)

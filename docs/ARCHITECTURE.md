@@ -2082,10 +2082,13 @@ artwork grid 30/70, the marquee 28/36 and the badges 40. Artwork's toolbar and f
 User-visible text comes from DELOS for Android's string resources, so both apps say the same thing in the same ten
 languages. `tools/l10n/keys.txt` lists the names the Apple app uses; `tools/l10n/import_android.py <Android checkout>`
 copies them with every translation into `DelosUI/Resources/Localizable.xcstrings` (placeholders converted to Apple's
-format, plurals as plural variations, item i of a string array as `<array>_<i>`). Swift reads them with `L("name")`;
-`tools/l10n/check_usage.py` (part of `tools/test.sh`) fails when a used name is missing, when an entry of either catalog
-lacks a language, or when a text names DELOS for Android's platform (Android, Snapdragon, SGSR, MediaCodec, Vulkan):
-such a text gets a platform-neutral sibling on the Android side, which the Apple app lists instead.
+format, plurals as plural variations, item i of a string array as `<array>_<i>`); a listed name Android no longer has
+keeps its current catalog entry. Swift reads them with `L("name")`; `tools/l10n/check_usage.py` (part of
+`tools/test.sh`) fails when a looked-up name is missing (a literal in the name argument of `L`, `LPlural` or of a helper
+that passes its parameter on to them, both sides of a conditional; an interpolated name must match some entry), when a
+catalog entry is listed in neither `keys.txt` nor `apple_only.json` (the next import would drop it), when an entry of
+either catalog lacks a language, or when a text names DELOS for Android's platform (Android, Snapdragon, SGSR,
+MediaCodec, Vulkan): such a text gets a platform-neutral sibling on the Android side, which the Apple app lists instead.
 `App/Shared/InfoPlist.xcstrings` gives the app bundle the same ten languages (without it iOS shows the package's strings
 in English only) and holds the Info.plist's system texts (the local network prompt, the Mac's copyright line), written
 there since Android has no such texts.
