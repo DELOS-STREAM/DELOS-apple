@@ -252,6 +252,12 @@ final class MetalPipeline: @unchecked Sendable {
     /// Phase lock: seconds kept free before a drawing's deadline and before the next callback.
     static let drawingGuard = 0.0005
 
+    /// Seconds after a waiting refresh's latest drawing time at which its timer ends it.
+    static let expiryDelay = 0.0001
+
+    /// The waiting refreshes' timer runs here, not on the display link's or the decoder's thread.
+    private static let expiryQueue = DispatchQueue(label: "io.github.meitoncz.delos.waiting-refresh", qos: .userInteractive)
+
     /// What the pipeline calls back, in one struct and read as a whole: a function kept in a `Mutex` by itself is
     /// wrapped in two more conversion thunks every time `withLock` touches it (the lock hands its value out `inout`,
     /// and a function in generic storage is converted on the way out and again on the way back in), so a callback
@@ -278,6 +284,10 @@ final class MetalPipeline: @unchecked Sendable {
     /// The offscreen target's size when it is not the picture's (tests).
     private let offscreenSize = Mutex<(width: Int, height: Int)?>(nil)
     private let observers = Mutex(Observers())
+    /// Ends a refresh that waited for a frame in vain at its latest drawing time, so its drawable is given back long
+    /// before the next callback (``scheduleExpiry(at:)``). Made at the first refresh that waits with a drawable (offscreen
+    /// replays have none); used under the drawing lock only.
+    private nonisolated(unsafe) var expiryTimer: (any DispatchSourceTimer)?
 
     func screenshotBuffer() -> CVPixelBuffer? { state.withLock { $0.lastFrame?.frame.pixelBuffer } }
     /// Debug builds: the per-second throughput line (``StreamPerf``).
@@ -482,24 +492,74 @@ final class MetalPipeline: @unchecked Sendable {
             perf.dropped(.queueFull, count: overflowed)
         }
         observers.withLock { $0 }.decoded?(frame.pixelBuffer)
-        if parks { resumeParked(now: now) }
+        if parks { resumeParked(decodedAt: now) }
     }
 
-    /// Phase lock: a frame came while a refresh waited for one. Before the refresh's latest drawing time the refresh
-    /// takes its frame and draws it here, on the decoder's thread; after it, the refresh ends without a new picture.
-    /// A callback, a flush or a reattachment that holds the drawing lock decides instead (a flush waits for this thread).
-    private func resumeParked(now: Double) {
-        guard state.withLock({ $0.parked != nil }), drawing.try() else { return }
-        defer { drawing.unlock() }
+    /// Phase lock and the late latch: the refresh that waits for a frame, whenever the drawing lock is free. Before its
+    /// latest drawing time it takes the frame that came and draws it here; after it, the refresh ends without a new
+    /// picture and gives its drawable back. `decodedAt`: a frame was just decoded at that time (on the decoder's thread);
+    /// nil: the clock's time, and only when a frame waits or the latest drawing time passed (the callback that released
+    /// the lock, the refresh's timer).
+    ///
+    /// Every thread that releases the drawing lock serves the waiting refresh again: a frame decoded while another
+    /// thread held the lock (the callback that had just parked the refresh, mostly) found it taken, and before it waited
+    /// for the next frame or callback, too late for its refresh: a repeated refresh, and a skipped frame after it. The
+    /// iPad's A/B (DELOS-apple #9, 3200x2400 at 120 Hz) showed that whenever its frames were decoded around the callbacks,
+    /// and the display link skipped the next callback as well while the waiting refresh still held its drawable. A flush
+    /// or a reattachment that holds the lock decides instead (a flush waits for the decoder's thread).
+    private func resumeParked(decodedAt: Double? = nil) {
+        var decoded = decodedAt
+        while needsResume(decodedAt: decoded), drawing.try() {
+            let released = resumeLocked(now: decoded ?? clock(), decoded: decoded != nil)
+            withExtendedLifetime(released) { drawing.unlock() }
+            decoded = nil
+        }
+    }
+
+    /// A refresh waits, and a frame was just decoded, a frame waits in the queue or its latest drawing time passed.
+    private func needsResume(decodedAt: Double?) -> Bool {
+        let now = decodedAt ?? clock()
+        return state.withLock { s in
+            guard let parked = s.parked else { return false }
+            return decodedAt != nil || s.queue.waiting > 0 || now > parked.latest
+        }
+    }
+
+    /// Under the drawing lock: ``resumeParked(decodedAt:)``. Returns the refresh that ended without a picture, whose
+    /// drawable the caller releases after the drawing lock (see `expireParked`).
+    private func resumeLocked(now: Double, decoded: Bool) -> ParkedRefresh? {
         let resumed = state.withLock { s -> (ParkedRefresh?, (refresh: StreamPerf.Refresh, released: ParkedRefresh)?) in
             guard let parked = s.parked else { return (nil, nil) }
             guard now <= parked.latest else { return (nil, s.expireParked()) }
+            guard decoded || s.queue.waiting > 0 else { return (nil, nil) }
             s.parked = nil
             return (parked, nil)
         }
-        if let expired = resumed.1 { perf?.tick(expired.refresh) }
-        guard let parked = resumed.0 else { return }
-        select(parked.tick, now: now, latest: parked.latest, refresh: parked.refresh, waited: true)
+        if let expired = resumed.1 {
+            perf?.tick(expired.refresh)
+            return expired.released
+        }
+        if let parked = resumed.0 {
+            select(parked.tick, now: now, latest: parked.latest, refresh: parked.refresh, waited: true)
+        }
+        return nil
+    }
+
+    /// Under the drawing lock: the waiting refresh ends at its latest drawing time even when no frame comes. A drawable
+    /// kept past it cannot be drawn for its refresh any more, and the iPad's display link did not call back while the
+    /// refresh before still held one (DELOS-apple #9: a refresh skipped with every frame that came after the next
+    /// callback's time).
+    private func scheduleExpiry(at latest: Double) {
+        let timer: any DispatchSourceTimer
+        if let existing = expiryTimer {
+            timer = existing
+        } else {
+            timer = DispatchSource.makeTimerSource(flags: .strict, queue: Self.expiryQueue)
+            timer.setEventHandler { [weak self] in self?.resumeParked() }
+            timer.resume()
+            expiryTimer = timer
+        }
+        timer.schedule(deadline: .now() + max(0, latest - clock()) + Self.expiryDelay, leeway: .microseconds(50))
     }
 
     func flush() {
@@ -538,6 +598,8 @@ final class MetalPipeline: @unchecked Sendable {
         defer { drawing.unlock() }
         submissions.lock()
         defer { submissions.unlock() }
+        expiryTimer?.cancel()
+        expiryTimer = nil
         let released = state.withLock { s -> ParkedRefresh? in
             s.accepting = false
             s.queue.flush()
@@ -552,6 +614,10 @@ final class MetalPipeline: @unchecked Sendable {
         decoder.invalidate()
     }
 
+    deinit {
+        expiryTimer?.cancel()
+    }
+
     // MARK: Refreshes
 
     /// Shows the frame due at this refresh, if there is one. While two drawings' GPU work is still running nothing is
@@ -561,22 +627,33 @@ final class MetalPipeline: @unchecked Sendable {
     ///
     /// Phase lock: when no frame waits but the next one is safely due before the refresh's latest drawing time
     /// (``FrameQueue/waitsForFrame(before:)``), the refresh keeps its drawable and draws when that frame is decoded
-    /// (``resumeParked(now:)``). A frame then reaches the screen at the same refresh as one decoded before the callback.
+    /// (``resumeParked(decodedAt:)``), until that time at the latest (``scheduleExpiry(at:)``). A frame then reaches the
+    /// screen at the same refresh as one decoded before the callback.
     /// Balanced, Fast V-Sync and Lowest latency (late latch): the same whenever no frame waits at the callback. With frame
     /// generation a refresh that shows a generated step between two real pictures does not wait: it draws the step at
     /// once (Android's late-latch presentation shows DELOS Tide's frames as well), and only the refresh the next real
     /// picture is expected at waits for it.
     func tick(_ tick: RefreshTick) {
         drawing.lock()
-        defer { drawing.unlock() }
-        guard state.withLock({ $0.accepting }) else { return }
+        let released = tickLocked(tick)
+        // The refresh that ended gives its drawable back after the lock: releasing it may wait for the layer, and a frame
+        // decoded meanwhile would find the lock taken
+        withExtendedLifetime(released) { drawing.unlock() }
+        // A frame decoded while this callback held the lock is drawn now, for this refresh
+        if parks { resumeParked() }
+    }
+
+    /// ``tick(_:)`` under the drawing lock. Returns the waiting refresh it ended, whose drawable the caller releases
+    /// after the lock.
+    private func tickLocked(_ tick: RefreshTick) -> ParkedRefresh? {
+        guard state.withLock({ $0.accepting }) else { return nil }
         let now = clock()
         abFrames?.setRefresh(tick.refresh)
         var refresh = StreamPerf.Refresh(
             presentation: tick.presentation, lead: tick.presentation - now, budget: tick.deadline.map { $0 - now })
         guard parks else {
             select(tick, now: now, latest: nil, refresh: refresh, waited: false)
-            return
+            return nil
         }
         let (expired, latest, parked) = state.withLock {
             s -> ((refresh: StreamPerf.Refresh, released: ParkedRefresh)?, Double, Bool) in
@@ -592,12 +669,16 @@ final class MetalPipeline: @unchecked Sendable {
             return (expired, latest, true)
         }
         if let expired { perf?.tick(expired.refresh) }
-        guard !parked else { return }
-        select(tick, now: now, latest: latest, refresh: refresh, waited: false)
+        if parked {
+            if tick.drawable != nil { scheduleExpiry(at: latest) }
+        } else {
+            select(tick, now: now, latest: latest, refresh: refresh, waited: false)
+        }
+        return expired?.released
     }
 
     /// Takes this refresh's frame from the queue (or redraws the last one) and draws it. `latest`: phase lock's latest
-    /// drawing time; `waited`: the refresh waited for the frame (``resumeParked(now:)``).
+    /// drawing time; `waited`: the refresh waited for the frame (``resumeParked(decodedAt:)``).
     private func select(_ tick: RefreshTick, now: Double, latest: Double?, refresh: StreamPerf.Refresh, waited: Bool) {
         let size = tick.drawable.map { (width: $0.texture.width, height: $0.texture.height) }
         var report: (UpscalerMode, Bool)?
@@ -685,8 +766,9 @@ final class MetalPipeline: @unchecked Sendable {
     /// to another display), so no frame is drawn into that link's drawable later.
     func endWaitingRefresh() {
         drawing.lock()
-        defer { drawing.unlock() }
-        if let expired = state.withLock({ $0.expireParked() }) { perf?.tick(expired.refresh) }
+        let expired = state.withLock { $0.expireParked() }
+        if let expired { perf?.tick(expired.refresh) }
+        withExtendedLifetime(expired) { drawing.unlock() }
     }
 
     /// Starts the launch scene's arrival now on the renderer's clock; it lasts `duration` seconds (the exit's).

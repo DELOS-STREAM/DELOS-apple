@@ -41,9 +41,21 @@ struct SeededRandom {
 struct QueueRun {
     var shown: [(frame: Int, due: Double, presentation: Double)] = []
     var counters = FrameQueueCounters()
+    /// Callbacks the display link skipped because a waiting refresh still held its drawable (``StrandedLatch``).
+    var skippedCallbacks = 0
 
     /// Seconds between the refreshes that showed a new frame.
     var intervals: [Double] { zip(shown, shown.dropFirst()).map { $1.presentation - $0.presentation } }
+}
+
+/// The late latch as `MetalPipeline` ran it before DELOS-apple #9's fix, with the iPad's display link, for the replay's
+/// "before" number. The callback that parks a refresh keeps the drawing lock for `hold` seconds; a frame decoded within
+/// it found the lock taken and waited for the next frame or callback instead of being drawn (the refresh ends then,
+/// without it), and the display link skips a callback while the refresh before it still holds its drawable. The pipeline
+/// since serves a frame decoded during the hold right after it and ends a waiting refresh at its latest drawing time:
+/// the plain replay.
+struct StrandedLatch {
+    var hold: Double
 }
 
 enum QueueReplay {
@@ -57,14 +69,14 @@ enum QueueReplay {
     /// frame that arrives before then, and ends without a picture when none does.
     static func run(
         arrivals: [Double], pacing: FramePacing, fps: Int, display: VirtualDisplay, capacity: Int = 4, lead: Double = 1,
-        lost: Set<Int> = [], sources: [Double]? = nil, window: Double = 0, legacy: Bool = false
+        lost: Set<Int> = [], sources: [Double]? = nil, window: Double = 0, legacy: Bool = false, stranded: StrandedLatch? = nil
     ) -> QueueRun {
         var queue = FrameQueue<Int>(pacing: pacing, fps: fps, capacity: capacity, legacy: legacy)
         var run = QueueRun()
         let end = (arrivals.last ?? 0) + 0.1
         let ticks = display.refreshes(in: (arrivals.first ?? 0)...end)
         var next = 0
-        var parked: (presentation: Double, latest: Double)?
+        var parked: (presentation: Double, callback: Double, latest: Double)?
         func take(at presentation: Double, latest: Double) {
             if let taken = queue.take(at: presentation, refresh: display.refresh, latest: latest) {
                 run.shown.append((taken.frame, taken.due, presentation))
@@ -76,22 +88,31 @@ enum QueueReplay {
             while next < arrivals.count, arrivals[next] <= callback {
                 queue.push(next, arrival: arrivals[next], source: sources?[next])
                 if let waiting = parked {
-                    if arrivals[next] <= waiting.latest {
-                        take(at: waiting.presentation, latest: waiting.latest)
+                    if let stranded, arrivals[next] <= waiting.callback + stranded.hold {
+                        // Decoded while the callback held the drawing lock: the frame waits, and so does the refresh
                     } else {
-                        queue.idle(at: waiting.presentation)
+                        if arrivals[next] <= waiting.latest {
+                            take(at: waiting.presentation, latest: waiting.latest)
+                        } else {
+                            queue.idle(at: waiting.presentation)
+                        }
+                        parked = nil
                     }
-                    parked = nil
                 }
                 next += 1
             }
             if let waiting = parked {
+                if stranded != nil {
+                    // The waiting refresh still holds its drawable: the link skips this callback
+                    run.skippedCallbacks += 1
+                    continue
+                }
                 queue.idle(at: waiting.presentation)
                 parked = nil
             }
             let latest = callback + window
             if queue.waitsForFrame(before: latest) {
-                parked = (tick, latest)
+                parked = (tick, callback, latest)
             } else {
                 take(at: tick, latest: latest)
             }

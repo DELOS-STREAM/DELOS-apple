@@ -53,7 +53,10 @@ enum ModeledDeviceEnvelope {
 
     /// Modeled decoded arrivals: source intervals plus synthetic assembly and serial-decode delays.
     /// Assembly duration alone does not determine the phase or timing of a decoded frame on a real network.
-    static func arrivals(count: Int, hostFPS: Double, seed: UInt64, assembly: (Int, inout SeededRandom) -> Double) -> [Double] {
+    static func arrivals(
+        count: Int, hostFPS: Double, seed: UInt64, decode: (p50: Double, p99: Double) = decode,
+        assembly: (Int, inout SeededRandom) -> Double
+    ) -> [Double] {
         var random = SeededRandom(seed: seed)
         var received = -Double.infinity, decoded = -Double.infinity
         return (0..<count).map { i in
@@ -109,6 +112,40 @@ enum ModeledDeviceEnvelope {
             }
         }
         return lost
+    }
+}
+
+/// The iPad's A/B of 2026-12-05 (DELOS-apple #9, iPad Pro M5, AV1 HDR 3200x2400 at 120 Hz, the late latch of Balanced and
+/// Lowest latency), from its per-second `StreamPerf` lines: decoding took 3.75 ms at the median and 4.6 to 5 ms at the
+/// 99th percentile (`dect`), assembly 3.1 and 6.5 ms (`asm`); the display link called back two refreshes ahead (`lead`
+/// 16.6 ms) and a frame could still be drawn for its refresh until 7.4 ms after the callback (`lock` window). The decoded
+/// frames came around the callbacks: 25 to 75 refreshes a second drew a frame decoded after their callback (`lock`), and
+/// a frame waited 0.75 to 0.85 ms for its refresh on average (`frameWaitMs`). Missing callbacks (`tick`) and repeated
+/// refreshes came in bursts, together: a second with 9 repeats lacked 7 callbacks and dropped 17 frames.
+enum IPadLatchEnvelope {
+    static let assembly = (p50: 3.1, p99: 6.5)
+    static let decode = (p50: 3.75, p99: 4.7)
+    static let window = 0.0074
+    /// Assumed: how long the callback that parks a refresh kept the drawing lock (``StrandedLatch``). The iPad's callback
+    /// took 0.21 ms to a submission at the median (`encode`); one that parks does less, one that released the refresh
+    /// before it (its drawable) more. Not measured.
+    static let hold = 0.0002
+
+    /// Frames from a host at exactly the display's rate, so the decoded frames keep one phase against the callbacks.
+    static func arrivals(seconds: Int, seed: UInt64) -> [Double] {
+        ModeledDeviceEnvelope.arrivals(count: seconds * 120, hostFPS: 120, seed: seed, decode: decode) { _, random in
+            ModeledDeviceEnvelope.delay(p50: assembly.p50, p99: assembly.p99, random: &random)
+        }
+    }
+
+    /// A display whose callbacks (`lead` refreshes before each refresh) come `offset` seconds before the arrivals' median
+    /// phase: 0 puts the median decoded frame at the callback.
+    static func display(for arrivals: [Double], offset: Double, lead: Double) -> VirtualDisplay {
+        let refresh = 1.0 / 120
+        let residues = arrivals.enumerated().map { $1 - (1 + Double($0) * refresh) }.sorted()
+        let median = residues[residues.count / 2]
+        let phase = (1 + median - offset + lead * refresh).truncatingRemainder(dividingBy: refresh)
+        return VirtualDisplay(refresh: refresh, phase: phase)
     }
 }
 
@@ -374,5 +411,35 @@ enum NewestWinsModel {
             // Balanced or Lowest latency choosing the newest frame at the callback skips and repeats frames (DELOS-apple #9)
             #expect(summary.meanShown > model.meanShown + 5)
         }
+    }
+
+    /// The iPad's drops with the late latch (DELOS-apple #9): Balanced dropped 294 frames in 80 s of steady streaming
+    /// against the jitter buffer's 63 in 84 s, in bursts of repeated refreshes and missing callbacks. With the iPad's
+    /// decoded frames around the callbacks (``IPadLatchEnvelope``), the pipeline before the fix (``StrandedLatch``: a
+    /// frame decoded while the parking callback held the drawing lock waited for the next frame or callback, and the
+    /// waiting refresh kept its drawable past the next callback) repeats and drops several frames a second; the
+    /// pipeline now drops no more than the jitter buffer did and still reaches the glass sooner.
+    @Test(arguments: [FramePacing.balanced, .lowestLatency], [-0.0005, 0.0, 0.0005])
+    func theIPadLateLatchDropsNoMoreThanTheJitterBuffer(pacing: FramePacing, offset: Double) {
+        let arrivals = IPadLatchEnvelope.arrivals(seconds: 60, seed: 20_261_205)
+        let display = IPadLatchEnvelope.display(for: arrivals, offset: offset, lead: lead)
+        func summary(_ run: QueueRun) -> ReplaySummary {
+            ReplaySummary(run, arrivals: arrivals, display: display, lead: lead)
+        }
+        let label = String(format: "iPad 3200x2400, frames %+.1f ms from the callback, %@", offset * 1000, pacing.rawValue)
+        let stranded = QueueReplay.run(
+            arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead, window: IPadLatchEnvelope.window,
+            stranded: StrandedLatch(hold: IPadLatchEnvelope.hold))
+        let now = QueueReplay.run(
+            arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead, window: IPadLatchEnvelope.window)
+        let buffered = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 120, display: display, lead: lead, legacy: true)
+        let before = summary(stranded), after = summary(now), legacy = summary(buffered)
+        print(before.row("\(label), before the fix") + ", skipped callbacks \(stranded.skippedCallbacks)")
+        print(after.row("\(label), now"))
+        print(legacy.row("\(label), Balanced before #173"))
+        #expect(before.dropped >= 60, "the model shows the iPad's drops before the fix")
+        #expect(stranded.skippedCallbacks > 0)
+        #expect(after.dropped <= legacy.dropped)
+        #expect(after.glassPercentile(0.5) < legacy.glassPercentile(0.5))
     }
 }
