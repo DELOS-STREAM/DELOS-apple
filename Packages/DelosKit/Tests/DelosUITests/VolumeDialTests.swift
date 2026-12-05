@@ -156,6 +156,36 @@ import Testing
         #expect(streamDial.visible)
     }
 
+    /// The owner's iPad: in a console stream the dial showed only at the second press. The stream's session setup ends
+    /// with the session's own volume and setup as the baseline, so the first key starts from them; a late report of the
+    /// new setup's volume is still not a key.
+    @Test func theFirstKeyAfterAConsoleStreamSetsUpItsSessionShowsTheDial() {
+        let shell = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeDefault", options: 1,
+                                       output: "Speaker")
+        let voice = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayAndRecord", mode: "AVAudioSessionModeVoiceChat",
+                                       options: 9, output: "Speaker")
+        let t0 = ContinuousClock.now
+        let model = VolumeDialModel()
+        model.reported(0.75, setup: shell, lastChange: t0, at: t0)
+        // The stream's setup ends at 10 s with the voice-chat volume
+        model.rebased(0.5, setup: voice, at: t0 + .seconds(10))
+        #expect(!model.visible)
+        #expect(model.level == 0.5)
+        // iOS reports that volume once more, late
+        model.reported(0.4375, setup: voice, lastChange: t0 + .seconds(10), at: t0 + .milliseconds(11_500))
+        #expect(!model.visible)
+        // The first key
+        model.reported(0.5, setup: voice, lastChange: t0 + .seconds(10), at: t0 + .seconds(20))
+        #expect(model.visible)
+        #expect(model.initialLevel == 0.4375)
+        // A rebase with the same setup keeps the keys coming
+        let same = VolumeDialModel()
+        same.reported(0.75, setup: shell, lastChange: t0, at: t0)
+        same.rebased(0.75, setup: shell, at: t0 + .seconds(10))
+        same.reported(0.8125, setup: shell, lastChange: t0 + .seconds(10), at: t0 + .milliseconds(10_600))
+        #expect(same.visible)
+    }
+
     @Test func leavingTheStreamDoesNotShowTheDial() {
         let model = VolumeDialModel()
         let stream = VolumeSessionSetup(category: "AVAudioSessionCategoryPlayback", mode: "AVAudioSessionModeMoviePlayback", options: 0,

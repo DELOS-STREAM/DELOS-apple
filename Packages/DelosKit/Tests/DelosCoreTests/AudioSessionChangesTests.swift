@@ -1,3 +1,5 @@
+import Foundation
+import Synchronization
 import Testing
 @testable import DelosCore
 
@@ -12,5 +14,18 @@ import Testing
         struct Failed: Error {}
         #expect(throws: Failed.self) { try AudioSessionChanges.during { throw Failed() } }
         #expect(AudioSessionChanges.lastChange(at: later).map { $0 >= ended && $0 < later } == true)
+    }
+
+    @Test func theEndIsPostedOnceWhenTheLastOfNestedChangesEnds() {
+        let thread = Thread.current
+        let posted = Mutex(0)
+        let observer = NotificationCenter.default.addObserver(forName: AudioSessionChanges.endedNotification, object: nil,
+                                                              queue: nil) { _ in if Thread.current == thread { posted.withLock { $0 += 1 } } }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        AudioSessionChanges.during {
+            AudioSessionChanges.during {}
+            #expect(posted.withLock { $0 } == 0)
+        }
+        #expect(posted.withLock { $0 } == 1)
     }
 }

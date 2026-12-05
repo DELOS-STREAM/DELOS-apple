@@ -119,6 +119,8 @@ final class VolumeDialModel {
     private var setup: VolumeSessionSetup?
     /// The system's last change to the session (``sessionChanged(at:)``).
     private var systemChange: ContinuousClock.Instant?
+    /// Until then a report belongs to the setup the app's last change made (``rebased(_:setup:at:)``).
+    private var newSetupUntil: ContinuousClock.Instant?
     private var hide: Task<Void, Never>?
     private var settle: Task<Void, Never>?
     #if os(iOS)
@@ -159,6 +161,15 @@ final class VolumeDialModel {
                 MainActor.assumeIsolated { self?.sessionChanged(at: now) }
             })
         }
+        // The app's own change ended: the volume and setup as they are now are the next key's baseline
+        observers.append(NotificationCenter.default.addObserver(forName: AudioSessionChanges.endedNotification, object: nil,
+                                                                queue: .main) { [weak self] _ in
+            let session = AVAudioSession.sharedInstance()
+            let volume = Double(session.outputVolume)
+            let setup = Self.setup(of: session)
+            let now = ContinuousClock.now
+            MainActor.assumeIsolated { self?.rebased(volume, setup: setup, at: now) }
+        })
         #endif
     }
 
@@ -182,7 +193,7 @@ final class VolumeDialModel {
         let window = setup == self.setup ? AudioSessionChanges.settle : AudioSessionChanges.newSetupSettle
         self.setup = setup
         func recent(_ change: ContinuousClock.Instant?) -> Bool { change.map { now < $0 + window } ?? false }
-        let quiet = recent(lastChange) || recent(systemChange)
+        let quiet = recent(lastChange) || recent(systemChange) || newSetupUntil.map { now < $0 } ?? false
         guard !quiet, abs(volume - level) >= Self.sameLevel else {
             level = volume
             return
@@ -194,6 +205,15 @@ final class VolumeDialModel {
     /// session's (``reported(_:setup:lastChange:at:)``).
     func sessionChanged(at now: ContinuousClock.Instant = .now) {
         systemChange = now
+    }
+
+    /// The app's own session change ended with the session at [volume] and [setup]: they are the level and setup the next
+    /// key starts from, so the first key after a console stream sets up its session shows the dial even when iOS reported
+    /// nothing for the change. A report within ``AudioSessionChanges/newSetupSettle`` of a new setup is still the setup's.
+    func rebased(_ volume: Double, setup: VolumeSessionSetup, at now: ContinuousClock.Instant = .now) {
+        if setup != self.setup { newSetupUntil = now + AudioSessionChanges.newSetupSettle }
+        self.setup = setup
+        level = min(max(volume, 0), 1)
     }
 
     /// The volume changed by a key: the dial shows it and leaves 1.5 s after the last change.

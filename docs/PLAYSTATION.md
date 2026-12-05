@@ -144,8 +144,12 @@ requires `playAndRecord` and replaces the output route with the built-in speaker
 independently writable USB output.
 
 The chosen behavior is therefore **audible stream sound, with GameController rumble**. On iOS, the PlayStation
-session uses `playAndRecord` with `defaultToSpeaker` and `allowBluetoothA2DP`, including when capture is disabled,
-because Apple's speaker override requires that category. The microphone is still opened only when requested.
+session (`PlayStationAudioRoutePolicy.setup`) uses `playAndRecord` with `defaultToSpeaker` and `allowBluetoothA2DP`
+only where it is needed: with the microphone (`voiceChat` mode) or when the output is a DualSense to escape, because
+Apple's speaker override requires that category (a controller plugged in during a stream switches to it). Otherwise it
+plays back (`playback`, `moviePlayback`) as a PC stream does: play-and-record has a volume of its own, and in a
+console stream set up that way iOS showed its own volume display next to DELOS's volume dial (owner's iPad,
+2026-12-05), which the playback session of the shell keeps away. The microphone is still opened only when requested.
 If the current output is USB audio whose name contains `DualSense` (case-insensitive, regardless of its channel
 count), `overrideOutputAudioPort(.speaker)` moves sound to the iPad and recording to its built-in microphone.
 Route changes, interruption recovery, and media-services resets recheck the *current* output. An already selected

@@ -219,8 +219,9 @@ final class MediaCueSounds: CueSoundPlaying, @unchecked Sendable {
     private func configureSession(activate: Bool) throws {
         #if os(iOS) || os(tvOS)
         let session = AVAudioSession.sharedInstance()
-        // The stream owns moviePlayback and the output route; leave an existing playback session unchanged.
-        if session.category != .playback {
+        // The stream owns moviePlayback, a console stream's play-and-record and the output route; leave an existing
+        // playback or play-and-record session unchanged.
+        if session.category != .playback && session.category != .playAndRecord {
             try AudioSessionChanges.during { try session.setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
         }
         if activate { try session.setActive(true) }

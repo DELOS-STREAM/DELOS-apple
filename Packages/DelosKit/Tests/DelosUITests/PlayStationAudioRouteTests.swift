@@ -37,3 +37,25 @@ struct PlayStationAudioRouteTests {
                 [.keep, .speaker, .keep, .keep, .keep, .speaker, .keep])
     }
 }
+
+/// The console stream's audio session (owner's iPad, 2026-12-05: iOS showed its own volume display in a console stream's
+/// play-and-record session, next to DELOS's dial).
+struct PlayStationAudioSetupTests {
+    private let speaker = PlayStationAudioRoutePolicy.Port(name: "iPad Speaker", kind: .speaker, channels: 2)
+    private let airPods = PlayStationAudioRoutePolicy.Port(name: "AirPods", kind: .bluetooth, channels: 2)
+    private let controller = PlayStationAudioRoutePolicy.Port(name: "DualSense Wireless Controller", kind: .usb, channels: 4)
+
+    @Test func withoutTheMicrophoneTheStreamPlaysBackAsTheShellDoes() {
+        #expect(PlayStationAudioRoutePolicy.setup(microphone: false, outputs: [speaker]) == .playback)
+        #expect(PlayStationAudioRoutePolicy.setup(microphone: false, outputs: [airPods]) == .playback)
+        #expect(PlayStationAudioRoutePolicy.setup(microphone: false, outputs: []) == .playback)
+        // Sound on device off: the sound stays on the plugged-in DualSense, which playback reaches
+        #expect(PlayStationAudioRoutePolicy.setup(microphone: false, outputs: [controller], soundOnDevice: false) == .playback)
+    }
+
+    @Test func onlyTheMicrophoneAndAPluggedInDualSenseTakePlayAndRecord() {
+        #expect(PlayStationAudioRoutePolicy.setup(microphone: false, outputs: [controller]) == .speakerOverride)
+        #expect(PlayStationAudioRoutePolicy.setup(microphone: true, outputs: [speaker]) == .voiceChat)
+        #expect(PlayStationAudioRoutePolicy.setup(microphone: true, outputs: [controller]) == .voiceChat)
+    }
+}

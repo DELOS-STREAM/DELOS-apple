@@ -443,6 +443,15 @@ PlayStation tab and in a PlayStation stream, cross-fading 600 ms when the world 
 controller target. `VolumeHider` keeps a 1 px `MPVolumeView` just outside the corner of every foreground key window (re-attached when a window becomes key or a scene comes to the foreground), which makes iOS leave its own volume display out in the shell and in streams; the dial follows the
 audio session's `outputVolume` (KVO) and the current route's first output.
 
+How iOS decides (MediaPlayer and UIKit of the iOS 27.2 simulator runtime, disassembled 2026-12-05, and the state read
+on the owner's iPad): the view's `MPVolumeSlider` registers with `MPVolumeHUDController` when it enters a window (only
+while the system volume can be controlled), counts as on screen unless it or a superview is hidden or has an alpha below
+about 1e-7 (no frame or bounds test, so a view outside the window counts), and its window's scene then lists the
+slider's audio category in its client setting `audioCategoriesDisablingVolumeHUD`. On the iPad, in the shell, that
+list held `Audio/Video` (the playback session's category) and iOS showed no display of its own. A console stream in
+play-and-record showed it next to the dial; console streams therefore play back unless they need play-and-record
+(`docs/PLAYSTATION.md`).
+
 Motion (`VolumeDialMotion`, Android `VolumeHud.show`/`hide`): a 280 ms fade and a 620 ms 16 px rise, ease-out; 1.5 s after
 the last change a 240 ms exit that fades and sinks the same 16 px together, ease-in; each phase starts from the frame
 drawn, so a key during the exit brings it back from there; at once with reduced motion. The host draws these frames in a
@@ -457,13 +466,15 @@ change (iOS may report a new setup's volume late) only becomes the level the nex
 A PlayStation stream setting up its voice-chat session showed the dial by itself (owner's iPad, 2026-12-05). A new
 setup on its own does not hold a key back: the interface sounds and a stream set their session without moving the
 volume, so iOS reports nothing then and the first key's report is the first with that setup; taking it for the setup's
-own volume showed the dial only from the second key (owner's iPad, 2026-12-05).
+own volume showed the dial only from the second key (owner's iPad, 2026-12-05). When the app's own changes end
+(`AudioSessionChanges.endedNotification`), the session's volume and setup become the next key's baseline at once.
 
 Limits: iOS reports the volume, not the key, so Volume Up at full and Volume Down at zero show nothing, a key within 0.5 s
 of a session change (2 s when it changed the setup) shows nothing, and the dial shows the percentage of iOS's 16 steps
-(Android: 15). Apple TV's volume belongs to the TV or the receiver (the remote's volume button reaches no app) and the
-Mac's volume keys belong to the system, which shows its own display; neither shows the dial. Android's DualSense level
-matching has no counterpart: no DualSense audio path on Apple.
+(Android: 15). A console stream with the microphone needs play-and-record with voice chat; whether iOS keeps its own
+display away there is not verified. Apple TV's volume belongs to the TV or the receiver (the remote's volume button
+reaches no app) and the Mac's volume keys belong to the system, which shows its own display; neither shows the dial.
+Android's DualSense level matching has no counterpart: no DualSense audio path on Apple.
 
 ## The Metal renderer
 

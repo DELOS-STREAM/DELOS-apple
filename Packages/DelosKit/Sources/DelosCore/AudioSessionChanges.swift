@@ -20,15 +20,20 @@ public enum AudioSessionChanges {
 
     private static let state = Mutex(State())
 
+    /// Posted after the app's own changes end (none still runs), on the thread of the last one.
+    public static let endedNotification = Notification.Name("DelosAudioSessionChangesEnded")
+
     /// Runs [change] on the audio session, marked as the app's own change.
     @discardableResult
     public static func during<T>(_ change: () throws -> T) rethrows -> T {
         state.withLock { $0.running += 1 }
         defer {
-            state.withLock {
+            let idle = state.withLock {
                 $0.running -= 1
                 $0.ended = .now
+                return $0.running == 0
             }
+            if idle { NotificationCenter.default.post(name: endedNotification, object: nil) }
         }
         return try change()
     }

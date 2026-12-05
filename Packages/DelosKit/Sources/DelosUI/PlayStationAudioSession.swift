@@ -19,6 +19,26 @@ struct PlayStationAudioRoutePolicy {
     static func action(outputs: [Port], soundOnDevice: Bool = true) -> Action {
         soundOnDevice && outputs.contains(where: \.isDualSense) ? .speaker : .keep
     }
+
+    /// How the stream sets up the audio session.
+    enum Setup: Equatable {
+        /// `.playback`, `.moviePlayback`: the volume and the volume display of the app's other sound, which DELOS's
+        /// volume dial replaces.
+        case playback
+        /// `.playAndRecord` without capture: Apple's speaker override is valid only there.
+        case speakerOverride
+        /// `.playAndRecord`, `.voiceChat`: the microphone. iOS gives it a volume of its own.
+        case voiceChat
+    }
+
+    /// The setup for a stream with [microphone] on [outputs]. Play-and-record has a volume of its own, and in a console
+    /// stream set up so iOS showed its own volume display next to DELOS's dial, while the shell's playback session kept it
+    /// away (owner's iPad, 2026-12-05): only the microphone and a DualSense output to escape
+    /// (``action(outputs:soundOnDevice:)``) take it.
+    static func setup(microphone: Bool, outputs: [Port], soundOnDevice: Bool = true) -> Setup {
+        if microphone { return .voiceChat }
+        return action(outputs: outputs, soundOnDevice: soundOnDevice) == .speaker ? .speakerOverride : .playback
+    }
 }
 
 /// Owns the session before STREAMINFO starts playback and until both playback and microphone engines stop.
@@ -66,13 +86,22 @@ struct PlayStationAudioRoutePolicy {
 
     #if os(iOS)
     private func configure() throws {
-        var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
-        if microphone { options.insert(.mixWithOthers) }
-        // playAndRecord is needed even without capture: Apple's speaker override is invalid for playback.
-        // No microphone is opened here. MicrophoneCapture still owns permission and recording when requested.
+        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs.map(Self.port)
+        try apply(PlayStationAudioRoutePolicy.setup(microphone: microphone, outputs: outputs, soundOnDevice: soundOnDevice))
+    }
+
+    /// No microphone is opened here. MicrophoneCapture still owns permission and recording when requested.
+    private func apply(_ setup: PlayStationAudioRoutePolicy.Setup) throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: microphone ? .voiceChat : .default, options: options)
-        if microphone { try session.setAllowHapticsAndSystemSoundsDuringRecording(true) }
+        switch setup {
+        case .playback:
+            try session.setCategory(.playback, mode: .moviePlayback)
+        case .speakerOverride:
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        case .voiceChat:
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers])
+            try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+        }
     }
 
     private static func port(_ port: AVAudioSessionPortDescription) -> PlayStationAudioRoutePolicy.Port {
@@ -94,6 +123,8 @@ struct PlayStationAudioRoutePolicy {
         let action = PlayStationAudioRoutePolicy.action(outputs: outputs, soundOnDevice: soundOnDevice)
         DiagLog.i("Audio", "PlayStation route decision \(action) (\(reason)); outputs=\(route)")
         if action == .speaker {
+            // A DualSense plugged in during a playback stream: the override needs play-and-record
+            if session.category != .playAndRecord { try apply(.speakerOverride) }
             // Android DualSenseHaptics.kt:62–82 opens USB independently. iOS cannot keep USB alongside
             // speaker/A2DP (AVAudioSessionTypes.h:123–127,560–561), so retain GameController rumble.
             // Only escape the controller's output. Never select a Bluetooth input (which forces low-quality HFP),
