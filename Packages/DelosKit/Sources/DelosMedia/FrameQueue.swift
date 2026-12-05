@@ -31,8 +31,11 @@ public struct FrameQueueCounters: Sendable, Equatable {
 ///
 /// Balanced, Smoothest video and Balanced with FPS limit: a frame is due at once. Balanced shows the newest due frame and
 /// drops the older ones, at most one new frame per 80 % of a stream frame, and latches late: a refresh with no frame
-/// waiting at its callback waits for the next frame until its latest drawing time (``waitsForFrame(before:)``). The
-/// other two show the due frames in turn, one per refresh, and cut a backlog that lasted half a second by one frame.
+/// waiting at its callback waits for the next frame until its latest drawing time (``waitsForFrame(before:)``). When its
+/// frames keep missing their refresh (three refreshes within a second each dropped a frame behind the one they showed),
+/// Balanced rests the late latch and times its frames by the jitter buffer before #173 for two seconds, and longer while
+/// frames keep coming late (``noteSkip(at:refresh:after:)``, ``noteArrival(_:)``). The other two show the due frames in
+/// turn, one per refresh, and cut a backlog that lasted half a second by one frame.
 ///
 /// Paced modes (Warp, and the presentation before #173): a frame is due when its time is within half a refresh of the
 /// refresh's presentation time, so it is shown at the refresh nearest to its time. At a refresh the queue gives out the oldest frame that is due: frames keep their
@@ -104,6 +107,20 @@ public struct FrameQueue<Frame> {
     private var behindSince: Double?
     private var entries: [Entry] = []
     private var shownOnce = false
+    /// Balanced: until when (a presentation time) the late latch rests and the frames are timed by the jitter buffer of
+    /// the presentation before #173, because they kept missing their refresh (``noteSkip(at:refresh:after:)``); nil while it
+    /// latches.
+    private var bufferedUntil: Double?
+    /// Balanced: the refreshes (presentation times) that dropped a frame behind the one they showed, in the last
+    /// ``skipWindow``.
+    private var recentSkips: [Double] = []
+    /// Balanced: the presentation time of the last refresh asked about, to tell a frame that missed its refresh from
+    /// frames that piled up behind a callback the display link skipped.
+    private var lastRefresh: Double?
+    /// Balanced: the last frame's arrival, and the frames that came 1.5 stream frames or more after the one before them
+    /// within the last ``skipWindow`` (``noteArrival(_:)``).
+    private var lastArrival: Double?
+    private var lateArrivals: [Double] = []
 
     /// How far before its due time a frame may be shown, in refreshes.
     static var earlyTolerance: Double { 0.5 }
@@ -111,6 +128,13 @@ public struct FrameQueue<Frame> {
     static var fasterStream: Double { 0.9 }
     /// Phase lock: seconds the frames may be shown a refresh behind before the queue catches up by dropping one.
     static var behindLimit: Double { 1 }
+    /// Balanced: refreshes that dropped a frame within ``skipWindow`` seconds before the late latch rests.
+    static var skipsToBuffer: Int { 3 }
+    static var skipWindow: Double { 1 }
+    /// Balanced: frames that came late within ``skipWindow`` that keep the late latch resting (``noteArrival(_:)``).
+    static var lateToStayBuffered: Int { 4 }
+    /// Balanced: seconds the late latch rests at least, after which it latches again unless frames still come late.
+    static var bufferedFor: Double { 2 }
 
     /// - Parameter legacy: the presentation before DELOS-android #173 for Balanced, Smoothest video and Balanced with FPS
     ///   limit (Balanced's one-frame and Smoothest's two-frame jitter buffer), which only the debug A/B measurement asks
@@ -143,9 +167,10 @@ public struct FrameQueue<Frame> {
     /// presentation time stamp is the decode unit's enqueue time), nil for `arrival`. Returns when it is due.
     @discardableResult
     public mutating func push(_ frame: Frame, arrival: Double, source: Double? = nil, enqueued: Double? = nil) -> Double {
+        if release?.policy == .newest { noteArrival(arrival) }
         let due = phase?.due(arrival: arrival, source: source, interval: pacer.interval)
             ?? fastVSyncDue(arrival: arrival, timestamp: enqueued ?? arrival)
-            ?? (release != nil ? arrival : pacer.presentationTime(arrival: arrival) ?? arrival)
+            ?? (release != nil && !buffered(at: arrival) ? arrival : pacer.presentationTime(arrival: arrival) ?? arrival)
         counters.pushed += 1
         if entries.count == capacity {
             entries.removeFirst()
@@ -174,7 +199,7 @@ public struct FrameQueue<Frame> {
     /// for it. Balanced, Fast V-Sync and Lowest latency (late latch): no frame waits. Always false in the other modes.
     public func waitsForFrame(before latest: Double) -> Bool {
         // The late latch: a refresh with no frame waiting takes the next one due before `latest`
-        if release?.policy == .newest || latchesNewest { return entries.isEmpty }
+        if release?.policy == .newest || latchesNewest { return entries.isEmpty && !buffered(at: latest) }
         guard let next = phase?.nextDue(interval: pacer.interval), next <= latest else { return false }
         return entries.isEmpty || catchingUp && entries.allSatisfy { $0.due <= latest - pacer.interval }
     }
@@ -183,6 +208,40 @@ public struct FrameQueue<Frame> {
     private var catchingUp: Bool {
         guard let behindSince, let lastPresentation else { return false }
         return lastPresentation - behindSince >= Self.behindLimit
+    }
+
+    /// Balanced: the late latch rests at `time` (``bufferedUntil``).
+    private func buffered(at time: Double) -> Bool {
+        bufferedUntil.map { time < $0 } ?? false
+    }
+
+    /// Balanced: a refresh at `presentation` showed a frame and dropped the one before it. Right after a callback the
+    /// display link skipped that is the skipped refresh's frame; otherwise a frame came too late for its own refresh,
+    /// which the late latch shows as a repeated refresh and then a dropped frame. The ``skipsToBuffer``th within
+    /// ``skipWindow`` rests the late latch for ``bufferedFor``: the iPad's decoder took 11 ms instead of 3.9 for one frame in
+    /// eight in one stream (DELOS-apple #9), 15 repeats and 15 drops a second, which the jitter buffer before #173 absorbs.
+    private mutating func noteSkip(at presentation: Double, refresh: Double, after previous: Double?) {
+        // A stream faster than the display drops frames by design; frames behind a skipped callback are not late
+        guard pacer.interval >= Self.fasterStream * refresh,
+              let previous, presentation - previous < 1.5 * refresh
+        else { return }
+        recentSkips.removeAll { presentation - $0 > Self.skipWindow }
+        recentSkips.append(presentation)
+        guard recentSkips.count >= Self.skipsToBuffer else { return }
+        recentSkips.removeAll()
+        bufferedUntil = presentation + Self.bufferedFor
+    }
+
+    /// Balanced: while the late latch rests, the ``lateToStayBuffered``th frame within ``skipWindow`` that came half a
+    /// stream frame or more after its time (a gap of 1.5 frames before it) keeps it resting ``bufferedFor`` longer: the
+    /// late frames that made it rest still come, and latching again would only drop frames until it rests again.
+    private mutating func noteArrival(_ arrival: Double) {
+        defer { lastArrival = arrival }
+        guard let lastArrival, arrival - lastArrival > 1.5 * pacer.interval else { return }
+        lateArrivals.removeAll { arrival - $0 > Self.skipWindow }
+        lateArrivals.append(arrival)
+        guard let until = bufferedUntil, arrival < until, lateArrivals.count >= Self.lateToStayBuffered else { return }
+        bufferedUntil = max(until, arrival + Self.bufferedFor)
     }
 
     /// The frame to show at the refresh whose picture appears at `presentation` (seconds), `refresh` seconds long; nil
@@ -196,6 +255,13 @@ public struct FrameQueue<Frame> {
         let missed = lastPresentation.map { presentation - $0 > 1.5 * refresh } ?? false
         let catchingUp = catchingUp
         if phase != nil { lastPresentation = presentation }
+        let previous = lastRefresh
+        lastRefresh = presentation
+        // Balanced: the rest ends, and the cadence rule starts afresh
+        if let until = bufferedUntil, presentation >= until {
+            bufferedUntil = nil
+            release?.reset()
+        }
         if nano != nil { displayRefresh = refresh }
         // Phase lock: its latest drawing time. Fast V-Sync and Lowest latency: the latest drawing time too, the late latch
         // (Android releases the frame and the compositor shows it at the next refresh). The paced modes: the refresh
@@ -213,7 +279,7 @@ public struct FrameQueue<Frame> {
         } else if latchesNewest {
             // Fast V-Sync and Lowest latency: the newest due frame
             skipped = dueCount - 1
-        } else if release != nil {
+        } else if release != nil && bufferedUntil == nil {
             guard let drop = release!.select(
                 due: dueCount, at: presentation, minInterval: RefreshRelease.cadenceShare * pacer.interval)
             else {
@@ -222,6 +288,7 @@ public struct FrameQueue<Frame> {
                 return nil
             }
             skipped = drop
+            if drop > 0, release!.policy == .newest { noteSkip(at: presentation, refresh: refresh, after: previous) }
         } else {
             // Oldest due frame; skip ahead while more than the backlog would stay due behind it
             skipped = max(0, dueCount - 1 - (unbuffered && pacer.interval < Self.fasterStream * refresh ? 0 : backlog))
@@ -259,6 +326,7 @@ public struct FrameQueue<Frame> {
         counters.waitingSum += entries.count
         counters.peakWaiting = max(counters.peakWaiting, entries.count)
         if phase != nil { lastPresentation = presentation }
+        lastRefresh = presentation
         if shownOnce { counters.repeatedRefreshes += 1 }
     }
 
@@ -272,6 +340,11 @@ public struct FrameQueue<Frame> {
         lastPresentation = nil
         behindSince = nil
         shownOnce = false
+        bufferedUntil = nil
+        recentSkips.removeAll()
+        lastRefresh = nil
+        lastArrival = nil
+        lateArrivals.removeAll()
     }
 
     /// Forgets the peak, so the next reading shows the peak of its own window.
