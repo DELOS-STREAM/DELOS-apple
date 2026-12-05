@@ -395,6 +395,13 @@ median, against 119.9 to 120.0 and 25 to 27 ms with the jitter buffer before #17
 FPS limit show 119.7 to 119.9 a second at 24 to 25 ms. The owner made this the default on 2026-12-05 (DELOS-apple #9,
 DELOS-android #173); the iPad A/B compares it with `-ab_pacing legacy`.
 
+With frame generation the late latch waits only at the refresh the next real picture is expected at: a refresh with a
+generated step of DELOS Tide due (`FrameGenerationPacer.phase`, a step between the last picture and the expected next
+one) draws that step at its callback, as Android shows Tide's frames at their refreshes. Before, every refresh with no
+frame waiting kept its drawable for the next picture and then ended without one, so Lowest latency and Balanced drew
+no generated frames (owner's iPad, 2026-12-05; `frameGenerationFillsTheRefreshBetweenTwoPictures`: 0 of 119 with
+Lowest latency and 6 with Balanced before, over 110 since).
+
 Android's second #173 fix (a held frame made every following one be held too) is part of `RefreshRelease`. It has no
 counterpart in the presentation before #173: its 0.9 rule is a continuous minimum after the previous frame's time, not a
 hold to a later refresh, so an early frame moves by at most a tenth of a frame and the delay cannot build up

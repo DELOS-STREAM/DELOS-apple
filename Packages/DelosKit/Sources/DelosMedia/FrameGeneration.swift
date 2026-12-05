@@ -48,7 +48,9 @@ struct FrameGenerationPacer {
         nextStep = 1
     }
 
-    mutating func step(at time: Double, refresh: Double, multiplier: Int) -> Float? {
+    /// The generated step a refresh at `time` shows, without taking it: a late-latching refresh asks before it waits for
+    /// the next real picture (``MetalPipeline``), and one that has a step draws it at once instead.
+    func phase(at time: Double, refresh: Double, multiplier: Int) -> Float? {
         guard hasPair, let presentation, refresh.isFinite, refresh > 0, interval.isFinite, interval > 0 else { return nil }
         let refreshes = max(1, Int((interval / refresh).rounded()))
         let count = min(min(max(multiplier, 2), 4), refreshes)
@@ -58,8 +60,14 @@ struct FrameGenerationPacer {
         guard elapsed > 0, elapsed < interval - refresh * 0.25 else { return nil }
         let slot = max(1, Int((Double(nextStep) * Double(refreshes) / Double(count)).rounded()))
         guard elapsed + refresh * 0.25 >= Double(slot) * refresh else { return nil }
-        nextStep += 1
         return Float(min(elapsed / interval, 1))
+    }
+
+    /// Takes the generated step a refresh at `time` shows (``phase(at:refresh:multiplier:)``).
+    mutating func step(at time: Double, refresh: Double, multiplier: Int) -> Float? {
+        guard let phase = phase(at: time, refresh: refresh, multiplier: multiplier) else { return nil }
+        nextStep += 1
+        return phase
     }
 }
 

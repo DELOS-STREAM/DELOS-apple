@@ -193,6 +193,12 @@ final class MetalPipeline: @unchecked Sendable {
             return (refresh, parked)
         }
 
+        /// Frame generation: the refresh shows a generated step of DELOS Tide rather than wait for the next real picture.
+        func showsGeneratedStep(at tick: RefreshTick) -> Bool {
+            frameGeneration.enabled && lastFrame != nil
+                && generationPacer.phase(at: tick.presentation, refresh: tick.refresh, multiplier: frameGeneration.multiplier) != nil
+        }
+
         /// The arrival's pose for a refresh at `time`, nil when the picture is drawn plainly; an arrival that is complete
         /// at `time` ends here.
         mutating func arrivalPose(at time: Double) -> ArrivalPose? {
@@ -556,7 +562,10 @@ final class MetalPipeline: @unchecked Sendable {
     /// Phase lock: when no frame waits but the next one is safely due before the refresh's latest drawing time
     /// (``FrameQueue/waitsForFrame(before:)``), the refresh keeps its drawable and draws when that frame is decoded
     /// (``resumeParked(now:)``). A frame then reaches the screen at the same refresh as one decoded before the callback.
-    /// Balanced, Fast V-Sync and Lowest latency (late latch): the same whenever no frame waits at the callback.
+    /// Balanced, Fast V-Sync and Lowest latency (late latch): the same whenever no frame waits at the callback. With frame
+    /// generation a refresh that shows a generated step between two real pictures does not wait: it draws the step at
+    /// once (Android's late-latch presentation shows DELOS Tide's frames as well), and only the refresh the next real
+    /// picture is expected at waits for it.
     func tick(_ tick: RefreshTick) {
         drawing.lock()
         defer { drawing.unlock() }
@@ -575,7 +584,8 @@ final class MetalPipeline: @unchecked Sendable {
             let latest = s.latestDrawing(for: tick, now: now)
             refresh.margin = s.queue.phaseMargin
             refresh.window = latest - now
-            guard s.presentation.canDraw, s.arrival == nil, s.queue.waitsForFrame(before: latest) else {
+            guard s.presentation.canDraw, s.arrival == nil, s.queue.waitsForFrame(before: latest), !s.showsGeneratedStep(at: tick)
+            else {
                 return (expired, latest, false)
             }
             s.parked = ParkedRefresh(tick: tick, latest: latest, refresh: refresh)

@@ -30,13 +30,15 @@ final class VirtualClock: Sendable {
 enum PipelineReplay {
     /// The display link calls back `lead` refreshes before the picture appears. `sources`: the frames' host times
     /// (seconds, whole microseconds) carried as the samples' presentation times; `deadline`: the display link's CPU
-    /// deadline, seconds after the callback (none: the offscreen ticks have no deadline); `ab`: the debug A/B measurement.
+    /// deadline, seconds after the callback (none: the offscreen ticks have no deadline); `ab`: the debug A/B measurement;
+    /// `options`: the stream's render options (frame generation).
     static func run(
         fixture: String, codec: VideoCodec, arrivals: [Double], pacing: FramePacing, fps: Int, display: VirtualDisplay,
-        lead: Double = 1, sources: [Double]? = nil, deadline: Double? = nil, ab: StreamAb.Config = .off
+        lead: Double = 1, sources: [Double]? = nil, deadline: Double? = nil, ab: StreamAb.Config = .off,
+        options: VideoRenderOptions = VideoRenderOptions()
     ) throws -> PipelineRun {
         let clock = VirtualClock()
-        let pipeline = try #require(MetalPipeline(pacing: pacing, fps: fps, clock: clock.reading, ab: ab))
+        let pipeline = try #require(MetalPipeline(pacing: pacing, fps: fps, options: options, clock: clock.reading, ab: ab))
         defer { pipeline.invalidate() }
         // An armed A/B measurement's first window opens with the run
         _ = pipeline.abFrames?.drain(now: 0)
@@ -165,6 +167,25 @@ enum DisplayLayerModel {
         #expect(counters.repeatedRefreshes == 2)
         // The watchdog's reading (`presentationCounters`): one picture shown, none dropped
         #expect(counters.totalFrames == 1 && counters.droppedFrames == 0 && counters.decodedFrames == 1)
+    }
+
+    /// The owner's iPad: frame generation showed no generated frame with the late latch (Lowest latency, the default, and
+    /// Balanced): every refresh without a new picture waited for the next one instead of drawing DELOS Tide's step. A 60 fps
+    /// stream on a 120 Hz display gets one step between every two pictures, in every mode, and keeps all its pictures.
+    @Test(arguments: [FramePacing.lowestLatency, .balanced, .smoothness])
+    func frameGenerationFillsTheRefreshBetweenTwoPictures(pacing: FramePacing) throws {
+        let arrivals = QueueReplay.arrivals(count: 120, fps: 60, jitter: 0.001)
+        let display = VirtualDisplay(refresh: refresh, phase: 0.0021)
+        let run = try PipelineReplay.run(
+            fixture: "frames.h264", codec: .h264, arrivals: arrivals, pacing: pacing, fps: 60, display: display, deadline: refresh,
+            options: VideoRenderOptions(frameGeneration: FrameGenerationSettings(enabled: true, multiplier: 2)))
+        let counters = try #require(run.counters)
+        #expect(counters.frameGeneration)
+        #expect(counters.decodedFrames == 120)
+        #expect(counters.droppedFrames <= 2)
+        // Each generated step stands between two pictures: up to one per picture after the first
+        #expect(counters.generatedFrames >= 110)
+        #expect(counters.generatedFrames <= 119)
     }
 
     // MARK: Comparison with the display layer
