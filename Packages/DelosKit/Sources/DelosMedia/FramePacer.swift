@@ -1,8 +1,7 @@
 import Foundation
 
-/// Android's pacing choices with an honest display-layer mapping, except Lowest latency: on Apple, Phase lock takes its
-/// place. Warp requests oversampling at the host, not generated frames. The order is Android's (`arrays.xml`
-/// `video_frame_pacing_values`).
+/// Android's pacing choices with an honest display-layer mapping. Warp requests oversampling at the host, not generated
+/// frames. The order is Android's (`arrays.xml` `video_frame_pacing_values`).
 public enum FramePacing: String, CaseIterable, Codable, Sendable {
     /// Each frame is shown at the earliest refresh that its arrival makes 99 times out of 100 (`phase-lock`): the frames
     /// keep the host's cadence and wait only the few milliseconds of the network's jitter, not a whole frame (``FrameQueue``).
@@ -12,6 +11,11 @@ public enum FramePacing: String, CaseIterable, Codable, Sendable {
     /// at the lower of the stream's frame rate and the display's refresh rate (``NanoPacer``), the newest frame wins; the
     /// display layer, without a display link, shows each frame at once.
     case fastVSync = "fast-vsync"
+    /// Lowest latency (`latency`, Android `renderNewestFrameNow`): the newest decoded frame is shown at the next refresh
+    /// it can still make, with no pacing hold; older frames waiting are dropped. On the display link the refresh latches
+    /// late (``FrameQueue``, ``MetalPipeline``): one with no frame waiting at its callback takes the newest frame decoded
+    /// before its latest drawing time. The display layer shows each frame at once.
+    case lowestLatency = "latency"
     /// Frames are spaced evenly with up to one frame of buffer (`balanced`).
     case balanced
     /// Balanced presentation with Android's host FPS cap just below the display refresh rate.
@@ -22,24 +26,11 @@ public enum FramePacing: String, CaseIterable, Codable, Sendable {
     case warp
     case warp2
 
-    /// The stored value of Lowest latency, which Phase lock replaced.
-    static let lowestLatency = "latency"
-
-    /// Reads a stored value; Lowest latency becomes Phase lock.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let stored = try container.decode(String.self)
-        guard let pacing = FramePacing(stored: stored) else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown frame pacing \(stored)")
-        }
-        self = pacing
-    }
-
     /// The frames of buffer that absorb the network's jitter; 0 shows frames at once (Phase lock holds its frames by
     /// its own measure, not by whole frames).
     var bufferFrames: Double {
         switch self {
-        case .phaseLock, .fastVSync, .warp, .warp2: 0
+        case .phaseLock, .fastVSync, .lowestLatency, .warp, .warp2: 0
         case .balanced, .capFPS: 1
         case .smoothness: 2
         }

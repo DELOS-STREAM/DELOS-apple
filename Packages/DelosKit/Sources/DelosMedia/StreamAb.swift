@@ -8,8 +8,8 @@ import Synchronization
 /// - `ab_pacing` `new` (the current presentation, Android's since #173 with Apple's late latch, ``RefreshRelease``) or
 ///   `legacy` (the presentation before #173: Balanced's one-frame and Smoothest's two-frame jitter buffer,
 ///   ``FrameQueue``), `off` disarms;
-/// - `ab_frame_pacing` a frame pacing mode as the settings store it (`latency`, `balanced`, `cap-fps`, `smoothness`,
-///   `phase-lock`, `warp`, `warp2`) for these streams, without touching the stored settings;
+/// - `ab_frame_pacing` a frame pacing mode as the settings store it (`phase-lock`, `fast-vsync`, `latency`, `balanced`,
+///   `cap-fps`, `smoothness`, `warp`, `warp2`) for these streams, without touching the stored settings;
 /// - `ab_seconds` N: the stream ends itself N seconds after it started (it disconnects; the game keeps running).
 ///
 ///     xcrun devicectl device process launch --device <id> --console io.github.meitoncz.delos.debug -ab_pacing legacy -ab_frame_pacing balanced -ab_seconds 60
@@ -72,7 +72,7 @@ public enum StreamAb {
         }
         let mode: FramePacing?
         if let framePacing {
-            guard let parsed = FramePacing(stored: framePacing) else { return nil }
+            guard let parsed = FramePacing(rawValue: framePacing) else { return nil }
             mode = parsed
         } else {
             mode = current.framePacing
@@ -106,12 +106,5 @@ public enum StreamAb {
     private static func armedLine(_ config: Config) -> String {
         "armed: presentation=\(config.legacyPacing ? "legacy" : "new") framePacing=\(config.framePacing?.rawValue ?? "stored") "
             + "seconds=\(config.seconds)"
-    }
-}
-
-extension FramePacing {
-    /// A mode as the settings store it; Lowest latency reads as Phase lock. Nil for an unknown name.
-    init?(stored name: String) {
-        self.init(rawValue: name == Self.lowestLatency ? Self.phaseLock.rawValue : name)
     }
 }

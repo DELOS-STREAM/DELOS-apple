@@ -37,7 +37,7 @@ import Testing
     }
 
     @Test func storedPacingNamesAreRead() {
-        #expect(StreamAb.parse(off, pacing: nil, framePacing: "latency", seconds: nil)?.framePacing == .phaseLock)
+        #expect(StreamAb.parse(off, pacing: nil, framePacing: "latency", seconds: nil)?.framePacing == .lowestLatency)
         for pacing in FramePacing.allCases {
             #expect(StreamAb.parse(off, pacing: nil, framePacing: pacing.rawValue, seconds: nil)?.framePacing == pacing)
         }

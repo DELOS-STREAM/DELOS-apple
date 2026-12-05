@@ -56,12 +56,13 @@ struct RefreshRelease: Sendable {
         self.policy = policy
     }
 
-    /// The policy of a pacing mode; nil for the modes this presentation does not cover (Phase lock, Fast V-Sync, Warp).
+    /// The policy of a pacing mode; nil for the modes this presentation does not cover (Phase lock, Fast V-Sync, Lowest
+    /// latency, Warp).
     static func policy(for pacing: FramePacing) -> Policy? {
         switch pacing {
         case .balanced: .newest
         case .smoothness, .capFPS: .inOrder
-        case .phaseLock, .fastVSync, .warp, .warp2: nil
+        case .phaseLock, .fastVSync, .lowestLatency, .warp, .warp2: nil
         }
     }
 

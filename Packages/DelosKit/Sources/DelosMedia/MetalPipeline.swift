@@ -163,11 +163,11 @@ final class MetalPipeline: @unchecked Sendable {
         /// Decoded to presented on the display (Android's avail->present, "Render latency").
         var renderLatency = StageWindow()
         var vrr = false
-        /// Phase lock and Balanced's late latch: the refresh whose drawing waits for the next frame, until its latest
-        /// drawing time.
+        /// Phase lock and the late latch: the refresh whose drawing waits for the next frame, until its latest drawing
+        /// time.
         var parked: ParkedRefresh?
-        /// Phase lock and Balanced's late latch: the CPU's time to encode a drawing and the GPU's to run it, seconds,
-        /// over the last frames.
+        /// Phase lock and the late latch: the CPU's time to encode a drawing and the GPU's to run it, seconds, over the
+        /// last frames.
         var encodeTimes = RunningPercentile(capacity: 120, fraction: 0.99)
         var gpuTimes = RunningPercentile(capacity: 120, fraction: 0.99)
 
@@ -277,9 +277,9 @@ final class MetalPipeline: @unchecked Sendable {
     /// Debug builds: the per-second throughput line (``StreamPerf``).
     private let perf: StreamPerf?
     /// Refreshes may wait for their frame, and drawing times are measured for that: Phase lock, and the late latch of
-    /// Balanced (DELOS-android #173's presentation) and Fast V-Sync: with no frame waiting at the callback, the refresh
-    /// takes the next frame due before its latest drawing time, as Android's compositor latches the newest frame just
-    /// before the refresh.
+    /// Balanced (DELOS-android #173's presentation), Fast V-Sync and Lowest latency: with no frame waiting at the callback,
+    /// the refresh takes the next frame due before its latest drawing time, as Android's compositor latches the newest
+    /// frame just before the refresh.
     private let parks: Bool
     /// Debug builds: the A/B measurement's per-frame figures (``StreamAb``); nil while it is not armed.
     let abFrames: AbFrames?
@@ -295,7 +295,8 @@ final class MetalPipeline: @unchecked Sendable {
         self.drawer = drawer
         self.clock = clock
         self.perf = perf
-        parks = pacing == .phaseLock || pacing == .fastVSync || (pacing == .balanced && !ab.legacyPacing)
+        parks = pacing == .phaseLock || pacing == .fastVSync || pacing == .lowestLatency
+            || (pacing == .balanced && !ab.legacyPacing)
         topAligned = options.topAligned
         abFrames = ab.armed ? AbFrames(pacing: pacing, legacyPacing: ab.legacyPacing, fps: fps) : nil
         state = Mutex(State(
@@ -555,7 +556,7 @@ final class MetalPipeline: @unchecked Sendable {
     /// Phase lock: when no frame waits but the next one is safely due before the refresh's latest drawing time
     /// (``FrameQueue/waitsForFrame(before:)``), the refresh keeps its drawable and draws when that frame is decoded
     /// (``resumeParked(now:)``). A frame then reaches the screen at the same refresh as one decoded before the callback.
-    /// Balanced and Fast V-Sync (late latch): the same whenever no frame waits at the callback.
+    /// Balanced, Fast V-Sync and Lowest latency (late latch): the same whenever no frame waits at the callback.
     func tick(_ tick: RefreshTick) {
         drawing.lock()
         defer { drawing.unlock() }

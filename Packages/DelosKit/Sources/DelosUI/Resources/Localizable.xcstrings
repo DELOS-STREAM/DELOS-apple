@@ -37069,6 +37069,71 @@
         }
       }
     },
+    "help_frame_pacing_latency": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Okamžitě zobrazí nejnovější dekódovaný snímek, aby bylo zpoždění co nejmenší. Výchozí volba pro svižné hraní; nerovnoměrný příchod snímků může působit méně plynule."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt den neuesten decodierten Frame sofort an, um die Verzögerung zu minimieren. Die Standardwahl für reaktionsschnelles Spielen. Ungleichmäßig ankommende Frames können weniger flüssig wirken."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the newest decoded frame immediately to minimize delay. The default choice for responsive play; uneven frame arrival can look less smooth."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra de inmediato el fotograma decodificado más reciente para minimizar el retraso. La opción predeterminada para un juego con buena respuesta; la llegada irregular de fotogramas puede verse menos fluida."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche immédiatement la dernière image décodée pour réduire le délai au minimum. C'est le choix par défaut pour un jeu réactif ; une arrivée irrégulière des images peut paraître moins fluide."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新のデコード済みフレームをすぐに表示し、遅延を最小限に抑えます。応答性を重視したプレイの標準設定です。フレームの到着が不均一だと、滑らかさが損なわれることがあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지연을 최소화하도록 가장 최근에 디코딩된 프레임을 즉시 표시해요. 반응성 좋은 플레이를 위한 기본 선택이에요. 프레임 도착이 고르지 않으면 덜 부드러워 보일 수 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra o quadro decodificado mais recente imediatamente para minimizar o atraso. É a opção padrão para jogar com resposta rápida; a chegada irregular de quadros pode parecer menos suave."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одразу показує найновіший декодований кадр, щоб мінімізувати затримку. Типовий вибір для чуйної гри; нерівномірне надходження кадрів може виглядати менш плавно."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即显示最新解码的帧，以尽量减少延迟。追求响应速度时的默认选择；帧到达不均匀时画面可能不够流畅。"
+          }
+        }
+      }
+    },
     "help_frame_pacing_phase_lock": {
       "extractionState": "manual",
       "localizations": {
@@ -60304,6 +60369,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "快速 V-Sync (Nano Pacer)"
+          }
+        }
+      }
+    },
+    "pacing_latency": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejnižší latence"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niedrigste Latenz"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lowest latency"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latencia mínima"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latence minimale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最小遅延"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최저 지연"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menor latência"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найменша затримка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最低延迟"
           }
         }
       }

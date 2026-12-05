@@ -248,13 +248,28 @@ enum QueueReplay {
     }
 
     @Test func aUsefulJitterReserveIsNotDiscardedOnATimer() {
-        // Phase lock holds by its jitter margin instead and catches a standing frame up (above); Fast V-Sync keeps no
-        // reserve (Android's NanoPacer shows the newest frame)
-        for pacing in FramePacing.allCases where pacing != .phaseLock && pacing != .fastVSync {
+        // Phase lock holds by its jitter margin instead and catches a standing frame up (above); Fast V-Sync and Lowest
+        // latency keep no reserve (Android's NanoPacer and renderNewestFrameNow show the newest frame)
+        for pacing in FramePacing.allCases where pacing != .phaseLock && pacing != .fastVSync && pacing != .lowestLatency {
             let run = standingBacklog(pacing, refreshes: 600)
             #expect(run.shown == Array(0..<600), "\(pacing)")
             #expect(run.dropped == 0, "\(pacing)")
         }
+    }
+
+    @Test func lowestLatencyLatchesTheNewestFrameLate() {
+        var queue = FrameQueue<Int>(pacing: .lowestLatency, fps: 120)
+        // No frame waits at the callback: the refresh keeps its drawable for the next frame
+        #expect(queue.waitsForFrame(before: 1.002))
+        // Two frames before the latest drawing time: the newest is shown at once, the older one dropped
+        #expect(queue.push(0, arrival: 1.0005) == 1.0005)
+        queue.push(1, arrival: 1.001)
+        #expect(!queue.waitsForFrame(before: 1.002))
+        #expect(queue.take(at: 1 + 2 * refresh, refresh: refresh, latest: 1.002)?.frame == 1)
+        #expect(queue.counters.dropped == 1)
+        // A frame decoded after that refresh's latest drawing time is shown at the next refresh
+        queue.push(2, arrival: 1.003)
+        #expect(queue.take(at: 1 + 3 * refresh, refresh: refresh, latest: 1.002 + refresh)?.frame == 2)
     }
 
     @Test func warpDoesNotAddAScheduledBufferToASteadyStream() {

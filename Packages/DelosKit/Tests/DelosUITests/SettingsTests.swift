@@ -119,7 +119,7 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(form.settings.resolution == StreamResolution(width: 4682, height: 2160))
         form.step("checkbox_host_audio", by: 1)
         #expect(form.settings.playAudioOnHost)
-        // Balanced by default; Android's order (phase lock, balanced, cap, smoothness, Warp, Warp 2), wrapping
+        // Balanced by default; Android's order (phase lock, Fast V-Sync, lowest latency, balanced, cap, smoothness, Warp, Warp 2), wrapping
         #expect(form.settings.framePacing == .balanced)
         form.step("frame_pacing", by: 1)
         #expect(form.settings.framePacing == .capFPS)

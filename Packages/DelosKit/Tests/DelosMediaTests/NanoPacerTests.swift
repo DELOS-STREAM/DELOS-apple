@@ -98,7 +98,7 @@ import Testing
     }
 
     @Test func fastVSyncIsOfferedInAndroidsPlace() {
-        #expect(FramePacing(stored: "fast-vsync") == .fastVSync)
+        #expect(FramePacing(rawValue: "fast-vsync") == .fastVSync)
         #expect(RefreshRelease.policy(for: .fastVSync) == nil)
     }
 }

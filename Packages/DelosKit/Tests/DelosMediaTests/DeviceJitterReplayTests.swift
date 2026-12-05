@@ -207,10 +207,10 @@ enum NewestWinsModel {
     /// Assumed source/display drift in both directions; no host clock rate was recovered from aggregate windows.
     static let hostRates = [119.98, 119.988, 120.012, 120.02]
 
-    /// The time after the callback in which a frame is still drawn for its refresh (Phase lock's and Balanced's late
-    /// latch): a CPU deadline one refresh after the callback, the iPad log's GPU p99 of 8.2 ms before a two-refresh
-    /// presentation and 0.6 ms of encoding (`MetalPipeline` computes it at run time from the display link's deadline and
-    /// its own measurements).
+    /// The time after the callback in which a frame is still drawn for its refresh (the late latch of Phase lock, Balanced
+    /// and Lowest latency): a CPU deadline one refresh after the callback, the iPad log's GPU p99 of 8.2 ms before a
+    /// two-refresh presentation and 0.6 ms of encoding (`MetalPipeline` computes it at run time from the display link's
+    /// deadline and its own measurements).
     static let window = 0.0072
 
     /// The refreshes of delay a waiting frame may add in each mode: phase lock holds a frame for its jitter margin (less
@@ -279,7 +279,7 @@ enum NewestWinsModel {
 
     /// Aggregate percentiles plus invented within-second ordering and callback placement.
     /// Missing callbacks impose an independent ceiling; no output here is the original device's shown rate.
-    @Test(arguments: hostRates, [FramePacing.phaseLock, .balanced])
+    @Test(arguments: hostRates, [FramePacing.phaseLock, .lowestLatency, .balanced])
     func aggregateDerivedSyntheticScenarios(hostFPS: Double, pacing: FramePacing) {
         let arrivals = ModeledDeviceEnvelope.loggedArrivals(hostFPS: hostFPS, seed: 20_261_118)
         let whole = replay(arrivals, pacing, hostFPS: hostFPS)
@@ -287,8 +287,8 @@ enum NewestWinsModel {
         print(whole.after.row("aggregate-derived synthetic arrivals, host \(hostFPS) fps, \(pacing)"))
         #expect(whole.before.meanShown < 112)
         #expect(whole.after.meanShown >= 119.8)
-        // Balanced's late latch has no jitter margin: up to 6 of the 166 seconds show 118 or fewer
-        #expect(whole.after.shownPerSecond.filter { $0 < 119 }.count <= (pacing == .balanced ? 6 : 4))
+        // The late latch of Balanced and Lowest latency has no jitter margin: up to 6 of the 166 seconds show 118 or fewer
+        #expect(whole.after.shownPerSecond.filter { $0 < 119 }.count <= (pacing == .phaseLock ? 4 : 6))
         let lost = ModeledDeviceEnvelope.lostRefreshes(seed: 7)
         let delivered = Double(ModeledDeviceEnvelope.seconds.map { min(120, $0.ticks) }.reduce(0, +))
             / Double(ModeledDeviceEnvelope.seconds.count)
@@ -300,10 +300,10 @@ enum NewestWinsModel {
     }
 
     /// The late latch against the presentation before DELOS-android #173, over every scenario above: Phase lock (with and
-    /// without the window after the callback in which it still draws a frame for its refresh) and Balanced (with the
-    /// window, as the app runs it) must show at least 119.8 frames a second, as many as the jitter buffer before #173
-    /// did with missing callbacks, and reach the glass sooner than it at the median.
-    @Test(arguments: hostRates, [(FramePacing.phaseLock, 0.0), (.phaseLock, ModeledDeviceJitterTests.window), (.balanced, ModeledDeviceJitterTests.window)])
+    /// without the window after the callback in which it still draws a frame for its refresh), Balanced and Lowest
+    /// latency (with the window, as the app runs them) must show at least 119.8 frames a second, as many as the jitter
+    /// buffer before #173 did with missing callbacks, and reach the glass sooner than it at the median.
+    @Test(arguments: hostRates, [(FramePacing.phaseLock, 0.0), (.phaseLock, ModeledDeviceJitterTests.window), (.balanced, ModeledDeviceJitterTests.window), (.lowestLatency, ModeledDeviceJitterTests.window)])
     func theLateLatchShowsTheStreamSoonerThanTheJitterBuffer(hostFPS: Double, mode: (pacing: FramePacing, window: Double)) {
         let lost = ModeledDeviceEnvelope.lostRefreshes(seed: 7)
         let scenarios: [(String, [Double], Set<Int>)] = [
@@ -350,10 +350,10 @@ enum NewestWinsModel {
         #expect((summary.added.max() ?? 0) <= Self.backlog(pacing) * refresh + 1e-9)
     }
 
-    /// The late latch through the pipeline (Phase lock, and Balanced since DELOS-android #173): the display link's deadline
-    /// one refresh after the callback lets a frame decoded after the callback still reach that refresh, drawn on the
-    /// decoder's thread.
-    @Test(arguments: [FramePacing.phaseLock, .balanced])
+    /// The late latch through the pipeline (Phase lock, Lowest latency, and Balanced since DELOS-android #173): the display
+    /// link's deadline one refresh after the callback lets a frame decoded after the callback still reach that refresh,
+    /// drawn on the decoder's thread.
+    @Test(arguments: [FramePacing.phaseLock, .lowestLatency, .balanced])
     func theLateLatchDrawsAFrameDecodedAfterTheCallbackForItsRefresh(pacing: FramePacing) throws {
         let arrivals = ModeledDeviceEnvelope.typicalArrivals(seconds: 10, hostFPS: 120.012, seed: 20_261_118, longest: 8)
         let sources = ModeledDeviceEnvelope.sources(count: arrivals.count, hostFPS: 120.012)
@@ -371,7 +371,7 @@ enum NewestWinsModel {
         if pacing == .phaseLock {
             #expect(summary.glassPercentile(0.5) < model.glassPercentile(0.5) - 0.002)
         } else {
-            // Balanced choosing the newest frame at the callback skips and repeats frames (DELOS-apple #9)
+            // Balanced or Lowest latency choosing the newest frame at the callback skips and repeats frames (DELOS-apple #9)
             #expect(summary.meanShown > model.meanShown + 5)
         }
     }
