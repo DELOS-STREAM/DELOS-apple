@@ -145,7 +145,7 @@ platform limits.
 Frame pacing never uses Phase lock in a console stream (owner, 2026-12-05; Android `PsPrefs.FRAME_PACING`): it needs
 frame timing (a pacing timer) on the host as well, and a console has none. `PlayStationSettings.framePacingChoices` offers
 Fast V-Sync, Lowest latency, Balanced, Balanced with FPS limit and Smoothest video; a stored Phase lock is reset to the
-console's default, Balanced, when the settings open, and `StreamScreen` streams a debug A/B Phase lock with Balanced
+console's default, Lowest latency, when the settings open, and `StreamScreen` streams a debug A/B Phase lock with Lowest latency
 (`PlayStationSettings.framePacing`). Fast V-Sync stays: Nano Pacer's time stamp is when the frame was handed to the
 decoder on this device (`FrameQueue.push`, `enqueued`), for a console as for a PC, as on Android
 (`docs/STREAM_QUALITY.md`, Fast V-Sync, in the Android repository).

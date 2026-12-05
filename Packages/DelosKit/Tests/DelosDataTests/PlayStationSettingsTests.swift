@@ -74,13 +74,13 @@ struct PlayStationSettingsTests {
         #expect(PlayStationSettings.framePacingChoices.contains(FramePacing.fastVSync.rawValue))
         defaults.set("phase-lock", forKey: "frame_pacing")
         let settings = PlayStationSettings(defaults: defaults)
-        #expect(settings.string("frame_pacing") == "balanced")
-        #expect(settings.streamSettings.framePacing == .balanced)
+        #expect(settings.string("frame_pacing") == "latency")
+        #expect(settings.streamSettings.framePacing == .lowestLatency)
         settings.set("frame_pacing", "fast-vsync")
         #expect(PlayStationSettings(defaults: defaults).streamSettings.framePacing == .fastVSync)
         settings.set("frame_pacing", "latency")
         #expect(PlayStationSettings(defaults: defaults).streamSettings.framePacing == .lowestLatency)
-        #expect(PlayStationSettings.framePacing(.phaseLock) == .balanced)
+        #expect(PlayStationSettings.framePacing(.phaseLock) == .lowestLatency)
         #expect(PlayStationSettings.framePacing(.fastVSync) == .fastVSync)
     }
     @Test func migratesGyroAndKeepsConsoleBufferDefaults() {

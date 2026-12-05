@@ -43,9 +43,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **Quicker, steady frame pacing**: Balanced now shows the newest picture at every screen refresh and waits a moment for
   a frame that is just late, so the game reaches the screen sooner without skipped frames. Smoothest video and Balanced
   with FPS limit show every frame in turn without an extra wait.
+- **Lowest latency by default**: New players start with Lowest latency frame pacing for PC and PlayStation streams. A
+  frame pacing you already chose stays.
 - **PlayStation consoles**: PS4 and PS5 now have distinct icons in the console picker.
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the
-  host that a console cannot give. If you had it chosen, the console streams with Balanced; Fast V-Sync stays available.
+  host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 - **TV remote**: The tutorial shows a remote control icon when you use a TV remote.
 - **Apple TV home screen**: A new app icon and top shelf picture: the island of DELOS at sunset with the sun and the
   moon of the logo. The icon moves in layers when you hover over it.

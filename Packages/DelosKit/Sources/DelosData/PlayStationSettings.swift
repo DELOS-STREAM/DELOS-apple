@@ -29,7 +29,7 @@ public final class PlayStationSettings {
             "seekbar_bitrate_kbps": 20000, "ps_auto_bitrate": true, "ps_visible_loss": true,
             "ps_audio_buffer": "low", "ps_gyro_aim": "off",
             "ps_gyro_aim_h": 100, "ps_gyro_aim_v": 180, "ps_touchscreen_touchpad": true,
-            "frame_pacing": "balanced", "checkbox_enable_rumble": true, "list_rumble_feel": "ORIGINAL",
+            "frame_pacing": "latency", "checkbox_enable_rumble": true, "list_rumble_feel": "ORIGINAL",
             "checkbox_vibrate_fallback": true, "ps_sound_on_device": true
         ])
         if let old = defaults.string(forKey: "ps_gyro_aim_sensitivity") {
@@ -48,8 +48,8 @@ public final class PlayStationSettings {
     nonisolated public static let framePacingChoices = ["fast-vsync", "latency", "balanced", "cap-fps", "smoothness"]
 
     /// The mode a console stream uses for [pacing], the stored one or a debug A/B override (Android `PsPrefs.framePacing`):
-    /// Phase lock streams with the console's default, Balanced.
-    nonisolated public static func framePacing(_ pacing: FramePacing) -> FramePacing { pacing == .phaseLock ? .balanced : pacing }
+    /// Phase lock streams with the console's default, Lowest latency.
+    nonisolated public static func framePacing(_ pacing: FramePacing) -> FramePacing { pacing == .phaseLock ? .lowestLatency : pacing }
 
     public func bool(_ key: String) -> Bool { _ = revision; return defaults.bool(forKey: key) }
     public func string(_ key: String) -> String { _ = revision; return defaults.string(forKey: key) ?? "" }
@@ -107,7 +107,7 @@ public final class PlayStationSettings {
         if parts.count == 2 { stream.resolution = StreamResolution(width: parts[0], height: parts[1]) }
         stream.codec = VideoCodec(rawValue: codec) ?? .hevc
         stream.hdr = hdr && stream.codec != .h264
-        stream.framePacing = FramePacing(rawValue: string("frame_pacing")) ?? .balanced
+        stream.framePacing = FramePacing(rawValue: string("frame_pacing")) ?? .lowestLatency
         stream.statisticsOverlay = bool("checkbox_enable_perf_overlay") ? (bool("checkbox_enable_perf_overlay_lite") ? .compact : .full) : .off
         for key in SettingKey.allCases {
             let value: StoredSetting = switch key.defaultValue {

@@ -118,9 +118,8 @@ public struct StreamSettings: Codable, Equatable, Sendable {
     public var hdr = false
     /// Plays the app's audio on the PC as well (`checkbox_host_audio`).
     public var playAudioOnHost = false
-    /// How frames are timed on screen. Balanced by default, unlike Android's lowest latency: on iPad the display layer
-    /// showed the network's jitter as uneven motion (owner, iPad Pro M5, 120 fps, 2026-11-16).
-    public var framePacing = FramePacing.balanced
+    /// How frames are timed on screen. Lowest latency by default, as on Android (owner, 2026-12-05).
+    public var framePacing = FramePacing.lowestLatency
     /// The statistics overlay the stream menu's Overlay tile last chose (Android keeps it in the profile as well); every
     /// stream of the profile starts with it. Settings → Display shows it as Android's two switches,
     /// `checkbox_enable_perf_overlay` (shown) and `checkbox_enable_perf_overlay_lite` (compact).

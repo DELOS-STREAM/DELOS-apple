@@ -325,13 +325,13 @@ and “Saved” immediately after the Photos transaction succeeds. Apple TV has 
 
 `FramePacer` (DelosMedia) times the frames of Warp, of the display layer and of the presentation before
 DELOS-android #173 (the Metal renderer presents Balanced, Smoothest video and Balanced with FPS limit as described in the
-next section). Balanced (the default on Apple, unlike Android's Lowest latency, after the owner's test on the iPad Pro
-M5) holds a frame up to one frame interval there and Smoothest up to two; frames are
+next section). Balanced holds a frame up to one frame interval there and Smoothest up to two; frames are
 shown at their arrival plus that buffer, never sooner than 0.9 of a frame after the previous one (the slack follows the
 host's clock), and a backlog beyond the buffer starts the schedule again instead of carrying delay.
 `DisplayLayerRenderer` gives each sample that time on a timebase that follows the host clock; the layer shows it at the
 first refresh at or after it. Settings → Stream → Video frame pacing offers Android's modes in Android's order: Phase
-lock, Fast V-Sync, Lowest latency, Balanced, Balanced with FPS limit, Smoothest video, Warp Drive and Warp 2. The cap
+lock, Fast V-Sync, Lowest latency, Balanced, Balanced with FPS limit, Smoothest video, Warp Drive and Warp 2; Lowest
+latency is the default for PC and console streams, as on Android (owner, 2026-12-05; a saved choice stays). The cap
 follows Android's near-refresh rules in both the launch request and core configuration; Warp requests 2x/4x the
 selected host FPS and uses immediate
 presentation, not interpolation. The renderers pace at the plan's stream rate once the display is known
