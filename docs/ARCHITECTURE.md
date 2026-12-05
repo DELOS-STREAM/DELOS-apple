@@ -410,22 +410,16 @@ this (`StrandedLatch`, `IPadLatchEnvelope`, an assumed 0.2 ms hold): before the 
 around the callbacks, now no more than the jitter buffer's and sooner on the glass. Which thread held the lock and why
 the link skipped callbacks are inferred from the per-second counters, not observed per frame.
 
-The A/B with that fix (2026-12-05, same setup): Lowest latency 111 drops in 89 s against legacy Balanced's 129 in 87 s,
-1 % low 87.4 against 73.4 fps, 16.4 ms to the glass against 25.3, and 105 to 120 refreshes a second drew a frame
-decoded after their callback. Balanced dropped 746 in 84 s: from its second second on, every second had 14 to 16
-repeated refreshes and as many drops, no missing callbacks, and the decoder took 10.7 to 11.2 ms at its 99th
-percentile against 3.85 at the median, with up to four frames waiting for it (the Lowest latency run right after: 4.5 ms,
-one). A frame decoded 7 ms late misses its refresh with the late latch (a repeat) and lands next to the following one (a
-drop); the jitter buffer before #173 absorbs it. Whether the stream or the device made those decodes slow is not known.
-So Balanced rests the late latch when its frames keep missing their refresh: three refreshes within a second that each
-dropped a frame behind the one they showed (not right after a callback the link skipped, and not for a stream faster
-than the display) switch it to the jitter buffer before #173 (`FramePacer`'s timing, one frame of backlog) for two
-seconds, and every fourth frame within a second that comes 1.5 stream frames after the one before keeps it there two
-seconds longer. Then it latches late again. Lowest latency always shows the newest frame. In the model (one decode in
-eight at 11 ms, `theIPadBalancedStaysEvenThroughSlowDecodes`): the newest frame 134 to 389 drops in 56 s, Balanced 39
-to 142 and the jitter buffer 39 to 140, both 25 ms to the glass; without slow decodes Balanced keeps the late latch
-(0 drops, 16.2 to 17.2 ms), and 5 s after they stop it is back at 16.9 ms (`theIPadBalancedLatchesAgainAfterTheSlowDecodes`).
-Android's `RefreshRelease` has no such rest.
+With that fix Lowest latency beat the jitter buffer on the iPad (111 drops in 89 s against 129, 16.4 against 25.3 ms
+to the glass). Two Balanced runs still dropped 746 and 628, but only in a phase of 38 to 43 s from the stream's start:
+the decoder took 10.7 to 11.9 ms at its 99th percentile (3.6 to 4.7 otherwise) with three to five frames waiting for it,
+each second had 14 to 17 drops, and frames took 72 ms to assemble every 6 to 13 s (first packet to complete frame, in the
+core's receive path); then all three ended at once and the same run dropped 0 to 0.4 frames a second. The phase did not
+depend on the presentation: one run had it with the late latch, the other with a jitter buffer that rested the latch
+(drops 15.6 a second in it, 0.4 after it, with more frames waiting in the queue after the phase than in it). Both were
+the first stream after a new build was installed; the Lowest latency runs came second and never had it. A rest of
+Balanced's late latch while frames came late (0aa82be4) did not help in the phase and added a frame of delay after it,
+so it was reverted.
 
 With frame generation the late latch waits only at the refresh the next real picture is expected at: a refresh with a
 generated step of DELOS Tide due (`FrameGenerationPacer.phase`, a step between the last picture and the expected next

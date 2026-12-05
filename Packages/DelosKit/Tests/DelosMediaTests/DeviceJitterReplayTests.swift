@@ -53,7 +53,10 @@ enum ModeledDeviceEnvelope {
 
     /// Modeled decoded arrivals: source intervals plus synthetic assembly and serial-decode delays.
     /// Assembly duration alone does not determine the phase or timing of a decoded frame on a real network.
-    static func arrivals(count: Int, hostFPS: Double, seed: UInt64, assembly: (Int, inout SeededRandom) -> Double) -> [Double] {
+    static func arrivals(
+        count: Int, hostFPS: Double, seed: UInt64, decode: (p50: Double, p99: Double) = decode,
+        assembly: (Int, inout SeededRandom) -> Double
+    ) -> [Double] {
         var random = SeededRandom(seed: seed)
         var received = -Double.infinity, decoded = -Double.infinity
         return (0..<count).map { i in
@@ -127,24 +130,11 @@ enum IPadLatchEnvelope {
     /// took 0.21 ms to a submission at the median (`encode`); one that parks does less, one that released the refresh
     /// before it (its drawable) more. Not measured.
     static let hold = 0.0002
-    /// The A/B's second Balanced run (with the fix for frames decoded during the callback): from its second second to
-    /// its end every second had 14 to 16 repeated refreshes and as many drops, without missing callbacks, and the
-    /// decoder took 10.7 to 11.2 ms at the 99th percentile against 3.85 at the median, with up to four frames waiting
-    /// for it (`decq`); the Lowest latency run right after showed neither (`dect` 99th percentile 4.5 ms). Modeled: one
-    /// frame in eight (15 a second) decodes in `slowDecode` milliseconds, and the frames behind it wait for the decoder.
-    static let slowDecode = 11.0
 
     /// Frames from a host at exactly the display's rate, so the decoded frames keep one phase against the callbacks.
-    /// `slowEvery`: every so many frames, before frame `slowUntil`, one decodes in ``slowDecode``.
-    static func arrivals(seconds: Int, seed: UInt64, slowEvery: Int? = nil, slowUntil: Int = .max) -> [Double] {
-        var random = SeededRandom(seed: seed)
-        var received = -Double.infinity, decoded = -Double.infinity
-        return (0..<seconds * 120).map { i in
-            received = max(1 + Double(i) / 120 + ModeledDeviceEnvelope.delay(p50: assembly.p50, p99: assembly.p99, random: &random), received)
-            let usual = ModeledDeviceEnvelope.delay(p50: decode.p50, p99: decode.p99, random: &random)
-            let slow = i < slowUntil && slowEvery.map { i % $0 == 0 } == true
-            decoded = max(received, decoded) + (slow ? slowDecode / 1000 : usual)
-            return decoded
+    static func arrivals(seconds: Int, seed: UInt64) -> [Double] {
+        ModeledDeviceEnvelope.arrivals(count: seconds * 120, hostFPS: 120, seed: seed, decode: decode) { _, random in
+            ModeledDeviceEnvelope.delay(p50: assembly.p50, p99: assembly.p99, random: &random)
         }
     }
 
@@ -407,11 +397,7 @@ enum NewestWinsModel {
         let waiting = try PipelineReplay.run(
             fixture: "frames.hevc", codec: .hevc, arrivals: arrivals, pacing: pacing, fps: 120, display: display,
             lead: lead, sources: sources, deadline: refresh)
-        // Choosing at the callback (no window): Balanced's newest frame there is Lowest latency's, without the rest that
-        // the skips it makes would bring
-        let atCallback = QueueReplay.run(
-            arrivals: arrivals, pacing: pacing == .balanced ? .lowestLatency : pacing, fps: 120, display: display, lead: lead,
-            sources: sources)
+        let atCallback = QueueReplay.run(arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead, sources: sources)
         #expect(waiting.shown.map(\.sequence) == waiting.shown.map(\.sequence).sorted())
         let summary = ReplaySummary(
             shown: waiting.shown.map { ($0.sequence, $0.presentation) }, dropped: 0, repeated: 0, arrivals: arrivals,
@@ -432,9 +418,7 @@ enum NewestWinsModel {
     /// decoded frames around the callbacks (``IPadLatchEnvelope``), the pipeline before the fix (``StrandedLatch``: a
     /// frame decoded while the parking callback held the drawing lock waited for the next frame or callback, and the
     /// waiting refresh kept its drawable past the next callback) repeats and drops several frames a second; the
-    /// pipeline now drops no more than the jitter buffer did and still reaches the glass sooner. The "before" runs the
-    /// newest frame's queue (Lowest latency), as Balanced showed each frame then: its 80 % rule never holds a 120 fps
-    /// stream on a 120 Hz display, and its rest (``theIPadBalancedStaysEvenThroughSlowDecodes(offset:)``) came later.
+    /// pipeline now drops no more than the jitter buffer did and still reaches the glass sooner.
     @Test(arguments: [FramePacing.balanced, .lowestLatency], [-0.0005, 0.0, 0.0005])
     func theIPadLateLatchDropsNoMoreThanTheJitterBuffer(pacing: FramePacing, offset: Double) {
         let arrivals = IPadLatchEnvelope.arrivals(seconds: 60, seed: 20_261_205)
@@ -444,8 +428,8 @@ enum NewestWinsModel {
         }
         let label = String(format: "iPad 3200x2400, frames %+.1f ms from the callback, %@", offset * 1000, pacing.rawValue)
         let stranded = QueueReplay.run(
-            arrivals: arrivals, pacing: .lowestLatency, fps: 120, display: display, lead: lead,
-            window: IPadLatchEnvelope.window, stranded: StrandedLatch(hold: IPadLatchEnvelope.hold))
+            arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead, window: IPadLatchEnvelope.window,
+            stranded: StrandedLatch(hold: IPadLatchEnvelope.hold))
         let now = QueueReplay.run(
             arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead, window: IPadLatchEnvelope.window)
         let buffered = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 120, display: display, lead: lead, legacy: true)
@@ -457,59 +441,5 @@ enum NewestWinsModel {
         #expect(stranded.skippedCallbacks > 0)
         #expect(after.dropped <= legacy.dropped)
         #expect(after.glassPercentile(0.5) < legacy.glassPercentile(0.5))
-    }
-
-    /// The iPad's second Balanced run (DELOS-apple #9): one frame in eight decoded 7 ms late (``IPadLatchEnvelope``), and
-    /// the late latch repeated a refresh and dropped a frame for each, 15 a second (746 drops in 84 s against the jitter
-    /// buffer's 129). Lowest latency shows each frame as Balanced did then (Balanced's 80 % rule never holds a 120 fps
-    /// stream on a 120 Hz display) and keeps doing so: it is the "before". Balanced now returns to the jitter buffer while
-    /// its frames keep missing their refresh, so it drops no more than the jitter buffer; without slow decodes it keeps
-    /// the late latch (``theIPadLateLatchDropsNoMoreThanTheJitterBuffer(pacing:offset:)``).
-    @Test(arguments: [-0.0005, 0.0, 0.0005])
-    func theIPadBalancedStaysEvenThroughSlowDecodes(offset: Double) {
-        let arrivals = IPadLatchEnvelope.arrivals(seconds: 60, seed: 20_261_205, slowEvery: 8)
-        let display = IPadLatchEnvelope.display(for: arrivals, offset: offset, lead: lead)
-        func run(_ pacing: FramePacing, legacy: Bool = false) -> ReplaySummary {
-            let run = QueueReplay.run(
-                arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead,
-                window: legacy ? 0 : IPadLatchEnvelope.window, legacy: legacy)
-            return ReplaySummary(run, arrivals: arrivals, display: display, lead: lead)
-        }
-        let label = String(format: "iPad 3200x2400, one decode in eight 11 ms, frames %+.1f ms from the callback", offset * 1000)
-        let newest = run(.lowestLatency), balanced = run(.balanced), legacy = run(.balanced, legacy: true)
-        print(newest.row("\(label), the newest frame (Balanced before)"))
-        print(balanced.row("\(label), balanced"))
-        print(legacy.row("\(label), Balanced before #173"))
-        #expect(newest.dropped >= 120, "the model shows the run's steady drops")
-        #expect(newest.dropped > 2 * legacy.dropped)
-        // The drops that make the late latch rest come on top
-        #expect(balanced.dropped <= legacy.dropped + FrameQueue<Int>.skipsToBuffer)
-        #expect(balanced.glassPercentile(0.5) <= legacy.glassPercentile(0.5) + 0.0005)
-    }
-
-    /// Balanced latches late again once the slow decodes stop: 20 s with one decode in eight at 11 ms, then 20 s
-    /// without; over the last 15 s it reaches the glass as soon as Lowest latency and drops no more than the jitter
-    /// buffer.
-    @Test func theIPadBalancedLatchesAgainAfterTheSlowDecodes() {
-        let arrivals = IPadLatchEnvelope.arrivals(seconds: 40, seed: 20_261_205, slowEvery: 8, slowUntil: 20 * 120)
-        let display = IPadLatchEnvelope.display(for: arrivals, offset: 0, lead: lead)
-        func run(_ pacing: FramePacing, legacy: Bool = false) -> (glass: Double, dropped: Int) {
-            let run = QueueReplay.run(
-                arrivals: arrivals, pacing: pacing, fps: 120, display: display, lead: lead,
-                window: legacy ? 0 : IPadLatchEnvelope.window, legacy: legacy)
-            let late = run.shown.filter { $0.presentation > 26 }
-            let glass = ReplaySummary.percentile(late.map { $0.presentation - arrivals[$0.frame] }, 0.5)
-            // Frames of the last 15 s that never reached the glass
-            let shown = Set(late.map(\.frame))
-            let first = late.map(\.frame).min() ?? 0, last = late.map(\.frame).max() ?? 0
-            return (glass, (first...last).filter { !shown.contains($0) }.count)
-        }
-        let balanced = run(.balanced), newest = run(.lowestLatency), legacy = run(.balanced, legacy: true)
-        print(String(
-            format: "MODEL iPad 3200x2400, slow decodes for 20 s, last 15 s: balanced glass p50 %.2f ms, %d dropped; newest %.2f ms, %d; Balanced before #173 %.2f ms, %d",
-            balanced.glass * 1000, balanced.dropped, newest.glass * 1000, newest.dropped, legacy.glass * 1000, legacy.dropped))
-        #expect(abs(balanced.glass - newest.glass) < 0.0005)
-        #expect(balanced.glass < legacy.glass - 0.005)
-        #expect(balanced.dropped <= legacy.dropped)
     }
 }
