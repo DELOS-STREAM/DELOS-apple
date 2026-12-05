@@ -40,7 +40,7 @@ transports/providers, never the configured endpoint or the owner's paired PC.
 | `open DELOS.xcodeproj` | Opens the app in Xcode; the scheme `DELOS` runs on iPhone, iPad, Apple TV and My Mac |
 | `sh tools/sim.sh iphone /tmp/shot.png` | Builds, installs and starts DELOS in the iPhone 18 Pro Max simulator and saves a screenshot (`ipad`, `tv` or a simulator UDID work too) |
 | `sh tools/mac.sh /tmp/shot.png` | Builds DELOS for this Mac (ad-hoc signed), starts it and saves a screenshot of its window (`sh tools/mac.sh build` only builds) |
-| `sh tools/test.sh` | The package tests, the app build for the iOS and tvOS simulators and for the Mac, and the repository checks |
+| `sh tools/test.sh` | The package tests, the core's video packet counter test, the app build for the iOS and tvOS simulators and for the Mac, and the repository checks |
 | `cd Packages/DelosKit && swift test` | Only the package tests, on the Mac |
 | `python3 tools/l10n/import_android.py ../Delos` | Regenerates the String Catalog from a DELOS for Android checkout (after editing `tools/l10n/keys.txt`) |
 | `python3 tools/icon/generate_app_icon.py` | Redraws the app icon catalog (`App/Shared/Assets.xcassets`): iOS, iPadOS and macOS icons from the numbers of the Android icon's vector, the tvOS layered icons and top shelf from the approved artwork in `tools/icon/tvos/` (needs Pillow) |

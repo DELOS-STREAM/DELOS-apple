@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every check that runs without a device: the package tests on the Mac, the app build for the iOS and tvOS
+# Every check that runs without a device: the package tests on the Mac, the core's counter test, the app build for the iOS and tvOS
 # simulators and for the Mac, the repository tools. Exit code 0 when all pass.
 #   sh tools/test.sh
 # DELOS_DERIVED_DATA sets the simulator builds' derived data folder (default /tmp/delos-dd) and, with "-mac" appended,
@@ -10,6 +10,10 @@ dd="${DELOS_DERIVED_DATA:-/tmp/delos-dd}"
 
 echo "== package tests (swift test)"
 (cd Packages/DelosKit && swift test --quiet)
+
+echo "== core tests (delos-common-c)"
+# The video packet counters of the statistics (#10): FEC recovered/failed, out of sequence and invalid must count
+sh ThirdParty/delos-common-c/tools/rtp_video_stats_test.sh >/dev/null
 
 echo "== app build: iOS Simulator"
 xcodebuild -quiet -project DELOS.xcodeproj -scheme DELOS -configuration Debug \
