@@ -19,16 +19,44 @@ the cross-platform test vectors in `Packages/DelosKit/Tests/DelosPlayStationTest
 
 ## Takion UDP receive
 
-The stream uses a connected BSD UDP socket on port 9296 with Android's `0x19000 * 4` receive buffer.
-A dedicated user-interactive reader drains datagrams into the existing serial protocol queue, preserving packet order
-without waiting for FEC, video submission, audio decoding or haptics callbacks. Sends use the same socket/source port.
-Stopping shuts down the socket to wake the reader; the reader owns the final close and queued packets are discarded.
+The stream uses a connected BSD UDP socket on port 9296 with Android's `0x19000 * 4` receive buffer, marked as
+interactive video (`SO_NET_SERVICE_TYPE` `NET_SERVICE_TYPE_VI`, as moonlight-common-c marks the PC stream's video socket).
+A dedicated user-interactive reader drains datagrams into the serial protocol queue without waiting for FEC, video
+submission, audio decoding or haptics callbacks. Sends use the same socket/source port. Stopping shuts down the socket to
+wake the reader; the reader owns the final close and queued packets are discarded.
+
+Waiting datagrams form two lanes (`PSUDPSocket`): control and audio (Takion types 0 and 3: acks, messages, sound,
+haptics) go ahead of video (type 2), each lane in arrival order, and every handoff block takes the most urgent one. The
+protocol queue still runs one datagram per block, between its timers and controller input. The sound then leaves the
+protocol queue: `Receiver` runs the jitter buffer, Opus decoding and the output ring's writer on its own `delos.ps.audio`
+queue, Android's `PsConnection.AudioSource` thread. Decryption, start-code search and header parsing touch every byte of
+every video datagram; they work a word at a time or through `memchr` and read only the header bytes they need, so the
+queue keeps up with the console's bitrate in a debug build too. Before this, a debug build on an iPad Pro M5 spent about
+330 µs per video datagram (a byte-wise keystream XOR and a full unescape of every picture), so from about 33 Mbps the
+queue fell behind by up to 1 s: the picture lagged and dropped frames, the sound came in bursts the 60 ms output ring
+could not hold, and acks waited behind the video.
 
 The `PlayStation` log records the requested and effective receive buffer at startup. Every ten seconds it reports
-datagrams received, maximum packet-processing time, current queue depth and peak queue depth for that interval.
+datagrams received, maximum packet-processing time, current and peak queue depth, the longest any datagram waited in
+the queue (`queue-wait-max-ms`) and the longest a control or audio datagram waited (`audio-control-wait-max-ms`).
 `socket-drops=unavailable` is explicit: Darwin has no public per-socket UDP overflow counter.
 Periodic frame losses alone do not prove socket overflow. Compare these counters with video-loss, audio-gap and
-assembly-time lines in a device capture; a processing stall can now grow the handoff queue without stopping reads.
+assembly-time lines in a device capture; a processing stall can grow the handoff queue without stopping reads. Silences
+over 20 ms between datagrams, timed on the reader, are listed too: they belong to the Wi-Fi or the console, not the app.
+
+The `Audio` log reports every five seconds while sound comes (`PS audio 5 s`): units received, units that came after
+their turn (`late`), single missing units concealed, missing units jumped over, restarts after a 200 ms gap, output
+underruns (gaps heard), and sound the output dropped as stale (a burst over its 60 ms) or for a full ring.
+
+## Network figure
+
+The statistics' Network value is the smoothed round trip of the stream's reliable messages (`PSRoundTrip`, Android's
+`PsStream.onRttSample`: RFC 6298 weights, no sample from a message sent again; it starts from Senkusha's measurement). A
+sample ends when the ack reached the socket, the reader's clock, as Android reads its clock on the receive thread
+straight after `socket.receive`; the time the ack then waits in the protocol queue is the app's, not the network's.
+A sample over 100 ms in all is logged with its source (`Round trip over 100 ms: source=network|stream-queue`, the
+network part and the queue wait). A PC stream's Network value is ENet's round trip on the control stream's own socket
+and thread, which video does not delay.
 
 ## Silence and reconnect
 
@@ -49,6 +77,7 @@ automatic bitrate then takes the 720p ceiling, a fixed one is kept. The constant
 | Broadcast search | Needs Apple's multicast networking entitlement; without it (`EHOSTUNREACH`) the search message goes to every address of the device's Wi-Fi or Ethernet subnet (/22 or smaller, `PSDiscovery.searchLocalNetwork`), and a typed address is searched directly | Platform policy |
 | PSN sign-in on Apple TV | The account ID is typed in | tvOS has no web view |
 | Session in the background | Kept only for the system's background time (about 30 s), less 5 s, instead of Android's 5 minutes (`PsSessionPark.KEEP_MS`): heartbeats and controller state go on, pictures and sound are dropped, the microphone is muted; a return in time plays the same session again from a keyframe (`StreamController.parkConsole`, `SystemBackgroundGrace`); otherwise the session is closed cleanly and the end shows on return | iOS, iPadOS and tvOS suspend the app; a background task (`beginBackgroundTask`) is the only time granted. The Mac keeps streaming behind other windows |
+| Wi-Fi channel hopping (AWDL) | Not controllable: with AirDrop, Handoff, Sidecar or Universal Control listening, the Wi-Fi radio briefly leaves the router's channel for Apple's peer-to-peer channel unless the router uses one of the channels AWDL prefers (6 on 2.4 GHz, 44 or 149 on 5 GHz). It shows as rhythmic silences of tens of milliseconds in the `UDP silences` line and as jumps of the Network value. Tip for users: put the router's 5 GHz Wi-Fi on channel 44 or 149, or turn off AirDrop (Receiving Off) and Handoff while streaming | No public API turns AWDL off or keeps the radio on one channel; the interactive-video service type is the only socket setting, and it is set ([RIPE 91 talk on AWDL](https://www.theregister.com/on-prem/2025/10/23/apples-airdrop-makes-weird-latency-spikes-for-wi-fi-wonks/1422197), [moonlight-ios #627](https://github.com/moonlight-stream/moonlight-ios/issues/627)) |
 | USB DualSense settings | Not offered | GameController owns the DualSense over USB and Bluetooth; no raw USB transport is exposed here |
 | Sound on device | iPhone and iPad only | A USB DualSense is an audio output only there; Apple TV has no USB and the Mac plays on the output chosen in macOS |
 | Video queue | Not offered | Android's `VideoFeeder` waits up to 2, 4 or 8 frames for its decoder thread (`PsConnection.kt:697-725`); here each frame goes from the stream's receive queue straight into VideoToolbox (`Receiver.psStreamVideo` → `VideoOutput.submit`), so no frame waits and there is no queue to size |

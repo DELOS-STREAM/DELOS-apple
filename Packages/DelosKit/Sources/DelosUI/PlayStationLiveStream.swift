@@ -298,7 +298,8 @@ final class CurrentPSStream: @unchecked Sendable {
     }
 }
 
-/// What the console sends, on the stream's queue: video into the decoder, audio through a jitter buffer into the audio output.
+/// What the console sends, on the stream's queue: video into the decoder; audio on its own queue (Android's
+/// `PsConnection.AudioSource` thread) through a jitter buffer into the audio output, so neither waits for the other's work.
 final class Receiver: PSStreamListener, @unchecked Sendable {
     private let video: VideoOutput
     private let audio: AudioOutput
@@ -307,7 +308,15 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     private let hevc: Bool
     private let fps: Int
     private let events: AsyncStream<StreamEvent>.Continuation
+    /// The audio units' queue: the jitter buffer, Opus decoding and the ring's writer. `jitter`, `audioLogAt` and
+    /// `playbackBefore` belong to it.
+    private let audioQueue = DispatchQueue(label: "delos.ps.audio", qos: .userInteractive)
     private var jitter: PSAudioJitter
+    /// The audio diagnostic's last line and the ring's counts then.
+    private var audioLogAt: ContinuousClock.Instant?
+    private var playbackBefore = (underruns: 0, staleFrames: 0, overflowFrames: 0)
+    /// Set with the audio output, before the first unit.
+    private var audioSampleRate = 48_000
     private var audioReady = false
     private var videoReady = false
     /// The console's frames on an even clock (it sends no capture time), for phase lock and Tide's pacer.
@@ -394,6 +403,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
                                                      coupledStreams: channels > 1 ? 1 : 0,
                                                      samplesPerFrame: frame > 0 ? frame : 480, mapping: channels > 1 ? (swapChannels ? [1, 0] : [0, 1]) : [0])
             audioReady = audio.setup(configuration: .stereo, opus: opus)
+            audioSampleRate = max(1, rate)
             if audioReady { audio.start() }
         }
     }
@@ -422,11 +432,31 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         guard audioReady else { return }
         packetArrived()
         guard !audioParked else { return }
+        audioQueue.async { [self] in play(opus, frameIndex: frameIndex) }
+    }
+
+    /// On the audio queue: one unit through the jitter buffer into the output.
+    private func play(_ opus: [UInt8], frameIndex: Int) {
         audio.receiveAudioUnit()
         for packet in jitter.offer(opus, index: frameIndex) {
             if let packet { packet.withUnsafeBytes { audio.decodeAndPlay($0, countUnit: false) } }
             else { audio.decodeAndPlay(nil, countUnit: false) }
         }
+        logAudio()
+    }
+
+    /// Every 5 s while sound comes: the units received, those that came too late to play, concealed or jumped over, the
+    /// restarts, then the output's underruns and the sound it dropped, as stale (a late burst over its 60 ms) or for a full
+    /// ring.
+    private func logAudio(now: ContinuousClock.Instant = .now) {
+        guard let since = audioLogAt else { audioLogAt = now; return }
+        guard since.duration(to: now) >= .seconds(5) else { return }
+        audioLogAt = now
+        let units = jitter.takeCounters()
+        let health = audio.playbackHealth ?? playbackBefore
+        let ms = { (frames: Int) in frames * 1000 / self.audioSampleRate }
+        DiagLog.i("Audio", "PS audio 5 s: packets=\(units.received) late=\(units.late) concealed=\(units.concealed) skipped=\(units.skipped) resets=\(units.resets) underruns=\(health.underruns - playbackBefore.underruns) dropped-stale-ms=\(ms(health.staleFrames - playbackBefore.staleFrames)) dropped-full-ms=\(ms(health.overflowFrames - playbackBefore.overflowFrames))")
+        playbackBefore = health
     }
 
     func psStreamRumble(left: Int, right: Int) {
@@ -458,20 +488,42 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     func cleanup() {
         video.cleanup()
         audio.stop()
+        // The stream is closed: no unit comes any more, and the ones waiting finish before the decoder goes
+        audioQueue.sync {}
         audio.cleanup()
     }
 }
 
-/// The console's Opus units in order (PsConnection.AudioSource of DELOS for Android, without its own thread: the audio output's
-/// ring paces the playback): filled to `startFrames` once, then each unit in index order; one missing unit in front of later ones
-/// is concealed (nil = Opus PLC), more than one is jumped over; the deepest units go when it holds more than `maxFrames`.
-/// After a real gap it refills from scratch, including when the console's index restarted behind the last played unit.
+/// The console's Opus units in order (PsConnection.AudioSource of DELOS for Android; it runs on the receiver's audio queue,
+/// and the audio output's ring paces the playback): filled to `startFrames` once, then each unit in index order; one missing
+/// unit in front of later ones is concealed (nil = Opus PLC), more than one is jumped over; the deepest units go when it holds
+/// more than `maxFrames`. After a real gap it refills from scratch, including when the console's index restarted behind the
+/// last played unit.
 struct PSAudioJitter: Sendable {
     let startFrames: Int
     let maxFrames: Int
     private var queue: [Int: [UInt8]] = [:]
     private var next = -1
     private var lastAcceptedAt: ContinuousClock.Instant?
+    private var counters = Counters()
+
+    /// What the buffer did with the units since the last ``takeCounters()``, for the audio diagnostic.
+    struct Counters: Equatable {
+        var received = 0
+        /// Came after their turn to play and were thrown away.
+        var late = 0
+        /// Missing single units played as Opus concealment.
+        var concealed = 0
+        /// Missing units jumped over.
+        var skipped = 0
+        /// Starts from scratch after a gap of more than 200 ms.
+        var resets = 0
+    }
+
+    mutating func takeCounters() -> Counters {
+        defer { counters = Counters() }
+        return counters
+    }
 
     init(startFrames: Int, maxFrames: Int) {
         self.startFrames = max(1, startFrames)
@@ -483,6 +535,7 @@ struct PSAudioJitter: Sendable {
     /// Takes one unit and returns what can play now, in order (nil: conceal one lost unit).
     mutating func offer(_ packet: [UInt8], index raw: Int, now: ContinuousClock.Instant = .now) -> [[UInt8]?] {
         let index = raw & 0xFFFF
+        counters.received += 1
         // PsConnection.kt:945-947,1018: a 200 ms gap starts the buffer over, rather than concealing stale indices.
         // Check before rejecting late units; otherwise a backwards index discontinuity stays silent until wrap-around.
         if let lastAcceptedAt, lastAcceptedAt.duration(to: now) > .milliseconds(200) {
@@ -490,8 +543,12 @@ struct PSAudioJitter: Sendable {
             DiagLog.i("Audio", "PS jitter reset after \(gapMs) ms gap (next=\(next), received=\(index), depth=\(queue.count))")
             queue.removeAll(keepingCapacity: true)
             next = -1
+            counters.resets += 1
         }
-        if next >= 0, distance(index) > 0x8000 { return [] }
+        if next >= 0, distance(index) > 0x8000 {
+            counters.late += 1
+            return []
+        }
         lastAcceptedAt = now
         if queue[index] == nil { queue[index] = packet }
         while queue.count > maxFrames {
@@ -513,7 +570,14 @@ struct PSAudioJitter: Sendable {
                 continue
             }
             let first = queue.keys.min(by: { distance($0) < distance($1) })!
-            if distance(first) == 1 { out.append(nil); next = (next + 1) & 0xFFFF } else { next = first }
+            if distance(first) == 1 {
+                out.append(nil)
+                next = (next + 1) & 0xFFFF
+                counters.concealed += 1
+            } else {
+                counters.skipped += distance(first)
+                next = first
+            }
         }
         return out
     }

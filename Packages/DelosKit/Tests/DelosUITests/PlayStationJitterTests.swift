@@ -65,4 +65,21 @@ struct PlayStationJitterTests {
         #expect(j.offer([2], index: 2, now: start) == [[1], [2]])
         #expect(j.offer([4], index: 4, now: start.advanced(by: .milliseconds(100))) == [nil, [4]])
     }
+
+    /// The audio diagnostic's counts: what came too late, what was concealed or jumped over and the restarts after a gap.
+    @Test func countsWhatHappenedToTheUnits() {
+        var j = PSAudioJitter(startFrames: 1, maxFrames: 8)
+        let start = ContinuousClock.now
+        _ = j.offer([1], index: 1, now: start)
+        _ = j.offer([3], index: 3, now: start)          // 2 concealed
+        _ = j.offer([9], index: 9, now: start)          // 4…8 jumped over
+        _ = j.offer([5], index: 5, now: start)          // too late
+        var counters = j.takeCounters()
+        #expect(counters == PSAudioJitter.Counters(received: 4, late: 1, concealed: 1, skipped: 5, resets: 0))
+        #expect(j.takeCounters() == PSAudioJitter.Counters())
+        _ = j.offer([2], index: 2, now: start.advanced(by: .milliseconds(201)))
+        counters = j.takeCounters()
+        #expect(counters.resets == 1)
+        #expect(counters.late == 0)
+    }
 }

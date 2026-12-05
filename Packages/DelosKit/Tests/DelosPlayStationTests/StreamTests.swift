@@ -55,4 +55,21 @@ struct StreamTests {
         #expect(PSAVPacket.payloadOffset([0x03], v12: true) == 0x14)
         #expect(PSAVPacket.payloadOffset([0x13], v12: true) == 0x17)
     }
+
+    /// Decryption touches exactly the payload's bytes with the keystream of its position, whatever the payload's start,
+    /// length and position in the keystream (whole words and a remainder).
+    @Test(arguments: [0, 5, 0x18, 45_001, 1 << 40 + 7] as [UInt64])
+    func applyXorsTheKeystreamOverTheRange(position: UInt64) {
+        let crypt = cipher()
+        for start in [0, 3, 0x15] {
+            for length in [0, 1, 7, 8, 9, 31, 1400] {
+                let data = (0..<(start + length + 5)).map { UInt8(truncatingIfNeeded: $0 &* 37 &+ 11) }
+                var expected = data
+                for (k, byte) in crypt.keystream(position, length).enumerated() { expected[start + k] ^= byte }
+                var applied = data
+                crypt.apply(&applied, range: start..<(start + length), position: position)
+                #expect(applied == expected)
+            }
+        }
+    }
 }

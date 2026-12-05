@@ -359,6 +359,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     /// Counts incoming network units before PlayStation's jitter buffer releases or conceals them.
     public func receiveAudioUnit() { ring?.receiveUnit() }
 
+    /// Underruns, stale and overflow frames since setup (``AudioRing/health``); nil without a set-up output.
+    public var playbackHealth: (underruns: Int, staleFrames: Int, overflowFrames: Int)? { ring?.health }
+
     public func decodeAndPlay(_ packet: UnsafeRawBufferPointer?) {
         decodeAndPlay(packet, countUnit: true)
     }

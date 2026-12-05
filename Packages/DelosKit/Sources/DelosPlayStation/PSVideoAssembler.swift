@@ -149,10 +149,23 @@ public enum PSNAL {
         let start = payloadOffset(nal); guard start < nal.count else { return nil }
         return hevc ? Int(nal[start] >> 1 & 63) : Int(nal[start] & 31)
     }
+    /// The NAL units of [data] at their 00 00 01 start codes (00 00 00 01 kept whole). Every byte of every frame is scanned:
+    /// `memchr` finds each 01, so the scan stays quick in an unoptimized (debug) build too.
     public static func split(_ data: [UInt8]) -> [[UInt8]] {
-        var starts: [Int] = []; var i = 0
-        while i + 3 <= data.count {
-            if data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 { starts.append(i > 0 && data[i - 1] == 0 ? i - 1 : i); i += 3 } else { i += 1 }
+        var starts: [Int] = []
+        data.withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return }
+            var i = 2
+            while i < bytes.count, let found = memchr(base + i, 1, bytes.count - i) {
+                let one = base.distance(to: UnsafeRawPointer(found))
+                if bytes[one - 1] == 0 && bytes[one - 2] == 0 {
+                    let start = one - 2
+                    starts.append(start > 0 && bytes[start - 1] == 0 ? start - 1 : start)
+                    i = one + 3
+                } else {
+                    i = one + 1
+                }
+            }
         }
         if starts.isEmpty { return data.isEmpty ? [] : [data] }
         return starts.enumerated().compactMap { n, start in
@@ -160,7 +173,11 @@ public enum PSNAL {
             return nal.count > payloadOffset(nal) ? nal : nil
         }
     }
-    public static func rbsp(_ nal: [UInt8], from: Int) -> [UInt8] { Array(PSHEVCReferences.unescape(nal, from: from, to: nal.count).prefix(64)) }
+    /// The first 64 bytes of the NAL's payload without emulation-prevention bytes, enough for any header read here. Only the
+    /// first 128 bytes are unescaped (at most one byte in three is removed), not the whole picture of every frame.
+    public static func rbsp(_ nal: [UInt8], from: Int) -> [UInt8] {
+        Array(PSHEVCReferences.unescape(nal, from: from, to: min(nal.count, from + 128)).prefix(64))
+    }
     public static func sliceType(_ nal: [UInt8], hevc: Bool, extraBits: Int = 0) -> Int? {
         do {
             var r = PSBitReader(rbsp(nal, from: payloadOffset(nal) + (hevc ? 2 : 1)))

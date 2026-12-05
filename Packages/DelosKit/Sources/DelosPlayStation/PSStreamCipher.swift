@@ -11,6 +11,8 @@ import Security
 final class PSStreamCipher {
     let key: [UInt8]
     let iv: [UInt8]
+    /// `iv` as the two little-endian words of its 128-bit integer, for the keystream's counters.
+    private let ivLow: UInt64, ivHigh: UInt64
     private var gmacKeys: [UInt64: SymmetricKey] = [:]
     private var gmacKeyBytes: [UInt64: [UInt8]] = [:]
     private let ecb: CCCryptorRef
@@ -25,6 +27,8 @@ final class PSStreamCipher {
         let h = Array(mac.finalize())
         key = Array(h[0..<16])
         iv = Array(h[16..<32])
+        ivLow = iv.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: 0, as: UInt64.self)) }
+        ivHigh = iv.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: 8, as: UInt64.self)) }
         var ref: CCCryptorRef?
         let status = CCCryptorCreate(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionECBMode),
                                      key, key.count, nil, &ref)
@@ -34,14 +38,20 @@ final class PSStreamCipher {
 
     deinit { CCCryptorRelease(ecb) }
 
-    /// The keystream covering `length` bytes from `position`, in `stream` from offset `position` mod 16.
+    /// The keystream covering `length` bytes from `position`, in `stream` from offset `position` mod 16. Runs for every
+    /// datagram: the counters are written a word at a time, which stays quick in an unoptimized (debug) build too.
     private func fill(_ position: UInt64, _ length: Int) {
         let first = position / 16
         let blocks = (Int(position % 16) + length + 15) / 16
         let bytes = blocks * 16
         if counters.count < bytes { counters = [UInt8](repeating: 0, count: bytes); stream = [UInt8](repeating: 0, count: bytes) }
-        counters.withUnsafeMutableBufferPointer { out in
-            for b in 0..<blocks { Self.addLE(iv, first + UInt64(b), into: out, at: b * 16) }
+        let low = ivLow, high = ivHigh
+        counters.withUnsafeMutableBytes { out in
+            for b in 0..<blocks {
+                let (sum, carry) = low.addingReportingOverflow(first &+ UInt64(b))
+                out.storeBytes(of: sum.littleEndian, toByteOffset: b * 16, as: UInt64.self)
+                out.storeBytes(of: (carry ? high &+ 1 : high).littleEndian, toByteOffset: b * 16 + 8, as: UInt64.self)
+            }
         }
         var moved = 0
         let status = CCCryptorUpdate(ecb, counters, bytes, &stream, bytes, &moved)
@@ -55,11 +65,28 @@ final class PSStreamCipher {
         return Array(stream[from..<(from + length)])
     }
 
-    /// XOR in place with the keystream at `position` (encrypt and decrypt are the same).
+    /// XOR in place with the keystream at `position` (encrypt and decrypt are the same), eight bytes at a time: every video
+    /// datagram goes through here, and a byte loop held the stream queue behind the console's bitrate in a debug build.
     func apply(_ data: inout [UInt8], range: Range<Int>, position: UInt64) {
+        precondition(range.lowerBound >= 0 && range.upperBound <= data.count, "keystream range")
         fill(position, range.count)
         let from = Int(position % 16)
-        for (k, i) in range.enumerated() { data[i] ^= stream[from + k] }
+        let count = range.count, start = range.lowerBound
+        stream.withUnsafeBytes { key in
+            data.withUnsafeMutableBytes { bytes in
+                var i = 0
+                while i + 8 <= count {
+                    let word = bytes.loadUnaligned(fromByteOffset: start + i, as: UInt64.self)
+                        ^ key.loadUnaligned(fromByteOffset: from + i, as: UInt64.self)
+                    bytes.storeBytes(of: word, toByteOffset: start + i, as: UInt64.self)
+                    i += 8
+                }
+                while i < count {
+                    bytes[start + i] ^= key[from + i]
+                    i += 1
+                }
+            }
+        }
     }
 
     func gmacKey(_ index: UInt64) -> [UInt8] {
