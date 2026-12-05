@@ -17,6 +17,9 @@ struct DecodedFrame: @unchecked Sendable {
     /// The host's time of the frame in seconds (the sample's presentation time stamp, ``VideoSamples``); nil when the
     /// sample had none.
     let sourceTime: Double?
+    /// Seconds from the frame's hand-over to the decoder (``VideoDecoder/decode(_:)``) until the picture came back,
+    /// including the wait for the decoder's thread: Moonlight's decode time (the A/B measurement, ``AbFrames``).
+    var handedSeconds: Double?
 }
 
 /// Decodes the stream's frames with a `VTDecompressionSession`: hardware where the device has it, in the real-time
@@ -64,6 +67,8 @@ final class VideoDecoder: @unchecked Sendable {
     private struct Pending: @unchecked Sendable {
         let sample: CMSampleBuffer
         let generation: Int
+        /// When it was handed to the decoder (uptime nanoseconds).
+        let handedAt: UInt64
     }
 
     /// Touched on the decoder's thread, and under `lock` from elsewhere.
@@ -108,14 +113,14 @@ final class VideoDecoder: @unchecked Sendable {
             return false
         }
         perf?.decodeWaiting(handed.waiting)
-        let frame = Pending(sample: sample, generation: handed.generation)
+        let frame = Pending(sample: sample, generation: handed.generation, handedAt: DispatchTime.now().uptimeNanoseconds)
         queue.async { [self] in
             let wanted = pending.withLock { p -> Bool in
                 guard p.generation == frame.generation else { return false }
                 p.count -= 1
                 return true
             }
-            if wanted { decodeNow(frame.sample) }
+            if wanted { decodeNow(frame.sample, handedAt: frame.handedAt) }
         }
         return true
     }
@@ -128,7 +133,7 @@ final class VideoDecoder: @unchecked Sendable {
         }
     }
 
-    private func decodeNow(_ sample: CMSampleBuffer) {
+    private func decodeNow(_ sample: CMSampleBuffer, handedAt: UInt64) {
         guard let format = CMSampleBufferGetFormatDescription(sample) else { return }
         let session: VTDecompressionSession
         do {
@@ -150,9 +155,11 @@ final class VideoDecoder: @unchecked Sendable {
                 onFailure(status == noErr ? OSStatus(kVTVideoDecoderBadDataErr) : status)
                 return
             }
-            let seconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
+            let returned = DispatchTime.now().uptimeNanoseconds
             Self.attach(hdr, to: image)
-            onFrame(DecodedFrame(pixelBuffer: image, decodeSeconds: seconds, sourceTime: time.isNumeric ? time.seconds : nil))
+            onFrame(DecodedFrame(
+                pixelBuffer: image, decodeSeconds: Double(returned - started) / 1_000_000_000,
+                sourceTime: time.isNumeric ? time.seconds : nil, handedSeconds: Double(returned - handedAt) / 1_000_000_000))
         }
         if status != noErr {
             // The session is gone (the app was in the background) or the data is bad: the next frame builds a new one

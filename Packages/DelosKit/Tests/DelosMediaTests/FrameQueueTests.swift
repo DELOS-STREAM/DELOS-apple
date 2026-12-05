@@ -50,15 +50,16 @@ enum QueueReplay {
     /// Pushes frame i at `arrivals[i]` and asks for a frame at every refresh of `display`, in time order. The display
     /// link calls back `lead` refreshes before the picture appears; it skips the refreshes numbered in `lost` (counted
     /// from the first one). `sources` are the host's times of the frames (phase lock's arrival estimate).
+    /// `refreshRelease`: DELOS-android #173's presentation (``RefreshRelease``) instead of Apple's default.
     ///
     /// Phase lock as ``MetalPipeline`` runs it: a frame can still be drawn for a refresh until `window` seconds after the
     /// callback; when the queue waits for a frame (``FrameQueue/waitsForFrame(before:)``) the refresh takes the first
     /// frame that arrives before then, and ends without a picture when none does.
     static func run(
         arrivals: [Double], pacing: FramePacing, fps: Int, display: VirtualDisplay, capacity: Int = 4, lead: Double = 1,
-        lost: Set<Int> = [], sources: [Double]? = nil, window: Double = 0
+        lost: Set<Int> = [], sources: [Double]? = nil, window: Double = 0, refreshRelease: Bool = false
     ) -> QueueRun {
-        var queue = FrameQueue<Int>(pacing: pacing, fps: fps, capacity: capacity)
+        var queue = FrameQueue<Int>(pacing: pacing, fps: fps, capacity: capacity, refreshRelease: refreshRelease)
         var run = QueueRun()
         let end = (arrivals.last ?? 0) + 0.1
         let ticks = display.refreshes(in: (arrivals.first ?? 0)...end)

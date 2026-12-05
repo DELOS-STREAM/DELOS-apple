@@ -119,6 +119,8 @@ public struct StreamStatistics: Sendable, Equatable {
     public var vrr = false
     /// What the connection encrypts (diag/StreamEncryption.kt); nil before it reported.
     public var encryption: StreamEncryption?
+    /// Missing reassembled video frames in the window (the A/B summary's drops).
+    public var lostFrames = 0
 
     /// The delay summed up (`StreamStats.totalMs`): the network round trip, the PC's processing when it reports it, the
     /// decoding and the upscaler's pass. Nil without the network reading.
@@ -239,6 +241,7 @@ public final class VideoStatistics: Sendable {
                 droppedFramesPerSecond: extra.droppedFramesPerSecond, queueWaitingAverage: extra.queueWaitingAverage,
                 queueWaitingPeak: extra.queueWaitingPeak, repeatedRefreshesPerSecond: extra.repeatedRefreshesPerSecond,
                 lateRefreshesPerSecond: extra.lateRefreshesPerSecond)
+            result.lostFrames = Int(s.lost)
             if let renderer {
                 result.gameFPS = extra.gameFPS
                 result.onePercentLowFPS = renderer.onePercentLowFPS
@@ -316,6 +319,12 @@ public actor StreamStatisticsSource {
     private let session: StreamSession?
     private let roundTrip: (@Sendable () async -> (rtt: Duration, variance: Duration)?)?
     private let watchdog: WatchdogVideoRenderer
+    /// The A/B measurement (debug builds, ``StreamAb``): what the run line names as the source, the stream's recorder once
+    /// its first window came, and the frames lost on the network so far.
+    private let abSource: String
+    private var abRecorder: AbRecorder?
+    private var abNoted = false
+    private var abLostFrames = 0
 
     public init(video: VideoStatistics, renderer: any VideoRenderer, session: StreamSession, watchdog: WatchdogVideoRenderer) {
         self.video = video
@@ -323,6 +332,7 @@ public actor StreamStatisticsSource {
         self.session = session
         self.watchdog = watchdog
         roundTrip = nil
+        abSource = "gamestream"
     }
 
     /// A console session supplies its measured reliable-message RTT without creating a PC streaming core.
@@ -333,6 +343,7 @@ public actor StreamStatisticsSource {
         self.watchdog = watchdog
         self.roundTrip = roundTrip
         session = nil
+        abSource = "ps"
     }
 
     public func sample() async -> StreamStatistics? {
@@ -346,6 +357,46 @@ public actor StreamStatisticsSource {
         var reading = video.sample(
             renderer: presentation, roundTrip: roundTrip, videoPackets: packets?.packets ?? 0, fecPackets: packets?.fecPackets ?? 0)
         reading?.encryption = await session?.encryption
+        if let reading, StreamAb.current.armed { recordAB(reading) }
         return reading
+    }
+
+    /// One statistics window of the A/B measurement (Android `MediaCodecDecoderRenderer.recordAbWindow`): the renderer's
+    /// frame figures and this window's network figures; unknown values stay unknown, never 0.
+    private func recordAB(_ reading: StreamStatistics) {
+        guard let frames = renderer.abFrames else {
+            if !abNoted {
+                abNoted = true
+                AbMetrics.log("run: not measured, \(renderer.name) decodes and presents out of sight")
+            }
+            return
+        }
+        let now = Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
+        abLostFrames += reading.lostFrames
+        let recorder: AbRecorder
+        if let abRecorder {
+            recorder = abRecorder
+        } else {
+            recorder = AbRecorder(streamFPS: Double(frames.streamFPS))
+            abRecorder = recorder
+            AbMetrics.log(String(
+                format: "run: source=%@ framePacing=%@ presentation=%@ output=%@ upscaler=%@ %@%@ %dx%d@%d display=%@",
+                abSource, frames.pacing.rawValue, frames.legacyPacing ? "legacy" : "new", renderer.name,
+                renderer.upscalerSettings.enabled ? "on" : "off", reading.codec, reading.hdr ? " HDR" : "", reading.width,
+                reading.height, frames.streamFPS, frames.displayHz.map { AbMetrics.number($0) + "Hz" } ?? "-"))
+        }
+        guard let window = frames.drain(now: now) else { return }
+        let network = AbRecorder.Network(
+            receivedFPS: reading.incomingFPS, lossPercent: reading.lostFramesPercent,
+            rttMilliseconds: reading.networkMilliseconds, rttVarianceMilliseconds: reading.networkVarianceMilliseconds,
+            hostMilliseconds: reading.hostAverageMilliseconds)
+        recorder.window(window, network: network, onePercentLowFPS: frames.onePercentLowFPS, now: now)
+    }
+
+    /// The stream stops: the A/B summary, once. Its drops are the frames lost on the network, dropped before they were drawn
+    /// and never presented.
+    public func finishAB() {
+        guard let abRecorder, let frames = renderer.abFrames else { return }
+        abRecorder.summary(drops: abLostFrames + frames.droppedTotal, now: Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000)
     }
 }

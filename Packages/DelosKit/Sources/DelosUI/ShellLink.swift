@@ -1,3 +1,4 @@
+import DelosMedia
 import Foundation
 import Observation
 
@@ -157,6 +158,8 @@ public final class ShellLinkInbox {
 
     /// A URL opened with DELOS: an `art://` link or an `.art` file; anything else is ignored.
     public func receive(_ url: URL) {
+        // Debug builds: `ab_*` switches on the link arm the A/B measurement (StreamAb), as Android reads them from its intents
+        StreamAb.configure(url: url)
         if url.isFileURL {
             guard url.pathExtension.lowercased() == "art" else { return }
             pending = ShellLink(artFile: Self.read(url))

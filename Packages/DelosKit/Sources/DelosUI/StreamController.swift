@@ -1476,14 +1476,21 @@ final class StreamController {
 
     private func startStatistics() {
         guard let source = steps.statisticsSource else { return }
+        // Debug builds: an A/B run (`ab_seconds`, StreamAb) ends its stream itself, as Disconnect does
+        let abSeconds = StreamAb.current.armed ? StreamAb.current.seconds : 0
         statisticsTask = Task { [weak self] in
             do {
+                var elapsed = 0
                 while !Task.isCancelled {
                     try await Task.sleep(for: .seconds(1))
                     let reading = await source.sample()
                     guard !Task.isCancelled else { return }
                     guard let self else { return }
                     self.statistics = reading
+                    elapsed += 1
+                    if abSeconds > 0, elapsed == abSeconds {
+                        Task { @MainActor [weak self] in await self?.leave(quit: false) }
+                    }
                 }
             } catch is CancellationError {
                 // Leaving, termination and suspension cancel the sampler before the core stops.
@@ -1495,6 +1502,9 @@ final class StreamController {
     }
 
     private func stopStatistics() {
+        if statisticsTask != nil, let source = steps.statisticsSource {
+            Task { await source.finishAB() }
+        }
         statisticsTask?.cancel()
         statisticsTask = nil
         statistics = nil

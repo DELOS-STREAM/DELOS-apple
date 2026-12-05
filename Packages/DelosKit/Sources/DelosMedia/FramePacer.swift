@@ -24,7 +24,7 @@ public enum FramePacing: String, CaseIterable, Codable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         let stored = try container.decode(String.self)
-        guard let pacing = FramePacing(rawValue: stored == Self.lowestLatency ? Self.phaseLock.rawValue : stored) else {
+        guard let pacing = FramePacing(stored: stored) else {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown frame pacing \(stored)")
         }
         self = pacing

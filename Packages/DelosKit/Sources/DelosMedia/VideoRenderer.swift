@@ -59,6 +59,9 @@ public protocol VideoRenderer: Sendable {
     /// Called once per stream and mode when the upscaler could not keep up with the frame rate for about two seconds,
     /// with the mode and whether it was supersampling (Android shows a toast; nothing is switched off).
     func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?)
+    /// Debug builds: the A/B measurement's per-frame figures (``StreamAb``); nil while it is not armed and for a renderer
+    /// whose system pipeline decodes and presents out of sight (the display layer).
+    var abFrames: AbFrames? { get }
 }
 
 extension VideoRenderer {
@@ -80,6 +83,7 @@ extension VideoRenderer {
     public var frameGenerationSettings: FrameGenerationSettings { FrameGenerationSettings() }
     public func setFrameGeneration(_ settings: FrameGenerationSettings) {}
     public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) {}
+    public var abFrames: AbFrames? { nil }
 }
 
 /// What the stream overlay names the upscaler's overload, in Android's words (`MediaCodecDecoderRenderer.onUpscalerOverload`).

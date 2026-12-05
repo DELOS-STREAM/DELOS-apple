@@ -355,6 +355,47 @@ the refreshes that waited (`lock=`).
 See [Decoder equivalents](DECODER_EQUIVALENTS.md) for the verified public API boundary, platform differences and
 unverified hardware behavior; no private options are applied to the display layer's internal decoder.
 
+### Android's presentation since #173 and the A/B measurement
+
+DELOS for Android presents Balanced, Smoothest video and Balanced with FPS limit since DELOS-android #173 without a
+jitter buffer: the newest decoded frame wins at each refresh, Balanced shows at most one new frame per 80 % of a stream
+frame (and never holds two frames in a row), and the in-order modes cut a backlog that lasted half a second by one frame.
+`RefreshRelease` (DelosMedia) is that rule set for the display link's refreshes (Android releases each frame with a
+render timestamp; here the link asks at each refresh, and a frame decoded before the callback is due for it at once).
+`FrameQueue(refreshRelease:)` uses it for those three modes.
+
+It is not Apple's default. In Apple's iPad jitter model (`DeviceJitterReplayTests`) Balanced's newest-frame-wins shows
+about 110 of 120 frames a second (minimum 84, about 1,600 drops in 167 s) against at least 119.8 with the jitter buffer,
+for 4 to 5 ms less from arrival to the glass: the look the owner rejected on the iPad Pro M5 (DELOS-apple #9). The
+default changes only after an A/B on the iPad (decision of 2026-12-05, recorded in DELOS-apple #9 and DELOS-android
+#173). Android's second #173 fix (a held frame made every following one be held too) has no counterpart in the default
+Balanced: its 0.9 rule is a continuous minimum after the previous frame's time, not a hold to a later refresh, so an
+early frame moves by at most a tenth of a frame and the delay cannot build up (`LegacyBalancedTests`).
+
+Debug builds measure a stream as Android and the Linux engine do (`StreamAb`, `AbFrames`, `AbStats.swift`): a sample
+every 5 s and a summary when the stream ends, as `[A/B apple] …` lines under the os_log category `DelosAB` and in the
+diagnostic log, for PC and PlayStation streams alike. Launch arguments arm it for every stream of the process, or the
+same names as query items of an `art://launch` link:
+
+    xcrun devicectl device process launch --device <id> --console io.github.meitoncz.delos.debug -ab_pacing new -ab_frame_pacing balanced -ab_seconds 60
+
+| Switch | Values |
+|---|---|
+| `ab_pacing` | `new` (Android's presentation since #173), `legacy` (Apple's default), `off`; without it a run measures the default |
+| `ab_frame_pacing` | a stored mode name (`latency` reads as `phase-lock`, `balanced`, `cap-fps`, `smoothness`, `warp`, `warp2`) for the measured streams; the stored settings are not changed |
+| `ab_seconds` | the stream ends itself after N seconds, as Disconnect does |
+
+The metrics are Android's (`receivedFps`, `decodedFps`, `drawnFps`, `onePercentLowFps`, `decodeMs`, `handOffMs`,
+`frameWaitMs`/`P95`, `presentMs`, `toPresentMs`/`P95`, `lossPct`, `rttMs`, `rttVarMs`, `hostMs`, `cpuPct`); a metric
+that could not be measured is left out of the line, never written as 0. On Apple: `decodeMs` is Moonlight's decode time,
+from the frame's hand-over to the decoder until VideoToolbox returned the picture (the wait for the decoder's thread
+included); `frameWaitMs` runs from there until the display link callback that took the picture; `handOffMs` from that
+callback until the drawing was committed; `presentMs`/`toPresentMs` end at the drawable's presented time (none in the
+simulator; a time under 1 ms after the hand-over is no presentation); `cpuPct` is the process's user and system time
+(`getrusage`). The display layer decodes and presents out of sight: its run says it is not measured. The summary adds
+the duration, `drops` (lost on the network, dropped before drawing, never presented) and `stalls` (windows that drew
+under half the stream's rate). `tools/bench/apple-ab-report.sh` prints the last summaries side by side.
+
 ## The Metal renderer
 
 The second path of decision L4 (issues #9 and #12; it also prepares #11 HDR and #13 PyroWave, which need to draw

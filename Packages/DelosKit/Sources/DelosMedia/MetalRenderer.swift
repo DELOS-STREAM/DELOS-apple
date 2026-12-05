@@ -79,6 +79,8 @@ public final class MetalRenderer: VideoRenderer {
         pipeline.counters()
     }
 
+    public var abFrames: AbFrames? { pipeline.abFrames }
+
     public func setScaleMode(_ mode: VideoScaleMode) { pipeline.setScaleMode(mode) }
     public func setAmbient(_ settings: AmbientSettings) { pipeline.setAmbient(settings) }
     public func setUpscaler(_ settings: UpscalerSettings) { pipeline.setUpscaler(settings) }

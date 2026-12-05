@@ -1,0 +1,172 @@
+import Foundation
+import Synchronization
+
+/// The per-frame figures of the A/B measurement (DELOS-android #173, Android `AbFrames.java`), the same for every pacing
+/// mode and for PC and PlayStation streams, so two runs can be compared:
+///
+/// - decode: Moonlight's definition, from the decode unit's hand-over to the decoder (``VideoDecoder/decode(_:)``, the
+///   frame complete) until VideoToolbox returned the picture;
+/// - frame wait: the picture came back until it was handed to the display: the display link's callback that took it
+///   (Moonlight Qt's frame queue delay);
+/// - hand-off: from that callback until the drawing was committed with its drawable;
+/// - present: from the hand-over until the display presented the picture, and the whole way from the decoder to the
+///   display (the drawable's presented time; none in the simulator). A presented time less than 1 ms after the hand-over
+///   is no presentation, and the present figures stay unavailable rather than 0.
+///
+/// Pictures dropped before they were drawn are skipped; drawn pictures the display never presented are unshown. Every
+/// method takes one short lock; only ``drain(now:)`` allocates (once a second). All times are seconds on the renderer's
+/// clock (the host clock).
+public final class AbFrames: Sendable {
+    /// Released pictures waiting for their presentation that are remembered (Android `PENDING`).
+    static let pendingCapacity = 64
+    /// A decode time beyond this is a clock mix-up or a stall, not a decode (Android `MAX_DECODE_NS`).
+    static let maximumDecode = 1.0
+    /// A real presentation comes at least a latch and a scan-out after the hand-over (Android `MIN_PRESENT_NS`).
+    static let minimumPresent = 0.001
+
+    /// One statistics window's figures; a stage nobody measured is nil (unavailable, never 0).
+    public struct Window: Sendable, Equatable {
+        public var seconds: Double
+        public var decoded: Int
+        public var released: Int
+        public var skipped: Int
+        public var presented: Int
+        public var unshown: Int
+        public var decode: StageSummary?
+        public var handOff: StageSummary?
+        public var frameWait: StageSummary?
+        public var present: StageSummary?
+        public var toPresent: StageSummary?
+    }
+
+    private struct Pending {
+        var sequence: Int
+        var decodedAt: Double
+        var handedAt: Double
+    }
+
+    private struct State {
+        var decode = StageWindow(), handOff = StageWindow(), frameWait = StageWindow()
+        var present = StageWindow(), toPresent = StageWindow()
+        var decoded = 0, released = 0, skipped = 0, presented = 0, unshown = 0
+        var skippedTotal = 0, unshownTotal = 0
+        var windowStart: Double?
+        var pending: [Pending] = []
+        /// Presentation times, for the 1 % low of what the display really showed; hand-over times when it reports none.
+        var presentTimes = FrameTimes()
+        var releaseTimes = FrameTimes()
+        var refreshSeconds: Double?
+        var streamFPS: Int
+    }
+
+    private let state: Mutex<State>
+    /// What the stream measures, for the run line.
+    public let pacing: FramePacing
+    public let legacyPacing: Bool
+
+    init(pacing: FramePacing, legacyPacing: Bool, fps: Int) {
+        self.pacing = pacing
+        self.legacyPacing = legacyPacing
+        var state = State(streamFPS: fps)
+        state.pending.reserveCapacity(Self.pendingCapacity)
+        self.state = Mutex(state)
+    }
+
+    /// The stream's frame rate changed (the host was told the display's rate, Balanced with FPS limit).
+    func setStreamFPS(_ fps: Int) {
+        state.withLock { $0.streamFPS = fps }
+    }
+
+    /// The stream's frame rate: a window that drew under half of it is a stall.
+    public var streamFPS: Int { state.withLock { $0.streamFPS } }
+
+    /// A picture came back from the decoder; `decodeSeconds` is Moonlight's decode time, nil when unknown.
+    func onDecoded(decodeSeconds: Double?) {
+        state.withLock { s in
+            s.decoded += 1
+            if let decodeSeconds, decodeSeconds >= 0, decodeSeconds < Self.maximumDecode { s.decode.record(decodeSeconds) }
+        }
+    }
+
+    /// `count` decoded pictures were dropped before they were drawn (a newer one replaced them, or the queue was full).
+    func onSkipped(_ count: Int = 1) {
+        guard count > 0 else { return }
+        state.withLock { s in
+            s.skipped += count
+            s.skippedTotal += count
+        }
+    }
+
+    /// Picture `sequence`, decoded at `decodedAt`, was taken at the callback at `releaseStart` and committed for the display
+    /// at `releaseEnd`.
+    func onReleased(sequence: Int, decodedAt: Double, releaseStart: Double, releaseEnd: Double) {
+        state.withLock { s in
+            s.released += 1
+            s.frameWait.record(max(0, releaseStart - decodedAt))
+            s.handOff.record(max(0, releaseEnd - releaseStart))
+            s.releaseTimes.add(releaseStart)
+            if s.pending.count == Self.pendingCapacity { s.pending.removeFirst() }
+            s.pending.append(Pending(sequence: sequence, decodedAt: decodedAt, handedAt: releaseStart))
+        }
+    }
+
+    /// The display presented picture `sequence` at `time`. Drawn pictures before it that were never presented count as
+    /// unshown.
+    func onPresented(sequence: Int, at time: Double) {
+        state.withLock { s in
+            guard let index = s.pending.firstIndex(where: { $0.sequence == sequence }) else { return }
+            let frame = s.pending[index]
+            s.presented += 1
+            s.unshown += index
+            s.unshownTotal += index
+            if time - frame.handedAt >= Self.minimumPresent {
+                s.present.record(time - frame.handedAt)
+                s.toPresent.record(time - frame.decodedAt)
+                s.presentTimes.add(time)
+            }
+            s.pending.removeSubrange(0...index)
+        }
+    }
+
+    /// A flush: pictures drawn before can no longer be matched to a presentation.
+    func forgetPending() {
+        state.withLock { $0.pending.removeAll(keepingCapacity: true) }
+    }
+
+    /// The display link's refresh, seconds (the run line's display rate).
+    func setRefresh(_ seconds: Double) {
+        state.withLock { $0.refreshSeconds = seconds }
+    }
+
+    /// The display's refresh rate the pictures were drawn for, nil before the first refresh.
+    public var displayHz: Double? {
+        state.withLock { s in s.refreshSeconds.map { 1 / $0 } }
+    }
+
+    /// The window since the last call, then a new one; nil on the first call (no window yet).
+    public func drain(now: Double) -> Window? {
+        state.withLock { s in
+            let start = s.windowStart
+            s.windowStart = now
+            let decode = s.decode.summarize(), handOff = s.handOff.summarize(), frameWait = s.frameWait.summarize()
+            let present = s.present.summarize(), toPresent = s.toPresent.summarize()
+            defer { s.decoded = 0; s.released = 0; s.skipped = 0; s.presented = 0; s.unshown = 0 }
+            guard let start else { return nil }
+            return Window(
+                seconds: now - start, decoded: s.decoded, released: s.released, skipped: s.skipped, presented: s.presented,
+                unshown: s.unshown, decode: decode, handOff: handOff, frameWait: frameWait, present: present,
+                toPresent: toPresent)
+        }
+    }
+
+    /// The 1 % low of the presented pictures, else of the hand-overs when the display reports no presentation; nil while
+    /// too few were shown.
+    public var onePercentLowFPS: Double? {
+        state.withLock { $0.presentTimes.onePercentLowFPS ?? $0.releaseTimes.onePercentLowFPS }
+    }
+
+    /// Pictures dropped before they were drawn and pictures the display never presented, over the whole stream.
+    public var droppedTotal: Int {
+        state.withLock { $0.skippedTotal + $0.unshownTotal }
+    }
+}

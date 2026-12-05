@@ -23,10 +23,18 @@ public struct FrameQueueCounters: Sendable, Equatable {
 }
 
 /// The decoded frames waiting for the display: gives each frame the time it is due, and at each refresh hands out the
-/// frame to show. Phase lock times its frames by their arrival against the host's frame times (``ArrivalPhase``), the
-/// other modes by ``FramePacer`` (the same modes as the display layer's).
+/// frame to show. Phase lock times its frames by their arrival against the host's frame times (``ArrivalPhase``);
+/// Balanced, Smoothest video and Balanced with FPS limit show each frame from its arrival on by the rules of
+/// ``RefreshRelease`` when the debug A/B measurement asks for Android's presentation since DELOS-android #173 (the newest
+/// frame wins at each refresh, no jitter buffer; ``StreamAb``); Warp, and by default those three too (Apple's presentation,
+/// the one before #173, kept until an iPad A/B: DELOS-apple #9), time them by ``FramePacer`` (the same modes as the
+/// display layer's).
 ///
-/// Paced modes: a frame is due when its time is within half a refresh of the refresh's presentation time, so it is shown
+/// With #173's presentation, Balanced, Smoothest video and Balanced with FPS limit: a frame is due at once. Balanced shows the newest due frame and
+/// drops the older ones, at most one new frame per 80 % of a stream frame; the other two show the due frames in turn,
+/// one per refresh, and cut a backlog that lasted half a second by one frame (``RefreshRelease``).
+///
+/// Paced modes (Warp, and by default Balanced, Smoothest video and Balanced with FPS limit): a frame is due when its time is within half a refresh of the refresh's presentation time, so it is shown
 /// at the refresh nearest to its time. At a refresh the queue gives out the oldest frame that is due: frames keep their
 /// order, one per refresh, and a frame that landed in the same refresh as the one before it is shown at the next refresh
 /// instead of being dropped. Only when more than `backlog` frames would stay due behind the one shown does the queue
@@ -43,12 +51,12 @@ public struct FrameQueueCounters: Sendable, Equatable {
 /// and the picture keeps the phase. ``waitsForFrame(before:)`` tells the renderer to keep the refresh's drawable while
 /// the next frame is due before `latest`.
 ///
-/// The backlog of the other modes (the delay it adds is one refresh per waiting frame, and it drains at a refresh
+/// The backlog of the paced modes (the delay it adds is one refresh per waiting frame, and it drains at a refresh
 /// without a new frame, which shows the waiting one instead of repeating the picture):
 /// - Warp: at most one frame, without delaying a frame that can be drawn now. A stream faster than the display keeps no
 ///   backlog: the newest due frame wins.
-/// - Balanced, Balanced with FPS limit: one frame, kept until a late arrival drains it, not on a timer that would discard
-///   a still-useful jitter reserve.
+/// - Balanced, Balanced with FPS limit: one frame, kept until a late arrival drains it, not on a timer that
+///   would discard a still-useful jitter reserve.
 /// - Smoothest: two frames, kept likewise.
 ///
 /// A struct without a clock or a lock: the caller passes the times (seconds on one clock, the host clock in the app, a
@@ -66,6 +74,9 @@ public struct FrameQueue<Frame> {
     public let backlog: Int
     /// Warp selects the newest frame when the stream is faster than the display.
     private let unbuffered: Bool
+    /// Balanced, Smoothest video and Balanced with FPS limit with DELOS-android #173's presentation; nil in the other
+    /// modes and with Apple's default presentation.
+    private var release: RefreshRelease?
     public private(set) var counters = FrameQueueCounters()
     private var pacer: FramePacer
     /// Phase lock's arrival estimate; nil in the other modes.
@@ -84,12 +95,17 @@ public struct FrameQueue<Frame> {
     /// Phase lock: seconds the frames may be shown a refresh behind before the queue catches up by dropping one.
     static var behindLimit: Double { 1 }
 
-    public init(pacing: FramePacing, fps: Int, capacity: Int = 4) {
+    /// - Parameter refreshRelease: Android's presentation since DELOS-android #173 (``RefreshRelease``) for Balanced,
+    ///   Smoothest video and Balanced with FPS limit. Apple keeps the presentation before it (Balanced's one-frame and
+    ///   Smoothest's two-frame jitter buffer) by default until an iPad A/B (DELOS-apple #9); the debug A/B measurement asks
+    ///   for the new one (``StreamAb``, `-ab_pacing new`).
+    public init(pacing: FramePacing, fps: Int, capacity: Int = 4, refreshRelease: Bool = false) {
         self.capacity = max(capacity, 1)
         unbuffered = pacing == .warp || pacing == .warp2
         backlog = pacing == .smoothness ? 2 : 1
         pacer = FramePacer(pacing: pacing, fps: fps)
         phase = pacing == .phaseLock ? ArrivalPhase() : nil
+        release = refreshRelease ? RefreshRelease.policy(for: pacing).map(RefreshRelease.init(policy:)) : nil
         entries.reserveCapacity(self.capacity + 1)
     }
 
@@ -109,7 +125,7 @@ public struct FrameQueue<Frame> {
     @discardableResult
     public mutating func push(_ frame: Frame, arrival: Double, source: Double? = nil) -> Double {
         let due = phase?.due(arrival: arrival, source: source, interval: pacer.interval)
-            ?? pacer.presentationTime(arrival: arrival) ?? arrival
+            ?? (release != nil ? arrival : pacer.presentationTime(arrival: arrival) ?? arrival)
         counters.pushed += 1
         if entries.count == capacity {
             entries.removeFirst()
@@ -150,10 +166,22 @@ public struct FrameQueue<Frame> {
             if shownOnce { counters.repeatedRefreshes += 1 }
             return nil
         }
-        // Oldest due frame; skip ahead while more than the backlog would stay due behind it
-        let skipped = phase == nil
-            ? max(0, dueCount - 1 - (unbuffered && pacer.interval < Self.fasterStream * refresh ? 0 : backlog))
-            : phaseLockedSkip(dueCount: dueCount, horizon: horizon, refresh: refresh, missed: missed, catchingUp: catchingUp)
+        let skipped: Int
+        if phase != nil {
+            skipped = phaseLockedSkip(dueCount: dueCount, horizon: horizon, refresh: refresh, missed: missed, catchingUp: catchingUp)
+        } else if release != nil {
+            guard let drop = release!.select(
+                due: dueCount, at: presentation, minInterval: RefreshRelease.cadenceShare * pacer.interval)
+            else {
+                // Balanced's cadence rule holds the frames for a later refresh: the previous picture stays
+                if shownOnce { counters.repeatedRefreshes += 1 }
+                return nil
+            }
+            skipped = drop
+        } else {
+            // Oldest due frame; skip ahead while more than the backlog would stay due behind it
+            skipped = max(0, dueCount - 1 - (unbuffered && pacer.interval < Self.fasterStream * refresh ? 0 : backlog))
+        }
         let entry = entries[skipped]
         entries.removeSubrange(0...skipped)
         counters.dropped += skipped
@@ -195,6 +223,7 @@ public struct FrameQueue<Frame> {
         entries.removeAll(keepingCapacity: true)
         pacer.reset()
         phase?.reset()
+        release?.reset()
         lastPresentation = nil
         behindSince = nil
         shownOnce = false

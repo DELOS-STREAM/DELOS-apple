@@ -122,6 +122,9 @@ struct StreamScreen: View {
 
     private func begin() {
         guard controller == nil else { return }
+        // Debug builds: the A/B measurement may ask for another pacing mode for this stream (StreamAb, `ab_frame_pacing`)
+        var settings = self.settings
+        settings.framePacing = StreamAb.framePacing(stored: settings.framePacing)
         // The Metal renderer unless the debug switch asks for the display layer (RendererChoice); the Display settings
         // (scale mode, upscaler, refresh rate) go with it
         let device = StreamDevice.current

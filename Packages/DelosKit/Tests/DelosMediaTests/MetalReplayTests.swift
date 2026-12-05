@@ -13,6 +13,8 @@ struct PipelineRun {
     var shown: [MetalPipeline.PresentedFrame] = []
     var counters: VideoPresentationCounters?
     var pixels: (width: Int, height: Int, bytes: [UInt8])?
+    /// The A/B measurement's figures when the run armed it.
+    var ab: AbFrames?
     var intervals: [Double] { zip(shown, shown.dropFirst()).map { $1.presentation - $0.presentation } }
 }
 
@@ -28,14 +30,16 @@ final class VirtualClock: Sendable {
 enum PipelineReplay {
     /// The display link calls back `lead` refreshes before the picture appears. `sources`: the frames' host times
     /// (seconds, whole microseconds) carried as the samples' presentation times; `deadline`: the display link's CPU
-    /// deadline, seconds after the callback (none: the offscreen ticks have no deadline).
+    /// deadline, seconds after the callback (none: the offscreen ticks have no deadline); `ab`: the debug A/B measurement.
     static func run(
         fixture: String, codec: VideoCodec, arrivals: [Double], pacing: FramePacing, fps: Int, display: VirtualDisplay,
-        lead: Double = 1, sources: [Double]? = nil, deadline: Double? = nil
+        lead: Double = 1, sources: [Double]? = nil, deadline: Double? = nil, ab: StreamAb.Config = .off
     ) throws -> PipelineRun {
         let clock = VirtualClock()
-        let pipeline = try #require(MetalPipeline(pacing: pacing, fps: fps, clock: clock.reading))
+        let pipeline = try #require(MetalPipeline(pacing: pacing, fps: fps, clock: clock.reading, ab: ab))
         defer { pipeline.invalidate() }
+        // An armed A/B measurement's first window opens with the run
+        _ = pipeline.abFrames?.drain(now: 0)
         let shown = Mutex<[MetalPipeline.PresentedFrame]>([])
         pipeline.observePresented { frame in shown.withLock { $0.append(frame) } }
         var stream = try ReplayStream(fixture: fixture, codec: codec)
@@ -54,7 +58,8 @@ enum PipelineReplay {
             pipeline.tick(RefreshTick(
                 presentation: tick, refresh: display.refresh, drawable: nil, deadline: deadline.map { callback + $0 }))
         }
-        return PipelineRun(shown: shown.withLock { $0 }, counters: pipeline.counters(), pixels: pipeline.offscreenPixels())
+        return PipelineRun(
+            shown: shown.withLock { $0 }, counters: pipeline.counters(), pixels: pipeline.offscreenPixels(), ab: pipeline.abFrames)
     }
 }
 
