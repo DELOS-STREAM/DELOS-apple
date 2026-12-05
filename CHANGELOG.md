@@ -22,6 +22,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   drops again right away, it comes back at 720p, which a weak connection carries more easily.
 - **Two more PlayStation settings**: Prevent packet loss (Network) keeps the Wi-Fi awake between frames, and on iPhone and
   iPad, Sound on device (Audio) can be turned off to hear the game on a DualSense plugged in by cable.
+- **PlayStation stream waits for a moment**: Leave DELOS for a few seconds during a console stream (to check a message,
+  say) and come back: the same stream continues instead of ending. iPhone, iPad and Apple TV let an app stay connected
+  in the background only for about half a minute, so after that the stream still ends.
 - **SteamGridDB key from your phone**: Settings → Covers → Scan QR code (or "Use your phone" in the key dialog) shows a
   code. Scan it, paste the key on your phone and DELOS checks and saves it, with no typing on a TV remote.
 

@@ -785,7 +785,9 @@ must answer as a paired PC within 4 s and list the game within 5 s. Otherwise th
 Console retries create a fresh console session directly, without looking for a PC record. A result dismissed or left
 while the PC check runs cannot start another stream or show a retry-failure toast. Each launch attempt samples the
 renderer’s cumulative frame count before connecting; only a frame beyond that baseline releases the first-frame wait.
-Ending a console stream by backgrounding the app is client-initiated and shows no host-closed toast.
+A console stream that goes to the background is parked for the system's background time (`BackgroundGrace`, see
+PLAYSTATION.md "Platform limits"); ending it when that time runs out, or at once without it, is client-initiated and shows
+no host-closed toast.
 
 During the stream the screen stays on (`isIdleTimerDisabled`), the system overlays are hidden and the system gestures
 deferred. `Navigator.commandCapture` gives the stream screen every controller and keyboard command first: while the

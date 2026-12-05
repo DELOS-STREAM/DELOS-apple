@@ -12,6 +12,11 @@ public protocol PlayStationStreamActions: AnyObject {
     func create()
     func setMicrophoneMuted(_ muted: Bool)
     func setGyroAim(_ mode: String)
+    /// The app went to the background with the stream running: the session stays open but its pictures and sound are
+    /// dropped and the microphone is muted (PsSessionPark of DELOS for Android).
+    func park()
+    /// The app is back while the session was kept: pictures and sound play again from the next keyframe.
+    func takeBack()
 }
 
 extension StreamMenuCapabilities {

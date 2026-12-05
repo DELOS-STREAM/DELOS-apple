@@ -35,7 +35,33 @@ import Testing
     func create() { calls.values.append("create") }
     func setMicrophoneMuted(_ muted: Bool) { microphoneMuted = muted }
     func setGyroAim(_ mode: String) {}
+    func park() { calls.values.append("park") }
+    func takeBack() { calls.values.append("takeBack") }
 }
+
+/// The system's background time as a test sets it: `granted` nil grants none.
+@MainActor private final class FakeGrace: BackgroundGrace {
+    var granted: Duration?
+    var expired: (@MainActor () -> Void)?
+    private(set) var running = false
+    init(_ granted: Duration?) { self.granted = granted }
+    func begin(expired: @escaping @MainActor () -> Void) -> Duration? {
+        guard let granted else { return nil }
+        self.expired = expired
+        running = true
+        return granted
+    }
+    func end() { running = false }
+}
+
+@MainActor
+private func eventually(_ condition: @MainActor () -> Bool) async {
+    for _ in 0..<500 where !condition() {
+        try? await Task.sleep(for: .milliseconds(2))
+    }
+}
+
+private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFramesPerSecond: 120)
 
 @MainActor struct PlayStationLifecycleTests {
     @Test func h264SelectionAndConsoleResolutionAreRespected() {
@@ -103,6 +129,77 @@ import Testing
         #expect(controller.phase == .ended)
         #expect(calls.values == ["stop"])
         #expect(sessions == 1)
+    }
+
+    /// PsSessionPark of DELOS for Android within the system's background time: the running session stays, and a return
+    /// in time plays the same session again, without a new one.
+    @Test func backgroundParksARunningConsoleSessionAndTheReturnTakesItBack() async {
+        let calls = ConsoleCalls()
+        var sessions = 0
+        let controller = StreamController { sessions += 1; return ConsoleSteps(calls) }
+        controller.menuVariant = .playStation
+        controller.playStationActions = ConsoleActions(calls)
+        let grace = FakeGrace(.seconds(30))
+        controller.backgroundGrace = grace
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        #expect(controller.enteredBackground() == nil)
+        #expect(controller.consoleParked && grace.running)
+        controller.returnedToForeground()
+        #expect(controller.phase == .streaming)
+        #expect(!controller.consoleParked && !grace.running)
+        #expect(calls.values == ["park", "takeBack"])
+        #expect(sessions == 1)
+    }
+
+    /// The park ends before the system's time does: the session is closed as without a park and the time given back.
+    @Test func aParkThatRunsOutClosesTheSessionAndGivesTheTimeBack() async {
+        let calls = ConsoleCalls()
+        let controller = StreamController { ConsoleSteps(calls) }
+        controller.menuVariant = .playStation
+        controller.playStationActions = ConsoleActions(calls)
+        let grace = FakeGrace(StreamController.parkMargin + .milliseconds(20))
+        controller.backgroundGrace = grace
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        _ = controller.enteredBackground()
+        await eventually { calls.values.contains("stop") && !grace.running }
+        #expect(calls.values == ["park", "stop"])
+        #expect(controller.phase == .ended)
+        #expect(!controller.consoleParked && !grace.running)
+        controller.returnedToForeground()
+        #expect(controller.phase == .ended)
+    }
+
+    /// The system ends its time first (its expiration handler): the same clean close.
+    @Test func theSystemEndingTheTimeClosesTheParkedSession() async {
+        let calls = ConsoleCalls()
+        let controller = StreamController { ConsoleSteps(calls) }
+        controller.menuVariant = .playStation
+        controller.playStationActions = ConsoleActions(calls)
+        let grace = FakeGrace(.seconds(30))
+        controller.backgroundGrace = grace
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        _ = controller.enteredBackground()
+        grace.expired?()
+        await eventually { !grace.running }
+        #expect(calls.values == ["park", "stop"])
+        #expect(controller.phase == .ended)
+    }
+
+    /// Without background time (or less than the margin) the stream ends at once, as before.
+    @Test func withoutBackgroundTimeTheConsoleStreamEnds() async {
+        let calls = ConsoleCalls()
+        let controller = StreamController { ConsoleSteps(calls) }
+        controller.menuVariant = .playStation
+        controller.playStationActions = ConsoleActions(calls)
+        controller.backgroundGrace = FakeGrace(.seconds(3))
+        controller.start(display: display)
+        await eventually { controller.phase == .streaming }
+        await controller.enteredBackground()?.value
+        #expect(calls.values == ["stop"])
+        #expect(controller.phase == .ended)
     }
 
     @Test func microphoneMenuOnlyMutesAnExistingCaptureWithoutChangingSettings() {

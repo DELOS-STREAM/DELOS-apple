@@ -175,6 +175,9 @@ struct StreamScreen: View {
         if playStation != nil {
             controller.menuVariant = .playStation
             controller.playStationActions = bridge
+            #if canImport(UIKit)
+            controller.backgroundGrace = SystemBackgroundGrace()
+            #endif
         }
         controller.presentedFrames = { await renderer.presentationCounters()?.totalFrames ?? 0 }
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }

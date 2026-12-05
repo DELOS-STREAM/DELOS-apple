@@ -438,6 +438,8 @@ final class StreamController {
             connected()
         case .terminated(let termination):
             guard phase == .streaming || phase == .connecting else { return }
+            // A parked console session the console ended: nothing is left to keep in the background
+            unpark()?.end()
             if menuVariant == .playStation { endAttempt() }
             stopPlaytime()
             stopStatistics()
@@ -1526,15 +1528,8 @@ final class StreamController {
         inBackground = true
         guard phase == .connecting || phase == .streaming, !suspended, !pictureInPictureShown else { return nil }
         if menuVariant == .playStation {
-            endedByClient = true
-            hideMenu()
-            stopPlaytime()
-            stopStatistics()
-            stopInput()
-            endPictureInPicture()
-            restoreBrightness()
-            phase = .ended
-            return endAttempt()
+            if phase == .streaming, parkConsole() { return nil }
+            return endConsoleForBackground()
         }
         guard pictureInPictureMayStart else { return suspend() }
         let grace = pictureInPictureGrace
@@ -1546,6 +1541,20 @@ final class StreamController {
         }
         pictureInPictureWait = task
         return task
+    }
+
+    /// A console stream that cannot wait in the background ends, as Disconnect does: the game keeps running on the console,
+    /// and the end shows on return.
+    private func endConsoleForBackground() -> Task<Void, Never> {
+        endedByClient = true
+        hideMenu()
+        stopPlaytime()
+        stopStatistics()
+        stopInput()
+        endPictureInPicture()
+        restoreBrightness()
+        phase = .ended
+        return endAttempt()
     }
 
     /// Closes the stream for the background (``enteredBackground()``).
@@ -1573,6 +1582,10 @@ final class StreamController {
         pictureInPictureWait?.cancel()
         pictureInPictureWait = nil
         leavePictureInPicture()
+        if consoleParked {
+            takeBackConsole()
+            return
+        }
         // Back from the app switcher or Control Center without a suspension: the stream ran on, the window has the keyboard
         // again. A suspended stream starts over and sends the clipboard once it runs.
         guard suspended else {
@@ -1583,6 +1596,81 @@ final class StreamController {
         if let brightnessChosen { brightness?.set(brightnessChosen) }
         steps = makeSteps()
         run()
+    }
+
+    // MARK: Console session park
+
+    /// How long a console session waits in the background at most (PsSessionPark.KEEP_MS of DELOS for Android).
+    static let parkKeep: Duration = .seconds(5 * 60)
+    /// Kept back from the time the system grants, so the session is closed cleanly before the app is suspended.
+    static let parkMargin: Duration = .seconds(5)
+    /// The system's time in the background (``SystemBackgroundGrace`` on iPhone, iPad and Apple TV); nil: a console
+    /// session is not kept.
+    @ObservationIgnored var backgroundGrace: (any BackgroundGrace)?
+    /// A console session waits in the background (``parkConsole()``).
+    @ObservationIgnored private(set) var consoleParked = false
+    @ObservationIgnored private var parkTimer: Task<Void, Never>?
+
+    /// Keeps the running console session while the app is away (PsSessionPark, DelosStreamActivity.java:1501): its
+    /// heartbeats and controller state go on, pictures and sound are dropped. Android keeps it for 5 minutes; iOS suspends
+    /// the app, so here it lasts only as long as the system's background time allows, less ``parkMargin``. False where the
+    /// system grants none.
+    private func parkConsole() -> Bool {
+        guard let actions = playStationActions, let grace = backgroundGrace,
+              let granted = grace.begin(expired: { [weak self] in self?.parkExpired() }) else { return false }
+        let keep = min(Self.parkKeep, granted - Self.parkMargin)
+        guard keep > .zero else {
+            grace.end()
+            return false
+        }
+        consoleParked = true
+        hideMenu()
+        restoreBrightness()
+        actions.park()
+        DiagLog.i("PlayStation", "Session parked for \(Int(keep / .seconds(1))) s")
+        parkTimer = Task { [weak self] in
+            try? await Task.sleep(for: keep)
+            guard !Task.isCancelled else { return }
+            self?.parkExpired()
+        }
+        return true
+    }
+
+    /// The park's time ran out while the app is still away: the session is closed, as without a park, and the system's
+    /// time is given back once it is.
+    @discardableResult
+    func parkExpired() -> Task<Void, Never>? {
+        guard let grace = unpark() else { return nil }
+        guard phase == .streaming else {
+            grace.end()
+            return nil
+        }
+        DiagLog.i("PlayStation", "Parked session closed: the background time ran out")
+        let closed = endConsoleForBackground()
+        return Task {
+            await closed.value
+            grace.end()
+        }
+    }
+
+    /// The app is back within the park: the same session plays again (PsSessionPark.take). A session the console ended
+    /// meanwhile shows its end.
+    private func takeBackConsole() {
+        unpark()?.end()
+        guard phase == .streaming else { return }
+        DiagLog.i("PlayStation", "Parked session taken back")
+        if let brightnessChosen { brightness?.set(brightnessChosen) }
+        playStationActions?.takeBack()
+        focusGained()
+    }
+
+    /// Ends the park and returns the system's time to give back; nil when no session was parked.
+    private func unpark() -> (any BackgroundGrace)? {
+        guard consoleParked else { return nil }
+        consoleParked = false
+        parkTimer?.cancel()
+        parkTimer = nil
+        return backgroundGrace
     }
 
     // MARK: Picture in Picture

@@ -264,6 +264,28 @@ final class PlayStationLiveStream: StreamSteps {
         await session.setMicrophoneMuted(muted)
     }
     func setGyroAim(mode: String, horizontal: Int, vertical: Int) { controls.setGyroAim(mode: mode, horizontal: horizontal, vertical: vertical) }
+
+    /// The microphone was muted for the park and is turned on again when the session is taken back.
+    private var mutedForPark = false
+
+    /// The app went to the background (``StreamController``'s park, PsSessionPark of DELOS for Android): the session keeps
+    /// its heartbeats, acks and controller state, pictures and sound are dropped, and the microphone is muted.
+    func park() {
+        receiver.park()
+        if let microphone, !microphone.muted {
+            mutedForPark = true
+            Task { await setMicrophoneMuted(true) }
+        }
+    }
+
+    /// The app is back within the park: sound plays again and the picture from the next keyframe, which is asked for now.
+    func takeBack() {
+        receiver.takeBack()
+        if mutedForPark {
+            mutedForPark = false
+            Task { await setMicrophoneMuted(false) }
+        }
+    }
 }
 
 /// A stream reference that threads off the main actor read (the microphone's audio thread, the keep-alive pings).
@@ -307,6 +329,44 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     private func packetArrived() { packetLock.withLock { packetSinceReconnect = true } }
 
+    /// While parked, what the console sends is dropped; once taken back, pictures wait for a keyframe (the decoder saw none
+    /// of the frames in between), which is asked for again every second until it comes.
+    private enum Playback { case playing, parked, awaitingKeyframe(dropped: Int) }
+    private var playback = Playback.playing
+
+    func park() {
+        packetLock.withLock { playback = .parked }
+        if audioReady { audio.stop() }
+    }
+
+    func takeBack() {
+        packetLock.withLock { playback = .awaitingKeyframe(dropped: 0) }
+        if audioReady { audio.start() }
+        keyframe?(false)
+    }
+
+    /// Whether a video unit plays: none while parked, and after the park only from a keyframe on. True when it asks for
+    /// one more keyframe.
+    private func admitVideo(keyFrame: Bool) -> (play: Bool, askKeyframe: Bool) {
+        packetLock.withLock {
+            switch playback {
+            case .playing: return (true, false)
+            case .parked: return (false, false)
+            case .awaitingKeyframe(let dropped):
+                if keyFrame {
+                    playback = .playing
+                    return (true, false)
+                }
+                playback = .awaitingKeyframe(dropped: dropped + 1)
+                return (false, (dropped + 1) % max(1, fps) == 0)
+            }
+        }
+    }
+
+    private var audioParked: Bool {
+        packetLock.withLock { if case .parked = playback { true } else { false } }
+    }
+
     init(video: VideoOutput, audio: AudioOutput, hdr: Bool, hevc: Bool, fps: Int, buffer: (start: Int, max: Int),
          swapChannels: Bool = false, events: AsyncStream<StreamEvent>.Continuation) {
         self.video = video
@@ -347,6 +407,9 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     func psStreamVideo(_ unit: PSVideoAccessUnit) {
         guard videoReady else { return }
         packetArrived()
+        let admitted = admitVideo(keyFrame: unit.isIDRFrame)
+        if admitted.askKeyframe { keyframe?(false) }
+        guard admitted.play else { return }
         if video.submit(annexB: unit.data, frameNumber: unit.frameNumber, keyFrame: unit.isIDRFrame, receiveTimeUs: unit.receiveTimeUs,
                         hostTimeUs: clock.sourceTimeUs(index: unit.frameNumber, receivedUs: unit.receiveTimeUs), hdr: hdr) == .needIDRFrame {
             keyframe?(unit.referenceRewritten)
@@ -358,6 +421,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     func psStreamAudio(opus: [UInt8], frameIndex: Int) {
         guard audioReady else { return }
         packetArrived()
+        guard !audioParked else { return }
         audio.receiveAudioUnit()
         for packet in jitter.offer(opus, index: frameIndex) {
             if let packet { packet.withUnsafeBytes { audio.decodeAndPlay($0, countUnit: false) } }
