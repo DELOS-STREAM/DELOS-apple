@@ -408,7 +408,10 @@ struct StreamStatsOverlay: View {
         .frame(maxWidth: .infinity, minHeight: px(M.statsCompactHeight), alignment: .leading)
         .background {
             ZStack {
-                GlassShape(shape, tint: colors.bg.opacity(0.72), role: .panel)
+                // Frosted glass as Android's notch window (owner, 2026-12-06: Liquid Glass did not suit the notch; Full keeps it): the
+                // system's blur under Android's 72 % plate
+                shape.fill(.ultraThinMaterial)
+                shape.fill(colors.bg.opacity(0.72).color)
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
                     startPoint: .leading, endPoint: .trailing))
