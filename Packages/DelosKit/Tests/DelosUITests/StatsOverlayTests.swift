@@ -168,25 +168,24 @@ import Testing
         }
     }
 
-    @Test func atTheTopThePillStaysClearOfTheTallestCardAndTheHeadOnEveryStage() {
-        #expect(M.compactStatsBottom(safeTop: 0) == 110)
+    @Test func theNotchStaysClearOfTheTallestCardAndTheHeadOnEveryStage() {
+        #expect(M.compactStatsBottom(safeTop: 0) == M.statsCompactHeight)
         for textScale in scales {
             for (name, stage) in stages(textScale) {
                 let head = StreamMenu.headTop(stage)
                 #expect(M.compactStatsBottom(safeTop: 0) < M.tallestCardTop(safeTop: 0), "\(name)")
                 #expect(M.compactStatsBottom(safeTop: 0) < head, "\(name) at \(textScale)")
-                #expect(M.compactStatsClearOfMenu(top: true, safeTop: 0, headTop: head), "\(name) at \(textScale)")
-                // At the bottom edge it would lie on the dock
-                #expect(!M.compactStatsClearOfMenu(top: false, safeTop: 0, headTop: head), "\(name) at \(textScale)")
+                #expect(M.compactStatsClearOfMenu(safeTop: 0, headTop: head), "\(name) at \(textScale)")
             }
         }
     }
 
     @Test func aDeepCutoutAtTheTopPushesThePillIntoTheCardSoItHides() {
         let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080)))
-        #expect(M.compactStatsClearOfMenu(top: true, safeTop: 9, headTop: head))
-        #expect(!M.compactStatsClearOfMenu(top: true, safeTop: 10, headTop: head))
-        #expect(!M.compactStatsClearOfMenu(top: true, safeTop: 40, headTop: head))
+        // The card's margin is 120 from the stage's top (Android CompactStatsMenuTest: 55 stays, 56 hides)
+        #expect(M.compactStatsClearOfMenu(safeTop: 55, headTop: head))
+        #expect(!M.compactStatsClearOfMenu(safeTop: 56, headTop: head))
+        #expect(!M.compactStatsClearOfMenu(safeTop: 90, headTop: head))
     }
 
     @Test func theHeadTopFollowsTheDock() {

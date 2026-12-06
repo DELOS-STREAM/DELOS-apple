@@ -664,11 +664,11 @@ struct StreamContent: View {
     }
 
     /// Whether the overlay as it is now stays over the open menu (Android `StreamStatsPanel.staysInMenu`): Full in the top-left
-    /// corner rolled up to its header, Compact at the top edge where it touches no part of the menu.
+    /// corner rolled up to its header, the Compact notch where it touches no part of the menu.
     private var statsStaysInMenu: Bool {
         let position = settings.statsPosition
         guard controller.statisticsOverlay == .compact else { return position == .topLeft }
-        return StreamMenuLayout.compactStatsClearOfMenu(top: position.top, safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage))
+        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage))
     }
 
     /// Where the statistics that stay over the open menu lie, stage pixels; nil while none do (Android

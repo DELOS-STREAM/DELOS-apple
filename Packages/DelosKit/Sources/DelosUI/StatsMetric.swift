@@ -25,13 +25,13 @@ enum StatsMetric: Int, CaseIterable, Sendable {
         }
     }
 
-    /// The three readings Compact keeps in view (StatsMetric.kt:15).
-    static let pins: [StatsMetric] = [.drawn, .rtt, .loss]
+    /// The four readings Compact keeps in view (StatsMetric.kt:15-16; owner 2026-12-06: the total latency joined them).
+    static let pins: [StatsMetric] = [.drawn, .rtt, .complete, .loss]
 
     /// The sections, in the order Compact pages through them (StatsMetric.kt:16-25).
     static let pages: [[StatsMetric]] = [
         [.received, .decoded, .low, .jitter, .judder],
-        [.complete, .host, .decode, .queue],
+        [.host, .decode, .queue],
         [.wait, .handoff, .render, .upscale],
         [.generation, .pyrowave, .colour, .sharpen],
         [.variation, .target, .receiveRate],

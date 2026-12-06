@@ -237,8 +237,8 @@ enum StreamMenuLayout {
     /// sunk tile's ring.
     static let popoverBottom = 322.0
     static let caretMinInset = 72.0
-    /// The card's gap to the left, right and top edges of the stage. It clears the Compact statistics pill at the top edge
-    /// (bottom edge 110, ``compactStatsBottom(safeTop:)``) by 10, so the pill can stay over the open menu.
+    /// The card's gap to the left, right and top edges of the stage. It clears the Compact statistics notch at the top edge
+    /// (bottom edge 64, ``compactStatsBottom(safeTop:)``) by 56, so the notch can stay over the open menu.
     static let popoverMargin = 120.0
     static let hiddenScale = 0.86
 

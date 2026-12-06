@@ -6,8 +6,8 @@ import SwiftUI
 
 /// The statistics overlay as approved in `build/stats-proto` (DELOS for Android `StatsOverlay`, StatsOverlay.kt:79-150, #162):
 /// Full is the C panel (660 stage px, a 62 % plate of Liquid Glass with an accent wash, the frame-time trace, grouped
-/// two-column readings) in the profile's corner (`ui_stats_position`); Compact the F capsule (Liquid Glass, the sign, three
-/// pins, one cross-fading page of fixed slots spread over the remaining width, the page marker) at the top or bottom edge.
+/// two-column readings) in the profile's corner (`ui_stats_position`); Compact the F notch (Liquid Glass, the sign, four
+/// pins, one cross-fading page of fixed slots spread over the remaining width, the page marker) hanging from the top edge.
 /// Every reading has a fixed right-aligned JetBrains Mono slot; an unavailable one shows "—".
 ///
 /// [motion] is the panel's appearing and going and Full's roll-up under the open menu (``StatsMotion``); [pageEpoch] is when
@@ -169,7 +169,7 @@ struct StreamStatsOverlay: View {
             ZStack {
                 GlassShape(shape, tint: colors.bg.opacity(0.62), role: .panel)
                 shape.fill(LinearGradient(
-                    stops: [.init(color: colors.accent.opacity(0.1).color, location: 0), .init(color: .clear, location: 1)],
+                    stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 1)],
                     startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)))
                     .mask(alignment: .top) { Rectangle().frame(height: spx(58)) }
             }
@@ -311,13 +311,16 @@ struct StreamStatsOverlay: View {
 
     // MARK: Compact
 
-    /// The F capsule at its fixed stage size (Android `CompactStrip`, StatsOverlay.kt:268-337): a 64 px pill, labels 16 px,
-    /// readings 22 px and the three pinned readings 24 px; at most ``StreamMenuLayout/statsCompactPageSlots`` readings per
+    /// The F notch at its fixed stage size (Android `CompactStrip`, StatsOverlay.kt:268-337): a 64 px notch, labels 16 px,
+    /// readings 22 px and the four pinned readings 24 px; at most ``StreamMenuLayout/statsCompactPageSlots`` readings per
     /// page, spread over the width between the pins and the page marker. It does not grow with the interface scale.
     private func compactPill(now: Double, readings: [String], labels: [String]) -> some View {
-        let shape = Capsule()
-        let grown = motion.pill.value(at: now)
         let px = { (value: Double) in stage.px(value) }
+        // CompactNotchShape (StatsOverlay.kt): square where it meets the top edge, fully round below
+        let round = px(M.statsCompactHeight) / 2
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: round, bottomTrailingRadius: round, topTrailingRadius: 0)
+        let grown = motion.pill.value(at: now)
+        let shown = min(max(motion.readings.value(at: now), 0), 1)
         let labelFont = DelosFonts.monoFont(px(16))
         let zero = DelosFonts.width("0", DelosFonts.monoFont(px(22), weight: 650))
         let pinZero = DelosFonts.width("0", DelosFonts.monoFont(px(24), weight: 650))
@@ -399,29 +402,33 @@ struct StreamStatsOverlay: View {
                 }
             }
         }
-        .opacity(min(max(motion.readings.value(at: now), 0), 1))
+        .opacity(shown)
+        .offset(y: -(1 - min(motion.readings.value(at: now), 1)) * px(Motion.rise))
         .padding(.horizontal, px(28))
         .frame(maxWidth: .infinity, minHeight: px(M.statsCompactHeight), alignment: .leading)
         .background {
             ZStack {
                 GlassShape(shape, tint: colors.bg.opacity(0.72), role: .panel)
                 shape.fill(LinearGradient(
-                    stops: [.init(color: colors.accent.opacity(0.1).color, location: 0), .init(color: .clear, location: 0.42)],
+                    stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
                     startPoint: .leading, endPoint: .trailing))
             }
         }
         .clipShape(shape)
-        .overlay { shape.strokeBorder(colors.line.color, lineWidth: px(1)) }
-        // Appearing, the pill grows out of its centre on the popover spring, scaling and fading in, then its readings fade
-        // in; going, the reverse
-        .scaleEffect(x: Motion.popFromPill + (1 - Motion.popFromPill) * grown, y: Motion.popFromScale + (1 - Motion.popFromScale) * grown)
-        .opacity(min(max(grown, 0), 1))
+        // No outline where the notch meets the top edge
+        .overlay { shape.strokeBorder(colors.line.color, lineWidth: px(1)).mask { Rectangle().padding(.top, px(1)) } }
+        // Appearing, the notch slides down out of the top edge on the popover spring, held at its place (it never leaves the
+        // edge), then its readings slide in after it and fade; going, the reverse (StatsOverlay.kt)
+        .offset(y: -(1 - min(grown, 1)) * px(M.statsCompactHeight))
+        .opacity(grown > 0 ? 1 : 0)
         .padding(.leading, px(M.statsEdgeInset + stage.safe.leading))
         .padding(.trailing, px(M.statsEdgeInset + stage.safe.trailing))
-        .padding(.top, position.top ? px(M.statsEdgeInset + stage.safe.top) : 0)
-        .padding(.bottom, position.top ? 0 : px(M.statsEdgeInset + stage.safe.bottom))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: position.top ? .top : .bottom)
+        .padding(.top, px(stage.safe.top))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+
+    /// The accent wash at the start of both plates (StatsOverlay.kt `STATS_WASH_ALPHA`, owner 2026-12-06: was 0.1).
+    static let washAlpha = 0.05
 
     /// The Compact page shown at [date] on the clock that started at [epoch] (Android `pageNow`).
     static func page(at date: Date, epoch: Date, count: Int) -> Int {

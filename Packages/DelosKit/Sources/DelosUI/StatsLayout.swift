@@ -3,10 +3,11 @@ import SwiftUI
 /// The statistics overlay's and the Screenshot button's numbers (Android `StreamMenuLayout`, StreamMenuLayout.kt:371-397, #162),
 /// stage pixels.
 extension StreamMenuLayout {
-    /// Both statistics overlays keep this stage margin (plus safe insets) from the screen edges next to them.
+    /// Both statistics overlays keep this stage margin (plus safe insets) from the screen edges next to them; the Compact notch
+    /// keeps it from the sides only and hangs from the top edge (StreamMenuLayout.kt:371-376, owner 2026-12-06).
     static let statsEdgeInset = 46.0
     static let statsCompactHeight = 64.0
-    /// The most readings one Compact page shows besides the three pinned ones (owner, 2026-12-05).
+    /// The most readings one Compact page shows besides the four pinned ones (owner, 2026-12-05).
     static let statsCompactPageSlots = 4
     /// Full's width at text scale 1 (it grows with the text), and its height rolled up over the menu: 12 px padding, its
     /// header line (the 27 px drawn FPS) and 12 px.
@@ -41,28 +42,25 @@ extension StreamMenuLayout {
     /// the safe area (``maxHeight(stageHeight:lift:top:margin:)``).
     static func tallestCardTop(safeTop: Double) -> Double { max(popoverMargin, safeTop + popoverMargin / 2) }
 
-    /// The bottom edge of the Compact statistics pill at the top edge: ``statsEdgeInset`` below the stage's safe top
-    /// (Android `compactStatsBottom`).
-    static func compactStatsBottom(safeTop: Double) -> Double { statsEdgeInset + safeTop + statsCompactHeight }
+    /// The bottom edge of the Compact statistics notch, which hangs from the stage's safe top (Android `compactStatsBottom`).
+    static func compactStatsBottom(safeTop: Double) -> Double { safeTop + statsCompactHeight }
 
-    /// Whether the Compact statistics pill stays in view over the open stream menu (Android `compactStatsClearOfMenu`, owner
-    /// 2026-12-05): only at the top edge (the dock is at the bottom), and only where it touches no part of the menu: it ends
-    /// above the tallest popover card and above the dock's head ([headTop]). It hides where it would not fit (a deep cutout
-    /// at the top).
-    static func compactStatsClearOfMenu(top: Bool, safeTop: Double, headTop: Double) -> Bool {
-        guard top else { return false }
+    /// Whether the Compact statistics notch stays in view over the open stream menu (Android `compactStatsClearOfMenu`, owner
+    /// 2026-12-05/06): only where it touches no part of the menu: it ends above the tallest popover card and above the dock's
+    /// head ([headTop]). It hides where it would not fit (a deep cutout at the top).
+    static func compactStatsClearOfMenu(safeTop: Double, headTop: Double) -> Bool {
         let bottom = compactStatsBottom(safeTop: safeTop)
         return bottom < tallestCardTop(safeTop: safeTop) && bottom < headTop
     }
 
     /// Where the statistics overlay that stays over the open menu lies on a stage [stageWidth] across with [safe] insets
-    /// (Android `statsMenuBox`): the Compact pill across the top, or Full in the top-left corner rolled up to its header,
+    /// (Android `statsMenuBox`): the Compact notch across the top, or Full in the top-left corner rolled up to its header,
     /// which grows with the [textScale].
     static func statsMenuBox(compact: Bool, safe: EdgeInsets, stageWidth: Double, textScale: Double) -> StageBox {
         let left = statsEdgeInset + safe.leading
         let top = statsEdgeInset + safe.top
         return compact
-            ? StageBox(left: left, top: top, right: stageWidth - statsEdgeInset - safe.trailing, bottom: compactStatsBottom(safeTop: safe.top))
+            ? StageBox(left: left, top: safe.top, right: stageWidth - statsEdgeInset - safe.trailing, bottom: compactStatsBottom(safeTop: safe.top))
             : StageBox(left: left, top: top, right: left + statsFullWidth * textScale, bottom: top + statsFullHeaderHeight * textScale)
     }
 
