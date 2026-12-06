@@ -542,6 +542,7 @@ struct StreamContent: View {
                 if let statistics = controller.statistics {
                     StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
                                        motion: statsMotion, pageEpoch: statsPageEpoch)
+                        .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
                 }
                 if let notice = controller.connectionNotice {
                     StreamConnectionNotice(text: notice)
@@ -755,6 +756,16 @@ struct StreamContent: View {
 
 /// True while the video covers the whole screen: the animated background behind it is not drawn then, so it costs the
 /// GPU nothing during the stream.
+/// A PlayStation stream's statistics on their calmer plate (Android StreamStatsPanel.android.kt:309); a PC's keep the theme.
+private struct PlayStationStatsColors: ViewModifier {
+    let on: Bool
+    @Environment(\.delosColors) private var colors
+
+    func body(content: Content) -> some View {
+        content.environment(\.delosColors, on ? .playStationStats : colors)
+    }
+}
+
 struct VideoCoversBackdrop: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }

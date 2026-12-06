@@ -113,11 +113,14 @@ public struct DelosColors: Equatable, Sendable {
 
     /// The fixed, always-dark console palette, independent of the current PC profile.
     public static let playStation = DelosColors(playStation: ())
+    /// The statistics overlays' colours in a PlayStation stream (Android `playStationStatsColors`, PsShell.kt:59-63): the
+    /// same deep background with a quarter of the navy's saturation (owner, 2026-12-06: the navy plate read too blue).
+    static let playStationStats = DelosColors(playStation: (), bg: hsl(220, 25, 7))
 
-    private init(playStation: Void) {
+    private init(playStation: Void, bg: RGBA = hsl(220, 85, 7)) {
         dark = true; materialYou = false
         baseHue = 220; accentHue = 212; accent2Hue = 205; accent3Hue = 190
-        bg = hsl(220, 85, 7); bg2 = hsl(218, 80, 12)
+        self.bg = bg; bg2 = hsl(218, 80, 12)
         surface = hsl(216, 60, 16, 0.72); surface2 = hsl(214, 62, 21, 0.84); surface3 = hsl(214, 58, 25, 0.94)
         line = hsl(210, 80, 75, 0.16)
         text = hsl(210, 40, 97); text2 = hsl(212, 45, 80); text3 = hsl(214, 30, 62)
