@@ -62,14 +62,16 @@ struct PlayStationStartContent: View {
         // The places enter one after the other as the PC page's do (Android's CircleItem and Heading stagger themselves)
         VStack(spacing: stage.px(48)) {
             Heading(title: profileName.map { L("devices_start_greeting", $0) } ?? L("devices_start_welcome"),
-                    sub: L(world.store.consoles.isEmpty ? "ps_start_pair_note" : "ps_start_choose_note"))
+                    sub: L(world.store.consoles.isEmpty ? "ps_start_pair_note" : "ps_start_choose_note"), small: true)
                 .staggerEntrance(index: 0)
             CircleRow {
                 ForEach(Array(world.store.consoles.enumerated()), id: \.element.id) { index, console in
                     FocusItem(id: "ps-\(console.id)", model: focus, menu: { menu(console) }, action: {
                         (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
                     }) { focused in
-                        CircleItem(icon: PlayStationConsoleIcon.glyph(console), label: console.name, meta: L("ps_console_meta"),
+                        // The model comes from the console's target, never a fixed one (#180)
+                        CircleItem(icon: PlayStationConsoleIcon.glyph(console), label: console.name,
+                                   meta: L("ps_console_meta", PlayStationConsoleIcon.isPS5(console) ? "PS5" : "PS4"),
                                    selected: false, focused: focused)
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
@@ -79,16 +81,14 @@ struct PlayStationStartContent: View {
                 }
                 .staggerEntrance(index: min(world.store.consoles.count + 1, Motion.staggerCap))
             }
-            FocusItem(id: "ps-settings", model: focus, action: { settings?() }) { focused in
-                PillButton(label: L("ps_settings_title"), icon: Symbols.settings, focused: focused)
+            // The trademark and non-affiliation notice hangs under the pill (StartPill), so both sides stay level (#179)
+            StartPill(notice: L("ps_notice"), place: min(world.store.consoles.count + 2, Motion.staggerCap)) {
+                FocusItem(id: StartFocus.psSettings, model: focus, action: { settings?() }) { focused in
+                    PillButton(label: L("ps_settings_title"), icon: Symbols.settings, focused: focused)
+                }
             }
-            .staggerEntrance(index: min(world.store.consoles.count + 2, Motion.staggerCap))
-            Text(L("ps_notice"))
-                .font(DelosFonts.figtree(stage.tpx(18)))
-                .foregroundStyle(colors.text3.color).multilineTextAlignment(.center)
-                .frame(maxWidth: stage.px(1200))
-                .staggerEntrance(index: min(world.store.consoles.count + 3, Motion.staggerCap))
         }
+        .startLift()
         .entranceScope()
     }
     private func menu(_ console: PSConsoleRecord) -> ContextMenu {
@@ -141,7 +141,8 @@ enum PlayStationConsoleIcon {
     static func glyph(ps5: Bool) -> String { ps5 ? Symbols.consolePs5 : Symbols.consolePs4 }
 
     /// A saved console, by its saved target (Android `c.console.target.ps5`).
-    static func glyph(_ console: PSConsoleRecord) -> String {
-        glyph(ps5: PSTarget(rawValue: console.targetRawValue)?.isPS5 ?? true)
-    }
+    static func glyph(_ console: PSConsoleRecord) -> String { glyph(ps5: isPS5(console)) }
+
+    /// Whether a saved console is a PS5, by its saved target; a PS4 otherwise (#180).
+    static func isPS5(_ console: PSConsoleRecord) -> Bool { PSTarget(rawValue: console.targetRawValue)?.isPS5 ?? true }
 }

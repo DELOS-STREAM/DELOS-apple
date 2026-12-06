@@ -133,8 +133,10 @@ struct StreamScreen: View {
         var options = settings.videoRenderOptions(
             displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, decodable: device.decodable,
             displaySupportsHDR: device.hdrDisplay)
+        // This console model's PlayStation settings (#180): a PS4 and a PS5 keep their own
+        let consoleSettings = PlayStationSettings(ps5: playStation?.console.target.isPS5 ?? true)
         if playStation != nil {
-            options.frameGeneration = FrameGenerationSettings(value: PlayStationSettings().string(SettingKey.frameGeneration.rawValue))
+            options.frameGeneration = FrameGenerationSettings(value: consoleSettings.string(SettingKey.frameGeneration.rawValue))
         }
         let made = RendererChoice.current.makeRenderer(
             pacing: settings.framePacing, fps: settings.streamFPS(refreshRate: device.maxFramesPerSecond), options: options)
@@ -168,6 +170,7 @@ struct StreamScreen: View {
                     preventPacketLoss: ps.settings.bool(.preventPacketLoss), renderer: renderer)
                 steps.setGyroAim(mode: ps.gyroAim.mode, horizontal: ps.gyroAim.horizontal, vertical: ps.gyroAim.vertical)
                 bridge.stream = steps
+                bridge.settings = PlayStationSettings(ps5: ps.console.target.isPS5)
                 return steps
             }
             return LiveStream(hosts: hosts, hostID: hostID, appID: appID, settings: settings, renderer: renderer) { text, kind in
@@ -234,9 +237,9 @@ struct StreamScreen: View {
             controller.rumbleIntensityChosen = { keepSettings([SettingKey.controllerRumbleIntensity.rawValue: .int($0)]) }
         }
         if playStation != nil {
-            let consoleSettings = controller.playStationSettings
-            controller.statisticsChosen = { PlayStationSettings().keepStatisticsOverlay($0) }
-            controller.onScreenOpacityChosen = { PlayStationSettings().set(SettingKey.oscOpacity.rawValue, $0) }
+            controller.playStationSettings = consoleSettings
+            controller.statisticsChosen = { consoleSettings.keepStatisticsOverlay($0) }
+            controller.onScreenOpacityChosen = { consoleSettings.set(SettingKey.oscOpacity.rawValue, $0) }
             controller.rumblePresetChosen = { consoleSettings.set("list_rumble_feel", $0.rawValue) }
             controller.rumbleIntensityChosen = { consoleSettings.set("controller_rumble_intensity", $0) }
             controller.videoScaleModeChosen = { mode in

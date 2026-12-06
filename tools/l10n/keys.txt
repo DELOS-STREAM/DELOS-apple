@@ -435,7 +435,6 @@ shell_side_theme_light
 shell_side_background
 shell_side_sounds
 shell_side_haptics
-shell_side_all_settings
 shell_side_show_hidden
 shell_side_hidden_on
 shell_side_hidden_on_this_pc
@@ -2009,3 +2008,9 @@ stats_overlay_sign
 stats_overlay_fps_drawn
 stats_overlay_chart_target
 stats_overlay_unmeasured
+devices_pc_settings
+devices_start_notice
+ps_model_note
+ps_settings_model
+ps_model_ps5_meta
+ps_model_ps4_meta

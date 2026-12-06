@@ -256,7 +256,6 @@ struct SideMenu: View {
     let appearance: Appearance
     /// A quick setting [id] was stepped by a direction (1 or -1).
     let onStep: @MainActor (_ id: String, _ direction: Int) -> Void
-    let onSettings: @MainActor () -> Void
     /// The "Show hidden apps" row, while a game of the open library is hidden or it is on (nil: no row).
     var hidden: HiddenRow? = nil
     /// While a touch drag owns the menu, its opening progress (``SideMenuDrag``): the panel follows it instead of its
@@ -270,7 +269,6 @@ struct SideMenu: View {
     static let width = SideMenuStyle.width
     /// How far the focused row's scale, ring and glow reach beyond the rows' place at the sides and above and below.
     static let glowSide = 40.0, glowVertical = 56.0
-    static let settingsID = "side-settings"
     static let hiddenID = "side-hidden"
 
     /// What the "Show hidden apps" row shows: its switch and the count of hidden games under its label.
@@ -301,13 +299,11 @@ struct SideMenu: View {
                         ForEach(Array(quick.enumerated()), id: \.element.id) { index, row in
                             sideRow(row, place: index + 1) { onStep(row.id, 1) }
                         }
-                        sideRow(SettingRow(
-                            id: Self.settingsID, tab: .stream, section: "", icon: Symbols.settings, label: L("shell_side_all_settings"),
-                            value: .action(label: nil), help: ""), place: quick.count + 1, action: onSettings)
+                        // No settings row (#179): the start screen's PC settings pill and the top navigation open Settings
                         if let hidden {
                             sideRow(SettingRow(
                                 id: Self.hiddenID, tab: .stream, section: "", icon: Symbols.visibility, label: L("shell_side_show_hidden"),
-                                value: .toggle(hidden.showing), help: "", note: hidden.note), place: quick.count + 2) { onStep(Self.hiddenID, 1) }
+                                value: .toggle(hidden.showing), help: "", note: hidden.note), place: quick.count + 1) { onStep(Self.hiddenID, 1) }
                         }
                     }
                     // One plate glides between the rows (`SettingRowList`'s `RowGlideHost`), as in Settings

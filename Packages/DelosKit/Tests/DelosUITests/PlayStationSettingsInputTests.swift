@@ -35,7 +35,7 @@ import Testing
     }
 
     @Test func aControllerFlipsTheConsolesAmbientModeEveryTimeAndReachesItsRows() async {
-        let shell = ShellHarness(root: .playStationSettings)
+        let shell = ShellHarness(root: .playStationSettings(ps5: true))
         let settings = shell.fx.playStationSettings
         await shell.host.until { shell.focused == "list_resolution" }
         shell.letGatesPass()

@@ -24,8 +24,8 @@ public enum Screen: Hashable, Sendable {
     case stream(hostID: String, appID: Int)
     /// A stream of the paired PlayStation console [consoleID].
     case playStationStream(consoleID: String)
-    /// The PlayStation settings (the PlayStation tab's button).
-    case playStationSettings
+    /// The PlayStation settings of a PS5 ([ps5]) or a PS4 (#180): the PlayStation tab's button asks which first.
+    case playStationSettings(ps5: Bool)
     /// Settings: the tabs, the rows of the selected one and the help of the focused row.
     case settings
     /// The paired PCs and what can be done with each (Android's `Screen.Devices`).

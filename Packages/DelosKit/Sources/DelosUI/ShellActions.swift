@@ -42,12 +42,13 @@ final class ShellActions {
 
     var feedback: Feedback? { layers.feedback }
 
-    /// The start screen's first focus: the default PC, else the first paired PC that is online, else the first one,
-    /// else "Pair a new PC".
+    /// The start screen's first focus: where it was on the PC side, else the first PC from the left, else "Pair a new PC"
+    /// (``StartFocus``, owner 2026-12-06).
+    /// Where the focus was on each side of the start screen, for as long as this shell runs.
+    let startFocusMemory = StartFocus()
+
     func startFocus() -> String {
-        let paired = hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }
-        let pc = paired.first { $0.id == profiles.startup.defaultPC } ?? paired.first { $0.reachability == .online } ?? paired.first
-        return pc.map { StartScreen.pcID($0.id) } ?? "pair"
+        startFocusMemory.pc(hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }.map(\.id))
     }
 
     // MARK: PCs

@@ -65,6 +65,5 @@ import Testing
 
     @Test func aRowThatIsNotAQuickSettingChangesNothing() {
         #expect(QuickSettings.step(AppearanceForm.palette, by: 1, from: Appearance()) == nil)
-        #expect(QuickSettings.step(SideMenu.settingsID, by: 1, from: Appearance()) == nil)
     }
 }

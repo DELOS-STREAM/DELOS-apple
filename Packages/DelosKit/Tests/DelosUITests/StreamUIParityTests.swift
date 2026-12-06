@@ -93,7 +93,7 @@ import Testing
 
     @Test func playStationSettingsReturnsToStart() {
         let navigator = Navigator(root: .start)
-        navigator.push(.playStationSettings)
+        navigator.push(.playStationSettings(ps5: true))
         #expect(navigator.back())
         #expect(navigator.current == .start)
     }

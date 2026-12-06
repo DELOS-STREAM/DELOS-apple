@@ -5,6 +5,29 @@ import Testing
 
 @MainActor
 struct PlayStationSettingsTests {
+    /// A PS4 starts from the PS5's settings with what a PS4 streams, then keeps its own (Android PsPrefsModelTest, #180).
+    @Test func aPs4StartsFromThePs5SettingsWithAPs4PictureThenKeepsItsOwn() {
+        let ps5Suite = "ps5-test-\(UUID())", ps4Suite = "ps4-test-\(UUID())"
+        defer {
+            UserDefaults(suiteName: ps5Suite)!.removePersistentDomain(forName: ps5Suite)
+            UserDefaults(suiteName: ps4Suite)!.removePersistentDomain(forName: ps4Suite)
+        }
+        let ps5 = PlayStationSettings(defaults: PlayStationSettings.defaults(ps5: true, ps5Suite: ps5Suite, ps4Suite: ps4Suite))
+        ps5.set("ps_swap_channels", true)
+        ps5.hdr = true
+        ps5.set("list_resolution", "1920x1080")
+        let ps4 = PlayStationSettings(defaults: PlayStationSettings.defaults(ps5: false, ps5Suite: ps5Suite, ps4Suite: ps4Suite))
+        #expect(ps4.bool("ps_swap_channels"))
+        #expect(ps4.string("list_resolution") == "1280x720")
+        #expect(ps4.string("video_format") == "neverh265")
+        #expect(!ps4.hdr)
+        ps4.set("list_fps", "30")
+        ps5.set("ps_swap_channels", false)
+        let again = PlayStationSettings(defaults: PlayStationSettings.defaults(ps5: false, ps5Suite: ps5Suite, ps4Suite: ps4Suite))
+        #expect(again.string("list_fps") == "30")
+        #expect(again.bool("ps_swap_channels"))
+    }
+
     @Test func consoleSnapshotLoadsPictureInputAndOverlayFromItsOwnSuite() {
         let suite = "ps-settings-test-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!

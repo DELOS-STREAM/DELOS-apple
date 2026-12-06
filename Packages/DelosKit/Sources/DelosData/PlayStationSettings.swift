@@ -43,6 +43,32 @@ public final class PlayStationSettings {
         if defaults.string(forKey: "frame_pacing") == FramePacing.phaseLock.rawValue { defaults.removeObject(forKey: "frame_pacing") }
     }
 
+    /// The settings of a PS5 ([ps5]) or a PS4 (Android `PsPrefs.prefs(context, ps5)`, #180): each model has its own.
+    public convenience init(ps5: Bool) {
+        self.init(defaults: Self.defaults(ps5: ps5))
+    }
+
+    /// The PS5's store (`ps_settings`, every console's before #180) or the PS4's (`ps_settings_ps4`), which starts as a copy
+    /// of the PS5's with a PS4's picture: 720p (1080p needs a PS4 Pro), H.264, no HDR, the 720p bitrate (Android `seedPs4`).
+    public static func defaults(ps5: Bool, ps5Suite: String = "ps_settings", ps4Suite: String = "ps_settings_ps4") -> UserDefaults {
+        guard !ps5 else { return UserDefaults(suiteName: ps5Suite)! }
+        let ps4 = UserDefaults(suiteName: ps4Suite)!
+        // Its own stored values only: the registered defaults are the whole process's
+        if ps4.persistentDomain(forName: ps4Suite)?["list_resolution"] == nil {
+            for (key, value) in UserDefaults(suiteName: ps5Suite)!.persistentDomain(forName: ps5Suite) ?? [:] {
+                ps4.set(value, forKey: key)
+            }
+            ps4.set("1280x720", forKey: "list_resolution")
+            ps4.set("neverh265", forKey: "video_format")
+            ps4.set(false, forKey: "checkbox_enable_hdr")
+            ps4.set(12_000, forKey: "seekbar_bitrate_kbps")
+        }
+        return ps4
+    }
+
+    /// The rows a PS4 cannot use (Android `PsPrefs.PS5_ONLY`): it streams H.264 only and no HDR.
+    nonisolated public static let ps5Only: Set<String> = ["video_format", "checkbox_enable_hdr"]
+
     /// The `frame_pacing` modes a console stream offers (Android `PsPrefs.FRAME_PACING`): every mode but Phase lock, which needs
     /// frame timing (a pacing timer) on the host as well, and a console has none (owner, 2026-12-05).
     nonisolated public static let framePacingChoices = ["fast-vsync", "latency", "balanced", "cap-fps", "smoothness"]

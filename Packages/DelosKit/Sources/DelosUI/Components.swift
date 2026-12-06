@@ -66,14 +66,16 @@ struct Wordmark: View {
 struct Heading: View {
     let title: String
     var sub: String?
+    /// The start screen's smaller greeting (52, compact 42; Android `Heading(small = true)`, owner 2026-12-06).
+    var small = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
         VStack(spacing: stage.px(14)) {
             Text(title)
-                .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 48 : 64)))
-                .tracking(-stage.tpx(stage.compact ? 48 : 64) * 0.01)
+                .font(DelosFonts.unbounded(stage.tpx(size)))
+                .tracking(-stage.tpx(size) * 0.01)
                 .foregroundStyle(colors.text.color)
                 .accessibilityAddTraits(.isHeader)
             if let sub {
@@ -86,6 +88,8 @@ struct Heading: View {
         }
         .multilineTextAlignment(.center)
     }
+
+    private var size: Double { small ? (stage.compact ? 42 : 52) : (stage.compact ? 48 : 64) }
 }
 
 /// A round item with an icon, a label and a status line (`CircleItem` in DELOS for Android): 220 stage pixels wide
@@ -166,13 +170,15 @@ struct CircleItem: View {
                     .animation(reduceMotion ? nil : Motion.out(Motion.focus), value: lit)
                     .lineLimit(1)
                 if let meta {
-                    HStack(spacing: stage.px(8)) {
-                        if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)) }
+                    HStack(alignment: .top, spacing: stage.px(8)) {
+                        // On the first line's middle, also when two lines are reserved
+                        if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)).padding(.top, stage.tpx(6)) }
                         Text(meta)
                             .font(DelosFonts.figtree(stage.tpx(20)))
                             .foregroundStyle(colors.text3.color)
                             .multilineTextAlignment(.center)
-                            .lineLimit(2)
+                            // A big circle's meta always takes two lines, so the start screen's sides stand level (#179)
+                            .lineLimit(2, reservesSpace: big)
                     }
                 }
             }

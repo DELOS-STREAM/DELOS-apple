@@ -93,7 +93,7 @@ struct HarnessRoot: View {
                 }
                 if let sideMenu = router.sideMenu {
                     SideMenu(profile: fx.profiles.current, pc: SidePC(name: "Meiton-PC", state: .online), playtime: router.sidePlaytime, focus: sideMenu, appearance: appearance,
-                             onStep: { _, _ in }, onSettings: {}, hidden: fx.actions.hiddenRow(pcName: "Meiton-PC"))
+                             onStep: { _, _ in }, hidden: fx.actions.hiddenRow(pcName: "Meiton-PC"))
                 }
                 LayerHost(layers: fx.layers, navigator: navigator)
                 // The portal into a PC, as the root shows it: the start screen's PC connects through it

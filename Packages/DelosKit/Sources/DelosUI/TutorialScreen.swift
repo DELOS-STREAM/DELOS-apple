@@ -395,7 +395,6 @@ struct TutorialScreen: View {
                     .padding(.bottom, stage.px(20))
                 sideRow(0, Symbols.palette, L("tutorial_side_theme"))
                 sideRow(1, Symbols.speaker, L("tutorial_side_sounds"))
-                sideRow(2, Symbols.settings, L("shell_nav_settings"))
                 Spacer(minLength: 0)
             }
             .padding(.top, stage.px(80))

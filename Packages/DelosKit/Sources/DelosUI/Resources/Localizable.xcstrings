@@ -21984,6 +21984,71 @@
         }
       }
     },
+    "devices_pc_settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nastavení PC"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC-Einstellungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC settings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes del PC"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages du PC"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC の設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 설정"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurações do PC"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштування ПК"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 设置"
+          }
+        }
+      }
+    },
     "devices_portal_connecting_note": {
       "extractionState": "manual",
       "localizations": {
@@ -22890,6 +22955,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "你好，%1$@"
+          }
+        }
+      }
+    },
+    "devices_start_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS je svobodná a otevřená aplikace pro streamování her z tvého PC, postavená na Moonlightu.\nDíky, že hraješ s aplikací DELOS!"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS ist eine freie Open-Source-App zum Streamen von Spielen von deinem PC, aufgebaut auf Moonlight.\nDanke, dass du mit DELOS spielst!"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS is a free, open-source app for streaming games from your PC, built on Moonlight.\nThank you for playing with DELOS!"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS es una app libre y de código abierto para transmitir juegos desde tu PC, basada en Moonlight.\n¡Gracias por jugar con DELOS!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS est une app libre et open source pour streamer des jeux depuis ton PC, basée sur Moonlight.\nMerci de jouer avec DELOS !"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS は、PC からゲームをストリーミングできる無料のオープンソースアプリで、Moonlight をベースにしています。\nDELOS で遊んでくれてありがとう！"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 는 PC에서 게임을 스트리밍하는 무료 오픈 소스 앱이며, Moonlight를 기반으로 해요.\nDELOS 와 함께 플레이해 줘서 고마워요!"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS é um app livre e de código aberto para fazer streaming de jogos do seu PC, baseado no Moonlight.\nObrigado por jogar com o DELOS!"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS — безкоштовний застосунок з відкритим кодом для стримінгу ігор з твого ПК, створений на основі Moonlight.\nДякуємо, що граєш із DELOS!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 是一款免费开源的应用，用于从你的 PC 串流游戏，基于 Moonlight 打造。\n感谢你使用 DELOS 畅玩！"
           }
         }
       }
@@ -68463,61 +68593,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spárováno · PS5"
+            "value": "Spárováno · %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gekoppelt · PS5"
+            "value": "Gekoppelt · %1$@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paired · PS5"
+            "value": "Paired · %1$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vinculada · PS5"
+            "value": "Vinculada · %1$@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Associée · PS5"
+            "value": "Associée · %1$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "登録済み · PS5"
+            "value": "登録済み · %1$@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "등록됨 · PS5"
+            "value": "등록됨 · %1$@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pareado · PS5"
+            "value": "Pareado · %1$@"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сполучено · PS5"
+            "value": "Сполучено · %1$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已配对 · PS5"
+            "value": "已配对 · %1$@"
           }
         }
       }
@@ -70078,6 +70208,201 @@
           "stringUnit": {
             "state": "translated",
             "value": "PlayStation"
+          }
+        }
+      }
+    },
+    "ps_model_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Která konzole?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welche Konsole?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which console?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué consola?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelle console ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どのコンソールですか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어떤 콘솔인가요?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual console?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Яка консоль?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "哪台主机？"
+          }
+        }
+      }
+    },
+    "ps_model_ps4_meta": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264, bez HDR"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264, kein HDR"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264, no HDR"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264, sin HDR"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264, sans HDR"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264、HDR なし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264, HDR 없음"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264, sem HDR"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264, без HDR"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264，无 HDR"
+          }
+        }
+      }
+    },
+    "ps_model_ps5_meta": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC a HDR"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC und HDR"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC and HDR"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC y HDR"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC et HDR"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC と HDR"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC 및 HDR"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC e HDR"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC і HDR"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HEVC 和 HDR"
           }
         }
       }
@@ -72483,6 +72808,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "麦克风"
+          }
+        }
+      }
+    },
+    "ps_settings_model": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nastavení %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@-Einstellungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ settings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes de %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paramètres %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 설정"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurações do %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштування %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 设置"
           }
         }
       }
@@ -98878,71 +99268,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法连接到 %1$@"
-          }
-        }
-      }
-    },
-    "shell_side_all_settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Všechna nastavení"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle Einstellungen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All settings"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos los ajustes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tous les réglages"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべての設定"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "전체 설정"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todas as configurações"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Усі налаштування"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全部设置"
           }
         }
       }
@@ -128347,61 +128672,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přejetím od levého okraje obrazovky otevřeš postranní menu: vzhled aplikace DELOS, zvuky a všechna nastavení."
+            "value": "Přejetím od levého okraje obrazovky otevřeš postranní menu: vzhled aplikace DELOS a zvuky."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wische vom linken Bildschirmrand nach innen, um das Seitenmenü zu öffnen: das Aussehen von DELOS, Sounds und alle Einstellungen."
+            "value": "Wische vom linken Bildschirmrand nach innen, um das Seitenmenü zu öffnen: das Aussehen von DELOS und Sounds."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe in from the left edge of the screen to open the side menu: the look of DELOS, sounds and all settings."
+            "value": "Swipe in from the left edge of the screen to open the side menu: the look of DELOS and sounds."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desliza desde el borde izquierdo hacia dentro para abrir el menú lateral: el aspecto de DELOS, los sonidos y todos los ajustes."
+            "value": "Desliza desde el borde izquierdo hacia dentro para abrir el menú lateral: el aspecto de DELOS y los sonidos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Balaye depuis le bord gauche vers l’intérieur pour ouvrir le menu latéral : l’apparence de DELOS, les sons et tous les réglages."
+            "value": "Balaye depuis le bord gauche vers l’intérieur pour ouvrir le menu latéral : l’apparence de DELOS et les sons."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面の左端から内側にスワイプすると、サイドメニューが開きます。 DELOS の外観、サウンド、すべての設定を変更できます。"
+            "value": "画面の左端から内側にスワイプすると、サイドメニューが開きます。 DELOS の外観とサウンドを変更できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면 왼쪽 가장자리에서 안쪽으로 스와이프하면 사이드 메뉴가 열려요. DELOS 의 외관, 소리와 모든 설정이 있어요."
+            "value": "화면 왼쪽 가장자리에서 안쪽으로 스와이프하면 사이드 메뉴가 열려요. DELOS 의 외관과 소리가 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize da borda esquerda para dentro para abrir o menu lateral: a aparência do app DELOS, os sons e todas as configurações."
+            "value": "Deslize da borda esquerda para dentro para abrir o menu lateral: a aparência do app DELOS e os sons."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проведи від лівого краю екрана всередину, щоб відкрити бічне меню: вигляд застосунку DELOS, звуки та всі налаштування."
+            "value": "Проведи від лівого краю екрана всередину, щоб відкрити бічне меню: вигляд застосунку DELOS і звуки."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从屏幕左边缘向内滑动，打开侧边菜单： DELOS 外观、音效和全部设置。"
+            "value": "从屏幕左边缘向内滑动，打开侧边菜单： DELOS 外观和音效。"
           }
         }
       }
@@ -132117,61 +132442,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Levé tlačítko menu otevře postranní menu: vzhled aplikace DELOS, zvuky a všechna nastavení."
+            "value": "Levé tlačítko menu otevře postranní menu: vzhled aplikace DELOS a zvuky."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die linke Menütaste öffnet das Seitenmenü: das Aussehen von DELOS, Sounds und alle Einstellungen."
+            "value": "Die linke Menütaste öffnet das Seitenmenü: das Aussehen von DELOS und Sounds."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The left menu button opens the side menu: the look of DELOS, sounds and all settings."
+            "value": "The left menu button opens the side menu: the look of DELOS and sounds."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El botón de menú izquierdo abre el menú lateral: el aspecto de DELOS, los sonidos y todos los ajustes."
+            "value": "El botón de menú izquierdo abre el menú lateral: el aspecto de DELOS y los sonidos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le bouton de menu gauche ouvre le menu latéral : l’apparence de DELOS, les sons et tous les réglages."
+            "value": "Le bouton de menu gauche ouvre le menu latéral : l’apparence de DELOS et les sons."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "左のメニューボタンでサイドメニューを開きます。 DELOS の外観、サウンド、すべての設定を変更できます。"
+            "value": "左のメニューボタンでサイドメニューを開きます。 DELOS の外観とサウンドを変更できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "왼쪽 메뉴 버튼으로 사이드 메뉴를 열어요. DELOS 의 외관, 소리와 모든 설정이 있어요."
+            "value": "왼쪽 메뉴 버튼으로 사이드 메뉴를 열어요. DELOS 의 외관과 소리가 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O botão de menu esquerdo abre o menu lateral: a aparência do app DELOS, os sons e todas as configurações."
+            "value": "O botão de menu esquerdo abre o menu lateral: a aparência do app DELOS e os sons."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ліва кнопка меню відкриває бічне меню: вигляд застосунку DELOS, звуки та всі налаштування."
+            "value": "Ліва кнопка меню відкриває бічне меню: вигляд застосунку DELOS і звуки."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "左侧菜单键可以打开侧边菜单： DELOS 外观、音效和全部设置。"
+            "value": "左侧菜单键可以打开侧边菜单： DELOS 外观和音效。"
           }
         }
       }

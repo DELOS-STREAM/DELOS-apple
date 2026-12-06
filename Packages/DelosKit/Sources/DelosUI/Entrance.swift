@@ -154,3 +154,31 @@ extension View {
         modifier(StaggerEntrance(index: index, base: base, step: step, rises: rises))
     }
 }
+
+extension View {
+    /// ``staggerEntrance(index:base:step:rises:)``'s place and length, but the element pops in instead of rising (Android
+    /// `popEntrance`, owner 2026-12-06: the start screen's settings buttons): it fades in and grows from ``Motion/popFromScale``
+    /// on the spring curve, so it springs a little past its size. With reduced motion it only fades.
+    func popEntrance(index: Int) -> some View { modifier(PopEntrance(index: index)) }
+}
+
+private struct PopEntrance: ViewModifier {
+    let index: Int
+    @Environment(\.entranceWindow) private var window
+    @Environment(\.reducedMotion) private var reduced
+    @State private var state = EntranceState.undecided
+
+    func body(content: Content) -> some View {
+        let hidden = state == .waiting || (state == .undecided && window?.isOpen != false)
+        let scale = hidden && !reduced ? Motion.popFromScale : 1
+        content.visualEffect { effect, _ in effect.opacity(hidden ? 0 : 1).scaleEffect(scale) }
+            .onAppear {
+                guard state == .undecided else { return }
+                guard window?.isOpen != false else { state = .shown; return }
+                state = .waiting
+                let delay = Motion.staggerDelay(index) / 1000
+                // EaseSpring (0.34, 1.56, 0.64, 1) over the row entrance's length
+                withAnimation(.timingCurve(0.34, 1.56, 0.64, 1, duration: Motion.rowIn / 1000).delay(delay)) { state = .shown }
+            }
+    }
+}

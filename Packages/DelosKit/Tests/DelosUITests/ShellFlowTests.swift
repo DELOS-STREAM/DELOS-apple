@@ -135,8 +135,8 @@ import Testing
         shell.press(.nextTab)
         #expect(shell.focused == "ps-settings", "R1 on the PlayStation tab must not move the focus")
         shell.press(.previousTab)
-        await shell.waitFor(pc)
-        #expect(shell.focused == pc, "L1 back to PC puts the focus on the start PC")
+        await shell.waitFor("pair")
+        #expect(shell.focused == "pair", "L1 back to PC puts the focus back where it was there (StartFocus): \(String(describing: shell.focused))")
     }
 
     // MARK: The context menu

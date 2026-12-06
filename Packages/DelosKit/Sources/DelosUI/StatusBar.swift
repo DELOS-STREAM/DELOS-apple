@@ -372,6 +372,8 @@ struct TopBar: View {
     var navigation: Navigation?
     /// The PC whose library is open, beside the brand on the screens of the top navigation.
     var pc: (name: String, online: Bool)?
+    /// In the PC's place: which settings these are ("PC settings", "PlayStation 4 settings"; Android `StatusBar(badge)`, #179).
+    var badge: String?
     var wifi = WifiStatus.none
     var battery: BatteryStatus?
     var clock = ClockFormat.system
@@ -402,6 +404,7 @@ struct TopBar: View {
                                 HStack(spacing: stage.px(18)) {
                                     Brand()
                                     if let pc { PcPill(name: pc.name, online: pc.online) }
+                                    if let badge { BadgePill(text: badge) }
                                 }
                             }
                             Spacer(minLength: 0)
@@ -516,6 +519,7 @@ private struct CompactStatusBar: View {
                     LogoMark()
                     if stage.width >= StatusBarLayout.narrowStage { Wordmark() }
                     if let pc = bar.pc { PcDot(name: pc.name, online: pc.online) }
+                    if let badge = bar.badge { BadgePill(text: badge) }
                 }
             }
         }
@@ -646,6 +650,26 @@ private struct BatteryIndicator: View {
                 with: .color(fill.opacity(pulse).color))
         }
         .frame(width: stage.px(48) + 2 * margin, height: stage.px(24) + 2 * margin)
+    }
+}
+
+/// Which settings a settings screen holds, in the PC pill's place and look, without its dot (`BadgePill` of DELOS for Android).
+private struct BadgePill: View {
+    let text: String
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        Text(text)
+            .font(DelosFonts.figtree(stage.tpx(20)))
+            .foregroundStyle(colors.text2.color)
+            .lineLimit(1)
+            .padding(.horizontal, stage.px(18))
+            .padding(.vertical, stage.px(8))
+            .background {
+                GlassShape(Capsule(), tint: colors.surface)
+                    .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            }
     }
 }
 

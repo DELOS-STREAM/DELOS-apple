@@ -93,6 +93,9 @@ final class Layers {
         case dialog(DialogSpec)
         /// Records the stream menu's buttons (`ButtonCaptureLayer`): every controller button is the capture's.
         case buttonCapture(MenuButtonCapture)
+        /// "Which console?" before the PlayStation settings (`PsModelLayer` of DELOS for Android, #180): [onPick] gets the
+        /// chosen model (PS5: true) once the card has gone.
+        case psModel(onPick: @MainActor (Bool) -> Void)
     }
 
     private(set) var layer: Layer?
@@ -120,6 +123,11 @@ final class Layers {
 
     func openDialog(_ spec: DialogSpec) {
         open(.dialog(spec), focus: DialogLayer.firstFocus(spec))
+    }
+
+    /// Opens "Which console?" with the focus on the left tile, the PS4 (#180).
+    func openPsModel(onPick: @escaping @MainActor (Bool) -> Void) {
+        open(.psModel(onPick: onPick), focus: PsModelLayer.tileID(ps5: false))
     }
 
     /// Records the stream menu's buttons; [onRecorded] gets the combination once all of its buttons are let go. Without a
@@ -208,7 +216,10 @@ final class Layers {
         case .up, .down:
             if focus.handle(command) { feedback?.play(.move) }
         case .left, .right:
-            if case .dialog = layer, focus.handle(command) { feedback?.play(.move) }
+            switch layer {
+            case .dialog, .psModel: if focus.handle(command) { feedback?.play(.move) }
+            default: break
+            }
         case .previousTab, .nextTab, .menu, .toastAction, .mute:
             break
         }
@@ -274,7 +285,7 @@ extension Layers {
         guard let layer else { return false }
         switch layer {
         case .context, .buttonCapture: return false
-        case .dialog: return true
+        case .dialog, .psModel: return true
         }
     }
 }
@@ -306,6 +317,10 @@ struct LayerHost: View {
                             insertion: .identity,
                             removal: reducedMotion ? Self.fade(Motion.exit)
                                 : Self.fade(Motion.exit).combined(with: .scale(scale: Motion.popFromScale, anchor: tip).animation(Self.easeIn(Motion.exit)))))
+                case let .psModel(onPick):
+                    PsModelLayer(layers: layers, onPick: onPick)
+                        .id(layers.generation)
+                        .transition(Self.dialogTransition(reducedMotion))
                 case let .dialog(spec):
                     DialogLayer(layers: layers, spec: spec, navigator: navigator)
                         .id(layers.generation)
@@ -325,6 +340,19 @@ struct LayerHost: View {
         // VoiceOver stays inside an open layer, and its escape gesture goes back as B does
         .accessibilityAddTraits(layers.layer == nil ? [] : .isModal)
         .accessibilityAction(.escape) { layers.back() }
+    }
+
+    /// A dialog's entrance and exit (`dialogEnter` / `dialogExit`): the card grows out of the middle and shrinks back.
+    static func dialogTransition(_ reducedMotion: Bool) -> AnyTransition {
+        .asymmetric(
+            insertion: reducedMotion ? fade(Motion.fade)
+                : fade(Motion.fade)
+                    .combined(with: .scale(scale: Motion.dialogFromScale).animation(Motion.out(Motion.popIn)))
+                    .combined(with: SlideByHeight(fraction: 1 / 25).animation(Motion.out(Motion.popIn))),
+            removal: reducedMotion ? fade(Motion.exit)
+                : fade(Motion.exit)
+                    .combined(with: .scale(scale: Motion.dialogFromScale).animation(easeIn(Motion.exit)))
+                    .combined(with: SlideByHeight(fraction: 1 / 25).animation(easeIn(Motion.exit))))
     }
 
     private static func fade(_ ms: Double) -> AnyTransition {

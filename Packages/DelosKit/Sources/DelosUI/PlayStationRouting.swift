@@ -77,13 +77,14 @@ struct PlayStationStreamTarget {
 /// The stream menu's PlayStation actions on the running stream's steps.
 @MainActor final class PlayStationActionsBridge: PlayStationStreamActions {
     weak var stream: PlayStationLiveStream?
+    /// The running console model's settings (#180), set with the stream.
+    var settings = PlayStationSettings()
     func restMode() async { await stream?.restMode() }
     var microphoneAvailable: Bool { stream?.microphoneAvailable ?? false }
     var microphoneMuted: Bool { stream?.microphoneMuted ?? true }
     func create() { stream?.tapCreate() }
     func setMicrophoneMuted(_ muted: Bool) { let s = stream; Task { await s?.setMicrophoneMuted(muted) } }
     func setGyroAim(_ mode: String) {
-        let settings = PlayStationSettings()
         stream?.setGyroAim(mode: mode, horizontal: settings.gyroHorizontal, vertical: settings.gyroVertical)
     }
     func park() { stream?.park() }

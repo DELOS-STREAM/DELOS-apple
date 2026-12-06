@@ -40,14 +40,15 @@ struct StartScreen: View {
     /// the focus stays where the D-pad put it.
     private func pickWorld(_ active: Bool) {
         guard playStation.active != active else { return }
+        actions.startFocusMemory.keep(focus.focused)
         playStation.active = active
         actions.feedback?.play(.tab)
         focusWorld()
     }
 
-    /// The focus on the first place of the world shown: the first console (or pairing one), else the start PC.
+    /// The focus on the first place of the world shown, or back where the user was there (``StartFocus``).
     private func focusWorld() {
-        focus.focus(playStation.active ? playStation.store.consoles.first.map { "ps-\($0.id)" } ?? "ps-pair" : initialPC)
+        focus.focus(playStation.active ? actions.startFocusMemory.console(playStation.store.consoles.map(\.id)) : initialPC)
     }
 
     private func installWorldInput() {
@@ -60,11 +61,7 @@ struct StartScreen: View {
         }
     }
 
-    private var initialPC: String {
-        let paired = hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }
-        let host = paired.first { $0.id == defaultPC } ?? paired.first { $0.reachability == .online } ?? paired.first
-        return host.map { Self.pcID($0.id) } ?? "pair"
-    }
+    private var initialPC: String { actions.startFocusMemory.pc(hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }.map(\.id)) }
 
     /// The focus id of a PC's circle.
     static func pcID(_ hostID: String) -> String { "pc-\(hostID)" }
@@ -117,6 +114,7 @@ struct StartScreen: View {
             #endif
         }
         .onDisappear {
+            actions.startFocusMemory.keep(focus.focused)
             hosts.stopDiscovery()
             actions.navigator.releaseInput(focus)
         }
@@ -198,7 +196,8 @@ struct StartScreen: View {
         return VStack(spacing: stage.px(48)) {
             Heading(
                 title: profile.map { L("devices_start_greeting", $0.name) } ?? L("devices_start_welcome"),
-                sub: paired.isEmpty ? L("devices_start_pair_note") : L("devices_start_choose_note")
+                sub: paired.isEmpty ? L("devices_start_pair_note") : L("devices_start_choose_note"),
+                small: true
             )
             // The places run top-down and left to right, as Android composes them: the headline, the PCs, then the pair circle
             .staggerEntrance(index: 0)
@@ -222,9 +221,98 @@ struct StartScreen: View {
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }
+            // Under the circles, as the PlayStation side's settings (#179): the profile's settings for every PC, with a word
+            // about DELOS and a thank-you under it (StartPill)
+            StartPill(notice: L("devices_start_notice"), place: min(paired.count + 2, Motion.staggerCap)) {
+                FocusItem(id: StartFocus.pcSettings, model: focus, action: {
+                    actions.navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
+                }) { focused in
+                    PillButton(label: L("devices_pc_settings"), icon: Symbols.settings, focused: focused)
+                }
+            }
         }
+        .startLift()
         .entranceScope()
     }
+}
+
+extension DelosRoot {
+    /// The status bar's badge on the settings screens (Android Shell.kt `badge`): "PC settings", "PlayStation 4/5 settings".
+    static func settingsBadge(_ screen: Screen) -> String? {
+        switch screen {
+        case .settings: L("devices_pc_settings")
+        case .playStationSettings(let ps5): L("ps_settings_model", ps5 ? "PlayStation 5" : "PlayStation 4")
+        default: nil
+        }
+    }
+}
+
+/// Where the focus was on each side of the start screen (Android `StartFocus`): a PC's or console's focus id, its pairing
+/// circle's or its settings pill's, kept when the side goes; for as long as the app runs. Back on the start screen the focus
+/// returns there while that element is still there, else it starts on the first circle from the left (owner, 2026-12-06).
+/// One per shell (``ShellActions/startFocusMemory``).
+@MainActor
+final class StartFocus {
+    static let pcSettings = "pc-settings"
+    static let psSettings = "ps-settings"
+    private var lastPC: String?
+    private var lastConsole: String?
+
+    func keep(_ focused: AnyHashable?) {
+        guard let id = focused as? String else { return }
+        if id == "pair" || id == Self.pcSettings || id.hasPrefix("pc-") { lastPC = id }
+        else if id.hasPrefix("ps-") { lastConsole = id }
+    }
+
+    /// The PC side's focus for the paired PCs [hostIDs] in their order.
+    func pc(_ hostIDs: [String]) -> String {
+        if let last = lastPC, last == "pair" || last == Self.pcSettings || hostIDs.contains(where: { StartScreen.pcID($0) == last }) { return last }
+        return hostIDs.first.map(StartScreen.pcID) ?? "pair"
+    }
+
+    /// The PlayStation side's focus for the paired consoles [consoleIDs] in their order.
+    func console(_ consoleIDs: [String]) -> String {
+        if let last = lastConsole, last == "ps-pair" || last == Self.psSettings || consoleIDs.contains(where: { "ps-\($0)" == last }) { return last }
+        return consoleIDs.first.map { "ps-\($0)" } ?? "ps-pair"
+    }
+}
+
+/// A start screen side's settings pill with its quiet [notice] under it (Android `StartPill`): the pill pops in after the
+/// circles (`popEntrance`: fade, growth from ``Motion/popFromScale``, a small spring past its size), the notice rises in on its
+/// own after it, and it hangs below the pill without taking part in the column's centring, so both sides stay level (#179).
+struct StartPill<Pill: View>: View {
+    let notice: String
+    let place: Int
+    @ViewBuilder let pill: () -> Pill
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        pill()
+            .popEntrance(index: place)
+            .overlay(alignment: .bottom) {
+                Text(notice)
+                    .font(DelosFonts.figtree(stage.tpx(18)))
+                    .lineSpacing(stage.tpx(18 * (1.4 - 1.2)))
+                    .foregroundStyle(colors.text3.color).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: stage.px(1200))
+                    .alignmentGuide(.bottom) { $0[.top] - stage.px(48) }
+                    .staggerEntrance(index: min(place + 1, Motion.staggerCap))
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    /// Both sides of the start screen stand this much above the middle (Android `StartLift`, owner 2026-12-06): the notices
+    /// keep clear of the hint bar, and both sides stay level.
+    func startLift() -> some View { modifier(StartLift()) }
+}
+
+private struct StartLift: ViewModifier {
+    @Environment(\.stage) private var stage
+    func body(content: Content) -> some View { content.padding(.bottom, stage.px(stage.compact ? 40 : 96)) }
 }
 
 /// The root of the interface: background, status bar and the current screen of the ``Navigator``, on the 1920 × 1080
@@ -403,7 +491,9 @@ public struct DelosRoot: View {
                         let capturesBack = search || navigator.screenHints.overview || navigator.screenHints.playStationPairing
                         TopBar(
                             brand: true, navigation: search ? nil : navigation(entry),
-                            pc: navigator.current.showsNavigation && !search ? connectedPC : nil, wifi: device.wifi, battery: device.battery,
+                            // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
+                            pc: navigator.current.showsNavigation && !search && navigator.current != .settings ? connectedPC : nil,
+                            badge: Self.settingsBadge(navigator.current), wifi: device.wifi, battery: device.battery,
                             clock: appearance.clock,
                             // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
                             // Android (Shell.kt:936, owner 2026-11-27)
@@ -440,10 +530,6 @@ public struct DelosRoot: View {
                         LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
                         SideMenu(
                             profile: profiles.current, pc: sidePC, playtime: router.sidePlaytime, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
-                            onSettings: {
-                                router.closeSideMenu(sound: nil)
-                                go { navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus) }
-                            },
                             hidden: actions.hiddenRow(pcName: connectedPC?.name), progress: sideProgress)
                     }
                     #if os(iOS)
@@ -544,7 +630,10 @@ public struct DelosRoot: View {
         .environment(\.delosColors, colors)
         .environment(playStation)
         // The PlayStation tab's settings button and its console circles' Connect
-        .environment(\.openPlayStationSettings) { [navigator] in go { navigator.push(.playStationSettings) } }
+        // "Which console?" first (#180): the card goes, then the chosen model's settings open
+        .environment(\.openPlayStationSettings) { [navigator, layers] in
+            layers.openPsModel { ps5 in go { navigator.push(.playStationSettings(ps5: ps5)) } }
+        }
         .environment(\.playStationLauncher, NavigatorPlayStationLauncher(navigator: navigator))
         .environment(\.reducedMotion, systemReduceMotion || appearance.reducedMotion)
         .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil)
@@ -773,14 +862,15 @@ public struct DelosRoot: View {
             #endif
         case .playStationStream(let consoleID):
             if let record = playStation.store.consoles.first(where: { $0.id == consoleID }),
-               let target = PlayStationStreamTarget.make(record: record, store: playStation.store, settings: PlayStationSettings()) {
+               let target = PlayStationStreamTarget.make(record: record, store: playStation.store,
+                                                         settings: PlayStationSettings(ps5: PlayStationConsoleIcon.isPS5(record))) {
                 StreamScreen(
                     hostID: "ps-\(consoleID)", appID: 0, profileID: nil, settings: actions.streamSettings(hostID: "ps-\(consoleID)", appID: 0),
                     palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, playStation: target)
                 .environment(\.delosColors, .playStation)
             }
-        case .playStationSettings:
-            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator)
+        case .playStationSettings(let ps5):
+            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, ps5: ps5)
                 .environment(\.delosColors, .playStation)
         case .settings:
             #if DEBUG
@@ -848,7 +938,7 @@ public struct DelosRoot: View {
         var layer: ShellHints.Layer?
         switch layers.layer {
         case .context?: layer = .context(root: layers.menuPath.isEmpty)
-        case .dialog?: layer = .dialog
+        case .dialog?, .psModel?: layer = .dialog
         // The recording of the stream menu's buttons keeps the screen's hints, as Android's capture layer does
         case .buttonCapture?, nil: break
         }

@@ -41,6 +41,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   hints switch to its buttons, and pressing the remote switches them back.
 
 ### Changed
+- **PC settings on the start screen:** The PC side of the start screen now has a PC settings button under your PCs, just like the PlayStation side, with a word about DELOS under it, and both sides line up. The side menu no longer has a settings item, and Settings show which settings they are at the top instead of a PC. The focus starts on the first circle from the left and comes back to where you were.
+- **PlayStation 4 and PlayStation 5 settings:** PlayStation settings first ask which console, and each keeps its own settings. A PS4 only shows what it can stream, and a paired PS4 is now labelled PS4.
 
 - **New stream statistics**: The Overlay tile shows a clearer glass panel with every step from the network to the screen,
   a frame-time graph, jitter and judder, measured the way Moonlight measures them. Compact is a slim bar that pages

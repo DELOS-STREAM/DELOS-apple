@@ -22,13 +22,16 @@ struct PlayStationSettingsScreen: View {
 
     /// The device shows and decodes HDR (``PlayStationStreamTarget/supportsHDR``).
     private let supportsHDR: Bool
+    /// A PS5's settings, else a PS4's (#180): each model has its own, and a PS4's hide what it cannot stream.
+    private let ps5: Bool
 
-    init(focus: FocusModel, navigator: Navigator, settings: PlayStationSettings = PlayStationSettings(),
+    init(focus: FocusModel, navigator: Navigator, ps5: Bool = true, settings: PlayStationSettings? = nil,
          supportsHDR: Bool = PlayStationStreamTarget.supportsHDR) {
         self.focus = focus
         self.navigator = navigator
+        self.ps5 = ps5
         self.supportsHDR = supportsHDR
-        _settings = State(wrappedValue: settings)
+        _settings = State(wrappedValue: settings ?? PlayStationSettings(ps5: ps5))
     }
 
     static let space = "ps-settings"
@@ -50,7 +53,7 @@ struct PlayStationSettingsScreen: View {
         let top = (stage.compact ? SettingsLayout.compactListTop : SettingsLayout.listTop) + stage.safe.top
         ZStack(alignment: .topLeading) {
             if !stage.compact {
-                Text(L("ps_settings_title")).font(DelosFonts.unbounded(stage.tpx(46))).foregroundStyle(colors.text.color)
+                Text(L("settings_screen_title")).font(DelosFonts.unbounded(stage.tpx(46))).foregroundStyle(colors.text.color)
                     .offset(x: stage.px(left), y: stage.px(124 + stage.safe.top))
             }
             TabRow(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" }, collapse: stage.compact, left: left, right: stage.width - right) { select($0) }
@@ -316,7 +319,8 @@ struct PlayStationSettingsScreen: View {
     private var rows: [SettingRow] {
         Self.tabSections[tab].flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
-                guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr), var row = row(key) else { return nil }
+                guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr),
+                      ps5 || !PlayStationSettings.ps5Only.contains(key), var row = row(key) else { return nil }
                 row.section = L(section.titleKey)
                 return row
             }
