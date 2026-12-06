@@ -61,7 +61,7 @@ ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
 // The scene manifest and the launch screen of UIKit mean nothing on the Mac
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=macosx*] = NO
 INFOPLIST_KEY_UILaunchScreen_Generation[sdk=macosx*] = NO
-INFOPLIST_KEY_NSHumanReadableCopyright[sdk=macosx*] = DELOS for Apple is free software under the GNU General Public License, version 3.
+INFOPLIST_KEY_NSHumanReadableCopyright[sdk=macosx*] = © DELOS team. DELOS for Apple is free software under the GNU General Public License, version 3.
 
 // Empty disables all game metadata requests. The optional local file overrides this value.
 DELOS_METADATA_URL =

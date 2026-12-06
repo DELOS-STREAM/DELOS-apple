@@ -74,61 +74,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Apple je svobodný software pod licencí GNU General Public License, verze 3."
+            "value": "© DELOS team. DELOS for Apple je svobodný software pod licencí GNU General Public License, verze 3."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Apple ist freie Software unter der GNU General Public License, Version 3."
+            "value": "© DELOS team. DELOS for Apple ist freie Software unter der GNU General Public License, Version 3."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Apple is free software under the GNU General Public License, version 3."
+            "value": "© DELOS team. DELOS for Apple is free software under the GNU General Public License, version 3."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Apple es software libre bajo la GNU General Public License, versión 3."
+            "value": "© DELOS team. DELOS for Apple es software libre bajo la GNU General Public License, versión 3."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Apple est un logiciel libre sous licence GNU General Public License, version 3."
+            "value": "© DELOS team. DELOS for Apple est un logiciel libre sous licence GNU General Public License, version 3."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Appleは、GNU General Public License バージョン3に基づくフリーソフトウェアです。"
+            "value": "© DELOS team. DELOS for Appleは、GNU General Public License バージョン3に基づくフリーソフトウェアです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Apple은 GNU General Public License 버전 3에 따른 자유 소프트웨어예요."
+            "value": "© DELOS team. DELOS for Apple은 GNU General Public License 버전 3에 따른 자유 소프트웨어예요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O DELOS for Apple é software livre sob a GNU General Public License, versão 3."
+            "value": "© DELOS team. O DELOS for Apple é software livre sob a GNU General Public License, versão 3."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Apple — вільне програмне забезпечення за ліцензією GNU General Public License, версія 3."
+            "value": "© DELOS team. DELOS for Apple — вільне програмне забезпечення за ліцензією GNU General Public License, версія 3."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS for Apple 是依据 GNU 通用公共许可证第 3 版发布的自由软件。"
+            "value": "© DELOS team. DELOS for Apple 是依据 GNU 通用公共许可证第 3 版发布的自由软件。"
           }
         }
       }
