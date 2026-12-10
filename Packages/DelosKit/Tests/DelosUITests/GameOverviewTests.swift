@@ -460,12 +460,16 @@ import Testing
         #expect(session.video.videoID == nil && session.video.native == nil)
         OverviewViewer.handle(.previousTab, session: session, media: media)
         #expect(session.viewer == 0 && session.video.controls.focus == .previous)
-        #expect(OverviewDockFocus.back.surviving(playable: false, direction: 1) == .previous)
-        #expect(OverviewDockFocus.forward.surviving(playable: false, direction: -1) == .next)
-        #expect(OverviewDockFocus.volume.surviving(playable: false, direction: -1) == .next)
-        #expect(OverviewDockFocus.play.surviving(playable: false, direction: -1) == .previous)
-        #expect(OverviewDockFocus.play.surviving(playable: false, direction: 1) == .next)
-        #expect(OverviewDockFocus.close.surviving(playable: false, direction: 1) == .close)
+        // Android's dockSurviving: the timeline and back hand the focus to previous, the rest of the video stops to next
+        #expect(OverviewDockFocus.timeline.surviving(playable: false) == .previous)
+        #expect(OverviewDockFocus.back.surviving(playable: false) == .previous)
+        #expect(OverviewDockFocus.play.surviving(playable: false) == .next)
+        #expect(OverviewDockFocus.forward.surviving(playable: false) == .next)
+        #expect(OverviewDockFocus.volume.surviving(playable: false) == .next)
+        #expect(OverviewDockFocus.close.surviving(playable: false) == .close)
+        // Down from close lands on the home stop: next on a screenshot, the timeline on a video
+        #expect(OverviewDockFocus.close.moved(.down, playable: false) == .next)
+        #expect(OverviewDockFocus.close.moved(.down, playable: true) == .timeline)
     }
 
     @Test func viewerDockFocusAndSeekFlash() {

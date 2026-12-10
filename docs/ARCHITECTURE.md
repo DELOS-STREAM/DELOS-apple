@@ -1847,6 +1847,15 @@ backed by the player's volume) on the right. Left and right take equal widths, s
 screen. A screenshot (or a video that cannot play) gets previous, a page indicator (one dot per item, videos as rings,
 the current one a gold bar; a tap on a dot opens it) and next. Close is a glass button top right.
 
+Moving between a video and a screenshot morphs the dock as Android's does (`OverviewDock.kt:239-389`), on the viewer's
+one spring (`OverviewViewerMotion`: Android's `ViewerSpring`, response 0.6 s, damping 0.8): the glass takes the other
+variant's size (248 px tall on a video, 150 px and 128 px narrower on a screenshot), the count and title, previous and
+next glide to their new places, the page dots fade in or out between the two heights of the lower row, and the timeline,
+the transport and the sound fade in place, 49 px lower and squashed to 0.6 of their height from their top edge while
+hidden. The count and title switch at once. With reduced motion the parts take their places at once and only fade
+(Compose's `tween(200)`, FastOutSlowIn). A focused stop that the screenshot lacks hands the focus to the nearer end of
+the transport: the timeline and back to previous, play, forward and the sound to next (Android `dockSurviving`).
+
 Every glyph is drawn by `InkSymbol` from its outline (Core Text), placed so the middle of its ink bounds is the middle
 of its button; the play triangle uses its area centroid instead, which puts it a little right of its box, as the eye
 expects. `GameOverviewTests.dockGlyphsAreCentred` renders each glyph and checks that within 1 px.
@@ -1866,7 +1875,10 @@ motion the parts and the flash only fade.
 | B (Esc) | close | close |
 
 On the volume slider Left and Right change the volume by 10. A press while the overlay is hidden shows it with the focus
-back on its first stop, and acts. A gold ring glides to the focused stop for the controller and the keyboard.
+back on its first stop, and acts; Down from close goes to that stop too. One gold ring serves close and the dock for the
+controller and the keyboard (Android `DockRing`): it sits on the focused stop at once, without gliding, also while the
+dock morphs (Android `OverviewViewer.kt:208-215`, the owner's decision of 2026-11-21); on the timeline it hugs the bar's
+24 px middle and on the volume the slider's 36 px middle.
 
 Touch: a tap shows or hides the overlay, a double tap in the left or right third seeks `seekStep`, a sideways swipe browses,
 a swipe down closes, the sliders drag; the tap layer takes them. Pointer: moving shows the overlay, a click on the

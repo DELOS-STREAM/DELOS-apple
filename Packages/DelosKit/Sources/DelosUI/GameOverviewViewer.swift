@@ -27,6 +27,8 @@ struct OverviewViewer: View {
     /// The item the viewer has settled on (no zoom, no browse running): a video's player exists only then.
     @State private var settled: Int?
     @State private var closing = false
+    /// The overlay's one focus ring: close and the dock's stops share it.
+    @Namespace private var ring
 
     private var video: OverviewVideo { session.video }
 
@@ -145,7 +147,7 @@ struct OverviewViewer: View {
         }
         .task(id: index) {
             let playable = item.kind == .video && video.error == nil
-            controls.focus = controls.focus.surviving(playable: playable, direction: session.viewerDirection)
+            controls.focus = controls.focus.surviving(playable: playable)
             settled = nil
             video.reset(nil)
             controls.onInput()
@@ -274,18 +276,30 @@ struct OverviewViewer: View {
                 .frame(height: stage.px(220))
                 .allowsHitTesting(false)
                 .transition(.opacity.animation(.easeOut(duration: 0.24)))
-            OverviewDock(session: session, media: media, index: index, playable: playable(item), title: name(item), go: go)
+            OverviewDock(session: session, media: media, index: index, playable: playable(item), title: name(item), go: go, ring: ring)
                 .padding(.horizontal, stage.px(64))
                 .frame(width: stage.px(stage.width), height: stage.px(stage.height) - stage.px(tall ? 124 : 112), alignment: .bottom)
                 .transition(rise)
             closeButton
                 .position(x: stage.px(stage.width - 56 - 38), y: stage.px(40 + 38))
                 .transition(drop)
+            if OverviewDock.ringShown {
+                // One ring for close and the dock, as on Android (`OverviewDock.kt:715`, `OverviewViewer.kt:208-215`): it
+                // sits on the focused stop's place at once, also while the dock morphs (owner, 2026-11-21: it does not glide)
+                ViewerDockRing(inflate: stage.px(OverviewDock.ringInflate(video.controls.focus)))
+                    .matchedGeometryEffect(id: video.controls.focus, in: ring, properties: .frame, isSource: false)
+                    .transaction { $0.animation = nil }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(reduced ? .opacity.animation(.easeOut(duration: 0.2)) : .asymmetric(
+                        insertion: .opacity.animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.42)),
+                        removal: .opacity.animation(.timingCurve(0.4, 0, 1, 1, duration: 0.24))))
+            }
         }
     }
 
     private var closeButton: some View {
-        let focused = video.controls.focus == .close && [.controller, .keyboard].contains(ControllerGlyphs.shared.kind)
+        let focused = video.controls.focus == .close && OverviewDock.ringShown
         return Button { close() } label: {
             InkSymbol(symbol: Symbols.close, size: DockButton.glyph(76), color: colors.text, filled: focused)
                 .frame(width: stage.px(76), height: stage.px(76))
@@ -298,11 +312,7 @@ struct OverviewViewer: View {
                 .animation(reduced ? nil : .spring(response: 0.42, dampingFraction: 0.6), value: focused)
         }
         .buttonStyle(.plain)
-        .overlay {
-            ViewerDockRing(inflate: stage.px(OverviewDock.ringInflate(.close)))
-                .opacity(focused ? 1 : 0)
-                .allowsHitTesting(false)
-        }
+        .stop(.close, in: ring)
         .accessibilityLabel(L("shell_hint_close"))
     }
 
@@ -405,7 +415,7 @@ struct OverviewViewer: View {
             session.viewerDirection = direction
             video.reset(nil)
             withAnimation(OverviewViewerMotion.animation(reduced: video.reducedBrowse)) {
-                video.controls.focus = video.controls.focus.surviving(playable: media[next].kind == .video, direction: direction)
+                video.controls.focus = video.controls.focus.surviving(playable: media[next].kind == .video)
                 session.viewer = next
             }
             #if DEBUG && canImport(UIKit)
@@ -533,18 +543,19 @@ enum OverviewDockFocus: Hashable, Sendable {
 
     /// Where the focus starts: the timeline of a video, else next.
     static func home(playable: Bool) -> OverviewDockFocus { playable ? .timeline : .next }
-    /// Keep shared stops in place. A disappearing video stop lands on its closest surviving neighbour.
-    func surviving(playable: Bool, direction: Double) -> Self {
+    /// Keep shared stops in place; a disappearing video stop hands the focus to the nearer edge of the transport: the
+    /// timeline and back to previous, play, forward and the sound to next (Android `dockSurviving`, `OverviewDock.kt:98-103`).
+    func surviving(playable: Bool) -> Self {
         if Self.rows(playable: playable).contains(where: { $0.contains(self) }) { return self }
         switch self {
-        case .back: return .previous
-        case .forward, .mute, .volume: return .next
-        default: return direction < 0 ? .previous : .next
+        case .timeline, .back: return .previous
+        default: return .next
         }
     }
 
-    /// The stop a direction leads to from [self]; nil: none that way. Up and Down land on the first stop of the new row
-    /// (the app's rule for rows), except that the transport row is entered on play (its middle, the main control).
+    /// The stop a direction leads to from [self]; nil: none that way. Up lands on the first stop of the row above; Down
+    /// from close lands on the home stop and from the timeline on play (its row's middle, the main control; Android
+    /// `dockStep`, `OverviewDock.kt:112-128`).
     func moved(_ command: MenuCommand, playable: Bool) -> OverviewDockFocus? {
         let rows = Self.rows(playable: playable)
         guard let r = rows.firstIndex(where: { $0.contains(self) }), let c = rows[r].firstIndex(of: self) else { return nil }
@@ -554,6 +565,7 @@ enum OverviewDockFocus: Hashable, Sendable {
         case .up: return r > 0 ? rows[r - 1][0] : nil
         case .down:
             guard r + 1 < rows.count else { return nil }
+            if self == .close { return Self.home(playable: playable) }
             return rows[r + 1].contains(.play) ? .play : rows[r + 1][0]
         default: return nil
         }
@@ -700,10 +712,12 @@ private struct DockRise: ViewModifier {
     func body(content: Content) -> some View { content.offset(y: stage.px(y)).opacity(opacity) }
 }
 
-/// The one spring used by the media layers and all dock geometry.
+/// The one spring used by the media layers and all dock geometry: Android's `ViewerSpring` (`OverviewDock.kt:729`, the
+/// overview's settle family: response 0.6 s, damping 0.8); with reduced motion Compose's `tween(200)` (FastOutSlowIn,
+/// `OverviewViewer.kt:165, 237`).
 enum OverviewViewerMotion {
     static func animation(reduced: Bool) -> Animation {
-        reduced ? .easeOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.8)
+        reduced ? Motion.fastOutSlowIn(200) : .spring(response: 0.6, dampingFraction: 0.8)
     }
 }
 

@@ -47,6 +47,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   hints switch to its buttons, and pressing the remote switches them back.
 
 ### Changed
+- **Smoother media viewer**: Moving between a video and a screenshot with L1 and R1 now reshapes the controls at the
+  bottom in one smooth motion. One gold focus ring now covers both the close button and the controls.
 - **Xbox and other gamepads stay Xbox pads**: A gamepad that is not a PlayStation controller no longer sends its
   gyroscope by default, so the PC keeps it as an Xbox controller with Xbox button prompts, the game's sound and rumble.
   To use its gyroscope, turn on Settings → Controls → Gyroscope on other gamepads; the PC then sees it as a PlayStation

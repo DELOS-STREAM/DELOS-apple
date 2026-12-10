@@ -14,19 +14,31 @@ struct OverviewDock: View {
     let playable: Bool
     let title: String
     let go: (Int) -> Void
+    /// The viewer's one focus ring: the dock's stops and close share it (``OverviewViewer``).
+    let ring: Namespace.ID
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
-    @Namespace private var ring
 
     private var video: OverviewVideo { session.video }
     private var controls: OverviewViewerControls { video.controls }
     /// The focus ring shows for the controller and the keyboard only.
-    private var ringShown: Bool {
+    static var ringShown: Bool {
         let kind = ControllerGlyphs.shared.kind
         return kind == .controller || kind == .keyboard
     }
 
+    /// How far a video-only part sits below its place while it is hidden (stage pixels; Android `OverviewDock.kt:345`).
+    static let hiddenDrop = 49.0
+    /// A video-only part's height at rest while it is hidden, from its top edge (Android `OverviewDock.kt:381`:
+    /// `scaleY = .6 + .4 * morph`).
+    static let hiddenScale = 0.6
+
+    /// The dock morphs between its video and screenshot variants as Android's does (`OverviewDock.kt:239-389`): the
+    /// glass takes the new size, the shared parts (the count and title, previous and next) glide to their new places, the
+    /// page dots fade between the two places of the lower row, and the video-only parts (the timeline, the transport and the
+    /// sound) fade out in place, 49 px lower and squashed to 0.6 of their height from their top edge. One spring
+    /// (``OverviewViewerMotion``) drives it all; with reduced motion the parts take their places at once and only fade.
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
@@ -34,6 +46,7 @@ struct OverviewDock: View {
             let panelHeight = stage.px(playable ? 248 : 150)
             // The middle of the lower row, up from the dock's bottom edge: 94 px on a video, 74 px on a screenshot
             let rowY = stage.px(playable ? 94 : 74)
+            let videoRowY = stage.px(94)
             let middleWidth = playable ? stage.px(564) : pageWidth + stage.px(204)
             let infoWidth = Self.infoWidth(width: width, pageWidth: pageWidth, px: stage.px)
             ZStack(alignment: .bottom) {
@@ -46,56 +59,37 @@ struct OverviewDock: View {
                     .offset(x: -panelWidth / 2 + stage.px(44) + infoWidth / 2, y: -rowY - stage.px(1) + stage.px(27))
                 timeline
                     .frame(width: width - stage.px(88), height: stage.px(52))
-                    .scaleEffect(y: playable || reduced ? 1 : 0.01, anchor: .bottom)
-                    .opacity(playable ? 1 : 0)
-                    .animation(OverviewViewerMotion.animation(reduced: reduced), value: playable)
-                    .offset(y: -stage.px(playable ? 172 : 124))
-                    .allowsHitTesting(playable)
-                    .accessibilityHidden(!playable)
+                    .videoPart(playable, reduced: reduced)
+                    .offset(y: -stage.px(172) + (playable ? 0 : stage.px(Self.hiddenDrop)))
+                    .shownWhen(playable)
                 navigation(.previous, symbol: Symbols.playerPrevious, enabled: index > 0) { go(index - 1) }
                     .offset(x: -(middleWidth - stage.px(76)) / 2, y: -rowY + stage.px(38))
                 transport
-                    .scaleEffect(x: playable || reduced ? 1 : 0.01, y: playable || reduced ? 1 : 0.8)
                     .opacity(playable ? 1 : 0)
                     .animation(OverviewViewerMotion.animation(reduced: reduced), value: playable)
-                    .offset(y: -rowY + stage.px(62))
-                    .allowsHitTesting(playable)
-                    .accessibilityHidden(!playable)
+                    .offset(y: -videoRowY + stage.px(62) + (playable ? 0 : stage.px(Self.hiddenDrop)))
+                    .shownWhen(playable)
                 pages
                     .opacity(playable ? 0 : 1)
                     .animation(OverviewViewerMotion.animation(reduced: reduced), value: playable)
                     .offset(y: -rowY + stage.px(38))
-                    .allowsHitTesting(!playable)
-                    .accessibilityHidden(playable)
+                    .shownWhen(!playable)
                 navigation(.next, symbol: Symbols.playerNext, enabled: index + 1 < media.count) { go(index + 1) }
                     .offset(x: (middleWidth - stage.px(76)) / 2, y: -rowY + stage.px(38))
                 sound
-                    .scaleEffect(x: playable || reduced ? 1 : 0.01, anchor: .trailing)
-                    .opacity(playable ? 1 : 0)
-                    .animation(OverviewViewerMotion.animation(reduced: reduced), value: playable)
-                    .offset(x: panelWidth / 2 - stage.px(44 + 128), y: -rowY + stage.px(36))
-                    .allowsHitTesting(playable)
-                    .accessibilityHidden(!playable)
+                    .videoPart(playable, reduced: reduced)
+                    .offset(x: width / 2 - stage.px(44 + 128), y: -videoRowY + stage.px(36) + (playable ? 0 : stage.px(Self.hiddenDrop)))
+                    .shownWhen(playable)
             }
             .frame(width: width, height: stage.px(248), alignment: .bottom)
             .animation(reduced ? nil : OverviewViewerMotion.animation(reduced: false), value: playable)
             .simultaneousGesture(TapGesture().onEnded { controls.onInput() })
-            .overlay {
-                if ringShown, controls.focus != .close {
-                    ViewerDockRing(inflate: stage.px(Self.ringInflate(controls.focus)))
-                        .matchedGeometryEffect(id: controls.focus, in: ring, properties: .frame, isSource: false)
-                        .animation(reduced ? nil : OverviewViewerMotion.animation(reduced: false), value: playable)
-                        // The ring sits on the focused control at once: it never glides between the dock's controls
-                        .animation(nil, value: controls.focus)
-                        .allowsHitTesting(false)
-                }
-            }
         }
         .frame(height: stage.px(248))
     }
 
     /// The focused control, for its look (the controller and the keyboard only).
-    private func focused(_ id: OverviewDockFocus) -> Bool { ringShown && controls.focus == id }
+    private func focused(_ id: OverviewDockFocus) -> Bool { Self.ringShown && controls.focus == id }
 
     /// How far the focus ring stands out of [focus]'s frame (stage pixels): the sliders keep a margin, a button's ring
     /// clears its 1.08 focus scale.
@@ -113,7 +107,8 @@ struct OverviewDock: View {
     private var timeline: some View {
         HStack(spacing: stage.px(22)) {
             Text(OverviewVideo.clock(video.time)).frame(width: stage.px(104), alignment: .trailing)
-            DockTimeline(video: video, focused: focused(.timeline)).stop(.timeline, focus: controls.focus, ring: ring)
+            // The ring hugs the bar's 24 px middle (Android `OverviewDock.kt:360`: the row inset by 126 and 14 px)
+            DockTimeline(video: video, focused: focused(.timeline)).stop(.timeline, in: ring, height: stage.px(24))
             Text("\u{2212}" + OverviewVideo.clock(max(0, video.duration - video.time)))
                 .frame(width: stage.px(104), alignment: .leading)
         }
@@ -125,11 +120,12 @@ struct OverviewDock: View {
     private func navigation(_ focus: OverviewDockFocus, symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         DockButton(symbol: symbol, size: 76, label: L(focus == .previous ? "overview_previous" : "overview_next"), enabled: enabled,
                    focused: focused(focus), action: action)
-            .stop(focus, focus: controls.focus, ring: ring)
+            .stop(focus, in: ring)
     }
 
     /// The count in gold and "N / M · title", on one line: the count stays put, only a title too long for the column
-    /// scrolls.
+    /// scrolls. The new item's count and title replace the old ones at once while the row glides (as on Android, no
+    /// crossfade of two titles over each other).
     private var info: some View {
         HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
             Text("\(index + 1)").font(DelosFonts.unbounded(stage.tpx(34), .bold)).foregroundStyle(colors.accent.color).fixedSize()
@@ -140,23 +136,29 @@ struct OverviewDock: View {
         .monospacedDigit()
         .lineLimit(1)
         .accessibilityElement(children: .combine)
+        .animation(nil, value: index)
+        .animation(nil, value: title)
     }
 
+    /// Back, play and forward; each squashes from its own top edge while it is hidden (Android places them as three parts).
     private var transport: some View {
         HStack(spacing: stage.px(26)) {
             DockButton(symbol: Symbols.playerSeekBack, size: 92, label: L("overview_video_back"), ten: true, focused: focused(.back)) {
                 video.seek(by: -OverviewViewerControls.seekStep)
                 controls.seekFlash(-1)
             }
-            .stop(.back, focus: controls.focus, ring: ring)
+            .stop(.back, in: ring)
+            .squashed(!playable && !reduced)
             DockButton(symbol: video.playing ? Symbols.playerPause : Symbols.playerPlay, size: 124,
                        label: video.playing ? L("overview_hint_pause") : L("overview_hint_play"), primary: true, focused: focused(.play)) { video.toggle() }
-                .stop(.play, focus: controls.focus, ring: ring)
+                .stop(.play, in: ring)
+                .squashed(!playable && !reduced)
             DockButton(symbol: Symbols.playerSeekForward, size: 92, label: L("overview_video_forward"), ten: true, focused: focused(.forward)) {
                 video.seek(by: OverviewViewerControls.seekStep)
                 controls.seekFlash(1)
             }
-            .stop(.forward, focus: controls.focus, ring: ring)
+            .stop(.forward, in: ring)
+            .squashed(!playable && !reduced)
         }
     }
 
@@ -213,10 +215,11 @@ struct OverviewDock: View {
         HStack(spacing: stage.px(14)) {
             DockButton(symbol: Self.speaker(muted: video.muted, volume: video.volume), size: 72,
                        label: video.muted ? L("overview_hint_unmute") : L("overview_hint_mute"), focused: focused(.mute)) { video.toggleMute() }
-                .stop(.mute, focus: controls.focus, ring: ring)
+                .stop(.mute, in: ring)
+            // The ring hugs the slider's 36 px middle (Android `OverviewDock.kt:362`: the sound's box from 86 px, 18 px in)
             DockVolume(video: video, focused: focused(.volume))
                 .frame(width: stage.px(170), height: stage.px(44))
-                .stop(.volume, focus: controls.focus, ring: ring)
+                .stop(.volume, in: ring, height: stage.px(36))
         }
     }
 
@@ -228,10 +231,29 @@ struct OverviewDock: View {
     }
 }
 
+extension View {
+    /// A stop of the viewer's focus: the ring takes its frame (or the middle [height] of it) while it is focused.
+    func stop(_ id: OverviewDockFocus, in ring: Namespace.ID, height: CGFloat? = nil) -> some View {
+        background(Color.clear.frame(height: height).matchedGeometryEffect(id: id, in: ring, properties: .frame, isSource: true))
+    }
+}
+
 private extension View {
-    /// A stop of the dock's focus: the ring takes its frame while it is focused.
-    func stop(_ id: OverviewDockFocus, focus: OverviewDockFocus, ring: Namespace.ID) -> some View {
-        background(Color.clear.matchedGeometryEffect(id: id, in: ring, properties: .frame, isSource: true))
+    /// A video-only part while [shown] is false: faded out and squashed from its top edge (not with reduced motion).
+    func videoPart(_ shown: Bool, reduced: Bool) -> some View {
+        squashed(!shown && !reduced)
+            .opacity(shown ? 1 : 0)
+            .animation(OverviewViewerMotion.animation(reduced: reduced), value: shown)
+    }
+
+    /// Squashed to ``OverviewDock/hiddenScale`` of its height from its top edge.
+    func squashed(_ on: Bool) -> some View {
+        scaleEffect(x: 1, y: on ? OverviewDock.hiddenScale : 1, anchor: .top)
+    }
+
+    /// Touch, the pointer and VoiceOver reach the part only while it shows.
+    func shownWhen(_ shown: Bool) -> some View {
+        allowsHitTesting(shown).accessibilityHidden(!shown)
     }
 }
 
