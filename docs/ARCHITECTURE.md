@@ -17,6 +17,7 @@ The app target (`App/`) only starts the interface. All code is in the Swift pack
 | `DelosCore` | The C streaming core `delos-common-c` (C target `CDelosCommon`) and its Swift wrapper | No |
 | `DelosMedia` | Video decoding and rendering, audio; Opus decoding (C target `COpus`) | No |
 | `DelosInput` | Controllers, keyboard, touch, rumble, motion | No |
+| `DelosShelf` | The recent games of the Apple TV Top Shelf, shared with the Top Shelf extension (Foundation only) | No |
 
 Modules that are still empty contain one file that names their phase.
 
@@ -34,6 +35,8 @@ graph LR
   DelosCore --> CDelosCommon
   CDelosCommon --> OpenSSL
   DelosInput --> DelosCore
+  DelosUI --> DelosShelf
+  TopShelf --> DelosShelf
 ```
 
 Every module is compiled in the Swift 6 language mode with warnings as errors.
@@ -271,15 +274,20 @@ Android has no way to cancel without a B; here a tap or a click on a portal that
 `ArtFile` of Android) reach the app's `onOpenURL` and wait in `ShellLinkInbox` until a profile exists. `ShellLink` reads
 them: `art://host[:port]?pin=…&passphrase=…&name=…` pairs (the authority as written; a one-time code only with both
 values, and only a valid one skips the PIN screen), `art://launch?host_uuid=…&host_name=…&app_uuid=…&app_id=…&app_name=…`
-starts. A `.art` file (`[key] value` lines, `#` comments, at most 64 KB, read whole or not at all) becomes the same launch
+starts; its query item `DelosLaunchToken` is the signature of a link DELOS made itself (below). A `.art` file (`[key] value` lines, `#` comments, at most 64 KB, read whole or not at all) becomes the same launch
 link; an unreadable one or one naming no valid PC is refused with a toast at once, as ShortcutTrampoline does before it
-asks. `ShellActions.openLink` asks first (OPEN cue, the `shell_link_*` dialogs). After Start, `LaunchLink.target`
+asks. `ShellActions.openLink` asks first (OPEN cue, the `shell_link_*` dialogs), unless the launch link carries DELOS's own
+valid signature: then it starts at once, as a trusted intent does in ShortcutTrampoline. `LaunchAuth` (DelosData, Android's
+`LaunchAuth.java`) signs with HMAC-SHA256 over the host uuid, host name, app uuid, app id and app name (each written with its
+UTF-16 length, a missing one as `-`), keyed with a random 32-byte secret in the Keychain (this device only); a changed
+field, a link from another device or a lost secret simply asks again. Only the Top Shelf's games are signed. After Start, `LaunchLink.target`
 validates like `validateHostInput`/`validateAppInput`, the PC is found by its id or name (`scut_pc_not_found`), and the
 portal connects to it (waking it if it sleeps); the game is found among its apps by UUID, id or name
 (`scut_invalid_app_id`) and starts unless another game runs (`scut_game_running`, the library stays open). A PC that is
 not paired shows the stream's result overlay for a game and a toast for a PC alone. Closest equivalents: a PC that does
 not wake ends with the portal's "did not wake up" toast instead of the result overlay, and Android's own PC shortcuts
-(`ShellLink.OpenPc`) and other apps' intents have no Apple counterpart (no launcher shortcuts).
+(`ShellLink.OpenPc`) and other apps' intents have no Apple counterpart (no launcher shortcuts or Home Screen quick actions,
+owner decision 2026-12-10).
 
 ## Video formats
 
@@ -1241,6 +1249,30 @@ One code base; the differences are in `FocusItem`, the root's commands, the stag
 | Info.plist | `NSLocalNetworkUsageDescription` and `NSBonjourServices` apply; `UIRequiresFullScreen` and `UIStatusBarHidden` are iOS-only settings (`[sdk=iphone*]`) |
 
 The focus model's `unregister` leaves the focus where it was when a whole screen goes away, so going back returns to the item that was focused.
+
+### Top Shelf
+
+The Apple TV home screen's Top Shelf shows the games last started, one section per PC (the home screen channels of
+`TvChannelHelper` on Android TV). Each start of a PC game from the library or a link (`ShellActions.play`, where Android's
+stream activity calls `ShortcutHelper.reportGameLaunched`; PlayStation streams have no game list) goes to
+`RecentGamesRecorder`: the PC's section is made or renamed, the game's entry gets its title, its weight (whole seconds since
+1 500 000 000 s of the Unix epoch, so the latest start is first), the PC's box art as its poster and its signed
+`art://launch` link (`LaunchLink.signed`, Android's `createAppShortcutIntent`). `RecentGames` and `RecentGamesStore`
+(module `DelosShelf`) keep the list as one JSON file with the posters beside it in the App Group container
+(`group.<app bundle id>`, Info.plist key `DelosAppGroup`, `Library/Caches/RecentGames`, written off the main actor, unused
+posters deleted on save); then `TVTopShelfContentProvider.topShelfContentDidChange()` asks tvOS to reload. Removing a PC
+removes its section (Android keeps a removed PC's channel). The extension (`TopShelf/ContentProvider.swift`, target
+`DELOSTopShelf`, embedded only in the tvOS build) reads the list and returns `TVTopShelfSectionedContent`: sections titled
+with the PC's name, the most recent PC first, poster-shaped items (2:3, Android's movie-poster ratio) whose select and Play
+open the signed link, which starts the game without the security prompt. With no game started the static Top Shelf image
+of the brand assets shows. iPhone, iPad and the Mac record nothing.
+
+Limits: the App Group needs a signing team with the group registered for both bundle ids; a build without the
+entitlement (`CODE_SIGNING_ALLOWED=NO`) records nothing and shows the static image. tvOS may empty the caches, which
+empties the Top Shelf until the next game starts. Android's per-channel order chosen by the user has no Top Shelf
+counterpart. Checked in the tvOS 27.2 simulator with a list written into the group container: the PCs' sections with
+their posters show above DELOS, and selecting a game opens the app with its link. Not verified on a real Apple TV, nor with a
+game started from a real PC.
 
 Not verified: a real Apple TV (focus, the Siri Remote's touch surface and long press, the Siri Remote's key hints and their switch to a gamepad and back, the system keyboard, the Menu button of controllers, wired network, HDR and streaming). The simulator reports its remote as an extended gamepad, so Menu opening the stream menu without a controller is covered by unit tests only.
 
@@ -2278,7 +2310,9 @@ Experience. The value of `LiGetLaunchUrlQueryParameters()` from the streaming co
 `NSBonjourServices` is an array, which `INFOPLIST_KEY_*` settings cannot express, and `CADisableMinimumFrameDurationOnPhone`
 has no such setting; both are in `Config/Info.plist`, which Xcode merges with the generated keys (`INFOPLIST_FILE` next to
 `GENERATE_INFOPLIST_FILE = YES`). So are the `art` URL scheme (`CFBundleURLTypes`) and the `.art` shortcut file
-(`CFBundleDocumentTypes` with the imported type `io.github.meitoncz.delos.art`, opened in place).
+(`CFBundleDocumentTypes` with the imported type `io.github.meitoncz.delos.art`, opened in place), and `DelosAppGroup`, the
+Top Shelf's App Group (`DELOS_APP_GROUP`). The Top Shelf extension has its own `Config/TopShelf-Info.plist` (extension point
+`com.apple.tv-top-shelf`) and `Config/TopShelf.xcconfig`; both targets take their version from `Config/Version.xcconfig`.
 
 ## Verification
 

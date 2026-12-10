@@ -8,7 +8,8 @@ latency of controllers and headphones while DELOS is in front), and what DELOS o
 (CFBundleURLTypes) and .art shortcut files (CFBundleDocumentTypes with their imported type, read in place).
 UIBackgroundModes audio: while Picture in Picture shows a stream on iPhone and iPad, the app keeps running in the
 background with the stream's audio and its connection (StreamController.pictureInPicture); without the window the stream
-is closed when the app leaves, so nothing plays and the system suspends the app as before. Xcode merges
+is closed when the app leaves, so nothing plays and the system suspends the app as before. DelosAppGroup: the App Group
+of the Apple TV Top Shelf's recent games (RecentGamesStore). Xcode merges
 this file with the keys it generates from the INFOPLIST_KEY_* settings in Shared.xcconfig (GENERATE_INFOPLIST_FILE = YES).
 -->
 <plist version="1.0">
@@ -17,6 +18,8 @@ this file with the keys it generates from the INFOPLIST_KEY_* settings in Shared
 	<string>$(DELOS_METADATA_URL)</string>
 	<key>DelosReportsURL</key>
 	<string>$(DELOS_REPORTS_URL)</string>
+	<key>DelosAppGroup</key>
+	<string>$(DELOS_APP_GROUP)</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>GCSupportsGameMode</key>

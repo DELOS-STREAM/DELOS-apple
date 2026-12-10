@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Recent games on the Apple TV home screen**: The Top Shelf above DELOS shows the games you played last, grouped by PC.
+  Select one to start it right away.
 - **Screenshots on Mac**: The Screenshot button in the stream menu now works on Mac too. Pictures go to the DELOS folder
   in your Pictures.
 - **Sound on this device for PC games**: On iPhone and iPad, a DualSense plugged in by cable no longer takes the game's

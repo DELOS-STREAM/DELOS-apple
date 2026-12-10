@@ -96,7 +96,9 @@ input from `simctl`; a throwaway XCUITest bundle that calls `XCUIRemote.shared.p
 
 The app target is thin: `App/` holds the entry point and is a folder-synchronized group, so a new file there needs no
 change of `DELOS.xcodeproj`. Everything else lives in the Swift package `Packages/DelosKit`; see
-[ARCHITECTURE.md](ARCHITECTURE.md). Build settings are in `Config/*.xcconfig`, not in the project file.
+[ARCHITECTURE.md](ARCHITECTURE.md). Build settings are in `Config/*.xcconfig`, not in the project file. The second target,
+`DELOSTopShelf` (`TopShelf/`, also folder-synchronized), is the Apple TV Top Shelf extension; the app embeds it only when it
+is built for tvOS (`Config/TopShelf.xcconfig`, [ARCHITECTURE.md](ARCHITECTURE.md#top-shelf)).
 
 ## A real device
 

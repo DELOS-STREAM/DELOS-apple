@@ -21,6 +21,8 @@ let package = Package(
         .library(name: "DelosMedia", targets: ["DelosMedia"]),
         .library(name: "DelosInput", targets: ["DelosInput"]),
         .library(name: "DelosPlayStation", targets: ["DelosPlayStation"]),
+        // The recent games of the Apple TV Top Shelf, shared by the app and its Top Shelf extension (Foundation only)
+        .library(name: "DelosShelf", targets: ["DelosShelf"]),
     ],
     dependencies: [
         .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package", exact: "3.6.3000"),
@@ -121,10 +123,11 @@ let package = Package(
         ),
         .target(name: "DelosMedia", dependencies: ["DelosCore", "COpus"], swiftSettings: strict),
         .target(name: "DelosInput", dependencies: ["DelosCore"], swiftSettings: strict),
+        .target(name: "DelosShelf", swiftSettings: strict),
         .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput", "DelosPlayStation"], swiftSettings: strict),
         .target(
             name: "DelosUI",
-            dependencies: ["DelosData", "DelosInput", "DelosMedia", "DelosPlayStation"],
+            dependencies: ["DelosData", "DelosInput", "DelosMedia", "DelosPlayStation", "DelosShelf"],
             // The bundled artwork of DELOS's own entries is copied as it is (`process` would flatten the four folders of the same file names)
             resources: [.process("Resources"), .copy("Artwork")],
             swiftSettings: strict
@@ -139,6 +142,7 @@ let package = Package(
             name: "DelosPlayStationTests", dependencies: ["DelosPlayStation"], resources: [.copy("Fixtures")], swiftSettings: strict
         ),
         .testTarget(name: "DelosInputTests", dependencies: ["DelosInput"], swiftSettings: strict),
-        .testTarget(name: "DelosUITests", dependencies: ["DelosUI"], swiftSettings: strict),
+        .testTarget(name: "DelosShelfTests", dependencies: ["DelosShelf"], swiftSettings: strict),
+        .testTarget(name: "DelosUITests", dependencies: ["DelosUI", "DelosShelf"], swiftSettings: strict),
     ]
 )

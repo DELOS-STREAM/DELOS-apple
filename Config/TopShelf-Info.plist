@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+Keys of the Top Shelf extension's Info.plist that build settings cannot express: the extension point with its principal
+class (TopShelf/ContentProvider.swift) and the App Group it reads (DelosAppGroup, as in the app's Config/Info.plist).
+Xcode merges this file with the keys it generates (GENERATE_INFOPLIST_FILE = YES in Config/TopShelf.xcconfig).
+-->
+<plist version="1.0">
+<dict>
+	<key>DelosAppGroup</key>
+	<string>$(DELOS_APP_GROUP)</string>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.tv-top-shelf</string>
+		<key>NSExtensionPrincipalClass</key>
+		<string>$(PRODUCT_MODULE_NAME).ContentProvider</string>
+	</dict>
+</dict>
+</plist>

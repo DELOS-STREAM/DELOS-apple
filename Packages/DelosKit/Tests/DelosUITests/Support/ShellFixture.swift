@@ -1,6 +1,7 @@
 #if os(macOS)
 @testable import DelosData
 import DelosHost
+import DelosShelf
 import Foundation
 import SwiftUI
 @testable import DelosUI
@@ -61,7 +62,7 @@ final class ShellFixture {
     static let hostID = "PC-A"
 
     init(pcs: [(id: String, name: String, online: Bool)] = [(ShellFixture.hostID, "Meiton-PC", true)], apps: [HostApp] = ShellFixture.library,
-         key: String? = "key", metadataOn: Bool = true, profile: Bool = true) {
+         key: String? = "key", metadataOn: Bool = true, profile: Bool = true, recentGames: RecentGamesStore? = nil) {
         let defaults = UserDefaults(suiteName: suite)!
         profiles = ProfileStore(suiteName: suite)
         if profile { profiles.create(name: "Player", avatar: 3) }
@@ -90,7 +91,8 @@ final class ShellFixture {
             cache: DiskCache(directory: directory.appending(path: "metadata"), budget: 1 << 20, maxEntryBytes: 1 << 16))
         metadata = GameMetadataModel(store: store)
         navigator = Navigator(root: .start)
-        actions = ShellActions(navigator: navigator, hosts: hosts, profiles: profiles, toasts: toasts, layers: layers, artwork: artwork, metadata: metadata)
+        actions = ShellActions(navigator: navigator, hosts: hosts, profiles: profiles, toasts: toasts, layers: layers, artwork: artwork, metadata: metadata,
+                               recent: RecentGamesRecorder(store: recentGames, auth: LaunchAuth(storage: FixtureKey(key: nil)), changed: {}))
         actions.libraryFilters.set(MetadataFilters(), hostID: Self.hostID)
         layers.feedback = nil
     }

@@ -18,9 +18,11 @@ final class ShellActions {
     private let played = PlayedGames()
     let streams = StreamSettingsStore()
     let gameSettings = GameSettingsStore()
+    /// The games started, for the Apple TV Top Shelf, and the signatures of DELOS's own launch links.
+    let recent: RecentGamesRecorder
 
     init(navigator: Navigator, hosts: HostStore, profiles: ProfileStore, toasts: Toasts, layers: Layers, artwork: ArtworkStore,
-         metadata: GameMetadataModel) {
+         metadata: GameMetadataModel, recent: RecentGamesRecorder = RecentGamesRecorder()) {
         self.navigator = navigator
         self.hosts = hosts
         self.profiles = profiles
@@ -28,6 +30,7 @@ final class ShellActions {
         self.layers = layers
         self.artwork = artwork
         self.metadata = metadata
+        self.recent = recent
         connection = ConnectFlow(
             environment: AppConnectEnvironment(hosts: hosts, toasts: toasts, layers: layers) { id in
                 go { navigator.openHome(hostID: id) }
@@ -114,6 +117,7 @@ final class ShellActions {
         guard let name = hosts.host(hostID)?.name else { return }
         hosts.remove(hostID)
         gameSettings.remove(hostID: hostID)
+        recent.removeHost(hostID)
         if profiles.startup.defaultPC == hostID { profiles.setDefaultPC(nil) }
         navigator.dropLibrary(of: hostID)
         toasts.show(L("devices_removed_toast", name), icon: Symbols.delete)
@@ -297,7 +301,16 @@ final class ShellActions {
             toasts.show(L("shell_game_virtual_display_missing", host?.name ?? ""), icon: Symbols.monitor, kind: .warning)
         }
         if let profile = profiles.current?.id { played.markStarted(profile: profile, hostID: hostID, appID: app.id) }
+        if let host { reportGameLaunched(host: host, app: app) }
         go { navigator.openStream(hostID: hostID, appID: app.id) }
+    }
+
+    /// The started game goes to the Top Shelf with the PC's box art (ShortcutHelper.reportGameLaunched).
+    private func reportGameLaunched(host: HostRecord, app: HostApp) {
+        recent.reportGameLaunched(host: host, app: app) { [hosts, artwork] in
+            guard let (client, _, pin) = try? hosts.pairedClient(host.id) else { return nil }
+            return await artwork.boxArt(hostID: host.id, appID: app.id) { try await client.appAsset(appID: app.id, pin: pin) }
+        }
     }
 
     /// A (or a tap) on [app]'s cover (`GameTile`'s `activate`): starts or resumes it; while another game runs on the PC

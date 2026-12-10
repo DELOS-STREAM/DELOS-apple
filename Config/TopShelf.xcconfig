@@ -1,0 +1,45 @@
+// Build settings of the Apple TV Top Shelf extension (TopShelf/, target DELOSTopShelf), for Debug and Release. It is
+// embedded in the app only when the app is built for tvOS; the other platforms do not build it.
+
+#include "Version.xcconfig"
+
+PRODUCT_NAME = DELOSTopShelf
+// The app's bundle id as Debug.xcconfig and Shared.xcconfig set it; an extension's id starts with its app's
+DELOS_APP_BUNDLE_IDENTIFIER = io.github.meitoncz.delos
+DELOS_APP_BUNDLE_IDENTIFIER[config=Debug] = io.github.meitoncz.delos.debug
+PRODUCT_BUNDLE_IDENTIFIER = $(DELOS_APP_BUNDLE_IDENTIFIER).topshelf
+DELOS_APP_GROUP = group.$(DELOS_APP_BUNDLE_IDENTIFIER)
+
+SDKROOT = appletvos
+SUPPORTED_PLATFORMS = appletvos appletvsimulator
+TARGETED_DEVICE_FAMILY = 3
+TVOS_DEPLOYMENT_TARGET = 18.0
+ALWAYS_SEARCH_USER_PATHS = NO
+APPLICATION_EXTENSION_API_ONLY = YES
+SKIP_INSTALL = YES
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
+// The extension starts in the system's NSExtensionMain, which loads NSExtensionPrincipalClass (TopShelf-Info.plist); its one
+// Swift file is a library file, not a script with a main of its own (that main would end the process at once)
+OTHER_LDFLAGS = $(inherited) -e _NSExtensionMain
+OTHER_SWIFT_FLAGS = $(inherited) -parse-as-library
+
+SWIFT_VERSION = 6.0
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+SWIFT_OPTIMIZATION_LEVEL[config=Debug] = -Onone
+SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = DEBUG
+ONLY_ACTIVE_ARCH[config=Debug] = YES
+SWIFT_OPTIMIZATION_LEVEL[config=Release] = -O
+SWIFT_COMPILATION_MODE[config=Release] = wholemodule
+VALIDATE_PRODUCT[config=Release] = YES
+
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_ENTITLEMENTS = Config/TopShelf.entitlements
+
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Config/TopShelf-Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = DELOS
+INFOPLIST_KEY_NSHumanReadableCopyright = © DELOS team
+
+// The signing team, as for the app
+#include? "Local.xcconfig"

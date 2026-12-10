@@ -54,7 +54,9 @@ extension ShellActions {
     }
 
     /// A link from outside the app (`Shell.kt`): it can come from any web page or app, so pairing and starting a game ask
-    /// first, in a security prompt. An `.art` file DELOS cannot use only says so (ShortcutTrampoline's `reject`).
+    /// first, in a security prompt. A launch link DELOS signed itself (a Top Shelf game) starts at once, as a trusted
+    /// intent does (ShortcutTrampoline.java:409, `LaunchAuth.isTrusted`). An `.art` file DELOS cannot use only says so
+    /// (ShortcutTrampoline's `reject`).
     func openLink(_ link: ShellLink) {
         switch link {
         case .rejected(let key):
@@ -70,6 +72,10 @@ extension ShellActions {
                 return true
             })
         case .launch(let launch):
+            if recent.auth.isTrusted(token: launch.token, fields: launch.signedFields) {
+                start(launch)
+                return
+            }
             feedback?.play(.open)
             let prompt = launch.prompt
             layers.openDialog(DialogSpec(title: prompt.title, note: prompt.message, fields: [], confirm: L("shell_link_start_action")) { [self] _ in

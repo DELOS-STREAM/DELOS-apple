@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+Entitlements of the Top Shelf extension (Config/TopShelf.xcconfig): the App Group of the app (Config/DELOS-tvOS.entitlements),
+from which it reads the games last started and their posters.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(DELOS_APP_GROUP)</string>
+	</array>
+</dict>
+</plist>

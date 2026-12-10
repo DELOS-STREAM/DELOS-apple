@@ -3,8 +3,7 @@
 
 PRODUCT_NAME = DELOS
 PRODUCT_BUNDLE_IDENTIFIER = io.github.meitoncz.delos
-MARKETING_VERSION = 0.1.0
-CURRENT_PROJECT_VERSION = 1
+#include "Version.xcconfig"
 
 SDKROOT = auto
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator appletvos appletvsimulator macosx
@@ -62,6 +61,13 @@ ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=macosx*] = NO
 INFOPLIST_KEY_UILaunchScreen_Generation[sdk=macosx*] = NO
 INFOPLIST_KEY_NSHumanReadableCopyright[sdk=macosx*] = © DELOS team. DELOS for Apple is free software under the GNU General Public License, version 3.
+
+// Apple TV: the App Group the app shares with its Top Shelf extension (Config/TopShelf.xcconfig), where the games last
+// started and their posters are kept (docs/ARCHITECTURE.md, "Top Shelf"). Info.plist names it as DelosAppGroup. A build
+// signed with a team needs the group registered for both bundle ids; without the entitlement the app records nothing and
+// the Top Shelf shows its static image.
+DELOS_APP_GROUP = group.$(PRODUCT_BUNDLE_IDENTIFIER)
+CODE_SIGN_ENTITLEMENTS[sdk=appletv*] = Config/DELOS-tvOS.entitlements
 
 // Empty disables all game metadata requests. The optional local file overrides this value.
 DELOS_METADATA_URL =

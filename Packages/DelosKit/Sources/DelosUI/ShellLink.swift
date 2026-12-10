@@ -1,3 +1,5 @@
+import DelosData
+import DelosHost
 import DelosMedia
 import Foundation
 import Observation
@@ -22,7 +24,8 @@ enum ShellLink: Equatable, Sendable {
         if components.port == nil, components.host == "launch" {
             self = .launch(LaunchLink(
                 hostUUID: value("host_uuid"), hostName: value("host_name"),
-                appUUID: value("app_uuid"), appID: value("app_id"), appName: value("app_name")))
+                appUUID: value("app_uuid"), appID: value("app_id"), appName: value("app_name"),
+                token: value(LaunchAuth.tokenName)))
             return
         }
         // The authority as written (host and port, IPv6 in brackets): what the address dialog would have been given
@@ -82,13 +85,40 @@ enum ArtFile {
 }
 
 /// The values of an `art://launch` link, unchecked: they are validated once the player agreed (ShortcutTrampoline's
-/// `validateHostInput` / `validateAppInput`).
+/// `validateHostInput` / `validateAppInput`). [token] is the signature of a link DELOS made itself (``LaunchAuth``); an
+/// `.art` file never has one.
 struct LaunchLink: Equatable, Sendable {
     var hostUUID: String?
     var hostName: String?
     var appUUID: String?
     var appID: String?
     var appName: String?
+    var token: String?
+
+    /// The fields the signature covers, in `LaunchAuth.token`'s order (LaunchAuth.java:56-61).
+    var signedFields: [String?] { [hostUUID, hostName, appUUID, appID, appName] }
+
+    /// The link of a game DELOS starts itself (`ServerHelper.createAppShortcutIntent`, ServerHelper.java:53-64): the PC
+    /// and the game, signed, so it starts without the security prompt.
+    @MainActor static func signed(host: HostRecord, app: HostApp, auth: LaunchAuth) -> LaunchLink {
+        var link = LaunchLink(hostUUID: host.id, hostName: host.name, appUUID: app.uuid, appID: String(app.id), appName: app.title)
+        link.token = auth.sign(link.signedFields)
+        return link
+    }
+
+    /// The `art://launch` URL of the link; a missing value is left out, so it reads back as missing.
+    var url: URL {
+        var components = URLComponents()
+        components.scheme = "art"
+        components.host = "launch"
+        let values: [(String, String?)] = [
+            ("host_uuid", hostUUID), ("host_name", hostName), ("app_uuid", appUUID), ("app_id", appID), ("app_name", appName),
+            (LaunchAuth.tokenName, token),
+        ]
+        components.queryItems = values.compactMap { name, value in value.map { URLQueryItem(name: name, value: $0) } }
+        // A fixed scheme and host and encoded query items: always a valid URL
+        return components.url!
+    }
 
     /// The game's name to show, if the link has one.
     var shownGame: String? { appName.flatMap { $0.isEmpty ? nil : $0 } }

@@ -8,17 +8,47 @@
 
 /* Begin PBXBuildFile section */
 		D00000000000000000042001 /* DelosUI in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000043001 /* DelosUI */; };
+		D00000000000000000042002 /* DelosShelf in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000043002 /* DelosShelf */; };
+		D00000000000000000042003 /* DELOSTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D00000000000000000041005 /* DELOSTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D00000000000000000044001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000000000000000050001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D00000000000000000048002;
+			remoteInfo = DELOSTopShelf;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D00000000000000000054001 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D00000000000000000042003 /* DELOSTopShelf.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		D00000000000000000041001 /* DELOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DELOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D00000000000000000041002 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		D00000000000000000041003 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		D00000000000000000041004 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		D00000000000000000041005 /* DELOSTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DELOSTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D00000000000000000041006 /* TopShelf.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = TopShelf.xcconfig; sourceTree = "<group>"; };
+		D00000000000000000041007 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		D00000000000000000045001 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		D00000000000000000045002 /* TopShelf */ = {isa = PBXFileSystemSynchronizedRootGroup; path = TopShelf; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -30,6 +60,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D00000000000000000046002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D00000000000000000042002 /* DelosShelf in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -37,6 +75,7 @@
 			isa = PBXGroup;
 			children = (
 				D00000000000000000045001 /* App */,
+				D00000000000000000045002 /* TopShelf */,
 				D00000000000000000047002 /* Config */,
 				D00000000000000000047003 /* Products */,
 			);
@@ -48,6 +87,8 @@
 				D00000000000000000041004 /* Shared.xcconfig */,
 				D00000000000000000041002 /* Debug.xcconfig */,
 				D00000000000000000041003 /* Release.xcconfig */,
+				D00000000000000000041007 /* Version.xcconfig */,
+				D00000000000000000041006 /* TopShelf.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -56,6 +97,7 @@
 			isa = PBXGroup;
 			children = (
 				D00000000000000000041001 /* DELOS.app */,
+				D00000000000000000041005 /* DELOSTopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -70,10 +112,12 @@
 				D00000000000000000053001 /* Sources */,
 				D00000000000000000046001 /* Frameworks */,
 				D00000000000000000052001 /* Resources */,
+				D00000000000000000054001 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D00000000000000000055001 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				D00000000000000000045001 /* App */,
@@ -85,6 +129,29 @@
 			productName = DELOS;
 			productReference = D00000000000000000041001 /* DELOS.app */;
 			productType = "com.apple.product-type.application";
+		};
+		D00000000000000000048002 /* DELOSTopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D0000000000000000004C003 /* Build configuration list for PBXNativeTarget "DELOSTopShelf" */;
+			buildPhases = (
+				D00000000000000000053002 /* Sources */,
+				D00000000000000000046002 /* Frameworks */,
+				D00000000000000000052002 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D00000000000000000045002 /* TopShelf */,
+			);
+			name = DELOSTopShelf;
+			packageProductDependencies = (
+				D00000000000000000043002 /* DelosShelf */,
+			);
+			productName = DELOSTopShelf;
+			productReference = D00000000000000000041005 /* DELOSTopShelf.appex */;
+			productType = "com.apple.product-type.tv-app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -123,12 +190,20 @@
 			projectRoot = "";
 			targets = (
 				D00000000000000000048001 /* DELOS */,
+				D00000000000000000048002 /* DELOSTopShelf */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		D00000000000000000052001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D00000000000000000052002 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -145,7 +220,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D00000000000000000053002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D00000000000000000055001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (tvos, );
+			target = D00000000000000000048002 /* DELOSTopShelf */;
+			targetProxy = D00000000000000000044001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		D00000000000000000058001 /* Debug */ = {
@@ -174,6 +265,20 @@
 			};
 			name = Release;
 		};
+		D00000000000000000058005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D00000000000000000041006 /* TopShelf.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		D00000000000000000058006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D00000000000000000041006 /* TopShelf.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -195,6 +300,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		D0000000000000000004C003 /* Build configuration list for PBXNativeTarget "DELOSTopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D00000000000000000058005 /* Debug */,
+				D00000000000000000058006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -208,6 +322,10 @@
 		D00000000000000000043001 /* DelosUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DelosUI;
+		};
+		D00000000000000000043002 /* DelosShelf */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DelosShelf;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
