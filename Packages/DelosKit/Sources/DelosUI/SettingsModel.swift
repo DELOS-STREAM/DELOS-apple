@@ -198,6 +198,9 @@ struct StreamDevice: Equatable, Sendable {
     var haptics = false
     /// Picture in Picture for the stream.
     var pictureInPicture = false
+    /// The stream's sound can leave a USB DualSense's speaker for the device's own (Android's `usbHost`, which shows
+    /// "Sound on this device"): iPhone and iPad, whose audio session overrides the output to the speaker.
+    var dualSenseAudio = false
     /// A GPU upscaler for the stream (Metal on every supported device).
     var upscaler = true
     /// MetalFX Spatial on this GPU; without it the upscaler runs as Sharpen only.
@@ -226,6 +229,8 @@ struct StreamDevice: Equatable, Sendable {
             return !upscaler && !pyroWave
         case SettingKey.gamepadMotionFallback.rawValue, SettingKey.forceDeviceMotion.rawValue: return !deviceMotion
         case SettingKey.enablePip.rawValue: return !pictureInPicture
+        // A device that cannot move the sound off a USB DualSense (SettingsCapabilities.kt:130, no USB host)
+        case SettingKey.soundOnDevice.rawValue: return !dualSenseAudio
         // What the system keyboard types: only iPhone and iPad raise one in a stream (`StreamMenuCapabilities.systemKeyboard`)
         case SettingKey.enableCommitText.rawValue: return !touchscreen
         // What a finger does on the screen (Android's touch-only rows, hidden without a touchscreen)

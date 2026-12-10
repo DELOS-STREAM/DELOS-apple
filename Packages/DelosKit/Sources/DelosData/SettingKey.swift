@@ -37,6 +37,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case enforceDisplayMode = "checkbox_enforce_display_mode"
     case externalDisplayFullscreen = "checkbox_enable_fullexdisplay"
     case audioConfiguration = "list_audio_config"
+    /// A USB DualSense's speaker output is left for the device's own (`PreferenceConfiguration.SOUND_ON_DEVICE_STRING`).
+    case soundOnDevice = "checkbox_sound_on_device"
     case deadzone = "seekbar_deadzone"
     case controllerRumbleIntensity = "controller_rumble_intensity"
     case multiController = "checkbox_multi_controller"
@@ -125,6 +127,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .enforceDisplayMode: .bool(false)
         case .externalDisplayFullscreen: .bool(false)
         case .audioConfiguration: .text("2")
+        case .soundOnDevice: .bool(true)
         case .deadzone: .int(5)
         case .controllerRumbleIntensity: .int(100)
         case .multiController: .bool(true)

@@ -150,6 +150,9 @@ enum SettingsCatalog {
                 CatalogChoice(value: "71", label: L("audioconf_71surround"), help: L("help_list_audio_config_71")),
             ])),
             CatalogSpec(
+                id: "checkbox_sound_on_device", tab: .audio, category: "category_audio_settings", section: L("category_audio_settings"), icon: Symbols.playerVolumeLow,
+                label: L("title_checkbox_sound_on_device"), help: L("summary_checkbox_sound_on_device"), kind: .toggle),
+            CatalogSpec(
                 id: "seekbar_deadzone", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.stickDeadzone,
                 label: L("title_seekbar_deadzone"), help: L("help_seekbar_deadzone"), kind: .slider(range: -20...20, step: 1, divisor: 1, unit: CatalogSpec.unit(L("suffix_seekbar_deadzone")))),
             CatalogSpec(

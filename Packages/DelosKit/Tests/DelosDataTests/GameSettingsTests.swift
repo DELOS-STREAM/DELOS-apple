@@ -146,7 +146,7 @@ import Testing
             + GameSettingsOverride.Key.controls).map(\.rawValue))
         #expect(Set(keys).count == keys.count)
         #expect(GameSettingsOverride.Key.stream.first?.rawValue == SettingKey.aspectRatio.rawValue
-            && GameSettingsOverride.Key.audio.map(\.rawValue) == ["list_audio_config", "checkbox_host_audio"])
+            && GameSettingsOverride.Key.audio.map(\.rawValue) == ["list_audio_config", "checkbox_sound_on_device", "checkbox_host_audio"])
         for key in ["list_audio_config", "checkbox_flip_face_buttons", "seekbar_osc_opacity", "controller_rumble_intensity", "ui_stats_position",
                     "mouse_mode_list", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "list_rumble_feel"] {
             #expect(GameSettingsOverride.Key(rawValue: key) != nil, "\(key)")

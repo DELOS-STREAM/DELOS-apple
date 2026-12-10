@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 - **Screenshots on Mac**: The Screenshot button in the stream menu now works on Mac too. Pictures go to the DELOS folder
   in your Pictures.
+- **Sound on this device for PC games**: On iPhone and iPad, a DualSense plugged in by cable no longer takes the game's
+  sound; you hear it on the device. Turn it off in Settings → Audio to hear the game on the controller.
 - **Removing a PlayStation console**: Select Undo in the removal message to get your console back without pairing again.
 
 - **Volume dial**: On iPhone and iPad the volume buttons show a round glass dial with the level and the output (speaker,

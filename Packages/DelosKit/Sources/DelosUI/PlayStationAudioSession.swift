@@ -41,7 +41,8 @@ struct PlayStationAudioRoutePolicy {
     }
 }
 
-/// Owns the session before STREAMINFO starts playback and until both playback and microphone engines stop.
+/// Owns the session before STREAMINFO starts playback and until both playback and microphone engines stop. A PC stream with
+/// "Sound on this device" (`checkbox_sound_on_device`, ``LiveStream``) uses it the same way, without a microphone.
 @MainActor final class PlayStationAudioSession {
     /// Whether a USB DualSense's output is left for the device (``PlayStationAudioRoutePolicy/action(outputs:soundOnDevice:)``).
     private let soundOnDevice: Bool

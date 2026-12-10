@@ -20,6 +20,16 @@ enum DeviceHardware {
         #endif
     }
 
+    /// A USB DualSense's speaker output the stream can leave for the device's own (iPhone and iPad: the audio session's
+    /// speaker override). Apple TV and the Mac have no such override; their sound follows the system's output.
+    static var dualSenseAudio: Bool {
+        #if os(iOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     /// A trackpad whose scrolling the stream takes through the trackpad settings (the Mac's, AppKit's precise scrolling).
     static var trackpad: Bool {
         #if os(macOS)

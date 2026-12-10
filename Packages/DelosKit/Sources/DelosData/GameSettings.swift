@@ -20,7 +20,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
     ///
     /// Android keys DELOS for Apple has no setting for, so they are not here: `list_pyrowave_chroma`,
     /// `pref_low_latency_frame_balance`, `checkbox_ultra_low_latency`, `checkbox_auto_orientation`,
-    /// `checkbox_auto_invert_video_resolution`, `checkbox_enable_audiofx`, `checkbox_sound_on_device`, `checkbox_usb_driver`,
+    /// `checkbox_auto_invert_video_resolution`, `checkbox_enable_audiofx`, `checkbox_usb_driver`,
     /// `checkbox_usb_bind_all`, `checkbox_dualsense_usb`, `checkbox_enable_joyconfix`, `checkbox_trackpad_drag_drop_vibration`,
     /// `seekbar_trackpad_drag_drop_threshold`, `checkbox_force_qwerty` and `checkbox_ignore_synth_events`. Rumble feel is one
     /// key here (`list_rumble_feel`, the preset's name), where Android stores the preset's keys (`RUMBLE_FEEL_KEYS`):
@@ -76,7 +76,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         ]
 
         /// `AUDIO_KEYS`: Stream audio.
-        public static let audio: [Key] = [Key("list_audio_config"), .hostAudio]
+        public static let audio: [Key] = [Key("list_audio_config"), Key("checkbox_sound_on_device"), .hostAudio]
 
         /// `CONTROLS_KEYS`: Controllers, Rumble, Motion, Mouse and touch, On-screen controls, Physical keyboard, On-screen
         /// keyboard, Send keys, Clipboard.

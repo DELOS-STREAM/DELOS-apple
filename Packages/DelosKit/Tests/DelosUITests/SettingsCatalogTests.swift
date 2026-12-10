@@ -21,7 +21,7 @@ import Testing
         list_sgsr_quality seekbar_sgsr_sharpness list_sgsr_supersampling_level list_frame_generation pref_low_latency_frame_balance checkbox_ultra_low_latency \
         checkbox_use_virtual_display checkbox_auto_orientation checkbox_auto_invert_video_resolution checkbox_enable_view_top_center \
         seekbar_resolution_scale_factor list_video_scale_mode list_vrr edit_diy_w_h edit_diy_bitrate custom_refresh_rate \
-        checkbox_enforce_display_mode checkbox_enable_hdr checkbox_enable_fullexdisplay list_audio_config checkbox_enable_audiofx \
+        checkbox_enforce_display_mode checkbox_enable_hdr checkbox_enable_fullexdisplay list_audio_config checkbox_enable_audiofx checkbox_sound_on_device \
         seekbar_deadzone checkbox_multi_controller checkbox_usb_driver checkbox_usb_bind_all checkbox_mouse_emulation analog_scrolling \
         checkbox_flip_face_buttons checkbox_gamepad_touchpad_as_mouse checkbox_gamepad_motion_sensors checkbox_gamepad_motion_other_pads \
         checkbox_gamepad_motion_fallback checkbox_force_device_motion seekbar_gyro_smoothing checkbox_enable_joyconfix checkbox_gamepad_enable_battery_report \

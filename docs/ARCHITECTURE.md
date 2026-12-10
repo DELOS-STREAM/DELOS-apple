@@ -793,6 +793,16 @@ decodes the Opus packets on the core's audio thread into an `AudioRing` and play
 source node in the playback audio session; the ring keeps at most 60 ms and skips the oldest samples beyond that, so a
 network burst does not add lasting delay. The core calls each sink from one thread at a time, so their decoding state
 has no lock.
+
+Sound on this device (Settings → Audio, `checkbox_sound_on_device`, on by default, per game; DelosStreamActivity.java:1099-1102,
+AndroidAudioRenderer.java:158-166): a PC stream's sound leaves a USB DualSense for the device's speaker or headphones, as
+a console stream's does (`ps_sound_on_device`). `LiveStream` then sets up the session with `PlayStationAudioSession`
+(play-and-record with the speaker override only while a DualSense is the output, otherwise playback) before the core sets
+up `AudioOutput`, which keeps silence while the route is still the controller (`AudioOutputGate`). Off, `AudioOutput` keeps
+its own playback session and the sound stays on the controller. Nothing goes to the PC: the launch request carries only
+"Sound on the PC" (`localAudioPlayMode`). The row shows on iPhone and iPad only (`StreamDevice.dualSenseAudio`, Android
+hides it without a USB host, SettingsCapabilities.kt:130); limit: Apple TV and the Mac have no output override, so their
+sound follows the system's output there.
 `VideoStatistics` has a separate mutex for scalar frame/byte/host-time counters read by the statistics sampler. The
 audio ring has no lock, so the audio render thread never waits for the decoder: one writer and one reader share
 preallocated storage, each moving its own atomic position (acquire/release), and the reader skips what is older than
@@ -1890,7 +1900,7 @@ per-game keys are `GameSettingsOverride.Key` (`stream`, `display`,
 `audio`, `controls`), stored per profile, PC and app (`GameSettingsStore`, UserDefaults, only what the app overrides). Android
 keys with no setting here are left out: `list_pyrowave_chroma`, `pref_low_latency_frame_balance`,
 `checkbox_ultra_low_latency`, `checkbox_auto_orientation`, `checkbox_auto_invert_video_resolution`, `checkbox_enable_audiofx`,
-`checkbox_sound_on_device`, `checkbox_usb_driver`, `checkbox_usb_bind_all`, `checkbox_dualsense_usb`,
+`checkbox_usb_driver`, `checkbox_usb_bind_all`, `checkbox_dualsense_usb`,
 `checkbox_enable_joyconfix`, `checkbox_trackpad_drag_drop_vibration`, `seekbar_trackpad_drag_drop_threshold`,
 `checkbox_force_qwerty` and `checkbox_ignore_synth_events`. Rumble feel is one row stored as one key (`list_rumble_feel`,
 the preset's name; `RumbleConfiguration` keeps the preset as one value where Android stores its twelve `RUMBLE_FEEL_KEYS`);

@@ -27,6 +27,9 @@ final class LiveStream: StreamSteps {
     private var plan: (server: ServerInformation, configuration: StreamConfiguration)?
     private let toast: @MainActor (String, ToastKind) -> Void
     private(set) var clipboard: ClipboardSync?
+    /// The audio session that moves the sound off a USB DualSense (`checkbox_sound_on_device`); nil when the stream's
+    /// sound follows the system's output and ``AudioOutput`` keeps its own session.
+    private let audioSession: PlayStationAudioSession?
 
     /// - Parameters:
     ///   - settings: the current profile's stream settings (Settings → Stream).
@@ -45,7 +48,12 @@ final class LiveStream: StreamSteps {
         formats = DecoderSupport.device
         let watchdog = WatchdogVideoRenderer(renderer: renderer)
         let video = VideoOutput(renderer: watchdog, supportedFormats: formats)
-        session = StreamSession(videoSink: video, audioSink: AudioOutput())
+        // `checkbox_sound_on_device` (DelosStreamActivity.java:1099-1102, AndroidAudioRenderer.java:158-166): the stream's
+        // sound leaves a plugged-in DualSense for the device's speaker or headphones, as a console stream's does
+        let soundOnDevice = Self.soundOnDevice(settings)
+        audioSession = soundOnDevice ? PlayStationAudioSession(soundOnDevice: true) : nil
+        let audio = soundOnDevice ? AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: true) : AudioOutput()
+        session = StreamSession(videoSink: video, audioSink: audio)
         // Debug builds: the throughput line reads the core's FEC and reordering counters of this stream (weakly: the line
         // is global and must not keep a finished stream's renderer alive)
         StreamPerf.standard?.setPacketSource { [weak session] in session?.videoStatistics() }
@@ -136,7 +144,14 @@ final class LiveStream: StreamSteps {
 
     func connect() async throws(StreamError) {
         guard let plan else { throw .cancelled }
-        try await session.start(server: plan.server, configuration: plan.configuration)
+        // The session is set up before the core sets up the audio output, as a console stream's (PlayStationLiveStream)
+        try? audioSession?.prepare(microphone: false)
+        do {
+            try await session.start(server: plan.server, configuration: plan.configuration)
+        } catch {
+            audioSession?.restore()
+            throw error
+        }
         negotiatedVideo = await session.negotiatedVideo
         // `checkbox_prevent_packet_loss`: empty payloads keep the device's Wi-Fi awake between frames
         if settings.bool(.preventPacketLoss) { await session.keepWiFiAwake() }
@@ -144,6 +159,14 @@ final class LiveStream: StreamSteps {
 
     func stop() async {
         await session.stop()
+        audioSession?.restore()
+    }
+
+    /// Whether the stream's sound leaves a USB DualSense for the device (`checkbox_sound_on_device`, on by default as on
+    /// Android, PreferenceConfiguration.java:909): only where the device can move it ([device],
+    /// ``DeviceHardware/dualSenseAudio``); elsewhere the setting is hidden and the sound follows the system's output.
+    static func soundOnDevice(_ settings: StreamSettings, device: Bool = DeviceHardware.dualSenseAudio) -> Bool {
+        device && settings.bool(.soundOnDevice)
     }
 
     func quitApp() async -> Bool {
