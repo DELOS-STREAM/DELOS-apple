@@ -1,4 +1,5 @@
 import CoreGraphics
+import DelosCore
 import DelosMedia
 import Foundation
 import Observation
@@ -51,7 +52,17 @@ final class StreamScreenshot {
                 try await ScreenshotPhotos.save(capture.png)
                 markSaved()
             } catch { failure() }
+            #elseif os(macOS)
+            let png = capture.png
+            do {
+                _ = try await Task.detached(priority: .utility) { try ScreenshotFolder.save(png) }.value
+                markSaved()
+            } catch {
+                DiagLog.w("Screenshot", "The screenshot could not be saved: \(type(of: error))")
+                failure()
+            }
             #else
+            // Apple TV has no Screenshot button (StreamDock's `cameraShows`): nowhere to save a picture
             failure()
             #endif
         }
@@ -150,5 +161,31 @@ private enum ScreenshotPhotos {
 private final class ScreenshotAlbumIdentifier: @unchecked Sendable {
     // Only the Photos change block writes; its completion is the read barrier.
     var value: String?
+}
+#endif
+
+#if os(macOS)
+/// The Mac's screenshot folder, DELOS for Android's: each picture is `DELOS_<epoch ms>.png` in the DELOS folder of the user's
+/// Pictures (`screenshotValues`, StreamScreenshot.kt:162-167, `Pictures/DELOS`). The sandboxed app reaches the real Pictures
+/// folder through its container's link with the `com.apple.security.assets.pictures.read-write` entitlement.
+enum ScreenshotFolder {
+    /// `DELOS_${timestampMs}.png` (StreamScreenshot.kt:163).
+    static func fileName(at date: Date) -> String {
+        "DELOS_\(Int64((date.timeIntervalSince1970 * 1000).rounded(.down))).png"
+    }
+
+    /// Writes [png] into `<pictures>/DELOS` (made when missing) and returns the file. The write is atomic, so a failed one
+    /// leaves no half picture, as Android deletes a pending entry that was not published (StreamScreenshot.kt:144-157).
+    @discardableResult
+    static func save(_ png: Data, pictures: URL? = nil, now: Date = .now) throws -> URL {
+        guard let pictures = pictures ?? FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let folder = pictures.appendingPathComponent("DELOS", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(fileName(at: now))
+        try png.write(to: file, options: .atomic)
+        return file
+    }
 }
 #endif

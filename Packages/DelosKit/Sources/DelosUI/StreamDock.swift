@@ -155,9 +155,10 @@ struct StreamMenu: View {
 
     /// Whether the Screenshot button shows (Android `StreamMenuRoot`, owner 2026-12-05): it fades and shrinks away while it
     /// would touch the open card and its caret, the name and hints, the focused tile's ring or the statistics over the
-    /// menu, and while the picker is up. Only iOS has the button.
+    /// menu, and while the picker is up. iPhone, iPad and the Mac have the button; Apple TV cannot save a picture (no
+    /// writable Photos library or Pictures folder), so it has none, as Android hides what a device cannot do.
     private var cameraShows: Bool {
-        #if os(iOS)
+        #if os(iOS) || os(macOS)
         guard controller.picker == nil else { return false }
         let shift = popOpen ? M.dockShift : 0
         var others: [StageBox] = []
@@ -193,7 +194,7 @@ struct StreamMenu: View {
                     ScreenshotEffect(controller: controller)
                     backdrop(t: t, exitT: exitT)
                     dock(t: t, exitT: exitT, cameraShows: cameraShows)
-                    #if os(iOS)
+                    #if os(iOS) || os(macOS)
                     camera(t: t, exitT: exitT, shows: cameraShows)
                     #endif
                 }
@@ -264,7 +265,7 @@ struct StreamMenu: View {
         }
     }
 
-    #if os(iOS)
+    #if os(iOS) || os(macOS)
     /// The Screenshot button (Android `StreamCamera`, owner 2026-12-05): just above the tile row, its right edge on the last
     /// tile's, sinking with the dock; it pops in and out on the popover's spring around its bottom-right corner as it shows
     /// and hides ([shows]), and enters and leaves with the dock's head.
@@ -409,7 +410,7 @@ struct StreamMenu: View {
             if index == 0 { moves[.left] = AnyHashable(tiles[last].id) }
             if index == last { moves[.right] = AnyHashable(tiles[0].id) }
         }
-        #if os(iOS)
+        #if os(iOS) || os(macOS)
         // Up goes to the Screenshot button while it shows
         if cameraShows { moves[.up] = AnyHashable(StreamScreenshot.focusID) }
         #endif

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Screenshots on Mac**: The Screenshot button in the stream menu now works on Mac too. Pictures go to the DELOS folder
+  in your Pictures.
 - **Removing a PlayStation console**: Select Undo in the removal message to get your console back without pairing again.
 
 - **Volume dial**: On iPhone and iPad the volume buttons show a round glass dial with the level and the output (speaker,

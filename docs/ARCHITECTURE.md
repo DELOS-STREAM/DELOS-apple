@@ -315,14 +315,20 @@ DELOS for Android keeps them in Pictures/DELOS: the first one asks for full Phot
 (issue #55). The album the first screenshot created is reused, or one named DELOS already in Photos. With add-only or
 selected-photos access the picture is saved to the library without the album.
 
-The iPhone/iPad camera pill sits outside the tile order, just above the tile row with its round right end 6 px past the last
+On the Mac (`ScreenshotFolder`) the PNG goes where DELOS for Android writes it (`screenshotValues`, StreamScreenshot.kt:162-167):
+`DELOS_<epoch ms>.png` in the DELOS folder of the user's Pictures, made when missing, written atomically so a failed
+write leaves no half picture. The sandboxed app reaches the real Pictures folder through its container's link with the
+`com.apple.security.assets.pictures.read-write` entitlement (both macOS entitlement files). Limit: Apple TV has no
+writable Photos library and no Pictures folder, so it has no camera, as Android hides what a device cannot do.
+
+The camera pill (iPhone, iPad and Mac) sits outside the tile order, just above the tile row with its round right end 6 px past the last
 tile's right edge and its bottom edge 52 px above the tiles; it sinks with the dock (`StreamMenuLayout.screenshotButtonBox`,
 DELOS for Android `StreamMenuLayout.kt:707`, #162). It pops away on the popover spring whenever it would come within 10 px
 of the open card and its caret, the name and hints, the focused tile's ring or the statistics over the menu, and while the
 picker is up (`screenshotButtonShows`); Up reaches it only while it shows. Up remembers the originating tile and Down
 returns there. `ScreenshotEffect` bends a blurred copy only inside a moving lens band under
 the menu gradient; its flash and motes sit above the menu. Reduced motion skips those effects and switches to the check
-and “Saved” immediately after the Photos transaction succeeds. Apple TV has no camera.
+and “Saved” immediately after the picture is saved (the Photos transaction, the Mac's file). Apple TV has no camera.
 
 
 ## Frame pacing
