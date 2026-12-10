@@ -107,7 +107,7 @@ enum StreamMenuText {
     }
 }
 
-/// The Send keys page's combinations for a profile (`GameMenu.specialKeyOptions` of DELOS for Android, GameMenu.java:63-149):
+/// The Send keys page's combinations for a profile (`SpecialKeys.combinations` of DELOS for Android, SpecialKeys.kt:22-37):
 /// Android's built-in ones unless `checkbox_enable_clear_default_special_button` clears them, then the profile's imported
 /// custom keys. [failed]: the custom file could not be read past some combination (`wrong_import_format`).
 enum StreamSpecialKeys {

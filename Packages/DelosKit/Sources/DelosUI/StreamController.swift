@@ -156,7 +156,7 @@ final class StreamController {
     @ObservationIgnored private let makeSteps: @MainActor () -> any StreamSteps
     @ObservationIgnored private var steps: any StreamSteps
     /// The Send keys page's combinations: the built-in ones unless the profile cleared them, then the profile's custom ones
-    /// (`GameMenu.specialKeyOptions`, ``StreamSpecialKeys``); the screen sets them.
+    /// (`SpecialKeys.combinations` of DELOS for Android, ``StreamSpecialKeys``); the screen sets them.
     @ObservationIgnored var specialKeys: [SpecialKeys.Option] = SpecialKeys.all
     /// The profile's custom key file could not be read past some combination: the Send keys page says so when it opens.
     @ObservationIgnored var specialKeysFailed = false
@@ -1146,7 +1146,7 @@ final class StreamController {
         picker = nil
         playCue?(page.parent == .main ? .menuOpen : .open)
         menu.open(page, focusing: firstFocus(page))
-        // GameMenu.java:144: a custom key file that could not be read
+        // SpecialKeys.kt:33: a custom key file that could not be read
         if page == .keys, specialKeysFailed { toast?(L("wrong_import_format"), .warning, ToastTiming.streamShortMs) }
     }
 

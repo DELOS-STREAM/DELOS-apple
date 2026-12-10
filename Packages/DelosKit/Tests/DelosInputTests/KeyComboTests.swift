@@ -18,11 +18,27 @@ struct KeyComboTests {
         #expect(events.allSatisfy { $0.modifiers.isEmpty })
     }
 
+    /// Android's `SpecialKeys.DEFAULTS` (SpecialKeys.kt:73-88): the same fourteen labels, in the same order, with the same
+    /// Windows virtual-key codes.
     @Test func theBuiltInCombinationsAreAndroidsFourteen() {
-        #expect(SpecialKeys.all.count == 14)
-        #expect(SpecialKeys.all.first?.label == "game_menu_send_keys_esc")
-        #expect(SpecialKeys.all.last?.combo.keys == [VirtualKey.leftWindows, VirtualKey.leftAlt, VirtualKey.b])
-        #expect(Set(SpecialKeys.all.map(\.label)).count == 14)
+        let android: [(String, [UInt8])] = [
+            ("game_menu_send_keys_esc", [27]),
+            ("game_menu_send_keys_f11", [122]),
+            ("game_menu_send_keys_alt_f4", [164, 115]),
+            ("game_menu_send_keys_alt_enter", [164, 13]),
+            ("game_menu_send_keys_ctrl_v", [162, 86]),
+            ("game_menu_send_keys_win", [91]),
+            ("game_menu_send_keys_win_d", [91, 68]),
+            ("game_menu_send_keys_win_g", [91, 71]),
+            ("game_menu_send_keys_ctrl_alt_tab", [162, 164, 9]),
+            ("game_menu_send_keys_shift_tab", [160, 9]),
+            ("game_menu_send_keys_win_shift_left", [91, 160, 37]),
+            ("game_menu_send_keys_ctrl_alt_shift_f1", [162, 164, 160, 112]),
+            ("game_menu_send_keys_ctrl_alt_shift_f12", [162, 164, 160, 123]),
+            ("game_menu_send_keys_alt_b", [91, 164, 66]),
+        ]
+        #expect(SpecialKeys.all.map(\.label) == android.map(\.0))
+        #expect(SpecialKeys.all.map(\.combo.keys) == android.map(\.1))
         #expect(SpecialKeys.taskManager.keys == [0xA2, 0xA0, 0x1B])
     }
 

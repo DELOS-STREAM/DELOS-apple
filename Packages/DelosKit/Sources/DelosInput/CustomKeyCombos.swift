@@ -1,6 +1,6 @@
 import Foundation
 
-/// The key combinations of a custom key file (`GameMenu.specialKeyOptions` of DELOS for Android, GameMenu.java:110-146): a
+/// The key combinations of a custom key file (`SpecialKeys.imported` of DELOS for Android, SpecialKeys.kt:40-53): a
 /// JSON object whose `data` array holds `{ "name": …, "keys": ["VK_LCONTROL", "0x43", …] }`. A key is a `VK_` name of
 /// ``VirtualKeyNames`` or a hexadecimal code after `0x`.
 public enum CustomKeyCombos {

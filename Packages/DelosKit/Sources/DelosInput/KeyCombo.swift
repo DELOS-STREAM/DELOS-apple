@@ -96,8 +96,8 @@ public enum TypedKeys {
     }
 }
 
-/// The built-in key combinations of the stream menu's Send keys page, in the order of DELOS for Android's `GameMenu`. The
-/// names are the Android string names of their labels; the combinations are the same keys.
+/// The built-in key combinations of the stream menu's Send keys page, in the order of DELOS for Android's `SpecialKeys`
+/// (SpecialKeys.kt:73-88). The names are the Android string names of their labels; the combinations are the same keys.
 public enum SpecialKeys {
     public struct Option: Equatable, Sendable {
         public let label: String
