@@ -99,6 +99,14 @@ public final class HostStore {
         }
     }
 
+    /// ``refresh(_:)`` for every paired PC at once (the start screen and Devices, as they open).
+    public func refreshPaired() async {
+        let ids = paired.map(\.id)
+        await withTaskGroup(of: Void.self) { group in
+            for id in ids { group.addTask { await self.refresh(id) } }
+        }
+    }
+
     // MARK: Pairing
 
     /// A random four-digit PIN, shown to the user to type on the PC.

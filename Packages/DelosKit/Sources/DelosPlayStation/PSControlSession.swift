@@ -1,3 +1,4 @@
+import DelosCore
 import Foundation
 import Network
 
@@ -366,12 +367,10 @@ public actor PSControlSession {
     }
 
     /// A fresh device id: a fixed 10-byte prefix, 16 random bytes, 6 zero bytes (4.3).
-    public static func newDID(random: [UInt8] = randomBytes(16)) -> [UInt8] {
+    public static func newDID(random: [UInt8] = SecureRandom.bytes(16)) -> [UInt8] {
         precondition(random.count == 16)
         return [0x00, 0x18, 0x00, 0x00, 0x00, 0x07, 0x00, 0x40, 0x00, 0x80] + random + [UInt8](repeating: 0, count: 6)
     }
-
-    public static func randomBytes(_ count: Int) -> [UInt8] { (0..<count).map { _ in UInt8.random(in: .min ... .max) } }
 
     /// The registration key NUL-padded to 16 bytes.
     static func registKey16(_ registKey: [UInt8]) -> [UInt8] {

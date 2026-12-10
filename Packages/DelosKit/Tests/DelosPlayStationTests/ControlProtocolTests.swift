@@ -101,7 +101,6 @@ struct ControlProtocolTests {
         #expect(result.nextCounter == 5)
         #expect(PSControlSession.newDID(random: Array(0xc0..<0xd0)) == hex(v, "did"))
         #expect(PSControlSession.newDID().count == 32)
-        #expect(PSControlSession.randomBytes(0).isEmpty)
         #expect(PSControlSession.registKey16([1, 2]) == [1, 2] + [UInt8](repeating: 0, count: 14))
         #expect(PSControlSession.registKey16(Array(0..<20)) == Array(0..<16))
         #expect(PSControlSession.registKeyHeader(Array("1a2b\0ignored".utf8)) == "31613262")

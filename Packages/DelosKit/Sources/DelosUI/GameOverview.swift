@@ -1433,7 +1433,7 @@ private struct MediaThumb: View {
                 if !Task.isCancelled { stillFailed = true }
                 return
             }
-            let decoded = await Task.detached(priority: .userInitiated) { OverviewImageMemory.decode(data, maxPixels: pixels) }.value
+            let decoded = await HomeArt.decode(data, maxPixels: pixels)
             guard !Task.isCancelled else { return }
             if let decoded { OverviewImageMemory.store(decoded, key); still = decoded } else { stillFailed = true }
         }

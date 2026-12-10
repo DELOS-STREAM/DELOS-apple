@@ -1496,8 +1496,7 @@ private struct FocusPulse: View {
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
-            let wave = Motion.easeOut(t)
+            let wave = Motion.onlinePulse(at: timeline.date)
             // From just outside the focus ring (5 px gap + 5 px ring) outwards
             let offset = 10 + 26 * wave
             RoundedRectangle(cornerRadius: stage.px(corner + offset + 1))

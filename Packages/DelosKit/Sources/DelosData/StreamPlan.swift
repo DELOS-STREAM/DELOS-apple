@@ -74,10 +74,9 @@ public struct StreamPlan: Sendable {
     public static func secureRandom(_ count: Int) -> [UInt8] {
         // Like NvConnection.java:77-92, use cryptographic entropy, never an ignored failure's zero buffer.
         guard count > 0 else { return [] }
-        var generator = SystemRandomNumberGenerator()
-        var bytes = [UInt8](repeating: 0, count: count)
+        var bytes: [UInt8]
         repeat {
-            for index in bytes.indices { bytes[index] = UInt8.random(in: .min ... .max, using: &generator) }
+            bytes = SecureRandom.bytes(count)
         } while bytes.allSatisfy({ $0 == 0 })
         return bytes
     }

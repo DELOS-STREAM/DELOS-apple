@@ -43,6 +43,12 @@ enum Motion {
     /// CSS `ease`: colors and opacities.
     static let ease = CubicBezier(0.25, 0.1, 0.25, 1)
 
+    /// The online pulse (`.online-ring`, Android's `pulse` and `focusPulse`): one wave every 2.4 s, eased out; 0 as a wave
+    /// starts, 1 as it ends. The ring grows with it and fades as `1 - wave`.
+    static func onlinePulse(at date: Date) -> Double {
+        easeOut(date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4)
+    }
+
     static let exit = 240.0
     /// A scrim fading in (`Motion.SCRIM`).
     static let scrim = 420.0

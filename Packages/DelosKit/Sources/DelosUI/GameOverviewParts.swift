@@ -439,16 +439,6 @@ enum OverviewImageMemory {
     static func store(_ image: CGImage, _ key: String) {
         cache.setObject(image, forKey: key as NSString, cost: image.bytesPerRow * image.height)
     }
-
-    /// [data] decoded no larger than [maxPixels] on its long side.
-    nonisolated static func decode(_ data: Data, maxPixels: Int) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixels, kCGImageSourceShouldCacheImmediately: true,
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-    }
 }
 
 /// An image of IGDB's server (or a video's thumbnail) filling its frame: downloaded through the disk cache, decoded for
@@ -484,7 +474,7 @@ struct RemoteImage: View {
         let key = key(url, pixels)
         if let cached = OverviewImageMemory.image(key) { return cached }
         guard let data = await metadata.images.data(url), !Task.isCancelled else { return nil }
-        let decoded = await Task.detached(priority: .userInitiated) { OverviewImageMemory.decode(data, maxPixels: pixels) }.value
+        let decoded = await HomeArt.decode(data, maxPixels: pixels)
         if let decoded { OverviewImageMemory.store(decoded, key) }
         return decoded
     }

@@ -1,3 +1,4 @@
+import DelosCore
 import Foundation
 import Security
 
@@ -60,7 +61,7 @@ public final class ClientIdentity: @unchecked Sendable {
             commonName: commonName, publicKeyPKCS1: publicKeyData as Data, notBefore: now,
             notAfter: now.addingTimeInterval(20 * 365 * 24 * 3600), signer: key)
         return try ClientIdentity(
-            privateKey: privateKeyData as Data, certificate: certificate, uniqueID: Hex.encode(randomBytes(8)))
+            privateKey: privateKeyData as Data, certificate: certificate, uniqueID: Hex.encode(SecureRandom.bytes(8)))
     }
 
     /// The certificate in PEM, as the `clientcert` pairing argument carries it (hex-encoded).
@@ -90,7 +91,7 @@ enum SelfSignedCertificate {
     ) throws -> Data {
         let algorithm = DER.sequence(DER.objectIdentifier("1.2.840.113549.1.1.11"), DER.null)
         let name = DER.sequence(DER.set(DER.sequence(DER.objectIdentifier("2.5.4.3"), DER.utf8String(commonName))))
-        var serial = randomBytes(16)
+        var serial = SecureRandom.bytes(16)
         serial[0] &= 0x7F
         serial[0] |= 0x01
         let tbs = DER.sequence(

@@ -1,3 +1,4 @@
+import DelosCore
 import Foundation
 
 /// What a console returned on a successful registration (3.5). The registration key and the morning are credentials.
@@ -41,7 +42,7 @@ struct PSRegistrationRequest: Sendable {
     let key1Off = 8
     let crypt: RPCrypt
 
-    init(target: PSTarget, accountID: [UInt8], pin: UInt32, ambassador: [UInt8] = PSControlSession.randomBytes(16)) {
+    init(target: PSTarget, accountID: [UInt8], pin: UInt32, ambassador: [UInt8] = SecureRandom.bytes(16)) {
         precondition(accountID.count == 8 && ambassador.count == 16)
         self.target = target
         self.accountID = accountID

@@ -214,8 +214,7 @@ private struct PulseRing: View {
 
     var body: some View {
         TimelineView(.animation) { context in
-            let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
-            let wave = Motion.easeOut(t)
+            let wave = Motion.onlinePulse(at: context.date)
             let diameter = (side + 32) * (0.92 + 0.33 * wave)
             Circle()
                 .strokeBorder(colors.accent2.color.opacity(0.7 * (1 - wave)), lineWidth: stage.px(2))

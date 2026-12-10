@@ -686,7 +686,7 @@ private struct ViewerImage: View {
         let key = "\(url.absoluteString)#\(pixels)"
         if let cached = OverviewImageMemory.image(key) { return cached }
         guard let data = await metadata.images.data(url), !Task.isCancelled else { return nil }
-        let decoded = await Task.detached(priority: .userInitiated) { OverviewImageMemory.decode(data, maxPixels: pixels) }.value
+        let decoded = await HomeArt.decode(data, maxPixels: pixels)
         guard !Task.isCancelled else { return nil }
         if let decoded { OverviewImageMemory.store(decoded, key) }
         return decoded

@@ -1,5 +1,6 @@
 import CommonCrypto
 import CryptoKit
+import DelosCore
 import Foundation
 import Security
 
@@ -26,7 +27,7 @@ extension HostClient {
     /// malformed answer, cancellation), the client asks the host to `unpair`.
     public func pair(pin: String, passphrase: String? = nil, serverInfo: ServerInfo) async throws -> PairingOutcome {
         let hash = PairingHash(generation: try serverInfo.generation())
-        let salt = Data(randomBytes(16))
+        let salt = Data(SecureRandom.bytes(16))
         let aesKey = hash.digest(salt + Data(pin.utf8)).prefix(16)
         let saltHex = Hex.encode(salt)
 
@@ -75,7 +76,7 @@ extension HostClient {
     private func prove(
         aesKey: Data, hash: PairingHash, serverCertificate: Data, serverSignature: Data, serverKey: SecKey, httpsPort: Int
     ) async throws -> PairingOutcome {
-        let clientChallenge = Data(randomBytes(16))
+        let clientChallenge = Data(SecureRandom.bytes(16))
         let challengeAnswer = try await pairingStep(
             [("updateState", "1"), ("clientchallenge", Hex.encode(try PairingAES.encrypt(clientChallenge, key: aesKey)))],
             timeout: Self.requestTimeout)
@@ -87,7 +88,7 @@ extension HostClient {
         let serverResponse = response.prefix(hash.length)
         let serverChallenge = response.dropFirst(hash.length).prefix(16)
 
-        let clientSecret = Data(randomBytes(16))
+        let clientSecret = Data(SecureRandom.bytes(16))
         let challengeHash = hash.digest(serverChallenge + identity.certificateSignature + clientSecret)
         let secretAnswer = try await pairingStep(
             [("updateState", "1"), ("serverchallengeresp", Hex.encode(try PairingAES.encrypt(challengeHash, key: aesKey)))],

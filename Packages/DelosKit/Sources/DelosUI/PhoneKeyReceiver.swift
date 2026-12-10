@@ -1,4 +1,5 @@
 import Darwin
+import DelosCore
 import Foundation
 import Security
 
@@ -266,11 +267,7 @@ final class PhoneKeyReceiver: @unchecked Sendable {
             throw OpenError.socket(error)
         }
         _ = fcntl(socket, F_SETFL, fcntl(socket, F_GETFL) | O_NONBLOCK)
-        var token = [UInt8](repeating: 0, count: tokenBytes)
-        guard SecRandomCopyBytes(kSecRandomDefault, token.count, &token) == errSecSuccess else {
-            Darwin.close(socket)
-            throw OpenError.socket(EIO)
-        }
+        let token = SecureRandom.bytes(tokenBytes)
         let receiver = PhoneKeyReceiver(
             listener: socket, host: "\(address):\(UInt16(bigEndian: local.sin_port))", path: "/" + base64URL(token),
             page: page, validate: validate, save: save, onState: onState, clock: clock)

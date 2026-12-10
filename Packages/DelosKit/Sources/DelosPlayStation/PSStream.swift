@@ -127,7 +127,7 @@ public final class PSStream: @unchecked Sendable {
     private var receivePosition: UInt64 = 0
     private var gkSend: PSStreamCipher?
     private var gkReceive: PSStreamCipher?
-    private let handshakeKey = PSControlSession.randomBytes(16)
+    private let handshakeKey = SecureRandom.bytes(16)
     private let ecdh = PSECDH()
     private var unacked: [UInt32: (datagram: [UInt8], tries: Int)] = [:]
     private var roundTrip: PSRoundTrip

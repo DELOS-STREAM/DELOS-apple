@@ -119,12 +119,7 @@ struct StartScreen: View {
             actions.navigator.releaseInput(focus)
         }
         .onChange(of: initialPC) { _, next in if !playStation.active { focus.focus(next) } }
-        .task {
-            let ids = hosts.paired.map(\.id)
-            await withTaskGroup(of: Void.self) { group in
-                for id in ids { group.addTask { await hosts.refresh(id) } }
-            }
-        }
+        .task { await hosts.refreshPaired() }
     }
 
     /// The two worlds side by side while a touch swipe moves them (``PlayStationWorld/swipe``: the PC page at 0, the

@@ -144,10 +144,9 @@ public struct RemoteInputKey: Sendable, Equatable {
         self.iv = iv
     }
 
-    /// A new pair from the system's cryptographically secure random generator.
+    /// A new pair from the system's cryptographically secure random generator (``SecureRandom``).
     public static func random() -> RemoteInputKey {
-        var generator = SystemRandomNumberGenerator()
-        let bytes = (0..<2 * length).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+        let bytes = SecureRandom.bytes(2 * length)
         return RemoteInputKey(key: Array(bytes[..<length]), iv: Array(bytes[length...]))!
     }
 }

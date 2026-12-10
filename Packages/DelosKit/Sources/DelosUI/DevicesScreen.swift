@@ -97,11 +97,6 @@ struct DevicesScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { hosts.startDiscovery() }
         .onDisappear { hosts.stopDiscovery() }
-        .task {
-            let ids = hosts.paired.map(\.id)
-            await withTaskGroup(of: Void.self) { group in
-                for id in ids { group.addTask { await hosts.refresh(id) } }
-            }
-        }
+        .task { await hosts.refreshPaired() }
     }
 }

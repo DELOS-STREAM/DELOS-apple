@@ -1,5 +1,6 @@
 import CommonCrypto
 import CryptoKit
+import DelosCore
 import Foundation
 import Security
 
@@ -12,7 +13,7 @@ enum PKCS12 {
     static let iterations = 2048
 
     static func identity(privateKeyPKCS1: Data, certificate: Data) throws -> SecIdentity {
-        let password = Hex.encode(randomBytes(16))
+        let password = Hex.encode(SecureRandom.bytes(16))
         let container = try make(privateKeyPKCS1: privateKeyPKCS1, certificate: certificate, password: password)
         let options: [String: Any] = [
             kSecImportExportPassphrase as String: password,
@@ -43,8 +44,8 @@ enum PKCS12 {
             DER.integer(0),
             DER.sequence(DER.objectIdentifier("1.2.840.113549.1.1.1"), DER.null),
             DER.octetString(privateKeyPKCS1))
-        let salt = randomBytes(16)
-        let iv = randomBytes(16)
+        let salt = SecureRandom.bytes(16)
+        let iv = SecureRandom.bytes(16)
         let key = try pbkdf2(password: Array(password.utf8), salt: salt, rounds: iterations, length: 32)
         let encrypted = try aes256CBC(privateKeyInfo, key: key, iv: iv)
         let pbes2 = DER.sequence(
@@ -63,7 +64,7 @@ enum PKCS12 {
 
         let authenticatedSafe = DER.sequence(dataContent(DER.sequence(certBag)), dataContent(DER.sequence(keyBag)))
 
-        let macSalt = randomBytes(16)
+        let macSalt = SecureRandom.bytes(16)
         let macKey = pkcs12KDF(password: password, salt: macSalt, id: 3, rounds: iterations, length: 32)
         let mac = Array(HMAC<SHA256>.authenticationCode(for: authenticatedSafe, using: SymmetricKey(data: macKey)))
         let macData = DER.sequence(
@@ -135,11 +136,4 @@ enum PKCS12 {
         guard status == kCCSuccess else { throw HostError.identity("AES-CBC failed (\(status))") }
         return Array(out.prefix(written))
     }
-}
-
-func randomBytes(_ count: Int) -> [UInt8] {
-    var bytes = [UInt8](repeating: 0, count: count)
-    let status = SecRandomCopyBytes(kSecRandomDefault, count, &bytes)
-    precondition(status == errSecSuccess, "the system random number generator failed")
-    return bytes
 }
