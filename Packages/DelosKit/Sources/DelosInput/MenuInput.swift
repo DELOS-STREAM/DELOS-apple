@@ -45,6 +45,16 @@ public final class MenuInput {
     /// reach the app as the system's move, select and exit commands.
     public nonisolated static let tvCommands: Set<MenuCommand> = [.menu, .options, .toastAction, .previousTab, .nextTab]
 
+    /// tvOS: how close to a controller's X (its press or its release) the system's Play/Pause still is that same press. The
+    /// system turns a gamepad's X into Play/Pause as well (the Siri Remote's Play/Pause is the micro gamepad's X), and
+    /// SwiftUI's Play/Pause command does not say which device sent it; both reports of one press come within a few
+    /// milliseconds, a second press of a person cannot. DELOS for Android applies its remote map only to a TV remote
+    /// (`ShellActivity.android.kt:283`, `GlobalKeys.kt:89`); Apple-specific, as the press has no device (issue #54).
+    nonisolated static let playPauseEchoWindow = Duration.milliseconds(300)
+    /// tvOS: with a game controller connected, how long a Play/Pause waits before it counts: the system may report a
+    /// controller's X as Play/Pause before the controller's own report of it arrives (``playPause(_:)``).
+    nonisolated static let playPauseSettle = Duration.milliseconds(50)
+
     private let only: Set<MenuCommand>?
     private let handler: @MainActor (MenuCommand, Int) -> Void
     private let glyphs: ControllerGlyphs
@@ -67,6 +77,13 @@ public final class MenuInput {
     /// The command being handled comes from the keyboard's Return or Enter (Space, A and a click are also accepts): a sheet
     /// whose choices apply on confirm (the library filter) applies them with it. Set only while the handler runs.
     public private(set) var fromReturn = false
+    /// The controllers' X buttons (`.options`) that are down, when one last went down or up, and when the system's
+    /// Play/Pause last reached the router (``acceptsPlayPause()``).
+    private var padOptionsDown: Set<AnyHashable> = []
+    private var padOptionsChanged: ContinuousClock.Instant?
+    private var playPauseAccepted: ContinuousClock.Instant?
+    /// The time of a press; tests set their own.
+    var clock: () -> ContinuousClock.Instant = { .now }
 
     /// - Parameters:
     ///   - only: the commands to emit; nil: all of them.
@@ -165,6 +182,7 @@ public final class MenuInput {
     /// [source] came up: it can be pressed again, and the repeats it held end.
     func lift(_ source: AnyHashable) {
         down.remove(source)
+        padOptionsDown.remove(source)
         sourceDevices[source] = nil
         release(source)
     }
@@ -172,10 +190,51 @@ public final class MenuInput {
     /// Ends the repeats of a held direction: the stream menu opens while the player may still hold one.
     public func cancelRepeats() { release(nil) }
 
+    /// tvOS: the system's Play/Pause. [route] runs for the Siri Remote's (its `.options`), not for a controller's X, which
+    /// the system reports as Play/Pause too: one press would open the context menu and close it at once, and in a stream
+    /// it would open the stream menu instead of reaching the PC (issue #54). With a controller connected the decision
+    /// waits ``playPauseSettle``, so the controller's report of the same press has arrived whichever came first.
+    public func playPause(_ route: @escaping @MainActor () -> Void) {
+        guard ConnectedControllers.hasGamepad else {
+            if acceptsPlayPause() { route() }
+            return
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.playPauseSettle)
+            if self?.acceptsPlayPause() ?? true { route() }
+        }
+    }
+
+    /// Whether a Play/Pause now is the Siri Remote's: no controller's X is down or changed within ``playPauseEchoWindow``.
+    func acceptsPlayPause() -> Bool {
+        let now = clock()
+        if !padOptionsDown.isEmpty { return false }
+        if let changed = padOptionsChanged, now - changed < Self.playPauseEchoWindow { return false }
+        playPauseAccepted = now
+        return true
+    }
+
+    /// A controller's X went down or up. A press right after a Play/Pause the router took is that same press reported first
+    /// by the system (``acceptsPlayPause()``): it is down, but its `.options` is not sent again.
+    func padOptions(_ pressed: Bool, from source: AnyHashable, device: ObjectIdentifier) {
+        let now = clock()
+        padOptionsChanged = now
+        guard pressed else { return lift(source) }
+        padOptionsDown.insert(source)
+        if let accepted = playPauseAccepted, now - accepted < Self.playPauseEchoWindow {
+            guard down.insert(source).inserted else { return }
+            sourceDevices[source] = device
+            glyphs.note(.controller)
+            return
+        }
+        press(.options, from: source, device: device)
+    }
+
     /// Forgets what is down: the app lost the keyboard (another app, a locked screen), so an "up" may never come.
     public func forgetDown() {
         release(nil)
         down.removeAll()
+        padOptionsDown.removeAll()
         sourceDevices.removeAll()
         stickDirection.removeAll()
     }
@@ -263,7 +322,9 @@ public final class MenuInput {
         let source = AnyHashable([AnyHashable(controller), AnyHashable("\(command)")])
         return { [weak self] _, _, pressed in
             MainActor.assumeIsolated {
-                if pressed { self?.press(command, from: source, device: controller) } else { self?.lift(source) }
+                guard let self else { return }
+                if command == .options { return self.padOptions(pressed, from: source, device: controller) }
+                if pressed { self.press(command, from: source, device: controller) } else { self.lift(source) }
             }
         }
     }

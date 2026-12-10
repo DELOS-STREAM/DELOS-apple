@@ -684,9 +684,13 @@ public struct DelosRoot: View {
         #endif
         #if os(tvOS)
         // Menu is back (at the start screen the system's Home), Play/Pause the focused item's context menu; the
-        // directions and select are the system focus engine's, a swipe or a direction also reaches `route`
+        // directions and select are the system focus engine's, a swipe or a direction also reaches `route`. A controller's
+        // X is also reported as Play/Pause: that copy is dropped, X is already `.options` (MenuInput.playPause)
         .onExitCommand(perform: router.handlesExit ? { router.route(.back, repeatCount: 0, fromRemote: true) } : nil)
-        .onPlayPauseCommand { router.route(.options, repeatCount: 0, fromRemote: true) }
+        .onPlayPauseCommand {
+            let route: @MainActor () -> Void = { router.route(.options, repeatCount: 0, fromRemote: true) }
+            if let input { input.playPause(route) } else { route() }
+        }
         .onMoveCommand { router.routeMove($0) }
         #endif
         .onAppear(perform: startInput)

@@ -91,6 +91,53 @@ import Testing
         #expect(glyphs.kind == .controller)
     }
 
+    /// tvOS reports a controller's X twice, as the pad's X and as Play/Pause (issue #54): one press is one `.options`, so
+    /// the context menu opens and stays open, whichever report comes first; the Siri Remote's own Play/Pause still counts.
+    @Test func aControllersXReportedAlsoAsPlayPauseIsOneOptions() {
+        let log = Log()
+        let input = input(log)
+        let start = ContinuousClock.now
+        var elapsed = Duration.zero
+        input.clock = { start.advanced(by: elapsed) }
+        let controller = GCController.withExtendedGamepad()
+        let x = controller.extendedGamepad!.buttonX
+        input.attach(controller)
+        func press(_ pressed: Bool) { x.pressedChangedHandler?(x, pressed ? 1 : 0, pressed) }
+
+        // The pad's X first, the system's Play/Pause at its release
+        press(true)
+        elapsed += .milliseconds(120)
+        #expect(!input.acceptsPlayPause())
+        press(false)
+        elapsed += .milliseconds(5)
+        #expect(!input.acceptsPlayPause())
+        #expect(log.commands == [.options])
+
+        // A held X: its Play/Pause is dropped however long it is held
+        elapsed += .seconds(1)
+        press(true)
+        elapsed += .seconds(2)
+        #expect(!input.acceptsPlayPause())
+        press(false)
+        #expect(log.commands == [.options, .options])
+
+        // The system's Play/Pause first: the pad's X of the same press sends nothing more, its release frees it
+        elapsed += .seconds(1)
+        #expect(input.acceptsPlayPause())
+        elapsed += .milliseconds(10)
+        press(true)
+        press(false)
+        #expect(log.commands == [.options, .options])
+
+        // The Siri Remote's Play/Pause, away from any X, and the next X are each a press
+        elapsed += .seconds(1)
+        #expect(input.acceptsPlayPause())
+        elapsed += .seconds(1)
+        press(true)
+        press(false)
+        #expect(log.commands == [.options, .options, .options])
+    }
+
     #if os(macOS)
     @Test func appDeactivationForgetsHeldKeysAndStickState() {
         let log = Log()
