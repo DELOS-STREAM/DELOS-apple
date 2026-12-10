@@ -1583,8 +1583,7 @@ private struct FlightClip: Shape {
     func path(in rect: CGRect) -> Path {
         probe?.value = progress
         #if DEBUG && canImport(UIKit)
-        let drawn = progress
-        MainActor.assumeIsolated { OverviewFrameLog.shared.progress(drawn) }
+        OverviewFrameLog.drew(progress)
         #endif
         // The spring may pass its end a little; the corners never do
         return RoundedRectangle(cornerRadius: Motion.lerp(fromCorner, toCorner, min(max(progress, 0), 1)), style: .continuous).path(in: path.frame(progress))

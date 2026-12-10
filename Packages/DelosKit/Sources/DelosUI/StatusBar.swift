@@ -93,6 +93,8 @@ extension BatteryStatus {
     @ObservationIgnored private let telephony = CTTelephonyNetworkInfo()
     #endif
     @ObservationIgnored private var monitor: NWPathMonitor?
+    /// The notification observers ``start()`` adds; removed when the status goes.
+    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
     #if os(macOS)
     @ObservationIgnored private var batteryTask: Task<Void, Never>?
     #endif
@@ -141,17 +143,17 @@ extension BatteryStatus {
         monitor.start(queue: .main)
         self.monitor = monitor
         #if os(iOS)
-        NotificationCenter.default.addObserver(
+        observers.append(NotificationCenter.default.addObserver(
             forName: .CTServiceRadioAccessTechnologyDidChange,
             object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.readCellularName() }
-        }
+        })
         UIDevice.current.isBatteryMonitoringEnabled = true
         for name in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.readBattery() }
-            }
+            })
         }
         readBattery()
         #elseif os(macOS)
@@ -159,6 +161,15 @@ extension BatteryStatus {
         #endif
         #if DEBUG
         if let debugBattery { battery = debugBattery }
+        #endif
+    }
+
+    isolated deinit {
+        monitor?.cancel()
+        networkTask?.cancel()
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        #if os(macOS)
+        batteryTask?.cancel()
         #endif
     }
 

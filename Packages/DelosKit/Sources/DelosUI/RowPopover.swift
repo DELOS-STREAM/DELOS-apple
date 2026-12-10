@@ -336,6 +336,8 @@ private struct ValueField: View {
     @State private var text = ""
     @State private var invalid = false
     @FocusState private var typing: Bool
+    /// The keyboard focus ``begin()`` hands the field once it is in the hierarchy (the next turn of the main actor).
+    @State private var focusing: Task<Void, Never>?
 
     private typealias L = RowPopoverLayout
 
@@ -380,8 +382,11 @@ private struct ValueField: View {
         }
         .onChange(of: typing) { _, now in if !now, editing { commit() } }
         // B or Escape while typing leaves the field without applying what was typed
-        .onChange(of: navigator.isEditingText) { _, now in if !now, editing { editing = false; typing = false } }
-        .onDisappear { if editing { navigator.textEditing(false) } }
+        .onChange(of: navigator.isEditingText) { _, now in if !now, editing { stopFocusing(); editing = false; typing = false } }
+        .onDisappear {
+            stopFocusing()
+            if editing { navigator.textEditing(false) }
+        }
     }
 
     private func field(_ spec: SliderSpec) -> some View {
@@ -409,12 +414,22 @@ private struct ValueField: View {
         editing = true
         navigator.textEditing(true)
         layers?.feedback?.play(.open)
-        Task { @MainActor in typing = true }
+        focusing?.cancel()
+        focusing = Task { @MainActor in
+            guard !Task.isCancelled else { return }
+            typing = true
+        }
+    }
+
+    private func stopFocusing() {
+        focusing?.cancel()
+        focusing = nil
     }
 
     /// The typed number applies (validated, snapped, clamped); text that is no number is thrown away with the error cue.
     private func commit() {
         guard editing else { return }
+        stopFocusing()
         editing = false
         typing = false
         navigator.textEditing(false)

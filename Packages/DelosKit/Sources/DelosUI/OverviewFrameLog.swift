@@ -40,6 +40,16 @@ final class OverviewFrameLog: NSObject {
         note(String(format: "f=%.3f", progress))
     }
 
+    /// ``progress(_:)`` from a shape's `path(in:)`, which SwiftUI may call off the main thread: noted at once on the main
+    /// thread, else on the main actor's next turn.
+    nonisolated static func drew(_ progress: Double) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { shared.progress(progress) }
+        } else {
+            Task { @MainActor in shared.progress(progress) }
+        }
+    }
+
     /// A step of the motion happened now.
     func mark(_ step: String) {
         note(step)

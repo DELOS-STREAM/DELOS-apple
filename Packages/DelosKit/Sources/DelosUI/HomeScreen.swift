@@ -104,6 +104,8 @@ struct HomeScreen: View {
     /// The game overview below the dashboard (Down on a cover), nil while the dashboard shows.
     @State private var overview: OverviewSession?
     @State private var launcher = OverviewLauncher()
+    /// After an overview closed for a Similar game: the wait before that game's overview opens from its card.
+    @State private var jumping: Task<Void, Never>?
     /// Where the screen stands in global points (the covers' frames are global).
     @State private var homeOrigin = CGPoint.zero
 
@@ -229,7 +231,11 @@ struct HomeScreen: View {
             launcher.open = { app, release in openOverview(app, release: release) }
         }
         .onAppear { navigator.takeInput(focus) { command in capture(command) } }
-        .onDisappear { navigator.releaseInput(focus) }
+        .onDisappear {
+            navigator.releaseInput(focus)
+            jumping?.cancel()
+            jumping = nil
+        }
     }
 
 
@@ -460,9 +466,10 @@ struct HomeScreen: View {
         }
         let targetID = AnyHashable(GameLibrary.id(target))
         focus.focus(targetID)
-        Task { @MainActor in
+        jumping?.cancel()
+        jumping = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(reducedMotion ? 60 : 460))
-            guard overview == nil, focus.focused == targetID else { return }
+            guard !Task.isCancelled, overview == nil, focus.focused == targetID else { return }
             openOverview(target)
         }
     }
