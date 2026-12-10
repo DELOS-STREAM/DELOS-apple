@@ -458,16 +458,20 @@ private struct StatsRow<Content: View>: View {
 
     var body: some View {
         let runs = unit > window && window > 0
-        TimelineView(.animation(paused: !runs || (speed == 0 && !dragging))) { timeline in
-            let offset = runs ? ticker.advance(now: timeline.date.timeIntervalSinceReferenceDate, speed: speed, length: Double(unit)) : 0
-            HStack(spacing: 0) {
-                content().fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unit = $0 }
-                if runs { content().fixedSize() }
+        // The row lies over the slot, so its own width never widens the notch; the slot is what the pins leave
+        Color.clear
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+            .overlay(alignment: .leading) {
+                TimelineView(.animation(paused: !runs || (speed == 0 && !dragging))) { timeline in
+                    let offset = runs ? ticker.advance(now: timeline.date.timeIntervalSinceReferenceDate, speed: speed, length: Double(unit)) : 0
+                    HStack(spacing: 0) {
+                        content().fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unit = $0 }
+                        if runs { content().fixedSize() }
+                    }
+                    .fixedSize()
+                    .offset(x: -CGFloat(offset))
+                }
             }
-            .offset(x: -CGFloat(offset))
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { window = $0 }
         .clipped()
         .mask {
