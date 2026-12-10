@@ -145,6 +145,9 @@ final class MetalPipeline: @unchecked Sendable {
         /// DELOS Tide's plan: which refresh shows which frame between the two newest pictures.
         var tide = TidePlan()
         var generationRedraw = false
+        /// DELOS Tide was set while the stream runs: the drawer's own frames are forgotten before the first drawing
+        /// planned with the new settings (``MetalPipeline/setFrameGeneration(_:)``).
+        var generationReset = false
         /// The upscaler broke on this stream: frames are drawn directly until the stream ends.
         var upscalerFailed = false
         var upscalerFailures = 0
@@ -225,6 +228,12 @@ final class MetalPipeline: @unchecked Sendable {
             overloadReported |= bit
             return (mode, upscaledOnScreen?.dimensions.isSupersampling ?? false)
         }
+
+        /// Whether the drawer forgets its DELOS Tide frames before this drawing; asked once per drawing planned.
+        mutating func takeGenerationReset() -> Bool {
+            defer { generationReset = false }
+            return generationReset
+        }
     }
 
     private struct NumberedFrame {
@@ -244,6 +253,8 @@ final class MetalPipeline: @unchecked Sendable {
         var upscale: UpscaleRequest?
         var generation: TideDrawing? = nil
         var ambient: AmbientRequest? = nil
+        /// The drawer forgets its DELOS Tide frames before drawing this (``State/generationReset``).
+        var resetsGeneration = false
     }
 
     /// Phase lock: a refresh whose drawing waits for a frame due before `latest`. The drawable stays with it; a refresh
@@ -252,6 +263,13 @@ final class MetalPipeline: @unchecked Sendable {
         var tick: RefreshTick
         var latest: Double
         var refresh: StreamPerf.Refresh
+    }
+
+    /// Hands the decoder's callbacks to the pipeline: the decoder is made in `init` before `self` can be captured.
+    /// `pipeline` is set once at the end of `init`, before the pipeline is handed out and so before any frame is
+    /// enqueued; afterwards it is only read (a weak reference is safe to read from any thread).
+    private final class DecoderRelay: @unchecked Sendable {
+        weak var pipeline: MetalPipeline?
     }
 
     /// Phase lock: seconds kept free before a drawing's deadline and before the next callback.
@@ -284,7 +302,7 @@ final class MetalPipeline: @unchecked Sendable {
     private let pictureCadence = Mutex<FramePictureCadence?>(nil)
     /// `checkbox_enable_view_top_center`: a picture that leaves room is drawn at the top.
     private let topAligned: Bool
-    private nonisolated(unsafe) var decoder: VideoDecoder!
+    private let decoder: VideoDecoder
     private let offscreen = Mutex<(any MTLTexture)?>(nil)
     /// The offscreen target's size when it is not the picture's (tests).
     private let offscreenSize = Mutex<(width: Int, height: Int)?>(nil)
@@ -328,13 +346,16 @@ final class MetalPipeline: @unchecked Sendable {
             $0.frameGeneration = options.frameGeneration
             $0.ambient = options.ambient
         }
+        let relay = DecoderRelay()
         decoder = VideoDecoder(
             asynchronous: options.asyncDecode, perf: perf,
-            onFrame: { [weak self] frame in self?.decoded(frame) },
-            onFailure: { [weak self] _ in
-                self?.perf?.decodeFailed()
-                self?.state.withLock { $0.awaitingKeyFrame = true }
+            onFrame: { frame in relay.pipeline?.decoded(frame) },
+            onFailure: { _ in
+                guard let pipeline = relay.pipeline else { return }
+                pipeline.perf?.decodeFailed()
+                pipeline.state.withLock { $0.awaitingKeyFrame = true }
             })
+        relay.pipeline = self
     }
 
     /// Called for every new picture confirmed by presentation feedback, on the callback's thread.
@@ -394,15 +415,16 @@ final class MetalPipeline: @unchecked Sendable {
 
     var frameGeneration: FrameGenerationSettings { state.withLock { $0.frameGeneration } }
 
+    /// Takes effect at the next drawing, without waiting for the drawing lock (a DELOS Tide toggle on the main thread
+    /// never waits for a drawing in progress): the plan starts over at once, and the drawer forgets its frames on the
+    /// drawing thread before the first drawing planned with the new settings. A drawing planned before keeps its frames.
     func setFrameGeneration(_ settings: FrameGenerationSettings) {
-        drawing.lock()
-        defer { drawing.unlock() }
-        drawer.resetFrameGeneration()
         pictureCadence.withLock { $0 = nil }
         state.withLock {
             $0.frameGeneration = settings
             $0.tide.reset()
             $0.generationRedraw = true
+            $0.generationReset = true
         }
     }
 
@@ -740,7 +762,7 @@ final class MetalPipeline: @unchecked Sendable {
                 s.ambientRedraw = false
                 return Work(
                     frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
-                    generation: generation, ambient: ambient(taken.frame))
+                    generation: generation, ambient: ambient(taken.frame), resetsGeneration: s.takeGenerationReset())
             }
             // No new picture: the layer keeps the last one, unless the layer's size changed, the arrival moves it, or the
             // upscaler or scale mode changed
@@ -754,7 +776,8 @@ final class MetalPipeline: @unchecked Sendable {
                 case .interpolated(let tau): drawing = .interpolated(tau)
                 }
                 return Work(
-                    frame: last, due: tick.presentation, pose: nil, scaleMode: s.scaleMode, upscale: nil, generation: drawing)
+                    frame: last, due: tick.presentation, pose: nil, scaleMode: s.scaleMode, upscale: nil, generation: drawing,
+                    resetsGeneration: s.takeGenerationReset())
             }
             let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
@@ -768,7 +791,8 @@ final class MetalPipeline: @unchecked Sendable {
             s.posedOnScreen = pose != nil
             return Work(
                 frame: last, due: nil, pose: pose, scaleMode: s.scaleMode, upscale: upscale(last),
-                generation: s.frameGeneration.enabled ? .redraw : nil, ambient: ambient(last))
+                generation: s.frameGeneration.enabled ? .redraw : nil, ambient: ambient(last),
+                resetsGeneration: s.takeGenerationReset())
         }
         if let report { reportOverload(report) }
         abFrames.onSkipped(skipped)
@@ -805,6 +829,8 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     private func draw(_ work: Work, tick: RefreshTick, now: Double) {
+        // Under the drawing lock, before anything can return: a failed drawing still leaves the drawer reset
+        if work.resetsGeneration { drawer.resetFrameGeneration() }
         let numbered = work.frame
         let pixelBuffer = numbered.frame.pixelBuffer
         guard let conversion = ColorConversion(pixelBuffer: pixelBuffer),

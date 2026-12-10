@@ -31,11 +31,12 @@ enum PipelineReplay {
     /// The display link calls back `lead` refreshes before the picture appears. `sources`: the frames' host times
     /// (seconds, whole microseconds) carried as the samples' presentation times; `deadline`: the display link's CPU
     /// deadline, seconds after the callback (none: the offscreen ticks have no deadline); `ab`: the debug A/B measurement;
-    /// `options`: the stream's render options (frame generation).
+    /// `options`: the stream's render options (frame generation); `switchTide`: DELOS Tide set to new settings while the
+    /// stream runs, before the first callback at or after `at`.
     static func run(
         fixture: String, codec: VideoCodec, arrivals: [Double], pacing: FramePacing, fps: Int, display: VirtualDisplay,
         lead: Double = 1, sources: [Double]? = nil, deadline: Double? = nil, ab: StreamAb.Config = .off,
-        options: VideoRenderOptions = VideoRenderOptions()
+        options: VideoRenderOptions = VideoRenderOptions(), switchTide: (at: Double, to: FrameGenerationSettings)? = nil
     ) throws -> PipelineRun {
         let clock = VirtualClock()
         let pipeline = try #require(MetalPipeline(pacing: pacing, fps: fps, options: options, clock: clock.reading, ab: ab))
@@ -46,8 +47,13 @@ enum PipelineReplay {
         pipeline.observePresented { frame in shown.withLock { $0.append(frame) } }
         var stream = try ReplayStream(fixture: fixture, codec: codec)
         var next = 0
+        var tideSwitch = switchTide
         for tick in display.refreshes(in: (arrivals.first ?? 0)...((arrivals.last ?? 0) + 0.1)) {
             let callback = tick - lead * display.refresh
+            if let change = tideSwitch, callback >= change.at {
+                pipeline.setFrameGeneration(change.to)
+                tideSwitch = nil
+            }
             while next < arrivals.count, arrivals[next] <= callback {
                 clock.set(arrivals[next])
                 let hostTimeUs = sources.map { ModeledDeviceEnvelope.hostTimeUs($0[next]) }
@@ -186,6 +192,25 @@ enum DisplayLayerModel {
         // Each generated step stands between two pictures: up to one per picture after the first
         #expect(counters.generatedFrames >= 110)
         #expect(counters.generatedFrames <= 119)
+    }
+
+    /// DELOS Tide switched while the stream runs takes effect at the next drawing without the switch waiting for the
+    /// drawing thread: switched on half way, the second half gets its generated steps; switched off half way, the second
+    /// half gets none. Every picture is still shown.
+    @Test(arguments: [true, false])
+    func frameGenerationSwitchedWhileStreamingTakesEffect(on: Bool) throws {
+        let arrivals = QueueReplay.arrivals(count: 120, fps: 60, jitter: 0.001)
+        let display = VirtualDisplay(refresh: refresh, phase: 0.0021)
+        let run = try PipelineReplay.run(
+            fixture: "frames.h264", codec: .h264, arrivals: arrivals, pacing: .lowestLatency, fps: 60, display: display,
+            deadline: refresh, options: VideoRenderOptions(frameGeneration: FrameGenerationSettings(enabled: !on, multiplier: 2)),
+            switchTide: (at: arrivals[60], to: FrameGenerationSettings(enabled: on, multiplier: 2)))
+        let counters = try #require(run.counters)
+        #expect(counters.decodedFrames == 120)
+        #expect(counters.droppedFrames <= 2)
+        // About one step between every two pictures of the half with DELOS Tide on (60 pictures)
+        #expect(counters.generatedFrames >= 50)
+        #expect(counters.generatedFrames <= 60)
     }
 
     // MARK: Comparison with the display layer

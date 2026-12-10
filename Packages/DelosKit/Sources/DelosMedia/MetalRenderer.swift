@@ -23,8 +23,8 @@ public final class MetalRenderer: VideoRenderer {
     private let fps: Int
     private let pacing: FramePacing
     private let options: VideoRenderOptions
-    /// Created and stopped on the main actor.
-    private nonisolated(unsafe) var ticker: MetalDisplayLinkTicker?
+    /// Created and replaced on the main actor; stopped there or by `deinit`, which may run on any thread.
+    private let ticker = Mutex<MetalDisplayLinkTicker?>(nil)
     /// The display the link runs on, so a live DELOS Tide change can pick the link's rate again.
     private nonisolated(unsafe) var display: VideoDisplay?
 
@@ -53,7 +53,7 @@ public final class MetalRenderer: VideoRenderer {
     }
 
     deinit {
-        ticker?.stop()
+        ticker.withLock { $0?.stop() }
         pipeline.invalidate()
     }
 
@@ -135,20 +135,22 @@ public final class MetalRenderer: VideoRenderer {
         // The host streams the plan's rate (Cap FPS at the refresh rate the display really runs): pace at it
         pipeline.retime(fps: Int(plan.streamFrameRate.rounded()))
         pipeline.setLinkFrameRate(plan.surfaceFrameRate)
-        ticker?.stop()
+        ticker.withLock { $0?.stop() }
         pipeline.endWaitingRefresh()
-        let ticker = MetalDisplayLinkTicker(layer: layer, frameRate: plan.surfaceFrameRate) { [pipeline] tick in
+        let next = MetalDisplayLinkTicker(layer: layer, frameRate: plan.surfaceFrameRate) { [pipeline] tick in
             pipeline.tick(tick)
         }
-        ticker.start()
-        self.ticker = ticker
+        next.start()
+        ticker.withLock { $0 = next }
         return plan
     }
 
     @MainActor public func detached() {
         display = nil
-        ticker?.stop()
-        ticker = nil
+        ticker.withLock {
+            $0?.stop()
+            $0 = nil
+        }
         pipeline.endWaitingRefresh()
     }
 }
