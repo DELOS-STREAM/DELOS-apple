@@ -12,6 +12,7 @@ extension ControllerOptions {
         flipFaceButtons = settings.bool(.flipFaceButtons)
         touchpadAsMouse = settings.bool(.gamepadTouchpadAsMouse)
         motionSensors = settings.bool(.gamepadMotionSensors)
+        motionOtherPads = settings.bool(.gamepadMotionOtherPads)
         motionFallbackToDevice = settings.bool(.gamepadMotionFallback)
         forceDeviceMotion = settings.bool(.forceDeviceMotion)
         gyroSmoothing = settings.int(.gyroSmoothing)

@@ -35119,6 +35119,71 @@
         }
       }
     },
+    "help_checkbox_gamepad_motion_other_pads": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ve výchozím stavu vypnuto: pohybové senzory posílají jen ovladače PlayStation, takže PC pro každý jiný gamepad nechá ovladač Xbox. Zapni to, pokud chceš používat gyroskop jiného gamepadu; PC ho pak uvidí jako ovladač PlayStation s tlačítky PlayStation."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmäßig aus: Nur PlayStation-Controller senden ihre Bewegungssensoren, daher behält der PC für jedes andere Gamepad einen Xbox-Controller. Schalte es ein, um das Gyroskop eines anderen Gamepads zu nutzen; der PC erkennt es dann als PlayStation-Controller mit PlayStation-Tasten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off by default: only PlayStation controllers send their motion sensors, so the PC keeps an Xbox controller for every other gamepad. Turn it on to use the gyroscope of another gamepad; the PC then sees it as a PlayStation controller, with PlayStation button prompts."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado por defecto: solo los mandos de PlayStation envían sus sensores de movimiento, así el PC mantiene un mando de Xbox para cualquier otro mando. Actívalo para usar el giroscopio de otro mando; el PC lo verá como un mando de PlayStation, con botones de PlayStation."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivé par défaut : seules les manettes PlayStation envoient leurs capteurs de mouvement, le PC garde donc une manette Xbox pour toute autre manette. Active-le pour utiliser le gyroscope d’une autre manette ; le PC la voit alors comme une manette PlayStation, avec les boutons PlayStation."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初期設定はオフです。モーションセンサーを送るのはPlayStationコントローラーだけなので、ほかのコントローラーはPCでXboxコントローラーのままになります。ほかのコントローラーのジャイロを使うにはオンにしてください。PCはそれをPlayStationコントローラーとして認識し、PlayStationのボタンが表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값은 꺼짐이에요. PlayStation 컨트롤러만 모션 센서를 보내므로 PC는 다른 모든 게임패드를 Xbox 컨트롤러로 유지해요. 다른 게임패드의 자이로스코프를 쓰려면 켜세요. PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 PlayStation 버튼이 표시돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativado por padrão: só controles PlayStation enviam seus sensores de movimento, então o PC mantém um controle Xbox para qualquer outro controle. Ative para usar o giroscópio de outro controle; o PC passa a vê-lo como um controle PlayStation, com botões do PlayStation."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Типово вимкнено: датчики руху надсилають лише контролери PlayStation, тож для будь-якого іншого контролера ПК залишає контролер Xbox. Увімкни, щоб використовувати гіроскоп іншого контролера; тоді ПК бачить його як контролер PlayStation із кнопками PlayStation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 Xbox 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。"
+          }
+        }
+      }
+    },
     "help_checkbox_gamepad_touchpad_as_mouse": {
       "extractionState": "manual",
       "localizations": {
@@ -121758,6 +121823,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "设备内置陀螺仪"
+          }
+        }
+      }
+    },
+    "title_checkbox_gamepad_motion_other_pads": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroskop ostatních gamepadů"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroskop anderer Gamepads"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroscope on other gamepads"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giroscopio de otros mandos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroscope des autres manettes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのコントローラーのジャイロ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 게임패드의 자이로스코프"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giroscópio de outros controles"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гіроскоп інших контролерів"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他手柄的陀螺仪"
           }
         }
       }

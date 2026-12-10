@@ -544,10 +544,14 @@ public final class GameInput {
         send(Self.snapshot(gamepad), from: id)
     }
 
-    /// The controller's own sensors (when on in Settings), or this device's for player 1 with the motion fallback when
-    /// the controller has none or the fallback is forced (`assignControllerNumberIfNeeded`).
+    /// The controller's own sensors (when on in Settings, and for a controller that is not a PlayStation one only with
+    /// "Gyroscope on other gamepads": its motion would make the PC show it as a PlayStation one, ``PadArrival``,
+    /// `ControllerHandler.java:1070`), or this device's for player 1 with the motion fallback when the controller has none
+    /// or the fallback is forced (`assignControllerNumberIfNeeded`).
     private func motionSource(of controller: GCController, number: UInt8) -> MotionSource? {
-        let own = options.motionSensors ? controller.motion : nil
+        let ownMotion = PadArrival.ownMotion(
+            type: Self.type(of: controller), motionSensors: options.motionSensors, otherPads: options.motionOtherPads)
+        let own = ownMotion ? controller.motion : nil
         let deviceHasSensors = MotionSensor.allCases.contains(where: DeviceMotion.has)
         if options.motionFallbackToDevice, number == 0, own == nil || options.forceDeviceMotion, deviceHasSensors {
             return .device
@@ -609,7 +613,7 @@ public final class GameInput {
         if pad.controller.light != nil { capabilities.insert(.rgbLED) }
         if pad.controller.battery != nil { capabilities.insert(.batteryState) }
         if !pad.touchpads.isEmpty { capabilities.insert(.touchpad) }
-        var type = Self.type(of: pad.controller)
+        let type = Self.type(of: pad.controller)
         switch pad.motionSource {
         case .controller(let motion)?:
             // GameController reports the total acceleration of every controller with motion
@@ -621,12 +625,14 @@ public final class GameInput {
         case nil:
             break
         }
-        let typeChanged = pad.motionSource != nil && type != .playStation
-        // The PC emulates a controller with motion sensors (a PlayStation one) only for a generic controller
-        if typeChanged { type = .unknown }
+        // The PC emulates a controller with motion sensors (a PlayStation one) only for a type it does not know
+        // (`sendControllerArrival`, `PadArrival.kt:35`); the player hears of it whenever such a controller has motion
+        let motion = pad.motionSource != nil
+        let reported = PadArrival.reportedType(type, motion: motion)
+        let typeChanged = motion && type != .playStation
         let wasAnnounced = pad.announced
         pad.announced = (try? sink.sendControllerArrival(
-            number: pad.number, activeGamepadMask: activeMask, type: type,
+            number: pad.number, activeGamepadMask: activeMask, type: reported,
             supportedButtons: Self.supportedButtons(pad.controller), capabilities: capabilities)) != nil
         guard pad.announced, !wasAnnounced else { return }
         if typeChanged { onEvent?(.controllerTypeChanged) }
@@ -950,12 +956,7 @@ public final class GameInput {
     }
 
     private static func type(of controller: GCController) -> ControllerType {
-        switch PadDescriptor(controller).family {
-        case .xbox: .xbox
-        case .dualSense, .dualShock: .playStation
-        case .nintendo: .nintendo
-        case .generic: .unknown
-        }
+        PadArrival.type(PadDescriptor(controller).family)
     }
 
     private nonisolated static let epoch = ContinuousClock.now

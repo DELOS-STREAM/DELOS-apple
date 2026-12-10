@@ -175,6 +175,9 @@ enum SettingsCatalog {
                 id: "checkbox_gamepad_motion_sensors", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.motionSensors,
                 label: L("title_checkbox_gamepad_motion_sensors"), help: nil, kind: .toggle),
             CatalogSpec(
+                id: "checkbox_gamepad_motion_other_pads", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.playstationMark,
+                label: L("title_checkbox_gamepad_motion_other_pads"), help: L("help_checkbox_gamepad_motion_other_pads"), kind: .toggle, dependency: "checkbox_gamepad_motion_sensors"),
+            CatalogSpec(
                 id: "checkbox_gamepad_motion_fallback", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.motionFallback,
                 label: L("title_checkbox_gamepad_motion_fallback"), help: nil, kind: .toggle),
             CatalogSpec(

@@ -23,8 +23,8 @@ import Testing
         seekbar_resolution_scale_factor list_video_scale_mode list_vrr edit_diy_w_h edit_diy_bitrate custom_refresh_rate \
         checkbox_enforce_display_mode checkbox_enable_hdr checkbox_enable_fullexdisplay list_audio_config checkbox_enable_audiofx \
         seekbar_deadzone checkbox_multi_controller checkbox_usb_driver checkbox_usb_bind_all checkbox_mouse_emulation analog_scrolling \
-        checkbox_flip_face_buttons checkbox_gamepad_touchpad_as_mouse checkbox_gamepad_motion_sensors checkbox_gamepad_motion_fallback \
-        checkbox_force_device_motion seekbar_gyro_smoothing checkbox_enable_joyconfix checkbox_gamepad_enable_battery_report \
+        checkbox_flip_face_buttons checkbox_gamepad_touchpad_as_mouse checkbox_gamepad_motion_sensors checkbox_gamepad_motion_other_pads \
+        checkbox_gamepad_motion_fallback checkbox_force_device_motion seekbar_gyro_smoothing checkbox_enable_joyconfix checkbox_gamepad_enable_battery_report \
         checkbox_enable_rumble list_rumble_feel controller_rumble_intensity checkbox_vibrate_fallback checkbox_enable_device_rumble seekbar_vibrate_fallback_strength \
         mouse_mode_list checkbox_mouse_local_cursor checkbox_multi_touch_gestures checkbox_mouse_nav_buttons \
         checkbox_absolute_mouse_mode seekbar_trackpad_sensitivity_x seekbar_trackpad_sensitivity_y checkbox_trackpad_drag_drop_vibration \

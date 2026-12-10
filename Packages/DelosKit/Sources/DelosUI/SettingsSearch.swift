@@ -160,6 +160,8 @@ enum SettingsSearch {
         switch id {
         case SettingKey.gamepadMotionSensors.rawValue:
             "allow use of gamepad motion sensors motion sensor " + L("settings_search_alias_motion_sensors")
+        case SettingKey.gamepadMotionOtherPads.rawValue:
+            "gyro xbox steam deck controller playstation motion sensors " + L("settings_search_alias_motion_sensors")
         case SettingKey.gamepadMotionFallback.rawValue:
             "emulate gamepad motion sensor support motion sensors " + L("settings_search_alias_motion_sensors")
         case SettingKey.forceDeviceMotion.rawValue:

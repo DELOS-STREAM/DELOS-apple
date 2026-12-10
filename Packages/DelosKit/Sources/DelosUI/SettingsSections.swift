@@ -52,7 +52,8 @@ enum SettingsSections {
             "checkbox_enable_device_rumble", "seekbar_vibrate_fallback_strength",
         ]),
         Section(titleKey: "settings_section_motion", keys: [
-            "checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing",
+            "checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_other_pads", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion",
+            "seekbar_gyro_smoothing",
         ]),
         Section(titleKey: "settings_section_mouse", keys: [
             "checkbox_mouse_emulation", "analog_scrolling", "mouse_mode_list", "checkbox_absolute_mouse_mode",

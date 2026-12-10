@@ -363,26 +363,33 @@ private final class Record {
         #expect(sink.sent == [.state(number: 0, mask: 1, ControllerState(buttons: [.a]))])
     }
 
-    @Test func aControllerWithMotionThatIsNotPlayStationIsAnnouncedGenericWithItsSensors() {
-        let sink = EventSink()
-        let record = Record()
-        let input = GameInput(sink: sink) {}
-        input.onEvent = { record.events.append($0) }
+    @Test func aControllerThatIsNotPlayStationSendsItsMotionOnlyWithGyroscopeOnOtherGamepads() {
         // GameController's virtual gamepad has a motion profile and no PlayStation type
-        let pad = GCController.withExtendedGamepad()
-        #expect(pad.motion != nil)
-        input.attach(pad)
-        guard case let .arrival(_, _, type, capabilities)? = sink.sent.first else { Issue.record("no arrival"); return }
-        #expect(type == .unknown && capabilities.contains(.accelerometer))
-        #expect(record.events == [.controllerTypeChanged])
-        // Without the controller's sensors (Settings) it is announced as it is, without them
-        let plainSink = EventSink()
-        var options = ControllerOptions()
-        options.motionSensors = false
-        let plain = GameInput(sink: plainSink, options: options) {}
-        plain.attach(GCController.withExtendedGamepad())
-        guard case let .arrival(_, _, _, plainCapabilities)? = plainSink.sent.first else { Issue.record("no arrival"); return }
-        #expect(!plainCapabilities.contains(.accelerometer) && !plainCapabilities.contains(.gyroscope))
+        func arrival(_ options: ControllerOptions) -> (ControllerType, ControllerCapabilities, [GameInput.Event])? {
+            let sink = EventSink()
+            let record = Record()
+            let input = GameInput(sink: sink, options: options) {}
+            input.onEvent = { record.events.append($0) }
+            let pad = GCController.withExtendedGamepad()
+            #expect(pad.motion != nil)
+            input.attach(pad)
+            guard case let .arrival(_, _, type, capabilities)? = sink.sent.first else { return nil }
+            return (type, capabilities, record.events)
+        }
+        // By default (`PadArrival.ownMotion`) it is announced as it is, without sensors, so the PC keeps an Xbox pad
+        guard let (type, capabilities, events) = arrival(ControllerOptions()) else { Issue.record("no arrival"); return }
+        #expect(type == .unknown && !capabilities.contains(.accelerometer) && !capabilities.contains(.gyroscope))
+        #expect(events.isEmpty)
+        // With Gyroscope on other gamepads it is announced generic with its sensors, and the player is told
+        var other = ControllerOptions()
+        other.motionOtherPads = true
+        guard let (otherType, otherCapabilities, otherEvents) = arrival(other) else { Issue.record("no arrival"); return }
+        #expect(otherType == .unknown && otherCapabilities.contains(.accelerometer))
+        #expect(otherEvents == [.controllerTypeChanged])
+        // Without the controllers' sensors (Settings) the other pads' switch sends nothing either
+        other.motionSensors = false
+        guard let (_, plainCapabilities, plainEvents) = arrival(other) else { Issue.record("no arrival"); return }
+        #expect(!plainCapabilities.contains(.accelerometer) && !plainCapabilities.contains(.gyroscope) && plainEvents.isEmpty)
     }
 
     @Test func theTouchpadIsTheControllersOrTheMouseWhenTheHostRefusesIt() {

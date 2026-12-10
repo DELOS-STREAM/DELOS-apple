@@ -30,6 +30,9 @@ public struct ControllerOptions: Sendable, Equatable {
     public var touchpadAsMouse = false
     /// The controllers' own motion sensors reach the PC (`checkbox_gamepad_motion_sensors`, on).
     public var motionSensors = true
+    /// A controller that is not a PlayStation one sends its motion sensors too, and the PC then sees it as a PlayStation
+    /// one (`checkbox_gamepad_motion_other_pads`, off; ``PadArrival``).
+    public var motionOtherPads = false
     /// Player 1 uses this device's motion sensors when its controller has none (`checkbox_gamepad_motion_fallback`, off).
     public var motionFallbackToDevice = false
     /// With the fallback on, player 1 uses this device's sensors even when its controller has its own

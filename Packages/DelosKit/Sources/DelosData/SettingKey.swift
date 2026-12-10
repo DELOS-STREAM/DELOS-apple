@@ -46,6 +46,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case flipFaceButtons = "checkbox_flip_face_buttons"
     case gamepadTouchpadAsMouse = "checkbox_gamepad_touchpad_as_mouse"
     case gamepadMotionSensors = "checkbox_gamepad_motion_sensors"
+    case gamepadMotionOtherPads = "checkbox_gamepad_motion_other_pads"
     case gamepadMotionFallback = "checkbox_gamepad_motion_fallback"
     case forceDeviceMotion = "checkbox_force_device_motion"
     case gyroSmoothing = "seekbar_gyro_smoothing"
@@ -133,6 +134,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .flipFaceButtons: .bool(false)
         case .gamepadTouchpadAsMouse: .bool(false)
         case .gamepadMotionSensors: .bool(true)
+        case .gamepadMotionOtherPads: .bool(false)
         case .gamepadMotionFallback: .bool(false)
         case .forceDeviceMotion: .bool(false)
         case .gyroSmoothing: .int(0)
