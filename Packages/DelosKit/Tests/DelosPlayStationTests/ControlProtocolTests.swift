@@ -108,7 +108,7 @@ struct ControlProtocolTests {
     }
 
     @Test(arguments: PSTarget.allCases)
-    func controlRequestLayouts(target: PSTarget) {
+    func controlRequestLayouts(target: PSTarget) throws {
         let console = PSRegisteredConsole(target: target, registKey: Array("1a2b\0".utf8), morning: Array(0x40..<0x50), mac: [])
         let initial = PSControlSession.initialRequest(host: "console.example", port: 9295, console: console)
         let path = target.isPre10 ? "/sce/rp/session" : target.sessionPrefix + "init"
@@ -117,7 +117,7 @@ struct ControlProtocolTests {
         let headers = PSControlSession.ctrlHeaders(crypt: sessionCrypt(target), registKey: console.registKey,
                                                   did: PSControlSession.newDID(random: [UInt8](repeating: 0, count: 16)), codec: .hevcHDR)
         #expect(headers.nextCounter == (target.isPS5 ? 5 : target.isPre10 ? 3 : 4))
-        let control = PSControlSession.controlRequest(host: "console.example", port: 9295, target: target, headers: headers.values)
+        let control = try PSControlSession.controlRequest(host: "console.example", port: 9295, target: target, headers: headers.values)
         let ctrlPath = target.isPre10 ? "/sce/rp/session/ctrl" : target.sessionPrefix + "ctrl"
         #expect(control.hasPrefix("GET \(ctrlPath) HTTP/1.1\r\n"))
         #expect(control.contains("Connection: keep-alive\r\n"))
@@ -125,6 +125,23 @@ struct ControlProtocolTests {
         #expect(control.contains("RP-StreamingType:") == target.isPS5)
         #expect(control.contains("RP-StartBitrate:") == !target.isPre10)
         #expect(control.hasSuffix("\r\n\r\n"))
+    }
+
+    /// A ctrl request without one of its required values, or with a value twice, fails with an error instead of
+    /// stopping the app.
+    @Test func controlRequestWithoutARequiredHeaderFailsCleanly() throws {
+        let headers = PSControlSession.ctrlHeaders(crypt: sessionCrypt(), registKey: Array("1a2b\0".utf8),
+                                                  did: PSControlSession.newDID(random: [UInt8](repeating: 0, count: 16)), codec: .h264)
+        for name in ["RP-Auth", "RP-Did", "RP-OSType"] {
+            let missing = headers.values.filter { $0.0 != name }
+            #expect(throws: PSControlError.invalidRequest("missing \(name)")) {
+                try PSControlSession.controlRequest(host: "console.example", port: 9295, target: .ps5v1, headers: missing)
+            }
+        }
+        #expect(throws: PSControlError.invalidRequest("RP-Did twice")) {
+            try PSControlSession.controlRequest(host: "console.example", port: 9295, target: .ps5v1,
+                                                headers: headers.values + [("RP-Did", "again")])
+        }
     }
 
     @Test(arguments: PSCodec.allCases)

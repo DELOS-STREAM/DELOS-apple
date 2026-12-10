@@ -41,6 +41,8 @@ public enum PSControlError: Error, Sendable, Equatable {
     case timedOut
     case closed
     case invalidResponse(String)
+    /// A request DELOS builds lacks what it needs (a programming error caught before it reaches the console).
+    case invalidRequest(String)
     case refused(String, status: Int, reason: UInt64?)
 }
 
@@ -86,7 +88,7 @@ struct PSHTTPResponse: Sendable {
     }
 
     static func latin1(_ bytes: some Sequence<UInt8>) -> String {
-        String(String.UnicodeScalarView(bytes.map { UnicodeScalar(UInt32($0))! }))
+        String(String.UnicodeScalarView(bytes.map { UnicodeScalar($0) }))
     }
 }
 
@@ -288,7 +290,7 @@ public actor PSControlSession {
             let control = PSNetworkConnection(host: host, port: port, udp: false)
             opening = control
             try await control.connect(timeout: 5)
-            try await control.send(Data(Self.controlRequest(host: host, port: port, target: target, headers: headers.values).utf8))
+            try await control.send(Data(try Self.controlRequest(host: host, port: port, target: target, headers: headers.values).utf8))
             let answer = try await control.readResponse(timeout: 5)
             guard answer.status == 200 else { throw PSControlError.refused("ctrl", status: answer.status, reason: answer.reason) }
             guard answer.header("RP-Prohibit") != "1" else { throw PSControlError.invalidResponse("this content cannot be streamed") }
@@ -404,12 +406,21 @@ public actor PSControlSession {
             "RP-Registkey: \(registKeyHeader(console.registKey))\r\nRp-Version: \(target.rpVersion)\r\n\r\n"
     }
 
-    static func controlRequest(host: String, port: UInt16, target: PSTarget, headers: [(String, String)]) -> String {
-        let values = Dictionary(uniqueKeysWithValues: headers)
+    /// The ctrl request with the encrypted values of ``ctrlHeaders(crypt:registKey:did:codec:)``. Throws
+    /// ``PSControlError/invalidRequest(_:)`` when RP-Auth, RP-Did or RP-OSType is missing or a header comes twice.
+    static func controlRequest(host: String, port: UInt16, target: PSTarget, headers: [(String, String)]) throws -> String {
+        var values: [String: String] = [:]
+        for (name, value) in headers {
+            guard values.updateValue(value, forKey: name) == nil else { throw PSControlError.invalidRequest("\(name) twice") }
+        }
+        func required(_ name: String) throws -> String {
+            guard let value = values[name] else { throw PSControlError.invalidRequest("missing \(name)") }
+            return value
+        }
         let path = target.isPre10 ? "/sce/rp/session/ctrl" : target.sessionPrefix + "ctrl"
         var head = "GET \(path) HTTP/1.1\r\nHost: \(host):\(port)\r\nUser-Agent: remoteplay Windows\r\nConnection: keep-alive\r\nContent-Length: 0\r\n"
-        head += "RP-Auth: \(values["RP-Auth"]!)\r\nRP-Version: \(target.rpVersion)\r\nRP-Did: \(values["RP-Did"]!)\r\nRP-ControllerType: 3\r\nRP-ClientType: 11\r\n"
-        head += "RP-OSType: \(values["RP-OSType"]!)\r\nRP-ConPath: 1\r\n"
+        head += "RP-Auth: \(try required("RP-Auth"))\r\nRP-Version: \(target.rpVersion)\r\nRP-Did: \(try required("RP-Did"))\r\nRP-ControllerType: 3\r\nRP-ClientType: 11\r\n"
+        head += "RP-OSType: \(try required("RP-OSType"))\r\nRP-ConPath: 1\r\n"
         if target.isPS5 { head += "RP-PadProcNo: 3\r\n" }
         for name in ["RP-StartBitrate", "RP-StreamingType"] {
             if let value = values[name] { head += "\(name): \(value)\r\n" }
