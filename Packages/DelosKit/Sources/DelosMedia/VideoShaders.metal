@@ -83,30 +83,3 @@ fragment float4 arrivalFragment(VideoVertex in [[stage_in]],
     }
     return float4(rgb, 1.0);
 }
-
-struct TidePresentUniforms {
-    float phase;
-    float4 viewport;
-    float4 crop;
-};
-
-// Tide motion points backward (current pixel → previous). Inverse sampling adds it to extrapolate forward.
-// Unreliable flow, disocclusions and scene cuts keep the real pixel rather than smearing HUD or newly revealed areas.
-fragment float4 tideFragment(VideoVertex in [[stage_in]],
-                             texture2d<float> source [[texture(0)]],
-                             texture2d<float> motion [[texture(1)]],
-                             texture2d<float> reactive [[texture(2)]],
-                             constant TidePresentUniforms &u [[buffer(0)]]) {
-    constexpr sampler linearClamp(filter::linear, address::clamp_to_edge);
-    float2 uv = in.coordinate;
-    float2 size = float2(source.get_width(), source.get_height());
-    float2 local = (uv - u.viewport.xy) / u.viewport.zw;
-    if (any(local < 0.0) || any(local > 1.0) || u.phase == 0.0) return source.sample(linearClamp, uv);
-    float2 flowUv = u.crop.xy + local * u.crop.zw;
-    float confidence = 1.0 - saturate(reactive.sample(linearClamp, flowUv).r);
-    // Motion is in flow pixels: normalize there, then scale through the decoded crop into output pixels.
-    float2 flowSize = float2(motion.get_width(), motion.get_height());
-    float2 offset = motion.sample(linearClamp, flowUv).rg / flowSize * u.viewport.zw / u.crop.zw * u.phase * confidence;
-    float2 low = u.viewport.xy + 0.5 / size, high = u.viewport.xy + u.viewport.zw - 0.5 / size;
-    return source.sample(linearClamp, clamp(uv + offset, low, high));
-}

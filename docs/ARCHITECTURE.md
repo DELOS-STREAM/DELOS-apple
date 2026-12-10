@@ -432,11 +432,12 @@ Balanced's late latch while frames came late (0aa82be4) did not help in the phas
 so it was reverted.
 
 With frame generation the late latch waits only at the refresh the next real picture is expected at: a refresh with a
-generated step of DELOS Tide due (`FrameGenerationPacer.phase`, a step between the last picture and the expected next
-one) draws that step at its callback, as Android shows Tide's frames at their refreshes. Before, every refresh with no
-frame waiting kept its drawable for the next picture and then ended without one, so Lowest latency and Balanced drew
-no generated frames (owner's iPad, 2026-12-05; `frameGenerationFillsTheRefreshBetweenTwoPictures`: 0 of 119 with
-Lowest latency and 6 with Balanced before, over 110 since).
+step of DELOS Tide due (`TidePlan.stepDue`, a frame between the two newest pictures or the newest picture itself, see
+[Frame generation](#frame-generation-delos-tide)) draws that step at its callback, as Android shows Tide's frames at
+their refreshes. Before, every refresh with no frame waiting kept its drawable for the next picture and then ended
+without one, so Lowest latency and Balanced drew no generated frames (owner's iPad, 2026-12-05;
+`frameGenerationFillsTheRefreshBetweenTwoPictures`: 0 of 119 with Lowest latency and 6 with Balanced before, over 110
+since).
 
 Android's second #173 fix (a held frame made every following one be held too) is part of `RefreshRelease`. It has no
 counterpart in the presentation before #173: its 0.9 rule is a continuous minimum after the previous frame's time, not a
@@ -701,6 +702,51 @@ presentation (`late`), and drawable presentation offset/loss. Counter samples me
 stage time; residual `fx`/`rest` time cannot be attributed exclusively to MetalFX or the compositor. Persisted
 windows are aggregates, not correlated per-frame traces. The modeled jitter tests cannot establish sustained
 120 FPS or decoded-to-display latency on physical iPad/iPhone hardware.
+
+### Frame generation (DELOS Tide)
+
+DELOS Tide is ported from DELOS for Android's `Tide.java` and `TideCamera.java` (Android's `docs/FRAME_GENERATION.md`
+is the specification; Android commits 8aa1a3e4f, 5864b455b, 953599e17, 8421190bf, d5063460a, c287dc0ed, ad2ca072a,
+602bae593). It interpolates between the two newest game pictures; there is no mode setting and no extrapolation (Android
+extrapolates only on a driver without motion estimation, and Apple always has its own). With the multiplier's steps per
+game frame (`TideDecisions.steps`, spread evenly over the refreshes of the game's interval), the refresh a new picture
+takes shows the first frame between it and the picture before (the anchor), the following steps show the next times
+and the picture itself comes as the last step: each picture is shown (1 − 1/steps) of a game frame interval later
+(17 ms at 30 fps with 2×, 25 ms with 4×), a scheduling property, not a measured input latency.
+
+| Part | What it does |
+|---|---|
+| `FramePictureCadence` | Android's repeat test on the decoded planes (64 × 36 cells, `TideDecisions.refinement`/`repeated`); only new game pictures enter the queue. It also sums the cells' mean difference (Android DIFF's G), which marks a cut |
+| `TidePlan` | Android's plan (`onRealFrame`, `hasStep`, `nextOffset`, `generate`): the smoothed game interval (`TideDecisions.smoothInterval`, an interval more than a quarter off is left out, two agreeing ones are a new rate), refreshes, steps, the anchor's time, and per refresh the step it shows; a step whose refresh passed is skipped |
+| `MetalTide` | The two newest pictures in a ring at the output's size (after colour conversion, the upscaler and Ambient mode, so generated frames keep them), and per pair: the block field, the pre-shift's second estimate and per-block choice, the 3 × 3 vector median, the best of nine, the camera's ladder on a fast pair and the still mask; per time τ the dense field (best of nine per luma texel by a 3 × 3 window cost on unblurred luma); then the frame (`tideInterpFragment`: the pair's field read where the newer picture's content comes from, both pictures moved there and blended τ : 1 − τ, the sample nearer its own picture where the two disagree by 16 to 48 of 255, both unmoved where the still mask says the content stands still) |
+| `MetalTideCamera` | On a pair whose previous pair's field was fast (mean length 20 luma px or 15 % at the search's edge, read a pair late), a 32 × 32 luma px block search over ±72 × ±56 luma px; `TideCamera.fitCamera` fits a robust homography to its 480 vectors on the CPU and each block keeps the camera's motion, the search's local vector or its own (the ladder) |
+| `TideShaders.metal` | Android's GLES passes as compute kernels with the same arithmetic and constants |
+
+**Technical limits** (the rest is Android's): Android's block vectors come from the Adreno driver's motion estimation
+(`GL_QCOM_motion_estimation`); Apple has no API that estimates motion, so `TideMotion`'s pyramidal Lucas-Kanade flow
+gives one vector per 8 × 8 luma px block, the Odin driver's block and grid (120 × 67 for 1920 × 1080), and the
+pre-shift's second estimate is the same flow on the older luma moved by the shift. Its orientation is known, so there
+is no `orient()` pass. The pictures are at the output's size with the scale mode's viewport and crop, so the frame maps
+luma uv through them and blends the bars unmoved. A fast pair's camera search runs in a command buffer of its own that
+the drawing thread waits for before the fit (Android reads it back on its GL thread the same way); slow pairs never wait.
+A new picture enters Tide when its refresh takes it from the queue, and its anchor is drawn in the same command buffer,
+so Android's "prepare the anchor when the picture arrives" (8421190bf) needs no separate step. Android's hold of a late
+picture for the game's grid (f9c284cda) applies only to its HDR presentation without a planned time; every Apple drawing
+targets its refresh, Android's scheduled path, where no picture is held. Android's Sharpen only fix (e95a43ae5) has no
+Apple counterpart: the upscaler request is part of every drawing, so a change applies at once. Not ported: the log's
+vector statistics and Android's repeat-and-update handling of a changed repeat (Apple's queue takes new pictures only,
+31a5e1e9).
+
+The statistics' game rate is Tide's new pictures (`VideoPresentationCounters.pictures`, Android `Tide.pictures`); the
+generated count includes the anchors (`countAnchorPresented`). Render latency and the A/B figures time a picture when it
+is shown itself (Android #191). Tests: `FrameGenerationTests` (Android's `TideDecisionsTest`, the plan, the repeat test,
+the counters), `TideMotionTests` (a moving square drawn halfway at τ = 0.5, textured pans and a still HUD, the viewport
+mapping, a fast turn through the camera search), `TideCameraTests` (the fit), `MetalReplayTests`
+(`frameGenerationFillsTheRefreshBetweenTwoPictures`). `TideBenchHarness` runs the Tide bench's cases on this Mac's GPU when
+`DELOS_TIDE_BENCH` names the cases' folder: on the 59 Returnal 30 → 60 cases at the skipped frame's true time (Apple M6,
+2026-12-10) gain over holding 0.627, PSNR 33.32 dB, still pixels damaged 4.72 %, against the Odin's own output 0.640,
+33.56 dB, 4.56 %; a step took 0.12 ms of GPU time at 1920 × 1080 there. Not verified: Tide on an iPad or iPhone, its
+look in a game and its GPU time there.
 
 ### What was measured without a stream
 

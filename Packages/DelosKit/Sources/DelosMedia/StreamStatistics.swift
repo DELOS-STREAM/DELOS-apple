@@ -45,7 +45,11 @@ public struct VideoPresentationCounters: Sendable, Equatable {
     public var generationMilliseconds: Double?
     /// Variable refresh rate is active for this stream.
     public var vrr = false
+    /// DELOS Tide's frames handed to the display, the anchor on each picture's refresh included (Android
+    /// `Tide.countPresented`, `countAnchorPresented`).
     public var generatedFrames = 0
+    /// New game pictures DELOS Tide has taken, cumulative (Android `Tide.pictures`): the game's own frame rate.
+    public var pictures = 0
     public var frameGeneration = false
 
     public init(
@@ -318,7 +322,9 @@ struct RendererWindow {
 
     init(_ now: VideoPresentationCounters, since before: VideoPresentationCounters, total: Int, dropped: Int, seconds: Double) {
         if now.frameGeneration {
-            gameFPS = Double(max(0, total - dropped - (now.generatedFrames - before.generatedFrames))) / seconds
+            // The game's new pictures (Android `DelosOutput.takeFrameGenRates`): with interpolation a picture's first refresh
+            // shows a generated frame and the picture itself may give its step to the next picture
+            gameFPS = Double(max(0, now.pictures - before.pictures)) / seconds
         }
         droppedFramesPerSecond = Double(dropped) / seconds
         if let decoded = now.decodedFrames, let earlier = before.decodedFrames, decoded >= earlier {

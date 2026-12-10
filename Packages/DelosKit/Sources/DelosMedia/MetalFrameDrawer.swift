@@ -143,14 +143,17 @@ final class MetalFrameDrawer: @unchecked Sendable {
     /// upscaled) is first drawn into an RGB texture with mip levels (8-bit, or half floats for 10-bit pictures, which keep
     /// HDR's encoded values), and the arrival pass draws it posed. False when the buffer's format is not drawable or a
     /// texture or pass could not be made. With an `ambient` request that is on, a fitted picture's bars are filled
-    /// (``MetalAmbient``); a fill that cannot be drawn leaves them black and does not fail the drawing.
+    /// (``MetalAmbient``); a fill that cannot be drawn leaves them black and does not fail the drawing. With a `generation`
+    /// (DELOS Tide on) the picture goes into Tide's ring and the target shows what ``TideDrawing`` asks for
+    /// (``tideGenerated`` says whether that was a generated frame); a step draws no picture at all.
     func draw(
         _ pixelBuffer: CVPixelBuffer, conversion: ColorConversion, into target: any MTLTexture,
         commandBuffer: any MTLCommandBuffer, arrival: ArrivalPose? = nil, scaleMode: VideoScaleMode = .fit,
-        topAligned: Bool = false, upscale: UpscaleRequest? = nil, generation: (time: Double, phase: Float)? = nil,
+        topAligned: Bool = false, upscale: UpscaleRequest? = nil, generation: TideDrawing? = nil,
         ambient request: AmbientRequest? = nil
     ) -> Bool {
         lastReport = nil
+        tideGenerated = false
         passTimer?.begin()
         defer { lastPasses = passTimer?.end() }
         let output = target
@@ -160,25 +163,25 @@ final class MetalFrameDrawer: @unchecked Sendable {
         let target: any MTLTexture
         if let generation {
             if tide == nil { tide = MetalTide(cache: cache) }
-            guard let tide, let real = tide.target(like: output, video: (width, height), geometry: geometry) else { return false }
-            if generation.phase > 0 {
-                return tide.present(into: output, phase: generation.phase, commandBuffer: commandBuffer)
+            guard let tide, tide.prepare(like: output, video: (width, height), geometry: geometry) else { return false }
+            switch generation {
+            case .interpolated(let tau):
+                let drew = tide.step(tau: tau, into: output, commandBuffer: commandBuffer)
+                tideGenerated = tide.generated
+                return drew
+            case .newest:
+                return tide.showNewest(into: output, commandBuffer: commandBuffer)
+            case .picture:
+                target = tide.slot(newPicture: true)
+            case .redraw:
+                target = tide.slot(newPicture: false)
             }
-            // Decode-plane flow is independent of conversion, scaling, sharpening and the display's aspect ratio.
-            guard let luma = planeTexture(pixelBuffer, plane: 0, format: conversion.bitDepth > 8 ? .r16Unorm : .r8Unorm),
-                  let source = CVMetalTextureGetTexture(luma) else { return false }
-            let range = conversion.uniforms.range
-            guard tide.real(luma: source, range: SIMD2(range.x, range.y), timestamp: generation.time,
-                            hdr: conversion.isHDR, commandBuffer: commandBuffer) else { return false }
-            nonisolated(unsafe) let held = (luma, pixelBuffer)
-            commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
-            target = real
         } else {
             tide = nil
             target = output
         }
         let wide = conversion.bitDepth > 8
-        // Flow has already been encoded from decoded luma, before any output-sized work.
+        // With Tide the picture goes into its ring; its luma and the frame follow below
         let drew: Bool
         if let upscale {
             drew = drawUpscaled(
@@ -190,7 +193,11 @@ final class MetalFrameDrawer: @unchecked Sendable {
                 pixelBuffer, conversion: conversion, size: (width, height), wide: wide, into: target, geometry: geometry,
                 commandBuffer: commandBuffer, arrival: arrival)
         }
-        guard drew else { return false }
+        guard drew else {
+            // The ring's slot holds part of a picture: the pair starts over
+            tide?.reset()
+            return false
+        }
         if let request, request.settings.enabled, scaleMode == .fit {
             if ambient == nil { ambient = MetalAmbient(cache: cache) }
             // Drawn into the real picture, so Tide's generated frames keep it
@@ -203,8 +210,25 @@ final class MetalFrameDrawer: @unchecked Sendable {
         } else {
             ambient = nil
         }
-        if let tide {
-            guard tide.present(into: output, phase: 0, commandBuffer: commandBuffer) else { return false }
+        if let tide, let generation {
+            if case .picture(let picture) = generation {
+                // Decode-plane luma is independent of conversion, scaling, sharpening and the display's aspect ratio
+                guard let luma = planeTexture(pixelBuffer, plane: 0, format: conversion.bitDepth > 8 ? .r16Unorm : .r8Unorm),
+                      let source = CVMetalTextureGetTexture(luma)
+                else {
+                    tide.reset()
+                    return false
+                }
+                let range = conversion.uniforms.range
+                guard tide.real(luma: source, range: SIMD2(range.x, range.y), picture: picture, into: output,
+                                commandBuffer: commandBuffer)
+                else { return false }
+                tideGenerated = tide.generated
+                nonisolated(unsafe) let held = (luma, pixelBuffer)
+                commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
+            } else {
+                guard tide.showNewest(into: output, commandBuffer: commandBuffer) else { return false }
+            }
         }
         drawn += 1
         if drawn % 60 == 0 { CVMetalTextureCacheFlush(textureCache, 0) }
@@ -212,6 +236,9 @@ final class MetalFrameDrawer: @unchecked Sendable {
     }
 
     func resetFrameGeneration() { tide?.reset() }
+
+    /// The last drawing showed a frame DELOS Tide generated (the anchor or a step between two pictures).
+    private(set) var tideGenerated = false
 
     private func drawDirect(
         _ pixelBuffer: CVPixelBuffer, conversion: ColorConversion, size: (width: Int, height: Int), wide: Bool,

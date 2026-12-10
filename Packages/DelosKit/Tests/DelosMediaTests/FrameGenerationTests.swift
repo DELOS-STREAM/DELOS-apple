@@ -4,14 +4,6 @@ import Testing
 @testable import DelosMedia
 
 @Suite struct FrameGenerationTests {
-    @Test func tideMotionRequiresAnUninterruptedPairOfRealPictures() {
-        #expect(TideMotion.startsAgain(valid: false, previous: 1, timestamp: 1.016, hdrChanged: false))
-        #expect(!TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.016, hdrChanged: false))
-        #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.06, hdrChanged: false))
-        #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1, hdrChanged: false))
-        #expect(TideMotion.startsAgain(valid: true, previous: 1, timestamp: 1.016, hdrChanged: true))
-    }
-
     @Test func storedMultipliersRoundTripAndUnknownValuesStayOff() {
         for value in ["0", "2", "3", "4"] { #expect(FrameGenerationSettings(value: value).storedValue == value) }
         #expect(!FrameGenerationSettings(value: "1").enabled)
@@ -19,40 +11,170 @@ import Testing
         #expect(FrameGenerationSettings(enabled: true, multiplier: 99).multiplier == 4)
     }
 
-    @Test(arguments: [2, 3, 4]) func generatedStepsUseDistinctRefreshesAndStopAtTheNextPicture(_ multiplier: Int) {
-        var pacer = FrameGenerationPacer(fps: 30)
-        pacer.real(source: 0, presentedAt: 1)
-        #expect(pacer.step(at: 1.0 + 1.0 / 120, refresh: 1.0 / 120, multiplier: multiplier) == nil)
-        pacer.real(source: 1.0 / 30, presentedAt: 2)
-        var phases: [Float] = []
-        for slot in 1...4 {
-            if let phase = pacer.step(at: 2 + Double(slot) / 120, refresh: 1.0 / 120, multiplier: multiplier) { phases.append(phase) }
+    // MARK: TideDecisions (Android TideDecisionsTest)
+
+    @Test func noiseAndRefinementBoundariesDoNotHideTheNextGamePicture() {
+        #expect(TideDecisions.repeated(changed: 0, refinement: false))
+        #expect(TideDecisions.repeated(changed: 11, refinement: false))
+        #expect(!TideDecisions.repeated(changed: 12, refinement: false))
+        #expect(TideDecisions.refinement(changed: 34, lastWasRepeat: false, lastPictureCells: 100))
+        #expect(!TideDecisions.refinement(changed: 35, lastWasRepeat: false, lastPictureCells: 100))
+        #expect(!TideDecisions.refinement(changed: 12, lastWasRepeat: false, lastPictureCells: 59))
+        #expect(TideDecisions.refinement(changed: 20, lastWasRepeat: false, lastPictureCells: 60))
+        #expect(!TideDecisions.refinement(changed: 20, lastWasRepeat: true, lastPictureCells: 60))
+        #expect(!TideDecisions.refinement(changed: 11, lastWasRepeat: false, lastPictureCells: 100))
+        #expect(TideDecisions.repeated(changed: 34, refinement: true))
+    }
+
+    @Test func plansRequireTwoIncreasingPicturesAndResetAfterHitches() {
+        #expect(!TideDecisions.validPair(frames: 0, interval: 33, period: 8, previousInterval: 0))
+        #expect(!TideDecisions.validPair(frames: 1, interval: 0, period: 8, previousInterval: 33))
+        #expect(!TideDecisions.validPair(frames: 1, interval: -1, period: 8, previousInterval: 33))
+        #expect(!TideDecisions.validPair(frames: 1, interval: 33, period: 0, previousInterval: 33))
+        #expect(!TideDecisions.validPair(frames: 1, interval: 33, period: -1, previousInterval: 33))
+        #expect(TideDecisions.validPair(frames: 1, interval: 33, period: 8, previousInterval: 0))
+        #expect(TideDecisions.validPair(frames: 2, interval: 99, period: 8, previousInterval: 33))
+        #expect(!TideDecisions.validPair(frames: 2, interval: 100, period: 8, previousInterval: 33))
+        #expect(TideDecisions.smoothInterval(0, 32, 0) == 32)
+        #expect(TideDecisions.smoothInterval(32, 36, 0) == 33)
+        #expect(TideDecisions.refreshes(33_333_333, 8_333_333) == 4)
+        #expect(TideDecisions.refreshes(33_333_333, 16_666_667) == 2)
+        #expect(TideDecisions.refreshes(1, 100) == 1)
+    }
+
+    private static let period120Hz: Int64 = 8_333_333
+
+    /// The refreshes planned per pair, as `TidePlan.newPicture` plans them, for picture intervals in microseconds.
+    private static func plannedRefreshes(_ intervalsUs: [Int64]) -> [Int] {
+        var frames = 1
+        var smoothed: Int64 = 0, last: Int64 = 0
+        return intervalsUs.map { us in
+            let interval = us * 1000
+            #expect(TideDecisions.validPair(frames: frames, interval: interval, period: period120Hz, previousInterval: smoothed))
+            smoothed = TideDecisions.smoothInterval(smoothed, interval, last)
+            last = interval
+            frames += 1
+            return TideDecisions.refreshes(smoothed, period120Hz)
         }
-        #expect(phases.count == multiplier - 1)
-        #expect(phases == phases.sorted() && phases.allSatisfy { $0 > 0 && $0 < 1 })
-        #expect(pacer.step(at: 2.2, refresh: 1.0 / 120, multiplier: multiplier) == nil)
     }
 
-    @Test func sixtyFPSOnProMotionHasOnlyOneSpareRefreshEvenAtFourTimes() {
-        var pacer = FrameGenerationPacer(fps: 60)
-        pacer.real(source: 1, presentedAt: 1)
-        pacer.real(source: 1 + 1.0 / 60, presentedAt: 2)
-        let phase = pacer.step(at: 2 + 1.0 / 120, refresh: 1.0 / 120, multiplier: 4)
-        #expect(abs((phase ?? 0) - 0.5) < 0.001)
-        #expect(pacer.step(at: 2 + 1.0 / 60, refresh: 1.0 / 120, multiplier: 4) == nil)
-        pacer.reset()
-        #expect(pacer.step(at: 3, refresh: 1.0 / 120, multiplier: 4) == nil)
+    @Test func aThirtyFpsGameThatMissesAFrameKeepsItsEvenPlan() {
+        // PS5 GTA 6 in a 60 fps stream, captured on the Odin: game pictures 33 ms apart with arrival jitter, one 50 ms late
+        let planned = Self.plannedRefreshes([32012, 34062, 33587, 32755, 32940, 32712, 34233, 34208, 32682, 33444, 33118, 50407,
+                                             32645, 34197, 33498, 32394, 34285, 32858, 33108, 33344, 34056, 33382, 32859, 33243, 34154])
+        #expect(planned.allSatisfy { $0 == 4 })
+        #expect(TideDecisions.steps(4, 2) == 2)
+        #expect(TideDecisions.offset(1, 4, 2) == 2)
+        #expect(TideDecisions.steps(4, 4) == 4)
+        for step in 1..<4 { #expect(TideDecisions.offset(step, 4, 4) == step) }
     }
 
-    @Test func aLongGapOrOutOfOrderSourceStartsANewPair() {
-        var pacer = FrameGenerationPacer(fps: 30)
-        pacer.real(source: 1, presentedAt: 1)
-        pacer.real(source: 2, presentedAt: 2)
-        #expect(pacer.step(at: 2.01, refresh: 1.0 / 120, multiplier: 4) == nil)
-        pacer.real(source: 1, presentedAt: 3)
-        #expect(pacer.step(at: 3.01, refresh: 1.0 / 120, multiplier: 4) == nil)
-        #expect(pacer.step(at: 3.01, refresh: .nan, multiplier: 4) == nil)
+    @Test func sixtyFpsArrivalJitterAndBurstsDoNotChangeThePlan() {
+        // Returnal at 60 fps, captured on the Odin: alternating arrival jitter, then a late picture followed by a burst
+        #expect(Self.plannedRefreshes([16158, 16659, 21305, 11979, 21112, 12157, 16705, 16232, 18239, 15822, 15953, 16686])
+            .allSatisfy { $0 == 2 })
+        #expect(Self.plannedRefreshes([16640, 20422, 19399, 10530, 37253, 2577, 9316, 17285, 16467, 17605, 15830, 20369, 13813])
+            .allSatisfy { $0 == 2 })
     }
+
+    @Test func aNewRateIsFollowedAfterTwoAgreeingIntervals() {
+        // The first pair after a pause spans the pause (Returnal, 625 ms): the plan is even again from the third pair
+        let planned = Self.plannedRefreshes([625281, 15994, 17655, 16433, 16150, 22218, 11034, 17364])
+        #expect(planned[0] == 75 && planned[1] == 75)
+        #expect(planned.dropFirst(2).allSatisfy { $0 == 2 })
+        // 30 fps to 60 and back: one interval of the new rate is a hitch, the second one is the new rate
+        #expect(Self.plannedRefreshes([33333, 33333, 33333, 16667, 16667, 16667, 33333, 33333, 33333]) == [4, 4, 4, 4, 2, 2, 2, 4, 4])
+    }
+
+    @Test func multiplierCapsCountButStepsRemainSpreadAcrossTheGameInterval() {
+        for refreshes in 1...8 {
+            for multiplier in 1...4 {
+                let steps = TideDecisions.steps(refreshes, multiplier)
+                #expect(steps <= min(refreshes, multiplier))
+                var previous = 0
+                for step in stride(from: 1, to: steps, by: 1) {
+                    let offset = TideDecisions.offset(step, refreshes, steps)
+                    #expect(offset > previous && offset < refreshes)
+                    previous = offset
+                }
+            }
+        }
+        #expect(TideDecisions.offset(1, 4, 2) == 2)
+        #expect(TideDecisions.offset(1, 4, 3) == 1)
+        #expect(TideDecisions.offset(2, 4, 3) == 3)
+        #expect(TideDecisions.steps(4, 0) == 0)
+        // 30 fps on 120 Hz: 3x would be uneven (0, 1, 3), so it runs evenly as 2x; 2x and 4x stay
+        #expect(TideDecisions.steps(4, 3) == 2)
+        #expect(TideDecisions.steps(4, 2) == 2)
+        #expect(TideDecisions.steps(4, 4) == 4)
+        // 40 fps on 120 Hz has no even count above 1: the multiplier stays as it was
+        #expect(TideDecisions.steps(3, 2) == 2)
+        #expect(TideDecisions.steps(6, 4) == 3)
+    }
+
+    // MARK: TidePlan (Tide.java's plan, DelosOutput's refresh counting)
+
+    /// A 30 fps game on a 120 Hz display at 4×: the picture's refresh shows the frame at a quarter, the next three refreshes
+    /// the half, three quarters and the picture itself, which is so shown three refreshes (25 ms) late.
+    @Test func interpolationShowsThePictureAsTheLastStep() {
+        var plan = TidePlan()
+        let refresh = 1.0 / 120
+        _ = plan.newPicture(timestamp: 0, period: refresh, multiplier: 4, error: nil, presentation: 1)
+        #expect(!plan.interpolates)
+        #expect(plan.step(at: 1 + refresh, refresh: refresh) == nil)
+        let started = plan.newPicture(timestamp: 1.0 / 30, period: refresh, multiplier: 4, error: nil, presentation: 2)
+        #expect(!started.startedOver)
+        #expect(plan.interpolates && plan.refreshes == 4 && plan.steps == 4)
+        #expect(plan.anchorTau == 0.25)
+        #expect(plan.stepDue(at: 2 + refresh, refresh: refresh))
+        #expect(plan.step(at: 2 + refresh, refresh: refresh) == .interpolated(0.5))
+        #expect(plan.step(at: 2 + 2 * refresh, refresh: refresh) == .interpolated(0.75))
+        #expect(plan.step(at: 2 + 3 * refresh, refresh: refresh) == .picture)
+        #expect(!plan.hasStep)
+        #expect(plan.step(at: 2 + 4 * refresh, refresh: refresh) == nil)
+        #expect(plan.pictures == 2)
+    }
+
+    /// A refresh that passed (a busy GPU, a missed callback) skips its step; the next refresh shows its own.
+    @Test func aPassedStepIsSkippedAndTheNextOneShownOnItsRefresh() {
+        var plan = TidePlan()
+        let refresh = 1.0 / 120
+        _ = plan.newPicture(timestamp: 0, period: refresh, multiplier: 4, error: nil, presentation: 1)
+        _ = plan.newPicture(timestamp: 1.0 / 30, period: refresh, multiplier: 4, error: nil, presentation: 2)
+        #expect(plan.step(at: 2 + 2 * refresh, refresh: refresh) == .interpolated(0.75))
+        #expect(plan.late == 1)
+        #expect(!plan.stepDue(at: 2 + 2 * refresh, refresh: refresh))
+        #expect(plan.stepDue(at: 2 + 3 * refresh, refresh: refresh))
+    }
+
+    @Test func sixtyFPSOnProMotionAtTwoTimesShowsTheMidpointThenThePicture() {
+        var plan = TidePlan()
+        let refresh = 1.0 / 120
+        _ = plan.newPicture(timestamp: 1, period: refresh, multiplier: 2, error: nil, presentation: 1)
+        _ = plan.newPicture(timestamp: 1 + 1.0 / 60, period: refresh, multiplier: 2, error: nil, presentation: 2)
+        #expect(plan.anchorTau == 0.5)
+        #expect(plan.step(at: 2 + refresh, refresh: refresh) == .picture)
+        // 60 fps on a 60 Hz display: no refresh between two pictures, no interpolation
+        plan.reset()
+        _ = plan.newPicture(timestamp: 1, period: 1.0 / 60, multiplier: 2, error: nil, presentation: 1)
+        _ = plan.newPicture(timestamp: 1 + 1.0 / 60, period: 1.0 / 60, multiplier: 2, error: nil, presentation: 2)
+        #expect(!plan.interpolates)
+    }
+
+    @Test func aLongGapOrACutStartsThePairOver() {
+        var plan = TidePlan()
+        let refresh = 1.0 / 120
+        _ = plan.newPicture(timestamp: 1, period: refresh, multiplier: 4, error: 100, presentation: 1)
+        #expect(plan.newPicture(timestamp: 1 + 1.0 / 30, period: refresh, multiplier: 4, error: 100, presentation: 2) == (false, false))
+        // More than three game intervals: a new pair
+        let gap = plan.newPicture(timestamp: 2, period: refresh, multiplier: 4, error: 100, presentation: 3)
+        #expect(gap.startedOver && !plan.interpolates)
+        // Three times the difference of the pair before: a cut (no pre-shift)
+        _ = plan.newPicture(timestamp: 2 + 1.0 / 30, period: refresh, multiplier: 4, error: 100, presentation: 4)
+        #expect(plan.newPicture(timestamp: 2 + 2.0 / 30, period: refresh, multiplier: 4, error: 400, presentation: 5).cut)
+    }
+
+    // MARK: The repeat test
 
     @Test(arguments: [false, true]) func encoderRepeatsDoNotCountAsGamePictures(_ hdr: Bool) throws {
         var cadence = FramePictureCadence()
@@ -64,8 +186,11 @@ import Testing
         }
         #expect(cadence.isNew(try picture(40)))
         #expect(!cadence.isNew(try picture(40)))
+        #expect(cadence.error == 0)
         #expect(!cadence.isNew(try picture(42)))
         #expect(cadence.isNew(try picture(100)))
+        // Every cell moved by 58 codes: the summed mean difference is DIFF's G, min(255, 58 × 16 / 4) per cell
+        #expect(cadence.error == 64 * 36 * 232)
         cadence.reset()
         #expect(cadence.isNew(try picture(100)))
     }
@@ -81,7 +206,7 @@ import Testing
         #expect(cadence.isNew(try picture(left: 100, right: 100)))
         // A fifth of the cells change right after the whole picture moved: the encoder refining the same picture
         #expect(!cadence.isNew(try picture(left: 160, right: 100)))
-        // Right after a repeat the same small change counts as a new picture (FrameGenerator.java:807-809)
+        // Right after a repeat the same small change counts as a new picture (Tide.java:1101)
         #expect(cadence.isNew(try picture(left: 100, right: 100)))
     }
 
@@ -98,35 +223,15 @@ import Testing
         #expect(ledger.generated == 1 && ledger.dropped == 1)
     }
 
-    @Test(arguments: [MTLPixelFormat.bgra8Unorm, .rgba16Float]) func tideWarpsRealPixelsWithoutChangingTheirFormat(_ format: MTLPixelFormat) throws {
-        let drawer = try #require(MetalFrameDrawer())
-        let tide = MetalTide(cache: drawer.cache)
-        let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: 64, height: 64, mipmapped: false)
-        description.usage = [.renderTarget, .shaderRead]
-        let target = try #require(drawer.device.makeTexture(descriptor: description))
-        let geometry = PictureGeometry.make(video: (64, 64), target: (64, 64), mode: .stretch)
-        let real = try #require(tide.target(like: target, video: (64, 64), geometry: geometry))
-        let lumaDescription = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .r8Unorm, width: 64, height: 64, mipmapped: false)
-        lumaDescription.storageMode = .shared
-        let luma = try #require(drawer.device.makeTexture(descriptor: lumaDescription))
-        let gray = [UInt8](repeating: 128, count: 64 * 64)
-        gray.withUnsafeBytes {
-            luma.replace(region: MTLRegionMake2D(0, 0, 64, 64), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: 64)
-        }
-        #expect(real.pixelFormat == format)
-        for frame in 0..<2 {
-            let command = try #require(drawer.queue.makeCommandBuffer())
-            let pass = MetalPipelineCache.pass(into: real)
-            pass.colorAttachments[0].clearColor = MTLClearColor(red: 0.7, green: 0.2, blue: 0.1, alpha: 1)
-            let encoder = try #require(command.makeRenderCommandEncoder(descriptor: pass))
-            encoder.endEncoding()
-            #expect(tide.real(luma: luma, range: SIMD2(0, 1), timestamp: 1 + Double(frame) / 30,
-                              hdr: format == .rgba16Float, commandBuffer: command))
-            #expect(tide.present(into: target, phase: frame == 0 ? 0 : 0.5, commandBuffer: command))
-            command.commit()
-            command.waitUntilCompleted()
-            #expect(command.status == .completed)
-        }
+    @Test func theGameRateIsTheNewPicturesNotTheShownRealFrames() {
+        var before = VideoPresentationCounters(totalFrames: 0, droppedFrames: 0, accumulatedDelaySeconds: 0)
+        before.frameGeneration = true
+        var now = before
+        // A second at 30 fps on 120 Hz, 4×: 30 pictures, 90 generated frames, but only 20 pictures shown as themselves
+        now.totalFrames = 110
+        now.generatedFrames = 90
+        now.pictures = 30
+        let window = RendererWindow(now, since: before, total: 110, dropped: 0, seconds: 1)
+        #expect(window.gameFPS == 30)
     }
 }

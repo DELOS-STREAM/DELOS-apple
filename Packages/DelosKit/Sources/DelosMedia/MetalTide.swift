@@ -1,219 +1,572 @@
 import Metal
+import simd
 
-/// A real picture after scaling and colour conversion, and optical flow from the decoded luma before scaling.
-/// Generated pictures never enter its real-frame history.
-/// All resources stay on the GPU and are reused. HDR remains in the target's original floating-point/10-bit format.
-final class MetalTide {
-    private let cache: MetalPipelineCache
-    private(set) var picture: (any MTLTexture)?
-    private(set) var motion: TideMotion?
-    private var sourceTime: Double?
-    private var valid = false
-    private var presentation = TidePresentUniforms()
+/// The compute pipelines of DELOS Tide's kernels (TideShaders.metal), made once per kernel.
+final class TideKernels {
+    let cache: MetalPipelineCache
+    private var pipelines: [String: any MTLComputePipelineState] = [:]
 
     init(cache: MetalPipelineCache) { self.cache = cache }
 
-    func reset() {
-        sourceTime = nil
-        valid = false
-        motion?.reset()
-    }
-
-    func target(
-        like target: any MTLTexture, video: (width: Int, height: Int), geometry: PictureGeometry
-    ) -> (any MTLTexture)? {
-        let flowWidth = max(8, video.width / 2), flowHeight = max(8, video.height / 2)
-        if motion?.width != flowWidth || motion?.height != flowHeight {
-            motion = TideMotion(cache: cache, width: flowWidth, height: flowHeight, usage: .shaderRead)
-            reset()
-        }
-        if picture?.width != target.width || picture?.height != target.height || picture?.pixelFormat != target.pixelFormat {
-            picture = cache.texture(target.pixelFormat, width: target.width, height: target.height, usage: [.renderTarget, .shaderRead])
-        }
-        presentation.viewport = SIMD4(
-            Float(geometry.viewport.originX) / Float(target.width), Float(geometry.viewport.originY) / Float(target.height),
-            Float(geometry.viewport.width) / Float(target.width), Float(geometry.viewport.height) / Float(target.height))
-        presentation.crop = geometry.crop
-        return motion == nil ? nil : picture
-    }
-
-    func real(
-        luma: any MTLTexture, range: SIMD2<Float>, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer
+    /// Dispatches `kernel` over `size` threads in 8 × 8 threadgroups (the kernels bound-check), with `uniforms` at buffer 0
+    /// and `buffer` at buffer 1. False when the kernel cannot be made.
+    func dispatch<Uniforms: BitwiseCopyable>(
+        _ kernel: String, textures: [any MTLTexture], uniforms: Uniforms, buffer: (any MTLBuffer)? = nil,
+        size: (width: Int, height: Int), encoder: any MTLComputeCommandEncoder
     ) -> Bool {
-        guard let motion else { return false }
-        // Resize and arrival redraws are not new source pictures.
-        guard timestamp != sourceTime else { return true }
-        guard let reset = motion.render(source: luma, range: range, timestamp: timestamp, hdr: hdr, commandBuffer: commandBuffer) else {
-            valid = false
-            return false
-        }
-        sourceTime = timestamp
-        valid = !reset
+        guard let pipeline = pipeline(kernel) else { return false }
+        encoder.setComputePipelineState(pipeline)
+        for (index, texture) in textures.enumerated() { encoder.setTexture(texture, index: index) }
+        var uniforms = uniforms
+        encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+        if let buffer { encoder.setBuffer(buffer, offset: 0, index: 1) }
+        encoder.dispatchThreadgroups(
+            MTLSize(width: (size.width + 7) / 8, height: (size.height + 7) / 8, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
         return true
     }
 
-    func present(into target: any MTLTexture, phase: Float, commandBuffer: any MTLCommandBuffer) -> Bool {
-        guard let picture, let motion else { return false }
-        presentation.phase = valid ? phase : 0
-        return cache.draw(
-            "tideFragment", into: target, textures: [picture, motion.motion, motion.reactiveMask],
-            uniforms: presentation, clear: true, commandBuffer: commandBuffer)
+    private func pipeline(_ kernel: String) -> (any MTLComputePipelineState)? {
+        if let existing = pipelines[kernel] { return existing }
+        guard let function = cache.library.makeFunction(name: kernel),
+              let made = try? cache.device.makeComputePipelineState(function: function) else { return nil }
+        pipelines[kernel] = made
+        return made
     }
 }
 
-/// Optical flow and confidence at half the decoded video size, independent of the output/display size.
+/// DELOS Tide's GPU half, ported from Android `Tide` (Tide.java; docs/FRAME_GENERATION.md there): the two newest game
+/// pictures in a ring at the output's size (after colour conversion, the upscaler and Ambient mode, so generated frames keep
+/// them), the motion between them at the luma size, and the frames between them. The plan (which time a refresh shows)
+/// is ``TidePlan``'s; generated frames never enter the ring. All resources stay on the GPU and are reused; HDR stays in
+/// the output's floating-point format.
+///
+/// Per pair, once (Tide.java:572 `ensureMotion`): the block field from ``TideMotion`` (with the pre-shift's second estimate
+/// and the per-block choice when the pair before has a field), the 3 × 3 vector median, the best of nine, on a fast pair the
+/// camera's ladder (``MetalTideCamera``) and the still mask; per time τ the dense field; then the frame (`INTERP`).
+///
+/// Differences from Android, each a technical limit: the block vectors come from Apple's own flow, not the Adreno driver
+/// (no Apple API estimates motion); their orientation is known (``sign``), so there is no `orient()` pass; the log-only
+/// vector statistics (`STATS`) and the repeat test's GPU grid (Apple's ``FramePictureCadence`` reads the decoded planes
+/// on the CPU) are not ported.
+final class MetalTide {
+    /// Apple's flow points back (where a block's content was in the older picture); Android's raw vectors are read with this
+    /// orientation (Tide.java `signX`, `signY`), so every pass is Android's.
+    static let sign = SIMD2<Float>(-1, -1)
+    /// The driver's search window as its vectors show it (Tide.java:44): the pre-shift is held inside it.
+    static let CAP_X: Float = 30, CAP_Y: Float = 25
+
+    private let kernels: TideKernels
+    private var cache: MetalPipelineCache { kernels.cache }
+    private(set) var ring: [any MTLTexture] = []
+    private var newest = -1
+    /// Pictures put into the ring since it was made or reset: a pair needs two.
+    private var held = 0
+    private(set) var motion: TideMotion?
+    private(set) var camera: MetalTideCamera?
+    private var placement = (viewport: SIMD4<Float>(0, 0, 1, 1), crop: SIMD4<Float>(0, 0, 1, 1))
+    /// The number of the newest picture (``TidePlan/pictures``) and of the picture whose field the median holds (-1: none).
+    private var picture = 0, fieldPicture = -1
+    private var motionReady = false, bestReady = false, fastReady = false, shiftActive = false
+    /// Passes that could not be made: the frames go on without them, as Android's do (Tide.java:660-665, 688-693, 956-961).
+    private var preShiftOff = false, bestOff = false, stillOff = false, denseOff = false, cameraOff = false
+    /// A core pass could not be made: the ring's pictures are shown as they are.
+    private(set) var failed = false
+    private var denseTau: Float = -1
+    /// The last drawing showed a generated frame (the anchor or a step), not a picture of the ring.
+    private(set) var generated = false
+
+    init(cache: MetalPipelineCache) { kernels = TideKernels(cache: cache) }
+
+    /// Forgets the pair (Tide.java:555): the next picture starts over.
+    func reset() {
+        newest = -1
+        held = 0
+        motionReady = false
+        fieldPicture = -1
+        denseTau = -1
+        camera?.forget()
+    }
+
+    /// Makes the ring at `output`'s size and format and the motion for the `video` size, placed by `geometry` (a new size or
+    /// placement starts the pair over). False when the textures cannot be made.
+    func prepare(like output: any MTLTexture, video: (width: Int, height: Int), geometry: PictureGeometry) -> Bool {
+        let size = TideMotion.lumaSize(video: video)
+        if motion?.width != size.width || motion?.height != size.height {
+            motion = TideMotion(cache: cache, width: size.width, height: size.height)
+            camera = nil
+            cameraOff = false
+            reset()
+        }
+        if ring.count != 2 || ring[0].width != output.width || ring[0].height != output.height
+            || ring[0].pixelFormat != output.pixelFormat {
+            ring = (0..<2).compactMap { _ in
+                cache.texture(output.pixelFormat, width: output.width, height: output.height, usage: [.renderTarget, .shaderRead])
+            }
+            reset()
+        }
+        let viewport = SIMD4(
+            Float(geometry.viewport.originX) / Float(output.width), Float(geometry.viewport.originY) / Float(output.height),
+            Float(geometry.viewport.width) / Float(output.width), Float(geometry.viewport.height) / Float(output.height))
+        if viewport != placement.viewport || geometry.crop != placement.crop {
+            placement = (viewport, geometry.crop)
+            // The older picture was placed differently: no frame between the two
+            held = min(held, 1)
+        }
+        return motion != nil && ring.count == 2
+    }
+
+    /// The ring texture a picture is drawn into: the slot of a new picture, or the newest one's for a redraw (after a new
+    /// ring, slot 0, which no pair uses: the next picture starts the pair over).
+    func slot(newPicture: Bool) -> any MTLTexture {
+        if newPicture { return ring[newest < 0 ? 0 : 1 - newest] }
+        if newest < 0 {
+            newest = 0
+            held = 0
+        }
+        return ring[newest]
+    }
+
+    /// A new picture was drawn into ``slot(newPicture:)``: it becomes the newest of the pair, its luma (the decoded plane
+    /// `luma`, normalised by `range`) is measured, and `output` shows the anchor (the first frame between the pair) when the
+    /// plan asks for it, else the picture itself.
+    func real(
+        luma source: any MTLTexture, range: SIMD2<Float>, picture next: TidePicture, into output: any MTLTexture,
+        commandBuffer: any MTLCommandBuffer
+    ) -> Bool {
+        guard let motion else { return false }
+        let slot = newest < 0 ? 0 : 1 - newest
+        newest = slot
+        held += 1
+        picture = next.number
+        motionReady = false
+        denseTau = -1
+        if next.startedOver || next.cut { fieldPicture = -1 }
+        let anchor = held >= 2 && !failed ? next.anchor : nil
+        // The camera's fast flag is the previous pair's (TideCamera.java:158-166); on a fast pair the motion runs in a command
+        // buffer of its own, whose search the CPU fits a camera to before the frame is drawn
+        let fast = anchor != nil && (cameraIfUsable()?.takeFast() ?? false)
+        let first = fast ? (commandBuffer.commandQueue.makeCommandBuffer() ?? commandBuffer) : commandBuffer
+        guard let encoder = first.makeComputeCommandEncoder() else { return false }
+        let measured = motion.luma(source: source, range: range, slot: slot, kernels: kernels, encoder: encoder)
+        encoder.endEncoding()
+        guard measured else {
+            if first !== commandBuffer { first.commit() }
+            failed = true
+            return showNewest(into: output, commandBuffer: commandBuffer)
+        }
+        guard let anchor else {
+            if first !== commandBuffer { first.commit() }
+            return showNewest(into: output, commandBuffer: commandBuffer)
+        }
+        guard ensureMotion(first: first, last: commandBuffer) else { return showNewest(into: output, commandBuffer: commandBuffer) }
+        return drawInterp(anchor, into: output, commandBuffer: commandBuffer)
+    }
+
+    /// A step between the pair at `tau` into `output` (Tide.java:414-425); the newest picture itself when there is no pair.
+    func step(tau: Float, into output: any MTLTexture, commandBuffer: any MTLCommandBuffer) -> Bool {
+        guard held >= 2, newest >= 0, !failed else { return showNewest(into: output, commandBuffer: commandBuffer) }
+        if !motionReady {
+            let fast = cameraIfUsable()?.takeFast() ?? false
+            let first = fast ? (commandBuffer.commandQueue.makeCommandBuffer() ?? commandBuffer) : commandBuffer
+            guard ensureMotion(first: first, last: commandBuffer) else {
+                return showNewest(into: output, commandBuffer: commandBuffer)
+            }
+        }
+        return drawInterp(tau, into: output, commandBuffer: commandBuffer)
+    }
+
+    /// The newest picture as it is (interpolation's last step, a redraw, or no pair yet).
+    func showNewest(into output: any MTLTexture, commandBuffer: any MTLCommandBuffer) -> Bool {
+        generated = false
+        guard newest >= 0 else { return false }
+        return cache.draw(
+            "tideCopyFragment", into: output, textures: [ring[newest]], uniforms: Optional<Float>.none, clear: true,
+            commandBuffer: commandBuffer)
+    }
+
+    private func cameraIfUsable() -> MetalTideCamera? {
+        guard !cameraOff, let motion else { return nil }
+        if camera == nil {
+            camera = MetalTideCamera(
+                kernels: kernels, lumaWidth: motion.width, lumaHeight: motion.height, motionWidth: motion.motionWidth,
+                motionHeight: motion.motionHeight, blockX: TideMotion.block, blockY: TideMotion.block)
+            if !(camera?.usable ?? false) {
+                camera = nil
+                cameraOff = true
+            }
+        }
+        return camera
+    }
+
+    /// The field the frames read: the camera's ladder on a fast pair, else the best of nine, else the median's
+    /// (Tide.java:643).
+    private func warpField(_ motion: TideMotion) -> any MTLTexture {
+        if fastReady, let camera { return camera.field }
+        return bestReady ? motion.best : motion.filtered
+    }
+
+    private var blockUniforms: TideBlockUniforms {
+        let width = Float(motion?.width ?? 1), height = Float(motion?.height ?? 1)
+        return TideBlockUniforms(
+            block: SIMD2(Float(TideMotion.block) / width, Float(TideMotion.block) / height), scale: Self.sign / SIMD2(width, height))
+    }
+
+    /// The motion of the current pair, once per pair (Tide.java:572-620). `first` holds everything before the camera's fit
+    /// and is committed here when it is not `last` (and waited for when the camera searched); the rest goes into `last`.
+    private func ensureMotion(first: any MTLCommandBuffer, last: any MTLCommandBuffer) -> Bool {
+        if motionReady {
+            if first !== last { first.commit() }
+            return true
+        }
+        guard let motion, let encoder = first.makeComputeCommandEncoder() else {
+            if first !== last { first.commit() }
+            return false
+        }
+        bestReady = false
+        fastReady = false
+        denseTau = -1
+        let older = 1 - newest
+        shiftActive = prepareShift(motion, encoder: encoder)
+        if shiftActive, !motion.shiftLuma(older: older, sign: Self.sign, kernels: kernels, encoder: encoder) {
+            shiftActive = false
+            preShiftOff = true
+        }
+        var made = motion.estimate(newer: newest, older: motion.luma[older], into: motion.plain, kernels: kernels, encoder: encoder)
+        if made, shiftActive {
+            // The plain estimate is there: without the second one the pair goes on with it alone, and so does every pair after
+            // it (Tide.java:595-601)
+            let chosen = motion.estimate(
+                newer: newest, older: motion.shiftedLuma, into: motion.shifted, kernels: kernels, encoder: encoder)
+                && kernels.dispatch(
+                    "tideChoose",
+                    textures: [motion.chosen, motion.plain[0], motion.shifted[0], motion.shift, motion.sharp[older],
+                               motion.sharp[newest]],
+                    uniforms: blockUniforms, size: (motion.motionWidth, motion.motionHeight), encoder: encoder)
+            if !chosen {
+                shiftActive = false
+                preShiftOff = true
+            }
+        }
+        made = made && kernels.dispatch(
+            "tideMedian", textures: [motion.filtered, shiftActive ? motion.chosen : motion.plain[0]], uniforms: Float(0),
+            size: (motion.motionWidth, motion.motionHeight), encoder: encoder)
+        guard made else {
+            encoder.endEncoding()
+            if first !== last { first.commit() }
+            failed = true
+            return false
+        }
+        fieldPicture = picture
+        motionReady = true
+        drawBest(motion, encoder: encoder)
+        // The camera (Tide.java:623-640): the statistics of this pair's field for the next pair, and on a fast pair the search
+        var searched = false
+        if let camera = cameraIfUsable() {
+            camera.encodeStat(field: warpField(motion), encoder: encoder, commandBuffer: first)
+            if first !== last {
+                searched = camera.encodeSearch(olderLuma: motion.sharp[older], newerLuma: motion.sharp[newest], encoder: encoder)
+            }
+        }
+        encoder.endEncoding()
+        if first !== last {
+            if searched { camera?.encodeReadback(commandBuffer: first) }
+            first.commit()
+            if searched {
+                // Android reads the search back on its GL thread the same way (TideCamera.java:187-188)
+                first.waitUntilCompleted()
+                searched = first.status == .completed && (camera?.fit() ?? false)
+            }
+        }
+        guard let late = last.makeComputeCommandEncoder() else { return false }
+        if searched, let camera {
+            let own = warpField(motion)
+            fastReady = camera.encodeLadder(
+                own: own, olderLuma: motion.sharp[older], newerLuma: motion.sharp[newest], sign: Self.sign, encoder: late)
+            if !fastReady {
+                cameraOff = true
+                self.camera = nil
+            }
+        }
+        drawStill(motion, encoder: late)
+        late.endEncoding()
+        return true
+    }
+
+    /// The pre-shift for the current pair (Tide.java:728-751): the mean of the median's field when that is the field of the
+    /// pair right before, held within the search window. Apple's orientation is always known.
+    private func prepareShift(_ motion: TideMotion, encoder: any MTLComputeCommandEncoder) -> Bool {
+        guard !preShiftOff, fieldPicture >= 0, picture - fieldPicture <= 1 else { return false }
+        guard kernels.dispatch(
+            "tideShift", textures: [motion.shift, motion.filtered], uniforms: SIMD2(Self.CAP_X, Self.CAP_Y), size: (1, 1),
+            encoder: encoder)
+        else {
+            preShiftOff = true
+            return false
+        }
+        return true
+    }
+
+    /// The best-of-nine field (Tide.java:646-666).
+    private func drawBest(_ motion: TideMotion, encoder: any MTLComputeCommandEncoder) {
+        guard !bestOff else { return }
+        let source = warpField(motion)
+        bestReady = kernels.dispatch(
+            "tideBest", textures: [motion.best, source, motion.sharp[1 - newest], motion.sharp[newest]], uniforms: blockUniforms,
+            size: (motion.motionWidth, motion.motionHeight), encoder: encoder)
+        bestOff = !bestReady
+    }
+
+    /// The still mask (Tide.java:669-694).
+    private func drawStill(_ motion: TideMotion, encoder: any MTLComputeCommandEncoder) {
+        guard !stillOff else { return }
+        let uniforms = TideLumaSizeUniforms(
+            lumaSize: SIMD2(Float(motion.width), Float(motion.height)), scale: blockUniforms.scale)
+        stillOff = !(kernels.dispatch(
+            "tideStill", textures: [motion.stillRaw, motion.sharp[newest], motion.sharp[1 - newest], warpField(motion)],
+            uniforms: uniforms, size: (motion.width, motion.height), encoder: encoder)
+            && kernels.dispatch(
+                "tideStillSoft", textures: [motion.still, motion.stillRaw], uniforms: Float(0), size: (motion.width, motion.height),
+                encoder: encoder))
+    }
+
+    /// The dense field at `tau`, once per pair and time (Tide.java:939-964); false where it cannot run.
+    private func drawDense(_ motion: TideMotion, tau: Float, commandBuffer: any MTLCommandBuffer) -> Bool {
+        guard !denseOff else { return false }
+        if tau == denseTau { return true }
+        guard let encoder = commandBuffer.makeComputeCommandEncoder() else { return false }
+        defer { encoder.endEncoding() }
+        let uniforms = TideDenseUniforms(
+            lumaSize: SIMD2(Float(motion.width), Float(motion.height)),
+            blockPx: SIMD2(Float(TideMotion.block), Float(TideMotion.block)), scale: blockUniforms.scale, tau: tau)
+        guard kernels.dispatch(
+            "tideDense", textures: [motion.dense, warpField(motion), motion.sharp[1 - newest], motion.sharp[newest]],
+            uniforms: uniforms, size: (motion.width, motion.height), encoder: encoder)
+        else {
+            denseOff = true
+            return false
+        }
+        denseTau = tau
+        return true
+    }
+
+    /// The frame at `tau` between the two newest pictures into `output` (Tide.java:919-936).
+    private func drawInterp(_ tau: Float, into output: any MTLTexture, commandBuffer: any MTLCommandBuffer) -> Bool {
+        guard let motion else { return false }
+        let denseOn = drawDense(motion, tau: tau, commandBuffer: commandBuffer)
+        let uniforms = TideInterpUniforms(
+            viewport: placement.viewport, crop: placement.crop, scale: blockUniforms.scale, tau: tau,
+            stillOn: stillOff ? 0 : 1, denseOn: denseOn ? 1 : 0)
+        guard cache.draw(
+            "tideInterpFragment", into: output,
+            textures: [ring[1 - newest], ring[newest], warpField(motion), motion.still, motion.dense],
+            uniforms: uniforms, clear: true, commandBuffer: commandBuffer)
+        else {
+            failed = true
+            return showNewest(into: output, commandBuffer: commandBuffer)
+        }
+        generated = true
+        return true
+    }
+}
+
+/// A new picture for DELOS Tide: its number (``TidePlan/pictures``), the anchor's time when the pair interpolates, and
+/// whether the plan started over or saw a cut (no pre-shift from the field before).
+struct TidePicture: Equatable {
+    var number: Int
+    var anchor: Float?
+    var startedOver = false
+    var cut = false
+}
+
+/// What a drawing does with DELOS Tide (``MetalFrameDrawer``).
+enum TideDrawing: Equatable {
+    /// A new picture into the ring, then its anchor or itself.
+    case picture(TidePicture)
+    /// The newest picture drawn again (a resize, the upscaler, the scale mode or Ambient mode changed).
+    case redraw
+    /// A frame between the pair.
+    case interpolated(Float)
+    /// The newest picture itself, interpolation's last step.
+    case newest
+
+    /// A refresh between two pictures, with nothing new to convert.
+    var isStep: Bool {
+        switch self {
+        case .interpolated, .newest: true
+        case .picture, .redraw: false
+        }
+    }
+}
+
+/// Apple's stand-in for Android's motion estimation (`glTexEstimateMotionQCOM`, Tide.java:587): Apple has no API that
+/// estimates motion, so a pyramidal Lucas-Kanade flow at the luma size gives one vector per 8 × 8 luma px block, the grid
+/// of the Odin's driver (block 8 × 8, field 120 × 67 for 1920 × 1080). Also the textures of a pair's fields at that size.
 final class TideMotion {
     /// The pyramid's levels: `tideLumaPyramid` reduces an 8 × 8 threadgroup to one texel of level 3.
     static let levels = 4
-    /// A larger gap invalidates the real-picture pair used for extrapolation.
-    static let maximumGap = 0.05
+    /// The block (luma px) one vector stands for.
+    static let block = 8
     static let flowFormat: MTLPixelFormat = .rg16Float
+
+    /// The luma size: half the video's, rounded down to whole blocks (Tide.java:1032-1033).
+    static func lumaSize(video: (width: Int, height: Int)) -> (width: Int, height: Int) {
+        (max(block, video.width / 2 / block * block), max(block, video.height / 2 / block * block))
+    }
 
     let width: Int
     let height: Int
-    let usage: MTLTextureUsage
-    /// Backward motion in half-video (flow) pixels.
-    let motion: any MTLTexture
-    /// Unreliable motion stays on the real pixel during extrapolation.
-    let reactiveMask: any MTLTexture
-    private let cache: MetalPipelineCache
-    private var pipelines: [String: any MTLComputePipelineState] = [:]
-    private var luma: [any MTLTexture] = []
-    private var backward: [any MTLTexture] = []
-    private var forward: [any MTLTexture] = []
-    /// Per-pixel rejection before adding the boundary between competing motions.
-    private let pixelMask: any MTLTexture
-    private let scene: any MTLTexture
-    private var index = 0
-    private var previousTimestamp = -Double.infinity
-    private var valid = false
-    private var hdr = false
+    var motionWidth: Int { width / Self.block }
+    var motionHeight: Int { height / Self.block }
+    /// Per slot of the ring: the luma for the flow (filtered, with its levels) and as sampled (the window costs).
+    let luma: [any MTLTexture]
+    let sharp: [any MTLTexture]
+    /// The older luma moved by the pre-shift, with its levels.
+    let shiftedLuma: any MTLTexture
+    /// The flow per level from the plain and the pre-shifted estimate; level 0 is the block field.
+    let plain: [any MTLTexture]
+    let shifted: [any MTLTexture]
+    /// Tide.java:1036-1046 (`allocateWarp`): the pre-shift (one texel), the choice, the median's, the best-of-nine field, the still mask
+    /// (raw, softened) and the dense field.
+    let shift: any MTLTexture
+    let chosen: any MTLTexture
+    let filtered: any MTLTexture
+    let best: any MTLTexture
+    let stillRaw: any MTLTexture
+    let still: any MTLTexture
+    let dense: any MTLTexture
+    /// Bound where a kernel's texture slot is not used.
+    private let scratch: any MTLTexture
 
-    init?(cache: MetalPipelineCache, width: Int, height: Int, usage: MTLTextureUsage) {
-        self.cache = cache
+    init?(cache: MetalPipelineCache, width: Int, height: Int) {
         self.width = width
         self.height = height
-        self.usage = usage
-        let kernelUsage: MTLTextureUsage = [.shaderRead, .shaderWrite]
+        let usage: MTLTextureUsage = [.shaderRead, .shaderWrite]
+        func make(_ format: MTLPixelFormat, _ w: Int, _ h: Int, levels: Int = 1) -> (any MTLTexture)? {
+            cache.texture(format, width: w, height: h, levels: levels, usage: usage)
+        }
+        let motionWidth = width / Self.block, motionHeight = height / Self.block
+        var luma: [any MTLTexture] = [], sharp: [any MTLTexture] = [], plain: [any MTLTexture] = [], shifted: [any MTLTexture] = []
         for _ in 0..<2 {
-            guard let texture = cache.texture(.r8Unorm, width: width, height: height, levels: Self.levels, usage: kernelUsage)
-            else { return nil }
-            luma.append(texture)
+            guard let l = make(.r8Unorm, width, height, levels: Self.levels), let s = make(.r8Unorm, width, height) else { return nil }
+            luma.append(l)
+            sharp.append(s)
         }
         for level in 0..<Self.levels {
             let w = ((width >> level) + 7) / 8, h = ((height >> level) + 7) / 8
-            guard let b = cache.texture(Self.flowFormat, width: w, height: h, usage: kernelUsage),
-                  let f = cache.texture(Self.flowFormat, width: w, height: h, usage: kernelUsage) else { return nil }
-            backward.append(b)
-            forward.append(f)
+            guard let p = make(Self.flowFormat, w, h), let s = make(Self.flowFormat, w, h) else { return nil }
+            plain.append(p)
+            shifted.append(s)
         }
-        guard let scene = cache.texture(.r16Float, width: 1, height: 1, usage: kernelUsage),
-              let pixelMask = cache.texture(.r8Unorm, width: width, height: height, usage: kernelUsage),
-              let motion = cache.texture(.rg16Float, width: width, height: height, usage: kernelUsage.union(usage)),
-              let reactiveMask = cache.texture(
-                .r16Float, width: width, height: height, usage: kernelUsage.union(usage))
+        guard let shiftedLuma = make(.r8Unorm, width, height, levels: Self.levels),
+              let shift = make(.rg16Float, 1, 1), let chosen = make(.rg16Float, motionWidth, motionHeight),
+              let filtered = make(.rg16Float, motionWidth, motionHeight), let best = make(.rg16Float, motionWidth, motionHeight),
+              let stillRaw = make(.r8Unorm, width, height), let still = make(.r8Unorm, width, height),
+              let dense = make(.rg16Float, width, height), let scratch = make(.r8Unorm, 1, 1)
         else { return nil }
-        self.pixelMask = pixelMask
-        self.scene = scene
-        self.motion = motion
-        self.reactiveMask = reactiveMask
+        self.luma = luma
+        self.sharp = sharp
+        self.plain = plain
+        self.shifted = shifted
+        self.shiftedLuma = shiftedLuma
+        self.shift = shift
+        self.chosen = chosen
+        self.filtered = filtered
+        self.best = best
+        self.stillRaw = stillRaw
+        self.still = still
+        self.dense = dense
+        self.scratch = scratch
     }
 
-    func reset() { valid = false }
-
-    /// Whether a frame needs a new real-picture pair: first frame, out-of-order frame, gap, or HDR change.
-    static func startsAgain(valid: Bool, previous: Double, timestamp: Double, hdrChanged: Bool) -> Bool {
-        !valid || timestamp <= previous || timestamp - previous > maximumGap || hdrChanged
+    /// The luma of a new picture into `slot`, from the decoded plane `source` normalised by `range`.
+    func luma(
+        source: any MTLTexture, range: SIMD2<Float>, slot: Int, kernels: TideKernels, encoder: any MTLComputeCommandEncoder
+    ) -> Bool {
+        kernels.dispatch(
+            "tideLumaPyramid", textures: [luma[slot], source, sharp[slot], scratch],
+            uniforms: TideLumaUniforms(range: range, sign: MetalTide.sign, shifted: 0), size: (width, height), encoder: encoder)
     }
 
-    /// Measures two real pictures; true disables extrapolation after a gap or format change, nil means encoding failed.
-    func render(
-        source: any MTLTexture, range: SIMD2<Float>, timestamp: Double, hdr: Bool, commandBuffer: any MTLCommandBuffer
-    ) -> Bool? {
-        let reset = Self.startsAgain(valid: valid, previous: previousTimestamp, timestamp: timestamp, hdrChanged: self.hdr != hdr)
-        self.hdr = hdr
-        previousTimestamp = timestamp
-        let pass = MTLComputePassDescriptor()
-        guard let encoder = commandBuffer.makeComputeCommandEncoder(descriptor: pass) else { return nil }
-        defer { encoder.endEncoding() }
-        let pyramid = MTLSize(width: (width + 7) / 8, height: (height + 7) / 8, depth: 1)
-        var normalization = range
-        guard dispatch("tideLumaPyramid", textures: [luma[index], source], bytes: &normalization,
-                       length: MemoryLayout<SIMD2<Float>>.stride, groups: pyramid, encoder: encoder) else { return nil }
-        // Both flow inputs come from this frame after a reset, so no uninitialised texture is read
-        if reset, !dispatch("tideLumaPyramid", textures: [luma[1 - index], source], bytes: &normalization,
-                            length: MemoryLayout<SIMD2<Float>>.stride, groups: pyramid, encoder: encoder) {
-            return nil
-        }
-        guard flow(current: luma[index], previous: luma[1 - index], into: backward, encoder: encoder),
-              flow(current: luma[1 - index], previous: luma[index], into: forward, encoder: encoder)
-        else { return nil }
-        guard dispatch(
-            "tideSceneChange", textures: [scene, luma[index], luma[1 - index]], groups: MTLSize(width: 1, height: 1, depth: 1),
-            encoder: encoder)
-        else { return nil }
-        var inputSize = SIMD2<Int32>(Int32(width), Int32(height))
-        guard dispatch(
-            "tideMotion",
-            textures: [motion, pixelMask, luma[index], luma[1 - index], backward[0], forward[0], scene],
-            bytes: &inputSize, length: MemoryLayout<SIMD2<Int32>>.stride, groups: pyramid, encoder: encoder),
-              dispatch("tideReactiveMask", textures: [reactiveMask, pixelMask, motion, luma[index]], groups: pyramid, encoder: encoder)
-        else { return nil }
-        index = 1 - index
-        valid = true
-        return reset
+    /// The older luma moved by the pre-shift in ``shift`` (Tide.java:777-790), with its levels, into ``shiftedLuma``.
+    func shiftLuma(older: Int, sign: SIMD2<Float>, kernels: TideKernels, encoder: any MTLComputeCommandEncoder) -> Bool {
+        kernels.dispatch(
+            "tideLumaPyramid", textures: [shiftedLuma, sharp[older], scratch, shift],
+            uniforms: TideLumaUniforms(range: SIMD2(0, 1), sign: sign, shifted: 1), size: (width, height), encoder: encoder)
     }
 
-    private func flow(
-        current: any MTLTexture, previous: any MTLTexture, into output: [any MTLTexture], encoder: any MTLComputeCommandEncoder
+    /// The flow from the newer picture back to `older` (a luma with levels), per level into `output`.
+    func estimate(
+        newer: Int, older: any MTLTexture, into output: [any MTLTexture], kernels: TideKernels,
+        encoder: any MTLComputeCommandEncoder
     ) -> Bool {
         for level in stride(from: Self.levels - 1, through: 0, by: -1) {
             let w = width >> level, h = height >> level
             // The coarsest level does not sample the coarse flow; a different texture is bound anyway
-            var uniforms = TideFlowUniforms(
+            let uniforms = TideFlowUniforms(
                 level: Int32(level), coarsest: level == Self.levels - 1 ? 1 : 0, levelSize: SIMD2(Int32(w), Int32(h)))
-            let coarse = level == Self.levels - 1 ? scene : output[level + 1]
-            guard dispatch(
-                "tideFlow", textures: [output[level], current, previous, coarse], bytes: &uniforms,
-                length: MemoryLayout<TideFlowUniforms>.stride,
-                groups: MTLSize(width: (output[level].width + 7) / 8, height: (output[level].height + 7) / 8, depth: 1),
-                encoder: encoder)
+            let coarse = level == Self.levels - 1 ? shift : output[level + 1]
+            guard kernels.dispatch(
+                "tideFlow", textures: [output[level], luma[newer], older, coarse], uniforms: uniforms,
+                size: (output[level].width, output[level].height), encoder: encoder)
             else { return false }
         }
         return true
     }
-
-    private func dispatch(
-        _ kernel: String, textures: [any MTLTexture], bytes: UnsafeRawPointer? = nil, length: Int = 0, groups: MTLSize,
-        encoder: any MTLComputeCommandEncoder
-    ) -> Bool {
-        let pipeline: any MTLComputePipelineState
-        if let existing = pipelines[kernel] {
-            pipeline = existing
-        } else {
-            guard let function = cache.library.makeFunction(name: kernel),
-                  let made = try? cache.device.makeComputePipelineState(function: function) else { return false }
-            pipelines[kernel] = made
-            pipeline = made
-        }
-        encoder.setComputePipelineState(pipeline)
-        for (index, texture) in textures.enumerated() { encoder.setTexture(texture, index: index) }
-        if let bytes { encoder.setBytes(bytes, length: length, index: 0) }
-        encoder.dispatchThreadgroups(groups, threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
-        return true
-    }
 }
 
-/// The frame-generation motion kernels' uniforms.
+/// TideShaders.metal's uniforms, laid out as there.
 struct TideFlowUniforms {
     var level: Int32
     var coarsest: Int32
     var levelSize: SIMD2<Int32>
 }
 
-/// Normalized output viewport and decoded-picture crop map flow across Fit, Fill and Stretch.
-struct TidePresentUniforms {
-    var phase: Float = 0
-    var viewport = SIMD4<Float>(0, 0, 1, 1)
-    var crop = SIMD4<Float>(0, 0, 1, 1)
+struct TideLumaUniforms {
+    var range: SIMD2<Float>
+    var sign: SIMD2<Float>
+    var shifted: Int32
+}
+
+struct TideBlockUniforms {
+    var block: SIMD2<Float>
+    var scale: SIMD2<Float>
+}
+
+struct TideLumaSizeUniforms {
+    var lumaSize: SIMD2<Float>
+    var scale: SIMD2<Float>
+}
+
+struct TideDenseUniforms {
+    var lumaSize: SIMD2<Float>
+    var blockPx: SIMD2<Float>
+    var scale: SIMD2<Float>
+    var tau: Float
+}
+
+struct TideInterpUniforms {
+    var viewport: SIMD4<Float>
+    var crop: SIMD4<Float>
+    var scale: SIMD2<Float>
+    var tau: Float
+    var stillOn: Int32
+    var denseOn: Int32
+}
+
+struct TideSearchUniforms {
+    var blk: Int32
+    var stride: Int32
+    var range: SIMD2<Int32>
+    var useBase: Int32
+    var grid: SIMD2<Int32>
+}
+
+struct TideLadderUniforms {
+    var camera: simd_float3x3
+    var blocks: TideBlockUniforms
+    var sgn: SIMD2<Float>
+    var blockPx: SIMD2<Float>
+    var span: SIMD2<Float>
+    var lumaSize: SIMD2<Float>
 }

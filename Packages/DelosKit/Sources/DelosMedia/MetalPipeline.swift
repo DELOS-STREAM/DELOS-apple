@@ -142,7 +142,8 @@ final class MetalPipeline: @unchecked Sendable {
         var ambientRedraw = false
         var upscaler: UpscalerSettings
         var frameGeneration = FrameGenerationSettings()
-        var generationPacer = FrameGenerationPacer(fps: 60)
+        /// DELOS Tide's plan: which refresh shows which frame between the two newest pictures.
+        var tide = TidePlan()
         var generationRedraw = false
         /// The upscaler broke on this stream: frames are drawn directly until the stream ends.
         var upscalerFailed = false
@@ -196,10 +197,9 @@ final class MetalPipeline: @unchecked Sendable {
             return (refresh, parked)
         }
 
-        /// Frame generation: the refresh shows a generated step of DELOS Tide rather than wait for the next real picture.
+        /// Frame generation: the refresh shows a step of DELOS Tide rather than wait for the next real picture.
         func showsGeneratedStep(at tick: RefreshTick) -> Bool {
-            frameGeneration.enabled && lastFrame != nil
-                && generationPacer.phase(at: tick.presentation, refresh: tick.refresh, multiplier: frameGeneration.multiplier) != nil
+            frameGeneration.enabled && lastFrame != nil && tide.stepDue(at: tick.presentation, refresh: tick.refresh)
         }
 
         /// The arrival's pose for a refresh at `time`, nil when the picture is drawn plainly; an arrival that is complete
@@ -232,6 +232,8 @@ final class MetalPipeline: @unchecked Sendable {
         var sequence: Int
         /// When it was decoded (the clock's seconds).
         var arrival: Double
+        /// With DELOS Tide on: the picture's summed difference to the decoded frame before (``FramePictureCadence/error``).
+        var pairError: Int? = nil
     }
 
     private struct Work {
@@ -240,7 +242,7 @@ final class MetalPipeline: @unchecked Sendable {
         var pose: ArrivalPose?
         var scaleMode: VideoScaleMode
         var upscale: UpscaleRequest?
-        var generation: (time: Double, phase: Float)? = nil
+        var generation: TideDrawing? = nil
         var ambient: AmbientRequest? = nil
     }
 
@@ -324,7 +326,6 @@ final class MetalPipeline: @unchecked Sendable {
             upscaler: options.upscaler))
         state.withLock {
             $0.frameGeneration = options.frameGeneration
-            $0.generationPacer = FrameGenerationPacer(fps: fps)
             $0.ambient = options.ambient
         }
         decoder = VideoDecoder(
@@ -400,7 +401,7 @@ final class MetalPipeline: @unchecked Sendable {
         pictureCadence.withLock { $0 = nil }
         state.withLock {
             $0.frameGeneration = settings
-            $0.generationPacer.reset()
+            $0.tide.reset()
             $0.generationRedraw = true
         }
     }
@@ -429,7 +430,7 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     func retime(fps: Int) {
-        state.withLock { $0.queue.retime(fps: fps); $0.generationPacer = FrameGenerationPacer(fps: fps) }
+        state.withLock { $0.queue.retime(fps: fps) }
         abFrames.setStreamFPS(fps)
     }
 
@@ -468,16 +469,20 @@ final class MetalPipeline: @unchecked Sendable {
     private func decoded(_ frame: DecodedFrame) {
         let now = clock()
         let generation = state.withLock { $0.frameGeneration.enabled }
+        var pairError: Int?
         let unique = !generation || pictureCadence.withLock {
             if $0 == nil { $0 = FramePictureCadence() }
-            return $0!.isNew(frame.pixelBuffer)
+            let unique = $0!.isNew(frame.pixelBuffer)
+            pairError = $0!.error
+            return unique
         }
         let overflowed = state.withLock { s -> Int? in
             guard s.accepting else { return nil }
             let dropped = s.queue.counters.dropped
             if unique {
                 s.queue.push(
-                    NumberedFrame(frame: frame, sequence: s.decoded, arrival: now), arrival: now, source: frame.sourceTime,
+                    NumberedFrame(frame: frame, sequence: s.decoded, arrival: now, pairError: pairError), arrival: now,
+                    source: frame.sourceTime,
                     enqueued: frame.handedSeconds.map { now - $0 })
             }
             s.decoded += 1
@@ -582,7 +587,7 @@ final class MetalPipeline: @unchecked Sendable {
             s.lastFrame = nil
             s.awaitingKeyFrame = true
             s.presentation.flush()
-            s.generationPacer.reset()
+            s.tide.reset()
             s.lastDrawnSize = (0, 0)
             s.posedOnScreen = false
             return parked
@@ -609,7 +614,7 @@ final class MetalPipeline: @unchecked Sendable {
             s.parked = nil
             s.lastFrame = nil
             s.presentation.flush()
-            s.generationPacer.reset()
+            s.tide.reset()
             return parked
         }
         withExtendedLifetime(released) {}
@@ -716,29 +721,40 @@ final class MetalPipeline: @unchecked Sendable {
                 s.ambient.enabled ? AmbientRequest(settings: s.ambient, sequence: frame.sequence) : nil
             }
             if let taken {
+                var generation: TideDrawing?
                 if s.frameGeneration.enabled {
-                    s.generationPacer.real(source: taken.frame.frame.sourceTime ?? taken.frame.arrival, presentedAt: tick.presentation)
+                    // The arrival poses the pictures: no frame between a posed one and another
+                    if pose != nil || s.posedOnScreen { s.tide.reset() }
+                    // The plan and the frames share the source clock: decode-arrival jitter is not a source gap
+                    let started = s.tide.newPicture(
+                        timestamp: taken.frame.frame.sourceTime ?? taken.frame.arrival, period: tick.refresh,
+                        multiplier: s.frameGeneration.multiplier, error: taken.frame.pairError, presentation: tick.presentation)
+                    generation = .picture(TidePicture(
+                        number: s.tide.pictures, anchor: s.tide.interpolates ? s.tide.anchorTau : nil,
+                        startedOver: started.startedOver, cut: started.cut))
                 }
                 s.lastFrame = taken.frame
                 s.lastDrawnSize = size ?? (0, 0)
                 s.posedOnScreen = pose != nil
                 s.scaleModeRedraw = false
                 s.ambientRedraw = false
-                // Optical flow and the pacer must share the source clock: decode-arrival jitter is not a source gap.
                 return Work(
                     frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
-                    generation: s.frameGeneration.enabled ? (taken.frame.frame.sourceTime ?? taken.frame.arrival, 0) : nil,
-                    ambient: ambient(taken.frame))
+                    generation: generation, ambient: ambient(taken.frame))
             }
             // No new picture: the layer keeps the last one, unless the layer's size changed, the arrival moves it, or the
             // upscaler or scale mode changed
             guard let last = s.lastFrame else { return nil }
             if s.frameGeneration.enabled, !s.generationRedraw, !s.scaleModeRedraw, !s.ambientRedraw, pose == nil, !s.posedOnScreen,
-               let phase = s.generationPacer.step(
-                   at: tick.presentation, refresh: tick.refresh, multiplier: s.frameGeneration.multiplier) {
+               let step = s.tide.step(at: tick.presentation, refresh: tick.refresh) {
+                // The newest picture's own step is its display (Android #191): due now, decoded when it was
+                let drawing: TideDrawing
+                switch step {
+                case .picture: drawing = .newest
+                case .interpolated(let tau): drawing = .interpolated(tau)
+                }
                 return Work(
-                    frame: last, due: tick.presentation, pose: nil, scaleMode: s.scaleMode, upscale: nil,
-                    generation: (last.frame.sourceTime ?? last.arrival, phase))
+                    frame: last, due: tick.presentation, pose: nil, scaleMode: s.scaleMode, upscale: nil, generation: drawing)
             }
             let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
@@ -752,7 +768,7 @@ final class MetalPipeline: @unchecked Sendable {
             s.posedOnScreen = pose != nil
             return Work(
                 frame: last, due: nil, pose: pose, scaleMode: s.scaleMode, upscale: upscale(last),
-                generation: s.frameGeneration.enabled ? (last.frame.sourceTime ?? last.arrival, 0) : nil, ambient: ambient(last))
+                generation: s.frameGeneration.enabled ? .redraw : nil, ambient: ambient(last))
         }
         if let report { reportOverload(report) }
         abFrames.onSkipped(skipped)
@@ -817,7 +833,8 @@ final class MetalPipeline: @unchecked Sendable {
             pixelBuffer, conversion: conversion, into: target, commandBuffer: commandBuffer, arrival: work.pose,
             scaleMode: work.scaleMode, topAligned: topAligned, upscale: work.upscale, generation: work.generation,
             ambient: work.ambient)
-        guard ((work.generation?.phase ?? 0) > 0) ? drawn : afterDrawing(
+        let step = work.generation?.isStep ?? false
+        guard step ? drawn : afterDrawing(
             drawn: drawn, upscaled: work.upscale != nil, report: drawer.lastReport, commandBuffer: commandBuffer, now: now)
         else {
             drawingFailed(work)
@@ -834,7 +851,7 @@ final class MetalPipeline: @unchecked Sendable {
         #endif
         let ticket = state.withLock {
             $0.presentation.submitted(
-                sequence: numbered.sequence, due: due, decodedAt: numbered.arrival, generated: (work.generation?.phase ?? 0) > 0)
+                sequence: numbered.sequence, due: due, decodedAt: numbered.arrival, generated: drawer.tideGenerated)
         }
         if let drawable = tick.drawable {
             #if !targetEnvironment(simulator)
@@ -850,7 +867,8 @@ final class MetalPipeline: @unchecked Sendable {
         nonisolated(unsafe) let parts = work.upscale == nil ? nil : drawer.lastReport.map { ($0.preparation, $0.pass) }
         let mode = work.upscale == nil ? nil : drawer.lastReport?.mode
         let passes = drawer.lastPasses, timer = drawer.passTimer, parks = parks
-        let generated = (work.generation?.phase ?? 0) > 0
+        // The generation GPU time is the steps' between two pictures (Android times `generate()`, DelosOutput.java:1026-1031)
+        let generated = drawer.tideGenerated && step
         commandBuffer.addCompletedHandler { [weak self, perf] buffer in
             let succeeded = buffer.status == .completed
             let late = succeeded && onDisplay && timing.gpuFinishedLate(at: buffer.gpuEndTime)
@@ -872,7 +890,7 @@ final class MetalPipeline: @unchecked Sendable {
         }
         commandBuffer.commit()
         let submitted = clock()
-        if work.due != nil, (work.generation?.phase ?? 0) == 0 {
+        if work.due != nil, !step {
             abFrames.onReleased(
                 sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted,
                 completeAt: numbered.frame.handedSeconds.map { numbered.arrival - $0 })
@@ -995,6 +1013,7 @@ final class MetalPipeline: @unchecked Sendable {
             counters.onePercentLowFPS = s.frameTimes.onePercentLowFPS
             counters.generatedFrames = s.presentation.generated
             counters.frameGeneration = s.frameGeneration.enabled
+            counters.pictures = s.tide.pictures
             counters.renderLatency = s.renderLatency.summarize()
             counters.vrr = s.vrr
             counters.gpuBusySkipped = s.gpuBusySkipped

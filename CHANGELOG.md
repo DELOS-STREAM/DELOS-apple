@@ -51,6 +51,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   controller.
 - **PC settings on the start screen:** The PC side of the start screen now has a PC settings button under your PCs, just like the PlayStation side, with a word about DELOS under it, and both sides line up. The side menu no longer has a settings item, and Settings show which settings they are at the top instead of a PC. The focus starts on the first circle from the left and comes back to where you were.
 - **PlayStation 4 and PlayStation 5 settings:** PlayStation settings first ask which console, and each keeps its own settings. A PS4 only shows what it can stream, and a paired PS4 is now labelled PS4.
+- **Smoother DELOS Tide:** DELOS Tide now makes its extra frames between two real pictures of the game instead of
+  guessing ahead, so motion is much smoother and steadier. Each picture shows a little later for it (about 17 ms at
+  30 fps). Fast camera turns no longer bend the surroundings as much, characters the camera follows and the HUD no
+  longer get dragged along, and edges inside moving scenery stay cleaner. With DELOS Tide the statistics' game frame
+  rate counts every new picture of the game.
 
 - **New stream statistics**: The Overlay tile shows a clearer glass panel with every step from the network to the screen,
   a frame-time graph, jitter and judder, measured the way Moonlight measures them, and the total latency next to the frame
