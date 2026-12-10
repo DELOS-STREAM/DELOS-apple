@@ -45,9 +45,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **PlayStation 4 and PlayStation 5 settings:** PlayStation settings first ask which console, and each keeps its own settings. A PS4 only shows what it can stream, and a paired PS4 is now labelled PS4.
 
 - **New stream statistics**: The Overlay tile shows a clearer glass panel with every step from the network to the screen,
-  a frame-time graph, jitter and judder, measured the way Moonlight measures them. Compact is a slim bar that pages
-  through the same readings. Statistics appear once the game is on screen and stay at the top while the stream menu is
-  open.
+  a frame-time graph, jitter and judder, measured the way Moonlight measures them, and the total latency next to the frame
+  rate. Compact keeps frame rate, ping, total latency and frame loss visible and runs the other readings past in one
+  endless row you can swipe; with DELOS Tide the frame rate shows the game's and the shown rate, like 60 / 120. Readings
+  that do not apply to your stream are hidden. Statistics appear once the game is on screen and stay at the top while the
+  stream menu is open.
 - **Screenshot button**: In the stream menu it now sits just above the last tile and steps aside when something would
   cover it.
 - **Quicker, steady frame pacing**: Balanced now shows the newest picture at every screen refresh and waits a moment for

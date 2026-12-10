@@ -100897,71 +100897,6 @@
         }
       }
     },
-    "stats_overlay_complete": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Úplný → zobrazený"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vollständig → angezeigt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Complete → present"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Completo → mostrado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Complète → affichée"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "受信完了 → 表示"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "수신 완료 → 표시"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Completo → exibido"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отримано → показано"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接收完成 → 呈现"
-          }
-        }
-      }
-    },
     "stats_overlay_decode": {
       "extractionState": "manual",
       "localizations": {
@@ -102197,6 +102132,71 @@
         }
       }
     },
+    "stats_overlay_ms_latency": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms celková latence"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms Gesamtlatenz"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms total latency"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms de latencia total"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms de latence totale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms 総遅延"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms 총 지연"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms de latência total"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms загальна затримка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms 总延迟"
+          }
+        }
+      }
+    },
     "stats_overlay_output": {
       "extractionState": "manual",
       "localizations": {
@@ -102333,61 +102333,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Časování %1$d"
+            "value": "Časování"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeiten %1$d"
+            "value": "Zeiten"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timing %1$d"
+            "value": "Timing"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tiempos %1$d"
+            "value": "Tiempos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Temps %1$d"
+            "value": "Temps"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "処理時間 %1$d"
+            "value": "処理時間"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "처리 시간 %1$d"
+            "value": "처리 시간"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tempos %1$d"
+            "value": "Tempos"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Час %1$d"
+            "value": "Час"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "耗时 %1$d"
+            "value": "耗时"
           }
         }
       }
@@ -103428,6 +103428,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "串流性能"
+          }
+        }
+      }
+    },
+    "stats_overlay_total": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celková latence"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesamtlatenz"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total latency"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latencia total"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latence totale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "総遅延"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "총 지연"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latência total"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загальна затримка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总延迟"
           }
         }
       }

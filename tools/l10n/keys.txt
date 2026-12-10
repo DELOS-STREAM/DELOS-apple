@@ -1972,7 +1972,7 @@ stats_overlay_drawn
 stats_overlay_low
 stats_overlay_jitter
 stats_overlay_judder
-stats_overlay_complete
+stats_overlay_total
 stats_overlay_host
 stats_overlay_decode
 stats_overlay_queue
@@ -2006,6 +2006,7 @@ stats_overlay_page_cadence
 stats_overlay_page_timing
 stats_overlay_sign
 stats_overlay_fps_drawn
+stats_overlay_ms_latency
 stats_overlay_chart_target
 stats_overlay_unmeasured
 devices_pc_settings

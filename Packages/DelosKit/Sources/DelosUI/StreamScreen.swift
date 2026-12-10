@@ -445,11 +445,11 @@ struct StreamContent: View {
     /// The dock is mounted while the menu is open and for its exit after it closed.
     @State private var dockShown = false
     @State private var unmount: Task<Void, Never>?
-    /// The statistics overlay's motions, its form and Compact's page clock (#162); it appears once the stream has arrived
+    /// The statistics overlay's motions, its form and Compact's row (#162); it appears once the stream has arrived
     /// (the launch scene handed over to the picture).
     @State private var statsMotion = StatsMotion(shown: false)
     @State private var statsCompact = false
-    @State private var statsPageEpoch = Date()
+    @State private var statsTicker = StatsTicker()
     @State private var statsArrived = false
     /// The launch scene's clock and choreography; a new one for each attempt.
     @State private var director: LaunchDirector?
@@ -544,7 +544,7 @@ struct StreamContent: View {
                 // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)
                 if let statistics = controller.statistics {
                     StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
-                                       motion: statsMotion, pageEpoch: statsPageEpoch)
+                                       motion: statsMotion, ticker: statsTicker)
                         .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
                 }
                 if let notice = controller.connectionNotice {
@@ -611,13 +611,13 @@ struct StreamContent: View {
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,
         // where it stays over the menu (Android `StreamStatsPanel.wanted`)
         .onChange(of: statsWanted, initial: true) { _, wanted in statsMotion.present(wanted, reduced: reducedMotion) }
-        // Full and Compact; Compact starts on its first page and makes its entrance (Android `StreamStatsPanel.setCompact`)
+        // Full and Compact; Compact's row starts from its beginning and makes its entrance (Android `StreamStatsPanel.setCompact`)
         .onChange(of: controller.statisticsOverlay, initial: true) { _, overlay in
             guard overlay.isShown else { return }
             let became = overlay == .compact && !statsCompact
             statsCompact = overlay == .compact
             guard became else { return }
-            statsPageEpoch = Date()
+            statsTicker = StatsTicker()
             if statsMotion.shown { statsMotion.present(true, reduced: reducedMotion, replay: true) }
         }
         .onChange(of: controller.phase) { old, phase in

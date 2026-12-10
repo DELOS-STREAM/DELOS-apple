@@ -136,11 +136,12 @@ public struct StreamStatistics: Sendable, Equatable {
     /// The bitrate the stream was asked for, kilobits per second (Android `diagBitrateKbps`); set by the stream screen.
     public var targetKbps: Int?
 
-    /// The delay summed up (`StreamStats.totalMs`): the network round trip, the PC's processing when it reports it, the
-    /// decoding and the upscaler's pass. Nil without the network reading.
-    public var totalMilliseconds: Double? {
-        guard let network = networkMilliseconds else { return nil }
-        return network + max(hostAverageMilliseconds ?? 0, 0) + (decodeMilliseconds ?? 0) + (upscalingMilliseconds ?? 0)
+    /// The total latency (Android `StreamStats.totalLatencyMs`, StreamStats.kt:117-126, #191): from the host sending the
+    /// frame to this display showing it, as half the network round trip, the PC's processing when it reports it, and the
+    /// client's way from the complete frame to its display present. Nil while the client's part is not measured.
+    public var totalLatencyMilliseconds: Double? {
+        guard let client = measurements?.completeToPresentMilliseconds, client >= 0 else { return nil }
+        return client + max(networkMilliseconds ?? 0, 0) / 2 + max(hostAverageMilliseconds ?? 0, 0)
     }
 }
 

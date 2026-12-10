@@ -128,3 +128,34 @@ final class StatsMotion {
         }
     }
 }
+
+/// Where Compact's endless row stands (Android `StatsTicker`, StreamStats.kt; owner 2026-12-10): it runs left at a steady
+/// speed, a swipe moves it by hand, and after the swipe it waits before running on. In points; each frame advances it by the
+/// time since the last one, so two views drawing the same frame do not move it twice.
+@MainActor final class StatsTicker {
+    private var offset = 0.0
+    private var last: Double?
+    private var holdUntil = 0.0
+    /// The swipe's translation so far, while a finger is down.
+    private var dragged: Double?
+
+    /// The swipe has moved [translation] points from where it began (right is positive).
+    func drag(to translation: Double) {
+        offset -= translation - (dragged ?? 0)
+        dragged = translation
+    }
+
+    /// The finger is lifted at [now] (seconds): the row waits [hold] seconds before it runs on.
+    func release(now: Double, hold: Double) {
+        dragged = nil
+        holdUntil = now + hold
+    }
+
+    /// The row's offset at [now] (seconds) at [speed] points a second, within one copy of [length] points.
+    func advance(now: Double, speed: Double, length: Double) -> Double {
+        if let last, dragged == nil, now >= holdUntil { offset += (now - max(last, holdUntil)) * speed }
+        last = now
+        if length > 0 { offset = (offset.truncatingRemainder(dividingBy: length) + length).truncatingRemainder(dividingBy: length) }
+        return offset
+    }
+}

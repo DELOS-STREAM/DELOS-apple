@@ -888,14 +888,17 @@ then off again; its pill says Off, On or Compact. `StreamStatsOverlay` is DELOS 
 (`StatsOverlay.kt`), ported 1:1:
 
 - **Full** is the C panel in the profile's corner (`ui_stats_position`), 46 px plus the safe area from the edges: 660 stage
-  px wide (grown with the interface scale), a 62 % plate of panel Liquid Glass with an accent wash, the header (title and
-  the drawn FPS), the trace of the last 42 real presentation intervals around the target, and the readings in groups
+  px wide (grown with the interface scale), a 62 % plate of panel Liquid Glass with an accent wash, the header (title, the
+  total latency and the drawn FPS), the trace of the last 42 real presentation intervals around the target, and the readings in groups
   (Frame cadence, Latency · client path, Link, Format & output).
-- **Compact** is the F capsule at the top or bottom edge, a fixed 64 px of Liquid Glass with labels 16, readings 22 and the
-  three pinned readings (Drawn, Network RTT, Frame loss) 24 px; the other readings page every 5 s, at most four per page,
-  on one clock from when Compact was turned on (`statsPages`).
-- Every reading has a fixed right-aligned JetBrains Mono slot (`StatsMetric.slots`); one that was not measured shows "—",
-  never 0. The drawn FPS, the 1 % low, the round trip and the loss take the status colours (`StatisticsHealth`).
+- **Compact** is the F notch hanging from the top edge, a fixed 64 px of frosted glass with labels 16, readings 22 and the
+  four pinned readings (Drawn, or "FPS 60 / 120" with DELOS Tide; Ping; Total latency; Frame loss) 24 px. Every other
+  reading runs in one endless row to the left at 55 stage px a second (`StatsRow`, `statsRow`), faded over 64 px at both ends,
+  with its group tags; a swipe moves it either way and it runs on 5 s later (`StatsTicker`, Android `StatsTicker`); with
+  reduced motion it stays still and only a swipe moves it. Only the row takes touches.
+- Full's readings have fixed right-aligned JetBrains Mono slots (`StatsMetric.slots`), Compact's their own width (8 px after
+  the label, 32 px between readings); one that was not measured shows "—", never 0, and one the stream cannot have is left
+  out (`statsApplicable`). The drawn FPS, the 1 % low, the round trip and the loss take the status colours (`StatisticsHealth`).
 
 `StatsMotion` is Android's `StatsPresence` and `StatsRoll` on one clock: the overlay appears once the launch scene has
 handed over to the picture and goes with the overlay (Compact grows out of its centre on the popover spring, its readings
@@ -918,11 +921,11 @@ the main actor. Leaving, failure, termination and background suspension cancel s
 | Received, Decoded, Drawn | Complete frames from the network, pictures VideoToolbox returned, pictures shown per second |
 | 1 % low, trace, Judder | Real presented times (`addPresentedHandler`, `presentedTime`) of the pictures the display link drew: the 1 % low of those, their last 42 intervals, and the frame opportunities missed per second (an interval of n frame times missed n − 1) |
 | Jitter σ, Receive rate | The standard deviation of the spacing of complete video units, and their bytes per second (video alone) |
-| Complete → present | From the frame complete (its decode unit handed to the decoder) until the display presented it |
+| Total latency | Half the network round trip, the host's processing when it reports it, and the client's way from the frame complete (its decode unit handed to the decoder) until the display presented it (`StreamStatistics.totalLatencyMilliseconds`, Android `StreamStats.totalLatencyMs`) |
 | Host processing | The host's reported processing latency, average |
 | Decode, Frame queue, Frame wait, Hand-off, Render + sync | Moonlight's decode (hand-over to the decoder until the picture came back); the picture came back until the refresh's callback took it; the same for the A/B's frame wait; that callback until the drawing was committed; that callback until the display presented it |
 | Upscaler, Sharpen, Colour conversion, Frame generation | The upscaler's GPU time per frame; Sharpen only's pass and its colour conversion; DELOS Tide's generated drawings' GPU time |
-| Network RTT, RTT variation, Frame loss | The core's `estimatedRoundTrip` and variance (a console's measured round trip); gaps in decode-unit frame numbers over the expected frames |
+| Ping, Ping variation, Frame loss | The core's `estimatedRoundTrip` and variance (a console's measured round trip); gaps in decode-unit frame numbers over the expected frames |
 | Target bitrate, FEC repairs, Keyframe waits | The bitrate asked for, or the console's own target; a console's FEC-repaired frames per second and how often its picture waited for a keyframe |
 | Display, VRR, Game / shown, Encryption | The display link's refresh rate, variable refresh rate, Tide's game and shown frame rates, what the connection encrypts |
 

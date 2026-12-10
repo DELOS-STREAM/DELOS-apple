@@ -7,29 +7,31 @@ import Testing
 
 /// The statistics overlay's slots and pages (Android `StatsMetricTest`, #162).
 @Suite struct StatsMetricTests {
-    @Test func eightSectionsAndPinsExposeEveryReadingExactlyOnce() {
-        let pages = statsPages(width: 1000, gap: 12) { Double($0.slots * 10) }
-        #expect(pages.count == 8)
-        let visible = StatsMetric.pins + pages.flatMap(\.metrics)
-        #expect(visible.count == 33)
-        #expect(Set(visible) == Set(StatsMetric.allCases))
+    @Test func pinsAndTheRowShowEveryReadingExactlyOnce() {
+        let shown = StatsMetric.pins + statsRow { _ in true }.flatMap(\.metrics)
+        #expect(shown.count == StatsMetric.allCases.count)
+        #expect(Set(shown) == Set(StatsMetric.allCases))
     }
 
-    @Test func aNarrowerViewportSplitsPagesWithoutReorderingOrLosingReadings() {
-        let pages = statsPages(width: 148, gap: 8) { Double($0.slots * 10) }
-        #expect(pages.first?.metrics == [.received, .decoded])
-        #expect(pages.flatMap(\.metrics) == StatsMetric.pages.flatMap { $0 })
-        for (section, metrics) in pages {
-            #expect(Set(metrics).isSubset(of: Set(StatsMetric.pages[section])))
-            #expect(metrics.reduce(0) { $0 + $1.slots * 10 } + (metrics.count - 1) * 8 <= 148)
+    @Test func readingsAStreamCannotHaveAreLeftOutAndTheirEmptyGroupWithThem() {
+        // A PC stream without the upscaler, DELOS Tide or a host processing report
+        let pc = StreamStatistics(width: 1920, height: 1080, codec: "AV1", hdr: false, incomingFPS: 60, bandwidthKiBPerSecond: 0,
+                                  videoPackets: 0, fecPackets: 0)
+        let hidden = Set(StatsMetric.allCases.filter { !statsApplicable($0, pc, encrypted: false) })
+        #expect(hidden == [.host, .upscale, .generation, .pyrowave, .colour, .sharpen, .repairs, .keyframeWaits, .gameShown, .encryption])
+        let row = statsRow { !hidden.contains($0) }
+        #expect(row.flatMap(\.metrics) == StatsMetric.pages.flatMap { $0 }.filter { !hidden.contains($0) })
+        // The three timing sections are one group under the first one's tag; the console's group has nothing left
+        #expect(row.map(\.section) == [0, 1, 4, 6, 7])
+        // A PlayStation stream with DELOS Tide brings the console's figures and Tide's readings back
+        var ps = pc
+        ps.hostAverageMilliseconds = 3
+        ps.gameFPS = 60
+        ps.renderingFPS = 120
+        ps.console = ConsoleStatistics(targetKbps: 30_000, repairedFrames: 0, lostFrames: 0, keyframeWaits: 0)
+        for metric in [StatsMetric.host, .generation, .gameShown, .repairs, .keyframeWaits] {
+            #expect(statsApplicable(metric, ps, encrypted: true), "\(metric)")
         }
-    }
-
-    @Test func aPageHoldsAtMostTheAllowedNumberOfReadingsAndLosesNone() {
-        let pages = statsPages(width: 10_000, gap: 12, maxPerPage: 4) { Double($0.slots * 10) }
-        #expect(pages.allSatisfy { $0.metrics.count <= 4 })
-        #expect(pages.flatMap(\.metrics) == StatsMetric.pages.flatMap { $0 })
-        #expect(pages.first?.metrics == [.received, .decoded, .low, .jitter])
     }
 
     @Test func nilAndInvalidValuesAreNotAMeasuredZero() {
@@ -75,7 +77,8 @@ import Testing
         #expect(v[StatsMetric.low.rawValue] == "—")
         #expect(v[StatsMetric.jitter.rawValue] == "0.53 ms")
         #expect(v[StatsMetric.decode.rawValue] == "1.41 ms")
-        #expect(v[StatsMetric.complete.rawValue] == "10.4 ms")
+        // The client's 10.44 ms plus half the 3 ms round trip; the PC reports no processing time here
+        #expect(v[StatsMetric.total.rawValue] == "11.9 ms")
         #expect(v[StatsMetric.host.rawValue] == "—")
         #expect(v[StatsMetric.loss.rawValue] == "—")
         #expect(v[StatsMetric.target.rawValue] == "200 Mb/s")
@@ -101,12 +104,17 @@ import Testing
         #expect(statsEncryptionText(StreamEncryption(video: true, audio: false, control: true)) == "2/3 \(L("common_on"))")
     }
 
-    @Test func everyCompactViewShowsThePageOfOneClock() {
-        let epoch = Date(timeIntervalSinceReferenceDate: 0)
-        #expect(StreamStatsOverlay.page(at: epoch, epoch: epoch, count: 9) == 0)
-        #expect(StreamStatsOverlay.page(at: epoch.addingTimeInterval(4.99), epoch: epoch, count: 9) == 0)
-        #expect(StreamStatsOverlay.page(at: epoch.addingTimeInterval(5), epoch: epoch, count: 9) == 1)
-        #expect(StreamStatsOverlay.page(at: epoch.addingTimeInterval(45), epoch: epoch, count: 9) == 0)
+    @MainActor @Test func theRowRunsOnAfterASwipeHoldAndWrapsWithinOneCopy() {
+        let ticker = StatsTicker()
+        _ = ticker.advance(now: 0, speed: 50, length: 400)
+        #expect(abs(ticker.advance(now: 1, speed: 50, length: 400) - 50) < 0.01)
+        // A swipe right by 80 goes back past the start: the row wraps to the end of the copy
+        ticker.drag(to: 80)
+        #expect(abs(ticker.advance(now: 2, speed: 50, length: 400) - 370) < 0.01)
+        // Lifted at 2 s: it waits five seconds, then runs on
+        ticker.release(now: 2, hold: 5)
+        #expect(abs(ticker.advance(now: 6, speed: 50, length: 400) - 370) < 0.01)
+        #expect(abs(ticker.advance(now: 8, speed: 50, length: 400) - 20) < 0.01)
     }
 }
 

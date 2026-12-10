@@ -289,12 +289,18 @@ import Testing
 }
 
 struct TotalLatencyTests {
-    @Test func totalLatencySumsWhatIsMeasured() {
+    @Test func totalLatencyIsHalfTheRoundTripThePcAndTheClientsWay() {
         var s = StreamStatistics(width: 1, height: 1, codec: "H.264", hdr: false, incomingFPS: 60, bandwidthKiBPerSecond: 0, videoPackets: 0, fecPackets: 0)
-        #expect(s.totalMilliseconds == nil)
-        s.networkMilliseconds = 5
+        s.networkMilliseconds = 6
         s.hostAverageMilliseconds = 3
-        s.decodeMilliseconds = 2
-        #expect(s.totalMilliseconds == 10)
+        // Nothing without the client's own part
+        #expect(s.totalLatencyMilliseconds == nil)
+        var m = StreamMeasurements()
+        m.completeToPresentMilliseconds = 10
+        s.measurements = m
+        #expect(s.totalLatencyMilliseconds == 16)
+        // A PC that reports no processing time adds nothing for it
+        s.hostAverageMilliseconds = nil
+        #expect(s.totalLatencyMilliseconds == 13)
     }
 }

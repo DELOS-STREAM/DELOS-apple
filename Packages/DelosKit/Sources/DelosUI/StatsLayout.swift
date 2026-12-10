@@ -7,8 +7,6 @@ extension StreamMenuLayout {
     /// keeps it from the sides only and hangs from the top edge (StreamMenuLayout.kt:371-376, owner 2026-12-06).
     static let statsEdgeInset = 46.0
     static let statsCompactHeight = 64.0
-    /// The most readings one Compact page shows besides the four pinned ones (owner, 2026-12-05).
-    static let statsCompactPageSlots = 4
     /// Full's width at text scale 1 (it grows with the text), and its height rolled up over the menu: 12 px padding, its
     /// header line (the 27 px drawn FPS) and 12 px.
     static let statsFullWidth = 660.0
