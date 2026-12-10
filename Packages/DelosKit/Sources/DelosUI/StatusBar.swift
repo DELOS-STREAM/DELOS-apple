@@ -483,7 +483,6 @@ private struct CompactStatusBar: View {
     let bar: TopBar
     @State private var widths: [String: Double] = [:]
     @Environment(\.stage) private var stage
-    @Environment(\.statusBarEdges) private var edges
     @Environment(\.reducedMotion) private var reduced
 
     private static func key(_ step: StatusBarStep) -> String { "\(step)" }
@@ -507,9 +506,6 @@ private struct CompactStatusBar: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             cluster(fit.step)
-                .onGeometryChange(for: Double.self) { stage.px(stage.width - sideRight) - $0.size.width } action: {
-                    edges?.rightStart = $0
-                }
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, stage.px(sideRight))
         }
         .background(alignment: .topLeading) {

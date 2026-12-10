@@ -343,7 +343,6 @@ public struct DelosRoot: View {
     @State private var router: ShellRouter
     /// The battery and the network for the status bar.
     @State private var device = DeviceStatus()
-    @State private var statusEdges = StatusBarEdges()
     @State private var playStation = PlayStationWorld()
     private let appearances = AppearanceStore()
     private let streamSettings = StreamSettingsStore()
@@ -608,7 +607,6 @@ public struct DelosRoot: View {
         .environment(navigator)
         .environment(layers)
         .environment(toasts)
-        .environment(\.statusBarEdges, statusEdges)
         .environment(\.modalFocus, router.modalFocus)
         #if os(tvOS)
         // The focus engine keeps its focus on an item that can no longer take it until the next press: when the focus

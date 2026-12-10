@@ -36,14 +36,4 @@ struct SmallParityTests {
         await clock.settle()
         #expect(await cancelled.value == false)
     }
-
-    @Test func compactChipCentersOnlyWhenItClearsStatusAndShrinksLongNames() {
-        let centered = ProfileChipFit.frame(stageWidth: 1000, start: 40, end: 820, idealWidth: 240)
-        #expect(centered.x == 380 && centered.width == 240)
-        let shifted = ProfileChipFit.frame(stageWidth: 1000, start: 40, end: 580, idealWidth: 240)
-        #expect(shifted.x == 190 && shifted.width == 240)
-        let long = ProfileChipFit.frame(stageWidth: 1000, start: 40, end: 580, idealWidth: 900)
-        #expect(long.x == 40 && long.width == 540)
-        #expect(long.x + long.width <= 580)
-    }
 }
