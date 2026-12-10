@@ -94,3 +94,5 @@ TutorialParts.swift | context.fill(circle(r), with: .color(.white.opacity(0.38 *
 TutorialParts.swift | Color(red: 1, green: 0xD5 / 255, blue: 0x8A / 255).opacity(0)] | a gradient stop of the stand-in game's sun
 TutorialParts.swift | Circle().fill(.black.opacity(0.35)) | the hold ring's dark disc over the stand-in game, as Android draws it
 TutorialScreen.swift | Color.black.opacity(0.4 * open) | the scrim behind the tutorial's side menu
+StreamStatsOverlay.swift | shape.fill(.ultraThinMaterial) | Compact notch is frosted glass like Android's blurred notch window (owner, 2026-12-06: Liquid Glass did not suit the notch)
+StreamStatsOverlay.swift | shape.fill(colors.bg.opacity(0.72).color) | Android's 72 % plate over the notch's frosted glass (StatsOverlay.kt CompactStrip)
