@@ -113,12 +113,11 @@ func statsValues(_ s: StreamStatistics, active: String, inactive: String, encryp
     ]
 }
 
-/// A short decoder label for the 14-character slot (Android `statsDecoderName`): the renderer that decodes with
-/// VideoToolbox and draws with Metal is VideoToolbox; the system's display layer is AVSampleBuffer.
+/// A short decoder label for the 14-character slot. Android's `statsDecoderName` (StatsOverlay.kt) shows the decoder's
+/// maker; on Apple both renderers decode with Apple's own media engine, so both read as "Apple".
 func statsDecoderName(_ name: String) -> String {
     switch name {
-    case "VideoToolbox + Metal": "VideoToolbox"
-    case "AVSampleBufferDisplayLayer": "AVSampleBuffer"
+    case "VideoToolbox + Metal", "AVSampleBufferDisplayLayer": "Apple"
     default: String(name.prefix(14))
     }
 }

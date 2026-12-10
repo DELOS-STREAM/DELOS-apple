@@ -48,8 +48,8 @@ import Testing
     }
 
     @Test func theRenderersHaveShortDecoderNames() {
-        #expect(statsDecoderName("VideoToolbox + Metal") == "VideoToolbox")
-        #expect(statsDecoderName("AVSampleBufferDisplayLayer") == "AVSampleBuffer")
+        #expect(statsDecoderName("VideoToolbox + Metal") == "Apple")
+        #expect(statsDecoderName("AVSampleBufferDisplayLayer") == "Apple")
         #expect(statsDecoderName("AVSampleBufferDisplayLayer").count <= StatsMetric.decoder.slots)
     }
 
@@ -81,7 +81,7 @@ import Testing
         #expect(v[StatsMetric.target.rawValue] == "200 Mb/s")
         #expect(v[StatsMetric.receiveRate.rawValue] == "148.2 Mb/s")
         #expect(v[StatsMetric.gameShown.rawValue] == "60 / 120 fps")
-        #expect(v[StatsMetric.decoder.rawValue] == "VideoToolbox")
+        #expect(v[StatsMetric.decoder.rawValue] == "Apple")
         #expect(v[StatsMetric.range.rawValue] == "HDR")
         #expect(v[StatsMetric.display.rawValue] == "120 Hz")
         #expect(v[StatsMetric.encryption.rawValue] == "—")
