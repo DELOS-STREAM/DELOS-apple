@@ -37,3 +37,8 @@ exists and has been tested.
 | Local listener | When and where | Access and lifetime | Data |
 |---|---|---|---|
 | SteamGridDB phone entry (HTTP, `PhoneKeyReceiver`) | While the **Scan QR code** screen (Settings → Covers) is open; a single site-local Wi-Fi/Ethernet IPv4 address and a port the system picks | Exact path with a random 48-bit token (8 URL characters), matching HTTP Host, no cross-site form submission; stops on Back, after five minutes, or after the first successful key | The submitted key is unencrypted on the LAN. Use a trusted network; the key is not echoed or logged, is checked over HTTPS with SteamGridDB, and only a valid key is saved, in the Keychain. |
+
+| Stored data or entry point | Where and when | Protection | Data |
+|---|---|---|---|
+| Apple TV Top Shelf: recently played games (`RecentGamesStore`) | Apple TV only, written when a game starts, in the App Group container shared with the Top Shelf extension (`Library/Caches`, tvOS may empty it) | App Group sandbox; removed with the PC | Game titles, the PC's name and id, the game's box art and its launch link |
+| Signed launch links (`LaunchAuth`, as Android's `LaunchAuth.java`) | A Top Shelf item opens DELOS with a link that carries an HMAC-SHA256 token | A random 32-byte secret in this device's Keychain (this device only); a link without a valid token still asks before it starts a game | The PC id, the app id and the game title in the link |
