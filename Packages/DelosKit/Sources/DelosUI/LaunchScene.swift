@@ -83,7 +83,7 @@ struct LaunchCard {
     let title: String
     /// The game's SteamGridDB logo, which replaces the title when it exists.
     var logo: CGImage?
-    /// "1920 × 1080 · Auto · 60 FPS": what the stream asks for.
+    /// "1920 × 1080 · Auto · 60 FPS · SDR": what the stream asks for.
     let parameters: String
     /// "Calling up <PC>", told before the first stage.
     let greeting: String
@@ -92,8 +92,9 @@ struct LaunchCard {
 }
 
 enum LaunchText {
-    /// The stream's resolution, codec and frame rate (`StreamLoader.parameters`): before negotiation the profile's choice
-    /// honestly (Auto until the PC picks one), after setup the codec and size the PC set up ([negotiated]).
+    /// The stream's resolution, codec, frame rate and dynamic range (`StreamLoader.parameters`): before negotiation the
+    /// profile's choice honestly (Auto until the PC picks one), after setup the codec, size and range the PC set up
+    /// ([negotiated]); the line ends with HDR or SDR.
     static func parameters(settings: StreamSettings, display: DisplayInfo?, negotiated: NegotiatedVideo? = nil) -> String {
         guard let display else { return "" }
         var size = settings.resolution(displayWidth: display.pixelWidth, displayHeight: display.pixelHeight)
@@ -107,7 +108,13 @@ enum LaunchText {
         case .h264: "H.264"
         case .pyroWave: "PyroWave"
         }
-        return "\(size.width) × \(size.height) · \(negotiated?.codecName ?? chosen) · \(settings.fps) FPS"
+        let hdr: Bool
+        if let negotiated, !negotiated.format.isEmpty {
+            hdr = !negotiated.format.isDisjoint(with: .tenBit)
+        } else {
+            hdr = settings.hdr
+        }
+        return "\(size.width) × \(size.height) · \(negotiated?.codecName ?? chosen) · \(settings.fps) FPS · \(hdr ? "HDR" : "SDR")"
     }
 
     /// The percentage under the bar.

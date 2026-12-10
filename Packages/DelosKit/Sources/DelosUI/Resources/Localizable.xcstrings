@@ -103048,61 +103048,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Síťové RTT"
+            "value": "Ping"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Netzwerk-RTT"
+            "value": "Ping"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Network RTT"
+            "value": "Ping"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "RTT de red"
+            "value": "Ping"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "RTT réseau"
+            "value": "Ping"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ネットワークRTT"
+            "value": "Ping"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "네트워크 RTT"
+            "value": "Ping"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "RTT da rede"
+            "value": "Ping"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Мережевий RTT"
+            "value": "Ping"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网络 RTT"
+            "value": "Ping"
           }
         }
       }
@@ -103698,61 +103698,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kolísání RTT"
+            "value": "Kolísání pingu"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "RTT-Schwankung"
+            "value": "Ping-Schwankung"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "RTT variation"
+            "value": "Ping variation"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Variación del RTT"
+            "value": "Variación del ping"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Variation du RTT"
+            "value": "Variation du ping"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "RTT変動"
+            "value": "Ping変動"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "RTT 변동"
+            "value": "핑 변동"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Variação do RTT"
+            "value": "Variação do ping"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Коливання RTT"
+            "value": "Коливання пінгу"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "RTT 波动"
+            "value": "Ping 波动"
           }
         }
       }

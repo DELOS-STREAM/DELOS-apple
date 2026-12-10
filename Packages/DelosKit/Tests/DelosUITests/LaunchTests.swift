@@ -259,15 +259,17 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
 
     @Test func theParametersLineNamesResolutionCodecAndFrameRate() {
         var settings = StreamSettings()
-        #expect(LaunchText.parameters(settings: settings, display: display) == "1920 × 884 · \(L("stream_loader_codec_auto")) · 60 FPS")
+        #expect(LaunchText.parameters(settings: settings, display: display) == "1920 × 884 · \(L("stream_loader_codec_auto")) · 60 FPS · SDR")
         settings.resolution = StreamResolution(width: 2560, height: 1440)
         settings.codec = .hevc
         settings.fps = 120
-        #expect(LaunchText.parameters(settings: settings, display: display) == "2560 × 1440 · HEVC · 120 FPS")
+        #expect(LaunchText.parameters(settings: settings, display: display) == "2560 × 1440 · HEVC · 120 FPS · SDR")
         settings.codec = .av1
         #expect(LaunchText.parameters(settings: settings, display: display).contains("AV1"))
         settings.codec = .h264
         #expect(LaunchText.parameters(settings: settings, display: display).contains("H.264"))
+        settings.hdr = true  // before negotiation the setting decides the range
+        #expect(LaunchText.parameters(settings: settings, display: display) == "2560 × 1440 · H.264 · 120 FPS · HDR")
         #expect(LaunchText.parameters(settings: settings, display: nil) == "")
     }
 
@@ -276,9 +278,9 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
         var settings = StreamSettings()
         settings.fps = 120
         let hevc = NegotiatedVideo(format: .hevcMain10, width: 2560, height: 1440)
-        #expect(LaunchText.parameters(settings: settings, display: display, negotiated: hevc) == "2560 × 1440 · HEVC · 120 FPS")
+        #expect(LaunchText.parameters(settings: settings, display: display, negotiated: hevc) == "2560 × 1440 · HEVC · 120 FPS · HDR")
         #expect(LaunchText.parameters(settings: settings, display: display, negotiated: NegotiatedVideo(format: .av1Main8, width: 1920, height: 1080))
-            == "1920 × 1080 · AV1 · 120 FPS")
+            == "1920 × 1080 · AV1 · 120 FPS · SDR")
         #expect(NegotiatedVideo(format: .h264, width: 1, height: 1).codecName == "H.264")
         #expect(NegotiatedVideo(format: .pyroWave444, width: 1, height: 1).codecName == "PyroWave")
         // No format reported: the profile's choice stays
