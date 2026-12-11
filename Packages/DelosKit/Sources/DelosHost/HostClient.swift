@@ -1,3 +1,4 @@
+import DelosCore
 import Foundation
 
 /// The certificate pinned for a paired host and the port its HTTPS server listens on.
@@ -179,10 +180,43 @@ public struct HostClient: Sendable {
     }
 
     /// Quits the app that runs. Throws `refused` when the host says it did not quit it.
+    /// The request, the host's answer and the time it took go to the diagnostic log (no address, no pin).
     public func cancel(pin: HostPin) async throws {
-        let root = try HostXML.root(await get("cancel", pin: pin, timeout: cancelLimit, limit: Self.xmlLimit))
-        guard let value = root.child("cancel") else { throw HostError.malformedResponse("no cancel") }
-        if value == "0" { throw HostError.refused }
+        DiagLog.i("Quit", "Asking the PC to quit the running app")
+        let clock = ContinuousClock()
+        let started = clock.now
+        var value: String?
+        do {
+            let root = try HostXML.root(await get("cancel", pin: pin, timeout: cancelLimit, limit: Self.xmlLimit))
+            value = root.child("cancel")
+            guard let value else { throw HostError.malformedResponse("no cancel") }
+            if value == "0" { throw HostError.refused }
+            DiagLog.i("Quit", Self.cancelLogLine(value: value, error: nil, elapsed: clock.now - started))
+        } catch {
+            DiagLog.w("Quit", Self.cancelLogLine(value: value, error: error, elapsed: clock.now - started))
+            throw error
+        }
+    }
+
+    /// One line about the host's answer to `cancel`: its `cancel` value, the failure and the time in milliseconds. A
+    /// connection failure is named without its detail, which can hold the PC's address.
+    static func cancelLogLine(value: String?, error: (any Error)?, elapsed: Duration) -> String {
+        let ms = elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000
+        let answer = value.map { "cancel=\($0)" } ?? "no cancel value"
+        guard let error else { return "PC answered \(answer) in \(ms) ms" }
+        let failure = switch error {
+        case HostError.unreachable: "unreachable"
+        case HostError.timedOut: "timed out"
+        case HostError.certificateMismatch: "certificate mismatch"
+        case HostError.httpStatus(let status): "HTTP \(status)"
+        case HostError.hostStatus(let code, let message): "status \(code)\(message.map { " (\($0))" } ?? "")"
+        case HostError.malformedResponse: "malformed answer"
+        case HostError.refused: "refused"
+        case HostError.responseTooLarge: "answer too large"
+        case let error as HostError: "\(error)"
+        default: "\(type(of: error))"
+        }
+        return "Quit failed: \(failure), \(answer) after \(ms) ms"
     }
 
     /// Asks the host to forget this client (plain HTTP, as every client does).

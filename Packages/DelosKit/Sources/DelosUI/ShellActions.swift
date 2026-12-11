@@ -1,3 +1,4 @@
+import DelosCore
 import DelosData
 import DelosHost
 
@@ -268,10 +269,12 @@ final class ShellActions {
         let name = hosts.host(hostID)?.name ?? ""
         toasts.show(L("shell_game_quitting", app.title), icon: Symbols.powerSettingsNew)
         guard GameStart.canReach(hosts.host(hostID)) else {
+            DiagLog.w("Quit", "Quit from the library: no address of the PC yet")
             feedback?.play(.error)
             toasts.show(L("home_quit_starting", name), icon: Symbols.error)
             return
         }
+        DiagLog.i("Quit", "Quit from the library")
         Task {
             do {
                 try await hosts.quitApp(hostID)

@@ -149,6 +149,17 @@ import Testing
         #expect(host.requests.map(\.path) == ["/cancel"])
     }
 
+    /// The diagnostic line about Quit names the host's answer and the time, never the PC's address.
+    @Test func theQuitLogLineNamesTheAnswerWithoutTheAddress() {
+        #expect(HostClient.cancelLogLine(value: "1", error: nil, elapsed: .milliseconds(1234))
+            == "PC answered cancel=1 in 1234 ms")
+        #expect(HostClient.cancelLogLine(value: "0", error: HostError.refused, elapsed: .milliseconds(5))
+            == "Quit failed: refused, cancel=0 after 5 ms")
+        let unreachable = HostClient.cancelLogLine(
+            value: nil, error: HostError.unreachable("192.168.0.10:47984 refused"), elapsed: .seconds(2))
+        #expect(unreachable == "Quit failed: unreachable, no cancel value after 2000 ms")
+    }
+
     @Test func anInvalidHostIdIsRejected() async throws {
         let host = try await FakeHost(identity: TestIdentities.host) { _ in .xml(Documents.serverInfo(id: "../../databases")) }
 

@@ -171,7 +171,11 @@ final class LiveStream: StreamSteps {
     }
 
     func quitApp() async -> Bool {
-        guard let (client, pin) = client else { return false }
+        guard let (client, pin) = client else {
+            DiagLog.w("Quit", "Quit from the stream menu: the stream has no PC to ask")
+            return false
+        }
+        DiagLog.i("Quit", "Quit from the stream menu")
         do {
             try await client.cancel(pin: pin)
             return true
