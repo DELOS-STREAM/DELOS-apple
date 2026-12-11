@@ -329,9 +329,9 @@ final class MetalPipeline: @unchecked Sendable {
     init?(
         pacing: FramePacing, fps: Int, options: VideoRenderOptions = VideoRenderOptions(),
         clock: @escaping Clock = { CACurrentMediaTime() }, device: (any MTLDevice)? = MTLCreateSystemDefaultDevice(),
-        perf: StreamPerf? = StreamPerf.standard, ab: StreamAb.Config = StreamAb.current
+        metalFX: MetalFXSupport? = nil, perf: StreamPerf? = StreamPerf.standard, ab: StreamAb.Config = StreamAb.current
     ) {
-        guard let drawer = MetalFrameDrawer(device: device, timed: perf != nil) else { return nil }
+        guard let drawer = MetalFrameDrawer(device: device, metalFX: metalFX, timed: perf != nil) else { return nil }
         self.drawer = drawer
         self.clock = clock
         self.perf = perf
@@ -434,7 +434,7 @@ final class MetalPipeline: @unchecked Sendable {
             switch (s.upscaler.enabled, s.upscaledOnScreen) {
             case (true, nil): return .starting
             case (false, .some): return .stopping
-            case (true, .some(let report)): return .on(report.mode)
+            case (true, .some(let report)): return report.fellBack ? .unavailable : .on(report.mode)
             case (false, nil): return .off
             }
         }

@@ -103,11 +103,12 @@ import Testing
         #expect(upscaler.status.pill == L("stream_menu_upscaler_unavailable"))
         upscaler.setSharpness(30)
         #expect(upscaler.sharpness == 30)
-        #expect(UpscalerMode.sharpen.next(1) == .pearl && UpscalerMode.pearl.next(1) == .sharpen)
+        #expect(UpscalerMode.pearl.next(1) == .spatial && UpscalerMode.spatial.next(1) == .sharpen && UpscalerMode.sharpen.next(1) == .pearl)
         #expect(UpscalerMode.pearl.next(-1) == .sharpen)
         #expect(UpscalerSave.values(upscaler)[.upscalerMode] == .text("sharpen"))
         #expect(UpscalerMode.sharpen.label == L("sgsr_quality_sharpen"))
         #expect(UpscalerMode.pearl.label == L("sgsr_quality_pearl"))
+        #expect(UpscalerMode.spatial.label == "MetalFX Spatial" && UpscalerMode.spatial.help == L("help_upscaler_mode_metalfx_spatial"))
     }
 
     @Test func helpParagraphsFlowIntoOneLine() {

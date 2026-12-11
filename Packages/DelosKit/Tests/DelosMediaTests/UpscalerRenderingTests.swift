@@ -6,7 +6,7 @@ import Testing
 @testable import DelosMedia
 
 /// The upscaler's CAS pass against its CPU reference, its geometry, and the pipeline's upscaler states. DELOS Pearl
-/// itself: PearlTests.
+/// itself: PearlTests; MetalFX Spatial itself: MetalFXUpscalerTests.
 @Suite struct UpscalerRenderingTests {
     let picture = ReferenceImage.pattern(width: 48, height: 32)
 
@@ -164,6 +164,53 @@ import Testing
         #expect(pipeline.isSupersampling)
         #expect(pipeline.counters().upscale?.isSupersampling == true)
         #expect(pipeline.counters().upscale?.internalWidth == 128)
+    }
+
+    /// Every mode draws a picture through the pipeline at its own size: DELOS Pearl and MetalFX Spatial enlarge the 64 × 64
+    /// stream to the 128 × 128 view, Sharpen only keeps the stream's size. MetalFX Spatial only where this GPU has it.
+    @Test(arguments: UpscalerMode.allCases.filter { $0 != .spatial || MetalFXSupport.system.spatial })
+    func eachModeDrawsThePicture(mode: UpscalerMode) throws {
+        let clock = VirtualClock()
+        let options = VideoRenderOptions(upscaler: UpscalerSettings(enabled: true, mode: mode))
+        let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, options: options, clock: clock.reading))
+        defer { pipeline.invalidate() }
+        pipeline.useOffscreenSize(width: 128, height: 128)
+        var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
+        clock.set(1)
+        #expect(pipeline.enqueue(try stream.sample(0)))
+        pipeline.waitForDecodes()
+        pipeline.tick(RefreshTick(presentation: 1.02, refresh: 1.0 / 60, drawable: nil))
+        #expect(pipeline.upscalerStatus == .on(mode))
+        let side = mode == .sharpen ? 64 : 128
+        #expect(pipeline.counters().upscale == UpscalerSizes(
+            mode: mode, internalWidth: side, internalHeight: side, presentationWidth: 128, presentationHeight: 128))
+        let pixels = try #require(pipeline.offscreenPixels())
+        #expect(pixels.bytes.contains { $0 != 0 && $0 != 255 }, "\(mode)")
+    }
+
+    @Test func withoutMetalFXSpatialRunsAsSharpenOnlyAndReportsUnavailable() throws {
+        let clock = VirtualClock()
+        let options = VideoRenderOptions(upscaler: UpscalerSettings(enabled: true, mode: .spatial, supersamplingLevel: 2))
+        let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, options: options, clock: clock.reading, metalFX: MetalFXSupport.none))
+        defer { pipeline.invalidate() }
+        pipeline.useOffscreenSize(width: 128, height: 128)
+        var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
+        clock.set(1)
+        #expect(pipeline.enqueue(try stream.sample(0)))
+        pipeline.waitForDecodes()
+        pipeline.tick(RefreshTick(presentation: 1.02, refresh: 1.0 / 60, drawable: nil))
+        #expect(pipeline.upscalerStatus == .unavailable)
+        #expect(!pipeline.isSupersampling)
+        #expect(pipeline.counters().upscale == UpscalerSizes(mode: .sharpen, internalWidth: 64, internalHeight: 64, presentationWidth: 128, presentationHeight: 128))
+        // DELOS Pearl needs no MetalFX, and Sharpen only itself is no fallback.
+        for (index, mode) in [UpscalerMode.pearl, .sharpen].enumerated() {
+            pipeline.setUpscaler(UpscalerSettings(enabled: true, mode: mode))
+            clock.set(1.05 + Double(index) * 0.04)
+            #expect(pipeline.enqueue(try stream.sample(1 + index)))
+            pipeline.waitForDecodes()
+            pipeline.tick(RefreshTick(presentation: 1.06 + Double(index) * 0.04, refresh: 1.0 / 60, drawable: nil))
+            #expect(pipeline.upscalerStatus == .on(mode))
+        }
     }
 
     @Test func theDisplayLayerReportsARequestedUpscalerAsUnavailable() async {

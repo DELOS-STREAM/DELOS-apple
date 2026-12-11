@@ -54,11 +54,13 @@ struct UpscaleRequest {
 /// What a drawing through the upscaler did, for the renderer's statistics and load decisions.
 /// Command buffers are thread-safe Metal objects; the report crosses into the pipeline's lock and completion handlers.
 struct UpscaleReport: @unchecked Sendable {
-    /// The mode that ran.
+    /// The mode that ran: the requested one, or Sharpen only where this device lacks MetalFX Spatial's scaler.
     var mode: UpscalerMode
     var dimensions: UpscalerDimensions
     /// True when this frame was upscaled now, false when an earlier upscaled picture was presented again.
     var fresh: Bool
+    /// MetalFX Spatial could not run here and Sharpen only stood in (the status is unavailable).
+    var fellBack = false
     /// Sharpen only: the conversion and the pass in command buffers of their own, so their GPU times are known apart
     /// (Android's `SharpenMeter` copy and pass spans).
     var preparation: (any MTLCommandBuffer)?
@@ -105,8 +107,9 @@ final class MetalFrameDrawer: @unchecked Sendable {
         var format: MTLPixelFormat
     }
 
-    /// `timed`: the passes' GPU times are sampled (``passTimer``).
-    init?(device: (any MTLDevice)? = MTLCreateSystemDefaultDevice(), timed: Bool = false) {
+    /// `metalFX`: the MetalFX scalers to use, nil for those of `device` (tests pass ``MetalFXSupport/none``). `timed`: the
+    /// passes' GPU times are sampled (``passTimer``).
+    init?(device: (any MTLDevice)? = MTLCreateSystemDefaultDevice(), metalFX: MetalFXSupport? = nil, timed: Bool = false) {
         guard let device, let queue = device.makeCommandQueue(),
               let library = try? device.makeDefaultLibrary(bundle: .module) else { return nil }
         var textureCache: CVMetalTextureCache?
@@ -117,7 +120,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
         self.queue = queue
         self.textureCache = textureCache
         cache = MetalPipelineCache(device: device, library: library)
-        upscaler = MetalUpscaler(cache: cache)
+        upscaler = MetalUpscaler(cache: cache, support: metalFX ?? MetalFXSupport.probe(device))
         passTimer = timed ? GPUPassTimer(device: device) : nil
         cache.passObserver = passTimer
     }
@@ -260,7 +263,9 @@ final class MetalFrameDrawer: @unchecked Sendable {
         request: UpscaleRequest
     ) -> Bool {
         let settings = request.settings
-        let mode = settings.mode
+        // Without MetalFX Spatial's scaler Sharpen only stands in, and the status says the upscaler is unavailable
+        let mode = upscaler.support.effectiveMode(settings.mode)
+        let fellBack = mode != settings.mode
         let format: MTLPixelFormat = wide ? .rgba16Float : .rgba8Unorm
         let key = UpscaleKey(
             sequence: request.sequence, mode: mode, presentationWidth: geometry.presentationWidth,
@@ -271,7 +276,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
         let picture: UpscaledPicture
         if let upscaled, upscaled.key == key {
             picture = upscaled.picture
-            report = UpscaleReport(mode: mode, dimensions: picture.dimensions, fresh: false)
+            report = UpscaleReport(mode: mode, dimensions: picture.dimensions, fresh: false, fellBack: fellBack)
         } else {
             if sourceTexture?.width != size.width || sourceTexture?.height != size.height || sourceTexture?.pixelFormat != format {
                 sourceTexture = cache.texture(format, width: size.width, height: size.height, usage: MetalUpscaler.sourceUsage)
@@ -290,7 +295,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
                 source: source, mode: mode, presentation: (geometry.presentationWidth, geometry.presentationHeight),
                 supersamplingLevel: settings.supersamplingLevel, commandBuffer: commandBuffer)
             else { return false }
-            report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true)
+            report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true, fellBack: fellBack)
             if sharpenOnly {
                 if sharpenedTexture?.width != size.width || sharpenedTexture?.height != size.height || sharpenedTexture?.pixelFormat != format {
                     sharpenedTexture = cache.texture(format, width: size.width, height: size.height, usage: [.renderTarget, .shaderRead])

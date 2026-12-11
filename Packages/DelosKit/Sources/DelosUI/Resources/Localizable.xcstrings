@@ -41034,6 +41034,71 @@
         }
       }
     },
+    "help_note_metalfx_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX na tomto zařízení není k dispozici: místo něj běží Jen zostření."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX ist auf diesem Gerät nicht verfügbar: Stattdessen läuft „Nur schärfen“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX is not available on this device: Sharpen only runs instead."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX no está disponible en este dispositivo: se usa Solo nitidez en su lugar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX n’est pas disponible sur cet appareil : Netteté seule est utilisé à la place."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスではMetalFXを使用できません。代わりに「シャープのみ」が動作します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서는 MetalFX를 쓸 수 없어요. 대신 선명화만 모드가 동작해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX não está disponível neste dispositivo: Apenas nitidez é usado no lugar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX недоступний на цьому пристрої: замість нього працює «Лише різкість»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备不支持 MetalFX：将改用仅锐化。"
+          }
+        }
+      }
+    },
     "help_note_not_with_pyrowave": {
       "extractionState": "manual",
       "localizations": {
@@ -43240,6 +43305,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 超过超分上限 %2$@ 像素：不进行超采样。"
+          }
+        }
+      }
+    },
+    "help_upscaler_mode_metalfx_spatial": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prostorové zvětšení aktuálního snímku. Málo zatěžuje GPU. Doporučeno."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Räumliche Hochskalierung des aktuellen Frames. Wenig GPU-Last. Empfohlen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spatial upscaling of the current frame. Light on the GPU. Recommended."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalado espacial del fotograma actual. Consume poca GPU. Recomendado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mise à l’échelle spatiale de l’image courante. Coûte peu de GPU. Recommandé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在のフレームを空間的にアップスケールします。GPU負荷は小さいです。推奨のモードです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 프레임을 공간적으로 업스케일해요. GPU를 적게 써요. 권장하는 모드예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upscaling espacial do quadro atual. Custa pouca GPU. Recomendado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просторове масштабування поточного кадру. Мало навантажує GPU. Рекомендовано."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对当前帧进行空间超分。GPU 开销小。推荐使用。"
           }
         }
       }
@@ -135422,6 +135552,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "更改开关或选择继续"
+          }
+        }
+      }
+    },
+    "upscaler_mode_metalfx_spatial": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX Spatial"
           }
         }
       }

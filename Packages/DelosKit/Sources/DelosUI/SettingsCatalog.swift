@@ -82,6 +82,8 @@ enum SettingsCatalog {
                 id: "list_sgsr_quality", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.upscalerMode,
                 label: L("title_sgsr_quality"), help: L("help_list_sgsr_quality"), kind: .choice([
                 CatalogChoice(value: "pearl", label: L("sgsr_quality_pearl"), help: L("help_list_sgsr_quality_pearl")),
+                // Apple only, next to DELOS Pearl (owner, 2026-12-11: compare them); the product name is not translated
+                CatalogChoice(value: "standard", label: L("upscaler_mode_metalfx_spatial"), help: L("help_upscaler_mode_metalfx_spatial")),
                 CatalogChoice(value: "sharpen", label: L("sgsr_quality_sharpen"), help: L("help_list_sgsr_quality_sharpen")),
             ]), dependency: "checkbox_sgsr"),
             CatalogSpec(
