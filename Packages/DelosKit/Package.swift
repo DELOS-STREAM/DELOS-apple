@@ -121,7 +121,10 @@ let package = Package(
                 .unsafeFlags(["-Wno-shorten-64-to-32", "-Wno-unused-function"]),
             ]
         ),
-        .target(name: "DelosMedia", dependencies: ["DelosCore", "COpus"], swiftSettings: strict),
+        // The stream's media pipeline is optimized in Debug builds too: the debug builds are the ones played on devices, and an
+        // unoptimized DELOS Tide camera fit took 15 ms on the drawing thread (0.2 ms optimized), a dropped refresh on every fast
+        // pair during a camera turn (iPad, 2026-12-11). The last -O wins over Xcode's -Onone.
+        .target(name: "DelosMedia", dependencies: ["DelosCore", "COpus"], swiftSettings: strict + [.unsafeFlags(["-O"])]),
         .target(name: "DelosInput", dependencies: ["DelosCore"], swiftSettings: strict),
         .target(name: "DelosShelf", swiftSettings: strict),
         .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput", "DelosPlayStation"], swiftSettings: strict),
