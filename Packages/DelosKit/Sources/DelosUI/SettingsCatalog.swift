@@ -76,17 +76,17 @@ enum SettingsCatalog {
                 id: "checkbox_async_decode", tab: .stream, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.asyncDecode,
                 label: L("title_async_decode"), help: L("help_async_decode_frames"), kind: .toggle),
             CatalogSpec(
-                id: "checkbox_sgsr", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.upscaler,
-                label: L("title_upscaler"), help: L("help_checkbox_sgsr"), kind: .toggle),
+                id: "checkbox_sgsr", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.delosPearl,
+                label: L("title_sgsr"), help: L("help_checkbox_sgsr"), kind: .toggle),
             CatalogSpec(
                 id: "list_sgsr_quality", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.upscalerMode,
                 label: L("title_sgsr_quality"), help: L("help_list_sgsr_quality"), kind: .choice([
-                CatalogChoice(value: "standard", label: L("upscaler_mode_metalfx_spatial"), help: L("help_upscaler_mode_metalfx_spatial")),
+                CatalogChoice(value: "pearl", label: L("sgsr_quality_pearl"), help: L("help_list_sgsr_quality_pearl")),
                 CatalogChoice(value: "sharpen", label: L("sgsr_quality_sharpen"), help: L("help_list_sgsr_quality_sharpen")),
             ]), dependency: "checkbox_sgsr"),
             CatalogSpec(
                 id: "seekbar_sgsr_sharpness", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.sharpness,
-                label: L("title_sgsr_sharpness"), help: L("help_upscaler_sharpness"), kind: .slider(range: 0...100, step: 5, divisor: 1, unit: " %"), dependency: "checkbox_sgsr"),
+                label: L("title_sgsr_sharpness"), help: String(format: L("help_seekbar_sgsr_sharpness")), kind: .slider(range: 0...100, step: 5, divisor: 1, unit: " %"), dependency: "checkbox_sgsr"),
             CatalogSpec(
                 id: "list_sgsr_supersampling_level", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.highQuality,
                 label: L("title_sgsr_supersampling_level"), help: L("help_list_sgsr_supersampling_level"), kind: .choice([

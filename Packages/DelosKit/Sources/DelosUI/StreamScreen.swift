@@ -154,7 +154,7 @@ struct StreamScreen: View {
         // The stream fills this display's panel: the Upscaler page names the sizes the upscaler uses on it
         let sizePlan = UpscalerSizePlan(
             stream: StreamResolution(width: options.streamWidth, height: options.streamHeight),
-            displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, scaleMode: options.scaleMode, support: device.metalFX)
+            displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, scaleMode: options.scaleMode)
         let controller = StreamController(
             brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, playtime: playtime,
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,

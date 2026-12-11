@@ -2,23 +2,20 @@
 import Testing
 
 /// The sizes the upscaler plans for a stream on a display (``UpscalerSizes/plan``): upscaling when the stream is smaller
-/// than the picture, supersampling only for a stream at the picture's size whose 4/3 or 2× size fits the limits, MetalFX's
-/// output in the stream's aspect ratio.
+/// than the picture, supersampling only for a stream at the picture's size whose 4/3 or 2× size fits the limits, DELOS
+/// Pearl's output at the picture's size.
 @Suite struct UpscalerSizingTests {
-    private let spatial = MetalFXSupport.scalers(spatial: true)
-
     private func plan(
-        _ stream: (Int, Int), on view: (Int, Int), _ mode: UpscalerMode = .spatial, level: Int = 1,
-        scaleMode: VideoScaleMode = .fit, support: MetalFXSupport? = nil
+        _ stream: (Int, Int), on view: (Int, Int), _ mode: UpscalerMode = .pearl, level: Int = 1,
+        scaleMode: VideoScaleMode = .fit
     ) -> UpscalerSizes {
-        UpscalerSizes.plan(
-            stream: stream, view: view, scaleMode: scaleMode, mode: mode, supersamplingLevel: level, support: support ?? spatial)
+        UpscalerSizes.plan(stream: stream, view: view, scaleMode: scaleMode, mode: mode, supersamplingLevel: level)
     }
 
     @Test func aFourByThreeStreamFillsThe13InchIPad() {
         // The 13" iPad Pro (2752 × 2064): the automatic 1440 × 1080 is enlarged to the whole panel
         let s = plan((1440, 1080), on: (2752, 2064))
-        #expect(s == UpscalerSizes(mode: .spatial, internalWidth: 2752, internalHeight: 2064, presentationWidth: 2752, presentationHeight: 2064))
+        #expect(s == UpscalerSizes(mode: .pearl, internalWidth: 2752, internalHeight: 2064, presentationWidth: 2752, presentationHeight: 2064))
         #expect(!s.isSupersampling && s.enlarges(width: 1440, height: 1080))
     }
 
@@ -50,23 +47,23 @@ import Testing
     }
 
     @Test func aWideStreamOnAFourByThreePanel() {
-        // Fit: the picture is 16:9 inside the panel; Stretch: MetalFX keeps the stream's shape, the presentation stretches it
+        // Fit: the picture is 16:9 inside the panel; Stretch: DELOS Pearl writes the stretched picture itself
         let fit = plan((1920, 1080), on: (2752, 2064))
         #expect(fit.internalWidth == 2752 && fit.internalHeight == 1548 && fit.presentationHeight == 1548)
         let stretch = plan((1920, 1080), on: (2752, 2064), scaleMode: .stretch)
-        #expect(stretch.internalWidth == 2752 && stretch.internalHeight == 1548)
+        #expect(stretch.internalWidth == 2752 && stretch.internalHeight == 2064)
         #expect(stretch.presentationWidth == 2752 && stretch.presentationHeight == 2064)
-        // A stream larger than the picture is not enlarged
+        // A stream larger than the picture is not enlarged: Pearl writes the picture's size
         let large = plan((3840, 2160), on: (2752, 2064))
-        #expect(!large.enlarges(width: 3840, height: 2160) && large.presentationWidth == 2752)
+        #expect(!large.enlarges(width: 3840, height: 2160) && large.presentationWidth == 2752 && large.internalWidth == 2752)
     }
 
-    @Test func spatialHasNoScaleFactorCap() {
+    @Test func pearlHasNoScaleFactorCap() {
         #expect(plan((1280, 720), on: (3840, 2160)).internalWidth == 3840)
     }
 
-    @Test func withoutMetalFXSharpenOnlyKeepsTheStreamsSize() {
-        let s = plan((1440, 1080), on: (2752, 2064), support: MetalFXSupport.none)
+    @Test func sharpenOnlyKeepsTheStreamsSize() {
+        let s = plan((1440, 1080), on: (2752, 2064), .sharpen)
         #expect(s == UpscalerSizes(mode: .sharpen, internalWidth: 1440, internalHeight: 1080, presentationWidth: 2752, presentationHeight: 2064))
         #expect(!s.enlarges(width: 1440, height: 1080))
     }

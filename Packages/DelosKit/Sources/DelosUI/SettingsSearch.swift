@@ -180,6 +180,9 @@ enum SettingsSearch {
             "bandwidth probe measure speed network wifi " + L("settings_search_alias_link_test")
         case LinkGuidanceRows.useID:
             "recommended bitrate link " + L("settings_search_alias_link_use")
+        // DELOS Pearl is still found by "upscaler" (SettingsSearchAliases.kt:134)
+        case SettingKey.upscaler.rawValue:
+            "upscaler upscaling " + L("subtitle_sgsr")
         default: ""
         }
     }

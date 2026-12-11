@@ -12,7 +12,7 @@ import Testing
             let key = try #require(spec.key)
             for choice in choices { #expect(key.accepts(.text(choice.value)), "\(spec.id): \(choice.value)") }
         }
-        #expect(SettingKey.upscalerMode.choices == ["standard", "sharpen"])
+        #expect(SettingKey.upscalerMode.choices == ["pearl", "sharpen"])
     }
 
     /// Every key of Android's preferences.xml, in its order.
@@ -70,8 +70,8 @@ import Testing
 
     @Test func everyStoredKeyHasAndroidsDefault() {
         let defaults: [SettingKey: StoredSetting] = [
-            .meteredBitrate: .int(0), .asyncDecode: .bool(false), .upscaler: .bool(false), .upscalerMode: .text("standard"),
-            .upscalerSharpness: .int(50), .upscalerSupersampling: .text("1"),
+            .meteredBitrate: .int(0), .asyncDecode: .bool(false), .upscaler: .bool(false), .upscalerMode: .text("pearl"),
+            .upscalerSharpness: .int(0), .upscalerSupersampling: .text("1"),
             .frameGeneration: .text("0"),
             .resolutionScaleFactor: .int(100), .videoScaleMode: .text("fit"), .vrr: .text("auto"),
             .customResolution: .text("1920x1080"), .customBitrate: .text("20"), .customRefreshRate: .text("59.94"),

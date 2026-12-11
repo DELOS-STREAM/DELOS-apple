@@ -1014,6 +1014,7 @@ help_list_onscreen_keyboard_align_mode_left
 help_list_onscreen_keyboard_align_mode_right
 help_list_sgsr_quality
 help_list_sgsr_quality_sharpen
+help_list_sgsr_quality_pearl
 help_list_sgsr_supersampling_level
 help_list_sgsr_supersampling_level_1
 help_list_sgsr_supersampling_level_2
@@ -1029,7 +1030,6 @@ help_mouse_mode_list_2
 help_mouse_mode_list_3
 help_mouse_mode_list_4
 help_mouse_mode_list_5
-help_note_metalfx_unavailable
 help_note_not_with_pyrowave
 help_note_pyrowave_recommends
 help_note_supersampling_needs_native
@@ -1057,8 +1057,7 @@ help_seekbar_touchpad_sensitivity_opacity
 help_seekbar_touchpad_sensitivity_y_opacity
 help_seekbar_trackpad_sensitivity_x
 help_seekbar_trackpad_sensitivity_y
-help_upscaler_mode_metalfx_spatial
-help_upscaler_sharpness
+help_seekbar_sgsr_sharpness
 help_video_format_pyrowave_gpu
 mouse_mode_absolute_touch
 mouse_mode_absolute_touch_swapped
@@ -1109,6 +1108,7 @@ settings_search_alias_gyro_smoothing
 settings_search_alias_motion_sensors
 settings_tab_display_description
 sgsr_quality_sharpen
+sgsr_quality_pearl
 sgsr_supersampling_level_1
 sgsr_supersampling_level_2
 sgsr_supersampling_level_1_short
@@ -1195,11 +1195,11 @@ title_trackpad_sensitivity_x
 title_trackpad_sensitivity_y
 title_trackpad_swap_axis
 title_unlock_fps
-title_upscaler
+title_sgsr
+subtitle_sgsr
 title_video_scale_mode
 title_virtual_trackpad_settings
 title_vrr
-upscaler_mode_metalfx_spatial
 video_scale_mode_fill
 video_scale_mode_fit
 video_scale_mode_stretch
@@ -1541,11 +1541,11 @@ stream_help_mouse_mode
 stream_help_overlay
 stream_help_rumble_feel
 stream_help_send_clipboard
-stream_help_upscaler_sharpness
+stream_help_sharpness
 stream_help_supersampling
 stream_help_supersampling_on
 stream_help_touch_sensitivity
-stream_help_upscaler
+stream_help_delos_pearl
 stream_help_upscaling
 stream_help_zoom
 stream_loader_lines_unlocking_0
@@ -1577,7 +1577,6 @@ stream_menu_tile_upscaler
 stream_menu_title_bitrate
 stream_menu_title_mouse
 stream_menu_title_rumble
-stream_menu_title_supersampling
 stream_menu_title_upscaler
 stream_menu_upscaler_on_mode
 stream_menu_upscaler_starting

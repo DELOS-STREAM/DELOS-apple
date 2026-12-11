@@ -701,7 +701,6 @@ extension StreamDevice {
         device.haptics = DeviceHardware.haptics
         device.pictureInPicture = DeviceHardware.pictureInPicture
         device.dualSenseAudio = DeviceHardware.dualSenseAudio
-        device.metalFX = MetalFXSupport.system
         return device
     }
 }
@@ -787,8 +786,8 @@ struct SettingRowView: View {
                 MarqueeLabel(text: row.label, active: focused)
                     .font(DelosFonts.figtree(stage.tpx(26), .semibold))
                     .foregroundStyle(colors.text.color)
-                if row.id == "list_frame_generation" {
-                    Text(L("subtitle_frame_generation"))
+                if let subtitle = row.productSubtitle {
+                    Text(subtitle)
                         .font(DelosFonts.figtree(stage.tpx(19)))
                         .foregroundStyle(colors.text3.color)
                 }
@@ -898,9 +897,19 @@ extension SettingRow {
     /// What VoiceOver reads as the row's name: the label, then the line under it (a custom row's badge and the profile's
     /// value).
     var accessibilityLabel: String {
-        [label, id == "list_frame_generation" ? L("subtitle_frame_generation") : nil,
+        [label, productSubtitle,
          (id == "list_frame_generation" || id == "checkbox_sgsr") ? L("setting_badge_beta") : nil,
          customLine.map { _ in L("row_badge_custom") }, customLine ?? note].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The second line under the name of a row titled by a product name (`settingSubtitle` of DELOS for Android): DELOS Tide
+    /// is the frame generation, DELOS Pearl the upscaler.
+    var productSubtitle: String? {
+        switch id {
+        case "list_frame_generation": L("subtitle_frame_generation")
+        case "checkbox_sgsr": L("subtitle_sgsr")
+        default: nil
+        }
     }
 
     /// What VoiceOver reads as the row's value: what the row shows beside its name, a switch as On or Off.

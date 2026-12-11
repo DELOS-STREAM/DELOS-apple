@@ -178,11 +178,31 @@ private struct PopoverContent: View {
         case .commands: L("stream_menu_title_commands")
         case .brightness: L("stream_menu_title_brightness")
         case .bitrate: L("stream_menu_title_bitrate")
-        case .upscaler: controller.upscaler.supersamplingMode ? L("stream_menu_title_supersampling") : L("stream_menu_title_upscaler")
+        // DELOS Pearl in both cases; the subtitle says whether it upscales or supersamples (StreamMenuLayout.kt:816-817)
+        case .upscaler: L("stream_menu_title_upscaler")
         case .frameGeneration: L("title_frame_generation")
         case .mouse: L("stream_menu_title_mouse")
         case .rumble: L("stream_menu_title_rumble")
         case .main: ""
+        }
+    }
+
+    /// The product's icon before the title: DELOS Tide's and DELOS Pearl's pages (StreamMenuRoot.kt:549).
+    private var titleIcon: String? {
+        switch page {
+        case .frameGeneration: Symbols.delosTide
+        case .upscaler: Symbols.delosPearl
+        default: nil
+        }
+    }
+
+    /// The second line under a product's name, with its beta badge: "Frame Generation", and the upscaler's "Upscaler" or
+    /// "Supersampling" (StreamMenuRoot.kt:542-547).
+    private var subtitle: String? {
+        switch page {
+        case .frameGeneration: L("subtitle_frame_generation")
+        case .upscaler: L(controller.upscaler.supersamplingMode ? "stream_menu_tile_supersampling" : "subtitle_sgsr")
+        default: nil
         }
     }
 
@@ -207,14 +227,15 @@ private struct PopoverContent: View {
             // Scrolls whenever it does not fit (StreamMenuPopover.kt:337-345)
             VStack(alignment: .leading, spacing: stage.px(4)) {
                 HStack(spacing: stage.px(14)) {
+                    // The product's icon before its name (StreamMenuPopover.kt:324)
+                    if let icon = titleIcon { SymbolView(symbol: icon, size: M.popoverTitle * 1.15, color: colors.accent) }
                     MarqueeLabel(text: title, active: true)
                         .font(DelosFonts.unbounded(stage.tpx(M.popoverTitle)))
                         .foregroundStyle(colors.text.color)
-                    if page == .upscaler { BetaBadge() }
                 }
-                if page == .frameGeneration {
+                if let subtitle {
                     HStack(spacing: stage.px(12)) {
-                        Text(L("subtitle_frame_generation"))
+                        Text(subtitle)
                             .font(DelosFonts.figtree(stage.tpx(19)))
                             .foregroundStyle(colors.text3.color)
                         BetaBadge()

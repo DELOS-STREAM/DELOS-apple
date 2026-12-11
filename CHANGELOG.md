@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **DELOS Pearl upscaler**: The upscaler is now called DELOS Pearl, and its new Pearl mode replaces MetalFX Spatial. It is
+  built on FSRCNNX, an open neural network by igv, and gives a sharper, more faithful picture; it has its own sharpening,
+  so Sharpness now starts at 0 and adds extra on top. Sharpen only stays. Pearl and DELOS Tide have their own icons, also
+  on their stream menu tiles.
 - **Recent games on the Apple TV home screen**: The Top Shelf above DELOS shows the games you played last, grouped by PC.
   Select one to start it right away.
 - **Screenshots on Mac**: The Screenshot button in the stream menu now works on Mac too. Pictures go to the DELOS folder

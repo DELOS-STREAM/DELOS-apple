@@ -464,11 +464,11 @@ struct StreamMenu: View {
         // Supersampling while the stream already matches the display; the pill is the upscaler's status in one word
         case .upscaler:
             DockTile.Spec(
-                icon: Symbols.upscaler, label: L(controller.upscaler.supersamplingMode ? "stream_menu_tile_supersampling" : "stream_menu_tile_upscaler"),
+                icon: Symbols.delosPearl, label: L(controller.upscaler.supersamplingMode ? "stream_menu_tile_supersampling" : "stream_menu_tile_upscaler"),
                 on: controller.upscaler.requested, state: controller.upscaler.status.pill)
         case .frameGeneration:
             DockTile.Spec(
-                icon: Symbols.frameGeneration, label: L("stream_menu_tile_frame_gen"),
+                icon: Symbols.delosTide, label: L("stream_menu_tile_frame_gen"),
                 on: controller.frameGeneration.settings.enabled,
                 state: controller.frameGeneration.pill)
         case .more: DockTile.Spec(icon: Symbols.moreHoriz, label: L("stream_menu_tile_more"))

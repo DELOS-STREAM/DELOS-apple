@@ -106,17 +106,28 @@ import Testing
         settings.supersamplingLevel = 0
         #expect(settings.sharpness == 0 && settings.supersamplingLevel == 1)
         #expect(VideoScaleMode(value: "stretch") == .stretch && VideoScaleMode(value: "?") == .fit)
-        #expect(UpscalerStatus.starting.isChanging && !UpscalerStatus.on(.spatial).isChanging)
+        #expect(UpscalerStatus.starting.isChanging && !UpscalerStatus.on(.pearl).isChanging)
     }
 
     @Test func theModesMapTheStoredValues() {
-        #expect(UpscalerMode(value: "standard") == .spatial && UpscalerMode.spatial.rawValue == "standard")
-        for legacy in ["high", "temporal", "temporal-quality", "neural", "newer"] {
-            #expect(UpscalerMode(value: legacy) == .spatial)
+        #expect(UpscalerMode(value: "pearl") == .pearl && UpscalerMode.pearl.rawValue == "pearl")
+        // MetalFX Spatial's stored value and the modes before it read as DELOS Pearl, as anything unknown does
+        for legacy in ["standard", "high", "temporal", "temporal-quality", "neural", "newer", ""] {
+            #expect(UpscalerMode(value: legacy) == .pearl)
         }
         #expect(UpscalerMode(value: "sharpen") == .sharpen)
-        #expect(UpscalerMode.allCases == [.spatial, .sharpen])
-        #expect(UpscalerMode(index: 9) == .sharpen && UpscalerMode.sharpen.index == 1 && UpscalerMode(index: -1) == .spatial)
-        #expect(!UpscalerMode.sharpen.scales && UpscalerMode.spatial.scales)
+        #expect(UpscalerMode.allCases == [.pearl, .sharpen])
+        #expect(UpscalerMode(index: 9) == .sharpen && UpscalerMode.sharpen.index == 1 && UpscalerMode(index: -1) == .pearl)
+        #expect(!UpscalerMode.sharpen.scales && UpscalerMode.pearl.scales)
+    }
+
+    @Test func theSharpnessSettingIsExtraSharpening() {
+        // DELOS Pearl sharpens on its own; the setting adds the presentation's pass. Sharpen only starts from 50 %.
+        #expect(UpscalerSettings().sharpness == 0)
+        #expect(UpscalerSettings(mode: .pearl, sharpness: 0).effectiveSharpness == 0)
+        #expect(UpscalerSettings(mode: .pearl, sharpness: 70).effectiveSharpness == 70)
+        #expect(UpscalerSettings(mode: .sharpen, sharpness: 0).effectiveSharpness == 50)
+        #expect(UpscalerSettings(mode: .sharpen, sharpness: 75).effectiveSharpness == 87)
+        #expect(UpscalerSettings(mode: .sharpen, sharpness: 100).effectiveSharpness == 100)
     }
 }

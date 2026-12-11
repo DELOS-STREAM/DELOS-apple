@@ -5,8 +5,8 @@ import Synchronization
 import Testing
 @testable import DelosMedia
 
-/// The upscaler's CAS pass against its CPU reference, its geometry, and the pipeline's upscaler states. MetalFX itself:
-/// MetalFXUpscalerTests.
+/// The upscaler's CAS pass against its CPU reference, its geometry, and the pipeline's upscaler states. DELOS Pearl
+/// itself: PearlTests.
 @Suite struct UpscalerRenderingTests {
     let picture = ReferenceImage.pattern(width: 48, height: 32)
 
@@ -14,7 +14,7 @@ import Testing
         for sharpness: Float in [0, 0.5, 1] {
             let gpu = try UpscalerGPU.run(
                 "casFragment", source: picture, width: picture.width, height: picture.height,
-                uniforms: CASUniforms(sampled: (48, 32), strength: sharpness))
+                uniforms: SharpenUniforms(sampled: (48, 32), strength: sharpness))
             #expect(UpscalerGPU.difference(gpu, UpscalerReference.sharpenOnly(picture, sharpness: sharpness)) < 2e-3)
         }
     }
@@ -22,14 +22,14 @@ import Testing
     @Test func sharpenOnlyLeavesFlatAreasAlone() throws {
         let flat = ReferenceImage.uniform(SIMD4(0.4, 0.5, 0.6, 1), width: 16, height: 16)
         let gpu = try UpscalerGPU.run(
-            "casFragment", source: flat, width: 16, height: 16, uniforms: CASUniforms(sampled: (16, 16), strength: 1))
+            "casFragment", source: flat, width: 16, height: 16, uniforms: SharpenUniforms(sampled: (16, 16), strength: 1))
         #expect(UpscalerGPU.difference(gpu, flat) < 1e-3)
     }
 
     @Test func thePresentationWithoutSharpnessIsThePlainPicture() throws {
-        // Twice the size: CAS at 0 is a bilinear sample of the scaler's output
+        // Twice the size: the presentation at 0 is a bilinear sample of the upscaler's output
         let gpu = try UpscalerGPU.run(
-            "casFragment", source: picture, width: 96, height: 64, uniforms: CASUniforms(sampled: (48, 32), strength: 0))
+            "presentFragment", source: picture, width: 96, height: 64, uniforms: SharpenUniforms(sampled: (48, 32), strength: 0))
         let bilinear = ReferenceImage(width: 96, height: 64) { x, y in picture.sample((Float(x) + 0.5) / 96, (Float(y) + 0.5) / 64) }
         #expect(UpscalerGPU.difference(gpu, bilinear) < 3e-3)
     }
@@ -105,9 +105,9 @@ import Testing
 
     // MARK: The pipeline's upscaler
 
-    @Test(.enabled(if: MetalFXSupport.system.spatial)) func theUpscalerStartsRunsAndStops() throws {
+    @Test func theUpscalerStartsRunsAndStops() throws {
         let clock = VirtualClock()
-        let options = VideoRenderOptions(upscaler: UpscalerSettings(enabled: true, mode: .spatial))
+        let options = VideoRenderOptions(upscaler: UpscalerSettings(enabled: true, mode: .pearl))
         let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, options: options, clock: clock.reading))
         defer { pipeline.invalidate() }
         pipeline.useOffscreenSize(width: 128, height: 128)
@@ -117,17 +117,17 @@ import Testing
         #expect(pipeline.enqueue(try stream.sample(0)))
         pipeline.waitForDecodes()
         pipeline.tick(RefreshTick(presentation: 1.02, refresh: 1.0 / 60, drawable: nil))
-        #expect(pipeline.upscalerStatus == .on(.spatial))
+        #expect(pipeline.upscalerStatus == .on(.pearl))
         #expect(!pipeline.isSupersampling)
         var counters = pipeline.counters()
-        #expect(counters.upscale == UpscalerSizes(mode: .spatial, internalWidth: 128, internalHeight: 128, presentationWidth: 128, presentationHeight: 128))
+        #expect(counters.upscale == UpscalerSizes(mode: .pearl, internalWidth: 128, internalHeight: 128, presentationWidth: 128, presentationHeight: 128))
         #expect(counters.upscalingMilliseconds != nil)
 
         // Sharpen only keeps the stream's size; the picture is drawn again at the next refresh without a new frame
         pipeline.setUpscaler(UpscalerSettings(enabled: true, mode: .sharpen, sharpness: 80))
         clock.set(1.03)
         pipeline.tick(RefreshTick(presentation: 1.04, refresh: 1.0 / 60, drawable: nil))
-        #expect(pipeline.upscalerStatus == .on(.spatial))
+        #expect(pipeline.upscalerStatus == .on(.pearl))
         clock.set(1.05)
         #expect(pipeline.enqueue(try stream.sample(1)))
         pipeline.waitForDecodes()
@@ -148,9 +148,9 @@ import Testing
         #expect(pipeline.counters().upscale == nil)
     }
 
-    @Test(.enabled(if: MetalFXSupport.system.spatial)) func aStreamThatMatchesTheViewIsSupersampled() throws {
+    @Test func aStreamThatMatchesTheViewIsSupersampled() throws {
         let clock = VirtualClock()
-        let options = VideoRenderOptions(upscaler: UpscalerSettings(enabled: true, mode: .spatial, supersamplingLevel: 2))
+        let options = VideoRenderOptions(upscaler: UpscalerSettings(enabled: true, mode: .pearl, supersamplingLevel: 2))
         let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, options: options, clock: clock.reading))
         defer { pipeline.invalidate() }
         var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
@@ -160,33 +160,10 @@ import Testing
             pipeline.waitForDecodes()
             pipeline.tick(RefreshTick(presentation: 1.01 + Double(frame) / 60, refresh: 1.0 / 60, drawable: nil))
         }
-        #expect(pipeline.upscalerStatus == .on(.spatial))
+        #expect(pipeline.upscalerStatus == .on(.pearl))
         #expect(pipeline.isSupersampling)
         #expect(pipeline.counters().upscale?.isSupersampling == true)
         #expect(pipeline.counters().upscale?.internalWidth == 128)
-    }
-
-    @Test func withoutMetalFXSpatialRunsAsSharpenOnlyAndReportsUnavailable() throws {
-        let clock = VirtualClock()
-        let options = VideoRenderOptions(upscaler: UpscalerSettings(enabled: true, mode: .spatial, supersamplingLevel: 2))
-        let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, options: options, clock: clock.reading, metalFX: MetalFXSupport.none))
-        defer { pipeline.invalidate() }
-        pipeline.useOffscreenSize(width: 128, height: 128)
-        var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
-        clock.set(1)
-        #expect(pipeline.enqueue(try stream.sample(0)))
-        pipeline.waitForDecodes()
-        pipeline.tick(RefreshTick(presentation: 1.02, refresh: 1.0 / 60, drawable: nil))
-        #expect(pipeline.upscalerStatus == .unavailable)
-        #expect(!pipeline.isSupersampling)
-        #expect(pipeline.counters().upscale == UpscalerSizes(mode: .sharpen, internalWidth: 64, internalHeight: 64, presentationWidth: 128, presentationHeight: 128))
-        // Sharpen only itself is no fallback.
-        pipeline.setUpscaler(UpscalerSettings(enabled: true, mode: .sharpen))
-        clock.set(1.05)
-        #expect(pipeline.enqueue(try stream.sample(1)))
-        pipeline.waitForDecodes()
-        pipeline.tick(RefreshTick(presentation: 1.06, refresh: 1.0 / 60, drawable: nil))
-        #expect(pipeline.upscalerStatus == .on(.sharpen))
     }
 
     @Test func theDisplayLayerReportsARequestedUpscalerAsUnavailable() async {

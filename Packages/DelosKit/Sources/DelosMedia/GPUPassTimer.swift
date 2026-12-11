@@ -27,11 +27,11 @@ struct GPUPassTimes: Sendable, Equatable {
 /// Times the passes of a drawing apart with the GPU's timestamp counter (``StreamPerf``'s breakdown; debug builds). The
 /// pipeline cache shows it each pass descriptor before the encoder is made (``GPUPassObserver``), and it attaches two
 /// samples of a counter sample buffer: the start and the end of a render pass's fragment stage (where a full-screen
-/// pass spends much of its time on a tile-based GPU). Vertex work and other unsampled
-/// stages are not included. MetalFX encodes its own passes without a descriptor.
+/// pass spends much of its time on a tile-based GPU), or of a compute pass (DELOS Pearl's). Vertex work and other
+/// unsampled stages are not included.
 ///
 /// These are elapsed GPU timestamps, not active shader time. The residual command-buffer time cannot be attributed
-/// solely to MetalFX or the compositor.
+/// to one pass or to the compositor.
 ///
 /// ``begin()``, the observer's calls and ``end()`` come from the thread that draws; ``times(of:)`` from the command
 /// buffer's completion handler.
@@ -91,6 +91,13 @@ final class GPUPassTimer: GPUPassObserver, @unchecked Sendable {
         attachment.endOfVertexSampleIndex = MTLCounterDontSample
         attachment.startOfFragmentSampleIndex = index
         attachment.endOfFragmentSampleIndex = index + 1
+    }
+
+    func willEncode(_ pass: GPUPass, compute: MTLComputePassDescriptor) {
+        guard let index = take(pass), let attachment = compute.sampleBufferAttachments[0] else { return }
+        attachment.sampleBuffer = buffer
+        attachment.startOfEncoderSampleIndex = index
+        attachment.endOfEncoderSampleIndex = index + 1
     }
 
     /// The index of the pass's first sample; nil outside a drawing or beyond its samples.

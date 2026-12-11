@@ -15,16 +15,18 @@ public enum VideoScaleMode: String, CaseIterable, Sendable {
     }
 }
 
-/// The upscaler's methods. Declaration order is the stream menu's Mode row order, and ``index`` the renderer's mode number.
+/// The upscaler's methods (DELOS for Android's `UpscalerMode.java`). Declaration order is the stream menu's Mode row
+/// order, and ``index`` the renderer's mode number.
 public enum UpscalerMode: String, CaseIterable, Sendable {
-    /// MetalFX Spatial (`MTLFXSpatialScaler`) on the current frame.
-    case spatial = "standard"
+    /// DELOS Pearl: the pretrained FSRCNNX network on the luma (``MetalPearl``; owner 2026-12-06: the one upscaler).
+    case pearl
     /// No scaling: one contrast-adaptive sharpen pass at the stream's own resolution.
     case sharpen
 
-    /// The stored value's mode; retired and unknown values resolve to Spatial.
+    /// The stored value's mode; anything else (the MetalFX modes of earlier builds, an unknown value) is DELOS Pearl
+    /// (`UpscalerMode.fromValue`).
     public init(value: String) {
-        self = Self(rawValue: value) ?? .spatial
+        self = value == Self.sharpen.rawValue ? .sharpen : .pearl
     }
 
     /// The mode at a stream menu position, clamped into the list.
@@ -46,17 +48,22 @@ public enum UpscalerMode: String, CaseIterable, Sendable {
 public struct UpscalerSettings: Sendable, Equatable {
     public var enabled: Bool
     public var mode: UpscalerMode
-    /// 0–100; the shaders take it as 0–1.
+    /// 0–100, extra sharpening on top of what the mode does itself (``effectiveSharpness``); the shaders take it as 0–1.
     public var sharpness: Int { didSet { sharpness = Self.clampSharpness(sharpness) } }
     /// 1 (4/3 of the view, the "1.33×" choice) or 2 (twice the view).
     public var supersamplingLevel: Int { didSet { supersamplingLevel = Self.clampLevel(supersamplingLevel) } }
 
-    public init(enabled: Bool = false, mode: UpscalerMode = .spatial, sharpness: Int = 50, supersamplingLevel: Int = 1) {
+    public init(enabled: Bool = false, mode: UpscalerMode = .pearl, sharpness: Int = 0, supersamplingLevel: Int = 1) {
         self.enabled = enabled
         self.mode = mode
         self.sharpness = Self.clampSharpness(sharpness)
         self.supersamplingLevel = Self.clampLevel(supersamplingLevel)
     }
+
+    /// The sharpening the drawing does, 0–100 (Android `MediaCodecDecoderRenderer.effectiveSharpness`; owner,
+    /// 2026-12-06): DELOS Pearl has its own (``MetalPearl/ownSharpness``) and the setting is the presentation's on top;
+    /// Sharpen only starts from the same 50 %, the setting adding up to the other half.
+    public var effectiveSharpness: Int { mode == .sharpen ? 50 + sharpness / 2 : sharpness }
 
     /// Clamped into 0–100.
     static func clampSharpness(_ value: Int) -> Int { max(0, min(100, value)) }
@@ -115,7 +122,7 @@ public enum UpscalerStatus: Sendable, Equatable {
     /// Running with this method.
     case on(UpscalerMode)
     /// Requested but impossible here: the display layer renderer has no upscaler, or the upscaler failed (the picture is
-    /// drawn directly), or this device lacks the MetalFX scaler of the chosen mode (Sharpen only runs instead).
+    /// drawn directly).
     case unavailable
 
     /// Starting or stopping: the on/off switch waits.

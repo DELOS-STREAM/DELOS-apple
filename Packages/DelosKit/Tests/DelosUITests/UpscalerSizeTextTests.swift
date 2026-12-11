@@ -13,7 +13,7 @@ import Testing
     private let iPad11 = StreamDevice(pixelWidth: 1668, pixelHeight: 2420, maxFramesPerSecond: 120, decodable: [.h264, .hevc])
     private let tv = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 60, decodable: [.h264, .hevc])
 
-    private func upscaled(_ resolution: StreamResolution? = nil, mode: String = "standard", level: String = "1") -> StreamSettings {
+    private func upscaled(_ resolution: StreamResolution? = nil, mode: String = "pearl", level: String = "1") -> StreamSettings {
         var settings = StreamSettings(resolution: resolution)
         settings.set(.upscaler, .bool(true))
         settings.set(.upscalerMode, .text(mode))
@@ -75,10 +75,8 @@ import Testing
         // A TV's own 1080p is supersampled
         #expect(help("list_resolution", upscaled(StreamResolution(width: 1920, height: 1080)), on: tv)
             .contains(L("help_note_upscaler_supersamples", "1920 × 1080", "2560 × 1440", "1920 × 1080")))
-        // Without MetalFX Sharpen only runs and says so instead
-        var noMetalFX = iPad13
-        noMetalFX.metalFX = MetalFXSupport.none
-        #expect(!help("list_resolution", upscaled(), on: noMetalFX).contains(note))
+        // Sharpen only never scales: no note
+        #expect(!help("list_resolution", upscaled(mode: "sharpen"), on: iPad13).contains(note))
     }
 
     @Test func theSupersamplingLevelsNameThisDisplaysSizes() {
@@ -110,8 +108,11 @@ import Testing
         #expect(form13.catalogRow("list_sgsr_supersampling_level")?.impact == .quiet)
         let form11 = StreamSettingsForm(settings: upscaled(StreamResolution(width: 2420, height: 1668)), device: iPad11)
         #expect(form11.catalogRow("list_sgsr_supersampling_level")?.impact == SettingImpact(gpu: .low, latency: .low, network: .none))
-        let spatial = StreamSettingsForm(settings: upscaled(), device: iPad13)
-        #expect(spatial.catalogRow("list_sgsr_quality")?.impact == SettingImpact(gpu: .low, latency: .low, network: .none))
+        // DELOS Pearl's network costs more than Sharpen only's pass (SettingsImpact.kt `mode`)
+        let pearl = StreamSettingsForm(settings: upscaled(), device: iPad13)
+        #expect(pearl.catalogRow("list_sgsr_quality")?.impact == SettingImpact(gpu: .medium, latency: .low, network: .none))
+        let sharpen = StreamSettingsForm(settings: upscaled(mode: "sharpen"), device: iPad13)
+        #expect(sharpen.catalogRow("list_sgsr_quality")?.impact == SettingImpact(gpu: .low, latency: .low, network: .none))
     }
 
     // MARK: The stream menu and the statistics
@@ -119,10 +120,9 @@ import Testing
     @Test func theMenuKeepsSupersamplingWhereALevelFits() {
         func upscaler(_ stream: StreamResolution, on device: StreamDevice, level: Int) -> RendererUpscaler {
             var options = VideoRenderOptions()
-            options.upscaler = UpscalerSettings(enabled: true, mode: .spatial, supersamplingLevel: level)
+            options.upscaler = UpscalerSettings(enabled: true, mode: .pearl, supersamplingLevel: level)
             let plan = UpscalerSizePlan(
-                stream: stream, displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, scaleMode: .fit,
-                support: device.metalFX)
+                stream: stream, displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, scaleMode: .fit)
             return RendererUpscaler(renderer: RendererChoice.layer.makeRenderer(pacing: .phaseLock, fps: 60, options: options), sizePlan: plan)
         }
         // A 2× that does not fit on the 11" iPad still offers the 1.33× that does

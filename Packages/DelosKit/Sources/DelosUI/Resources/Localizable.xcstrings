@@ -39675,61 +39675,126 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Určuje, jak upscaler rekonstruuje detaily. Jednodušší filtry zatěžují GPU méně; časové režimy využívají i předchozí snímky. Pokud zařízení nestíhá, použij lehčí režim."
+            "value": "Pearl dopočítá detaily malou neuronovou sítí; Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legt fest, wie der Upscaler Details rekonstruiert. Einfachere Filter brauchen weniger GPU-Zeit; temporale Modi nutzen zusätzlich vorherige Frames. Wähle einen leichteren Modus, wenn das Gerät nicht mithalten kann."
+            "value": "Pearl rekonstruiert Details mit einem kleinen neuronalen Netz; „Nur schärfen“ behält die Stream-Größe und schärft nur, mit weniger GPU-Last."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chooses how the upscaler reconstructs detail. Simpler filters use less GPU time; temporal modes also use previous frames. Use a lighter mode if the device cannot keep up."
+            "value": "Pearl rebuilds detail with a small neural network; Sharpen only keeps the stream's size and only sharpens, for less GPU time."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige cómo reconstruye el detalle el escalador. Los filtros más simples usan menos tiempo de GPU; los modos temporales también usan fotogramas anteriores. Usa un modo más ligero si el dispositivo no da abasto."
+            "value": "Pearl reconstruye el detalle con una pequeña red neuronal; Solo nitidez mantiene el tamaño del stream y solo aplica nitidez, con menos GPU."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisit comment l'upscaler reconstruit les détails. Les filtres simples utilisent moins de temps GPU ; les modes temporels utilisent aussi les images précédentes. Choisis un mode plus léger si l'appareil ne suit pas."
+            "value": "Pearl reconstruit les détails avec un petit réseau neuronal ; Netteté seule garde la taille du stream et ne fait qu’affiner, avec moins de GPU."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アップスケーラーがディテールを再構成する方法を選びます。シンプルなフィルターほどGPU時間が少なく、テンポラルモードは前のフレームも利用します。デバイスの処理が追いつかない場合は軽いモードを使ってください。"
+            "value": "Pearl は小さなニューラルネットワークでディテールを再構成します。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "업스케일러가 디테일을 복원하는 방식을 선택해요. 단순한 필터는 GPU 시간을 덜 쓰고, 시간적 모드는 이전 프레임도 활용해요. 기기가 따라가지 못하면 더 가벼운 모드를 사용하세요."
+            "value": "Pearl은 작은 신경망으로 디테일을 복원해요. 선명화만은 스트림 크기를 유지하고 선명하게만 해서 GPU를 덜 써요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Define como o upscaler reconstrói os detalhes. Filtros mais simples usam menos tempo de GPU; os modos temporais também usam quadros anteriores. Use um modo mais leve se o dispositivo não der conta."
+            "value": "O Pearl reconstrói detalhes com uma pequena rede neural; Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Визначає, як апскейлер відновлює деталі. Простіші фільтри менше навантажують GPU; темпоральні режими також використовують попередні кадри. Обери легший режим, якщо пристрій не встигає."
+            "value": "Pearl відновлює деталі невеликою нейромережею; «Лише різкість» зберігає розмір трансляції й лише додає різкість, з меншим навантаженням на GPU."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择超分重建细节的方式。较简单的滤镜占用更少GPU时间；时间模式还会利用之前的帧。如果设备跟不上，请使用更轻量的模式。"
+            "value": "Pearl 用小型神经网络重建细节；仅锐化保持串流尺寸，只做锐化，GPU 负载更低。"
+          }
+        }
+      }
+    },
+    "help_list_sgsr_quality_pearl": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuronové zvětšení na základě FSRCNNX; nejostřejší detaily, víc práce pro GPU."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuronale Hochskalierung auf Basis von FSRCNNX; schärfste Details, mehr GPU-Last."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FSRCNNX-based neural upscale; sharpest detail, more GPU."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalado neuronal basado en FSRCNNX; más detalle, más carga de GPU."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mise à l’échelle neuronale basée sur FSRCNNX ; détails les plus nets, plus de GPU."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FSRCNNX ベースのニューラル拡大。最もシャープですが GPU 負荷が増えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FSRCNNX 기반 신경망 업스케일. 가장 선명하지만 GPU를 더 써요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upscale neural baseado no FSRCNNX; detalhes mais nítidos, mais uso de GPU."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нейронне збільшення на основі FSRCNNX; найчіткіші деталі, більше навантаження на GPU."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基于 FSRCNNX 的神经网络放大；细节最清晰，GPU 负载更高。"
           }
         }
       }
@@ -40900,71 +40965,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "触控定位鼠标；左右键互换。"
-          }
-        }
-      }
-    },
-    "help_note_metalfx_unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX na tomto zařízení není k dispozici: místo něj běží Jen zostření."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX ist auf diesem Gerät nicht verfügbar: Stattdessen läuft „Nur schärfen“."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX is not available on this device: Sharpen only runs instead."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX no está disponible en este dispositivo: se usa Solo nitidez en su lugar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX n’est pas disponible sur cet appareil : Netteté seule est utilisé à la place."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このデバイスではMetalFXを使用できません。代わりに「シャープのみ」が動作します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 기기에서는 MetalFX를 쓸 수 없어요. 대신 선명화만 모드가 동작해요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX não está disponível neste dispositivo: Apenas nitidez é usado no lugar."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX недоступний на цьому пристрої: замість нього працює «Лише різкість»."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此设备不支持 MetalFX：将改用仅锐化。"
           }
         }
       }
@@ -42529,6 +42529,71 @@
         }
       }
     },
+    "help_seekbar_sgsr_sharpness": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přidá zostření navíc k vlastnímu zostření DELOS Pearl, které je vždy zapnuté. 0 nepřidá nic; příliš mnoho může udělat hrany ostré nebo zrnité. U režimu Jen zostření se přičte k jeho vlastním 50 %%."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fügt zusätzliche Schärfe zur eigenen, immer aktiven Schärfe von DELOS Pearl hinzu. 0 fügt nichts hinzu; zu viel kann Kanten hart oder verrauscht wirken lassen. Bei „Nur schärfen“ kommt sie zu den 50 %% des Modus hinzu."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds extra sharpening on top of DELOS Pearl's own, which is always on. 0 adds nothing; too much can make edges look harsh or noisy. In Sharpen only it adds to the mode's own 50%%."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade nitidez extra a la propia de DELOS Pearl, que siempre está activa. 0 no añade nada; demasiada puede endurecer los bordes o añadir ruido. En Solo nitidez se suma al 50 %% propio del modo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute de la netteté en plus de celle de DELOS Pearl, toujours active. 0 n’ajoute rien ; trop peut durcir les contours ou ajouter du bruit. En Netteté seule, elle s’ajoute aux 50 %% du mode."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常にオンの DELOS Pearl 自身のシャープに、さらにシャープを追加します。0 では何も追加しません。強すぎると輪郭が硬く、ノイズっぽく見えることがあります。 シャープのみでは、モード自体の 50%% に加算されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "항상 켜져 있는 DELOS Pearl 자체 선명도에 추가 선명도를 더해요. 0이면 더하지 않아요. 너무 높으면 가장자리가 거칠거나 노이즈가 생길 수 있어요. 선명화만에서는 모드 자체의 50%%에 더해져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adiciona nitidez extra à própria do DELOS Pearl, que está sempre ativa. 0 não adiciona nada; demais pode deixar as bordas duras ou com ruído. Em Apenas nitidez, soma-se aos 50 %% do próprio modo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додає різкість понад власну різкість DELOS Pearl, яка завжди ввімкнена. 0 нічого не додає; забагато може зробити краї різкими або шумними. У режимі «Лише різкість» додається до власних 50 %% режиму."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在始终开启的 DELOS Pearl 自带锐化之上再添加锐化。0 不添加；过多会使边缘生硬或产生噪点。在仅锐化模式下，叠加在该模式自带的 50%% 之上。"
+          }
+        }
+      }
+    },
     "help_seekbar_touch_sensitivity_opacity_x": {
       "extractionState": "manual",
       "localizations": {
@@ -43110,136 +43175,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 超过超分上限 %2$@ 像素：不进行超采样。"
-          }
-        }
-      }
-    },
-    "help_upscaler_mode_metalfx_spatial": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prostorové zvětšení aktuálního snímku. Málo zatěžuje GPU. Doporučeno."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Räumliche Hochskalierung des aktuellen Frames. Wenig GPU-Last. Empfohlen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spatial upscaling of the current frame. Light on the GPU. Recommended."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escalado espacial del fotograma actual. Consume poca GPU. Recomendado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mise à l’échelle spatiale de l’image courante. Coûte peu de GPU. Recommandé."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "現在のフレームを空間的にアップスケールします。GPU負荷は小さいです。推奨のモードです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "현재 프레임을 공간적으로 업스케일해요. GPU를 적게 써요. 권장하는 모드예요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upscaling espacial do quadro atual. Custa pouca GPU. Recomendado."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Просторове масштабування поточного кадру. Мало навантажує GPU. Рекомендовано."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "对当前帧进行空间超分。GPU 开销小。推荐使用。"
-          }
-        }
-      }
-    },
-    "help_upscaler_sharpness": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontrastně adaptivní zostření po zvětšení. 0 ho vypne. V režimu Jen zostření je to celý efekt. Změny z menu platí jednu relaci."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontrastadaptive Schärfung nach dem Hochskalieren. 0 deaktiviert sie. Bei „Nur schärfen“ ist sie der gesamte Effekt. Änderungen im Menü gelten eine Sitzung lang."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contrast-adaptive sharpening after upscaling. 0 disables it. In Sharpen only it is the whole effect. Menu changes last one session."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nitidez adaptativa al contraste tras el escalado. 0 la desactiva. En Solo nitidez es todo el efecto. Los cambios desde el menú duran una sesión."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accentuation adaptative au contraste après la mise à l’échelle. 0 la désactive. Avec Netteté seule, c’est tout l’effet. Les changements du menu durent une session."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アップスケール後のコントラスト適応シャープ化です。0で無効になります。「シャープのみ」では、これが効果のすべてです。メニューでの変更は1セッションのみ有効です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "업스케일 후 대비 적응형 선명화예요. 0이면 꺼져요. 선명화만 모드에서는 이것이 효과 전부예요. 메뉴에서 바꾼 내용은 한 세션 동안만 유지돼요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nitidez adaptativa ao contraste após o upscaling. 0 a desativa. Em Apenas nitidez, é o efeito inteiro. Mudanças pelo menu valem por uma sessão."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Контрастно-адаптивне підвищення різкості після масштабування. 0 вимикає його. У режимі «Лише різкість» це весь ефект. Зміни з меню діють одну сесію."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "超分之后的对比度自适应锐化。0 表示关闭。在仅锐化模式下，它就是全部效果。在菜单中的更改仅在本次会话内有效。"
           }
         }
       }
@@ -94499,6 +94434,71 @@
         }
       }
     },
+    "sgsr_quality_pearl": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl"
+          }
+        }
+      }
+    },
     "sgsr_quality_sharpen": {
       "extractionState": "manual",
       "localizations": {
@@ -103698,61 +103698,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zvýšení rozlišení"
+            "value": "Pearl"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hochskalierung"
+            "value": "Pearl"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler"
+            "value": "Pearl"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escalado"
+            "value": "Pearl"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mise à échelle"
+            "value": "Pearl"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アップスケール"
+            "value": "Pearl"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "업스케일링"
+            "value": "Pearl"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aumento de resolução"
+            "value": "Pearl"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Масштабування"
+            "value": "Pearl"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面升频"
+            "value": "Pearl"
           }
         }
       }
@@ -104858,6 +104858,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开或关闭 Delos 屏幕键盘：方向键移动，%1$@ 输入，%2$@ 关闭。不是系统键盘（更多）。"
+          }
+        }
+      }
+    },
+    "stream_help_delos_pearl": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zvětší stream s nízkým rozlišením, nebo udělá supersampling nativního. Stojí výkon GPU; projeví se hned a uloží se."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skaliert hoch oder supersampelt native Streams. Kostet GPU-Zeit; gilt sofort, wird gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upscales a low-resolution stream, or supersamples a native one. Costs GPU time; applies live and is kept."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala un stream de baja resolución o aplica supermuestreo a uno nativo. Consume tiempo de GPU; se aplica en directo y se conserva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agrandit un stream peu défini ou fait du supersampling. Coût GPU ; effet immédiat, gardé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低解像度のストリームをアップスケールするか、ネイティブ解像度のストリームをスーパーサンプリングします。GPU時間を消費します。リアルタイムに適用され、保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "낮은 해상도의 스트림을 업스케일하거나 기본 해상도 스트림을 슈퍼샘플링해요. GPU 시간을 쓰며 실시간으로 적용되고 저장돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amplia streams menores ou suaviza nativos com supersampling. Usa GPU; aplica e salva na hora."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Апскейлить стрім низької роздільної здатності або робить суперсемплінг рідного. Навантажує GPU; застосовується наживо й зберігається."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将低分辨率串流超分，或对原生分辨率串流进行超采样。会占用 GPU 时间；实时生效并保留。"
           }
         }
       }
@@ -106292,6 +106357,71 @@
         }
       }
     },
+    "stream_help_sharpness": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostření navíc k vlastnímu zostření Pearl; 0 nepřidá nic. U Jen zostření se přičte k jeho 50 %%. Uloží se."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusätzliche Schärfe zur eigenen von Pearl; 0 fügt nichts hinzu. Bei „Nur schärfen“ zu den 50 %% des Modus. Gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra sharpening on top of Pearl's own; 0 adds none. In Sharpen only it adds to the mode's 50 %%. Kept."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nitidez extra sobre la propia de Pearl; 0 no añade nada. En Solo nitidez se suma al 50 %% del modo. Se guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netteté en plus de celle de Pearl ; 0 n’ajoute rien. En Netteté seule, s’ajoute aux 50 %% du mode. Enregistré."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl 自身のシャープに追加するシャープ。0 で追加なし。シャープのみではモードの 50%% に加算。保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pearl 자체 선명도에 더하는 추가 선명도예요. 0이면 추가 없음. 선명화만에서는 모드의 50%%에 더해져요. 저장돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nitidez extra além da própria do Pearl; 0 não adiciona nada. Em Apenas nitidez, soma-se aos 50 %% do modo. Salvo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Різкість понад власну різкість Pearl; 0 нічого не додає. У «Лише різкість» додається до 50 %% режиму. Зберігається."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Pearl 自带锐化之上的额外锐化；0 不添加。仅锐化模式下叠加在其 50%% 之上。会保存。"
+          }
+        }
+      }
+    },
     "stream_help_supersampling": {
       "extractionState": "manual",
       "localizations": {
@@ -106548,136 +106678,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "开关自定义触摸灵敏度并保留；在设置中调整。"
-          }
-        }
-      }
-    },
-    "stream_help_upscaler": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zvětší stream s nízkým rozlišením, nebo udělá supersampling nativního. Stojí výkon GPU; projeví se hned a uloží se."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skaliert hoch oder supersampelt native Streams. Kostet GPU-Zeit; gilt sofort, wird gespeichert."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upscales a low-resolution stream, or supersamples a native one. Costs GPU time; applies live and is kept."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escala un stream de baja resolución o aplica supermuestreo a uno nativo. Consume tiempo de GPU; se aplica en directo y se conserva."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agrandit un stream peu défini ou fait du supersampling. Coût GPU ; effet immédiat, gardé."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "低解像度のストリームをアップスケールするか、ネイティブ解像度のストリームをスーパーサンプリングします。GPU時間を消費します。リアルタイムに適用され、保存されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "낮은 해상도의 스트림을 업스케일하거나 기본 해상도 스트림을 슈퍼샘플링해요. GPU 시간을 쓰며 실시간으로 적용되고 저장돼요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Amplia streams menores ou suaviza nativos com supersampling. Usa GPU; aplica e salva na hora."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Апскейлить стрім низької роздільної здатності або робить суперсемплінг рідного. Навантажує GPU; застосовується наживо й зберігається."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将低分辨率串流超分，或对原生分辨率串流进行超采样。会占用 GPU 时间；实时生效并保留。"
-          }
-        }
-      }
-    },
-    "stream_help_upscaler_sharpness": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Závěrečné zostření. 0 ho vypne. V režimu Jen zostření je to celý efekt. Platí pro tento stream."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abschließende Schärfung. 0 deaktiviert sie. Bei „Nur schärfen“ ist sie der gesamte Effekt. Gilt für diesen Stream."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Final sharpening. 0 disables it. In Sharpen only it is the whole effect. Lasts for this stream."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nitidez final. 0 la desactiva. En Solo nitidez es todo el efecto. Dura lo que dure este stream."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accentuation finale. 0 la désactive. Avec Netteté seule, c’est tout l’effet. Dure le temps de ce stream."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最終のシャープ化です。0で無効になります。「シャープのみ」では、これが効果のすべてです。このストリームの間だけ有効です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "마지막 선명화 단계예요. 0이면 꺼져요. 선명화만 모드에서는 이것이 효과 전부예요. 이번 스트림 동안 유지돼요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nitidez final. 0 a desativa. Em Só nitidez, é o efeito inteiro. Vale neste stream."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фінальне підвищення різкості. 0 вимикає його. У режимі «Лише різкість» це весь ефект. Діє для цього стріму."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最终锐化。0 表示关闭锐化。在仅锐化模式下，它就是全部效果。仅对本次串流有效。"
           }
         }
       }
@@ -113572,132 +113572,67 @@
         }
       }
     },
-    "stream_menu_title_supersampling": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supersampling"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supersampling"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supersampling"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supermuestreo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supersampling"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スーパーサンプリング"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "슈퍼샘플링"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supersampling"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Суперсемплінг"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "超采样"
-          }
-        }
-      }
-    },
     "stream_menu_title_upscaler": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler"
+            "value": "DELOS Pearl"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler"
+            "value": "DELOS Pearl"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler"
+            "value": "DELOS Pearl"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escalador"
+            "value": "DELOS Pearl"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler"
+            "value": "DELOS Pearl"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アップスケーラー"
+            "value": "DELOS Pearl"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "업스케일러"
+            "value": "DELOS Pearl"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler"
+            "value": "DELOS Pearl"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Апскейлер"
+            "value": "DELOS Pearl"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "超分"
+            "value": "DELOS Pearl"
           }
         }
       }
@@ -116818,6 +116753,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "帧生成"
+          }
+        }
+      }
+    },
+    "subtitle_sgsr": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upscaler"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upscaler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upscaler"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upscaler"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップスケーラー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업스케일러"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upscaler"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Апскейлер"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超分辨率"
           }
         }
       }
@@ -125467,67 +125467,132 @@
         }
       }
     },
+    "title_sgsr": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl"
+          }
+        }
+      }
+    },
     "title_sgsr_quality": {
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Režim upscaleru"
+            "value": "Režim"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler-Modus"
+            "value": "Modus"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler mode"
+            "value": "Mode"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modo del escalador"
+            "value": "Modo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mode d’upscaler"
+            "value": "Mode"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アップスケーラーモード"
+            "value": "モード"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "업스케일러 모드"
+            "value": "모드"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modo do upscaler"
+            "value": "Modo"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Режим апскейлера"
+            "value": "Режим"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "超分模式"
+            "value": "模式"
           }
         }
       }
@@ -125538,61 +125603,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ostrost upscaleru"
+            "value": "Ostrost"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schärfe des Upscalers"
+            "value": "Schärfe"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscaler sharpness"
+            "value": "Sharpness"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nitidez del escalador"
+            "value": "Nitidez"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Netteté de l’upscaler"
+            "value": "Netteté"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アップスケーラーのシャープネス"
+            "value": "シャープネス"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "업스케일러 선명도"
+            "value": "선명도"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nitidez do upscaler"
+            "value": "Nitidez"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Різкість апскейлера"
+            "value": "Різкість"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "超分锐度"
+            "value": "锐度"
           }
         }
       }
@@ -126698,71 +126763,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示所有帧率"
-          }
-        }
-      }
-    },
-    "title_upscaler": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upscaler"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upscaler"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upscaler"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escalador"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upscaler"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アップスケーラー"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "업스케일러"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upscaler"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Апскейлер"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "超分"
           }
         }
       }
@@ -135292,71 +135292,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更改开关或选择继续"
-          }
-        }
-      }
-    },
-    "upscaler_mode_metalfx_spatial": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
           }
         }
       }

@@ -32,8 +32,8 @@ struct ImpactContext: Equatable {
     var pacing: String
     /// The upscaler (`checkbox_sgsr`), its mode (`list_sgsr_quality`) and sharpness.
     var upscaler = false
-    var mode = "standard"
-    var sharpness = 50
+    var mode = "pearl"
+    var sharpness = 0
     /// The next stream is supersampled on this display, and at 2× (the planned sizes, ``UpscalerSizePlan``): the level
     /// row does nothing otherwise.
     var supersampling = false
@@ -53,7 +53,7 @@ struct ImpactContext: Equatable {
     var pyro: Bool { codec == VideoCodec.pyroWave.rawValue }
     var periodMs: Double { 1000 / fps }
 
-    /// The upscaler pass in ms for the current mode, nil where there is no measurement (the MetalFX scalers).
+    /// The upscaler pass in ms for the current mode, nil where there is no measurement (DELOS Pearl).
     var upscalerMs: Double? {
         guard upscaler, mode == "sharpen" else { return nil }
         return ImpactTiming.sharpen
@@ -76,8 +76,8 @@ struct ImpactContext: Equatable {
     }
 }
 
-/// The measured cost of the sharpen (CAS) pass at 1080p on a phone GPU, used as a budget estimate. MetalFX Spatial's
-/// chips are qualitative because its cost has not been measured.
+/// The measured cost of the sharpen (CAS) pass at 1080p on a phone GPU, used as a budget estimate. DELOS Pearl's chips
+/// are qualitative (SettingsImpact.kt of DELOS for Android).
 enum ImpactTiming {
     static let sharpen = 0.31
 }
@@ -119,8 +119,10 @@ func settingImpact(id: String, context c: ImpactContext) -> SettingImpact? {
         case "warp2": return SettingImpact(gpu: .high, latency: .low, network: .high)
         default: return SettingImpact(gpu: .low, latency: .low, network: .none)
         }
+    // DELOS Pearl's network costs more than Sharpen only's one pass (SettingsImpact.kt `mode`)
     case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue:
-        return c.upscaler ? SettingImpact(gpu: .low, latency: .low, network: .none) : .quiet
+        guard c.upscaler else { return .quiet }
+        return SettingImpact(gpu: c.mode == "sharpen" ? .low : .medium, latency: .low, network: .none)
     case SettingKey.upscalerSharpness.rawValue:
         return !c.upscaler || c.sharpness == 0 ? .quiet : SettingImpact(gpu: .low, latency: .low, network: .none)
     case SettingKey.upscalerSupersampling.rawValue:

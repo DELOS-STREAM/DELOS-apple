@@ -117,7 +117,7 @@ import Testing
         counters.totalFrames = 60
         counters.onePercentLowFPS = 55
         counters.renderLatency = StageSummary(count: 60, averageMilliseconds: 10, p95Milliseconds: 12, maximumMilliseconds: 14)
-        counters.upscale = UpscalerSizes(mode: .spatial, internalWidth: 2560, internalHeight: 1440, presentationWidth: 2560, presentationHeight: 1440)
+        counters.upscale = UpscalerSizes(mode: .pearl, internalWidth: 2560, internalHeight: 1440, presentationWidth: 2560, presentationHeight: 1440)
         counters.upscalingMilliseconds = 2
         counters.gpuBusySkipped = 6
         counters.vrr = true

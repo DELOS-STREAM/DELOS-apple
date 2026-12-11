@@ -54,13 +54,11 @@ struct UpscaleRequest {
 /// What a drawing through the upscaler did, for the renderer's statistics and load decisions.
 /// Command buffers are thread-safe Metal objects; the report crosses into the pipeline's lock and completion handlers.
 struct UpscaleReport: @unchecked Sendable {
-    /// The mode that ran: the requested one, or Sharpen only where this device lacks its MetalFX scaler.
+    /// The mode that ran.
     var mode: UpscalerMode
     var dimensions: UpscalerDimensions
     /// True when this frame was upscaled now, false when an earlier upscaled picture was presented again.
     var fresh: Bool
-    /// The requested mode could not run here and Sharpen only stood in (the status is unavailable).
-    var fellBack = false
     /// Sharpen only: the conversion and the pass in command buffers of their own, so their GPU times are known apart
     /// (Android's `SharpenMeter` copy and pass spans).
     var preparation: (any MTLCommandBuffer)?
@@ -107,9 +105,8 @@ final class MetalFrameDrawer: @unchecked Sendable {
         var format: MTLPixelFormat
     }
 
-    /// `metalFX`: the MetalFX scalers to use, nil for those of `device` (tests pass ``MetalFXSupport/none``). `timed`: the
-    /// passes' GPU times are sampled (``passTimer``).
-    init?(device: (any MTLDevice)? = MTLCreateSystemDefaultDevice(), metalFX: MetalFXSupport? = nil, timed: Bool = false) {
+    /// `timed`: the passes' GPU times are sampled (``passTimer``).
+    init?(device: (any MTLDevice)? = MTLCreateSystemDefaultDevice(), timed: Bool = false) {
         guard let device, let queue = device.makeCommandQueue(),
               let library = try? device.makeDefaultLibrary(bundle: .module) else { return nil }
         var textureCache: CVMetalTextureCache?
@@ -120,7 +117,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
         self.queue = queue
         self.textureCache = textureCache
         cache = MetalPipelineCache(device: device, library: library)
-        upscaler = MetalUpscaler(cache: cache, support: metalFX ?? MetalFXSupport.probe(device))
+        upscaler = MetalUpscaler(cache: cache)
         passTimer = timed ? GPUPassTimer(device: device) : nil
         cache.passObserver = passTimer
     }
@@ -263,20 +260,18 @@ final class MetalFrameDrawer: @unchecked Sendable {
         request: UpscaleRequest
     ) -> Bool {
         let settings = request.settings
-        // Without the mode's MetalFX scaler Sharpen only stands in, and the status says the upscaler is unavailable
-        let mode = upscaler.support.effectiveMode(settings.mode)
+        let mode = settings.mode
         let format: MTLPixelFormat = wide ? .rgba16Float : .rgba8Unorm
         let key = UpscaleKey(
             sequence: request.sequence, mode: mode, presentationWidth: geometry.presentationWidth,
             presentationHeight: geometry.presentationHeight, level: settings.supersamplingLevel,
             sharpness: mode == .sharpen ? settings.sharpness : 0, format: format)
-        let sharpness = Float(settings.sharpness) / 100
-        let fellBack = mode == .sharpen && settings.mode != .sharpen
+        let sharpness = Float(settings.effectiveSharpness) / 100
         var report: UpscaleReport
         let picture: UpscaledPicture
         if let upscaled, upscaled.key == key {
             picture = upscaled.picture
-            report = UpscaleReport(mode: mode, dimensions: picture.dimensions, fresh: false, fellBack: fellBack)
+            report = UpscaleReport(mode: mode, dimensions: picture.dimensions, fresh: false)
         } else {
             if sourceTexture?.width != size.width || sourceTexture?.height != size.height || sourceTexture?.pixelFormat != format {
                 sourceTexture = cache.texture(format, width: size.width, height: size.height, usage: MetalUpscaler.sourceUsage)
@@ -295,7 +290,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
                 source: source, mode: mode, presentation: (geometry.presentationWidth, geometry.presentationHeight),
                 supersamplingLevel: settings.supersamplingLevel, commandBuffer: commandBuffer)
             else { return false }
-            report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true, fellBack: fellBack)
+            report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true)
             if sharpenOnly {
                 if sharpenedTexture?.width != size.width || sharpenedTexture?.height != size.height || sharpenedTexture?.pixelFormat != format {
                     sharpenedTexture = cache.texture(format, width: size.width, height: size.height, usage: [.renderTarget, .shaderRead])

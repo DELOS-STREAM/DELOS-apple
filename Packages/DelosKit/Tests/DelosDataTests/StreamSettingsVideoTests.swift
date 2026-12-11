@@ -10,7 +10,7 @@ import Testing
         let options = StreamSettings().videoRenderOptions(
             displayWidth: 2796, displayHeight: 1290, decodable: [.h264, .hevc], displaySupportsHDR: false)
         #expect(options.scaleMode == .fit)
-        #expect(options.upscaler == UpscalerSettings(enabled: false, mode: .spatial, sharpness: 50, supersamplingLevel: 1))
+        #expect(options.upscaler == UpscalerSettings(enabled: false, mode: .pearl, sharpness: 0, supersamplingLevel: 1))
         #expect(options.vrr == .auto && !options.reduceRefreshRate && !options.enforceDisplayMode && !options.hdr)
         #expect(options.frameRate == 60)
     }
@@ -19,7 +19,7 @@ import Testing
         var settings = StreamSettings(resolution: StreamResolution(width: 1920, height: 1080), fps: 120)
         settings.set(.videoScaleMode, .text("fill"))
         settings.set(.upscaler, .bool(true))
-        settings.set(.upscalerMode, .text("standard"))
+        settings.set(.upscalerMode, .text("pearl"))
         settings.set(.upscalerSharpness, .int(80))
         settings.set(.upscalerSupersampling, .text("2"))
         settings.set(.vrr, .text("on"))
@@ -27,19 +27,19 @@ import Testing
         settings.set(.enforceDisplayMode, .bool(true))
         let options = settings.videoRenderOptions(displayWidth: 2796, displayHeight: 1290, decodable: [.h264], displaySupportsHDR: true)
         #expect(options.scaleMode == .fill)
-        #expect(options.upscaler == UpscalerSettings(enabled: true, mode: .spatial, sharpness: 80, supersamplingLevel: 2))
+        #expect(options.upscaler == UpscalerSettings(enabled: true, mode: .pearl, sharpness: 80, supersamplingLevel: 2))
         #expect(options.vrr == .on && options.reduceRefreshRate && options.enforceDisplayMode)
         #expect(options.streamWidth == 1920 && options.streamHeight == 1080 && options.frameRate == 120)
     }
 
     @MainActor
-    @Test(arguments: ["temporal", "temporal-quality", "neural", "high"])
-    func retiredStoredModesBecomeSpatial(value: String) throws {
+    @Test(arguments: ["standard", "temporal", "temporal-quality", "neural", "high"])
+    func retiredStoredModesBecomePearl(value: String) throws {
         var stored = StreamSettings()
         stored.values[SettingKey.upscalerMode.rawValue] = .text(value)
         let settings = try JSONDecoder().decode(StreamSettings.self, from: JSONEncoder().encode(stored))
-        #expect(settings.text(.upscalerMode) == "standard")
-        #expect(settings.upscalerSettings.mode == .spatial)
+        #expect(settings.text(.upscalerMode) == "pearl")
+        #expect(settings.upscalerSettings.mode == .pearl)
 
         var game = GameSettingsOverride()
         game.values[SettingKey.upscalerMode.rawValue] = .text(value)
@@ -47,8 +47,8 @@ import Testing
         var profile = StreamSettings()
         profile.set(.upscalerMode, .text("sharpen"))
         let appSettings = decoded.merged(onto: profile)
-        #expect(appSettings.text(.upscalerMode) == "standard")
-        #expect(appSettings.upscalerSettings.mode == .spatial)
+        #expect(appSettings.text(.upscalerMode) == "pearl")
+        #expect(appSettings.upscalerSettings.mode == .pearl)
         #expect(decoded.keys.contains(GameSettingsOverride.Key(.upscalerMode)!))
 
         let suite = "retired-upscaler-test-\(UUID())"
@@ -56,8 +56,8 @@ import Testing
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(value, forKey: SettingKey.upscalerMode.rawValue)
         let console = PlayStationSettings(defaults: defaults).streamSettings
-        #expect(console.text(.upscalerMode) == "standard")
-        #expect(console.upscalerSettings.mode == .spatial)
+        #expect(console.text(.upscalerMode) == "pearl")
+        #expect(console.upscalerSettings.mode == .pearl)
     }
 
     @Test func hdrNeedsAnHDRDisplayAndA10BitFormat() {

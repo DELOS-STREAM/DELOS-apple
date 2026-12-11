@@ -14,7 +14,7 @@ final class MetalTideCamera {
     let gridWidth: Int, gridHeight: Int
     private let tilesWidth: Int, tilesHeight: Int
     private var levelWidth = [Int](repeating: 0, count: 3), levelHeight = [Int](repeating: 0, count: 3)
-    private let kernels: TideKernels
+    private let kernels: MetalComputeKernels
     /// The pyramids at 1/2, 1/4, 1/8 of the luma size, the search's levels, its row results, its median, the ladder and the
     /// result (TideCamera.java:106-109, 268-284).
     private let older: [any MTLTexture], newer: [any MTLTexture], search: [any MTLTexture]
@@ -33,7 +33,7 @@ final class MetalTideCamera {
         let pair = Mutex(-1)
     }
 
-    init?(kernels: TideKernels, lumaWidth: Int, lumaHeight: Int, motionWidth: Int, motionHeight: Int, blockX: Int, blockY: Int) {
+    init?(kernels: MetalComputeKernels, lumaWidth: Int, lumaHeight: Int, motionWidth: Int, motionHeight: Int, blockX: Int, blockY: Int) {
         self.kernels = kernels
         self.lumaWidth = lumaWidth
         self.lumaHeight = lumaHeight

@@ -1,9 +1,9 @@
 import Foundation
 
-/// The sizes the upscaler works at, in pixels: the mode that runs, the size it reconstructs at (MetalFX's output, the
+/// The sizes the upscaler works at, in pixels: the mode that runs, the size it reconstructs at (DELOS Pearl's output, the
 /// internal size) and the picture's size on the view (the presentation size). The internal size is larger than the
-/// presentation while it supersamples and the stream's own size with Sharpen only; a stream as large as the picture or
-/// larger is sampled into it directly and reports the picture's size (``enlarges(width:height:)`` is then false).
+/// presentation while it supersamples and the stream's own size with Sharpen only; for a stream as large as the picture or
+/// larger it is the picture's size (``enlarges(width:height:)`` is then false).
 public struct UpscalerSizes: Sendable, Equatable {
     public var mode: UpscalerMode
     public var internalWidth: Int
@@ -22,7 +22,7 @@ public struct UpscalerSizes: Sendable, Equatable {
     /// Reconstructed larger than the picture, then reduced to it.
     public var isSupersampling: Bool { internalWidth > presentationWidth && internalHeight > presentationHeight }
 
-    /// A MetalFX scaler enlarges a stream of `width` × `height` (it only ever enlarges).
+    /// DELOS Pearl enlarges a stream of `width` × `height`.
     public func enlarges(width: Int, height: Int) -> Bool {
         mode != .sharpen && (internalWidth > width || internalHeight > height)
     }
@@ -37,17 +37,15 @@ public struct UpscalerSizes: Sendable, Equatable {
 
     /// The sizes the upscaler will use for a stream of `stream` pixels on a view of `view` pixels placed by `scaleMode`,
     /// as ``MetalUpscaler/upscale(source:mode:presentation:supersamplingLevel:commandBuffer:)``
-    /// decides them: the mode this GPU runs for `mode` (``MetalFXSupport/effectiveMode(_:)``), the presentation size
-    /// (``PictureGeometry``), the internal size (``UpscalerDimensions/plan(source:presentation:maxTextureSize:supersamplingLevel:)``:
-    /// supersampling only when the stream already has the picture's size and the larger size fits the limits) and MetalFX's
-    /// output, which keeps the stream's aspect ratio and the scaler's largest factor (``MetalUpscaler/scalerOutput(input:target:scales:)``).
+    /// decides them: the presentation size (``PictureGeometry``) and the internal size
+    /// (``UpscalerDimensions/plan(source:presentation:maxTextureSize:supersamplingLevel:)``: supersampling only when the
+    /// stream already has the picture's size and the larger size fits the limits), which DELOS Pearl writes.
     public static func plan(
         stream: (width: Int, height: Int), view: (width: Int, height: Int), scaleMode: VideoScaleMode, mode: UpscalerMode,
-        supersamplingLevel: Int, support: MetalFXSupport = .system, maxTextureSize: Int = 16_384
+        supersamplingLevel: Int, maxTextureSize: Int = 16_384
     ) -> UpscalerSizes {
         let geometry = PictureGeometry.make(video: stream, target: view, mode: scaleMode)
         let presentation = (width: geometry.presentationWidth, height: geometry.presentationHeight)
-        let mode = support.effectiveMode(mode)
         let d = UpscalerDimensions.plan(
             source: stream, presentation: presentation, maxTextureSize: maxTextureSize, supersamplingLevel: supersamplingLevel)
         guard mode != .sharpen else {
@@ -55,12 +53,8 @@ public struct UpscalerSizes: Sendable, Equatable {
                 mode: mode, internalWidth: stream.width, internalHeight: stream.height,
                 presentationWidth: presentation.width, presentationHeight: presentation.height)
         }
-        let output = MetalUpscaler.scalerOutput(
-            input: stream, target: (d.internalWidth, d.internalHeight), scales: support.scales(mode))
-        // Without an enlargement the stream is sampled into the picture directly; the drawing reports the planned size
-        let internalSize = output ?? (d.internalWidth, d.internalHeight)
         return UpscalerSizes(
-            mode: mode, internalWidth: internalSize.width, internalHeight: internalSize.height,
+            mode: mode, internalWidth: d.internalWidth, internalHeight: d.internalHeight,
             presentationWidth: d.presentationWidth, presentationHeight: d.presentationHeight)
     }
 
@@ -85,11 +79,4 @@ public struct UpscalerSizes: Sendable, Equatable {
 
     /// The internal size's pixel limit as a size (``UpscalerDimensions/maxInternalPixels``; each side is also at most 3840).
     public static let pixelLimit = (width: 3840, height: 2160)
-}
-
-extension MetalFXSupport {
-    /// A GPU with the Spatial scaler available or unavailable.
-    public static func scalers(spatial: Bool) -> MetalFXSupport {
-        MetalFXSupport(spatial: spatial)
-    }
 }

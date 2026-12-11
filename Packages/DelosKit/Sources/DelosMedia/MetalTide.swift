@@ -1,40 +1,6 @@
 import Metal
 import simd
 
-/// The compute pipelines of DELOS Tide's kernels (TideShaders.metal), made once per kernel.
-final class TideKernels {
-    let cache: MetalPipelineCache
-    private var pipelines: [String: any MTLComputePipelineState] = [:]
-
-    init(cache: MetalPipelineCache) { self.cache = cache }
-
-    /// Dispatches `kernel` over `size` threads in 8 × 8 threadgroups (the kernels bound-check), with `uniforms` at buffer 0
-    /// and `buffer` at buffer 1. False when the kernel cannot be made.
-    func dispatch<Uniforms: BitwiseCopyable>(
-        _ kernel: String, textures: [any MTLTexture], uniforms: Uniforms, buffer: (any MTLBuffer)? = nil,
-        size: (width: Int, height: Int), encoder: any MTLComputeCommandEncoder
-    ) -> Bool {
-        guard let pipeline = pipeline(kernel) else { return false }
-        encoder.setComputePipelineState(pipeline)
-        for (index, texture) in textures.enumerated() { encoder.setTexture(texture, index: index) }
-        var uniforms = uniforms
-        encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-        if let buffer { encoder.setBuffer(buffer, offset: 0, index: 1) }
-        encoder.dispatchThreadgroups(
-            MTLSize(width: (size.width + 7) / 8, height: (size.height + 7) / 8, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
-        return true
-    }
-
-    private func pipeline(_ kernel: String) -> (any MTLComputePipelineState)? {
-        if let existing = pipelines[kernel] { return existing }
-        guard let function = cache.library.makeFunction(name: kernel),
-              let made = try? cache.device.makeComputePipelineState(function: function) else { return nil }
-        pipelines[kernel] = made
-        return made
-    }
-}
-
 /// DELOS Tide's GPU half, ported from Android `Tide` (Tide.java; docs/FRAME_GENERATION.md there): the two newest game
 /// pictures in a ring at the output's size (after colour conversion, the upscaler and Ambient mode, so generated frames keep
 /// them), the motion between them at the luma size, and the frames between them. The plan (which time a refresh shows)
@@ -56,7 +22,7 @@ final class MetalTide {
     /// The driver's search window as its vectors show it (Tide.java:44): the pre-shift is held inside it.
     static let CAP_X: Float = 30, CAP_Y: Float = 25
 
-    private let kernels: TideKernels
+    private let kernels: MetalComputeKernels
     private var cache: MetalPipelineCache { kernels.cache }
     private(set) var ring: [any MTLTexture] = []
     private var newest = -1
@@ -76,7 +42,7 @@ final class MetalTide {
     /// The last drawing showed a generated frame (the anchor or a step), not a picture of the ring.
     private(set) var generated = false
 
-    init(cache: MetalPipelineCache) { kernels = TideKernels(cache: cache) }
+    init(cache: MetalPipelineCache) { kernels = MetalComputeKernels(cache: cache) }
 
     /// Forgets the pair (Tide.java:555): the next picture starts over.
     func reset() {
@@ -481,7 +447,7 @@ final class TideMotion {
 
     /// The luma of a new picture into `slot`, from the decoded plane `source` normalised by `range`.
     func luma(
-        source: any MTLTexture, range: SIMD2<Float>, slot: Int, kernels: TideKernels, encoder: any MTLComputeCommandEncoder
+        source: any MTLTexture, range: SIMD2<Float>, slot: Int, kernels: MetalComputeKernels, encoder: any MTLComputeCommandEncoder
     ) -> Bool {
         kernels.dispatch(
             "tideLumaPyramid", textures: [luma[slot], source, sharp[slot], scratch],
@@ -489,7 +455,7 @@ final class TideMotion {
     }
 
     /// The older luma moved by the pre-shift in ``shift`` (Tide.java:777-790), with its levels, into ``shiftedLuma``.
-    func shiftLuma(older: Int, sign: SIMD2<Float>, kernels: TideKernels, encoder: any MTLComputeCommandEncoder) -> Bool {
+    func shiftLuma(older: Int, sign: SIMD2<Float>, kernels: MetalComputeKernels, encoder: any MTLComputeCommandEncoder) -> Bool {
         kernels.dispatch(
             "tideLumaPyramid", textures: [shiftedLuma, sharp[older], scratch, shift],
             uniforms: TideLumaUniforms(range: SIMD2(0, 1), sign: sign, shifted: 1), size: (width, height), encoder: encoder)
@@ -497,7 +463,7 @@ final class TideMotion {
 
     /// The flow from the newer picture back to `older` (a luma with levels), per level into `output`.
     func estimate(
-        newer: Int, older: any MTLTexture, into output: [any MTLTexture], kernels: TideKernels,
+        newer: Int, older: any MTLTexture, into output: [any MTLTexture], kernels: MetalComputeKernels,
         encoder: any MTLComputeCommandEncoder
     ) -> Bool {
         for level in stride(from: Self.levels - 1, through: 0, by: -1) {

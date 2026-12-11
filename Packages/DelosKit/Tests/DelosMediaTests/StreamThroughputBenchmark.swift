@@ -44,7 +44,7 @@ struct StreamThroughputBenchmark {
         Case(codec: kCMVideoCodecType_H264, width: 1920, height: 1080, megabitsPerSecond: 40, asyncDecode: true),
         Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: false),
         Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: true),
-        Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: false, upscaler: .spatial),
+        Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: false, upscaler: .pearl),
         Case(codec: kCMVideoCodecType_HEVC, width: 1440, height: 1080, megabitsPerSecond: 80, asyncDecode: false, upscaler: .sharpen),
     ]
 
@@ -69,7 +69,7 @@ struct StreamThroughputBenchmark {
         let lines = Mutex<[String]>([])
         let perf = StreamPerf { line in lines.withLock { $0.append(line) } }
         let options = VideoRenderOptions(
-            upscaler: UpscalerSettings(enabled: bench.upscaler != nil, mode: bench.upscaler ?? .spatial),
+            upscaler: UpscalerSettings(enabled: bench.upscaler != nil, mode: bench.upscaler ?? .pearl),
             asyncDecode: bench.asyncDecode)
         let pipeline = try #require(MetalPipeline(pacing: .balanced, fps: Self.fps, options: options, perf: perf))
         defer { pipeline.invalidate() }

@@ -1,4 +1,5 @@
 import Foundation
+import enum DelosMedia.UpscalerMode
 
 // Generated from DELOS for Android's res/xml/preferences.xml (1.2.0): every stored setting of the catalog that is not one of
 // the typed fields of ``StreamSettings``, with Android's key, default and allowed values. Engines read them through
@@ -113,8 +114,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .meteredBitrate: .int(0)
         case .asyncDecode: .bool(false)
         case .upscaler: .bool(false)
-        case .upscalerMode: .text("standard")
-        case .upscalerSharpness: .int(50)
+        case .upscalerMode: .text("pearl")
+        case .upscalerSharpness: .int(0)
         case .upscalerSupersampling: .text("1")
         case .useVirtualDisplay: .bool(false)
         case .enableViewTopCenter: .bool(false)
@@ -224,7 +225,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         switch self {
         case .aspectRatio: AspectRatios.choices
         case .frameGeneration: ["0", "2", "3", "4"]
-        case .upscalerMode: ["standard", "sharpen"]
+        case .upscalerMode: ["pearl", "sharpen"]
         case .upscalerSupersampling: ["1", "2"]
         case .videoScaleMode: ["fit", "fill", "stretch"]
         case .vrr: ["auto", "on", "off"]
@@ -251,12 +252,10 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// Retired upscaler modes use MetalFX Spatial.
+    /// Retired upscaler modes (MetalFX's of earlier builds) and unknown ones read as DELOS Pearl, as Android's
+    /// `UpscalerMode.fromValue` reads them.
     public func migrated(_ value: StoredSetting) -> StoredSetting {
         guard self == .upscalerMode, case .text(let text) = value else { return value }
-        switch text {
-        case "high", "temporal", "temporal-quality", "neural": return .text("standard")
-        default: return value
-        }
+        return .text(UpscalerMode(value: text).rawValue)
     }
 }

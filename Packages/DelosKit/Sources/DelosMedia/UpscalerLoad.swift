@@ -2,8 +2,8 @@ import Foundation
 
 /// The upscaler's sizes: the presentation size is the picture's rectangle on the view (even), and the internal size the one
 /// the upscaler reconstructs at, larger than the presentation when the stream already has the view's size (supersampling:
-/// 4/3 at level 1, 2 at level 2) and that size fits the limits. MetalFX writes the stream enlarged by one factor on both
-/// axes up to it (``MetalUpscaler/scalerOutput(input:target:scales:)``).
+/// 4/3 at level 1, 2 at level 2) and that size fits the limits (Android `DelosOutputDimensions.plan`). DELOS Pearl writes
+/// the internal size.
 struct UpscalerDimensions: Equatable {
     static let maxInternalWidth = 3840
     static let maxInternalHeight = 3840
