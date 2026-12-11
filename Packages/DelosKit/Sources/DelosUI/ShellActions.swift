@@ -36,6 +36,8 @@ final class ShellActions {
                 go { navigator.openHome(hostID: id) }
             },
             clock: SystemConnectClock())
+        // A PC's changed game list takes games it no longer lists off the Top Shelf (ComputerManagerService's app list poll)
+        hosts.appsChanged = { [recent] id, apps in _ = recent.appsChanged(hostID: id, apps: apps) }
     }
 
     /// Opens a PC's library through the portal (`DeviceActions.connect`): a PC that sleeps is woken up and waited for.
@@ -305,11 +307,16 @@ final class ShellActions {
         go { navigator.openStream(hostID: hostID, appID: app.id) }
     }
 
-    /// The started game goes to the Top Shelf with the PC's box art (ShortcutHelper.reportGameLaunched).
+    /// The started game goes to the Top Shelf with its card (ShortcutHelper.reportGameLaunched). Its sources in
+    /// `TvProgramArt`'s order: a host utility's built-in wide art, else the SteamGridDB wide cover, else the PC's box art,
+    /// each fetched only when the one before is missing.
     private func reportGameLaunched(host: HostRecord, app: HostApp) {
         recent.reportGameLaunched(host: host, app: app) { [hosts, artwork] in
-            guard let (client, _, pin) = try? hosts.pairedClient(host.id) else { return nil }
-            return await artwork.boxArt(hostID: host.id, appID: app.id) { try await client.appAsset(appID: app.id, pin: pin) }
+            if let kind = BundledArtwork.kind(app) { return TopShelfCard.Sources(bundledWide: BundledArtwork.url(kind, .wide)) }
+            if let wide = await artwork.image(hostID: host.id, appID: app.id, kind: .wide) { return TopShelfCard.Sources(wide: wide) }
+            guard let (client, _, pin) = try? hosts.pairedClient(host.id) else { return TopShelfCard.Sources() }
+            let poster = await artwork.boxArt(hostID: host.id, appID: app.id) { try await client.appAsset(appID: app.id, pin: pin) }
+            return TopShelfCard.Sources(poster: poster)
         }
     }
 

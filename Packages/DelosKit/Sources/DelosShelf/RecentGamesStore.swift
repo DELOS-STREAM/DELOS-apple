@@ -1,9 +1,9 @@
 import Foundation
 
-/// Where ``RecentGames`` and the games' posters are kept: a folder the app writes and its Top Shelf extension reads (the
-/// place of the launcher's channel database and of `PosterContentProvider` in DELOS for Android). The list is one JSON
-/// file, written whole; the posters are files next to it, and a poster no entry uses any more is deleted when the list is
-/// saved. A missing or unreadable list is an empty one.
+/// Where ``RecentGames`` and the games' cards are kept: a folder the app writes and its Top Shelf extension reads (the
+/// place of the launcher's channel database and of `files/tvchannel` with `PosterContentProvider` in DELOS for Android). The
+/// list is one JSON file, written whole; the cards are files next to it, and a card no entry uses any more is deleted when
+/// the list is saved. A missing or unreadable list is an empty one.
 public struct RecentGamesStore: Sendable {
     /// The Info.plist key with the App Group the app and its Top Shelf extension share (`group.<app bundle id>`).
     public static let appGroupKey = "DelosAppGroup"
@@ -29,10 +29,10 @@ public struct RecentGamesStore: Sendable {
     }
 
     var listURL: URL { directory.appending(path: "recent-games.json") }
-    var postersDirectory: URL { directory.appending(path: "posters", directoryHint: .isDirectory) }
+    var cardsDirectory: URL { directory.appending(path: "cards", directoryHint: .isDirectory) }
 
-    /// The file of a poster named in ``RecentGames/Program/poster``.
-    public func posterURL(_ name: String) -> URL { postersDirectory.appending(path: name) }
+    /// The file of a card named in ``RecentGames/Program/card``.
+    public func cardURL(_ name: String) -> URL { cardsDirectory.appending(path: name) }
 
     public func load() -> RecentGames {
         guard let data = try? Data(contentsOf: listURL), let recent = try? JSONDecoder().decode(RecentGames.self, from: data) else {
@@ -41,34 +41,32 @@ public struct RecentGamesStore: Sendable {
         return recent
     }
 
-    /// Writes the list (atomically) and deletes the posters it no longer uses.
+    /// Writes the list (atomically) and deletes the cards it no longer uses.
     public func save(_ recent: RecentGames) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try encoder.encode(recent).write(to: listURL, options: .atomic)
-        let used = recent.posters
-        let files = (try? FileManager.default.contentsOfDirectory(atPath: postersDirectory.path(percentEncoded: false))) ?? []
+        let used = recent.cards
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: cardsDirectory.path(percentEncoded: false))) ?? []
         for file in files where !used.contains(file) {
-            try? FileManager.default.removeItem(at: posterURL(file))
+            try? FileManager.default.removeItem(at: cardURL(file))
         }
     }
 
-    /// Keeps a game's poster ([data] as the PC sent it, PNG or JPEG) and returns its file name. The name holds the PC and
-    /// the game, so a new poster of the same game replaces the old one.
-    public func storePoster(_ data: Data, hostUUID: String, appID: Int) throws -> String {
-        let name = Self.posterName(data, hostUUID: hostUUID, appID: appID)
-        try FileManager.default.createDirectory(at: postersDirectory, withIntermediateDirectories: true)
-        try data.write(to: posterURL(name), options: .atomic)
+    /// Keeps a game's card ([jpeg]) and returns its file name. The name holds the PC, the game and the start's [version], so
+    /// each start's card has its own address and tvOS loads it again, as Android's card address carries `?v=`
+    /// (`PosterContentProvider.createTvCardUri`); the card it replaces is deleted with the next ``save(_:)``.
+    public func storeCard(_ jpeg: Data, hostUUID: String, appID: Int, version: Int) throws -> String {
+        let name = Self.cardName(hostUUID: hostUUID, appID: appID, version: version)
+        try FileManager.default.createDirectory(at: cardsDirectory, withIntermediateDirectories: true)
+        try jpeg.write(to: cardURL(name), options: .atomic)
         return name
     }
 
-    /// `<PC>-<app id>.png` or `.jpg` by the image's signature; the PC's id keeps only letters, digits and dashes, so it
-    /// can never leave the folder.
-    static func posterName(_ data: Data, hostUUID: String, appID: Int) -> String {
+    /// `<PC>-<app id>-<version>.jpg`; the PC's id keeps only letters, digits and dashes, so it can never leave the folder.
+    static func cardName(hostUUID: String, appID: Int, version: Int) -> String {
         let host = String(hostUUID.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "-" }.map(Character.init))
-        let png: [UInt8] = [0x89, 0x50, 0x4E, 0x47]
-        let ext = data.starts(with: png) ? "png" : "jpg"
-        return "\(host)-\(appID).\(ext)"
+        return "\(host)-\(appID)-\(version).jpg"
     }
 }

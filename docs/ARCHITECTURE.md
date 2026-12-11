@@ -1275,27 +1275,41 @@ The focus model's `unregister` leaves the focus where it was when a whole screen
 
 ### Top Shelf
 
-The Apple TV home screen's Top Shelf shows the games last started, one section per PC (the home screen channels of
-`TvChannelHelper` on Android TV). Each start of a PC game from the library or a link (`ShellActions.play`, where Android's
-stream activity calls `ShortcutHelper.reportGameLaunched`; PlayStation streams have no game list) goes to
-`RecentGamesRecorder`: the PC's section is made or renamed, the game's entry gets its title, its weight (whole seconds since
-1 500 000 000 s of the Unix epoch, so the latest start is first), the PC's box art as its poster and its signed
-`art://launch` link (`LaunchLink.signed`, Android's `createAppShortcutIntent`). `RecentGames` and `RecentGamesStore`
-(module `DelosShelf`) keep the list as one JSON file with the posters beside it in the App Group container
-(`group.<app bundle id>`, Info.plist key `DelosAppGroup`, `Library/Caches/RecentGames`, written off the main actor, unused
-posters deleted on save); then `TVTopShelfContentProvider.topShelfContentDidChange()` asks tvOS to reload. Removing a PC
-removes its section (Android keeps a removed PC's channel). The extension (`TopShelf/ContentProvider.swift`, target
-`DELOSTopShelf`, embedded only in the tvOS build) reads the list and returns `TVTopShelfSectionedContent`: sections titled
-with the PC's name, the most recent PC first, poster-shaped items (2:3, Android's movie-poster ratio) whose select and Play
-open the signed link, which starts the game without the security prompt. With no game started the static Top Shelf image
-of the brand assets shows. iPhone, iPad and the Mac record nothing.
+The Apple TV home screen's Top Shelf shows the games last started, one section per PC (the home screen row of
+`TvChannelHelper` on Android TV, its rules in `TvRecentGames.kt`). Each start of a PC game from the library or a link
+(`ShellActions.play`, where Android's stream activity calls `ShortcutHelper.reportGameLaunched`; PlayStation streams have
+no game list) goes to `RecentGamesRecorder`: the PC's section is made or renamed, the game's earlier entry goes and a new
+one is added last with its title, its weight (whole seconds since 1 500 000 000 s of the Unix epoch, so the latest start is
+first; on equal weight the entry added later leads, as Android's re-inserted program), its 16:9 card and its signed
+`art://launch` link (`LaunchLink.signed`, Android's `createAppShortcutIntent`). A section keeps the 10 newest games
+(`RecentGames.maxPrograms`, Android's `MAX_PROGRAMS`). When `HostStore.loadApps` gets a game list that differs from the one
+it kept (`HostStore.appsChanged`, Android's app list poll), entries of games the PC no longer lists go; an empty list is not
+taken as final, because Android believes one only after three in a row and `loadApps` keeps no such count.
+
+The card (`TopShelfCard`, Android's `TvProgramArt.kt`) is a 960 × 540 JPEG drawn with Core Graphics off the main actor
+from the first source that decodes: a host utility's built-in wide art (`BundledArtwork`), the SteamGridDB wide cover, each
+whole on a blurred, 40 % darkened fill of its own colors (the 920 × 430 covers are wider than 16:9 and often carry the name at
+an edge); else the library's placeholder colors with the PC's box art at the right (48 px inset, 16 px corners, at most 40 %
+of the width) and the name at the bottom left (Unbounded SemiBold 52 px, at most three lines); else the colors with the name
+(64 px). Sources are fetched in that order, each only when the one before is missing.
+
+`RecentGames` and `RecentGamesStore` (module `DelosShelf`) keep the list as one JSON file with the cards beside it in the
+App Group container (`group.<app bundle id>`, Info.plist key `DelosAppGroup`, `Library/Caches/RecentGames`, written off the
+main actor in order, unused cards deleted on save). A card's file name carries the start's weight
+(`<PC>-<app>-<weight>.jpg`), so each start's card has its own address, as Android's card address carries `?v=`. Then
+`TVTopShelfContentProvider.topShelfContentDidChange()` asks tvOS to reload. Removing a PC removes its section and its
+cards (Android's `computerRemoved`). The extension (`TopShelf/ContentProvider.swift`, target `DELOSTopShelf`, embedded only
+in the tvOS build) reads the list and returns `TVTopShelfSectionedContent`: sections titled with the PC's name, the most
+recent PC first, 16:9 items (`.hdtv`, Android's `ASPECT_RATIO_16_9`) whose select and Play open the signed link, which starts
+the game without the security prompt. With no game started the static Top Shelf image of the brand assets shows. iPhone,
+iPad and the Mac record nothing.
 
 Limits: the App Group needs a signing team with the group registered for both bundle ids; a build without the
 entitlement (`CODE_SIGNING_ALLOWED=NO`) records nothing and shows the static image. tvOS may empty the caches, which
 empties the Top Shelf until the next game starts. Android's per-channel order chosen by the user has no Top Shelf
-counterpart. Checked in the tvOS 27.2 simulator with a list written into the group container: the PCs' sections with
-their posters show above DELOS, and selecting a game opens the app with its link. Not verified on a real Apple TV, nor with a
-game started from a real PC.
+counterpart. Checked in the tvOS 27.2 simulator with a list and cards written into the group container: the PCs' sections
+with their wide cards show above DELOS, and selecting a game opens the app with its link. Not verified on a real Apple TV,
+nor with a game started from a real PC.
 
 Not verified: a real Apple TV (focus, the Siri Remote's touch surface and long press, the Siri Remote's key hints and their switch to a gamepad and back, the system keyboard, the Menu button of controllers, wired network, HDR and streaming). The simulator reports its remote as an extended gamepad, so Menu opening the stream menu without a controller is covered by unit tests only.
 

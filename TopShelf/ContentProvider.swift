@@ -1,11 +1,11 @@
 import DelosShelf
 import TVServices
 
-/// The Top Shelf of DELOS on Apple TV: the games last started, one section per PC (the home screen channels of
-/// `TvChannelHelper` in DELOS for Android, TvChannelHelper.java:40-148). Each game shows its poster (2:3, as the
-/// channel's movie-poster aspect ratio) and its name; selecting it or pressing Play opens its signed `art://launch` link,
-/// which starts the game without asking (the program's intent). The app writes the list into the App Group container
-/// (``RecentGamesStore``); with no game started yet the static Top Shelf image shows.
+/// The Top Shelf of DELOS on Apple TV: the games last started, one section per PC, newest first, at most
+/// ``RecentGames/maxPrograms`` each (the home screen row of `TvChannelHelper` in DELOS for Android). Each game shows its 16:9
+/// card (`ASPECT_RATIO_16_9`, drawn by the app when the game started) and its name; selecting it or pressing Play opens its
+/// signed `art://launch` link, which starts the game without asking (the program's intent). The app writes the list into the
+/// App Group container (``RecentGamesStore``); with no game started yet the static Top Shelf image shows.
 final class ContentProvider: TVTopShelfContentProvider {
     // The completion handler form: TVTopShelfContent is not Sendable, so the async override cannot return it in Swift 6
     override func loadTopShelfContent(completionHandler: @escaping ((any TVTopShelfContent)?) -> Void) {
@@ -18,9 +18,9 @@ final class ContentProvider: TVTopShelfContentProvider {
             let items = channel.ordered.map { program in
                 let item = TVTopShelfSectionedItem(identifier: "\(channel.hostUUID)/\(program.appID)")
                 item.title = program.title
-                item.imageShape = .poster
-                if let poster = program.poster {
-                    let url = store.posterURL(poster)
+                item.imageShape = .hdtv
+                if let card = program.card {
+                    let url = store.cardURL(card)
                     item.setImageURL(url, for: .screenScale1x)
                     item.setImageURL(url, for: .screenScale2x)
                 }

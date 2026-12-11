@@ -40,5 +40,5 @@ exists and has been tested.
 
 | Stored data or entry point | Where and when | Protection | Data |
 |---|---|---|---|
-| Apple TV Top Shelf: recently played games (`RecentGamesStore`) | Apple TV only, written when a game starts, in the App Group container shared with the Top Shelf extension (`Library/Caches`, tvOS may empty it) | App Group sandbox; removed with the PC | Game titles, the PC's name and id, the game's box art and its launch link |
+| Apple TV Top Shelf: recently played games (`RecentGamesStore`) | Apple TV only, written when a game starts or the PC's game list changes, in the App Group container shared with the Top Shelf extension (`Library/Caches`, tvOS may empty it) | App Group sandbox; removed with the PC | Game titles, the PC's name and id, the game's 16:9 card (drawn from its wide cover or box art) and its launch link |
 | Signed launch links (`LaunchAuth`, as Android's `LaunchAuth.java`) | A Top Shelf item opens DELOS with a link that carries an HMAC-SHA256 token | A random 32-byte secret in this device's Keychain (this device only); a link without a valid token still asks before it starts a game | The PC id, the app id and the game title in the link |

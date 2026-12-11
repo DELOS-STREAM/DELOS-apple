@@ -13,8 +13,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   built on FSRCNNX, an open neural network by igv, and gives a sharper, more faithful picture; it has its own sharpening,
   so Sharpness now starts at 0 and adds extra on top. Sharpen only stays. Pearl and DELOS Tide have their own icons, also
   on their stream menu tiles.
-- **Recent games on the Apple TV home screen**: The Top Shelf above DELOS shows the games you played last, grouped by PC.
-  Select one to start it right away.
+- **Recent games on the Apple TV home screen**: The Top Shelf above DELOS shows the last ten games you played on each PC,
+  newest first, with their wide covers (or their name on their colors when they have none). Select one to start it right
+  away. Removed games and PCs leave it.
 - **Screenshots on Mac**: The Screenshot button in the stream menu now works on Mac too. Pictures go to the DELOS folder
   in your Pictures.
 - **Sound on this device for PC games**: On iPhone and iPad, a DualSense plugged in by cable no longer takes the game's

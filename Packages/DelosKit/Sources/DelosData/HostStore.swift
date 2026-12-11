@@ -11,6 +11,8 @@ public final class HostStore {
     public private(set) var hosts: [HostRecord] = []
     /// The apps of each PC as last loaded, by host id.
     public internal(set) var apps: [String: [HostApp]] = [:]
+    /// Called when a PC sent a game list that differs from the one kept before (the Top Shelf drops games it no longer lists).
+    @ObservationIgnored public var appsChanged: (@MainActor (String, [HostApp]) -> Void)?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let identities: ClientIdentityStore
@@ -232,7 +234,10 @@ public final class HostStore {
         let generation = trustGeneration(id)
         let list = try await client(address).appList(pin: pin)
         // The apps of a PC that was unpaired meanwhile are not kept
-        if trustGeneration(id) == generation { apps[id] = list }
+        if trustGeneration(id) == generation, apps[id] != list {
+            apps[id] = list
+            appsChanged?(id, list)
+        }
         return list
     }
 

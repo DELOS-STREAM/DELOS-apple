@@ -23,7 +23,7 @@ struct GameArt: Equatable {
     /// The placeholder's hues from the app's name (`appArt`: Java's `String.hashCode`, so both apps pick the same).
     init(hostID: String, app: HostApp, image: CGImage? = nil, animation: AnimatedSource? = nil) {
         id = Self.key(hostID, app.id)
-        let hue = Double(Int(Self.javaHash(app.title) & 0x7fff_ffff) % 360)
+        let hue = Self.placeholderHue(app.title)
         self.hue = hue
         hue2 = (hue + 35).truncatingRemainder(dividingBy: 360)
         icon = Self.builtInIcon(app) ?? Symbols.sportsEsports
@@ -35,6 +35,9 @@ struct GameArt: Equatable {
     static func builtInIcon(_ app: HostApp) -> String? { BundledArtwork.kind(app)?.icon }
 
     static func key(_ hostID: String, _ appID: Int) -> String { "\(hostID)/\(appID)" }
+
+    /// The first hue of a game's placeholder from its name (`placeholderHue`, Art.kt); the second is 35° further.
+    static func placeholderHue(_ title: String) -> Double { Double(Int(javaHash(title) & 0x7fff_ffff) % 360) }
 
     /// `String.hashCode` of the JVM: s[0]·31^(n−1) + … + s[n−1] over UTF-16 code units, in 32-bit arithmetic.
     static func javaHash(_ text: String) -> Int32 {

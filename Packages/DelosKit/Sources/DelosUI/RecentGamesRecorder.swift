@@ -7,17 +7,19 @@ import TVServices
 #endif
 
 /// Records each game started on a PC for the Apple TV Top Shelf (`ShortcutHelper.reportGameLaunched` and
-/// `TvChannelHelper` of DELOS for Android, ShortcutHelper.java:22-25, TvChannelHelper.java:40-148): the PC's section and
-/// the game's entry with its poster (the PC's box art, as `PosterContentProvider` serves it) and its signed link
-/// (``LaunchLink/signed(host:app:auth:)``), then asks tvOS to load the Top Shelf again. Without a store (iPhone, iPad,
-/// Mac, the package tests, the demo harness) nothing is recorded; the links are still signed and checked with [auth].
+/// `TvChannelHelper` of DELOS for Android, ShortcutHelper.java, TvChannelHelper.java): the PC's section and the game's entry
+/// with its 16:9 card (``TopShelfCard``, `TvProgramArt`) and its signed link (``LaunchLink/signed(host:app:auth:)``), drops
+/// the entries of games the PC no longer lists and the section of a removed PC, then asks tvOS to load the Top Shelf again.
+/// Without a store (iPhone, iPad, Mac, the package tests, the demo harness) nothing is recorded; the links are still signed
+/// and checked with [auth].
 @MainActor
 final class RecentGamesRecorder {
     let auth: LaunchAuth
     private let store: RecentGamesStore?
     private let changed: @MainActor () -> Void
     private let now: @MainActor () -> Date
-    /// The last recording: each waits for the one before, so two quick starts never write over each other.
+    /// The last recording: each waits for the one before, so two quick changes never write over each other (Android's one
+    /// background thread, `TvChannelHelper.WORKER`).
     private var last: Task<Void, Never>?
 
     init(store: RecentGamesStore? = RecentGamesRecorder.defaultStore, auth: LaunchAuth = .shared,
@@ -36,43 +38,66 @@ final class RecentGamesRecorder {
         return RecentGamesStore.shared()
     }
 
-    /// A game of a PC was started (DelosStreamActivity.java:1995-2003: PC streams only, a PlayStation has no game list).
-    /// [poster] brings the PC's box art; the files are written off the main actor.
+    /// A game of a PC was started (DelosStreamActivity.java: PC streams only, a PlayStation has no game list). [sources]
+    /// brings what its card is drawn from; the card is drawn and the files written off the main actor.
     @discardableResult
-    func reportGameLaunched(host: HostRecord, app: HostApp, poster: @escaping @MainActor () async -> Data?) -> Task<Void, Never>? {
+    func reportGameLaunched(host: HostRecord, app: HostApp, sources: @escaping @MainActor () async -> TopShelfCard.Sources) -> Task<Void, Never>? {
         guard let store else { return nil }
         let link = LaunchLink.signed(host: host, app: app, auth: auth).url
-        let hostID = host.id, hostName = host.name, previous = last, date = now()
-        let task = Task { [changed] in
-            let art = await poster()
-            await previous?.value
-            await Task.detached(priority: .utility) {
-                let name = art.flatMap { try? store.storePoster($0, hostUUID: hostID, appID: app.id) }
+        let hostID = host.id, hostName = host.name, date = now()
+        return enqueue { () -> Bool in
+            let art = await sources()
+            return await Task.detached(priority: .utility) {
+                let weight = RecentGames.weight(at: date)
+                let card = TopShelfCard.render(title: app.title, sources: art).flatMap {
+                    try? store.storeCard($0.jpeg, hostUUID: hostID, appID: app.id, version: weight)
+                }
                 var recent = store.load()
-                recent.reportGameLaunched(hostUUID: hostID, hostName: hostName, appID: app.id, title: app.title, link: link, poster: name, at: date)
+                recent.reportGameLaunched(hostUUID: hostID, hostName: hostName, appID: app.id, title: app.title, link: link, card: card, at: date)
                 try? store.save(recent)
+                return true
             }.value
-            changed()
         }
-        last = task
-        return task
     }
 
-    /// A PC was removed from DELOS: its section leaves the Top Shelf.
+    /// The PC [hostID] sent its game list [apps] (`TvChannelHelper.appsChanged`): entries of games no longer in it leave the
+    /// Top Shelf. An empty list is not taken as final: Android believes an empty list only after three in a row
+    /// (ComputerManagerService's `EMPTY_LIST_THRESHOLD`), and ``DelosData/HostStore/loadApps(_:)`` keeps no such count.
+    @discardableResult
+    func appsChanged(hostID: String, apps: [HostApp]) -> Task<Void, Never>? {
+        guard let store, !apps.isEmpty else { return nil }
+        let ids = Set(apps.map(\.id))
+        return enqueue {
+            await Task.detached(priority: .utility) { () -> Bool in
+                var recent = store.load()
+                guard recent.appsChanged(hostUUID: hostID, apps: ids) else { return false }
+                try? store.save(recent)
+                return true
+            }.value
+        }
+    }
+
+    /// A PC was removed from DELOS (`TvChannelHelper.computerRemoved`): its section and its cards leave the Top Shelf.
     @discardableResult
     func removeHost(_ hostID: String) -> Task<Void, Never>? {
         guard let store else { return nil }
-        let previous = last
-        let task = Task { [changed] in
-            await previous?.value
-            let removed = await Task.detached(priority: .utility) { () -> Bool in
+        return enqueue {
+            await Task.detached(priority: .utility) { () -> Bool in
                 var recent = store.load()
                 guard recent.channels.contains(where: { $0.hostUUID == hostID }) else { return false }
                 recent.removeHost(hostID)
                 try? store.save(recent)
                 return true
             }.value
-            if removed { changed() }
+        }
+    }
+
+    /// Runs [work] after the recording before it; when it changed the list, tvOS is asked to load the Top Shelf again.
+    private func enqueue(_ work: @escaping @MainActor () async -> Bool) -> Task<Void, Never> {
+        let previous = last
+        let task = Task { [changed] in
+            await previous?.value
+            if await work() { changed() }
         }
         last = task
         return task
