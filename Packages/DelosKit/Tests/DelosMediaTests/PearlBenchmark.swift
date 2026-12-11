@@ -39,7 +39,7 @@ struct PearlBenchmark {
 
     @Test func pearlsGPUTime() throws {
         let drawer = try UpscalerGPU.drawer()
-        for (stream, output) in [((960, 540), (1920, 1080)), ((1280, 720), (1920, 1080)), ((1920, 1080), (2560, 1440))] {
+        for (stream, output) in [((960, 540), (1920, 1080)), ((1280, 720), (1920, 1080)), ((1920, 1080), (2560, 1440)), ((1920, 1080), (2752, 1548))] {
             for sharpness: Float in [0, 1] {
                 let times = try Self.gpuTimes(stream: stream, output: output, sharpness: sharpness, drawer: drawer)
                 print(String(format: "PearlBenchmark GPU %dx%d -> %dx%d, Sharpness %d: median %.3f ms, p95 %.3f ms (%@)",

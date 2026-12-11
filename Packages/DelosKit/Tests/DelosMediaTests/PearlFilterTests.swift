@@ -50,16 +50,24 @@ import Testing
         return Float((squares / n - mean * mean).squareRoot())
     }
 
-    /// The limited sharpen without the noise gate, for comparison.
-    static func ungatedSharpen(_ input: Picture) -> Picture {
-        var out = Picture(width: input.width, height: input.height)
+    /// Pearl without its detail step: deblock and upscale only.
+    static func plain(_ input: Picture, _ width: Int, _ height: Int) -> Picture {
+        PearlFilter.upscale(PearlFilter.deblock(input), width, height)
+    }
+
+    /// Sharpen only's filter at full strength, without the gate, then Pearl's upscale: what the gate saves.
+    static func ungated(_ input: Picture, _ width: Int, _ height: Int) -> Picture {
+        var sharp = Picture(width: input.width, height: input.height)
         for y in 0..<input.height {
             for x in 0..<input.width {
-                let rgb = PearlFilter.limitedSharpen(input, x, y)
-                for c in 0..<3 { out.set(c, x, y, rgb[c]) }
+                for c in 0..<3 {
+                    sharp.set(c, x, y, PearlFilter.sharpenOnlyChannel(
+                        input.at(c, x, y), input.at(c, x, y - 1), input.at(c, x - 1, y), input.at(c, x + 1, y),
+                        input.at(c, x, y + 1), 1))
+                }
             }
         }
-        return out
+        return plain(sharp, width, height)
     }
 
     // MARK: Deblocking
@@ -73,8 +81,8 @@ import Testing
         // where upscaling and sharpening the blocky picture without the deblocking makes them sharper still
         for sharpness: Float in [0, 1] {
             let with = Self.largestStepAcross(PearlFilter.run(blocky, 60, 60, sharpness))
-            let without = Self.largestStepAcross(PearlFilter.sharpen(PearlFilter.upscale(blocky, 60, 60), sharpness))
-            #expect(with < 0.02 * 0.4, "with \(with)")
+            let without = Self.largestStepAcross(PearlFilter.upscale(PearlFilter.detail(blocky, sharpness), 60, 60))
+            #expect(with < 0.02 * 0.45, "with \(with)")
             #expect(without > 0.02 * 1.5, "without \(without)")
         }
     }
@@ -113,9 +121,9 @@ import Testing
         }
     }
 
-    // MARK: Sharpening
+    // MARK: Detail
 
-    @Test func flatAreaNoiseIsNotAmplified() {
+    @Test func flatAreaNoiseIsBarelyRaised() {
         // Compression noise of up to two code values on flat grey, upscaled 2x
         var state: UInt32 = 116
         func random() -> Float {
@@ -123,62 +131,92 @@ import Testing
             return Float(state >> 8) / Float(1 << 24)
         }
         let noisy = Self.grey(48, 48) { _, _ in 0.5 + (random() * 2 - 1) * 2 / 255 }
-        let upscaled = PearlFilter.upscale(PearlFilter.deblock(noisy), 96, 96)
-        let before = Self.deviation(upscaled, 2)
-        // Without the gate the limited sharpen raises the noise by half
-        #expect(Self.deviation(Self.ungatedSharpen(upscaled), 2) > before * 1.4)
-        // With it the noise stays where it was, also at the top of the Sharpness setting
-        #expect(Self.deviation(PearlFilter.sharpen(upscaled, 0), 2) < before * 1.02)
-        #expect(Self.deviation(PearlFilter.sharpen(upscaled, 1), 2) < before * 1.03)
+        let before = Self.deviation(Self.plain(noisy, 96, 96), 2)
+        // Sharpen only's full-strength filter without the gate raises it by more than half; Pearl's gated detail step adds
+        // at most half of what that adds, also at the top of the Sharpness setting
+        let ungated = Self.deviation(Self.ungated(noisy, 96, 96), 2)
+        #expect(ungated > before * 1.5, "ungated \(ungated / before)")
+        for sharpness: Float in [0, 1] {
+            let pearl = Self.deviation(PearlFilter.run(noisy, 96, 96, sharpness), 2)
+            #expect(pearl - before < (ungated - before) * 0.5, "Sharpness \(sharpness): \(pearl / before) against \(ungated / before)")
+        }
+    }
+
+    @Test func lowContrastTextureGainsContrast() {
+        // Fine texture of ±6 code values (a checker of 2 px squares, the stream's finest detail after compression), upscaled
+        // 1.5x: the detail step lifts it, more towards the top of the setting
+        let texture = Self.grey(48, 48) { x, y in 0.45 + ((x / 2 + y / 2) % 2 == 0 ? 6 : -6) / 255 }
+        let before = Self.deviation(Self.plain(texture, 72, 72), 3)
+        let s0 = Self.deviation(PearlFilter.run(texture, 72, 72, 0), 3)
+        let s100 = Self.deviation(PearlFilter.run(texture, 72, 72, 1), 3)
+        #expect(s0 > before * 1.3, "Sharpness 0: \(s0 / before)")
+        #expect(s100 > s0 * 1.08, "Sharpness 100: \(s100 / s0)")
+    }
+
+    @Test func clarityLiftsMidSizedContrast() {
+        // Soft blobs 8 px across, ±0.05: the clarity's 4 px local mean lifts them beyond what the 5-pixel sharpen does
+        let blobs = Self.grey(64, 64) { x, y in
+            0.4 + 0.05 * Float(sin(Double(x) * .pi / 4) * sin(Double(y) * .pi / 4))
+        }
+        let sharpenOnly = Self.deviation(PearlFilter.detail(blobs, strength: PearlFilter.detailBase, clarity: 0), 4)
+        let withClarity = Self.deviation(
+            PearlFilter.detail(blobs, strength: PearlFilter.detailBase, clarity: PearlFilter.clarityBase), 4)
+        #expect(withClarity > sharpenOnly * 1.1, "clarity \(withClarity / sharpenOnly)")
+    }
+
+    @Test func theClarityLiftIsSoftLimited() {
+        // Linear for the small differences of texture ...
+        #expect(abs(PearlFilter.clarityLift(0.003, 0.3) - 0.3 * 0.003) <= 0.3 * 0.003 * 0.06)
+        // ... half way at the knee, and never more than amount × knee however large the edge
+        #expect(abs(PearlFilter.clarityLift(PearlFilter.clarityKnee, 0.3) - 0.3 * PearlFilter.clarityKnee / 2) <= 1e-7)
+        for step in 0...200 {
+            let diff = Float(step - 100) / 100
+            #expect(abs(PearlFilter.clarityLift(diff, PearlFilter.clarityMax)) < PearlFilter.clarityMax * PearlFilter.clarityKnee)
+        }
     }
 
     @Test func edgesAreSharpenedMoreTowardsTheTopOfTheSetting() {
         // A soft edge 0.2 -> 0.8 over five pixels, upscaled 2x: the steepest step grows with the sharpening
         let soft = Self.grey(24, 16) { x, _ in x < 10 ? 0.2 : x >= 14 ? 0.8 : 0.2 + 0.6 * Float(x - 9) / 5 }
-        let upscaled = Self.largestStepAcross(PearlFilter.upscale(PearlFilter.deblock(soft), 48, 32))
-        let c2 = Self.largestStepAcross(PearlFilter.run(soft, 48, 32, 0))
-        let c5 = Self.largestStepAcross(PearlFilter.run(soft, 48, 32, 1))
-        #expect(c2 > upscaled * 1.3)
-        #expect(c5 > c2 * 1.3)
+        let upscaled = Self.largestStepAcross(Self.plain(soft, 48, 32))
+        let s0 = Self.largestStepAcross(PearlFilter.run(soft, 48, 32, 0))
+        let s100 = Self.largestStepAcross(PearlFilter.run(soft, 48, 32, 1))
+        #expect(s0 > upscaled * 1.3, "Sharpness 0: \(s0 / upscaled)")
+        #expect(s100 > s0 * 1.05, "Sharpness 100: \(s100 / s0)")
     }
 
     @Test func anImpulseGainsContrastWithAShallowRing() {
         // A 20 % dot on mid grey, upscaled 2x
         let dot = Self.grey(16, 16) { x, y in x == 8 && y == 8 ? 0.7 : 0.5 }
-        let upscaled = PearlFilter.upscale(PearlFilter.deblock(dot), 32, 32)
-        let c2 = PearlFilter.run(dot, 32, 32, 0), c5 = PearlFilter.run(dot, 32, 32, 1)
-        #expect(Self.maximum(c2) > Self.maximum(upscaled) + 0.05)
-        #expect(Self.maximum(c5) > Self.maximum(c2) + 0.03)
-        // The dark ring around it stays a fraction of the dot: a fifth at the default, two fifths at the top
-        #expect(Self.minimum(c2) > 0.5 - 0.2 * 0.2)
-        #expect(Self.minimum(c5) > 0.5 - 0.2 * 0.4)
+        let upscaled = Self.plain(dot, 32, 32)
+        let s0 = PearlFilter.run(dot, 32, 32, 0), s100 = PearlFilter.run(dot, 32, 32, 1)
+        #expect(Self.maximum(s0) > Self.maximum(upscaled) + 0.05)
+        #expect(Self.maximum(s100) > Self.maximum(s0) + 0.01)
+        // The dark ring around it stays a fraction of the dot: at most a quarter at the default, two fifths at the top
+        #expect(Self.minimum(s0) > 0.5 - 0.2 * 0.25, "Sharpness 0: \((0.5 - Self.minimum(s0)) / 0.2)")
+        #expect(Self.minimum(s100) > 0.5 - 0.2 * 0.4, "Sharpness 100: \((0.5 - Self.minimum(s100)) / 0.2)")
     }
 
-    @Test func theLimiterKeepsTheHaloOfAHardEdgeSmall() {
-        // A hard edge 0.2 | 0.8 upscaled 2x: at most 6 % of the step beyond each side at the default, 10 % at the top
+    @Test func theHaloOfAHardEdgeIsSharpenOnlysPlusTheClaritysCap() {
+        // A hard edge 0.2 | 0.8 upscaled 2x: beyond each side Pearl overshoots no more than Sharpen only's full-strength
+        // filter does (about 17 % of the step) plus the clarity's soft limit (amount × knee)
         let edge = Self.grey(24, 16) { x, _ in x < 12 ? 0.2 : 0.8 }
-        let c2 = PearlFilter.run(edge, 48, 32, 0), c5 = PearlFilter.run(edge, 48, 32, 1)
-        #expect(Self.minimum(c2) > 0.2 - 0.6 * 0.06 && Self.maximum(c2) < 0.8 + 0.6 * 0.06)
-        #expect(Self.minimum(c5) > 0.2 - 0.6 * 0.10 && Self.maximum(c5) < 0.8 + 0.6 * 0.10)
-    }
-
-    @Test func anEdgeBetweenBlackAndWhiteGetsNoRingAtAll() {
-        // No room below black or above white: the limiter and the extra sharpening leave the upscale as it is
-        let edge = Self.grey(24, 16) { x, _ in x < 12 ? 0 : 1 }
-        let upscaled = PearlFilter.upscale(PearlFilter.deblock(edge), 48, 32)
-        for sharpness: Float in [0, 0.5, 1] {
-            #expect(PearlFilter.run(edge, 48, 32, sharpness).planes[1] == upscaled.planes[1], "\(sharpness)")
+        let sharpenOnly = Self.ungated(edge, 48, 32)
+        for (sharpness, amount) in [(Float(0), PearlFilter.clarityBase), (1, PearlFilter.clarityMax)] {
+            let pearl = PearlFilter.run(edge, 48, 32, sharpness)
+            let cap = amount * PearlFilter.clarityKnee
+            #expect(Self.minimum(pearl) >= Self.minimum(sharpenOnly) - cap, "Sharpness \(sharpness): \((0.2 - Self.minimum(pearl)) / 0.6)")
+            #expect(Self.maximum(pearl) <= Self.maximum(sharpenOnly) + cap, "Sharpness \(sharpness): \((Self.maximum(pearl) - 0.8) / 0.6)")
         }
     }
 
-    @Test func documentedValuesOfTheLimitedSharpen() {
-        // Centre 0.48 in a cross of 0.45 (up, left) and 0.55 (right, down): room for a lobe of -0.2045 on both sides, capped
-        // at -0.1875 and 0.2 stops weaker (-0.16323): (2.0 * -0.16323 + 0.48) / (1 - 4 * 0.16323) = 0.44238
-        let cross = Self.grey(3, 3) { x, y in x == 1 && y == 1 ? 0.48 : x + y < 2 ? 0.45 : x + y > 2 ? 0.55 : 0.5 }
-        #expect(abs(PearlFilter.limitedSharpen(cross, 1, 1)[1] - 0.44238) <= 1e-5)
-        // Next to black there is no room downwards: no change
-        let dark = Self.grey(3, 3) { x, y in x == 1 && y == 1 ? 0.1 : x == 0 ? 0 : 0.3 }
-        #expect(abs(PearlFilter.limitedSharpen(dark, 1, 1)[1] - 0.1) <= 1e-6)
+    @Test func anEdgeBetweenBlackAndWhiteGetsNoRingAtAll() {
+        // No room below black or above white: the detail step leaves it as the plain upscale has it
+        let edge = Self.grey(24, 16) { x, _ in x < 12 ? 0 : 1 }
+        let upscaled = Self.plain(edge, 48, 32)
+        for sharpness: Float in [0, 0.5, 1] {
+            #expect(PearlFilter.run(edge, 48, 32, sharpness).planes[1] == upscaled.planes[1], "\(sharpness)")
+        }
     }
 
     @Test func theGateOpensBetweenOneAndSixCodeValues() {
@@ -189,12 +227,28 @@ import Testing
         #expect(PearlFilter.gate(0.5) == 1)
     }
 
-    @Test func sharpnessMapsLinearlyFromTheGatedDefaultToTheGatedIpadLook() {
-        #expect(PearlFilter.extraStrength(0) == 0)
-        #expect(PearlFilter.extraStrength(0.5) == 0.25)
-        #expect(PearlFilter.extraStrength(1) == 0.5)
-        #expect(PearlFilter.extraStrength(-1) == 0)
-        #expect(PearlFilter.extraStrength(3) == 0.5)
+    @Test func sharpnessMovesTheDetailStepFromPearlsOwnLookToSharpenOnlysFullStrength() {
+        #expect(PearlFilter.detailStrength(0) == 0.7)
+        #expect(abs(PearlFilter.detailStrength(0.5) - 0.85) <= 1e-6)
+        #expect(PearlFilter.detailStrength(1) == 1)
+        #expect(PearlFilter.detailStrength(-1) == 0.7)
+        #expect(PearlFilter.detailStrength(3) == 1)
+        #expect(PearlFilter.clarityAmount(0) == 0.3)
+        #expect(abs(PearlFilter.clarityAmount(0.5) - 0.375) <= 1e-6)
+        #expect(abs(PearlFilter.clarityAmount(1) - 0.45) <= 1e-6)
+    }
+
+    @Test func theClaritysLocalMeanIsTheBoxMipReadBilinearly() {
+        // A 9x6 luma ramp: level 2 is 2x1 (sizes rounded down, the odd last column left out), each texel a 4x4 mean
+        let ramp = Self.grey(9, 6) { x, y in 0.1 * Float(x) / 8 + 0.02 * Float(y) }
+        let mip = PearlFilter.Mip.of(ramp, 2)
+        #expect(mip.width == 2 && mip.height == 1)
+        let size = PearlFilter.Mip.size(width: 9, height: 6, level: 2)
+        #expect(size.width == 2 && size.height == 1)
+        #expect(abs(mip.luma[0] - (ramp.luma(0, 0) + 0.1 * 1.5 / 8 + 0.02 * 1.5)) <= 1e-6)
+        // Half way between the two texels' centres the read is their mean; beyond the outer centres it repeats the edge
+        #expect(abs(mip.sample(0.5, 0.5) - (mip.luma[0] + mip.luma[1]) / 2) <= 1e-6)
+        #expect(abs(mip.sample(0.1, 0.5) - mip.luma[0]) <= 1e-6)
     }
 
     // MARK: The kernels
@@ -214,8 +268,8 @@ import Testing
             "BLOCK_SHIFT": PearlFilter.blockShift,
             "LOBE_FLAT": PearlFilter.lobeFlat, "LOBE_EDGE": PearlFilter.lobeEdge, "WINDOW": PearlFilter.window,
             "DIRECTION_FLOOR": PearlFilter.directionFloor, "RATIO_FLOOR": PearlFilter.ratioFloor,
-            "GATE_LOW": PearlFilter.gateLow, "GATE_HIGH": PearlFilter.gateHigh, "SHARPEN_STOPS": PearlFilter.sharpenStops,
-            "SHARPEN_LIMIT": PearlFilter.sharpenLimit, "MAX_PEAK": PearlFilter.maxPeak, "MIN_MAX": PearlFilter.minMax,
+            "GATE_LOW": PearlFilter.gateLow, "GATE_HIGH": PearlFilter.gateHigh, "MAX_PEAK": PearlFilter.maxPeak,
+            "MIN_MAX": PearlFilter.minMax, "CLARITY_LEVEL": Float(PearlFilter.clarityLevel), "CLARITY_KNEE": PearlFilter.clarityKnee,
         ]
         #expect(Set(found.keys) == Set(expected.keys))
         for (name, value) in expected {

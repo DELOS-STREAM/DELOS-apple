@@ -1,15 +1,17 @@
 import Foundation
 
 /// DELOS Pearl's three steps as plain arithmetic, ported 1:1 from DELOS for Android's `PearlFilter.java` (issue #116,
-/// owner 2026-12-11): the CPU reference of the compute kernels `pearlDeblock`, `pearlUpscale` and `pearlSharpen`
-/// (PearlShaders.metal) that ``MetalPearl`` runs, and the one place their constants are explained. Keep the kernels and
-/// this type in step: PearlFilterTests checks that they carry the same constants.
+/// owner 2026-12-11): the CPU reference of the compute kernels `pearlDeblock`, `pearlMean`, `pearlDetail` and
+/// `pearlUpscale` (PearlShaders.metal) that ``MetalPearl`` runs, and the one place their constants are explained. Keep the
+/// kernels and this type in step: PearlFilterTests checks that they carry the same constants.
 ///
-/// The design follows the published idea of FidelityFX Super Resolution 1 (an edge-adaptive upscale followed by a limited
-/// contrast-adaptive sharpen), which the MetalFX study of 2026-12-11 measured to be what MetalFX Spatial runs, and adds two
-/// steps for stream video that the study found to remove its compression artefacts without losing sharpness: a light
-/// deblocking of the decoder's 8 px block grid before scaling, and a noise gate that leaves areas of very low contrast
-/// (noise, banding steps, mosquito) unsharpened. The code is our own.
+/// The upscale follows the published idea of FidelityFX Super Resolution 1's edge-adaptive upscale, which the MetalFX study
+/// of 2026-12-11 measured to be what MetalFX Spatial runs. Around it, three steps for stream video: a light deblocking of
+/// the decoder's 8 px block grid, then the detail step at the stream's size, before scaling: Sharpen only's
+/// contrast-adaptive sharpen and a clarity lift of mid-sized local contrast, both behind a noise gate that leaves areas of
+/// very low contrast (noise, banding steps, mosquito) alone. Sharpening at the stream's size lifts the stream's own finest
+/// detail; a sharpen after the upscale works on frequencies the enlarged picture hardly has, which is why the first
+/// version of this design looked softer than Sharpen only (clarity study, 2026-12-11). The code is our own.
 ///
 /// All values stay in the stream's encoding (SDR gamma, or the PQ/HLG code values of HDR video), 0–1, per colour channel,
 /// as every presentation filter of the app does; the thresholds are code-value steps.
@@ -23,9 +25,9 @@ enum PearlFilter {
     /// The most a border pixel moves towards the other side.
     static let blockShift: Float = 0.03
 
-    /// Below this luma range of the five-pixel cross nothing is sharpened ...
+    /// Below this luma range of the five-pixel cross the detail step changes nothing ...
     static let gateLow: Float = 1 / 255
-    /// ... above this, sharpening is full; in between it fades in smoothly.
+    /// ... above this it works in full; in between it fades in smoothly.
     static let gateHigh: Float = 6 / 255
 
     /// The upscale's kernel: its second lobe's term at no edge (reach √2) and on a clear edge (reach ~2.2).
@@ -35,19 +37,27 @@ enum PearlFilter {
     static let window: Float = 0.4
     /// A gradient shorter than this (squared) has no direction: the kernel stays round.
     static let directionFloor: Float = 1 / 32768
-    /// Keeps the edge-length and sharpening ratios finite where their divisor is 0 (the numerator is then 0 too).
+    /// Keeps the edge-length ratios finite where their divisor is 0 (the numerator is then 0 too).
     static let ratioFloor: Float = 1e-6
 
-    /// The limited sharpen's strength in stops below its maximum: 0.2, the strength MetalFX runs (study, 2026-12-11).
-    static let sharpenStops: Float = 0.2
-    /// The largest negative lobe of the limited sharpen (0.25 - 1/16): the divisor 1 + 4 lobe never falls below 1/4.
-    static let sharpenLimit: Float = 0.1875
+    /// The detail step's sharpen: Sharpen only's contrast-adaptive filter (``sharpenOnlyChannel(_:_:_:_:_:_:)``) at this
+    /// strength at Sharpness 0 (peak lobe 0.2 × √0.7 = 0.167) ...
+    static let detailBase: Float = 0.7
+    /// ... and at Sharpness 100: Sharpen only's full strength (peak lobe 0.2).
+    static let detailMax: Float = 1
+    /// The clarity lift's amount at Sharpness 0 ...
+    static let clarityBase: Float = 0.3
+    /// ... and at Sharpness 100.
+    static let clarityMax: Float = 0.45
+    /// The clarity's local mean: this mip level of the deblocked picture (2 × 2 box averages, twice: a 4 px footprint).
+    static let clarityLevel = 2
+    /// The clarity's soft limit: a luma difference d from the local mean lifts by amount × d / (1 + |d| / knee), linear for
+    /// texture, never more than amount × knee (at most 0.027 at Sharpness 100) on strong edges and HUD outlines.
+    static let clarityKnee: Float = 0.06
 
-    /// The extra sharpening at the top of the Sharpness setting: Sharpen only's contrast-adaptive sharpen at 50 %, behind
-    /// the noise gate (the study's C5, the iPad's MetalFX look without its artefact gain).
-    static let extraMax: Float = 0.5
     /// Sharpen only's strongest peak weight (CAS's 1/5) and the maximum below which it treats a pixel as black
-    /// (`casFragment`; Android `SharpenOnly.MAX_PEAK`, `SharpenOnly.MIN_MAX`): the extra sharpening is Sharpen only's filter.
+    /// (`casFragment`; Android `SharpenOnly.MAX_PEAK`, `SharpenOnly.MIN_MAX`): the detail step's sharpen is Sharpen only's
+    /// filter.
     static let maxPeak: Float = 0.2
     static let minMax: Float = 1e-4
 
@@ -81,9 +91,14 @@ enum PearlFilter {
         }
     }
 
-    /// The Sharpness setting (0–1) as the strength of the gated extra sharpening: linear, 0 adds none.
-    static func extraStrength(_ sharpness: Float) -> Float {
-        extraMax * max(0, min(1, sharpness))
+    /// The Sharpness setting (0–1) as the detail step's sharpen strength: linear from ``detailBase`` to ``detailMax``.
+    static func detailStrength(_ sharpness: Float) -> Float {
+        detailBase + (detailMax - detailBase) * max(0, min(1, sharpness))
+    }
+
+    /// The Sharpness setting (0–1) as the clarity amount: linear from ``clarityBase`` to ``clarityMax``.
+    static func clarityAmount(_ sharpness: Float) -> Float {
+        clarityBase + (clarityMax - clarityBase) * max(0, min(1, sharpness))
     }
 
     /// Hermite fade from 0 to 1 between the gate's thresholds, as Metal's `smoothstep`.
@@ -128,7 +143,95 @@ enum PearlFilter {
         }
     }
 
-    // MARK: Step 2: edge-adaptive upscale
+    // MARK: Step 2: detail, at the stream's size
+
+    /// The detail step with the Sharpness setting's strength and clarity amount.
+    static func detail(_ input: Picture, _ sharpness: Float) -> Picture {
+        detail(input, strength: detailStrength(sharpness), clarity: clarityAmount(sharpness))
+    }
+
+    /// Every pixel of the deblocked picture: Sharpen only's filter at `strength`, then the clarity lift of its luma against
+    /// the local mean (``clarityLift(_:_:)``, added to R, G and B alike), both faded in by the noise gate of the pixel's
+    /// cross; clamped to 0–1.
+    static func detail(_ input: Picture, strength: Float, clarity: Float) -> Picture {
+        let mean = Mip.of(input, clarityLevel)
+        var out = Picture(width: input.width, height: input.height)
+        for y in 0..<input.height {
+            for x in 0..<input.width {
+                let g = gate(crossLumaRange(input, x, y))
+                var rgb = SIMD3<Float>.zero
+                for c in 0..<3 {
+                    let e = input.at(c, x, y)
+                    let cas = sharpenOnlyChannel(
+                        e, input.at(c, x, y - 1), input.at(c, x - 1, y), input.at(c, x + 1, y), input.at(c, x, y + 1), strength)
+                    rgb[c] = e + (cas - e) * g
+                }
+                let l = rgb.x * luma.x + rgb.y * luma.y + rgb.z * luma.z
+                let u = (Float(x) + 0.5) / Float(input.width), v = (Float(y) + 0.5) / Float(input.height)
+                let lift = clarityLift(l - mean.sample(u, v), clarity) * g
+                for c in 0..<3 { out.set(c, x, y, max(0, min(1, rgb[c] + lift))) }
+            }
+        }
+        return out
+    }
+
+    /// The clarity lift of a luma difference `diff` from the local mean: soft-limited by ``clarityKnee``.
+    static func clarityLift(_ diff: Float, _ amount: Float) -> Float {
+        amount * diff / (1 + abs(diff) / clarityKnee)
+    }
+
+    /// One mip level's luma, as Android's glGenerateMipmap makes the levels of the deblocked picture (here `pearlMean`):
+    /// each level half the size of the last (rounded down, at least 1), each pixel the mean of the 2 × 2 below it (an odd
+    /// last row or column is left out), read bilinearly with the edge pixel repeated.
+    struct Mip {
+        let width: Int
+        let height: Int
+        let luma: [Float]
+
+        /// The size of mip level `level` of a `width` × `height` picture.
+        static func size(width: Int, height: Int, level: Int) -> (width: Int, height: Int) {
+            var size = (width: width, height: height)
+            for _ in 0..<level { size = (max(1, size.width / 2), max(1, size.height / 2)) }
+            return size
+        }
+
+        static func of(_ p: Picture, _ level: Int) -> Mip {
+            var w = p.width, h = p.height
+            var l = [Float](repeating: 0, count: w * h)
+            for y in 0..<h { for x in 0..<w { l[y * w + x] = p.luma(x, y) } }
+            for _ in 0..<level {
+                let nw = max(1, w / 2), nh = max(1, h / 2)
+                var n = [Float](repeating: 0, count: nw * nh)
+                for y in 0..<nh {
+                    let y0 = min(2 * y, h - 1), y1 = min(2 * y + 1, h - 1)
+                    for x in 0..<nw {
+                        let x0 = min(2 * x, w - 1), x1 = min(2 * x + 1, w - 1)
+                        n[y * nw + x] = (l[y0 * w + x0] + l[y0 * w + x1] + l[y1 * w + x0] + l[y1 * w + x1]) * 0.25
+                    }
+                }
+                w = nw
+                h = nh
+                l = n
+            }
+            return Mip(width: w, height: h, luma: l)
+        }
+
+        private func at(_ x: Int, _ y: Int) -> Float {
+            luma[max(0, min(height - 1, y)) * width + max(0, min(width - 1, x))]
+        }
+
+        /// Bilinear read at the normalised position (u, v), 0–1 across the picture.
+        func sample(_ u: Float, _ v: Float) -> Float {
+            let sx = u * Float(width) - 0.5, sy = v * Float(height) - 0.5
+            let x = Int(sx.rounded(.down)), y = Int(sy.rounded(.down))
+            let ax = sx - Float(x), ay = sy - Float(y)
+            let top = at(x, y) + (at(x + 1, y) - at(x, y)) * ax
+            let bottom = at(x, y + 1) + (at(x + 1, y + 1) - at(x, y + 1)) * ax
+            return top + (bottom - top) * ay
+        }
+    }
+
+    // MARK: Step 3: edge-adaptive upscale
 
     /// The luma the upscale analyses: 0.5 R + G + 0.5 B (twice a rough luma, cheap and colour-blind enough).
     static func analysisLuma(_ p: Picture, _ x: Int, _ y: Int) -> Float {
@@ -219,66 +322,10 @@ enum PearlFilter {
         return window * shape * shape
     }
 
-    // MARK: Step 3: gated limited sharpen
-
-    /// The final picture: every pixel's limited sharpen behind the noise gate, then, for a Sharpness above 0, the gated
-    /// extra sharpening of that result (``extraStrength(_:)``).
-    static func sharpen(_ input: Picture, _ sharpness: Float) -> Picture {
-        var base = Picture(width: input.width, height: input.height)
-        for y in 0..<input.height {
-            for x in 0..<input.width {
-                let rgb = limitedSharpen(input, x, y)
-                let g = gate(crossLumaRange(input, x, y))
-                for c in 0..<3 {
-                    let e = input.at(c, x, y)
-                    base.set(c, x, y, e + (rgb[c] - e) * g)
-                }
-            }
-        }
-        let strength = extraStrength(sharpness)
-        var out = Picture(width: input.width, height: input.height)
-        for y in 0..<input.height {
-            for x in 0..<input.width {
-                let g = strength > 0 ? gate(crossLumaRange(base, x, y)) : 0
-                for c in 0..<3 {
-                    var o = base.at(c, x, y)
-                    if g > 0 {
-                        let cas = sharpenOnlyChannel(
-                            o, base.at(c, x, y - 1), base.at(c, x - 1, y), base.at(c, x + 1, y), base.at(c, x, y + 1), strength)
-                        o += (cas - o) * g
-                    }
-                    out.set(c, x, y, max(0, min(1, o)))
-                }
-            }
-        }
-        return out
-    }
-
     /// The luma range (max - min) of the pixel and its four neighbours: the noise gate's measure of contrast.
     static func crossLumaRange(_ p: Picture, _ x: Int, _ y: Int) -> Float {
         let e = p.luma(x, y), b = p.luma(x, y - 1), d = p.luma(x - 1, y), f = p.luma(x + 1, y), h = p.luma(x, y + 1)
         return max(max(max(e, b), max(d, f)), h) - min(min(min(e, b), min(d, f)), h)
-    }
-
-    /// The limited sharpen of one pixel without the gate: e minus a lobe of its four neighbours, normalised. The lobe is
-    /// the strongest that keeps every channel inside 0–1 (it shrinks to 0 next to black or white), at most
-    /// ``sharpenLimit``, then ``sharpenStops`` weaker. One lobe for all three channels, so colour does not shift.
-    static func limitedSharpen(_ p: Picture, _ x: Int, _ y: Int) -> SIMD3<Float> {
-        var lobe = -Float.greatestFiniteMagnitude
-        for c in 0..<3 {
-            let e = p.at(c, x, y), b = p.at(c, x, y - 1), d = p.at(c, x - 1, y), f = p.at(c, x + 1, y), h = p.at(c, x, y + 1)
-            let mn = min(min(b, d), min(f, h)), mx = max(max(b, d), max(f, h))
-            let toLow = min(mn, e) / max(4 * mx, ratioFloor)
-            let toHigh = (1 - max(mx, e)) / min(4 * mn - 4, -ratioFloor)
-            lobe = max(lobe, max(-toLow, toHigh))
-        }
-        lobe = max(-sharpenLimit, min(0, lobe)) * Float(pow(2.0, -Double(sharpenStops)))
-        var rgb = SIMD3<Float>.zero
-        for c in 0..<3 {
-            let ring = p.at(c, x, y - 1) + p.at(c, x - 1, y) + p.at(c, x + 1, y) + p.at(c, x, y + 1)
-            rgb[c] = (lobe * ring + p.at(c, x, y)) / (4 * lobe + 1)
-        }
-        return rgb
     }
 
     /// One channel of Sharpen only's contrast-adaptive sharpen (`casFragment`; Android `SharpenOnly.channel`): e the centre,
@@ -294,8 +341,8 @@ enum PearlFilter {
         return max(0, min(1, result))
     }
 
-    /// The whole of DELOS Pearl: deblock, upscale to the target size, gated sharpen with the Sharpness setting (0–1).
+    /// The whole of DELOS Pearl: deblock, detail with the Sharpness setting (0–1), upscale to the target size.
     static func run(_ stream: Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float) -> Picture {
-        sharpen(upscale(deblock(stream), outWidth, outHeight), sharpness)
+        upscale(detail(deblock(stream), sharpness), outWidth, outHeight)
     }
 }

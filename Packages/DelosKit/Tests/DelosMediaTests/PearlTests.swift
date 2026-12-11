@@ -51,14 +51,18 @@ import Testing
             let gpu = try Self.upscale(Self.picture, format: .rgba32Float, width: width, height: height, sharpness: sharpness)
             let cpu = Self.referenceImage(PearlFilter.run(stream, width, height, sharpness))
             let largest = UpscalerGPU.difference(gpu, cpu)
-            #expect(largest < 1e-4, "\(width)x\(height) at \(sharpness): largest \(largest)")
+            print("PearlTests whole \(width)x\(height) Sharpness \(Int(sharpness * 100)): largest \(largest)")
+            // The detail step's last-bit differences (each kernel alone: under 1e-6) reach the upscale, whose edge-length
+            // ratios of near-equal neighbours magnify them (Android's GLES upscale against its reference: 1.3e-4)
+            #expect(largest < 5e-4, "\(width)x\(height) at \(sharpness): largest \(largest)")
         }
     }
 
     @Test(arguments: [MTLPixelFormat.rgba8Unorm, .rgba16Float])
     func theAppsFormatsMatchTheReferenceStoredTheSameWay(format: MTLPixelFormat) throws {
-        // The app's 8-bit SDR and ten-bit pictures: the stream, the two intermediates and the output are stored in the
-        // stream's format, so the reference rounds its steps' pictures as that format holds them
+        // The app's 8-bit SDR and ten-bit pictures: the stream, the deblocked and detailed pictures and the output are
+        // stored in the stream's format, so the reference rounds its steps' pictures as that format holds them (the mean is
+        // a float texture)
         func stored(_ p: PearlFilter.Picture) -> PearlFilter.Picture {
             var copy = p
             copy.planes = p.planes.map { plane in
@@ -67,17 +71,58 @@ import Testing
             return copy
         }
         let stream = stored(Self.filterPicture(Self.picture))
-        let upscaled = stored(PearlFilter.upscale(stored(PearlFilter.deblock(stream)), 122, 90))
+        let deblocked = stored(PearlFilter.deblock(stream))
         for sharpness: Float in [0, 1] {
             let gpu = try Self.upscale(Self.picture, format: format, width: 122, height: 90, sharpness: sharpness)
-            let cpu = Self.referenceImage(stored(PearlFilter.sharpen(upscaled, sharpness)))
+            let cpu = Self.referenceImage(stored(PearlFilter.upscale(stored(PearlFilter.detail(deblocked, sharpness)), 122, 90)))
             let psnr = Self.psnr(gpu, cpu)
+            print("PearlTests format \(format.rawValue) Sharpness \(Int(sharpness * 100)): \(psnr) dB")
             #expect(psnr >= 55, "\(format.rawValue) at \(sharpness): \(psnr) dB")
             // The comparison can fail: the plain bilinear picture is far from the reference
             let bilinear = ReferenceImage(width: 122, height: 90) { x, y in
                 Self.picture.sample((Float(x) + 0.5) / 122, (Float(y) + 0.5) / 90)
             }
             #expect(Self.psnr(bilinear, cpu) < 45)
+        }
+    }
+
+    @Test(arguments: [(61, 45), (23, 17), (9, 6), (3, 2)])
+    func eachKernelMatchesItsStepAtOddSizes(width: Int, height: Int) throws {
+        // The stream's sizes off the 4 px grid of the clarity's mean: floor(w/4) x floor(h/4), the last rows and columns
+        // left out, at least 1 x 1
+        let image = ReferenceImage(width: width, height: height) { x, y in Self.picture.texel(x, y) }
+        let drawer = try UpscalerGPU.drawer()
+        let kernels = MetalComputeKernels(cache: drawer.cache)
+        let stream = (width: width, height: height)
+        let means = PearlFilter.Mip.size(width: width, height: height, level: PearlFilter.clarityLevel)
+        #expect(means.width == max(1, width / 4) && means.height == max(1, height / 4))
+        let source = try image.texture(drawer.device, format: .rgba32Float)
+        let deblocked = try Self.readableTexture(drawer.device, format: .rgba32Float, width: width, height: height)
+        let mean = try Self.readableTexture(drawer.device, format: .r32Float, width: means.width, height: means.height)
+        let picture = Self.filterPicture(image)
+        let cpuDeblocked = PearlFilter.deblock(picture), cpuMean = PearlFilter.Mip.of(cpuDeblocked, PearlFilter.clarityLevel)
+        for sharpness: Float in [0, 1] {
+            let detailed = try Self.readableTexture(drawer.device, format: .rgba32Float, width: width, height: height)
+            let command = try #require(drawer.queue.makeCommandBuffer())
+            let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
+            let detail = SIMD2(PearlFilter.detailStrength(sharpness), PearlFilter.clarityAmount(sharpness))
+            #expect(kernels.dispatch("pearlDeblock", textures: [source, deblocked], size: stream, encoder: encoder))
+            #expect(kernels.dispatch("pearlMean", textures: [deblocked, mean], size: means, encoder: encoder))
+            #expect(kernels.dispatch(
+                "pearlDetail", textures: [deblocked, mean, detailed], uniforms: detail, size: stream, encoder: encoder))
+            encoder.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+            #expect(command.status == .completed)
+            let deblockError = UpscalerGPU.difference(Self.read(deblocked), Self.referenceImage(cpuDeblocked))
+            var luma = [Float](repeating: 0, count: means.width * means.height)
+            mean.getBytes(&luma, bytesPerRow: means.width * 4, from: MTLRegionMake2D(0, 0, means.width, means.height), mipmapLevel: 0)
+            let meanError = zip(luma, cpuMean.luma).map { abs($0 - $1) }.max() ?? .infinity
+            let detailError = UpscalerGPU.difference(
+                Self.read(detailed), Self.referenceImage(PearlFilter.detail(cpuDeblocked, sharpness)))
+            print("PearlTests \(width)x\(height) Sharpness \(Int(sharpness * 100)): deblock \(deblockError), mean \(meanError), detail \(detailError)")
+            #expect(deblockError < 1e-6 && meanError < 1e-6 && detailError < 1e-5,
+                    "\(width)x\(height) at \(sharpness): deblock \(deblockError), mean \(meanError), detail \(detailError)")
         }
     }
 

@@ -11,8 +11,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 - **DELOS Pearl upscaler**: The upscaler is now called DELOS Pearl, and its new Pearl mode joins MetalFX Spatial and
   Sharpen only, so you can compare them; MetalFX Spatial stays the default. Pearl is our own sharp upscaler: it enlarges
-  the picture with crisp edges, smooths out the blocky patches of compression and leaves noise in flat areas alone
-  instead of sharpening it. Sharpness starts at 0 and adds extra sharpening that still skips that noise. Pearl and DELOS
+  the picture with crisp edges, brings out fine texture and surface detail, smooths out the blocky patches of compression
+  and leaves noise in flat areas alone instead of sharpening it. It is crisp already at Sharpness 0; Sharpness adds more
+  detail on top that still skips that noise. Pearl and DELOS
   Tide have their own icons, also on their stream menu tiles.
 - **Recent games on the Apple TV home screen**: The Top Shelf above DELOS shows the last ten games you played on each PC,
   newest first, with their wide covers (or their name on their colors when they have none). Select one to start it right

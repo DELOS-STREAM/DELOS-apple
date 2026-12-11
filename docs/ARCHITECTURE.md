@@ -611,11 +611,11 @@ scaler runs in MetalFX's perceptual colour mode.
 
 | Mode (`UpscalerMode`) | Passes |
 |---|---|
-| DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of three kernels (`PearlShaders.metal`): `pearlDeblock` at the stream's size, `pearlUpscale` to the internal size, `pearlSharpen` into the output with the Sharpness setting. Then `presentFragment` samples it into the picture's place (bilinear only) |
+| DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of four kernels (`PearlShaders.metal`): `pearlDeblock`, `pearlMean` and `pearlDetail` at the stream's size with the Sharpness setting, `pearlUpscale` into the output at the internal size. Then `presentFragment` samples it into the picture's place (bilinear only) |
 | MetalFX Spatial (`standard`) | `MTLFXSpatialScaler` from the stream's RGB picture to the scaler size, then `casFragment` (FidelityFX CAS on the five-sample cross at the sharpness) samples it into the picture's place |
 | Sharpen only (`sharpen`) | No scaling: `casFragment` (FidelityFX CAS on the five-sample cross) at the stream's size, then a plain bilinear presentation |
 
-`PearlFilter` (DelosMedia) is the CPU reference of the three kernels and the one place their constants are explained, a
+`PearlFilter` (DelosMedia) is the CPU reference of the kernels and the one place their constants are explained, a
 port of Android's `PearlFilter.java` with the same numbers; `PearlFilterTests` carries Android's `PearlFilterTest` cases and
 checks that the kernels carry the same constants, `PearlTests` compares the kernels with it.
 
@@ -623,22 +623,26 @@ checks that the kernels carry the same constants, `PearlTests` compares the kern
    picture's top left), the vertical ones first, then the horizontal ones on that result. A border moves only where its
    BT.709 luma step is below 0.06 and both sides are flatter than 0.012 (a block edge on smooth content); its two pixels
    then move towards each other by (4 (q0 − p0) + (p1 − q1)) / 8, at most 0.03.
-2. `pearlUpscale` reads twelve pixels around the 2 × 2 quad of each target position (pixel centres on pixel centres). The
+2. `pearlMean` makes the clarity's local mean: the deblocked picture's BT.709 luma as its mip level 2 (Android's
+   `glGenerateMipmap` level; a blit can't run inside the compute encoder), each texel the mean of a 4 × 4 block, an
+   `r32Float` texture of floor(w/4) × floor(h/4) (at least 1 × 1; an odd last row or column of a level is left out).
+   `pearlDetail` then works on each pixel at the stream's size: Sharpen only's CAS at `strength` = 0.7 + 0.3 × Sharpness
+   (`PearlFilter.detailStrength`), then the clarity lift of the result's luma against the mean read bilinearly,
+   c × d / (1 + |d| / 0.06) with c = 0.3 + 0.15 × Sharpness (`PearlFilter.clarityAmount`), added to R, G and B alike;
+   both faded in by a noise gate: nothing where the five-pixel luma range is below 1/255, full above 6/255. Sharpening at
+   the stream's size lifts the stream's own finest detail, which a sharpen after the upscale hardly reaches.
+3. `pearlUpscale` reads twelve pixels around the 2 × 2 quad of each target position (pixel centres on pixel centres). The
    gradient of a cheap luma (R/2 + G + B/2), weighted bilinearly over the quad, gives the edge's direction, and how
    steadily the quad's neighbours step gives how much of an edge it is; the Lanczos-2-like kernel narrows across the edge
    and lengthens along it, and the result is clamped to the quad's range per channel, so this step never rings.
-3. `pearlSharpen` sharpens each pixel with the strongest negative lobe that keeps every channel inside 0–1, at most
-   0.1875, 0.2 stops weaker, and fades it out by a noise gate: no sharpening where the five-pixel luma range is below
-   1/255, full above 6/255. For a Sharpness above 0 it adds Sharpen only's CAS of that result at `extra` = 0.5 × Sharpness
-   (`PearlFilter.extraStrength`) behind the same gate: Sharpness 0 is the MetalFX study's C2 look, 100 its C5.
 
-The two intermediate pictures (deblocked, upscaled) have the stream picture's format, `rgba8Unorm` for SDR and
-`rgba16Float` for 10-bit (Android: RGBA8 and RGBA16F). The kernels compile in Metal's safe math mode, the arithmetic of
-Android's highp GLSL and of the reference: fast math moved single pixels by up to 4e-4. The kernels run at any output
-size, so Pearl also runs for a stream as large as the picture or larger, as on Android.
+The deblocked and detailed pictures have the stream picture's format, `rgba8Unorm` for SDR and `rgba16Float` for 10-bit
+(Android: RGBA8 and RGBA16F); the upscale writes the output directly. The kernels compile in Metal's safe math mode, the
+arithmetic of Android's highp GLSL and of the reference: fast math moved single pixels by up to 4e-4. The kernels run at
+any output size, so Pearl also runs for a stream as large as the picture or larger, as on Android.
 
 The Sharpness setting (default 0) is extra sharpening (`UpscalerSettings.effectiveSharpness`, Android's
-`effectiveSharpness`): with Pearl it is the gated extra sharpening of `pearlSharpen`, and the presentation only resamples
+`effectiveSharpness`): with Pearl it is the strength of `pearlDetail`'s sharpen and clarity, and the presentation only resamples
 (Android's `supersample_present.frag`); MetalFX Spatial, which has no sharpening of its own, and Sharpen only start from
 50 % (`50 + setting / 2`; MetalFX's CAS strength was 50 % by default before Pearl).
 

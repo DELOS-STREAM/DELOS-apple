@@ -4,9 +4,10 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// DELOS Pearl's three compute passes, ported 1:1 from DELOS for Android's pearl_deblock.frag, pearl_upscale.frag and
-// pearl_sharpen.frag (issue #116). PearlFilter.swift is their CPU reference and explains the constants; keep the two in
-// step. Values stay in the stream's encoding (SDR gamma or HDR code values), per colour channel. The stream picture's top
+// DELOS Pearl's compute passes, ported 1:1 from DELOS for Android's pearl_deblock.frag, pearl_detail.frag and
+// pearl_upscale.frag (issue #116), plus `pearlMean`, which makes the clarity's local mean (Android: the deblocked picture's
+// mip level CLARITY_LEVEL from glGenerateMipmap; a blit can't run inside the compute encoder). PearlFilter.swift is their
+// CPU reference and explains the constants; keep the two in step. Values stay in the stream's encoding (SDR gamma or HDR code values), per colour channel. The stream picture's top
 // row is the texture's first row (the conversion draws it upright), so the block grid starts at row 0.
 
 namespace pearl {
@@ -42,7 +43,7 @@ static inline float3 acrossColumns(texture2d<float, access::read> source, int x,
     return c;
 }
 
-// MARK: Pass 2 of 3: edge-adaptive upscale, at the target's size
+// MARK: Pass 3 of 3: edge-adaptive upscale, at the target's size
 
 constant float LOBE_FLAT = 0.5;
 constant float LOBE_EDGE = 0.21;
@@ -60,35 +61,29 @@ static inline void analyse(thread float3 &acc, float w, float up, float left, fl
     acc += float3(gx, gy, ex * ex + ey * ey) * w;
 }
 
-// MARK: Pass 3 of 3: limited sharpen behind the noise gate, at the target's size
+// MARK: Pass 2 of 3: detail (sharpen and clarity behind the noise gate), at the stream's size
 
 constant float GATE_LOW = 0.00392156862745098;
 constant float GATE_HIGH = 0.023529411764705882;
-constant float SHARPEN_STOPS = 0.2;
-constant float SHARPEN_LIMIT = 0.1875;
-// PearlFilter.maxPeak and PearlFilter.minMax: the extra sharpening is Sharpen only's filter (casFragment)
+// PearlFilter.maxPeak and PearlFilter.minMax: the sharpen is Sharpen only's filter (casFragment)
 constant float MAX_PEAK = 0.2;
 constant float MIN_MAX = 0.0001;
+constant int CLARITY_LEVEL = 2;
+constant float CLARITY_KNEE = 0.06;
 
-static inline float lumaRange(float3 e, float3 b, float3 d, float3 f, float3 h) {
-    float le = dot(e, LUMA), lb = dot(b, LUMA), ld = dot(d, LUMA), lf = dot(f, LUMA), lh = dot(h, LUMA);
-    return max(max(max(le, lb), max(ld, lf)), lh) - min(min(min(le, lb), min(ld, lf)), lh);
-}
+// One texel of the next mip level of a luma level of size `size` (`level(q)` reads it): the mean of the 2x2 below it,
+// an odd last row or column left out (PearlFilter.Mip.of)
+#define PEARL_MIP_TEXEL(level, size, q) \
+    ((level(min(2 * (q), (size) - 1)) + level(int2(min(2 * (q).x + 1, (size).x - 1), min(2 * (q).y, (size).y - 1))) \
+      + level(int2(min(2 * (q).x, (size).x - 1), min(2 * (q).y + 1, (size).y - 1))) + level(min(2 * (q) + 1, (size) - 1))) * 0.25)
 
-// The gated limited sharpen of the pixel q (inside the picture)
-static inline float3 limited(texture2d<float, access::read> source, int2 q, int2 last) {
-    float3 e = source.read(uint2(q)).rgb;
-    float3 b = source.read(uint2(clamp(q + int2(0, -1), int2(0), last))).rgb;
-    float3 d = source.read(uint2(clamp(q + int2(-1, 0), int2(0), last))).rgb;
-    float3 f = source.read(uint2(clamp(q + int2(1, 0), int2(0), last))).rgb;
-    float3 h = source.read(uint2(clamp(q + int2(0, 1), int2(0), last))).rgb;
-    float3 mn = min(min(b, d), min(f, h)), mx = max(max(b, d), max(f, h));
-    float3 toLow = min(mn, e) / max(4.0 * mx, float3(RATIO_FLOOR));
-    float3 toHigh = (1.0 - max(mx, e)) / min(4.0 * mn - 4.0, float3(-RATIO_FLOOR));
-    float3 room = max(-toLow, toHigh);
-    float lobe = clamp(max(room.r, max(room.g, room.b)), -SHARPEN_LIMIT, 0.0) * exp2(-SHARPEN_STOPS);
-    float3 sharp = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
-    return mix(e, sharp, smoothstep(GATE_LOW, GATE_HIGH, lumaRange(e, b, d, f, h)));
+// Mip level CLARITY_LEVEL (2) of `source`'s luma at texel q: sizes halved and rounded down (at least 1) per level
+static_assert(CLARITY_LEVEL == 2, "meanLuma makes two levels");
+static inline float meanLuma(texture2d<float, access::read> source, int2 size, int2 q) {
+    int2 size1 = max(int2(1), size / 2);
+    auto level0 = [&](int2 p) { return dot(source.read(uint2(p)).rgb, LUMA); };
+    auto level1 = [&](int2 p) { return PEARL_MIP_TEXEL(level0, size, p); };
+    return PEARL_MIP_TEXEL(level1, size1, q);
 }
 
 } // namespace pearl
@@ -114,15 +109,15 @@ kernel void pearlDeblock(texture2d<float, access::read> source [[texture(0)]],
     deblocked.write(float4(c, 1.0), gid);
 }
 
-// The edge-adaptive upscale of the deblocked picture: twelve source pixels around the 2x2 quad of the target position;
+// The edge-adaptive upscale of the detailed picture into the output: twelve source pixels around the 2x2 quad of the target position;
 // the gradient of a cheap luma gives the edge's direction and how much of an edge it is, the Lanczos-2-like kernel
 // narrows across the edge and lengthens along it, and the result is clamped to the quad's range so this pass never rings
 // (PearlFilter.upscalePixel). `scale`: the source size over the target size, target pixel centres on source pixel centres.
 kernel void pearlUpscale(texture2d<float, access::read> source [[texture(0)]],
-                         texture2d<float, access::write> upscaled [[texture(1)]],
+                         texture2d<float, access::write> output [[texture(1)]],
                          constant float2 &scale [[buffer(0)]],
                          uint2 gid [[thread_position_in_grid]]) {
-    if (gid.x >= upscaled.get_width() || gid.y >= upscaled.get_height()) return;
+    if (gid.x >= output.get_width() || gid.y >= output.get_height()) return;
     int2 last = int2(source.get_width(), source.get_height()) - 1;
     float2 p = (float2(gid) + 0.5) * scale - 0.5;
     float2 base = floor(p);
@@ -164,31 +159,50 @@ kernel void pearlUpscale(texture2d<float, access::read> source [[texture(0)]],
     }
     float3 lo = min(min(c[3], c[4]), min(c[7], c[8]));
     float3 hi = max(max(c[3], c[4]), max(c[7], c[8]));
-    upscaled.write(float4(clamp(sum / total, lo, hi), 1.0), gid);
+    output.write(float4(clamp(sum / total, lo, hi), 1.0), gid);
 }
 
-// The limited sharpen of the upscaled picture (the strongest lobe that keeps every channel inside 0..1, at most
-// SHARPEN_LIMIT, SHARPEN_STOPS weaker), faded out by the noise gate where the five-pixel luma range is below GATE_HIGH;
-// then, for a Sharpness above 0, Sharpen only's contrast-adaptive sharpen of that result at `extra` behind the same gate
-// (PearlFilter.sharpen). `extra`: the Sharpness setting's extra sharpening, 0 (none) to PearlFilter.extraMax.
-kernel void pearlSharpen(texture2d<float, access::read> source [[texture(0)]],
-                         texture2d<float, access::write> output [[texture(1)]],
-                         constant float &extra [[buffer(0)]],
-                         uint2 gid [[thread_position_in_grid]]) {
-    if (gid.x >= output.get_width() || gid.y >= output.get_height()) return;
-    int2 last = int2(source.get_width(), source.get_height()) - 1;
-    int2 q = int2(gid);
-    float3 o = limited(source, q, last);
-    if (extra > 0.0) {
-        float3 b = limited(source, clamp(q + int2(0, -1), int2(0), last), last);
-        float3 d = limited(source, clamp(q + int2(-1, 0), int2(0), last), last);
-        float3 f = limited(source, clamp(q + int2(1, 0), int2(0), last), last);
-        float3 h = limited(source, clamp(q + int2(0, 1), int2(0), last), last);
-        float3 mn = min(min(min(d, o), min(f, b)), h), mx = max(max(max(d, o), max(f, b)), h);
-        float3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, float3(MIN_MAX)), 0.0, 1.0));
-        float3 w = -amp * (MAX_PEAK * sqrt(extra));
-        float3 cas = clamp(((b + d + f + h) * w + o) / (1.0 + 4.0 * w), 0.0, 1.0);
-        o = mix(o, cas, smoothstep(GATE_LOW, GATE_HIGH, lumaRange(o, b, d, f, h)));
-    }
-    output.write(float4(clamp(o, 0.0, 1.0), 1.0), gid);
+// The clarity's local mean: mip level CLARITY_LEVEL of the deblocked picture's luma (PearlFilter.Mip.of), one texel of
+// `mean` (floor(w/4) x floor(h/4), at least 1 x 1) per thread.
+kernel void pearlMean(texture2d<float, access::read> source [[texture(0)]],
+                      texture2d<float, access::write> mean [[texture(1)]],
+                      uint2 gid [[thread_position_in_grid]]) {
+    if (gid.x >= mean.get_width() || gid.y >= mean.get_height()) return;
+    int2 size = int2(source.get_width(), source.get_height());
+    mean.write(float4(meanLuma(source, size, int2(gid)), 0.0, 0.0, 1.0), gid);
+}
+
+// The detail step on the deblocked picture: Sharpen only's contrast-adaptive sharpen at `detail.x` (the strength), then
+// the clarity lift of the result's luma against the local mean (`mean`, read bilinearly with the edge texel repeated),
+// soft-limited by CLARITY_KNEE, at `detail.y` (the amount) and added to R, G and B alike; both faded in by the noise gate
+// of the five-pixel luma range (PearlFilter.detail).
+kernel void pearlDetail(texture2d<float, access::read> source [[texture(0)]],
+                        texture2d<float, access::read> mean [[texture(1)]],
+                        texture2d<float, access::write> detailed [[texture(2)]],
+                        constant float2 &detail [[buffer(0)]],
+                        uint2 gid [[thread_position_in_grid]]) {
+    int2 size = int2(source.get_width(), source.get_height());
+    if (int(gid.x) >= size.x || int(gid.y) >= size.y) return;
+    int x = int(gid.x), y = int(gid.y);
+    float3 e = at(source, x, y, size), b = at(source, x, y - 1, size), d = at(source, x - 1, y, size);
+    float3 f = at(source, x + 1, y, size), h = at(source, x, y + 1, size);
+    float le = dot(e, LUMA), lb = dot(b, LUMA), ld = dot(d, LUMA), lf = dot(f, LUMA), lh = dot(h, LUMA);
+    float g = smoothstep(GATE_LOW, GATE_HIGH, max(max(max(le, lb), max(ld, lf)), lh) - min(min(min(le, lb), min(ld, lf)), lh));
+    float3 mn = min(min(min(d, e), min(f, b)), h), mx = max(max(max(d, e), max(f, b)), h);
+    float3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, float3(MIN_MAX)), 0.0, 1.0));
+    float3 w = -amp * (MAX_PEAK * sqrt(detail.x));
+    float3 cas = clamp(((b + d + f + h) * w + e) / (1.0 + 4.0 * w), 0.0, 1.0);
+    float3 o = e + (cas - e) * g;
+    // Mip.sample at the pixel's centre
+    int2 ms = int2(mean.get_width(), mean.get_height());
+    float sx = (float(x) + 0.5) / float(size.x) * float(ms.x) - 0.5, sy = (float(y) + 0.5) / float(size.y) * float(ms.y) - 0.5;
+    int mx0 = int(floor(sx)), my0 = int(floor(sy));
+    float ax = sx - float(mx0), ay = sy - float(my0);
+    int2 lo = clamp(int2(mx0, my0), int2(0), ms - 1), hi = clamp(int2(mx0 + 1, my0 + 1), int2(0), ms - 1);
+    float m00 = mean.read(uint2(lo.x, lo.y)).r, m10 = mean.read(uint2(hi.x, lo.y)).r;
+    float m01 = mean.read(uint2(lo.x, hi.y)).r, m11 = mean.read(uint2(hi.x, hi.y)).r;
+    float top = m00 + (m10 - m00) * ax, bottom = m01 + (m11 - m01) * ax;
+    float diff = dot(o, LUMA) - (top + (bottom - top) * ay);
+    o += detail.y * diff / (1.0 + abs(diff) / CLARITY_KNEE) * g;
+    detailed.write(float4(clamp(o, 0.0, 1.0), 1.0), gid);
 }
