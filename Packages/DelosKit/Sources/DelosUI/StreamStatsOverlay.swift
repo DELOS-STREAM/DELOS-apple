@@ -59,7 +59,8 @@ struct StreamStatsOverlay: View {
     /// The readings in ``StatsMetric`` order.
     private var values: [String] {
         statsValues(statistics, active: L("stats_overlay_active"), inactive: L("stats_overlay_inactive"),
-                    encryption: statistics.encryption.map(statsEncryptionText), locale: locale)
+                    encryption: statistics.encryption.map(statsEncryptionText), spatial: L("stats_overlay_audio_spatial"),
+                    locale: locale)
     }
 
     /// The readings' names; jitter is the standard deviation of frame spacing, its symbol JetBrains Mono's own.
@@ -102,6 +103,8 @@ struct StreamStatsOverlay: View {
         case .vrr: "stats_overlay_vrr"
         case .gameShown: "stats_overlay_game"
         case .encryption: "stats_overlay_encryption"
+        case .audio: "stats_overlay_audio"
+        case .audioDelay: "stats_overlay_audio_delay"
         }
     }
 

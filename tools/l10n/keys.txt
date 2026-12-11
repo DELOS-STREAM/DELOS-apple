@@ -949,6 +949,10 @@ analogscroll_right
 audioconf_51surround
 audioconf_71surround
 audioconf_stereo
+audioconf_auto
+audioconf_auto_preview
+audioconf_auto_stereo
+audioconf_spatial_audio
 category_advanced_settings
 category_audio_settings
 category_gamepad_settings
@@ -1008,6 +1012,7 @@ help_list_audio_config
 help_list_audio_config_2
 help_list_audio_config_51
 help_list_audio_config_71
+help_list_audio_config_auto
 help_list_onscreen_keyboard_align_mode
 help_list_onscreen_keyboard_align_mode_center
 help_list_onscreen_keyboard_align_mode_left
@@ -2002,6 +2007,8 @@ stats_overlay_display
 stats_overlay_vrr
 stats_overlay_game
 stats_overlay_encryption
+stats_overlay_audio
+stats_overlay_audio_spatial
 stats_overlay_active
 stats_overlay_inactive
 stats_overlay_format

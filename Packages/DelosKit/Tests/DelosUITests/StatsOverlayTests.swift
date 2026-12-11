@@ -18,7 +18,8 @@ import Testing
         let pc = StreamStatistics(width: 1920, height: 1080, codec: "AV1", hdr: false, incomingFPS: 60, bandwidthKiBPerSecond: 0,
                                   videoPackets: 0, fecPackets: 0)
         let hidden = Set(StatsMetric.allCases.filter { !statsApplicable($0, pc, encrypted: false) })
-        #expect(hidden == [.host, .upscale, .generation, .pyrowave, .colour, .sharpen, .repairs, .keyframeWaits, .gameShown, .encryption])
+        #expect(hidden == [.host, .upscale, .generation, .pyrowave, .colour, .sharpen, .repairs, .keyframeWaits, .gameShown, .encryption,
+                           .audio, .audioDelay])
         let row = statsRow { !hidden.contains($0) }
         #expect(row.flatMap(\.metrics) == StatsMetric.pages.flatMap { $0 }.filter { !hidden.contains($0) })
         // The three timing sections are one group under the first one's tag; the console's group has nothing left
@@ -96,6 +97,27 @@ import Testing
         let console = statsValues(s, active: "On", inactive: "Off", encryption: nil, locale: Locale(identifier: "en_US"))
         #expect(console[StatsMetric.target.rawValue] == "49 Mb/s")
         #expect(console[StatsMetric.keyframeWaits.rawValue] == "2")
+    }
+
+    /// The audio readings (Android `StatsMetric.AUDIO`): the layout, with the spatial word when the system spatializes it,
+    /// and DELOS for Apple's delay ahead of the output.
+    @Test func audioReadsItsLayoutSpatialStateAndDelay() {
+        var s = StreamStatistics(width: 1920, height: 1080, codec: "HEVC", hdr: false, incomingFPS: 60, bandwidthKiBPerSecond: 0,
+                                 videoPackets: 0, fecPackets: 0)
+        let us = Locale(identifier: "en_US")
+        func values(_ spatial: String = "spatial") -> [String] {
+            statsValues(s, active: "On", inactive: "Off", encryption: nil, spatial: spatial, locale: us)
+        }
+        #expect(values()[StatsMetric.audio.rawValue] == "—")
+        s.audio = AudioPlaybackState(channels: 8, path: .system, spatial: true, delayMilliseconds: 42.26)
+        #expect(statsApplicable(.audio, s, encrypted: false) && statsApplicable(.audioDelay, s, encrypted: false))
+        #expect(values()[StatsMetric.audio.rawValue] == "7.1 spatial")
+        #expect(values()[StatsMetric.audioDelay.rawValue] == "42.3 ms")
+        // The longest spatial word still fits the slot
+        #expect(values("просторовий")[StatsMetric.audio.rawValue].count <= StatsMetric.audio.slots)
+        s.audio = AudioPlaybackState(channels: 2, path: .engine, spatial: false, delayMilliseconds: nil)
+        #expect(values()[StatsMetric.audio.rawValue] == "2.0")
+        #expect(values()[StatsMetric.audioDelay.rawValue] == "—")
     }
 
     @Test func theEncryptionReadingCountsTheEncryptedStreams() {

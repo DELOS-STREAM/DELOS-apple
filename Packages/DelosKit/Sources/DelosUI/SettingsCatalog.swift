@@ -150,6 +150,7 @@ enum SettingsCatalog {
                 CatalogChoice(value: "2", label: L("audioconf_stereo"), help: L("help_list_audio_config_2")),
                 CatalogChoice(value: "51", label: L("audioconf_51surround"), help: L("help_list_audio_config_51")),
                 CatalogChoice(value: "71", label: L("audioconf_71surround"), help: L("help_list_audio_config_71")),
+                CatalogChoice(value: "auto", label: L("audioconf_auto"), help: L("help_list_audio_config_auto")),
             ])),
             CatalogSpec(
                 id: "checkbox_sound_on_device", tab: .audio, category: "category_audio_settings", section: L("category_audio_settings"), icon: Symbols.playerVolumeLow,

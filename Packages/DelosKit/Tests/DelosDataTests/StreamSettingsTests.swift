@@ -1,5 +1,6 @@
 import DelosCore
 import DelosHost
+import struct DelosMedia.AudioOutputRoute
 import Foundation
 import Testing
 @testable import DelosData
@@ -290,6 +291,23 @@ import Testing
         let planned = plan(s)
         #expect(planned.configuration.audio == layout)
         #expect(planned.request.surroundAudioInfo == layout.channelMask << 16 | layout.channelCount)
+    }
+
+    /// Auto asks for what the output at the start plays (Android `SurroundAuto`): an HDMI receiver's eight channels give
+    /// 7.1, six give 5.1, a stereo output stereo; the launch request carries the same layout.
+    @Test(arguments: [(8, AudioConfiguration.surround71), (6, .surround51), (2, .stereo)])
+    func autoAsksForWhatTheOutputPlays(channels: Int, layout: AudioConfiguration) {
+        var s = StreamSettings()
+        s.set(.audioConfiguration, .text("auto"))
+        let planned = StreamPlan(
+            app: HostApp(id: 7, title: "Desktop"), settings: s, display: StreamResolution(width: 1920, height: 1080),
+            decodable: [.h264], refreshRate: 60, displaySupportsHDR: false,
+            audioRoute: AudioOutputRoute(ports: ["HDMIOutput"], channels: channels, spatialAudio: false))
+        #expect(planned.configuration.audio == layout)
+        #expect(planned.request.surroundAudioInfo == layout.channelMask << 16 | layout.channelCount)
+        // A fixed choice ignores the output
+        s.set(.audioConfiguration, .text("2"))
+        #expect(StreamPlan.audioConfiguration(s, route: AudioOutputRoute(channels: 8)) == .stereo)
     }
 
     /// `seekbar_resolution_scale_factor` goes to the launch request's `scaleFactor` (NvHTTP.java:919), within 20…200.

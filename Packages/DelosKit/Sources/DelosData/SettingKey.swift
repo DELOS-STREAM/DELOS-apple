@@ -229,7 +229,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .upscalerSupersampling: ["1", "2"]
         case .videoScaleMode: ["fit", "fill", "stretch"]
         case .vrr: ["auto", "on", "off"]
-        case .audioConfiguration: ["2", "51", "71"]
+        case .audioConfiguration: ["2", "51", "71", "auto"]
         case .analogScrolling: ["none", "right", "left"]
         case .touchMode: ["0", "1", "2", "3", "4", "5"]
         case .onscreenKeyboardAlignMode: ["left", "center", "right"]

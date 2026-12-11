@@ -139,6 +139,8 @@ public struct StreamStatistics: Sendable, Equatable {
     public var console: ConsoleStatistics?
     /// The bitrate the stream was asked for, kilobits per second (Android `diagBitrateKbps`); set by the stream screen.
     public var targetKbps: Int?
+    /// The stream's sound: its channels, renderer, spatial state and delay (``AudioOutput/playbackState``); nil without one.
+    public var audio: AudioPlaybackState?
 
     /// The total latency (Android `StreamStats.totalLatencyMs`, StreamStats.kt:117-126, #191): from the host sending the
     /// frame to this display showing it, as half the network round trip, the PC's processing when it reports it, and the
@@ -373,12 +375,16 @@ public actor StreamStatisticsSource {
     /// The previous console reading's repaired frames and its time, for the repairs per second
     /// (Android `DelosStreamActivity.onPerfStats`).
     private var lastRepaired: (frames: Int, at: Double)?
+    /// The stream's sound (``AudioOutput/playbackState``).
+    private let audio: (@Sendable () -> AudioPlaybackState?)?
 
-    public init(video: VideoStatistics, renderer: any VideoRenderer, session: StreamSession, watchdog: WatchdogVideoRenderer) {
+    public init(video: VideoStatistics, renderer: any VideoRenderer, session: StreamSession, watchdog: WatchdogVideoRenderer,
+                audio: (@Sendable () -> AudioPlaybackState?)? = nil) {
         self.video = video
         self.renderer = renderer
         self.session = session
         self.watchdog = watchdog
+        self.audio = audio
         roundTrip = nil
         console = nil
         abSource = "gamestream"
@@ -388,12 +394,14 @@ public actor StreamStatisticsSource {
     /// figures (the bitrate it aims at, FEC repairs, keyframe waits).
     public init(video: VideoStatistics, renderer: any VideoRenderer, watchdog: WatchdogVideoRenderer,
                 roundTrip: @escaping @Sendable () async -> (rtt: Duration, variance: Duration)?,
-                console: @escaping @Sendable () async -> ConsoleStatistics?) {
+                console: @escaping @Sendable () async -> ConsoleStatistics?,
+                audio: (@Sendable () -> AudioPlaybackState?)? = nil) {
         self.video = video
         self.renderer = renderer
         self.watchdog = watchdog
         self.roundTrip = roundTrip
         self.console = console
+        self.audio = audio
         session = nil
         abSource = "ps"
     }
@@ -409,6 +417,7 @@ public actor StreamStatisticsSource {
         var reading = video.sample(
             renderer: presentation, roundTrip: roundTrip, videoPackets: packets?.packets ?? 0, fecPackets: packets?.fecPackets ?? 0)
         reading?.encryption = await session?.encryption
+        reading?.audio = audio?()
         let now = Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
         // One window of the per-frame figures for the overlay and the A/B measurement (Android drains it once for both)
         let window = renderer.abFrames?.drain(now: now)

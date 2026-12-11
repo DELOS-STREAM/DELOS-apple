@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Spatial audio for surround games**: A 5.1 or 7.1 PC stream now keeps all its channels, so your iPhone, iPad or Apple
+  TV plays real spatial audio on AirPods (Off, Fixed or Head Tracked in Control Center), virtual surround on the
+  built-in speakers, and every channel on HDMI or an AirPlay receiver.
+- **Auto surround**: The new Auto choice in Settings → Audio → Surround sound picks 7.1, 5.1 or stereo for the output
+  you use when the stream starts, and shows what you will get, for example "Auto (7.1 · spatial audio)".
+- **Audio in the statistics**: The statistics show the sound's channels, whether it is spatial, and its delay.
 - **DELOS Pearl upscaler**: The upscaler is now called DELOS Pearl, and its new Pearl mode joins MetalFX Spatial and
   Sharpen only, so you can compare them; MetalFX Spatial stays the default. Pearl is our own sharp upscaler: it enlarges
   the picture with crisp edges, brings out fine texture and surface detail, smooths out the blocky patches of compression

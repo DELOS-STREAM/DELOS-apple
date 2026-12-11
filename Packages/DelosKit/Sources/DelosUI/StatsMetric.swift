@@ -10,6 +10,9 @@ enum StatsMetric: Int, CaseIterable, Sendable {
     case upscale, generation, pyrowave, colour, sharpen
     case rtt, variation, loss, target, receiveRate, repairs, keyframeWaits
     case resolution, codec, range, decoder, display, vrr, gameShown, encryption
+    /// The sound's layout and whether the system spatializes it (Android `StatsMetric.AUDIO`), and DELOS for Apple's own
+    /// measure of the sound queued ahead of the output (its renderer choice is Apple-specific, so is the reading).
+    case audio, audioDelay
 
     var slots: Int {
         switch self {
@@ -22,6 +25,9 @@ enum StatsMetric: Int, CaseIterable, Sendable {
         case .vrr: 4
         case .gameShown: 13
         case .encryption: 12
+        // The longest spatial word ("7.1 просторовий")
+        case .audio: 15
+        case .audioDelay: 9
         }
     }
 
@@ -37,7 +43,7 @@ enum StatsMetric: Int, CaseIterable, Sendable {
         [.variation, .target, .receiveRate],
         [.repairs, .keyframeWaits],
         [.resolution, .codec, .range, .decoder],
-        [.display, .vrr, .gameShown, .encryption],
+        [.display, .vrr, .gameShown, .encryption, .audio, .audioDelay],
     ]
 
     /// Every reading in its order, for the Full panel's groups (Android `StatsMetric.entries.subList`).
@@ -61,6 +67,7 @@ func statsApplicable(_ metric: StatsMetric, _ s: StreamStatistics, encrypted: Bo
     case .sharpen: s.sharpen?.gpuTimed == true
     case .repairs, .keyframeWaits: s.console != nil
     case .encryption: encrypted
+    case .audio, .audioDelay: s.audio != nil
     default: true
     }
 }
@@ -89,9 +96,11 @@ func statsNumber(_ value: Double?, decimals: Int, limit: Int, unit: String, loca
     return (number > Double(limit) ? "≥" + reading : reading) + unit
 }
 
-/// The overlay's 33 readings in ``StatsMetric`` order (Android `statsValues`, StatsOverlay.kt:356-379). [active] and
-/// [inactive] are VRR's On and Off, [encryption] the short encryption reading.
-func statsValues(_ s: StreamStatistics, active: String, inactive: String, encryption: String?, locale: Locale) -> [String] {
+/// The overlay's readings in ``StatsMetric`` order (Android `statsValues`, StatsOverlay.kt:356-379). [active] and
+/// [inactive] are VRR's On and Off, [encryption] the short encryption reading, [spatial] the word after the audio layout
+/// when the system spatializes it ("7.1 spatial").
+func statsValues(_ s: StreamStatistics, active: String, inactive: String, encryption: String?, spatial: String = "spatial",
+                 locale: Locale) -> [String] {
     let m = s.measurements
     func number(_ value: Double?, _ unit: String = "", decimals: Int = 0, cap: Int = 999) -> String {
         statsNumber(value, decimals: decimals, limit: cap, unit: unit, locale: locale)
@@ -115,6 +124,7 @@ func statsValues(_ s: StreamStatistics, active: String, inactive: String, encryp
         number(s.console.map { Double($0.keyframeWaits) }, cap: 99999), "\(s.width)×\(s.height)", s.codec, s.hdr ? "HDR" : "SDR",
         statsDecoderName(s.renderer), number(m?.refreshHz, " Hz"), String((s.vrr ? active : inactive).prefix(4)),
         gameShown, encryption ?? "—",
+        s.audio.map { $0.spatial ? "\($0.layoutName) \(spatial)" : $0.layoutName } ?? "—", ms(s.audio?.delayMilliseconds),
     ]
 }
 

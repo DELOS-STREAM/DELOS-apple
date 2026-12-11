@@ -7,6 +7,8 @@ import struct DelosMedia.MetalFXSupport
 import enum DelosMedia.UpscalerMode
 import struct DelosMedia.UpscalerSizes
 import enum DelosMedia.VideoScaleMode
+import struct DelosMedia.AudioOutputRoute
+import struct DelosMedia.SurroundAuto
 import enum DelosInput.ShortcutButton
 import Foundation
 
@@ -255,11 +257,14 @@ struct StreamSettingsForm: Equatable {
     /// Whether the bitrate is chosen here (an app's bitrate override; nil: it is whenever the settings have one), which
     /// decides if a codec change keeps it for the codec left.
     var ownsBitrate: Bool? = nil
+    /// The audio output now (``AudioOutputRouteMonitor``): Surround's Auto choice shows what it gives there.
+    var audioRoute: AudioOutputRoute
 
-    init(settings: StreamSettings, device: StreamDevice) {
+    init(settings: StreamSettings, device: StreamDevice, audioRoute: AudioOutputRoute = .stereo) {
         // Choices the device does not offer are replaced when the screen opens, as on Android
         self.settings = Self.normalized(settings, device: device)
         self.device = device
+        self.audioRoute = audioRoute
     }
 
     private static func normalized(_ settings: StreamSettings, device: StreamDevice) -> StreamSettings {
@@ -757,8 +762,27 @@ struct StreamSettingsForm: Equatable {
         return choices
     }
 
-    /// The values of a list row this device offers (`SettingsCapabilities.choices`).
-    func choices(_ spec: CatalogSpec) -> [CatalogChoice] { allChoices(spec) }
+    /// The values of a list row this device offers (`SettingsCapabilities.choices`). Surround's Auto choice names what the
+    /// current output gives ("Auto (7.1 · spatial audio)", Android `audioconf_auto_preview`).
+    func choices(_ spec: CatalogSpec) -> [CatalogChoice] {
+        let all = allChoices(spec)
+        guard spec.id == SettingKey.audioConfiguration.rawValue else { return all }
+        return all.map { choice in
+            guard choice.value == "auto" else { return choice }
+            return CatalogChoice(value: choice.value, label: Self.surroundAutoLabel(audioRoute.surroundAuto()), help: choice.help)
+        }
+    }
+
+    /// "Auto (7.1 · spatial audio)", "Auto (5.1)", "Auto (stereo)" (Android `audioconf_auto_preview`).
+    static func surroundAutoLabel(_ auto: SurroundAuto) -> String {
+        let layout = switch auto.channels {
+        case 8: "7.1"
+        case 6: "5.1"
+        default: L("audioconf_auto_stereo")
+        }
+        let preview = auto.spatial ? "\(layout) · \(L("audioconf_spatial_audio"))" : layout
+        return L("audioconf_auto_preview", L("audioconf_auto"), preview)
+    }
 
     /// Whether the row can change (`StreamSettingsStore.enabled`): the rules between settings, then the dependency chain
     /// (`android:dependency`: the row it depends on is on, and so is that one's).

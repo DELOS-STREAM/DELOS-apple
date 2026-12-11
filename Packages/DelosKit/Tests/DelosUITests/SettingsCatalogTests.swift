@@ -279,6 +279,30 @@ import Testing
         #expect(labels.contains(L("settings_resolution_native_fullscreen", "2796 × 1290")))
     }
 
+    /// Surround's Auto choice says what the current output gives (Android `audioconf_auto_preview`), in the row's value and
+    /// its list, and follows the output.
+    @Test func autoSurroundNamesWhatTheOutputGives() {
+        let auto = L("audioconf_auto")
+        #expect(StreamSettingsForm.surroundAutoLabel(SurroundAuto(channels: 8, spatial: true))
+            == L("audioconf_auto_preview", auto, "7.1 · \(L("audioconf_spatial_audio"))"))
+        #expect(StreamSettingsForm.surroundAutoLabel(SurroundAuto(channels: 6, spatial: false)) == L("audioconf_auto_preview", auto, "5.1"))
+        #expect(StreamSettingsForm.surroundAutoLabel(SurroundAuto(channels: 2, spatial: false))
+            == L("audioconf_auto_preview", auto, L("audioconf_auto_stereo")))
+        var settings = StreamSettings()
+        settings.set(.audioConfiguration, .text("auto"))
+        var form = StreamSettingsForm(settings: settings, device: phone,
+                                      audioRoute: AudioOutputRoute(ports: ["HDMIOutput"], channels: 8, spatialAudio: false))
+        let hdmi = StreamSettingsForm.surroundAutoLabel(SurroundAuto(channels: 8, spatial: false))
+        guard case let .choice(label, options, selected)? = form.catalogRow("list_audio_config")?.value else {
+            Issue.record("Surround is not a list")
+            return
+        }
+        #expect(label == hdmi && options.last == hdmi && selected == 3)
+        form.audioRoute = .stereo
+        guard case let .choice(label, _, _)? = form.catalogRow("list_audio_config")?.value else { return }
+        #expect(label == StreamSettingsForm.surroundAutoLabel(SurroundAuto(channels: 2, spatial: false)))
+    }
+
     @Test func theStatisticsOverlayIsTwoSwitches() {
         var form = StreamSettingsForm(settings: StreamSettings(), device: mac)
         #expect(form.catalogRow("checkbox_enable_perf_overlay_lite")?.enabled == false)

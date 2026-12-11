@@ -57,7 +57,8 @@ final class LiveStream: StreamSteps {
         // Debug builds: the throughput line reads the core's FEC and reordering counters of this stream (weakly: the line
         // is global and must not keep a finished stream's renderer alive)
         StreamPerf.standard?.setPacketSource { [weak session] in session?.videoStatistics() }
-        statisticsSource = StreamStatisticsSource(video: video.statistics, renderer: renderer, session: session, watchdog: watchdog)
+        statisticsSource = StreamStatisticsSource(video: video.statistics, renderer: renderer, session: session, watchdog: watchdog,
+                                                  audio: { [weak audio] in audio?.playbackState })
         events = session.events
     }
 
@@ -84,7 +85,7 @@ final class LiveStream: StreamSteps {
             decodable: formats, refreshRate: display.maxFramesPerSecond,
             displaySupportsHDR: HDRDisplay.isSupported,
             virtualDisplayReady: record.virtualDisplay?.capable == true && record.virtualDisplay?.driverReady == true,
-            metered: metered)
+            metered: metered, audioRoute: .current)
         let nvidia = record.isNvidiaServer
         // What goes out (GeForce Experience gets 0 above 60 fps in the launch query): the throughput lines start from it.
         // The upscaler and Picture in Picture are what the stream starts with (the app's own settings over the profile's)

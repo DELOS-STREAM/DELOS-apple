@@ -1,5 +1,6 @@
 import DelosCore
 import DelosHost
+import struct DelosMedia.AudioOutputRoute
 import Foundation
 
 /// The launch request and the stream configuration for one stream: the same remote input key goes into both.
@@ -16,16 +17,18 @@ public struct StreamPlan: Sendable {
     ///     vDisplayDriverReady`); only then does `checkbox_use_virtual_display` ask for one (GameLauncher.kt:100-103).
     ///   - metered: the network is metered (expensive or Low Data Mode); the stream then asks for the metered bitrate
     ///     (`seekbar_metered_bitrate_kbps`), as DELOS for Android does when `isActiveNetworkMetered`.
+    ///   - audioRoute: the audio output at the start, which Surround's Auto choice asks for (``audioConfiguration(_:route:)``).
     public init(
         app: HostApp, settings: StreamSettings, display: StreamResolution, decodable: VideoFormats, refreshRate: Int, displaySupportsHDR: Bool,
-        virtualDisplayReady: Bool = false, metered: Bool = false, randomBytes: (Int) -> [UInt8] = StreamPlan.secureRandom
+        virtualDisplayReady: Bool = false, metered: Bool = false, audioRoute: AudioOutputRoute = .stereo,
+        randomBytes: (Int) -> [UInt8] = StreamPlan.secureRandom
     ) {
         let key = randomBytes(RemoteInputKey.length)
         let keyID = randomBytes(4).reduce(Int32(0)) { $0 << 8 | Int32($1) }
         // The IV is the key id, big-endian, followed by zeros (as Moonlight and DELOS for Android send it)
         var iv = [UInt8](repeating: 0, count: RemoteInputKey.length)
         withUnsafeBytes(of: keyID.bigEndian) { for (i, byte) in $0.enumerated() { iv[i] = byte } }
-        let audio = Self.audioConfiguration(settings)
+        let audio = Self.audioConfiguration(settings, route: audioRoute)
         let formats = settings.codec.formats(decodable: decodable, hdr: settings.hdr && displaySupportsHDR)
         // HDR is asked of the host only with a 10-bit format to carry it
         let hdr = !formats.isDisjoint(with: .tenBit)
@@ -54,12 +57,19 @@ public struct StreamPlan: Sendable {
     }
 
     /// The speaker layout of `list_audio_config` (PreferenceConfiguration.java:811-820 of DELOS for Android): "71" is
-    /// 7.1, "51" is 5.1, anything else stereo. On a device with fewer speakers the system mixes the layout down
+    /// 7.1, "51" is 5.1, "auto" what [route] can play or spatialize (``AudioOutputRoute/surroundAuto(systemRendererAvailable:)``,
+    /// Android `SurroundAuto`), anything else stereo. On a device with fewer speakers the system mixes the layout down
     /// (``AudioOutput``), as Android's audio framework does.
-    public static func audioConfiguration(_ settings: StreamSettings) -> AudioConfiguration {
+    public static func audioConfiguration(_ settings: StreamSettings, route: AudioOutputRoute = .stereo) -> AudioConfiguration {
         switch settings.text(.audioConfiguration) {
         case "71": .surround71
         case "51": .surround51
+        case "auto":
+            switch route.surroundAuto().channels {
+            case 8: .surround71
+            case 6: .surround51
+            default: .stereo
+            }
         default: .stereo
         }
     }

@@ -117,7 +117,10 @@ struct SettingsScreen: View {
 
     /// The stream settings' rows of [tab] (the catalog), with the link guidance's rows after the bitrate row.
     private func catalogRows(for tab: SettingsTab) -> [SettingRow] {
-        LinkGuidanceRows.apply(
+        // The route is observed: Surround's Auto choice follows the output while Settings is open
+        var form = form
+        form.audioRoute = AudioOutputRouteMonitor.shared.route
+        return LinkGuidanceRows.apply(
             form.catalogRows(tab), guidance: linkGuidance, host: linkHost, form: form,
             nowMs: Int64((Date().timeIntervalSince1970 * 1000).rounded()), transport: .current)
             + languageRows(for: tab) + DebugInfoSetting.rows(tab)

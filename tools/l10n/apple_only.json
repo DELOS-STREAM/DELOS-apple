@@ -538,5 +538,17 @@
     "pt-BR": "MetalFX não está disponível neste dispositivo: Apenas nitidez é usado no lugar.",
     "uk": "MetalFX недоступний на цьому пристрої: замість нього працює «Лише різкість».",
     "zh-Hans": "此设备不支持 MetalFX：将改用仅锐化。"
+  },
+  "stats_overlay_audio_delay": {
+    "en": "Audio delay",
+    "cs": "Zpoždění zvuku",
+    "de": "Audioverzögerung",
+    "es": "Retardo de audio",
+    "fr": "Délai audio",
+    "ja": "オーディオ遅延",
+    "ko": "오디오 지연",
+    "pt-BR": "Atraso de áudio",
+    "uk": "Затримка звуку",
+    "zh-Hans": "音频延迟"
   }
 }

@@ -8,7 +8,9 @@ import UIKit
 
 /// Plays the stream's audio: the core's Opus packets are decoded on the core's audio thread into an ``AudioRing``,
 /// and an `AVAudioEngine` source node pulls them on its render thread. The ring holds at most 60 ms, so a burst from
-/// the network cannot build up delay.
+/// the network cannot build up delay. A surround stream on iOS, iPadOS and tvOS goes to the system's renderer instead
+/// (``SystemAudioRenderer``, ``AudioRendererPath``), which keeps every channel so the system can spatialize it; the engine
+/// takes over if that renderer keeps failing.
 ///
 /// The core calls `setup`, `start`, `decodeAndPlay`, `stop` and `cleanup` one after another, never at the same time
 /// (its audio thread, after the start on another thread has finished `setup`); the state they share is therefore
@@ -30,6 +32,14 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     private var ring: AudioRing?
     private var decoding: Decoding?
     private var engine: AVAudioEngine?
+    /// The system renderer of a surround stream (``AudioRendererPath/system``); it stays allocated after a fallback to the
+    /// engine, which ``usesSystem`` marks for the decoder thread.
+    private var system: SystemAudioRenderer?
+    private let usesSystem = Atomic<Bool>(false)
+    /// Rebuilds of the system renderer this stream; after ``systemRebuildLimit`` the engine plays instead.
+    private var systemRebuilds = 0
+    static let systemRebuildLimit = 3
+    private var sampleRate = 48000
     private var restarter: AudioRestarter?
     private var observers: [any NSObjectProtocol] = []
     private var retryTimer: (any DispatchSourceTimer)?
@@ -78,14 +88,38 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             }
         }
         #endif
+        sampleRate = opus.sampleRate
         // The engine's mixer takes the standard format only (non-interleaved float): an interleaved format made
         // AVAudioEngine.connect raise an exception and the app crash at the stream start (owner's iPad, 2026-11-16).
         // The ring stays interleaved, as the decoder writes it; the render block splits it into the channels.
         guard let format = Self.format(sampleRate: Double(opus.sampleRate), channels: channels) else { return false }
         outputGate?.updateFromCurrentRoute()
-        self.engine = Self.makeEngine(format: format, ring: ring, gate: outputGate)
+        if AudioRendererPath.choose(channels: channels) == .system,
+           let system = SystemAudioRenderer(sampleRate: opus.sampleRate, channels: channels) {
+            self.system = system
+            usesSystem.store(true, ordering: .releasing)
+            Self.announceMultichannel(true)
+            DiagLog.i("Audio", "Audio renderer: system, channels=\(channels) \(SystemAudioRenderer.routeText())")
+        } else {
+            self.engine = Self.makeEngine(format: format, ring: ring, gate: outputGate)
+            DiagLog.i("Audio", "Audio renderer: engine, channels=\(channels)")
+        }
         observe(ring: ring, format: format)
         return true
+    }
+
+    /// Tells the system the stream is multichannel content it may spatialize (the Control Center spatial audio choice).
+    /// Only iOS, iPadOS and tvOS have it; on the Mac the engine plays every stream.
+    private static func announceMultichannel(_ on: Bool) {
+        #if os(iOS) || os(tvOS)
+        AudioSessionChanges.during {
+            do {
+                try AVAudioSession.sharedInstance().setSupportsMultichannelContent(on)
+            } catch {
+                DiagLog.w("Audio", "Multichannel content flag failed: \(error)")
+            }
+        }
+        #endif
     }
 
     private static func makeEngine(format: AVAudioFormat, ring: AudioRing, gate: AudioOutputGate?) -> AVAudioEngine {
@@ -148,7 +182,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     }
 
     /// Starts the engine again when the system stopped it (route or device change, interruption); the new route gets
-    /// the stream's speakers first (``routeOutput(of:channels:)``).
+    /// the stream's speakers first (``routeOutput(of:channels:)``). The system renderer follows the route itself; it is
+    /// rebuilt when it failed, its clock stalled or media services were reset, and after ``systemRebuildLimit`` rebuilds
+    /// the engine plays instead.
     private func observe(ring: AudioRing, format: AVAudioFormat) {
         let outputGate = outputGate
         #if !os(macOS)
@@ -158,7 +194,11 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         let mode = session.mode
         let options = session.categoryOptions
         #endif
-        let restarter = AudioRestarter(isRunning: { [weak self] in self?.engine?.isRunning == true }, activate: {
+        let restarter = AudioRestarter(isRunning: { [weak self] in
+            guard let self else { return false }
+            if self.usesSystem.load(ordering: .acquiring) { return self.system?.isRunning == true }
+            return self.engine?.isRunning == true
+        }, activate: {
             #if !os(macOS)
             do {
                 // The console owns the category, not activation after an interruption.
@@ -170,6 +210,10 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             #endif
             return true
         }, restart: { [weak self] in
+            if let self, self.usesSystem.load(ordering: .acquiring), let system = self.system {
+                system.start()
+                return system.isRunning
+            }
             guard let engine = self?.engine else { return false }
             outputGate?.updateFromCurrentRoute()
             Self.routeOutput(of: engine, channels: ring.channels)
@@ -198,6 +242,19 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                 }
                 #endif
                 outputGate?.updateFromCurrentRoute()
+                if self.usesSystem.load(ordering: .acquiring), let system = self.system {
+                    self.systemRebuilds += 1
+                    if self.systemRebuilds <= Self.systemRebuildLimit {
+                        let running = system.rebuild()
+                        DiagLog.i("Audio", "Rebuilt system audio renderer (\(self.systemRebuilds))")
+                        return running
+                    }
+                    // The system renderer keeps failing: the engine plays the stream, mixed down to the route as before
+                    DiagLog.w("Audio", "System audio renderer failed \(Self.systemRebuildLimit) times; falling back to the engine")
+                    system.stop()
+                    self.usesSystem.store(false, ordering: .releasing)
+                    Self.announceMultichannel(false)
+                }
                 let engine = Self.makeEngine(format: format, ring: ring, gate: outputGate)
                 self.engine = engine
                 try engine.start()
@@ -210,6 +267,10 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         }, diagnose: { [weak self] in
             let activity = ring.activity
             var detail = "units=\(activity.units) samples=\(activity.written) submitted=\(activity.submitted) callbacks=\(activity.callbacks) fill=\(ring.queuedFrames) running=\(self?.engine?.isRunning == true)"
+            if let self, let state = self.playbackState {
+                detail += String(format: " path=%@ channels=%d spatial=%d delay=%.1f ms", state.path.rawValue, state.channels,
+                                 state.spatial ? 1 : 0, state.delayMilliseconds ?? -1)
+            }
             #if !os(macOS)
             let route = session.currentRoute.outputs.map { "\($0.portType.rawValue):\($0.portName)" }.joined(separator: ",")
             detail += " category=\(session.category.rawValue) mode=\(session.mode.rawValue) route=\(route) silenced=\(session.secondaryAudioShouldBeSilencedHint)"
@@ -259,6 +320,10 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             default: return nil
             }
         }
+        watch(AVAudioSession.spatialPlaybackCapabilitiesChangedNotification, object: session) { _ in
+            DiagLog.i("Audio", "Spatial playback capabilities changed: \(SystemAudioRenderer.routeText())")
+            return nil
+        }
         #endif
         #if os(iOS) || os(tvOS)
         watch(UIApplication.didBecomeActiveNotification, object: nil) { _ in
@@ -270,10 +335,15 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         // Nothing touches the engine on the decode/render paths: one cheap check per second on the notification queue.
         let timer = DispatchSource.makeTimerSource()
         timer.schedule(deadline: .now() + 1, repeating: .seconds(1), leeway: .milliseconds(200))
-        timer.setEventHandler {
+        timer.setEventHandler { [weak self] in
             queue.addOperation {
-                let activity = ring.activity
-                restarter.handle(.probe(samples: activity.submitted, callbacks: activity.callbacks))
+                if let self, self.usesSystem.load(ordering: .acquiring), let system = self.system {
+                    let activity = system.activity
+                    restarter.handle(.probe(samples: activity.submitted, callbacks: activity.progress))
+                } else {
+                    let activity = ring.activity
+                    restarter.handle(.probe(samples: activity.submitted, callbacks: activity.callbacks))
+                }
             }
         }
         retryTimer = timer
@@ -328,6 +398,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     }
 
     public func start() {
+        if usesSystem.load(ordering: .acquiring) { system?.start() }
         restarter?.setWanted(true)
         restarter?.handle(.start)
     }
@@ -335,6 +406,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     public func stop() {
         restarter?.setWanted(false)
         engine?.stop()
+        system?.stop()
     }
 
     public func cleanup() {
@@ -345,6 +417,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         observers = []
         restarter = nil
         engine?.stop()
+        system?.stop()
+        if usesSystem.load(ordering: .acquiring) { Self.announceMultichannel(false) }
+        usesSystem.store(false, ordering: .releasing)
         #if !os(macOS)
         // Give the sound back to what played before the stream
         if managesAudioSession {
@@ -359,8 +434,40 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     /// Counts incoming network units before PlayStation's jitter buffer releases or conceals them.
     public func receiveAudioUnit() { ring?.receiveUnit() }
 
-    /// Underruns, stale and overflow frames since setup (``AudioRing/health``); nil without a set-up output.
-    public var playbackHealth: (underruns: Int, staleFrames: Int, overflowFrames: Int)? { ring?.health }
+    /// Underruns, stale and overflow frames since setup (``AudioRing/health``, or the system renderer's
+    /// ``AudioTimeline``); nil without a set-up output.
+    public var playbackHealth: (underruns: Int, staleFrames: Int, overflowFrames: Int)? {
+        guard let ring else { return nil }
+        if usesSystem.load(ordering: .acquiring), let system { return system.playbackHealth }
+        return ring.health
+    }
+
+    /// The renderer, channels, spatial state and delay of the stream's sound (the statistics overlay's audio readings);
+    /// nil without a set-up output.
+    public var playbackState: AudioPlaybackState? {
+        guard let ring else { return nil }
+        if usesSystem.load(ordering: .acquiring), let system {
+            return AudioPlaybackState(channels: ring.channels, path: .system, spatial: Self.routeSpatializesMultichannel,
+                                      delayMilliseconds: system.delayMilliseconds)
+        }
+        // The engine: what waits in the ring plus the session's I/O buffer
+        var delay = Double(ring.queuedFrames) * 1000 / Double(sampleRate)
+        #if !os(macOS)
+        delay += AVAudioSession.sharedInstance().ioBufferDuration * 1000
+        #endif
+        return AudioPlaybackState(channels: ring.channels, path: .engine, spatial: false,
+                                  delayMilliseconds: ring.activity.callbacks > 0 ? delay : nil)
+    }
+
+    /// The current route can spatialize multichannel content and the user allows it
+    /// (`AVAudioSessionPortDescription.isSpatialAudioEnabled`).
+    static var routeSpatializesMultichannel: Bool {
+        #if os(iOS) || os(tvOS)
+        AVAudioSession.sharedInstance().currentRoute.outputs.contains(where: \.isSpatialAudioEnabled)
+        #else
+        false
+        #endif
+    }
 
     public func decodeAndPlay(_ packet: UnsafeRawBufferPointer?) {
         decodeAndPlay(packet, countUnit: true)
@@ -373,6 +480,12 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             (try? decoding.decoder.decode(packet, into: out)) ?? 0
         }
         guard frames > 0 else { return }
+        if usesSystem.load(ordering: .acquiring), let system {
+            // Straight to the renderer as soon as it is decoded; muted on a rejected DualSense route as the engine is
+            let muted = outputGate?.isMuted == true
+            decoding.pcm.withUnsafeMutableBufferPointer { system.enqueue(UnsafeMutableBufferPointer(rebasing: $0.prefix(frames * ring.channels)), muted: muted) }
+            return
+        }
         decoding.pcm.withUnsafeBufferPointer { ring.write(UnsafeBufferPointer(rebasing: $0.prefix(frames * ring.channels))) }
     }
 }

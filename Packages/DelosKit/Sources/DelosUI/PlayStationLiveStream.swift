@@ -74,7 +74,8 @@ final class PlayStationLiveStream: StreamSteps {
         let watchdog = WatchdogVideoRenderer(renderer: renderer)
         let video = VideoOutput(renderer: watchdog, supportedFormats: DecoderSupport.device)
         let session = session
-        let receiver = Receiver(video: video, audio: AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: soundOnDevice),
+        let audio = AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: soundOnDevice)
+        let receiver = Receiver(video: video, audio: audio,
                                 hdr: request.hdr, hevc: request.codec != .h264, fps: request.fps,
                                 buffer: audioBufferFrames, swapChannels: swapChannels, events: continuation)
         self.receiver = receiver
@@ -86,7 +87,7 @@ final class PlayStationLiveStream: StreamSteps {
             let own = receiver.consoleFigures
             return ConsoleStatistics(targetKbps: own.targetKbps, repairedFrames: counters.repaired, lostFrames: counters.lost,
                                      keyframeWaits: own.keyframeWaits)
-        })
+        }, audio: { [weak audio] in audio?.playbackState })
         controls = PlayStationInput(touchscreenTouchpad: touchscreenTouchpad)
     }
 

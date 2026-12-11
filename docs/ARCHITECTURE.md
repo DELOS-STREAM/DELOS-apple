@@ -919,16 +919,46 @@ audio ring has no lock, so the audio render thread never waits for the decoder: 
 preallocated storage, each moving its own atomic position (acquire/release), and the reader skips what is older than
 60 ms; a full ring (nothing reads) drops what does not fit.
 
-Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1, as `PreferenceConfiguration` of DELOS for Android
-reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
-(`surroundAudioInfo`) and the core's configuration. The host's Opus multistream (four streams for 5.1, five for 7.1)
-decodes in Windows' order, which the source node's format names with the WAVE 5.1 and 7.1 layouts. On iOS and tvOS the
-audio session is asked for up to that many output channels (`setPreferredOutputNumberOfChannels`; HDMI and AirPlay
-receivers give more than two only when asked), and when the route's output does not name its speakers itself, the main
-mixer feeds it in a format whose labels are the route's (`AVAudioSessionChannelDescription.channelLabel`), so each
-channel reaches the speaker of its name whatever order the route has. On fewer speakers the mixer mixes the layout down
-(built-in speakers, headphones), as Android's audio framework does with a 5.1 `AudioTrack`. The route is applied again
-whenever the engine restarts after a route change.
+Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1 and Auto, as `PreferenceConfiguration` of DELOS for
+Android reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
+(`surroundAudioInfo`) and the core's configuration. Auto (`"auto"`, Android `SurroundAuto.decide`) is resolved when the
+stream starts from `AudioOutputRoute.current`: 7.1 when the route plays eight channels
+(`maximumOutputNumberOfChannels`) or the system spatializes 7.1 there, 5.1 for six channels or spatialized 5.1, otherwise
+stereo. The system spatializes a surround stream where it goes to the system renderer (below) and a port of the route has
+`isSpatialAudioEnabled` (AirPods, Beats, the built-in speakers of recent iPhones and iPads; the Mac reads as stereo). The
+Auto choice names what the current output gives ("Auto (7.1 · spatial audio)", "Auto (stereo)"):
+`AudioOutputRouteMonitor` follows the session's route change, spatial playback capabilities and media services reset
+notifications, and Settings and the per-game settings read it while they are open. The host's Opus multistream (four
+streams for 5.1, five for 7.1) decodes in Windows' order, which the formats name with the WAVE 5.1 and 7.1 layouts.
+
+A stereo stream (every PlayStation stream), any stream on the Mac, and the fallback play through the engine: on iOS and
+tvOS the audio session is asked for up to that many output channels (`setPreferredOutputNumberOfChannels`; HDMI and
+AirPlay receivers give more than two only when asked), and when the route's output does not name its speakers itself,
+the main mixer feeds it in a format whose labels are the route's (`AVAudioSessionChannelDescription.channelLabel`), so
+each channel reaches the speaker of its name whatever order the route has. On fewer speakers the mixer mixes the layout
+down (built-in speakers, headphones), as Android's audio framework does with a 5.1 `AudioTrack`. The route is applied
+again whenever the engine restarts after a route change.
+
+A 5.1 or 7.1 stream on iOS, iPadOS and tvOS plays through the system renderer instead (`AudioRendererPath.choose`,
+`SystemAudioRenderer`): an `AVSampleBufferAudioRenderer` on an `AVSampleBufferRenderSynchronizer`, fed interleaved float
+with the WAVE layout, and the session marked `setSupportsMultichannelContent(true)` for the stream. Technical limit
+(Apple): the system spatializes only multichannel content handed to this renderer (or `AVPlayer`); an engine's output
+reaches it already mixed down to the route's two channels. So with the system renderer the device renders every
+channel itself: spatial audio with the Control Center choice (Off, Fixed, Head Tracked) on AirPods, virtual surround on
+the built-in speakers, every channel on HDMI and AirPlay receivers. Android's spatializer takes the same decision there
+from its `AudioTrack`. Each decoded block is enqueued at once as one sample buffer; `AudioTimeline` places it on the
+synchronizer's clock with the ring's rules: blocks follow one another, the clock starts once the renderer has enough
+(`delaysRateChangeUntilHasSufficientMediaData`) and the lead it started with is the margin, a block more than 60 ms
+beyond it is dropped (a burst adds no lasting delay), a block whose time has passed (an underrun) moves to the clock plus
+that margin, and before the clock runs at most 500 ms wait. The renderer's own flush and output change notifications
+restart the clock so the margin fits the new output. The restarter's probe watches the clock instead of render
+callbacks; a failed or stalled renderer, or a media services reset, builds a new one, and after three rebuilds in a
+stream the engine plays it instead. The statistics overlay shows the audio layout with "spatial" when the system
+spatializes it (Android `StatsMetric.AUDIO`), and an audio delay: the sound queued ahead of the output (the engine's
+ring plus the I/O buffer, or the system renderer's average lead over its clock), so the system renderer's added delay
+can be compared with the engine's. The log has the route, `isSpatialAudioEnabled`, the output latency and the starting
+lead (`System renderer started: ...`). Not verified on a device: whether the synchronizer's clock already includes the
+Bluetooth output latency, and the extra gain other apps needed after the spatializer.
 
 `WatchdogVideoRenderer` decorates the renderer without changing its files. Actual cumulative presentation counters
 come through `VideoPresentationProgress` (the existing display-layer metrics adapter or a conforming Metal renderer).

@@ -1,5 +1,6 @@
 import DelosData
 import DelosHost
+import class DelosMedia.AudioOutputRouteMonitor
 import Foundation
 import Observation
 
@@ -72,11 +73,15 @@ final class GameSettingsModel {
     /// The rows over what a stream of the app uses; a codec change keeps the bitrate for the codec left only when the app
     /// owns its bitrate.
     var form: StreamSettingsForm {
-        var form = StreamSettingsForm(settings: overrides.merged(onto: profile), device: device)
+        // The route is observed: Surround's Auto choice follows the output while the screen is open
+        var form = StreamSettingsForm(settings: overrides.merged(onto: profile), device: device,
+                                      audioRoute: AudioOutputRouteMonitor.shared.route)
         form.ownsBitrate = overrides.bitrateKbps != nil
         return form
     }
-    private var profileForm: StreamSettingsForm { StreamSettingsForm(settings: profile, device: device) }
+    private var profileForm: StreamSettingsForm {
+        StreamSettingsForm(settings: profile, device: device, audioRoute: AudioOutputRouteMonitor.shared.route)
+    }
 
     /// The rows of [tab] of [form] as Settings shows them (`gameSettingRows`, GameSettingsLogic.kt:39-53): its shell and
     /// catalog rows in their sections and order, with the hardware rules and dependencies of Settings, less the app-wide ones.
