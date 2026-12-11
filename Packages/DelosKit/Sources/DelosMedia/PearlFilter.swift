@@ -1,17 +1,18 @@
 import Foundation
 
-/// DELOS Pearl's three steps as plain arithmetic, ported 1:1 from DELOS for Android's `PearlFilter.java` (issue #116,
-/// owner 2026-12-11): the CPU reference of the compute kernels `pearlDeblock`, `pearlMean`, `pearlDetail` and
-/// `pearlUpscale` (PearlShaders.metal) that ``MetalPearl`` runs, and the one place their constants are explained. Keep the
-/// kernels and this type in step: PearlFilterTests checks that they carry the same constants.
+/// DELOS Pearl's steps as plain arithmetic, ported 1:1 from DELOS for Android's `PearlFilter.java` (issue #116, owner
+/// 2026-12-11): the CPU reference of the compute kernels `pearlDeblock`, `pearlSmooth`, `pearlDetail` and `pearlUpscale`
+/// (PearlShaders.metal) that ``MetalPearl`` runs, and the one place their constants are explained. Keep the kernels and
+/// this type in step: PearlFilterTests checks that they carry the same constants. ``PearlNet`` is the reference of the net
+/// kernel that picks the steps' strengths per pixel (``Params``).
 ///
 /// The upscale follows the published idea of FidelityFX Super Resolution 1's edge-adaptive upscale, which the MetalFX study
-/// of 2026-12-11 measured to be what MetalFX Spatial runs. Around it, three steps for stream video: a light deblocking of
-/// the decoder's 8 px block grid, then the detail step at the stream's size, before scaling: Sharpen only's
-/// contrast-adaptive sharpen and a clarity lift of mid-sized local contrast, both behind a noise gate that leaves areas of
-/// very low contrast (noise, banding steps, mosquito) alone. Sharpening at the stream's size lifts the stream's own finest
-/// detail; a sharpen after the upscale works on frequencies the enlarged picture hardly has, which is why the first
-/// version of this design looked softer than Sharpen only (clarity study, 2026-12-11). The code is our own.
+/// of 2026-12-11 measured to be what MetalFX Spatial runs. Before it, at the stream's size: a light deblocking of the
+/// decoder's 8 px block grid, mixed in as strongly as the net picks; a light 3 × 3 smoothing where the net picks it; then
+/// the detail step: a contrast-adaptive sharpen and a clarity lift of mid-sized local contrast, both behind a noise gate
+/// that leaves areas of very low contrast (noise, banding steps, mosquito) alone, and the net's own small luma correction.
+/// Sharpening at the stream's size lifts the stream's own finest detail; a sharpen after the upscale works on frequencies
+/// the enlarged picture hardly has (clarity study, 2026-12-11). The code is our own.
 ///
 /// All values stay in the stream's encoding (SDR gamma, or the PQ/HLG code values of HDR video), 0–1, per colour channel,
 /// as every presentation filter of the app does; the thresholds are code-value steps.
@@ -40,19 +41,11 @@ enum PearlFilter {
     /// Keeps the edge-length ratios finite where their divisor is 0 (the numerator is then 0 too).
     static let ratioFloor: Float = 1e-6
 
-    /// The detail step's sharpen: Sharpen only's contrast-adaptive filter (``sharpenOnlyChannel(_:_:_:_:_:_:)``) at this
-    /// strength at Sharpness 0 (peak lobe 0.2 × √0.7 = 0.167) ...
-    static let detailBase: Float = 0.7
-    /// ... and at Sharpness 100: Sharpen only's full strength (peak lobe 0.2).
-    static let detailMax: Float = 1
-    /// The clarity lift's amount at Sharpness 0 ...
-    static let clarityBase: Float = 0.3
-    /// ... and at Sharpness 100.
-    static let clarityMax: Float = 0.45
-    /// The clarity's local mean: this mip level of the deblocked picture (2 × 2 box averages, twice: a 4 px footprint).
+    /// The clarity's local mean: this mip level of the smoothed picture (2 × 2 box averages, twice: a 4 px footprint).
     static let clarityLevel = 2
     /// The clarity's soft limit: a luma difference d from the local mean lifts by amount × d / (1 + |d| / knee), linear for
-    /// texture, never more than amount × knee (at most 0.027 at Sharpness 100) on strong edges and HUD outlines.
+    /// texture, never more than amount × knee (at most 0.057 at the net's strongest with Sharpness 100) on strong edges and
+    /// HUD outlines.
     static let clarityKnee: Float = 0.06
 
     /// Sharpen only's strongest peak weight (CAS's 1/5) and the maximum below which it treats a pixel as black
@@ -91,20 +84,49 @@ enum PearlFilter {
         }
     }
 
-    /// The Sharpness setting (0–1) as the detail step's sharpen strength: linear from ``detailBase`` to ``detailMax``.
-    static func detailStrength(_ sharpness: Float) -> Float {
-        detailBase + (detailMax - detailBase) * max(0, min(1, sharpness))
-    }
-
-    /// The Sharpness setting (0–1) as the clarity amount: linear from ``clarityBase`` to ``clarityMax``.
-    static func clarityAmount(_ sharpness: Float) -> Float {
-        clarityBase + (clarityMax - clarityBase) * max(0, min(1, sharpness))
-    }
-
-    /// Hermite fade from 0 to 1 between the gate's thresholds, as Metal's `smoothstep`.
-    static func gate(_ lumaRange: Float) -> Float {
-        let t = max(0, min(1, (lumaRange - gateLow) / (gateHigh - gateLow)))
+    /// Hermite fade from 0 to 1 between the gate's thresholds scaled by `scale` (the net's gate map), as Metal's
+    /// `smoothstep`.
+    static func gate(_ lumaRange: Float, _ scale: Float) -> Float {
+        let low = gateLow * scale, high = gateHigh * scale
+        let t = max(0, min(1, (lumaRange - low) / (high - low)))
         return t * t * (3 - 2 * t)
+    }
+
+    /// Pearl's parameters at every stream pixel (``PearlNet/params(_:_:_:_:)`` makes them from the net): how much of the
+    /// deblocking is mixed in (0–2, 1 = as ``deblock(_:)`` has it), how much of the 3 × 3 smoothing (0–1), the sharpen's
+    /// strength, the noise gate's scale, the clarity amount, and the residual added to the result (nil: none).
+    struct Params {
+        let width: Int
+        let height: Int
+        var deblock: [Float]
+        var smooth: [Float]
+        var detail: [Float]
+        var gate: [Float]
+        var clarity: [Float]
+        var residual: [Float]?
+
+        init(width: Int, height: Int, withResidual: Bool) {
+            self.width = width
+            self.height = height
+            let zeros = [Float](repeating: 0, count: width * height)
+            deblock = zeros
+            smooth = zeros
+            detail = zeros
+            gate = zeros
+            clarity = zeros
+            residual = withResidual ? zeros : nil
+        }
+
+        /// The same parameters everywhere: full deblocking, no smoothing, the gate as its thresholds say, no residual.
+        static func constant(width: Int, height: Int, detail: Float, clarity: Float) -> Params {
+            var p = Params(width: width, height: height, withResidual: false)
+            let n = width * height
+            p.deblock = [Float](repeating: 1, count: n)
+            p.detail = [Float](repeating: detail, count: n)
+            p.gate = [Float](repeating: 1, count: n)
+            p.clarity = [Float](repeating: clarity, count: n)
+            return p
+        }
     }
 
     // MARK: Step 1: deblocking, at the stream's size
@@ -143,32 +165,66 @@ enum PearlFilter {
         }
     }
 
-    // MARK: Step 2: detail, at the stream's size
+    // MARK: Step 2: smoothing, at the stream's size
 
-    /// The detail step with the Sharpness setting's strength and clarity amount.
-    static func detail(_ input: Picture, _ sharpness: Float) -> Picture {
-        detail(input, strength: detailStrength(sharpness), clarity: clarityAmount(sharpness))
+    /// The deblocked picture mixed into the stream picture by the deblock map (x1 = stream + deblock (deblocked - stream)),
+    /// then a 3 × 3 blur (1 2 1 by 1 2 1, the edge repeated) of x1 mixed in by the smoothing map.
+    static func smooth(_ stream: Picture, _ deblocked: Picture, _ p: Params) -> Picture {
+        var mixed = Picture(width: stream.width, height: stream.height)
+        for c in 0..<3 {
+            for i in 0..<mixed.planes[c].count {
+                mixed.planes[c][i] = stream.planes[c][i] + p.deblock[i] * (deblocked.planes[c][i] - stream.planes[c][i])
+            }
+        }
+        var out = Picture(width: stream.width, height: stream.height)
+        for y in 0..<stream.height {
+            for x in 0..<stream.width {
+                for c in 0..<3 {
+                    var blur: Float = 0
+                    for dy in -1...1 {
+                        for dx in -1...1 { blur += mixed.at(c, x + dx, y + dy) * Float((2 - abs(dx)) * (2 - abs(dy))) }
+                    }
+                    let e = mixed.at(c, x, y)
+                    out.set(c, x, y, e + p.smooth[y * stream.width + x] * (blur / 16 - e))
+                }
+            }
+        }
+        return out
     }
 
-    /// Every pixel of the deblocked picture: Sharpen only's filter at `strength`, then the clarity lift of its luma against
+    // MARK: Step 3: detail, at the stream's size
+
+    /// Sharpen only's contrast-adaptive filter for one channel (``sharpenOnlyChannel(_:_:_:_:_:_:)``), at a strength that
+    /// may go past Sharpen only's 1 (peak lobe 0.2 × √strength), up to ``PearlNet/detailMax``.
+    static func sharpen(_ e: Float, _ up: Float, _ left: Float, _ right: Float, _ down: Float, _ strength: Float) -> Float {
+        let mn = min(min(min(left, e), min(right, up)), down)
+        let mx = max(max(max(left, e), max(right, up)), down)
+        let amplitude = max(0, min(1, min(mn, 1 - mx) / max(mx, minMax))).squareRoot()
+        let w = -amplitude * (maxPeak * strength.squareRoot())
+        return max(0, min(1, ((up + left + right + down) * w + e) / (1 + 4 * w)))
+    }
+
+    /// Every pixel of the smoothed picture: the sharpen at the pixel's strength, then the clarity lift of its luma against
     /// the local mean (``clarityLift(_:_:)``, added to R, G and B alike), both faded in by the noise gate of the pixel's
-    /// cross; clamped to 0–1.
-    static func detail(_ input: Picture, strength: Float, clarity: Float) -> Picture {
+    /// cross at the pixel's gate scale, then the residual added to R, G and B; clamped to 0–1.
+    static func detail(_ input: Picture, _ p: Params) -> Picture {
         let mean = Mip.of(input, clarityLevel)
         var out = Picture(width: input.width, height: input.height)
         for y in 0..<input.height {
             for x in 0..<input.width {
-                let g = gate(crossLumaRange(input, x, y))
+                let i = y * input.width + x
+                let g = gate(crossLumaRange(input, x, y), p.gate[i])
                 var rgb = SIMD3<Float>.zero
                 for c in 0..<3 {
                     let e = input.at(c, x, y)
-                    let cas = sharpenOnlyChannel(
-                        e, input.at(c, x, y - 1), input.at(c, x - 1, y), input.at(c, x + 1, y), input.at(c, x, y + 1), strength)
+                    let cas = sharpen(
+                        e, input.at(c, x, y - 1), input.at(c, x - 1, y), input.at(c, x + 1, y), input.at(c, x, y + 1), p.detail[i])
                     rgb[c] = e + (cas - e) * g
                 }
                 let l = rgb.x * luma.x + rgb.y * luma.y + rgb.z * luma.z
                 let u = (Float(x) + 0.5) / Float(input.width), v = (Float(y) + 0.5) / Float(input.height)
-                let lift = clarityLift(l - mean.sample(u, v), clarity) * g
+                var lift = clarityLift(l - mean.sample(u, v), p.clarity[i]) * g
+                if let residual = p.residual { lift += residual[i] }
                 for c in 0..<3 { out.set(c, x, y, max(0, min(1, rgb[c] + lift))) }
             }
         }
@@ -180,9 +236,10 @@ enum PearlFilter {
         amount * diff / (1 + abs(diff) / clarityKnee)
     }
 
-    /// One mip level's luma, as Android's glGenerateMipmap makes the levels of the deblocked picture (here `pearlMean`):
-    /// each level half the size of the last (rounded down, at least 1), each pixel the mean of the 2 × 2 below it (an odd
-    /// last row or column is left out), read bilinearly with the edge pixel repeated.
+    /// One mip level's luma, as Android's glGenerateMipmap makes the levels of the deblocked and the smoothed picture (here
+    /// `pearlDeblock` and `pearlSmooth`, tile by tile): each level half the size of the last (rounded down, at least 1),
+    /// each pixel the mean of the 2 × 2 below it (an odd last row or column is left out), read bilinearly with the edge
+    /// pixel repeated.
     struct Mip {
         let width: Int
         let height: Int
@@ -216,22 +273,24 @@ enum PearlFilter {
             return Mip(width: w, height: h, luma: l)
         }
 
-        private func at(_ x: Int, _ y: Int) -> Float {
-            luma[max(0, min(height - 1, y)) * width + max(0, min(width - 1, x))]
-        }
-
         /// Bilinear read at the normalised position (u, v), 0–1 across the picture.
-        func sample(_ u: Float, _ v: Float) -> Float {
-            let sx = u * Float(width) - 0.5, sy = v * Float(height) - 0.5
-            let x = Int(sx.rounded(.down)), y = Int(sy.rounded(.down))
-            let ax = sx - Float(x), ay = sy - Float(y)
-            let top = at(x, y) + (at(x + 1, y) - at(x, y)) * ax
-            let bottom = at(x, y + 1) + (at(x + 1, y + 1) - at(x, y + 1)) * ax
-            return top + (bottom - top) * ay
-        }
+        func sample(_ u: Float, _ v: Float) -> Float { bilinear(luma, width, height, u, v) }
     }
 
-    // MARK: Step 3: edge-adaptive upscale
+    /// A bilinear read of a `w` × `h` plane at the normalised position (u, v), 0–1 across it, the edge repeated outside, as a
+    /// linearly filtered texture read clamped to its edge.
+    static func bilinear(_ plane: [Float], _ w: Int, _ h: Int, _ u: Float, _ v: Float) -> Float {
+        let sx = u * Float(w) - 0.5, sy = v * Float(h) - 0.5
+        let x = Int(sx.rounded(.down)), y = Int(sy.rounded(.down))
+        let ax = sx - Float(x), ay = sy - Float(y)
+        let x0 = max(0, min(w - 1, x)), x1 = max(0, min(w - 1, x + 1))
+        let y0 = max(0, min(h - 1, y)) * w, y1 = max(0, min(h - 1, y + 1)) * w
+        let top = plane[y0 + x0] + (plane[y0 + x1] - plane[y0 + x0]) * ax
+        let bottom = plane[y1 + x0] + (plane[y1 + x1] - plane[y1 + x0]) * ax
+        return top + (bottom - top) * ay
+    }
+
+    // MARK: Step 4: edge-adaptive upscale
 
     /// The luma the upscale analyses: 0.5 R + G + 0.5 B (twice a rough luma, cheap and colour-blind enough).
     static func analysisLuma(_ p: Picture, _ x: Int, _ y: Int) -> Float {
@@ -333,16 +392,22 @@ enum PearlFilter {
     static func sharpenOnlyChannel(
         _ e: Float, _ up: Float, _ left: Float, _ right: Float, _ down: Float, _ sharpness: Float
     ) -> Float {
-        let mn = min(min(min(left, e), min(right, up)), down)
-        let mx = max(max(max(left, e), max(right, up)), down)
-        let amplitude = max(0, min(1, min(mn, 1 - mx) / max(mx, minMax))).squareRoot()
-        let w = -amplitude * (maxPeak * max(0, min(1, sharpness)).squareRoot())
-        let result = ((up + left + right + down) * w + e) / (1 + 4 * w)
-        return max(0, min(1, result))
+        sharpen(e, up, left, right, down, max(0, min(1, sharpness)))
     }
 
-    /// The whole of DELOS Pearl: deblock, detail with the Sharpness setting (0–1), upscale to the target size.
-    static func run(_ stream: Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float) -> Picture {
-        upscale(detail(deblock(stream), sharpness), outWidth, outHeight)
+    /// The whole of DELOS Pearl: deblock, the net's parameters (with the Sharpness setting, 0–1, on top), smoothing,
+    /// detail, upscale to the target size. `hdr`: the stream is HDR video (PQ code values).
+    static func run(
+        _ stream: Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool
+    ) -> Picture {
+        upscale(detailed(stream, sharpness, net, hdr), outWidth, outHeight)
+    }
+
+    /// Pearl up to the upscale: the detailed picture at the stream's size.
+    static func detailed(_ stream: Picture, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool) -> Picture {
+        let deblocked = deblock(stream)
+        let z = net.heads(PearlNet.features(deblocked, hdr), PearlNet.half(stream.width), PearlNet.half(stream.height))
+        let p = PearlNet.params(z, stream.width, stream.height, sharpness)
+        return detail(smooth(stream, deblocked, p), p)
     }
 }

@@ -4,15 +4,15 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// DELOS Pearl's compute passes, ported 1:1 from DELOS for Android's pearl_deblock.frag, pearl_detail.frag and
-// pearl_upscale.frag (issue #116), plus `pearlMean`, which makes the clarity's local mean (Android: the deblocked picture's
-// mip level CLARITY_LEVEL from glGenerateMipmap; a blit can't run inside the compute encoder). PearlFilter.swift is their
-// CPU reference and explains the constants; keep the two in step. Values stay in the stream's encoding (SDR gamma or HDR code values), per colour channel. The stream picture's top
-// row is the texture's first row (the conversion draws it upright), so the block grid starts at row 0.
+// DELOS Pearl's compute passes, ported from DELOS for Android's pearl_deblock.frag, pearl_net_features.frag,
+// pearl_net_context.frag, pearl_net_heads.frag, pearl_smooth.frag, pearl_detail.frag and pearl_upscale.frag (issue #116).
+// PearlFilter.swift and PearlNet.swift are their CPU reference and explain the constants; keep them in step. Values stay in
+// the stream's encoding (SDR gamma or HDR code values), per colour channel. The stream picture's top row is the texture's
+// first row (the conversion draws it upright), so the block grid starts at row 0 and the net's textures need no flip.
 
 namespace pearl {
 
-// MARK: Pass 1 of 3: deblocking, at the stream's size
+// MARK: Deblocking, at the stream's size
 
 constant int BLOCK = 8;
 constant float BLOCK_STEP = 0.06;
@@ -43,7 +43,7 @@ static inline float3 acrossColumns(texture2d<float, access::read> source, int x,
     return c;
 }
 
-// MARK: Pass 3 of 3: edge-adaptive upscale, at the target's size
+// MARK: Edge-adaptive upscale, at the target's size
 
 constant float LOBE_FLAT = 0.5;
 constant float LOBE_EDGE = 0.21;
@@ -61,7 +61,7 @@ static inline void analyse(thread float3 &acc, float w, float up, float left, fl
     acc += float3(gx, gy, ex * ex + ey * ey) * w;
 }
 
-// MARK: Pass 2 of 3: detail (sharpen and clarity behind the noise gate), at the stream's size
+// MARK: Detail (sharpen, clarity and residual behind the noise gate), at the stream's size
 
 constant float GATE_LOW = 0.00392156862745098;
 constant float GATE_HIGH = 0.023529411764705882;
@@ -70,6 +70,121 @@ constant float MAX_PEAK = 0.2;
 constant float MIN_MAX = 0.0001;
 constant int CLARITY_LEVEL = 2;
 constant float CLARITY_KNEE = 0.06;
+// PearlNet's bounds of the parameter maps and the Sharpness setting's increments
+constant float DETAIL_MAX = 1.4;
+constant float GATE_SCALE = 4.0;
+constant float CLARITY_MAX = 0.8;
+constant float RESIDUAL_MAX = 0.023529411764705882;
+constant float SHARPNESS_DETAIL = 0.3;
+constant float SHARPNESS_CLARITY = 0.15;
+
+// MARK: Smoothing, at the stream's size
+
+constant float DEBLOCK_MAX = 2.0;
+constant float SMOOTH_MAX = 1.0;
+
+// MARK: The net, at half the stream's size
+
+constant int FEATURES = 10;
+constant float FEATURE_SCALE = 16.0;
+constant int GRID = 4;
+// The most channels and heads the kernels hold (PearlNet.maxChannels; PearlNet.parameterCount + residualCount)
+constant int MAX_CHANNELS = 8;
+constant int MAX_HEADS = 9;
+// The net's channels and heads (PearlNet.channels, PearlNet.headCount), set when the pipelines are made
+constant int CHANNELS [[function_constant(0)]];
+constant int HEADS [[function_constant(1)]];
+// The weights in their constant buffer (PearlNet.constants): each layer's weights row by row, then its biases
+#define L1_WEIGHT 0
+#define L1_BIAS (L1_WEIGHT + CHANNELS * FEATURES)
+#define DW2_WEIGHT (L1_BIAS + CHANNELS)
+#define DW2_BIAS (DW2_WEIGHT + CHANNELS * 9)
+#define PW2_WEIGHT (DW2_BIAS + CHANNELS)
+#define PW2_BIAS (PW2_WEIGHT + CHANNELS * CHANNELS)
+#define DW3_WEIGHT (PW2_BIAS + CHANNELS)
+#define DW3_BIAS (DW3_WEIGHT + CHANNELS * 9)
+#define HEAD_WEIGHT (DW3_BIAS + CHANNELS)
+#define HEAD_BIAS (HEAD_WEIGHT + HEADS * CHANNELS)
+
+// The heads' squeezes take the GPU's fast exponentials (a few units in the last place, as GLSL's highp ones): they shape
+// strengths, not the picture's values
+static inline float sigmoid(float z) { return 1.0 / (1.0 + fast::exp(-z)); }
+
+// tanh of a head; the clamp keeps it finite on large inputs (tanh(10) is 1 in float)
+static inline float squash(float z) { return fast::tanh(clamp(z, -10.0, 10.0)); }
+
+// A bilinear read of `t` (a smaller picture over the same area, the edge repeated) at the centre of the picture pixel p of a
+// picture of `size` (PearlFilter.bilinear, PearlFilter.Mip.sample)
+static inline float4 bilinear(texture2d<float, access::read> t, int2 size, int2 p) {
+    int2 small = int2(t.get_width(), t.get_height());
+    float2 s = (float2(p) + 0.5) / float2(size) * float2(small) - 0.5;
+    float2 base = floor(s);
+    float2 a = s - base;
+    int2 lo = clamp(int2(base), int2(0), small - 1), hi = clamp(int2(base) + 1, int2(0), small - 1);
+    float4 t00 = t.read(uint2(lo.x, lo.y)), t10 = t.read(uint2(hi.x, lo.y));
+    float4 t01 = t.read(uint2(lo.x, hi.y)), t11 = t.read(uint2(hi.x, hi.y));
+    float4 top = t00 + (t10 - t00) * a.x, bottom = t01 + (t11 - t01) * a.x;
+    return top + (bottom - top) * a.y;
+}
+
+// The features of the deblocked picture's 2x2 block at half-size pixel q (PearlNet.features): the 4x4 window around the
+// block, the edge repeated (picture columns and rows 2q - 1 ... 2q + 2); on an odd last column (row) the block's second
+// pixel is its first one again. `mean`: the deblocked picture's local mean (mip level CLARITY_LEVEL of its luma).
+static inline void features(texture2d<float, access::read> deblocked, texture2d<float, access::read> mean, int2 size, int2 q,
+                            float hdr, thread float *f) {
+    float l[16];
+    for (int j = 0; j < 4; j++) {
+        int y = clamp(2 * q.y - 1 + j, 0, size.y - 1);
+        for (int i = 0; i < 4; i++) l[j * 4 + i] = dot(at(deblocked, 2 * q.x - 1 + i, y, size), LUMA);
+    }
+    int lastColumn = 1 + min(1, size.x - 1 - 2 * q.x), lastRow = 1 + min(1, size.y - 1 - 2 * q.y);
+    float mu = 0.0, range = 0.0, detail = 0.0;
+    for (int k = 0; k < 4; k++) {
+        int wx = (k & 1) == 0 ? 1 : lastColumn, wy = (k >> 1) == 0 ? 1 : lastRow;
+        float e = l[wy * 4 + wx], b = l[(wy - 1) * 4 + wx], d = l[wy * 4 + wx - 1], r = l[wy * 4 + wx + 1], h = l[(wy + 1) * 4 + wx];
+        f[k] = e;
+        mu += e * 0.25;
+        range = max(range, max(max(max(e, b), max(d, r)), h) - min(min(min(e, b), min(d, r)), h));
+        detail += abs(e - bilinear(mean, size, min(2 * q + int2(k & 1, k >> 1), size - 1)).r) * 0.25;
+    }
+    for (int k = 0; k < 4; k++) f[k] = (f[k] - mu) * FEATURE_SCALE;
+    f[4] = mu;
+    f[5] = range * FEATURE_SCALE;
+    f[6] = detail * FEATURE_SCALE;
+    f[7] = (q.x % GRID) % 3 == 0 ? 1.0 : 0.0;
+    f[8] = (q.y % GRID) % 3 == 0 ? 1.0 : 0.0;
+    f[9] = hdr;
+}
+
+// The net's first 1x1 layer with ReLU
+static inline void layer1(constant float *weights, thread const float *f, thread float *a) {
+    for (int o = 0; o < CHANNELS; o++) {
+        float v = weights[L1_BIAS + o];
+        for (int k = 0; k < FEATURES; k++) v += weights[L1_WEIGHT + o * FEATURES + k] * f[k];
+        a[o] = max(v, 0.0);
+    }
+}
+
+// The second 1x1 layer with ReLU on the depthwise 3x3's output d
+static inline void layer2(constant float *weights, thread const float *d, thread float *b) {
+    for (int o = 0; o < CHANNELS; o++) {
+        float v = weights[PW2_BIAS + o];
+        for (int k = 0; k < CHANNELS; k++) v += weights[PW2_WEIGHT + o * CHANNELS + k] * d[k];
+        b[o] = max(v, 0.0);
+    }
+}
+
+// The 1x1 heads, raw, on the dilated depthwise 3x3's output d (ReLU first); heads the net lacks stay 0
+static inline void heads(constant float *weights, thread const float *d, thread float *z) {
+    for (int o = 0; o < MAX_HEADS; o++) z[o] = 0.0;
+    for (int o = 0; o < HEADS; o++) {
+        float v = weights[HEAD_BIAS + o];
+        for (int k = 0; k < CHANNELS; k++) v += weights[HEAD_WEIGHT + o * CHANNELS + k] * max(d[k], 0.0);
+        z[o] = v;
+    }
+}
+
+// MARK: The clarity's local mean
 
 // One texel of the next mip level of a luma level of size `size` (`level(q)` reads it): the mean of the 2x2 below it,
 // an odd last row or column left out (PearlFilter.Mip.of)
@@ -77,13 +192,25 @@ constant float CLARITY_KNEE = 0.06;
     ((level(min(2 * (q), (size) - 1)) + level(int2(min(2 * (q).x + 1, (size).x - 1), min(2 * (q).y, (size).y - 1))) \
       + level(int2(min(2 * (q).x, (size).x - 1), min(2 * (q).y + 1, (size).y - 1))) + level(min(2 * (q) + 1, (size) - 1))) * 0.25)
 
-// Mip level CLARITY_LEVEL (2) of `source`'s luma at texel q: sizes halved and rounded down (at least 1) per level
-static_assert(CLARITY_LEVEL == 2, "meanLuma makes two levels");
-static inline float meanLuma(texture2d<float, access::read> source, int2 size, int2 q) {
+// The stream pixels a threadgroup of pearlDeblock and pearlSmooth writes: TILE x TILE, one per thread. A tile starts on the
+// 8 px grid and holds whole 4x4 blocks of the clarity's mean.
+constant int TILE = 16;
+
+// The mean's texels of the tile at `origin`: mip level CLARITY_LEVEL (2) of the picture's luma (PearlFilter.Mip.of), sizes
+// halved and rounded down (at least 1) per level, from the tile's lumas `luma` (TILE x TILE, row by row). A texel's 2x2 of
+// 2x2 lies in the tile; the reads an odd last row or column clamps to the picture's last one stay in it (the tile is the
+// picture's first then).
+static_assert(CLARITY_LEVEL == 2 && TILE % 4 == 0, "tileMean makes two levels of whole 4x4 blocks");
+static inline void tileMean(threadgroup const float *luma, int2 origin, int2 size, texture2d<float, access::write> mean,
+                            uint index) {
+    constexpr int TEXELS = TILE / 4;
+    if (index >= TEXELS * TEXELS) return;
+    int2 q = origin / 4 + int2(index % TEXELS, index / TEXELS);
+    if (q.x >= int(mean.get_width()) || q.y >= int(mean.get_height())) return;
     int2 size1 = max(int2(1), size / 2);
-    auto level0 = [&](int2 p) { return dot(source.read(uint2(p)).rgb, LUMA); };
+    auto level0 = [&](int2 p) { p -= origin; return luma[p.y * TILE + p.x]; };
     auto level1 = [&](int2 p) { return PEARL_MIP_TEXEL(level0, size, p); };
-    return PEARL_MIP_TEXEL(level1, size1, q);
+    mean.write(float4(PEARL_MIP_TEXEL(level1, size1, q), 0.0, 0.0, 1.0), uint2(q));
 }
 
 } // namespace pearl
@@ -91,22 +218,195 @@ static inline float meanLuma(texture2d<float, access::read> source, int2 size, i
 using namespace pearl;
 
 // Smooths the decoder's 8 px block borders where the picture is flat on both sides and the step is small (a block edge,
-// not a real edge): vertical borders first, then horizontal ones on that result, as PearlFilter.deblock does.
+// not a real edge): vertical borders first, then horizontal ones on that result, as PearlFilter.deblock does. A threadgroup
+// smooths the vertical borders of its tile and the two rows above and below it into threadgroup memory, then the
+// horizontal ones from there; it then writes the tile's part of the deblocked picture's local mean (the net's features),
+// from the deblocked values before they are stored (Android: glGenerateMipmap of the stored picture).
 kernel void pearlDeblock(texture2d<float, access::read> source [[texture(0)]],
                          texture2d<float, access::write> deblocked [[texture(1)]],
-                         uint2 gid [[thread_position_in_grid]]) {
+                         texture2d<float, access::write> mean [[texture(2)]],
+                         uint2 group [[threadgroup_position_in_grid]],
+                         uint2 local [[thread_position_in_threadgroup]],
+                         uint index [[thread_index_in_threadgroup]]) {
+    threadgroup float3 across[(TILE + 4) * TILE];
+    threadgroup float luma[TILE * TILE];
     int2 size = int2(source.get_width(), source.get_height());
-    if (int(gid.x) >= size.x || int(gid.y) >= size.y) return;
-    int x = int(gid.x), y = int(gid.y);
-    float3 c = acrossColumns(source, x, y, size);
+    int2 origin = int2(group) * TILE;
+    int x = origin.x + int(local.x), y = origin.y + int(local.y);
+    for (int r = int(local.y); r < TILE + 4; r += TILE)
+        across[r * TILE + local.x] = acrossColumns(source, x, origin.y - 2 + r, size);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    auto row = [&](int v) { return across[(v - origin.y + 2) * TILE + local.x]; };
+    float3 c = row(y);
     int m = y % BLOCK;
     if (m == BLOCK - 1 && y + 1 <= size.y - 2)
-        c += borderShift(acrossColumns(source, x, y - 1, size), c, acrossColumns(source, x, y + 1, size),
-                         acrossColumns(source, x, y + 2, size));
+        c += borderShift(row(y - 1), c, row(y + 1), row(y + 2));
     else if (m == 0 && y >= BLOCK && y <= size.y - 2)
-        c -= borderShift(acrossColumns(source, x, y - 2, size), acrossColumns(source, x, y - 1, size), c,
-                         acrossColumns(source, x, y + 1, size));
-    deblocked.write(float4(c, 1.0), gid);
+        c -= borderShift(row(y - 2), row(y - 1), c, row(y + 1));
+    if (x < size.x && y < size.y) deblocked.write(float4(c, 1.0), uint2(x, y));
+    luma[local.y * TILE + local.x] = dot(c, LUMA);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    tileMean(luma, origin, size, mean, index);
+}
+
+// The net, pass 1 of 3, at half the stream's size: the features of the deblocked picture's 2x2 block, then the first 1x1
+// layer with ReLU into `channels0` and `channels1` (channels 0-3 and 4-7)
+kernel void pearlNetFeatures(texture2d<float, access::read> deblocked [[texture(0)]],
+                             texture2d<float, access::read> mean [[texture(1)]],
+                             texture2d<float, access::write> channels0 [[texture(2)]],
+                             texture2d<float, access::write> channels1 [[texture(3)]],
+                             constant float &hdr [[buffer(0)]],
+                             constant float *weights [[buffer(1)]],
+                             uint2 gid [[thread_position_in_grid]]) {
+    if (gid.x >= channels0.get_width() || gid.y >= channels0.get_height()) return;
+    float f[FEATURES], a[MAX_CHANNELS] = {0.0};
+    features(deblocked, mean, int2(deblocked.get_width(), deblocked.get_height()), int2(gid), hdr, f);
+    layer1(weights, f, a);
+    channels0.write(float4(a[0], a[1], a[2], a[3]), gid);
+    channels1.write(float4(a[4], a[5], a[6], a[7]), gid);
+}
+
+// The net, pass 2 of 3: the depthwise 3x3 layer (the edge repeated), the 1x1 layer, ReLU
+kernel void pearlNetContext(texture2d<float, access::read> layer0 [[texture(0)]],
+                            texture2d<float, access::read> layer1 [[texture(1)]],
+                            texture2d<float, access::write> out0 [[texture(2)]],
+                            texture2d<float, access::write> out1 [[texture(3)]],
+                            constant float *weights [[buffer(1)]],
+                            uint2 gid [[thread_position_in_grid]]) {
+    int2 last = int2(layer0.get_width(), layer0.get_height()) - 1;
+    if (int(gid.x) > last.x || int(gid.y) > last.y) return;
+    float d[MAX_CHANNELS], b[MAX_CHANNELS] = {0.0};
+    for (int o = 0; o < CHANNELS; o++) d[o] = weights[DW2_BIAS + o];
+    for (int ky = 0; ky < 3; ky++)
+        for (int kx = 0; kx < 3; kx++) {
+            uint2 p = uint2(clamp(int2(gid) + int2(kx - 1, ky - 1), int2(0), last));
+            float4 c0 = layer0.read(p), c1 = layer1.read(p);
+            float v[8] = {c0.x, c0.y, c0.z, c0.w, c1.x, c1.y, c1.z, c1.w};
+            for (int o = 0; o < CHANNELS; o++) d[o] += weights[DW2_WEIGHT + o * 9 + ky * 3 + kx] * v[o];
+        }
+    layer2(weights, d, b);
+    out0.write(float4(b[0], b[1], b[2], b[3]), gid);
+    out1.write(float4(b[4], b[5], b[6], b[7]), gid);
+}
+
+// The net, pass 3 of 3: the depthwise 3x3 layer with its taps two pixels apart, ReLU, the 1x1 heads, raw: heads 0-1
+// (deblock, smoothing) to `mixing` for the smoothing pass, 2-4 (detail strength, gate scale, clarity) to `strengths` and
+// 5-8 (the residual of the block's four pixels, top left first, row by row; zero without the residual heads) to `residual`
+// for the detail pass (Android: heads 0-3, 4 and 5-8 in three RGBA16F targets)
+kernel void pearlNetHeads(texture2d<float, access::read> layer0 [[texture(0)]],
+                          texture2d<float, access::read> layer1 [[texture(1)]],
+                          texture2d<float, access::write> mixing [[texture(2)]],
+                          texture2d<float, access::write> strengths [[texture(3)]],
+                          texture2d<float, access::write> residual [[texture(4)]],
+                          constant float *weights [[buffer(1)]],
+                          uint2 gid [[thread_position_in_grid]]) {
+    int2 last = int2(layer0.get_width(), layer0.get_height()) - 1;
+    if (int(gid.x) > last.x || int(gid.y) > last.y) return;
+    float d[MAX_CHANNELS], z[MAX_HEADS];
+    for (int o = 0; o < CHANNELS; o++) d[o] = weights[DW3_BIAS + o];
+    for (int ky = 0; ky < 3; ky++)
+        for (int kx = 0; kx < 3; kx++) {
+            uint2 p = uint2(clamp(int2(gid) + 2 * int2(kx - 1, ky - 1), int2(0), last));
+            float4 c0 = layer0.read(p), c1 = layer1.read(p);
+            float v[8] = {c0.x, c0.y, c0.z, c0.w, c1.x, c1.y, c1.z, c1.w};
+            for (int o = 0; o < CHANNELS; o++) d[o] += weights[DW3_WEIGHT + o * 9 + ky * 3 + kx] * v[o];
+        }
+    heads(weights, d, z);
+    mixing.write(float4(z[0], z[1], 0.0, 0.0), gid);
+    strengths.write(float4(z[2], z[3], z[4], 0.0), gid);
+    residual.write(float4(z[5], z[6], z[7], z[8]), gid);
+}
+
+// The smoothing, at the stream's size: the deblocked picture mixed into the stream picture by the net's deblock map, then
+// a 3x3 blur (1 2 1 by 1 2 1, the edge repeated) of that mixed in by the net's smoothing map (PearlFilter.smooth). A
+// threadgroup mixes its tile and the ring of pixels around it once into threadgroup memory, reading the net's maps once
+// per pixel (the deblock map next to the grid's borders, the smoothing map for the tile's own pixels), blurs from there,
+// then writes the tile's part of the smoothed picture's local mean (the clarity's), from the smoothed values before they
+// are stored (Android: glGenerateMipmap of the stored picture).
+kernel void pearlSmooth(texture2d<float, access::read> source [[texture(0)]],
+                        texture2d<float, access::read> deblocked [[texture(1)]],
+                        texture2d<float, access::read> mixing [[texture(2)]],
+                        texture2d<float, access::write> smoothed [[texture(3)]],
+                        texture2d<float, access::write> mean [[texture(4)]],
+                        uint2 group [[threadgroup_position_in_grid]],
+                        uint2 local [[thread_position_in_threadgroup]],
+                        uint index [[thread_index_in_threadgroup]]) {
+    constexpr int M = TILE + 2;
+    threadgroup float3 tile[M * M];
+    threadgroup float smoothing[TILE * TILE];
+    threadgroup float luma[TILE * TILE];
+    int2 size = int2(source.get_width(), source.get_height());
+    int2 origin = int2(group) * TILE;
+    // The stream picture with the deblocking mixed in by the net's deblock map, the edge repeated. Away from the grid's
+    // borders the deblocked picture is the stream picture itself, whatever the mix: the map is read only next to a border.
+    for (int i = int(index); i < M * M; i += TILE * TILE) {
+        int2 t = int2(i % M, i / M) - 1;
+        int2 p = clamp(origin + t, int2(0), size - 1), m = p % BLOCK;
+        bool own = all(t >= 0) && all(t < TILE), border = m.x == 0 || m.x == BLOCK - 1 || m.y == 0 || m.y == BLOCK - 1;
+        float2 z = own || border ? bilinear(mixing, size, p).xy : float2(0.0);
+        float3 d = deblocked.read(uint2(p)).rgb;
+        if (border) {
+            float3 s = source.read(uint2(p)).rgb;
+            d = s + DEBLOCK_MAX * sigmoid(z.x) * (d - s);
+        }
+        tile[i] = d;
+        if (own) smoothing[t.y * TILE + t.x] = z.y;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    int2 q = origin + int2(local);
+    float3 o = float3(0.0);
+    if (all(q < size)) {
+        int centre = (int(local.y) + 1) * M + int(local.x) + 1;
+        float3 e = tile[centre], blur = float3(0.0);
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++) blur += tile[centre + dy * M + dx] * float((2 - abs(dx)) * (2 - abs(dy)));
+        float m = SMOOTH_MAX * sigmoid(smoothing[local.y * TILE + local.x]);
+        o = e + m * (blur / 16.0 - e);
+        smoothed.write(float4(o, 1.0), uint2(q));
+    }
+    luma[local.y * TILE + local.x] = dot(o, LUMA);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    tileMean(luma, origin, size, mean, index);
+}
+
+// The detail step on the smoothed picture: Sharpen only's contrast-adaptive sharpen at the net's strength, then the
+// clarity lift of the result's luma against the local mean (`mean`, read bilinearly with the edge texel repeated),
+// soft-limited by CLARITY_KNEE and added to R, G and B alike; both faded in by the noise gate of the five-pixel luma range,
+// its thresholds scaled by the net's gate map; then the net's residual (PearlFilter.detail, PearlNet.params). `sharpness`:
+// the Sharpness setting, 0-1, added to the net's strength and clarity.
+kernel void pearlDetail(texture2d<float, access::read> source [[texture(0)]],
+                        texture2d<float, access::read> mean [[texture(1)]],
+                        texture2d<float, access::read> strengths [[texture(2)]],
+                        texture2d<float, access::read> residual [[texture(3)]],
+                        texture2d<float, access::write> detailed [[texture(4)]],
+                        constant float &sharpness [[buffer(0)]],
+                        uint2 gid [[thread_position_in_grid]]) {
+    int2 size = int2(source.get_width(), source.get_height());
+    int2 q = int2(gid);
+    if (any(q >= size)) return;
+    float4 z = bilinear(strengths, size, q);
+    float strength = min(DETAIL_MAX * sigmoid(z.x) + SHARPNESS_DETAIL * sharpness, DETAIL_MAX);
+    // GATE_SCALE ^ tanh: 4^t is 2^(2t), exactly
+    float gateScale = exp2(log2(GATE_SCALE) * squash(z.y));
+    float amount = CLARITY_MAX * sigmoid(z.z) + SHARPNESS_CLARITY * sharpness;
+    float4 r = residual.read(uint2(q / 2));
+    int k = 2 * (q.y & 1) + (q.x & 1);
+    float rho = RESIDUAL_MAX * squash(k == 0 ? r.x : k == 1 ? r.y : k == 2 ? r.z : r.w);
+
+    int x = q.x, y = q.y;
+    float3 e = at(source, x, y, size), b = at(source, x, y - 1, size), d = at(source, x - 1, y, size);
+    float3 f = at(source, x + 1, y, size), h = at(source, x, y + 1, size);
+    float le = dot(e, LUMA), lb = dot(b, LUMA), ld = dot(d, LUMA), lf = dot(f, LUMA), lh = dot(h, LUMA);
+    float range = max(max(max(le, lb), max(ld, lf)), lh) - min(min(min(le, lb), min(ld, lf)), lh);
+    float g = smoothstep(GATE_LOW * gateScale, GATE_HIGH * gateScale, range);
+    float3 mn = min(min(min(d, e), min(f, b)), h), mx = max(max(max(d, e), max(f, b)), h);
+    float3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, float3(MIN_MAX)), 0.0, 1.0));
+    float3 w = -amp * (MAX_PEAK * sqrt(strength));
+    float3 cas = clamp(((b + d + f + h) * w + e) / (1.0 + 4.0 * w), 0.0, 1.0);
+    float3 o = e + (cas - e) * g;
+    float diff = dot(o, LUMA) - bilinear(mean, size, q).r;
+    o += amount * diff / (1.0 + abs(diff) / CLARITY_KNEE) * g + rho;
+    detailed.write(float4(clamp(o, 0.0, 1.0), 1.0), gid);
 }
 
 // The edge-adaptive upscale of the detailed picture into the output: twelve source pixels around the 2x2 quad of the target position;
@@ -160,49 +460,4 @@ kernel void pearlUpscale(texture2d<float, access::read> source [[texture(0)]],
     float3 lo = min(min(c[3], c[4]), min(c[7], c[8]));
     float3 hi = max(max(c[3], c[4]), max(c[7], c[8]));
     output.write(float4(clamp(sum / total, lo, hi), 1.0), gid);
-}
-
-// The clarity's local mean: mip level CLARITY_LEVEL of the deblocked picture's luma (PearlFilter.Mip.of), one texel of
-// `mean` (floor(w/4) x floor(h/4), at least 1 x 1) per thread.
-kernel void pearlMean(texture2d<float, access::read> source [[texture(0)]],
-                      texture2d<float, access::write> mean [[texture(1)]],
-                      uint2 gid [[thread_position_in_grid]]) {
-    if (gid.x >= mean.get_width() || gid.y >= mean.get_height()) return;
-    int2 size = int2(source.get_width(), source.get_height());
-    mean.write(float4(meanLuma(source, size, int2(gid)), 0.0, 0.0, 1.0), gid);
-}
-
-// The detail step on the deblocked picture: Sharpen only's contrast-adaptive sharpen at `detail.x` (the strength), then
-// the clarity lift of the result's luma against the local mean (`mean`, read bilinearly with the edge texel repeated),
-// soft-limited by CLARITY_KNEE, at `detail.y` (the amount) and added to R, G and B alike; both faded in by the noise gate
-// of the five-pixel luma range (PearlFilter.detail).
-kernel void pearlDetail(texture2d<float, access::read> source [[texture(0)]],
-                        texture2d<float, access::read> mean [[texture(1)]],
-                        texture2d<float, access::write> detailed [[texture(2)]],
-                        constant float2 &detail [[buffer(0)]],
-                        uint2 gid [[thread_position_in_grid]]) {
-    int2 size = int2(source.get_width(), source.get_height());
-    if (int(gid.x) >= size.x || int(gid.y) >= size.y) return;
-    int x = int(gid.x), y = int(gid.y);
-    float3 e = at(source, x, y, size), b = at(source, x, y - 1, size), d = at(source, x - 1, y, size);
-    float3 f = at(source, x + 1, y, size), h = at(source, x, y + 1, size);
-    float le = dot(e, LUMA), lb = dot(b, LUMA), ld = dot(d, LUMA), lf = dot(f, LUMA), lh = dot(h, LUMA);
-    float g = smoothstep(GATE_LOW, GATE_HIGH, max(max(max(le, lb), max(ld, lf)), lh) - min(min(min(le, lb), min(ld, lf)), lh));
-    float3 mn = min(min(min(d, e), min(f, b)), h), mx = max(max(max(d, e), max(f, b)), h);
-    float3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, float3(MIN_MAX)), 0.0, 1.0));
-    float3 w = -amp * (MAX_PEAK * sqrt(detail.x));
-    float3 cas = clamp(((b + d + f + h) * w + e) / (1.0 + 4.0 * w), 0.0, 1.0);
-    float3 o = e + (cas - e) * g;
-    // Mip.sample at the pixel's centre
-    int2 ms = int2(mean.get_width(), mean.get_height());
-    float sx = (float(x) + 0.5) / float(size.x) * float(ms.x) - 0.5, sy = (float(y) + 0.5) / float(size.y) * float(ms.y) - 0.5;
-    int mx0 = int(floor(sx)), my0 = int(floor(sy));
-    float ax = sx - float(mx0), ay = sy - float(my0);
-    int2 lo = clamp(int2(mx0, my0), int2(0), ms - 1), hi = clamp(int2(mx0 + 1, my0 + 1), int2(0), ms - 1);
-    float m00 = mean.read(uint2(lo.x, lo.y)).r, m10 = mean.read(uint2(hi.x, lo.y)).r;
-    float m01 = mean.read(uint2(lo.x, hi.y)).r, m11 = mean.read(uint2(hi.x, hi.y)).r;
-    float top = m00 + (m10 - m00) * ax, bottom = m01 + (m11 - m01) * ax;
-    float diff = dot(o, LUMA) - (top + (bottom - top) * ay);
-    o += detail.y * diff / (1.0 + abs(diff) / CLARITY_KNEE) * g;
-    detailed.write(float4(clamp(o, 0.0, 1.0), 1.0), gid);
 }

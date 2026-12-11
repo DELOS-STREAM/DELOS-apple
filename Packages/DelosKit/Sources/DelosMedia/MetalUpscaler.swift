@@ -117,42 +117,52 @@ final class MetalPipelineCache {
 }
 
 /// The compute pipelines of one Metal library's kernels (DELOS Tide's in TideShaders.metal, DELOS Pearl's in
-/// PearlShaders.metal), made once per kernel.
+/// PearlShaders.metal), made once per kernel, with the function constants `constants` (DELOS Pearl's net) if any.
 final class MetalComputeKernels {
     let cache: MetalPipelineCache
+    private let constants: MTLFunctionConstantValues?
     private var pipelines: [String: any MTLComputePipelineState] = [:]
 
-    init(cache: MetalPipelineCache) { self.cache = cache }
+    init(cache: MetalPipelineCache, constants: MTLFunctionConstantValues? = nil) {
+        self.cache = cache
+        self.constants = constants
+    }
 
-    /// Dispatches `kernel` over `size` threads in 8 × 8 threadgroups (the kernels bound-check), with `uniforms` at buffer 0
-    /// and `buffer` at buffer 1. False when the kernel cannot be made.
+    /// Dispatches `kernel` over `size` threads in `group` × `group` threadgroups (the kernels bound-check), with `uniforms`
+    /// at buffer 0 and `buffer` at buffer 1. False when the kernel cannot be made.
     func dispatch<Uniforms: BitwiseCopyable>(
         _ kernel: String, textures: [any MTLTexture], uniforms: Uniforms, buffer: (any MTLBuffer)? = nil,
-        size: (width: Int, height: Int), encoder: any MTLComputeCommandEncoder
+        size: (width: Int, height: Int), group: Int = 8, encoder: any MTLComputeCommandEncoder
     ) -> Bool {
         var uniforms = uniforms
         encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-        if let buffer { encoder.setBuffer(buffer, offset: 0, index: 1) }
-        return dispatch(kernel, textures: textures, size: size, encoder: encoder)
+        return dispatch(kernel, textures: textures, buffer: buffer, size: size, group: group, encoder: encoder)
     }
 
-    /// Dispatches `kernel`, which takes no buffers, over `size` threads in 8 × 8 threadgroups.
+    /// Dispatches `kernel`, which takes no uniforms (`buffer`, if any, at buffer 1), over `size` threads in `group` × `group`
+    /// threadgroups (a kernel that shares a tile in threadgroup memory takes its tile's size).
     func dispatch(
-        _ kernel: String, textures: [any MTLTexture], size: (width: Int, height: Int), encoder: any MTLComputeCommandEncoder
+        _ kernel: String, textures: [any MTLTexture], buffer: (any MTLBuffer)? = nil, size: (width: Int, height: Int),
+        group: Int = 8, encoder: any MTLComputeCommandEncoder
     ) -> Bool {
         guard let pipeline = pipeline(kernel) else { return false }
         encoder.setComputePipelineState(pipeline)
         for (index, texture) in textures.enumerated() { encoder.setTexture(texture, index: index) }
+        if let buffer { encoder.setBuffer(buffer, offset: 0, index: 1) }
         encoder.dispatchThreadgroups(
-            MTLSize(width: (size.width + 7) / 8, height: (size.height + 7) / 8, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
+            MTLSize(width: (size.width + group - 1) / group, height: (size.height + group - 1) / group, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: group, height: group, depth: 1))
         return true
     }
 
     private func pipeline(_ kernel: String) -> (any MTLComputePipelineState)? {
         if let existing = pipelines[kernel] { return existing }
-        guard let function = cache.library.makeFunction(name: kernel),
-              let made = try? cache.device.makeComputePipelineState(function: function) else { return nil }
+        let function = if let constants {
+            try? cache.library.makeFunction(name: kernel, constantValues: constants)
+        } else {
+            cache.library.makeFunction(name: kernel)
+        }
+        guard let function, let made = try? cache.device.makeComputePipelineState(function: function) else { return nil }
         pipelines[kernel] = made
         return made
     }
@@ -261,10 +271,11 @@ final class MetalUpscaler {
     /// Encodes the upscaling of `source` for a picture of `presentation` pixels and returns what the presentation pass
     /// samples; nil when a texture, a scaler or a pass could not be made. DELOS Pearl runs at every size, also for a stream
     /// as large as the picture or larger (DelosOutput.java:751-798), and sharpens by `sharpness` (the Sharpness setting,
-    /// 0–1); MetalFX only enlarges. `mode` is the one that runs (``MetalFXSupport/effectiveMode(_:)``).
+    /// 0–1); MetalFX only enlarges. `mode` is the one that runs (``MetalFXSupport/effectiveMode(_:)``). `hdr`: the stream is
+    /// HDR video (the net of DELOS Pearl gets it as a feature).
     func upscale(
         source: any MTLTexture, mode: UpscalerMode, presentation: (width: Int, height: Int), supersamplingLevel: Int,
-        sharpness: Float, commandBuffer: any MTLCommandBuffer
+        sharpness: Float, hdr: Bool, commandBuffer: any MTLCommandBuffer
     ) -> UpscaledPicture? {
         let stream = (width: source.width, height: source.height)
         if mode == .sharpen {
@@ -287,7 +298,7 @@ final class MetalUpscaler {
                 usage: [.shaderRead, .shaderWrite])
         }
         guard let output, let encoder = cache.computeEncoder(.pearl, commandBuffer: commandBuffer) else { return nil }
-        let encoded = pearl.encode(source: source, into: output, sharpness: sharpness, encoder: encoder)
+        let encoded = pearl.encode(source: source, into: output, sharpness: sharpness, hdr: hdr, encoder: encoder)
         encoder.endEncoding()
         return encoded ? UpscaledPicture(texture: output, dimensions: dimensions) : nil
     }

@@ -597,9 +597,11 @@ watchdog compares it with the frames it submitted over a window of a second or m
 ### Upscalers, scale modes and the refresh rate
 
 The upscaler is **DELOS Pearl** (Settings → Display: `checkbox_sgsr`, `list_sgsr_quality`, `seekbar_sgsr_sharpness`,
-`list_sgsr_supersampling_level`; DELOS-android #116), ported 1:1 from DELOS for Android's `Pearl.java`, `PearlFilter.java`
-and their use in `DelosOutput.java` (:789-797): our own edge-adaptive upscaler of the FidelityFX Super Resolution 1 kind,
-with two steps for stream video, a light deblocking of the decoder's block grid and a noise gate (owner, 2026-12-11).
+`list_sgsr_supersampling_level`; DELOS-android #116), ported from DELOS for Android's `Pearl.java`, `PearlFilter.java`,
+`PearlNet.java` and their use in `DelosOutput.java` (:789-797): our own edge-adaptive upscaler of the FidelityFX Super
+Resolution 1 kind, with steps for stream video (a light deblocking of the decoder's block grid, a light smoothing, a
+sharpen and a clarity lift behind a noise gate) whose strengths a tiny trained net picks for every part of the picture
+(owner, 2026-12-11).
 Its Mode row offers three methods: Pearl (`pearl`), MetalFX Spatial (`standard`) and Sharpen only (`sharpen`). MetalFX
 Spatial exists only on Apple; it stays next to Pearl by the owner's decision of 2026-12-11, so the two can be compared on
 the devices. It is the default when the upscaler is switched on, as before Pearl. A stored `pearl` or `sharpen` stays;
@@ -611,46 +613,87 @@ scaler runs in MetalFX's perceptual colour mode.
 
 | Mode (`UpscalerMode`) | Passes |
 |---|---|
-| DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of four kernels (`PearlShaders.metal`): `pearlDeblock`, `pearlMean` and `pearlDetail` at the stream's size with the Sharpness setting, `pearlUpscale` into the output at the internal size. Then `presentFragment` samples it into the picture's place (bilinear only) |
+| DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of seven kernels (`PearlShaders.metal`): `pearlDeblock` at the stream's size, `pearlNetFeatures`, `pearlNetContext` and `pearlNetHeads` at half of it, `pearlSmooth` and `pearlDetail` at the stream's size with the Sharpness setting, `pearlUpscale` into the output at the internal size. Then `presentFragment` samples it into the picture's place (bilinear only) |
 | MetalFX Spatial (`standard`) | `MTLFXSpatialScaler` from the stream's RGB picture to the scaler size, then `casFragment` (FidelityFX CAS on the five-sample cross at the sharpness) samples it into the picture's place |
 | Sharpen only (`sharpen`) | No scaling: `casFragment` (FidelityFX CAS on the five-sample cross) at the stream's size, then a plain bilinear presentation |
 
-`PearlFilter` (DelosMedia) is the CPU reference of the kernels and the one place their constants are explained, a
-port of Android's `PearlFilter.java` with the same numbers; `PearlFilterTests` carries Android's `PearlFilterTest` cases and
-checks that the kernels carry the same constants, `PearlTests` compares the kernels with it.
+`PearlFilter` and `PearlNet` (DelosMedia) are the CPU references of the kernels and the one place their constants are
+explained, ports of Android's `PearlFilter.java` and `PearlNet.java` with the same numbers. `PearlFilterTests` carries
+Android's `PearlFilterTest` cases (black stays black, letterbox bars stay black, flat stays flat, the halo bound, the gate's
+scale) and checks that the kernels carry the same constants; `PearlNetTests` carries Android's `PearlNetTest`: the CPU
+reference against the PyTorch Pearl the net was trained through on Android's golden pictures (`Fixtures/pearl_golden.json`,
+within 2e-4), weights files of the wrong shape refused, the Sharpness mapping, the residual's order. `PearlTests` compares
+the kernels with the references: each kernel within 5e-6 at odd sizes, the whole chain within 5e-4 in floats.
 
 1. `pearlDeblock` smooths the decoder's 8 px block borders (between columns and rows 8k-1 and 8k, counted from the
    picture's top left), the vertical ones first, then the horizontal ones on that result. A border moves only where its
    BT.709 luma step is below 0.06 and both sides are flatter than 0.012 (a block edge on smooth content); its two pixels
-   then move towards each other by (4 (q0 − p0) + (p1 − q1)) / 8, at most 0.03.
-2. `pearlMean` makes the clarity's local mean: the deblocked picture's BT.709 luma as its mip level 2 (Android's
-   `glGenerateMipmap` level; a blit can't run inside the compute encoder), each texel the mean of a 4 × 4 block, an
-   `r32Float` texture of floor(w/4) × floor(h/4) (at least 1 × 1; an odd last row or column of a level is left out).
-   `pearlDetail` then works on each pixel at the stream's size: Sharpen only's CAS at `strength` = 0.7 + 0.3 × Sharpness
-   (`PearlFilter.detailStrength`), then the clarity lift of the result's luma against the mean read bilinearly,
-   c × d / (1 + |d| / 0.06) with c = 0.3 + 0.15 × Sharpness (`PearlFilter.clarityAmount`), added to R, G and B alike;
-   both faded in by a noise gate: nothing where the five-pixel luma range is below 1/255, full above 6/255. Sharpening at
-   the stream's size lifts the stream's own finest detail, which a sharpen after the upscale hardly reaches.
-3. `pearlUpscale` reads twelve pixels around the 2 × 2 quad of each target position (pixel centres on pixel centres). The
+   then move towards each other by (4 (q0 − p0) + (p1 − q1)) / 8, at most 0.03. It also makes the deblocked picture's
+   local mean for the net: its BT.709 luma's mip level 2 (Android's `glGenerateMipmap` level), each texel the mean of a
+   4 × 4 block, an `r32Float` texture of floor(w/4) × floor(h/4) (at least 1 × 1; an odd last row or column of a level is
+   left out).
+2. The net (`PearlNet`), at half the stream's size (rounded up; an odd last column or row pairs with itself), per 2 × 2
+   block of the deblocked picture: ten features (the block's four lumas minus their mean × 16, the mean, the largest
+   five-pixel luma range × 16, the mean |luma − local mean| × 16, whether the column and the row lie next to an 8 px border,
+   the HDR flag), a 1 × 1 layer to six channels (`pearlNetFeatures`), a depthwise 3 × 3 and a 1 × 1 layer
+   (`pearlNetContext`), a depthwise 3 × 3 with its taps two pixels apart and the nine raw heads (`pearlNetHeads`), ReLU
+   after each layer, every 3 × 3 repeating the edge. The layers are half floats of four channels per texture, as Android's
+   RGBA16F; the heads go to three half-float textures by the pass that reads them: deblock and smoothing (`rg16Float`),
+   detail strength, gate scale and clarity (`rgba16Float`), and the residual of the block's four pixels (Android: heads
+   0–3, 4 and 5–8).
+3. `pearlSmooth` mixes the deblocked picture into the stream picture by the deblock map k = 2 σ(z₀) (0–2; next to the
+   grid's borders only: elsewhere the deblocked picture is the stream picture), then mixes a 3 × 3 blur (1 2 1 × 1 2 1)
+   of that in by the smoothing map σ(z₁). The maps are the heads read bilinearly at each pixel's centre. It also makes the
+   smoothed picture's mip level 2, the clarity's local mean.
+4. `pearlDetail` works on each pixel of the smoothed picture: Sharpen only's CAS at strength s = 1.4 σ(z₂) + 0.3 ×
+   Sharpness (at most 1.4; peak lobe 0.2 √s, `PearlFilter.sharpen`), then the clarity lift of the result's luma against the
+   mean read bilinearly, c × d / (1 + |d| / 0.06) with c = 0.8 σ(z₄) + 0.15 × Sharpness, added to R, G and B alike; both
+   faded in by a noise gate: nothing where the five-pixel luma range is below 1/255, full above 6/255, both thresholds
+   scaled by 4^tanh(z₃); then the net's residual, 6/255 tanh(z₅₊ᵢ) for pixel i of the 2 × 2 block (top left first, row
+   by row), added to R, G and B; clamped to 0–1. Sharpening at the stream's size lifts the stream's own finest detail,
+   which a sharpen after the upscale hardly reaches.
+5. `pearlUpscale` reads twelve pixels around the 2 × 2 quad of each target position (pixel centres on pixel centres). The
    gradient of a cheap luma (R/2 + G + B/2), weighted bilinearly over the quad, gives the edge's direction, and how
    steadily the quad's neighbours step gives how much of an edge it is; the Lanczos-2-like kernel narrows across the edge
    and lengthens along it, and the result is clamped to the quad's range per channel, so this step never rings.
 
-The deblocked and detailed pictures have the stream picture's format, `rgba8Unorm` for SDR and `rgba16Float` for 10-bit
-(Android: RGBA8 and RGBA16F); the upscale writes the output directly. The kernels compile in Metal's safe math mode, the
-arithmetic of Android's highp GLSL and of the reference: fast math moved single pixels by up to 4e-4. The kernels run at
-any output size, so Pearl also runs for a stream as large as the picture or larger, as on Android.
+The deblocked, smoothed and detailed pictures have the stream picture's format, `rgba8Unorm` for SDR and `rgba16Float`
+for 10-bit (Android: RGBA8 and RGBA16F); the upscale writes the output directly. The kernels compile in Metal's safe math
+mode, the arithmetic of Android's highp GLSL and of the reference: fast math moved single pixels by up to 4e-4. Only the
+heads' squeezes (σ, tanh) take the fast exponentials, a few units in the last place like GLSL's. The kernels run at any
+output size, so Pearl also runs for a stream as large as the picture or larger, as on Android. Ten-bit streams run the same
+steps on their PQ or HLG code values; the net gets the HDR flag from the drawing's colour conversion
+(`ColorConversion.isHDR`; Android: the DELOS output's HDR state).
+
+The net's weights are `pearl_net.json`, a DelosMedia resource that is byte for byte Android's `assets/delos/pearl_net.json`
+(written there by `tools/pearl/export_weights.py`; `PearlNet.parse` refuses another format or shape). A retrained net of
+the same layout swaps in by replacing it and `Fixtures/pearl_golden.json` with Android's. A gap against Android: Android
+turns the weights into GLSL constants in the net shaders' source when Pearl starts (`PearlNet.glsl` at the
+`// PEARL_NET_WEIGHTS` line); the Metal library is compiled with the app, so the weights reach the three net kernels as one
+constant buffer (`PearlNet.constants`: each layer's weights row by row, then its biases, in the order l1, dw2, pw2, dw3,
+head) and the channel and head counts as the function constants `CHANNELS` and `HEADS` of their pipelines, which keep the
+loops as fixed as Android's constants do. Without the weights Pearl draws nothing (the drawing fails; sixty in a row switch
+the upscaler off).
+
+Two passes differ in their arithmetic's order of work, not in their results (both within 1.2e-7 of the reference): a
+threadgroup of `pearlDeblock` and `pearlSmooth` works on a 16 × 16 tile (`MetalPearl.tile`, the kernels' `TILE`). The
+deblocking smooths the vertical borders of the tile and of two rows above and below it once into threadgroup memory and
+the horizontal ones from there (Android's shader runs the vertical step up to four times per pixel); the smoothing mixes
+the tile and the ring around it once, reading each pixel's maps once (Android's mixes each pixel nine times, once per tap
+of the blur). Each then writes its tile's 4 × 4 texels of the mean from the values before they are stored, so no pass makes
+the means (Android: `glGenerateMipmap` of the stored picture, whose 8-bit rounding the means here leave out).
 
 The Sharpness setting (default 0) is extra sharpening (`UpscalerSettings.effectiveSharpness`, Android's
-`effectiveSharpness`): with Pearl it is the strength of `pearlDetail`'s sharpen and clarity, and the presentation only resamples
+`effectiveSharpness`): with Pearl it adds to the net's maps, 0.3 × setting to the detail strength (capped at 1.4) and 0.15
+× setting to the clarity (`PearlNet.sharpnessDetail`, `sharpnessClarity`), and the presentation only resamples
 (Android's `supersample_present.frag`); MetalFX Spatial, which has no sharpening of its own, and Sharpen only start from
 50 % (`50 + setting / 2`; MetalFX's CAS strength was 50 % by default before Pearl).
 
 `UpscalerDimensions` gives the presentation size (the picture's rectangle, even) and the internal size: a stream that
 already has the presentation size (within 2 pixels) is supersampled at 4/3 of it at level 1 ("1.33×") and twice it at
 level 2, within 3840 × 3840, 3840 × 2160 pixels and the GPU's texture limit; otherwise the internal size is the
-presentation size, which Pearl writes directly (Stretch included). Pearl's deblocked picture is made again when the
-stream's size or bit depth changes, its upscaled picture and its output when the internal size or bit depth changes.
+presentation size, which Pearl writes directly (Stretch included). Pearl's pictures and the net's textures are made again
+when the stream's size or bit depth changes, its upscaled picture and its output when the internal size or bit depth changes.
 MetalFX writes the stream enlarged by one factor on both axes (`MetalUpscaler.scalerOutput`): the smaller of the two
 factors to the internal size (the presentation stretches the rest for Stretch). MetalFX only enlarges: a stream as large
 as the picture or larger skips the scaler and is sampled into it by `casFragment` directly. The scaler and its texture are
@@ -685,11 +728,35 @@ still finds it by "upscaler"; the stream menu's tile is "Upscaler" (or "Supersam
 `Symbols.delosPearl`), its page "DELOS Pearl" with the glyph before it and "Upscaler" or "Supersampling" under it; DELOS
 Tide's tile and page use the Tide glyph the same way. The statistics row is "Pearl".
 
-Measured on an M6 Mac (`PearlBenchmark`, GPU time of the compute pass, median of 30, Sharpness 0 / 100): 960 × 540 →
-1920 × 1080 0.48 / 0.95 ms, 1280 × 720 → 1920 × 1080 0.53 / 1.00 ms, 1920 × 1080 → 2560 × 1440 1.00 / 1.84 ms. On two
-of Android's 540p stream-degraded pictures (`cyberpunk-a_110`, `cyberpunk-a_80`) the 1080p output matches the Odin's
-(Android's `PearlDumpInstrumentation`) at 72.3–72.6 dB PSNR at Sharpness 0 and 68.4–68.7 dB at 100. Not measured: an
-iPhone, an iPad or an Apple TV, whose GPUs have far less headroom than the Mac's.
+Measured on an M6 Mac (`PearlBenchmark`: the compute pass as the app encodes it, timed by the GPU's timestamps at its
+start and end like the statistics' timer, and each kernel alone in its own encoder; the best of five medians of 30, Sharpness
+0, an 8-bit picture; 2026-12-11). The Mac was shared with simulators, so a figure moved by up to a third between runs; the
+ranges are those of four runs, before the net (main at d7046614) → with it: 1280 × 720 → 1920 × 1080 0.52–0.54 → 0.70–0.96
+ms, 1920 × 1080 → 2752 × 1548 1.45–1.53 → 1.92–2.24 ms, 1920 × 1080 → 3840 × 2160 2.55–2.79 → 3.19–3.57 ms (Android's
+GLES Pearl on this Mac: 1.39 → 2.92 ms at 2752 × 1548). The kernels alone at 1920 × 1080 → 2752 × 1548 in the quietest
+run, before: deblock 0.30, mean 0.03, detail 0.16, upscale 0.76 ms; with the net: deblock (with its mean) 0.21, net 0.09 +
+0.08 + 0.07, smoothing (with its mean) 0.25, detail 0.24, upscale 0.79 ms. The pass as a whole costs more than its
+kernels alone, likely the drain between its seven dependent dispatches. The learned Pearl has not been compared with
+the device's output yet (before the net, on two of Android's 540p stream-degraded pictures, `cyberpunk-a_110` and
+`cyberpunk-a_80`, the 1080p output matched the Odin's at 72.3–72.6 dB PSNR at Sharpness 0 and 68.4–68.7 dB at 100). Not
+measured: an iPhone, an iPad or an Apple TV, whose GPUs have far less headroom than the Mac's.
+
+What else was tried to keep the GPU time down, each against the kernels above on the same pictures (2026-12-11; for
+Android to weigh too):
+- The net as one kernel: a 16 × 16 threadgroup tile computing the first layer for the tile and the 3 half-size pixels
+  around it (the two depthwise 3 × 3s' reach) and the second for 2 around it in threadgroup memory, then the heads; also
+  with the deblocked lumas and mean texels under the tile read once into threadgroup memory. Results within 5e-6 of the
+  reference, as the three kernels, but slower: 0.32–0.45 ms against 0.23–0.27 ms at 1920 × 1080, the halo computes the first layer 1.9 times
+  over and 12–21 KB of threadgroup memory leave a GPU core one or two threadgroups. The context and heads layers as one tile
+  kernel (9.6 KB): no gain beyond the runs' noise. Dropped.
+- The smoothing inside the detail pass: the clarity's mean is a 4 × 4 box mean of the smoothed picture read bilinearly, so
+  a detail tile needs the smoothed picture 4–6 pixels around it (2.25 times the smoothing for a 16 × 16 tile) or a pass in
+  between. Kept as two passes, the mean folded into the smoothing (above).
+- The net's maps read through the texture unit's linear filter, as Android reads them: under a tenth faster on the
+  smoothing and detail kernels, but up to 3e-3 from the reference in the output. Dropped.
+- The deblocking and the smoothing per pixel, as Android's shaders run them: the tiled kernels above take about a third
+  (deblocking) and two thirds (smoothing) less.
+- 16 × 16 threadgroups for the detail and upscale kernels: no gain.
 
 The load: at most two drawings of GPU work in flight, including with the upscaler off. Refresh callbacks blocked by
 that cap are counted as GPU-busy callbacks, not discarded pictures; queued pictures remain subject to the queue's

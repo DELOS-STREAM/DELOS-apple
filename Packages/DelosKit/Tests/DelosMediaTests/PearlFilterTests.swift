@@ -55,6 +55,18 @@ import Testing
         PearlFilter.upscale(PearlFilter.deblock(input), width, height)
     }
 
+    static let net = try! PearlNet.shipped()
+
+    /// The whole of Pearl with the shipped net, on SDR video.
+    static func pearl(_ input: Picture, _ width: Int, _ height: Int, _ sharpness: Float) -> Picture {
+        PearlFilter.run(input, width, height, sharpness, net, false)
+    }
+
+    /// The detail step with the same strength and clarity everywhere (the fixed look before the net), no residual.
+    static func detail(_ input: Picture, _ strength: Float, _ clarity: Float) -> Picture {
+        PearlFilter.detail(input, .constant(width: input.width, height: input.height, detail: strength, clarity: clarity))
+    }
+
     /// Sharpen only's filter at full strength, without the gate, then Pearl's upscale: what the gate saves.
     static func ungated(_ input: Picture, _ width: Int, _ height: Int) -> Picture {
         var sharp = Picture(width: input.width, height: input.height)
@@ -77,12 +89,14 @@ import Testing
         let blocky = Self.grey(40, 40) { x, y in 0.3 + 0.02 * Float(x / 8) + 0.015 * Float(y / 8) }
         // Each border's step is spread over its two pixels: 3/8, 2/8 and 3/8 of it
         #expect(abs(Self.largestStep(PearlFilter.deblock(blocky)) - 0.02 * 3 / 8) <= 1e-6)
-        // Through the whole of Pearl (1.5x, both ends of the Sharpness setting) the steps stay below 40 % of the block step,
-        // where upscaling and sharpening the blocky picture without the deblocking makes them sharper still
+        // Through the whole of Pearl (1.5x, both ends of the Sharpness setting) the steps stay below 75 % of the block step
+        // (the net deblocks more lightly than full strength, and smooths), where upscaling and sharpening the blocky picture
+        // without the deblocking makes them sharper still
         for sharpness: Float in [0, 1] {
-            let with = Self.largestStepAcross(PearlFilter.run(blocky, 60, 60, sharpness))
-            let without = Self.largestStepAcross(PearlFilter.upscale(PearlFilter.detail(blocky, sharpness), 60, 60))
-            #expect(with < 0.02 * 0.45, "with \(with)")
+            let with = Self.largestStepAcross(Self.pearl(blocky, 60, 60, sharpness))
+            let without = Self.largestStepAcross(
+                PearlFilter.upscale(Self.detail(blocky, 0.7 + 0.3 * sharpness, 0.3 + 0.15 * sharpness), 60, 60))
+            #expect(with < 0.02 * 0.75, "with \(with)")
             #expect(without > 0.02 * 1.5, "without \(without)")
         }
     }
@@ -114,10 +128,36 @@ import Testing
     // MARK: Upscale
 
     @Test func flatAreasStayFlatAtAnyScale() {
+        // Flat stays flat (the net's maps barely vary on it) and within a few tenths of a code value of its level
         let flat = Self.grey(12, 10) { _, _ in 0.37 }
         for (width, height) in [(24, 20), (18, 15), (12, 10), (31, 17)] {
-            let out = PearlFilter.run(flat, width, height, 1)
-            #expect(abs(Self.minimum(out) - 0.37) <= 1e-6 && abs(Self.maximum(out) - 0.37) <= 1e-6, "\(width)x\(height)")
+            let out = Self.pearl(flat, width, height, 1)
+            #expect(abs(Self.minimum(out) - 0.37) <= 0.3 / 255 && abs(Self.maximum(out) - 0.37) <= 0.3 / 255, "\(width)x\(height)")
+            #expect(Self.maximum(out) - Self.minimum(out) < 0.2 / 255, "\(width)x\(height)")
+        }
+    }
+
+    @Test func blackStaysBlackAndWhiteStaysWhite() {
+        // The net's residual must not lift black (dark scenes, OLED), in SDR and HDR, nor dim SDR white
+        for hdr in [false, true] {
+            for sharpness: Float in [0, 1] {
+                let black = PearlFilter.run(Self.grey(24, 16) { _, _ in 0 }, 36, 24, sharpness, Self.net, hdr)
+                #expect(Self.maximum(black) == 0, "HDR \(hdr), Sharpness \(sharpness)")
+            }
+        }
+        #expect(Self.minimum(Self.pearl(Self.grey(24, 16) { _, _ in 1 }, 36, 24, 0)) == 1)
+    }
+
+    @Test func letterboxBarsStayBlack() {
+        // Black bars above and below a picture: beyond the net's reach (8 px) from the picture they stay exact black
+        for hdr in [false, true] {
+            let box = Self.grey(64, 48) { x, y in
+                y < 16 || y >= 32 ? 0 : 0.4 + 0.2 * Float(sin(Double(x) / 3) * cos(Double(y) / 2))
+            }
+            let out = PearlFilter.detailed(box, 1, Self.net, hdr)
+            for y in 0..<48 where y < 8 || y >= 40 {
+                for x in 0..<64 { #expect(out.at(1, x, y) == 0, "HDR \(hdr) at \(x), \(y)") }
+            }
         }
     }
 
@@ -137,7 +177,7 @@ import Testing
         let ungated = Self.deviation(Self.ungated(noisy, 96, 96), 2)
         #expect(ungated > before * 1.5, "ungated \(ungated / before)")
         for sharpness: Float in [0, 1] {
-            let pearl = Self.deviation(PearlFilter.run(noisy, 96, 96, sharpness), 2)
+            let pearl = Self.deviation(Self.pearl(noisy, 96, 96, sharpness), 2)
             #expect(pearl - before < (ungated - before) * 0.5, "Sharpness \(sharpness): \(pearl / before) against \(ungated / before)")
         }
     }
@@ -147,8 +187,8 @@ import Testing
         // 1.5x: the detail step lifts it, more towards the top of the setting
         let texture = Self.grey(48, 48) { x, y in 0.45 + ((x / 2 + y / 2) % 2 == 0 ? 6 : -6) / 255 }
         let before = Self.deviation(Self.plain(texture, 72, 72), 3)
-        let s0 = Self.deviation(PearlFilter.run(texture, 72, 72, 0), 3)
-        let s100 = Self.deviation(PearlFilter.run(texture, 72, 72, 1), 3)
+        let s0 = Self.deviation(Self.pearl(texture, 72, 72, 0), 3)
+        let s100 = Self.deviation(Self.pearl(texture, 72, 72, 1), 3)
         #expect(s0 > before * 1.3, "Sharpness 0: \(s0 / before)")
         #expect(s100 > s0 * 1.08, "Sharpness 100: \(s100 / s0)")
     }
@@ -158,9 +198,8 @@ import Testing
         let blobs = Self.grey(64, 64) { x, y in
             0.4 + 0.05 * Float(sin(Double(x) * .pi / 4) * sin(Double(y) * .pi / 4))
         }
-        let sharpenOnly = Self.deviation(PearlFilter.detail(blobs, strength: PearlFilter.detailBase, clarity: 0), 4)
-        let withClarity = Self.deviation(
-            PearlFilter.detail(blobs, strength: PearlFilter.detailBase, clarity: PearlFilter.clarityBase), 4)
+        let sharpenOnly = Self.deviation(Self.detail(blobs, 0.7, 0), 4)
+        let withClarity = Self.deviation(Self.detail(blobs, 0.7, 0.3), 4)
         #expect(withClarity > sharpenOnly * 1.1, "clarity \(withClarity / sharpenOnly)")
     }
 
@@ -169,9 +208,10 @@ import Testing
         #expect(abs(PearlFilter.clarityLift(0.003, 0.3) - 0.3 * 0.003) <= 0.3 * 0.003 * 0.06)
         // ... half way at the knee, and never more than amount × knee however large the edge
         #expect(abs(PearlFilter.clarityLift(PearlFilter.clarityKnee, 0.3) - 0.3 * PearlFilter.clarityKnee / 2) <= 1e-7)
+        let most = PearlNet.clarityMax + PearlNet.sharpnessClarity
         for step in 0...200 {
             let diff = Float(step - 100) / 100
-            #expect(abs(PearlFilter.clarityLift(diff, PearlFilter.clarityMax)) < PearlFilter.clarityMax * PearlFilter.clarityKnee)
+            #expect(abs(PearlFilter.clarityLift(diff, most)) < most * PearlFilter.clarityKnee)
         }
     }
 
@@ -179,17 +219,19 @@ import Testing
         // A soft edge 0.2 -> 0.8 over five pixels, upscaled 2x: the steepest step grows with the sharpening
         let soft = Self.grey(24, 16) { x, _ in x < 10 ? 0.2 : x >= 14 ? 0.8 : 0.2 + 0.6 * Float(x - 9) / 5 }
         let upscaled = Self.largestStepAcross(Self.plain(soft, 48, 32))
-        let s0 = Self.largestStepAcross(PearlFilter.run(soft, 48, 32, 0))
-        let s100 = Self.largestStepAcross(PearlFilter.run(soft, 48, 32, 1))
+        let s0 = Self.largestStepAcross(Self.pearl(soft, 48, 32, 0))
+        let s100 = Self.largestStepAcross(Self.pearl(soft, 48, 32, 1))
         #expect(s0 > upscaled * 1.3, "Sharpness 0: \(s0 / upscaled)")
         #expect(s100 > s0 * 1.05, "Sharpness 100: \(s100 / s0)")
     }
 
     @Test func anImpulseGainsContrastWithAShallowRing() {
-        // A 20 % dot on mid grey, upscaled 2x
+        // The detail step's own behaviour at fixed strengths (the net smooths an isolated one-pixel dot as noise): a 20 % dot
+        // on mid grey, upscaled 2x
         let dot = Self.grey(16, 16) { x, y in x == 8 && y == 8 ? 0.7 : 0.5 }
         let upscaled = Self.plain(dot, 32, 32)
-        let s0 = PearlFilter.run(dot, 32, 32, 0), s100 = PearlFilter.run(dot, 32, 32, 1)
+        let s0 = PearlFilter.upscale(Self.detail(PearlFilter.deblock(dot), 0.7, 0.3), 32, 32)
+        let s100 = PearlFilter.upscale(Self.detail(PearlFilter.deblock(dot), 1, 0.45), 32, 32)
         #expect(Self.maximum(s0) > Self.maximum(upscaled) + 0.05)
         #expect(Self.maximum(s100) > Self.maximum(s0) + 0.01)
         // The dark ring around it stays a fraction of the dot: at most a quarter at the default, two fifths at the top
@@ -197,45 +239,49 @@ import Testing
         #expect(Self.minimum(s100) > 0.5 - 0.2 * 0.4, "Sharpness 100: \((0.5 - Self.minimum(s100)) / 0.2)")
     }
 
-    @Test func theHaloOfAHardEdgeIsSharpenOnlysPlusTheClaritysCap() {
-        // A hard edge 0.2 | 0.8 upscaled 2x: beyond each side Pearl overshoots no more than Sharpen only's full-strength
-        // filter does (about 17 % of the step) plus the clarity's soft limit (amount × knee)
+    @Test func theHaloOfAHardEdgeIsBounded() {
+        // A hard edge 0.2 | 0.8 upscaled 2x: beyond each side Pearl overshoots no more than its sharpen at the net's strongest
+        // (without the gate) plus the clarity's soft limit (amount × knee) and the residual's bound
         let edge = Self.grey(24, 16) { x, _ in x < 12 ? 0.2 : 0.8 }
-        let sharpenOnly = Self.ungated(edge, 48, 32)
-        for (sharpness, amount) in [(Float(0), PearlFilter.clarityBase), (1, PearlFilter.clarityMax)] {
-            let pearl = PearlFilter.run(edge, 48, 32, sharpness)
-            let cap = amount * PearlFilter.clarityKnee
-            #expect(Self.minimum(pearl) >= Self.minimum(sharpenOnly) - cap, "Sharpness \(sharpness): \((0.2 - Self.minimum(pearl)) / 0.6)")
-            #expect(Self.maximum(pearl) <= Self.maximum(sharpenOnly) + cap, "Sharpness \(sharpness): \((Self.maximum(pearl) - 0.8) / 0.6)")
+        var sharp = Picture(width: edge.width, height: edge.height)
+        for y in 0..<edge.height {
+            for x in 0..<edge.width {
+                for c in 0..<3 {
+                    sharp.set(c, x, y, PearlFilter.sharpen(
+                        edge.at(c, x, y), edge.at(c, x, y - 1), edge.at(c, x - 1, y), edge.at(c, x + 1, y), edge.at(c, x, y + 1),
+                        PearlNet.detailMax))
+                }
+            }
+        }
+        let strongest = Self.plain(sharp, 48, 32)
+        let cap = (PearlNet.clarityMax + PearlNet.sharpnessClarity) * PearlFilter.clarityKnee + PearlNet.residualMax
+        for sharpness: Float in [0, 1] {
+            let pearl = Self.pearl(edge, 48, 32, sharpness)
+            #expect(Self.minimum(pearl) >= Self.minimum(strongest) - cap, "Sharpness \(sharpness): \((0.2 - Self.minimum(pearl)) / 0.6)")
+            #expect(Self.maximum(pearl) <= Self.maximum(strongest) + cap, "Sharpness \(sharpness): \((Self.maximum(pearl) - 0.8) / 0.6)")
         }
     }
 
-    @Test func anEdgeBetweenBlackAndWhiteGetsNoRingAtAll() {
-        // No room below black or above white: the detail step leaves it as the plain upscale has it
+    @Test func anEdgeBetweenBlackAndWhiteGetsNoRingFromTheDetailStep() {
+        // No room below black or above white: the sharpen and the clarity leave it as the plain upscale has it
         let edge = Self.grey(24, 16) { x, _ in x < 12 ? 0 : 1 }
         let upscaled = Self.plain(edge, 48, 32)
-        for sharpness: Float in [0, 0.5, 1] {
-            #expect(PearlFilter.run(edge, 48, 32, sharpness).planes[1] == upscaled.planes[1], "\(sharpness)")
+        for strength: Float in [0, 0.7, PearlNet.detailMax] {
+            #expect(PearlFilter.upscale(Self.detail(PearlFilter.deblock(edge), strength, 0.95), 48, 32).planes[1]
+                == upscaled.planes[1], "\(strength)")
         }
     }
 
-    @Test func theGateOpensBetweenOneAndSixCodeValues() {
-        #expect(PearlFilter.gate(0) == 0)
-        #expect(PearlFilter.gate(1 / 255) == 0)
-        #expect(abs(PearlFilter.gate(3.5 / 255) - 0.5) <= 1e-6)
-        #expect(PearlFilter.gate(6 / 255) == 1)
-        #expect(PearlFilter.gate(0.5) == 1)
-    }
-
-    @Test func sharpnessMovesTheDetailStepFromPearlsOwnLookToSharpenOnlysFullStrength() {
-        #expect(PearlFilter.detailStrength(0) == 0.7)
-        #expect(abs(PearlFilter.detailStrength(0.5) - 0.85) <= 1e-6)
-        #expect(PearlFilter.detailStrength(1) == 1)
-        #expect(PearlFilter.detailStrength(-1) == 0.7)
-        #expect(PearlFilter.detailStrength(3) == 1)
-        #expect(PearlFilter.clarityAmount(0) == 0.3)
-        #expect(abs(PearlFilter.clarityAmount(0.5) - 0.375) <= 1e-6)
-        #expect(abs(PearlFilter.clarityAmount(1) - 0.45) <= 1e-6)
+    @Test func theGateOpensBetweenOneAndSixCodeValuesScaledByTheNet() {
+        #expect(PearlFilter.gate(0, 1) == 0)
+        #expect(PearlFilter.gate(1 / 255, 1) == 0)
+        #expect(abs(PearlFilter.gate(3.5 / 255, 1) - 0.5) <= 1e-6)
+        #expect(PearlFilter.gate(6 / 255, 1) == 1)
+        #expect(PearlFilter.gate(0.5, 1) == 1)
+        // At gate scale 2 it opens between 2 and 12 code values
+        #expect(PearlFilter.gate(2 / 255, 2) == 0)
+        #expect(abs(PearlFilter.gate(7 / 255, 2) - 0.5) <= 1e-6)
+        #expect(PearlFilter.gate(12 / 255, 2) == 1)
     }
 
     @Test func theClaritysLocalMeanIsTheBoxMipReadBilinearly() {
@@ -270,6 +316,12 @@ import Testing
             "DIRECTION_FLOOR": PearlFilter.directionFloor, "RATIO_FLOOR": PearlFilter.ratioFloor,
             "GATE_LOW": PearlFilter.gateLow, "GATE_HIGH": PearlFilter.gateHigh, "MAX_PEAK": PearlFilter.maxPeak,
             "MIN_MAX": PearlFilter.minMax, "CLARITY_LEVEL": Float(PearlFilter.clarityLevel), "CLARITY_KNEE": PearlFilter.clarityKnee,
+            "DETAIL_MAX": PearlNet.detailMax, "GATE_SCALE": PearlNet.gateScale, "CLARITY_MAX": PearlNet.clarityMax,
+            "RESIDUAL_MAX": PearlNet.residualMax, "SHARPNESS_DETAIL": PearlNet.sharpnessDetail,
+            "SHARPNESS_CLARITY": PearlNet.sharpnessClarity, "DEBLOCK_MAX": PearlNet.deblockMax, "SMOOTH_MAX": PearlNet.smoothMax,
+            "FEATURES": Float(PearlNet.featureCount), "FEATURE_SCALE": PearlNet.featureScale, "GRID": Float(PearlNet.grid),
+            "MAX_CHANNELS": Float(PearlNet.maxChannels), "MAX_HEADS": Float(PearlNet.parameterCount + PearlNet.residualCount),
+            "TILE": Float(MetalPearl.tile),
         ]
         #expect(Set(found.keys) == Set(expected.keys))
         for (name, value) in expected {
