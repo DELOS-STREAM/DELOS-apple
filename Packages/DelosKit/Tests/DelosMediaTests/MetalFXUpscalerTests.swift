@@ -32,9 +32,9 @@ import Testing
                 let source = try sourceTexture(image, format: format, drawer: drawer)
                 let command = try #require(drawer.queue.makeCommandBuffer())
                 let made = try #require(upscaler.upscale(
-                    source: source, mode: .spatial, presentation: (256, 144), supersamplingLevel: 1,
+                    source: source, mode: .spatial, presentation: (256, 144), supersamplingLevel: 1, sharpness: 0,
                     commandBuffer: command))
-                #expect(made.texture.width == 256 && made.texture.height == 144 && made.sharpenAtPresentation)
+                #expect(made.texture.width == 256 && made.texture.height == 144)
                 // MetalFX's own output, presented with CAS as before DELOS Pearl
                 #expect(made.texture !== source && made.presentation == "casFragment")
                 #expect(made.dimensions.internalWidth == 256 && !made.dimensions.isSupersampling)

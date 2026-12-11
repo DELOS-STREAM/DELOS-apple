@@ -270,7 +270,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
         let key = UpscaleKey(
             sequence: request.sequence, mode: mode, presentationWidth: geometry.presentationWidth,
             presentationHeight: geometry.presentationHeight, level: settings.supersamplingLevel,
-            sharpness: mode == .sharpen ? settings.sharpness : 0, format: format)
+            sharpness: mode == .spatial ? 0 : settings.sharpness, format: format)
         let sharpness = Float(settings.effectiveSharpness) / 100
         var report: UpscaleReport
         let picture: UpscaledPicture
@@ -293,7 +293,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
             if sharpenOnly { preparation.commit() }
             guard var made = upscaler.upscale(
                 source: source, mode: mode, presentation: (geometry.presentationWidth, geometry.presentationHeight),
-                supersamplingLevel: settings.supersamplingLevel, commandBuffer: commandBuffer)
+                supersamplingLevel: settings.supersamplingLevel, sharpness: sharpness, commandBuffer: commandBuffer)
             else { return false }
             report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true, fellBack: fellBack)
             if sharpenOnly {
@@ -312,8 +312,9 @@ final class MetalFrameDrawer: @unchecked Sendable {
             upscaled = (key, picture)
         }
         if let arrival {
-            // The arrival poses the upscaled picture: it is presented into the arrival's texture first
-            let sourceSize = picture.sharpenAtPresentation
+            // The arrival poses the upscaled picture: it is presented into the arrival's texture first, at the picture's
+            // size for DELOS Pearl and MetalFX Spatial, at its own (the stream's) for Sharpen only
+            let sourceSize = mode != .sharpen
                 ? (width: geometry.presentationWidth, height: geometry.presentationHeight)
                 : (width: picture.texture.width, height: picture.texture.height)
             guard let source = arrivalSource(width: sourceSize.width, height: sourceSize.height, wide: wide),

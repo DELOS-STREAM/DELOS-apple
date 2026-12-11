@@ -1,84 +1,53 @@
 import Metal
 
-/// PearlShaders.metal `PearlCombineUniforms`.
-struct PearlCombineUniforms {
-    var lowSize: SIMD2<Float>
-    var outSize: SIMD2<Float>
-    var sharpen: Float
-    /// The Metal struct's padding to 24 bytes, so the bytes handed over are the struct's own.
-    var padding: Float = 0
-}
-
-/// DELOS Pearl, the upscaler, ported from DELOS for Android's `Pearl.java` (issue #116): igv's pretrained
-/// FSRCNNX_x2_8-0-4-1 (ThirdParty/fsrcnnx, LGPL-3.0) on the stream's luma. Every pass of the network file is a
-/// convolution `bias + Σ weight × tap` with an optional PReLU; `tools/pearl/generate_shaders.py` turns them into the
-/// compute kernels of PearlNetwork.metal (half precision, edge-clamped reads, the two halves of an 8-channel layer in one
-/// kernel), which run at the stream's size into `rgba16Float` textures. The last pass (``combine``) replaces the file's
-/// aggregation: it reads the 2× luma from the four sub-pixel channels with bilinear weights at the output's own size,
-/// sharpens it by ``ownSharpness`` and adds the luma difference to the bilinear colour.
+/// DELOS Pearl, the upscaler, ported 1:1 from DELOS for Android's `Pearl.java` (issue #116; owner 2026-12-11: our own
+/// edge-adaptive upscaler). Three compute kernels of PearlShaders.metal, each the Metal twin of a step of
+/// ``PearlFilter``, the CPU reference that explains them:
+/// 1. `pearlDeblock` at the stream's size: smooths the decoder's 8 px block borders on flat content;
+/// 2. `pearlUpscale` to the target size: the edge-adaptive 12-tap upscale;
+/// 3. `pearlSharpen` into the output: the limited sharpen behind the noise gate, plus the Sharpness setting's gated extra
+///    sharpening (``PearlFilter/extraStrength(_:)``).
+///
+/// Values stay in the stream's encoding (SDR gamma or HDR PQ/HLG code values); the two intermediate pictures have the
+/// stream picture's format: `rgba8Unorm` for SDR, as the study's measurements used, `rgba16Float` for ten-bit video
+/// (Android: RGBA8 and RGBA16F).
 ///
 /// Used from the renderer's drawing thread only.
 final class MetalPearl {
-    /// Pearl's own sharpening (Pearl.java:41; owner, 2026-12-06: part of the upscaler, not a setting): the presentation
-    /// pass's bounded cross filter at a fixed 50 % on the network's luma at the output's pixel spacing. The Sharpness
-    /// setting adds the presentation's pass on top.
-    static let ownSharpness: Float = 0.5
-
     private let kernels: MetalComputeKernels
-    /// The stream's luma (LUMA) and the network's feature maps by name, at the stream's size.
-    private var luma: (any MTLTexture)?
-    private var maps: [String: any MTLTexture] = [:]
+    /// The deblocked stream picture (stream's size) and its upscale (output's size).
+    private var deblocked: (any MTLTexture)?
+    private var upscaled: (any MTLTexture)?
 
     init(cache: MetalPipelineCache) {
         kernels = MetalComputeKernels(cache: cache)
     }
 
     func releaseResources() {
-        luma = nil
-        maps = [:]
+        deblocked = nil
+        upscaled = nil
     }
 
     /// Encodes the upscaling of the stream picture `source` into `output` (any size; `shaderWrite`) in `encoder`
-    /// (Pearl.java:186-218), sharpened by `sharpness` (``ownSharpness``; other values only for comparisons). False when a
-    /// texture or a kernel could not be made.
-    func encode(
-        source: any MTLTexture, into output: any MTLTexture, sharpness: Float = ownSharpness, encoder: any MTLComputeCommandEncoder
-    ) -> Bool {
-        let size = (width: source.width, height: source.height)
-        guard let luma = ensureTextures(size) else { return false }
-        guard kernels.dispatch("pearlLuma", textures: [source, luma], size: size, encoder: encoder) else { return false }
-        for pass in PearlNetwork.passes {
-            let textures = pass.reads.compactMap { $0 == "LUMA" ? luma : maps[$0] } + pass.writes.compactMap { maps[$0] }
-            guard textures.count == pass.reads.count + pass.writes.count,
-                  kernels.dispatch(pass.kernel, textures: textures, size: size, encoder: encoder)
-            else { return false }
-        }
-        guard let sub = maps["SUBCONV1"] else { return false }
-        let uniforms = PearlCombineUniforms(
-            lowSize: SIMD2(Float(size.width), Float(size.height)), outSize: SIMD2(Float(output.width), Float(output.height)),
-            sharpen: sharpness * 0.375)
-        return kernels.dispatch(
-            "pearlCombine", textures: [sub, source, output], uniforms: uniforms, size: (output.width, output.height),
-            encoder: encoder)
+    /// (Pearl.java `render`). `sharpness`: the Sharpness setting, 0–1. False when a texture or a kernel could not be made.
+    func encode(source: any MTLTexture, into output: any MTLTexture, sharpness: Float, encoder: any MTLComputeCommandEncoder) -> Bool {
+        let stream = (width: source.width, height: source.height), target = (width: output.width, height: output.height)
+        deblocked = intermediate(deblocked, size: stream, format: source.pixelFormat)
+        upscaled = intermediate(upscaled, size: target, format: source.pixelFormat)
+        guard let deblocked, let upscaled else { return false }
+        let scale = SIMD2(Float(stream.width) / Float(target.width), Float(stream.height) / Float(target.height))
+        return kernels.dispatch("pearlDeblock", textures: [source, deblocked], size: stream, encoder: encoder)
+            && kernels.dispatch("pearlUpscale", textures: [deblocked, upscaled], uniforms: scale, size: target, encoder: encoder)
+            && kernels.dispatch(
+                "pearlSharpen", textures: [upscaled, output], uniforms: PearlFilter.extraStrength(sharpness), size: target,
+                encoder: encoder)
     }
 
-    /// The luma and the feature maps at `size`, made again when it changes.
-    private func ensureTextures(_ size: (width: Int, height: Int)) -> (any MTLTexture)? {
-        let cache = kernels.cache
-        if let luma, luma.width == size.width, luma.height == size.height, maps.count == PearlNetwork.featureMaps.count {
-            return luma
-        }
-        releaseResources()
-        let usage: MTLTextureUsage = [.shaderRead, .shaderWrite]
-        guard let made = cache.texture(.r16Float, width: size.width, height: size.height, usage: usage) else { return nil }
-        for name in PearlNetwork.featureMaps {
-            guard let map = cache.texture(.rgba16Float, width: size.width, height: size.height, usage: usage) else {
-                releaseResources()
-                return nil
-            }
-            maps[name] = map
-        }
-        luma = made
-        return made
+    /// `texture` when it has `size` and `format`, otherwise a new one.
+    private func intermediate(
+        _ texture: (any MTLTexture)?, size: (width: Int, height: Int), format: MTLPixelFormat
+    ) -> (any MTLTexture)? {
+        if let texture, texture.width == size.width, texture.height == size.height, texture.pixelFormat == format { return texture }
+        return kernels.cache.texture(format, width: size.width, height: size.height, usage: [.shaderRead, .shaderWrite])
     }
 }

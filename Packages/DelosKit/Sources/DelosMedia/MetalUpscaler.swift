@@ -6,7 +6,7 @@ import MetalFX
 
 /// The GPU passes of an upscaled drawing that a ``GPUPassObserver`` can time apart.
 enum GPUPass: Int, CaseIterable, Sendable {
-    /// DELOS Pearl's compute pass: the luma, the network and the combine (``MetalPearl``).
+    /// DELOS Pearl's compute pass: deblocking, upscale and sharpen (``MetalPearl``).
     case conversion, pearl, sharpen, present
     /// Ambient mode's passes (``MetalAmbient``), together.
     case ambient
@@ -117,7 +117,7 @@ final class MetalPipelineCache {
 }
 
 /// The compute pipelines of one Metal library's kernels (DELOS Tide's in TideShaders.metal, DELOS Pearl's in
-/// PearlShaders.metal and PearlNetwork.metal), made once per kernel.
+/// PearlShaders.metal), made once per kernel.
 final class MetalComputeKernels {
     let cache: MetalPipelineCache
     private var pipelines: [String: any MTLComputePipelineState] = [:]
@@ -203,19 +203,18 @@ public struct MetalFXSupport: Sendable, Equatable {
 /// What the upscaler made of one frame: the texture the presentation pass samples, and how.
 struct UpscaledPicture {
     var texture: any MTLTexture
-    /// DELOS Pearl's and MetalFX Spatial's pictures are sharpened by the Sharpness setting while they are presented;
-    /// Sharpen only's picture was sharpened at the stream's size already and is presented as it is, scaled to the view.
-    var sharpenAtPresentation: Bool
     var dimensions: UpscalerDimensions
-    /// The presentation pass's fragment function: DELOS Pearl's bounded cross filter (`presentFragment`), or CAS
-    /// (`casFragment`) for MetalFX Spatial's output, as before DELOS Pearl.
+    /// The presentation pass's fragment function: `presentFragment` resamples DELOS Pearl's picture (sharpened already,
+    /// the Sharpness setting included) and Sharpen only's; `casFragment` sharpens MetalFX Spatial's output by the Sharpness
+    /// setting, as before DELOS Pearl.
     var presentation = "presentFragment"
 }
 
-/// DELOS Pearl reconstructs the stream's RGB picture at the upscaler's internal size (``MetalPearl``; DelosOutput.java:789-797
-/// of DELOS for Android); MetalFX Spatial enlarges it by one factor on both axes up to that size (Apple only; owner,
-/// 2026-12-11: kept next to DELOS Pearl to compare them). The presentation pass then samples the picture into the view with
-/// the Sharpness setting. Sharpen only applies CAS at the stream's size. HDR retains its encoded PQ/HLG values in 0–1.
+/// DELOS Pearl reconstructs and sharpens the stream's RGB picture at the upscaler's internal size, the Sharpness setting
+/// being its gated extra sharpening (``MetalPearl``; DelosOutput.java:789-797 of DELOS for Android); MetalFX Spatial
+/// enlarges it by one factor on both axes up to that size (Apple only; owner, 2026-12-11: kept next to DELOS Pearl to
+/// compare them). The presentation pass then samples the picture into the view: Pearl's resampled only, MetalFX Spatial's
+/// with the Sharpness setting. Sharpen only applies CAS at the stream's size. HDR retains its encoded PQ/HLG values in 0–1.
 /// Used from the renderer's drawing thread only.
 final class MetalUpscaler {
     /// What the stream's RGB picture (the upscalers' colour input) must allow besides being drawn into.
@@ -261,11 +260,11 @@ final class MetalUpscaler {
 
     /// Encodes the upscaling of `source` for a picture of `presentation` pixels and returns what the presentation pass
     /// samples; nil when a texture, a scaler or a pass could not be made. DELOS Pearl runs at every size, also for a stream
-    /// as large as the picture or larger (DelosOutput.java:751-798); MetalFX only enlarges. `mode` is the one that runs
-    /// (``MetalFXSupport/effectiveMode(_:)``).
+    /// as large as the picture or larger (DelosOutput.java:751-798), and sharpens by `sharpness` (the Sharpness setting,
+    /// 0–1); MetalFX only enlarges. `mode` is the one that runs (``MetalFXSupport/effectiveMode(_:)``).
     func upscale(
         source: any MTLTexture, mode: UpscalerMode, presentation: (width: Int, height: Int), supersamplingLevel: Int,
-        commandBuffer: any MTLCommandBuffer
+        sharpness: Float, commandBuffer: any MTLCommandBuffer
     ) -> UpscaledPicture? {
         let stream = (width: source.width, height: source.height)
         if mode == .sharpen {
@@ -273,7 +272,7 @@ final class MetalUpscaler {
             let dimensions = UpscalerDimensions(
                 presentationWidth: presentation.width, presentationHeight: presentation.height,
                 internalWidth: stream.width, internalHeight: stream.height)
-            return UpscaledPicture(texture: source, sharpenAtPresentation: false, dimensions: dimensions)
+            return UpscaledPicture(texture: source, dimensions: dimensions)
         }
         var dimensions = UpscalerDimensions.plan(
             source: stream, presentation: presentation, maxTextureSize: maxTextureSize,
@@ -288,9 +287,9 @@ final class MetalUpscaler {
                 usage: [.shaderRead, .shaderWrite])
         }
         guard let output, let encoder = cache.computeEncoder(.pearl, commandBuffer: commandBuffer) else { return nil }
-        let encoded = pearl.encode(source: source, into: output, encoder: encoder)
+        let encoded = pearl.encode(source: source, into: output, sharpness: sharpness, encoder: encoder)
         encoder.endEncoding()
-        return encoded ? UpscaledPicture(texture: output, sharpenAtPresentation: true, dimensions: dimensions) : nil
+        return encoded ? UpscaledPicture(texture: output, dimensions: dimensions) : nil
     }
 
     private func upscaleSpatial(
@@ -302,7 +301,7 @@ final class MetalUpscaler {
         else {
             // MetalFX only enlarges: a stream as large as the picture or larger is sampled into it directly
             return UpscaledPicture(
-                texture: source, sharpenAtPresentation: true, dimensions: dimensions, presentation: "casFragment")
+                texture: source, dimensions: dimensions, presentation: "casFragment")
         }
         dimensions.internalWidth = output.width
         dimensions.internalHeight = output.height
@@ -314,7 +313,7 @@ final class MetalUpscaler {
         }
         guard let scaler, scaler.encodeSpatial(color: source, commandBuffer: commandBuffer) else { return nil }
         return UpscaledPicture(
-            texture: scaler.output, sharpenAtPresentation: true, dimensions: dimensions, presentation: "casFragment")
+            texture: scaler.output, dimensions: dimensions, presentation: "casFragment")
     }
 
     /// Sharpens at the stream's size.
@@ -328,8 +327,8 @@ final class MetalUpscaler {
             commandBuffer: commandBuffer)
     }
 
-    /// The presentation pass: samples `picture` into `viewport` of `target`, sharpened by `sharpness` in DELOS Pearl and
-    /// MetalFX Spatial.
+    /// The presentation pass: samples `picture` into `viewport` of `target` with its ``UpscaledPicture/presentation``,
+    /// which for MetalFX Spatial sharpens by `sharpness`.
     func present(
         _ picture: UpscaledPicture, sharpness: Float, into target: any MTLTexture, viewport: MTLViewport?, crop: SIMD4<Float>,
         commandBuffer: any MTLCommandBuffer
@@ -337,7 +336,7 @@ final class MetalUpscaler {
         let sampled = (width: picture.texture.width, height: picture.texture.height)
         return cache.draw(
             picture.presentation, into: target, textures: [picture.texture],
-            uniforms: SharpenUniforms(sampled: sampled, strength: picture.sharpenAtPresentation ? sharpness : 0),
+            uniforms: SharpenUniforms(sampled: sampled, strength: sharpness),
             viewport: viewport, crop: crop, clear: true, pass: .present, commandBuffer: commandBuffer)
     }
 }

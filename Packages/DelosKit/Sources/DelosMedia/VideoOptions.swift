@@ -18,7 +18,7 @@ public enum VideoScaleMode: String, CaseIterable, Sendable {
 /// The upscaler's methods (DELOS for Android's `UpscalerMode.java`). Declaration order is the stream menu's Mode row
 /// order, and ``index`` the renderer's mode number.
 public enum UpscalerMode: String, CaseIterable, Sendable {
-    /// DELOS Pearl: the pretrained FSRCNNX network on the luma (``MetalPearl``).
+    /// DELOS Pearl: deblocking, edge-adaptive upscale and gated sharpening (``MetalPearl``).
     case pearl
     /// MetalFX Spatial (`MTLFXSpatialScaler`) on the current frame; Apple only, kept next to DELOS Pearl by the owner's
     /// decision (2026-12-11) to compare them. Without the scaler Sharpen only runs (``MetalFXSupport``).
@@ -64,8 +64,8 @@ public struct UpscalerSettings: Sendable, Equatable {
     }
 
     /// The sharpening the drawing does, 0–100 (Android `MediaCodecDecoderRenderer.effectiveSharpness`; owner,
-    /// 2026-12-06): DELOS Pearl has its own (``MetalPearl/ownSharpness``) and the setting is the presentation's on top;
-    /// Sharpen only starts from the same 50 %, the setting adding up to the other half.
+    /// 2026-12-06): DELOS Pearl always sharpens on its own and draws the setting as its gated extra sharpening
+    /// (``PearlFilter/extraStrength(_:)``); Sharpen only starts from 50 %, the setting adding up to the other half.
     /// MetalFX Spatial, which has no sharpening of its own, starts from the 50 % it had before DELOS Pearl, like Sharpen only.
     public var effectiveSharpness: Int { mode == .pearl ? sharpness : 50 + sharpness / 2 }
 

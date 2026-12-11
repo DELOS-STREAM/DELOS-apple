@@ -34,7 +34,7 @@ import Synchronization
 /// - `gpu`: summed command-buffer GPU durations, including intervening contention, not necessarily active shader time;
 ///   `gpufail`: failed command buffers; `late`: GPU completion after the estimated presentation time.
 /// - `up`: the upscaler that drew (`off`, `pearl`, `spatial`, `sharpen`). The drawing's passes
-///   (``GPUPassTimer``): `conv` the conversion to RGB, `pearl` DELOS Pearl's compute pass (luma, network and combine),
+///   (``GPUPassTimer``): `conv` the conversion to RGB, `pearl` DELOS Pearl's compute pass (deblocking, upscale, sharpen),
 ///   `sharp` Sharpen only, `present` the pass into the drawable, `amb` Ambient mode's passes. Render samples cover the
 ///   fragment stage, not the entire render pass. `fx` and `rest` are unclassified residual command-buffer time with/without
 ///   MetalFX Spatial respectively (MetalFX encodes its own passes, unsampled), not measurements of MetalFX cost or

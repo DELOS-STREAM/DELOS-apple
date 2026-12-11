@@ -26,10 +26,10 @@ import Testing
         #expect(UpscalerGPU.difference(gpu, flat) < 1e-3)
     }
 
-    @Test func thePresentationWithoutSharpnessIsThePlainPicture() throws {
-        // Twice the size: the presentation at 0 is a bilinear sample of the upscaler's output
+    @Test func thePresentationIsThePlainPictureAtAnySharpness() throws {
+        // Twice the size: the presentation is a bilinear sample of the upscaler's output; DELOS Pearl sharpened already
         let gpu = try UpscalerGPU.run(
-            "presentFragment", source: picture, width: 96, height: 64, uniforms: SharpenUniforms(sampled: (48, 32), strength: 0))
+            "presentFragment", source: picture, width: 96, height: 64, uniforms: SharpenUniforms(sampled: (48, 32), strength: 1))
         let bilinear = ReferenceImage(width: 96, height: 64) { x, y in picture.sample((Float(x) + 0.5) / 96, (Float(y) + 0.5) / 64) }
         #expect(UpscalerGPU.difference(gpu, bilinear) < 3e-3)
     }

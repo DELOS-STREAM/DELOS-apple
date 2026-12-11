@@ -39740,61 +39740,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl dopočítá detaily malou neuronovou sítí; Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU."
+            "value": "Pearl zvětší obraz s ostrými hranami a skryje kostičky z komprese; Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl rekonstruiert Details mit einem kleinen neuronalen Netz; „Nur schärfen“ behält die Stream-Größe und schärft nur, mit weniger GPU-Last."
+            "value": "Pearl skaliert mit scharfen Kanten hoch und verbirgt Kompressionsblöcke; „Nur schärfen“ behält die Stream-Größe und schärft nur, mit weniger GPU-Last."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl rebuilds detail with a small neural network; Sharpen only keeps the stream's size and only sharpens, for less GPU time."
+            "value": "Pearl upscales with crisp edges and hides compression blocks; Sharpen only keeps the stream's size and only sharpens, for less GPU time."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl reconstruye el detalle con una pequeña red neuronal; Solo nitidez mantiene el tamaño del stream y solo aplica nitidez, con menos GPU."
+            "value": "Pearl escala con bordes nítidos y oculta los bloques de la compresión; Solo nitidez mantiene el tamaño del stream y solo aplica nitidez, con menos GPU."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl reconstruit les détails avec un petit réseau neuronal ; Netteté seule garde la taille du stream et ne fait qu’affiner, avec moins de GPU."
+            "value": "Pearl agrandit avec des contours nets et masque les blocs de compression ; Netteté seule garde la taille du stream et ne fait qu’affiner, avec moins de GPU."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl は小さなニューラルネットワークでディテールを再構成します。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。"
+            "value": "Pearl はエッジをくっきり保って拡大し、圧縮のブロックノイズを目立たなくします。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl은 작은 신경망으로 디테일을 복원해요. 선명화만은 스트림 크기를 유지하고 선명하게만 해서 GPU를 덜 써요."
+            "value": "Pearl은 가장자리를 선명하게 키우고 압축 블록을 가려 줘요. 선명화만은 스트림 크기를 유지하고 선명하게만 해서 GPU를 덜 써요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Pearl reconstrói detalhes com uma pequena rede neural; Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU."
+            "value": "O Pearl amplia com bordas nítidas e esconde os blocos da compressão; Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl відновлює деталі невеликою нейромережею; «Лише різкість» зберігає розмір трансляції й лише додає різкість, з меншим навантаженням на GPU."
+            "value": "Pearl збільшує з чіткими краями й приховує блоки від стиснення; «Лише різкість» зберігає розмір трансляції й лише додає різкість, з меншим навантаженням на GPU."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl 用小型神经网络重建细节；仅锐化保持串流尺寸，只做锐化，GPU 负载更低。"
+            "value": "Pearl 放大时保持边缘清晰，并隐藏压缩方块；仅锐化保持串流尺寸，只做锐化，GPU 负载更低。"
           }
         }
       }
@@ -39805,61 +39805,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neuronové zvětšení na základě FSRCNNX; nejostřejší detaily, víc práce pro GPU."
+            "value": "Ostré zvětšení, které skryje kostičky z komprese; víc práce pro GPU."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neuronale Hochskalierung auf Basis von FSRCNNX; schärfste Details, mehr GPU-Last."
+            "value": "Scharfe Hochskalierung, die Kompressionsblöcke verbirgt; mehr GPU-Last."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "FSRCNNX-based neural upscale; sharpest detail, more GPU."
+            "value": "Sharp upscale that hides compression blocks; more GPU."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escalado neuronal basado en FSRCNNX; más detalle, más carga de GPU."
+            "value": "Escalado nítido que oculta los bloques de la compresión; más carga de GPU."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mise à l’échelle neuronale basée sur FSRCNNX ; détails les plus nets, plus de GPU."
+            "value": "Mise à l’échelle nette qui masque les blocs de compression ; plus de GPU."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "FSRCNNX ベースのニューラル拡大。最もシャープですが GPU 負荷が増えます。"
+            "value": "圧縮のブロックノイズを目立たせないシャープな拡大。GPU 負荷が増えます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "FSRCNNX 기반 신경망 업스케일. 가장 선명하지만 GPU를 더 써요."
+            "value": "압축 블록을 가려 주는 선명한 업스케일. GPU를 더 써요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscale neural baseado no FSRCNNX; detalhes mais nítidos, mais uso de GPU."
+            "value": "Upscale nítido que esconde os blocos da compressão; mais uso de GPU."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нейронне збільшення на основі FSRCNNX; найчіткіші деталі, більше навантаження на GPU."
+            "value": "Чітке збільшення, що приховує блоки від стиснення; більше навантаження на GPU."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "基于 FSRCNNX 的神经网络放大；细节最清晰，GPU 负载更高。"
+            "value": "清晰放大并隐藏压缩方块；GPU 负载更高。"
           }
         }
       }
