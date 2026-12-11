@@ -45,40 +45,53 @@ import Testing
         #expect(copy == samples)
     }
 
-    /// Before the clock runs, blocks queue back to back up to the limit; past it they are dropped as a full ring drops them.
-    @Test func beforeTheClockRunsTheQueueIsBounded() {
-        var timeline = AudioTimeline(sampleRate: 48000, excessMilliseconds: 60, preStartMilliseconds: 20)
-        #expect(timeline.place(frames: 480, now: 0) == .play(at: 0, lead: 0))
-        #expect(timeline.place(frames: 480, now: 0) == .play(at: 480, lead: 480))
-        // 960 + 480 frames is past 20 ms (960 frames)
-        #expect(timeline.place(frames: 480, now: 0) == .drop)
-        #expect(timeline.overflowFrames == 480)
+    /// The lead is the route's output latency plus a 40 ms margin; the clock does not run before sound, and the first block
+    /// (however late it comes) starts it one lead ahead, with the next blocks following it.
+    @Test func theFirstBlockStartsTheClockOneLeadAhead() {
+        var timeline = AudioTimeline(sampleRate: 48000, latencyMilliseconds: 200)
+        #expect(timeline.lead == 11520)
+        #expect(timeline.guardFrames == 9600)
+        #expect(!timeline.started)
+        // The first packet came 35 s after start: nothing ran meanwhile, so it still gets the whole lead
+        #expect(timeline.place(frames: 240, now: 0) == .play(at: 11520, lead: 11520))
+        #expect(timeline.started)
+        #expect(timeline.place(frames: 240, now: 240) == .play(at: 11760, lead: 11520))
+        #expect(timeline.underruns == 0)
     }
 
-    /// Once the clock runs, the lead it started with is the margin; a burst beyond it plus 60 ms is dropped (no lasting
-    /// delay), and a block the clock already passed (an underrun) moves to the clock plus the starting lead.
-    @Test func burstsAreDroppedAndLateBlocksMoveAhead() {
-        var timeline = AudioTimeline(sampleRate: 48000)
-        for _ in 0..<4 { _ = timeline.place(frames: 480, now: 0) }
-        // The clock runs: 1920 frames queued, 480 played; the lead is 1440 frames (30 ms)
-        #expect(timeline.place(frames: 480, now: 480) == .play(at: 1920, lead: 1440))
-        #expect(timeline.startLead == 1440)
-        // A burst: 1440 + 2880 (60 ms) is the most kept ahead
-        #expect(timeline.place(frames: 480, now: 480) == .play(at: 2400, lead: 1920))
-        for _ in 0..<5 { _ = timeline.place(frames: 480, now: 480) }
-        #expect(timeline.place(frames: 480, now: 480) == .drop)
-        #expect(timeline.staleFrames == 480)
-        // The network stalls: the clock passes the queue; the next block plays the starting lead after the clock
-        #expect(timeline.place(frames: 480, now: 20000) == .play(at: 21440, lead: 1440))
+    /// A block that would reach the renderer inside the output latency is an underrun and moves a whole lead ahead; a
+    /// burst beyond the lead plus 60 ms is dropped (no lasting delay).
+    @Test func lateBlocksMoveAheadAndBurstsAreDropped() {
+        var timeline = AudioTimeline(sampleRate: 48000, latencyMilliseconds: 10)
+        // Lead 50 ms (2400 frames), guard 10 ms (480 frames)
+        _ = timeline.place(frames: 480, now: 0)
+        // Within the margin: still plays where it follows
+        #expect(timeline.place(frames: 480, now: 2000) == .play(at: 2880, lead: 880))
+        // Inside the output latency: an underrun, one lead from the clock
+        #expect(timeline.place(frames: 480, now: 3000) == .play(at: 5400, lead: 2400))
         #expect(timeline.underruns == 1)
+        // A burst: up to 2400 + 2880 (60 ms) ahead is kept
+        for _ in 0..<6 { _ = timeline.place(frames: 480, now: 3000) }
+        #expect(timeline.place(frames: 480, now: 3000) == .drop)
+        #expect(timeline.staleFrames == 480)
+        #expect(timeline.lead == 2400)
     }
 
-    /// A renderer that starts on almost nothing still keeps a 10 ms margin.
-    @Test func theStartingLeadHasAFloor() {
-        var timeline = AudioTimeline(sampleRate: 48000)
+    /// More than two underruns within a second raise the lead by 20 ms, up to 400 ms; underruns spread out do not.
+    @Test func repeatedUnderrunsRaiseTheLead() {
+        var timeline = AudioTimeline(sampleRate: 48000, latencyMilliseconds: 350)
+        // Lead 390 ms (18720 frames); every block below comes after the clock passed the queue
         _ = timeline.place(frames: 240, now: 0)
-        _ = timeline.place(frames: 240, now: 240)
-        #expect(timeline.startLead == 480)
+        for now in [100_000, 200_000, 300_000] as [Int64] { _ = timeline.place(frames: 240, now: now) }
+        #expect(timeline.underruns == 3)
+        #expect(timeline.lead == 18720)
+        _ = timeline.place(frames: 240, now: 400_000)
+        _ = timeline.place(frames: 240, now: 410_000)
+        #expect(timeline.place(frames: 240, now: 420_000) == .play(at: 420_000 + 19200, lead: 19200))
+        #expect(timeline.raises == 1)
+        for now in [500_000, 510_000, 520_000] as [Int64] { _ = timeline.place(frames: 240, now: now) }
+        #expect(timeline.raises == 1)
+        #expect(timeline.lead == 19200)
     }
 
     @Test func theLayoutNamesItsChannels() {

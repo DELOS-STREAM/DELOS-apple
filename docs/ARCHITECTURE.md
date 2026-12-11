@@ -1014,18 +1014,27 @@ reaches it already mixed down to the route's two channels. So with the system re
 channel itself: spatial audio with the Control Center choice (Off, Fixed, Head Tracked) on AirPods, virtual surround on
 the built-in speakers, every channel on HDMI and AirPlay receivers. Android's spatializer takes the same decision there
 from its `AudioTrack`. Each decoded block is enqueued at once as one sample buffer; `AudioTimeline` places it on the
-synchronizer's clock with the ring's rules: blocks follow one another, the clock starts once the renderer has enough
-(`delaysRateChangeUntilHasSufficientMediaData`) and the lead it started with is the margin, a block more than 60 ms
-beyond it is dropped (a burst adds no lasting delay), a block whose time has passed (an underrun) moves to the clock plus
-that margin, and before the clock runs at most 500 ms wait. The renderer's own flush and output change notifications
-restart the clock so the margin fits the new output. The restarter's probe watches the clock instead of render
-callbacks; a failed or stalled renderer, or a media services reset, builds a new one, and after three rebuilds in a
-stream the engine plays it instead. The statistics overlay shows the audio layout with "spatial" when the system
-spatializes it (Android `StatsMetric.AUDIO`), and an audio delay: the sound queued ahead of the output (the engine's
-ring plus the I/O buffer, or the system renderer's average lead over its clock), so the system renderer's added delay
-can be compared with the engine's. The log has the route, `isSpatialAudioEnabled`, the output latency and the starting
-lead (`System renderer started: ...`). Not verified on a device: whether the synchronizer's clock already includes the
-Bluetooth output latency, and the extra gain other apps needed after the spatializer.
+synchronizer's clock. That clock is the audible time (it follows the output device: on the Mac it stays at zero for
+about 115 ms after `setRate` while the device starts), and the renderer drops a block that reaches it later than the
+route's output latency before its time, heard as crackling. So blocks are kept a lead ahead of the clock: the session's
+`outputLatency` plus `ioBufferDuration` (AirPods over Bluetooth about 150-250 ms, the built-in speaker about 10 ms) plus a
+40 ms margin for network jitter, recomputed on every reset. The clock never runs before sound
+(`delaysRateChangeUntilHasSufficientMediaData` is off and `start()` only arms it): the first block after a start or
+reset is placed one lead ahead and starts the clock at zero, so a stream whose first sound comes late still gets the
+whole lead. Blocks then follow one another; a block that would reach the renderer inside the output latency (an
+underrun) moves to the clock plus the lead, and a block more than the lead plus 60 ms ahead is dropped (a burst adds no
+lasting delay). More than two underruns within one second raise the lead by 20 ms, up to 400 ms (`System renderer lead
+raised to ...`). The renderer's own flush and output change notifications reset the clock so the lead fits the new
+output. The restarter's probe watches the clock instead of render callbacks; a failed or stalled renderer, or a media
+services reset, builds a new one, and after three rebuilds in a stream the engine plays it instead. The statistics
+overlay shows the audio layout with "spatial" when the system spatializes it (Android `StatsMetric.AUDIO`), and an
+audio delay: the sound queued ahead of the output (the engine's ring plus the I/O buffer, or the system renderer's
+average lead over its audible clock: how long after the video the sound is heard), so the system renderer's added
+delay can be compared with the engine's. The log has the route, `isSpatialAudioEnabled`, the output latency and the
+lead (`System renderer started: ...`), and every five seconds while playing `System audio 5 s: ...` with the blocks,
+underruns, stale and full drops, the lead, the average lead and the output latency. Not verified on a device: whether
+the renderer needs more than the session's output latency on AirPods (the adaptive raise covers it), and the extra
+gain other apps needed after the spatializer.
 
 `WatchdogVideoRenderer` decorates the renderer without changing its files. Actual cumulative presentation counters
 come through `VideoPresentationProgress` (the existing display-layer metrics adapter or a conforming Metal renderer).
