@@ -1520,6 +1520,8 @@ settings_search_alias_link_use
 
 # Stream menu completion: More rows, Bitrate, Upscaler, Mouse and Rumble pages; stream warnings, results, statistics
 applist_quit_success
+applist_quit_fail
+stream_quit_success_generic
 conn_metered
 help_list_rumble_feel_gentle
 help_list_rumble_feel_kick_only

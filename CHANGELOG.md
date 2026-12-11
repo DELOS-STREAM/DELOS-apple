@@ -93,6 +93,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **Quitting a game without a name**: The message now says "Successfully quit the app" or "Failed to quit" instead of an empty game name.
+
 - **X on Apple TV**: A controller's X opens the context menu once and keeps it open, and during a stream it goes to the
   game instead of opening the stream menu. The Siri Remote's Play/Pause works as before.
 - **Smooth Balanced and Lowest latency on iPad**: Frames that arrived just as the screen asked for a picture could miss

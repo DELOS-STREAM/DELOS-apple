@@ -159,9 +159,11 @@ enum StreamText {
         abs(Int(code)) > 1000 ? String(UInt32(bitPattern: code), radix: 16) : String(code)
     }
 
-    /// The PC was asked to quit the game and did not (`stream_quit_failed`).
+    /// The PC was asked to quit the game and did not (`stream_quit_failed`); without a name the plain "Failed to quit"
+    /// (`applist_quit_fail`, DelosStreamActivity.java:1802-1808).
     static func quitFailure(appName: String) -> ResultText {
-        ResultText(title: L("stream_quit_failed", appName), sentence: "", details: nil)
+        let title = appName.isEmpty ? L("applist_quit_fail") : L("stream_quit_failed", appName)
+        return ResultText(title: title, sentence: "", details: nil)
     }
 
     /// The exit scene's label of Quit game (StreamExit.kt:79-83): the game's name, or "Quitting the app" without one.
@@ -169,9 +171,10 @@ enum StreamText {
         appName.isEmpty ? L("stream_exit_quitting_game") : L("stream_exit_quitting", appName)
     }
 
-    /// The PC quit the game (`applist_quit_success` and the name, DelosStreamActivity.java:1644).
+    /// The PC quit the game: the name after the success text when there is one (`applist_quit_success`), the generic
+    /// "Successfully quit the app" without one (`stream_quit_success_generic`, DelosStreamActivity.java:1802-1808).
     static func quitSuccess(appName: String) -> String {
-        appName.isEmpty ? L("applist_quit_success") : L("applist_quit_success") + " " + appName
+        appName.isEmpty ? L("stream_quit_success_generic") : L("applist_quit_success") + " " + appName
     }
 }
 

@@ -181,4 +181,11 @@ private let display = DisplayInfo(pixelWidth: 2000, pixelHeight: 1000, maxFrames
         #expect(StreamText.quitting(appName: "") == L("stream_exit_quitting_game"))
         #expect(StreamText.quitting(appName: "Hades") == L("stream_exit_quitting", "Hades"))
     }
+
+    @Test func theQuitMessagesAreGenericWithoutAName() {
+        #expect(StreamText.quitSuccess(appName: "") == L("stream_quit_success_generic"))
+        #expect(StreamText.quitSuccess(appName: "Hades") == L("applist_quit_success") + " Hades")
+        #expect(StreamText.quitFailure(appName: "").title == L("applist_quit_fail"))
+        #expect(StreamText.quitFailure(appName: "Hades").title == L("stream_quit_failed", "Hades"))
+    }
 }
