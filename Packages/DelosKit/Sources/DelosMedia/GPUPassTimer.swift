@@ -135,9 +135,9 @@ final class GPUPassTimer: GPUPassObserver, @unchecked Sendable {
             if let known = reading.secondsPerTick { return known }
             let (cpu, gpu) = device.sampleTimestamps()
             guard cpu > reading.cpu, gpu > reading.gpu else { return 1e-9 }
-            var timebase = mach_timebase_info_data_t()
-            mach_timebase_info(&timebase)
-            let cpuSeconds = Double(cpu - reading.cpu) * Double(timebase.numer) / Double(timebase.denom) / 1_000_000_000
+            // `sampleTimestamps` gives the CPU's time in nanoseconds ("Converting GPU timestamps into CPU time"), not in
+            // `mach_absolute_time` ticks: converting it again made every pass 125/3 times too long on Apple GPUs
+            let cpuSeconds = Double(cpu - reading.cpu) / 1_000_000_000
             let measured = cpuSeconds / Double(gpu - reading.gpu)
             // A tenth of a second apart measures the unit to well under a percent
             if cpuSeconds > 0.1 { reading.secondsPerTick = measured }

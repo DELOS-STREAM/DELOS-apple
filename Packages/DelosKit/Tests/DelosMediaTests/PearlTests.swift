@@ -64,6 +64,27 @@ import Testing
         #expect(command.status == .completed)
     }
 
+    @Test func thePassTimerTimesPearlsComputePass() throws {
+        let drawer = try UpscalerGPU.drawer()
+        // The simulators have no timestamp counter; every Mac and device GPU the app runs on does
+        guard let timer = GPUPassTimer(device: drawer.device) else { return }
+        drawer.cache.passObserver = timer
+        defer { drawer.cache.passObserver = drawer.passTimer }
+        let source = try picture.texture(drawer.device)
+        let output = try #require(drawer.cache.texture(.rgba8Unorm, width: 80, height: 48, usage: [.shaderRead, .shaderWrite]))
+        let command = try #require(drawer.queue.makeCommandBuffer())
+        timer.begin()
+        let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
+        #expect(MetalPearl(cache: drawer.cache).encode(source: source, into: output, encoder: encoder))
+        encoder.endEncoding()
+        let drawing = try #require(timer.end())
+        command.commit()
+        command.waitUntilCompleted()
+        // The compute pass is (nearly) the whole command buffer: its time is in the same seconds as the buffer's
+        let pearl = try #require(timer.times(of: drawing)?[.pearl]), buffer = command.gpuEndTime - command.gpuStartTime
+        #expect(pearl > 0.5 * buffer && pearl <= buffer + 1e-4, "pearl \(pearl) s, buffer \(buffer) s")
+    }
+
     @Test func thePresentationIsTheBoundedCrossFilter() throws {
         for sharpness: Float in [0, 0.5, 1] {
             let gpu = try UpscalerGPU.run(
