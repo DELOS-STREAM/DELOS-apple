@@ -873,10 +873,11 @@ private struct FocusItemAccessibility: ViewModifier {
 extension View {
     /// tvOS: the view spans the full width and is a focus section, so Up or Down from an item beside it reaches the items
     /// inside: the focus engine only moves to a view that overlaps the focused one along the other axis, and the top
-    /// navigation, the profile chip and the tabs are narrower than the items below them. No effect elsewhere.
-    @ViewBuilder func tvFocusSection() -> some View {
+    /// navigation, the profile chip and the tabs are narrower than the items below them. [alignment] keeps the view where it
+    /// stands within that width (the profile chip stays in its corner). No effect elsewhere.
+    @ViewBuilder func tvFocusSection(alignment: Alignment = .center) -> some View {
         #if os(tvOS)
-        frame(maxWidth: .infinity).focusSection()
+        frame(maxWidth: .infinity, alignment: alignment).focusSection()
         #else
         self
         #endif

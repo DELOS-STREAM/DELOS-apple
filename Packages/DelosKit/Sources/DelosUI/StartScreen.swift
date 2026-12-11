@@ -98,7 +98,8 @@ struct StartScreen: View {
                 ) { focused in
                     ProfileChip(profile: profile, focused: focused)
                 }
-                .tvFocusSection()
+                // Leading: the full-width focus section must not pull the chip to the middle, under the notice (#179)
+                .tvFocusSection(alignment: .leading)
                 .padding(.leading, stage.px(72 + stage.safe.leading))
                 .padding(.bottom, stage.px((stage.compact ? 12 : 22) + stage.safe.bottom))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
