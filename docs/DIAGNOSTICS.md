@@ -37,11 +37,11 @@ number, the same for the same value within one report (`<ip-1>`, `<pc-2>`).
 
 | Rule | Replaced by |
 |---|---|
-| PC names (their own and the names given in DELOS), whole words, case-insensitive, at least 3 characters | `<pc-N>` |
-| Addresses, host names and MAC addresses stored for the PCs | `<host>` |
+| PC and PlayStation console names (their own, the names given in DELOS, the console's nickname), whole words, case-insensitive, at least 3 characters | `<pc-N>` |
+| Addresses, host names and MAC addresses stored for the PCs and the paired consoles | `<host>` |
 | Profile names, the device's name; on the Mac the computer name and the user's short and full name | `<name>` |
-| The client id, profile ids, PC ids | `<id>` |
-| The SteamGridDB API key | `<secret>` |
+| The client id, profile ids, PC ids, console ids, the PSN account id (base64, hex and its number) | `<id>` |
+| The SteamGridDB API key; each console's registration key and RP key (base64, hex, the key's text) | `<secret>` |
 | IPv4 and IPv6 addresses (zones, brackets, IPv4-mapped) | `<ip-N>` |
 | MAC addresses | `<mac-N>` |
 | URLs: user info removed, host replaced (public services such as steamgriddb.com and github.com kept), every query value replaced except small numbers, resolutions and booleans, fragment dropped | the same URL with placeholders |

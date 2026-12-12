@@ -122,6 +122,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **PlayStation details out of problem reports**: Your consoles' names, addresses and keys and your PSN account are now
+  removed from diagnostic and problem reports.
 - **Streaming time in Chinese, Japanese and Korean**: The streaming time and last streamed day are no longer cut off
   in these languages.
 - **Focus after a game**: When the game you started has left the library by the time the stream ends, the game next

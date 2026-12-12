@@ -1,6 +1,7 @@
 import DelosCore
 import DelosData
 import DelosHost
+import DelosPlayStation
 import Foundation
 import Metal
 import Network
@@ -222,11 +223,14 @@ enum DeviceFacts {
 }
 
 /// The values the scrubber removes by value (`ScrubContextCollector` of DELOS for Android): the PCs (their names, the names
-/// given in DELOS, their addresses and ids), the profiles, this device's own name and its user, the client id and the
-/// SteamGridDB key, read at export time so a PC added or renamed a minute ago is covered.
+/// given in DELOS, their addresses and ids), the profiles, this device's own name and its user, the client id, the
+/// SteamGridDB key, and the PlayStation consoles (names, addresses, MAC, registration key, RP key) and the PSN account id,
+/// read at export time so a PC added or renamed a minute ago is covered.
 enum ScrubFacts {
-    @MainActor static func context(hosts: HostStore, profiles: ProfileStore, artwork: ArtworkStore) -> ScrubContext {
+    @MainActor static func context(hosts: HostStore, profiles: ProfileStore, artwork: ArtworkStore,
+                                   playStation: PSConsoleStore = PSConsoleStore()) -> ScrubContext {
         var pcNames: [String] = [], addresses: [String] = [], names: [String] = [], identifiers: [String] = []
+        var secrets = [artwork.apiKey]
         for host in hosts.hosts {
             pcNames.append(host.serverName)
             if let custom = host.customName { pcNames.append(custom) }
@@ -240,6 +244,10 @@ enum ScrubFacts {
             names.append(profile.name)
             identifiers.append(profile.id)
         }
+        // The PlayStation consoles and the PSN account, read from the stored values (a fresh store), not a cache
+        let ps = Self.playStation(consoles: playStation.consoles.map { ($0, try? playStation.registration(for: $0)) },
+                                  account: playStation.accountID)
+        pcNames += ps.pcNames; addresses += ps.hostAddresses; identifiers += ps.identifiers; secrets += ps.secrets
         #if os(macOS)
         if let computer = Host.current().localizedName { names.append(computer) }
         names.append(NSUserName())
@@ -253,7 +261,37 @@ enum ScrubFacts {
             return values.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && seen.insert($0).inserted }
         }
         return ScrubContext(pcNames: clean(pcNames), hostAddresses: clean(addresses), names: clean(names), identifiers: clean(identifiers),
-                            secrets: clean([artwork.apiKey]))
+                            secrets: clean(secrets))
+    }
+
+    /// Every form the PlayStation values can take in a log line (ScrubContextCollector.kt:58-87): the console's name and
+    /// nickname, its address, its id and MAC (hex, and colon-separated), its registration key (base64, hex and its ASCII text)
+    /// and RP key (base64, hex), and the PSN account id (base64, hex, and the decimal little-endian number).
+    static func playStation(consoles: [(PSConsoleRecord, PSRegisteredConsole?)], account: String?) -> ScrubContext {
+        func hex(_ bytes: [UInt8], _ separator: String = "") -> String { bytes.map { String(format: "%02x", $0) }.joined(separator: separator) }
+        var result = ScrubContext()
+        if let account = account?.trimmingCharacters(in: .whitespacesAndNewlines), !account.isEmpty {
+            result.identifiers.append(account)
+            if let raw = Data(base64Encoded: account).map(Array.init) {
+                result.identifiers.append(hex(raw))
+                if raw.count == 8 { result.identifiers.append(String(raw.reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) })) }
+            }
+        }
+        for (record, registration) in consoles {
+            result.pcNames += [record.name] + (record.nickname.map { [$0] } ?? [])
+            result.hostAddresses.append(record.address)
+            result.identifiers.append(record.id)
+            if !record.mac.isEmpty { result.identifiers.append(hex(record.mac)); result.hostAddresses.append(hex(record.mac, ":")) }
+            guard let registration else { continue }
+            if !registration.registKey.isEmpty {
+                let regist = registration.registKey
+                result.secrets += [Data(regist).base64EncodedString(), hex(regist)]
+                let text = String(decoding: regist, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
+                if text.count >= 4, text.unicodeScalars.allSatisfy({ (0x20...0x7E).contains($0.value) }) { result.secrets.append(text) }
+            }
+            if !registration.morning.isEmpty { result.secrets += [Data(registration.morning).base64EncodedString(), hex(registration.morning)] }
+        }
+        return result
     }
 }
 
