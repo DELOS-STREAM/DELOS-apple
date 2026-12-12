@@ -1,7 +1,7 @@
 # Contributing to DELOS for Apple
 
-Thanks for your interest. DELOS for Apple is at an early stage and is maintained by one person
-([@Meitoncz](https://github.com/Meitoncz)). The permanent rules are in [docs/ENGINEERING_RULES.md](docs/ENGINEERING_RULES.md);
+Thanks for your interest. DELOS for Apple is at an early stage and is maintained by the small DELOS team, led by
+[@Meitoncz](https://github.com/Meitoncz). The permanent rules are in [docs/ENGINEERING_RULES.md](docs/ENGINEERING_RULES.md);
 this page says how to take part.
 
 ## Reporting bugs and ideas

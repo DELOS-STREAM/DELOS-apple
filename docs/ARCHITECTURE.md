@@ -2142,9 +2142,13 @@ time under the pointer.
 The hint bar: L1 R1 Browse and Back on a screenshot; Seek, Play or Pause, Mute or Sound on, L1, R1 and Back on a video
 that plays.
 The swipe offset is observed only by the media track, not the dock. `ViewerSlide` owns the release threshold and
-end-of-list rubber band; a commit ignores further browsing until its spring lands and checks the captured index and
-closing state. On iOS a scroll's first non-zero translation locks its browse axis, and cancellation springs back.
-macOS currently has pointer clicks and hover, but no wheel-to-open or two-finger scroll browsing.
+end-of-list rubber band of a finger swipe; a commit ignores further browsing until its spring lands and checks the
+captured index and closing state. A pointer pages instead (`WheelPages.swift · WheelPaging`, run by `ViewerWheelDriver`, a
+port of Android's `ui/WheelPages.kt`): one trackpad swipe or tilt-wheel notch moves exactly one item, the item follows
+the swipe a little, momentum moves nothing and the first and last items stop hard (`ViewerSlide.wheelFollow/wheelTarget`).
+The iPad drives it from the scroll-only pan (`ViewerWheelGesture`), the Mac from AppKit's scroll phases
+(`ViewerWheelMonitor`). A cover's swipe up to game info is touch only; with a pointer its Game info label opens it.
+Not verified on an iPad with a trackpad or mouse, or a Mac trackpad or wheel.
 Viewer hint observation lives in a child of the library, so playback and dock focus do not invalidate the library body.
 
 A video that cannot play shows its picture dimmed with a warning, "This video can't be played" and "Steam couldn't load

@@ -14,7 +14,7 @@ request.
 Include the commit, the device and system version, the host software and version, and the steps that show the problem.
 Remove addresses, PC names and keys from logs.
 
-DELOS is maintained by one person. A report is answered as soon as the maintainer can; there is no guaranteed response
+DELOS is maintained by the small DELOS team. A report is answered as soon as the team can; there is no guaranteed response
 time. A fix is published with a note in [CHANGELOG.md](CHANGELOG.md), and the reporter is credited unless they prefer
 not to be.
 
@@ -29,10 +29,10 @@ A problem inherited from Moonlight is in scope; it is also reported upstream.
 
 ## Security model
 
-The security model of the finished app will match DELOS for Android
+DELOS for Apple follows the security model of DELOS for Android
 ([SECURITY.md of DELOS-STREAM/DELOS-android](https://github.com/DELOS-STREAM/DELOS-android/blob/main/SECURITY.md#security-model)): pairing with a
-PIN that is never sent, a pinned host certificate, encrypted input. It is documented here when the Apple implementation
-exists and has been tested.
+PIN that is never sent, a pinned host certificate, encrypted input. The tables below list what the Apple app itself
+listens on, keeps and sends.
 
 | Local listener | When and where | Access and lifetime | Data |
 |---|---|---|---|
@@ -43,9 +43,18 @@ exists and has been tested.
 | Apple TV Top Shelf: recently played games (`RecentGamesStore`) | Apple TV only, written when a game starts or the PC's game list changes, in the App Group container shared with the Top Shelf extension (`Library/Caches`, tvOS may empty it) | App Group sandbox; removed with the PC | Game titles, the PC's name and id, the game's 16:9 card (drawn from its wide cover or box art) and its launch link |
 | Signed launch links (`LaunchAuth`, as Android's `LaunchAuth.java`) | A Top Shelf item opens DELOS with a link that carries an HMAC-SHA256 token | A random 32-byte secret in this device's Keychain (this device only); a link without a valid token still asks before it starts a game | The PC id, the app id and the game title in the link |
 | PSN sign-in of internet play (`PSNTokenStore`, as Android's `PsnTokenStore`) | Only while internet play is on (PlayStation settings → Play over the internet); used only to reach a PS5 that is not on the local network | Keychain item of this device only (`AfterFirstUnlockThisDeviceOnly`, never synced, no user authentication); never logged; a Keychain that cannot be used counts as signed out, never plain text. Turning internet play off, a refused refresh, or removing the last paired PlayStation deletes the tokens, the account and the console matches | PSN access and refresh tokens (`psn:clientapp` scope: account credentials), the PSN account id, which PSN console each paired console is, and a PSN session id until its leave is confirmed (the last three in the `ps_psn` preferences) |
+| This device's client identity for PCs (`ClientIdentityStore`) | Created at the first pairing | Keychain items of this device only (`AfterFirstUnlockThisDeviceOnly`, never synced; on the Mac the login keychain) | The client certificate and its private key |
+| Paired PlayStation consoles (`PSConsoleStore`) | Created at pairing; removed with the console (an undo keeps them only in the removal message) | Registration credentials in Keychain items (`AfterFirstUnlock`, never synced); names and addresses in the app's preferences | Console names, addresses and models; the registration key and session credential |
+| SteamGridDB key (`ArtworkStore`) | Saved when a valid key is entered | Keychain item, never synced; never logged | The SteamGridDB API key |
+| PSN sign-in page (`PlayStationSignIn`, a WKWebView in a sheet) | Pairing a PlayStation and turning on internet play | A non-persistent website data store: no cookies or site data outlive the sheet | What the user types reaches Sony only |
+| Stream screenshots | The stream menu's Screenshot | Saved to Photos (the DELOS album with full access, add-only otherwise); on the Mac in `Pictures/DELOS` | The picture of the game |
+| Problem reports (`DiagnosticsScrubber`, `ReportUploader`) | Only when the user reports a problem | Cleaned before they leave the device: PC and console names, addresses, keys and the PSN account are removed. Builds with `DELOS_REPORTS_URL` upload the cleaned text over HTTPS to the DELOS report service ([its description](https://github.com/DELOS-STREAM/DELOS-android/blob/main/SECURITY.md#the-report-service)); otherwise the file is saved for the user to share | The cleaned diagnostic log and device details |
 
 | Network call | When | Data |
 |---|---|---|
+| The DELOS metadata service (HTTPS, `DELOS_METADATA_URL`) | Game facts and artwork are looked up, in builds that have its address | Game titles and store ids |
+| `www.steamgriddb.com/api/v2` (HTTPS) | Covers are looked up with the user's SteamGridDB key | The key and the game title or id |
+| `auth.api.sonyentertainmentnetwork.com/2.0/oauth` (HTTPS) | PSN sign-in for pairing and internet play | The OAuth client, the authorization code and tokens; Sony receives the sign-in |
 | `web.np.playstation.com/api/cloudAssistedNavigation` and `/api/sessionManager` (HTTPS) | Internet play of a PS5 not found on the local network | PSN access token, the console list request, a Remote Play session, the start command and session messages carrying this device's network addresses (local, public) and ports |
 | `mobile-pushcl.np.communication.playstation.net` (HTTPS), then the push server it names (`wss://<host>/np/pushNotification`) | Internet play, for the length of the connection setup and the stream | PSN access token; Sony pushes the session's notifications |
 | `stun.l.google.com`, `stun1.l.google.com` to `stun4.l.google.com` (UDP 19302), `stun.cloudflare.com` (UDP 3478) | Internet play, at every connection, all at once with one server per address: up to four for the control path, up to three for the stream path | STUN Binding requests; the servers see the public IP address and port |
