@@ -63,6 +63,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Changed
 
+- **No more "too heavy" message during a stream**: The warning that DELOS Pearl was too much for your device is gone: it
+  also appeared when the stream ran smoothly. If your device really drops frames with DELOS Pearl, supersampling or DELOS
+  Tide, Settings now tells you afterwards in the help of those settings, with what to lower. The note goes away once a
+  stream with the same settings runs smoothly.
 - **MetalFX Spatial is gone**: DELOS Pearl replaces it. If you had chosen MetalFX Spatial, the upscaler now uses Pearl.
 - **DELOS Pearl and DELOS Tide help**: The help now says plainly that both are made by the DELOS team: Pearl is an
   upscaler steered by a small network the team trained, Tide makes frames in between two real ones.

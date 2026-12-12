@@ -99,7 +99,7 @@ public final class WatchdogVideoRenderer: VideoRenderer {
     public var supportsFrameGeneration: Bool { renderer.supportsFrameGeneration }
     public var frameGenerationSettings: FrameGenerationSettings { renderer.frameGenerationSettings }
     public func setFrameGeneration(_ settings: FrameGenerationSettings) { renderer.setFrameGeneration(settings) }
-    public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) { renderer.observeUpscalerOverload(body) }
+    public var frameBudget: FrameBudgetTally { renderer.frameBudget }
 
     func observe(_ counters: VideoPresentationCounters?, now: UInt64) {
         let displayed = counters.flatMap { value -> Int? in

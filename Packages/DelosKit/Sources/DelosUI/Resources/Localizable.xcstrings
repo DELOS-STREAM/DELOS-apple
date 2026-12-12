@@ -41359,6 +41359,136 @@
         }
       }
     },
+    "help_note_frame_budget": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minule toto zařízení s tímto nastavením vynechávalo snímky. Zkus vypnout DELOS Tide nebo DELOS Pearl, nebo sniž snímkovou frekvenci."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim letzten Mal hat dieses Gerät mit diesen Einstellungen Bilder ausgelassen. Schalte DELOS Tide oder DELOS Pearl aus oder wähle eine niedrigere Bildrate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last time, this device dropped frames with these settings. Try turning DELOS Tide or DELOS Pearl off, or a lower frame rate."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La última vez, este dispositivo perdió fotogramas con estos ajustes. Prueba a desactivar DELOS Tide o DELOS Pearl, o baja la frecuencia de fotogramas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dernière fois, cet appareil a perdu des images avec ces réglages. Essaie de désactiver DELOS Tide ou DELOS Pearl, ou de baisser la fréquence d'images."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回、この端末はこの設定でフレームを落としました。DELOS Tide または DELOS Pearl をオフにするか、フレームレートを下げてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지난번에 이 기기는 이 설정에서 프레임을 놓쳤어요. DELOS Tide나 DELOS Pearl을 끄거나 프레임 레이트를 낮춰 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da última vez, este dispositivo perdeu quadros com estas configurações. Tente desligar o DELOS Tide ou o DELOS Pearl, ou reduzir a taxa de quadros."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Минулого разу цей пристрій із цими налаштуваннями пропускав кадри. Спробуй вимкнути DELOS Tide або DELOS Pearl чи знизити частоту кадрів."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次使用这些设置时，此设备出现了丢帧。请尝试关闭 DELOS Tide 或 DELOS Pearl，或降低帧率。"
+          }
+        }
+      }
+    },
+    "help_note_frame_budget_supersampling": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minule toto zařízení s tímto nastavením vynechávalo snímky. Zkus slabší supersampling (1,33×), nebo vypni DELOS Pearl či DELOS Tide."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim letzten Mal hat dieses Gerät mit diesen Einstellungen Bilder ausgelassen. Versuche weniger Supersampling (1.33×) oder schalte DELOS Pearl oder DELOS Tide aus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last time, this device dropped frames with these settings. Try less supersampling (1.33×), or turn DELOS Pearl or DELOS Tide off."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La última vez, este dispositivo perdió fotogramas con estos ajustes. Prueba un supermuestreo menor (1,33×) o desactiva DELOS Pearl o DELOS Tide."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dernière fois, cet appareil a perdu des images avec ces réglages. Essaie un supersampling plus faible (1,33×) ou désactive DELOS Pearl ou DELOS Tide."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回、この端末はこの設定でフレームを落としました。スーパーサンプリングを下げる（1.33×）か、DELOS Pearl または DELOS Tide をオフにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지난번에 이 기기는 이 설정에서 프레임을 놓쳤어요. 슈퍼샘플링을 낮추거나(1.33×) DELOS Pearl이나 DELOS Tide를 꺼 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da última vez, este dispositivo perdeu quadros com estas configurações. Tente um supersampling menor (1,33×) ou desligue o DELOS Pearl ou o DELOS Tide."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Минулого разу цей пристрій із цими налаштуваннями пропускав кадри. Спробуй слабший суперсемплінг (1.33×) або вимкни DELOS Pearl чи DELOS Tide."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次使用这些设置时，此设备出现了丢帧。请尝试降低超采样（1.33×），或关闭 DELOS Pearl 或 DELOS Tide。"
+          }
+        }
+      }
+    },
     "help_note_not_with_pyrowave": {
       "extractionState": "manual",
       "localizations": {

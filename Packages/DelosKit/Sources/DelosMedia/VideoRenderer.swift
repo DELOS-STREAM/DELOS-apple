@@ -59,9 +59,9 @@ public protocol VideoRenderer: Sendable {
     var supportsFrameGeneration: Bool { get }
     var frameGenerationSettings: FrameGenerationSettings { get }
     func setFrameGeneration(_ settings: FrameGenerationSettings)
-    /// Called once per stream and mode when the upscaler could not keep up with the frame rate for about two seconds,
-    /// with the mode and whether it was supersampling (Android shows a toast; nothing is switched off).
-    func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?)
+    /// This stream's frame budget per combination of settings so far (``FrameBudget``, Android `MediaCodecDecoderRenderer.frameBudget`):
+    /// the stream's end stores its verdicts for the Settings note. Nothing is shown during the stream.
+    var frameBudget: FrameBudgetTally { get }
     /// Debug builds: the A/B measurement's per-frame figures (``StreamAb``); nil while it is not armed and for a renderer
     /// whose system pipeline decodes and presents out of sight (the display layer).
     var abFrames: AbFrames? { get }
@@ -86,13 +86,8 @@ extension VideoRenderer {
     public var supportsFrameGeneration: Bool { false }
     public var frameGenerationSettings: FrameGenerationSettings { FrameGenerationSettings() }
     public func setFrameGeneration(_ settings: FrameGenerationSettings) {}
-    public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) {}
+    public var frameBudget: FrameBudgetTally { FrameBudgetTally() }
     public var abFrames: AbFrames? { nil }
-}
-
-/// What the stream overlay names the upscaler's overload, in Android's words (`MediaCodecDecoderRenderer.onUpscalerOverload`).
-public enum UpscalerOverload {
-    public static let message = "Upscaler is too heavy for this frame rate: lower the supersampling or the frame rate"
 }
 
 /// Renders through an `AVSampleBufferDisplayLayer`; a view hosts ``layer`` (on the main actor), while frames go to its

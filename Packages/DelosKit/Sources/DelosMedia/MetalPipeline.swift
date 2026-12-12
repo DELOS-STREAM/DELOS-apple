@@ -96,8 +96,8 @@ struct FramePresentationLedger {
 ///
 /// At most two drawings' GPU work is in flight. A busy refresh leaves frames in the bounded queue rather than taking
 /// and replacing them outside it. GPU completion releases this limit; selecting or scheduling a drawable does not
-/// count as showing a picture. The upscaler's load is measured in one-second windows that report overload once per
-/// stream and mode; nothing is changed automatically.
+/// count as showing a picture. Whether the drawing keeps its frame budget is measured in one-second windows per combination
+/// of settings (``FrameBudget``) and stored when the stream ends; nothing is shown or changed during the stream.
 /// A streak of 60 failed drawings switches the upscaler off for the stream (the picture is then drawn directly).
 ///
 /// Three threads meet here: the core's video thread (`enqueue`, which hands the frame to the decoder's own thread), the
@@ -156,10 +156,12 @@ final class MetalPipeline: @unchecked Sendable {
         /// The picture on screen came from the upscaler, and how.
         var upscaledOnScreen: UpscaleReport?
         var presentation = FramePresentationLedger()
-        var window = UpscalerWindowMeter()
-        var overload = OverloadDetector()
-        /// Modes (``UpscalerMode/index`` bits) whose overload was already reported in this stream.
-        var overloadReported = 0
+        /// The frame budget's current window, the stream's tally and DELOS Tide's late steps at the last window (``FrameBudget``).
+        var budget = FrameBudgetMeter()
+        var budgetTally = FrameBudgetTally()
+        var budgetTideLate = 0
+        /// The frame rate the settings ask for, the frame budget's combination (Android `prefs.fps`).
+        var budgetFPS = 60.0
         /// Refreshes that drew nothing because two drawings' GPU work was still running while a frame waited.
         var gpuBusySkipped = 0
         /// The GPU time of DELOS Tide's generated drawings in this statistics window, seconds, and their count (the overlay's
@@ -221,14 +223,22 @@ final class MetalPipeline: @unchecked Sendable {
 
         var upscalerActive: Bool { upscaler.enabled && !upscalerFailed }
 
-        /// One finished load window: report an overload. Returns the mode to report, if any.
-        mutating func onWindow(_ window: UpscalerWindow?) -> (UpscalerMode, Bool)? {
-            guard let window else { return nil }
-            guard overload.onWindow(window) else { return nil }
-            let mode = upscaler.mode, bit = 1 << mode.index
-            guard overloadReported & bit == 0 else { return nil }
-            overloadReported |= bit
-            return (mode, upscaledOnScreen?.dimensions.isSupersampling ?? false)
+        /// Whether the drawing runs a stage the frame budget measures: the upscaler or DELOS Tide (Android's DELOS output).
+        var budgetMeasured: Bool { upscalerActive || frameGeneration.enabled }
+
+        /// Closes the frame budget's window at `now` into the tally, under the combination that runs now (the stream menu may
+        /// change it). Tide's steps whose refresh had passed (``TidePlan/late``) are due and missed.
+        mutating func closeBudgetWindow(at now: Double) {
+            guard budgetMeasured else { budget.reset(); budgetTideLate = tide.late; return }
+            guard let window = budget.close(at: now) else { return }
+            let late = max(0, tide.late - budgetTideLate)
+            budgetTideLate = tide.late
+            var settings = upscaler
+            settings.enabled = upscalerActive
+            budgetTally.add(
+                FrameBudget.combination(fps: budgetFPS, upscaler: settings, frameGeneration: frameGeneration),
+                seconds: window.seconds, expected: window.expected + late, missed: window.missed + late,
+                supersampled: upscaledOnScreen?.dimensions.isSupersampling ?? false)
         }
 
         /// Whether the drawer forgets its DELOS Tide frames before this drawing; asked once per drawing planned.
@@ -290,7 +300,6 @@ final class MetalPipeline: @unchecked Sendable {
     private struct Observers {
         var presented: (@Sendable (PresentedFrame) -> Void)?
         var conversion: (@Sendable (ColorConversion, HDRPictureInfo?) -> Void)?
-        var overload: (@Sendable (UpscalerMode, Bool) -> Void)?
         var decoded: (@Sendable (CVPixelBuffer) -> Void)?
     }
 
@@ -346,6 +355,7 @@ final class MetalPipeline: @unchecked Sendable {
             upscaler: options.upscaler))
         state.withLock {
             $0.frameGeneration = options.frameGeneration
+            $0.budgetFPS = Double(options.frameRate > 0 ? options.frameRate : fps)
             $0.ambient = options.ambient
         }
         let relay = DecoderRelay()
@@ -377,12 +387,6 @@ final class MetalPipeline: @unchecked Sendable {
         observers.withLock { $0.decoded = body }
     }
 
-    /// Called once per stream and mode when the upscaler could not keep up for about two seconds, with the mode and
-    /// whether it was supersampling; on the thread that draws.
-    func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) {
-        observers.withLock { $0.overload = body }
-    }
-
     // MARK: Settings while the stream runs
 
     func setScaleMode(_ mode: VideoScaleMode) {
@@ -408,12 +412,14 @@ final class MetalPipeline: @unchecked Sendable {
     func setUpscaler(_ settings: UpscalerSettings) {
         state.withLock { s in
             if settings.enabled, !s.upscaler.enabled { s.upscalerFailed = false; s.upscalerFailures = 0 }
-            if settings.mode != s.upscaler.mode { s.overload.reset() }
             s.upscaler = settings
         }
     }
 
     var upscaler: UpscalerSettings { state.withLock { $0.upscaler } }
+
+    /// This stream's frame budget per combination of settings so far (``FrameBudget``): the stream's end stores its verdicts.
+    var frameBudget: FrameBudgetTally { state.withLock { $0.budgetTally } }
 
     /// The stream's bit-rate measurement for DELOS Pearl's net, from the next drawing on.
     func setPearlQuality(_ quality: PearlQuality?) { state.withLock { $0.pearlQuality = quality } }
@@ -514,7 +520,7 @@ final class MetalPipeline: @unchecked Sendable {
             }
             s.decoded += 1
             s.decodeSeconds += frame.decodeSeconds
-            if s.upscalerActive { s.window.arrived(at: now) }
+            if s.budgetMeasured { s.budget.due(at: now) }
             return s.queue.counters.dropped - dropped
         }
         guard let overflowed else { return }
@@ -715,12 +721,12 @@ final class MetalPipeline: @unchecked Sendable {
     /// drawing time; `waited`: the refresh waited for the frame (``resumeParked(decodedAt:)``).
     private func select(_ tick: RefreshTick, now: Double, latest: Double?, refresh: StreamPerf.Refresh, waited: Bool) {
         let size = tick.drawable.map { (width: $0.texture.width, height: $0.texture.height) }
-        var report: (UpscalerMode, Bool)?
         var refresh = refresh
         var skipped = 0
         let work = state.withLock { s -> Work? in
             let pose = s.arrivalPose(at: tick.presentation)
             let upscaling = s.upscalerActive
+            s.closeBudgetWindow(at: now)
             let before = s.queue.counters
             refresh.waiting = s.queue.waiting
             defer {
@@ -735,7 +741,6 @@ final class MetalPipeline: @unchecked Sendable {
                 if refresh.waiting > 0 {
                     refresh.gpuBusy = true
                     s.gpuBusySkipped += 1
-                    if upscaling { report = s.onWindow(s.window.busySkipped(at: now)) }
                 }
                 return nil
             }
@@ -781,6 +786,7 @@ final class MetalPipeline: @unchecked Sendable {
                 case .picture: drawing = .newest
                 case .interpolated(let tau): drawing = .interpolated(tau)
                 }
+                s.budget.due(at: now)
                 return Work(
                     frame: last, due: tick.presentation, pose: nil, scaleMode: s.scaleMode, upscale: nil, generation: drawing,
                     resetsGeneration: s.takeGenerationReset())
@@ -800,7 +806,6 @@ final class MetalPipeline: @unchecked Sendable {
                 generation: s.frameGeneration.enabled ? .redraw : nil, ambient: ambient(last),
                 resetsGeneration: s.takeGenerationReset())
         }
-        if let report { reportOverload(report) }
         abFrames.onSkipped(skipped)
         if let perf {
             perf.tick(refresh)
@@ -828,10 +833,6 @@ final class MetalPipeline: @unchecked Sendable {
     /// Ends the arrival at once: the next refresh draws the picture plainly.
     func cancelArrival() {
         state.withLock { $0.arrival = nil }
-    }
-
-    private func reportOverload(_ report: (UpscalerMode, Bool)) {
-        observers.withLock { $0 }.overload?(report.0, report.1)
     }
 
     private func draw(_ work: Work, tick: RefreshTick, now: Double) {
@@ -911,7 +912,10 @@ final class MetalPipeline: @unchecked Sendable {
             let total = buffer.gpuEndTime - buffer.gpuStartTime + seconds(parts?.0) + seconds(parts?.1)
             self?.state.withLock { s in
                 s.presentation.gpuCompleted(ticket: ticket, succeeded: succeeded)
-                if late { s.lateRefreshes += 1 }
+                if late {
+                    s.lateRefreshes += 1
+                    if s.budgetMeasured { s.budget.miss() }
+                }
                 if parks, succeeded { s.gpuTimes.add(total) }
                 if generated, succeeded { s.generation = (s.generation.seconds + total, s.generation.count + 1) }
             }
@@ -976,12 +980,10 @@ final class MetalPipeline: @unchecked Sendable {
             }
             return false
         }
-        let window = state.withLock { s -> UpscalerWindow? in
+        state.withLock { s in
             s.upscalerFailures = 0
             s.upscaledOnScreen = report
-            return report.fresh ? s.window.drew(at: now) : nil
         }
-        if let overload = state.withLock({ $0.onWindow(window) }) { reportOverload(overload) }
         nonisolated(unsafe) let parts = (report.preparation, report.pass)
         commandBuffer.addCompletedHandler { [weak self] buffer in
             func seconds(_ part: (any MTLCommandBuffer)?) -> Double? {
@@ -992,7 +994,6 @@ final class MetalPipeline: @unchecked Sendable {
             let prepare = seconds(parts.0), pass = seconds(parts.1)
             self?.state.withLock { s in
                 let total = frame + (prepare ?? 0) + (pass ?? 0)
-                s.window.gpuWork(seconds: total)
                 s.upscalerMilliseconds = smoothedMilliseconds(s.upscalerMilliseconds, total * 1000)
                 if let pass { s.sharpen.record(passSeconds: pass, prepareSeconds: prepare) }
             }

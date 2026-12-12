@@ -254,6 +254,9 @@ struct StreamSettingsForm: Equatable {
     var ownsBitrate: Bool? = nil
     /// The audio output now (``AudioOutputRouteMonitor``): Surround's Auto choice shows what it gives there.
     var audioRoute: AudioOutputRoute
+    /// The device's frame budget results (``FrameBudgetStore``): the upscaler, supersampling and DELOS Tide rows note a
+    /// combination whose last stream dropped frames.
+    var frameBudget = FrameBudgetStore()
 
     init(settings: StreamSettings, device: StreamDevice, audioRoute: AudioOutputRoute = .stereo) {
         // Choices the device does not offer are replaced when the screen opens, as on Android
@@ -845,7 +848,12 @@ struct StreamSettingsForm: Equatable {
     }
 
     private func details(_ spec: CatalogSpec, value: String?, explanation: String?, unavailable: Bool = false) -> String {
-        Self.details(value: value, explanation: explanation, unavailable: unavailable, note: contextNote(spec.id), about: spec.help)
+        let budget = frameBudget.note(spec.id, settings: settings).map {
+            L($0 == .supersampled ? "help_note_frame_budget_supersampling" : "help_note_frame_budget")
+        }
+        let note = [contextNote(spec.id), budget].compactMap { $0 }.joined(separator: "\n")
+        return Self.details(
+            value: value, explanation: explanation, unavailable: unavailable, note: note.isEmpty ? nil : note, about: spec.help)
     }
 
     /// `SettingsHelp.details` (Android `SettingsHelp.kt:43`, owner 2026-12-01): the chosen [value] with its own [explanation] alone,

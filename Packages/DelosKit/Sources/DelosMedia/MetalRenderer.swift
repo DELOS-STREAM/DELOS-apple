@@ -99,9 +99,7 @@ public final class MetalRenderer: VideoRenderer {
             if let display { _ = attached(to: display) }
         }
     }
-    public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) {
-        pipeline.observeUpscalerOverload(body)
-    }
+    public var frameBudget: FrameBudgetTally { pipeline.frameBudget }
 
     /// Called with every decoded picture, on the decoder's or VideoToolbox's thread (``PictureInPictureVideo`` shows them in
     /// its layer).

@@ -34,37 +34,6 @@ import Testing
         #expect(!UpscalerDimensions.isNativeInput(source: (1920, 1080), presentation: (1923, 1080)))
     }
 
-    // MARK: Overload (OverloadDetectorTest)
-
-    private func window(arrived: Int, draws: Int, busy: Int, gpu: Double) -> UpscalerWindow {
-        UpscalerWindow(draws: draws, busySkipped: busy, gpuAverageMilliseconds: gpu, gpuMaximumMilliseconds: gpu, arrived: arrived, seconds: 1)
-    }
-
-    @Test func aGPUTimeAboveNinetyPercentOfTheFramePeriodIsOverloaded() {
-        #expect(OverloadDetector.isOverloaded(window(arrived: 120, draws: 100, busy: 0, gpu: 10)))
-        #expect(!OverloadDetector.isOverloaded(window(arrived: 120, draws: 120, busy: 0, gpu: 7.4)))
-        #expect(!OverloadDetector.isOverloaded(window(arrived: 60, draws: 60, busy: 0, gpu: 10)))
-    }
-
-    @Test func manyFramesDroppedForABusyGPUAreOverloadWithoutAGPUTime() {
-        #expect(OverloadDetector.isOverloaded(window(arrived: 120, draws: 80, busy: 30, gpu: -1)))
-        #expect(!OverloadDetector.isOverloaded(window(arrived: 120, draws: 110, busy: 10, gpu: -1)))
-    }
-
-    @Test func twoOverloadedWindowsInARowReportOnceAndAHealthyOneBreaksTheStreak() {
-        var detector = OverloadDetector()
-        let heavy = window(arrived: 120, draws: 90, busy: 30, gpu: 10)
-        let healthy = window(arrived: 120, draws: 120, busy: 0, gpu: 5)
-        // A window with few frames neither counts nor breaks the streak
-        let few = window(arrived: 5, draws: 5, busy: 0, gpu: 1)
-        let reports = [heavy, heavy, heavy, heavy, heavy, healthy, heavy, few, heavy].map { detector.onWindow($0) }
-        #expect(reports == [false, true, false, true, false, false, false, false, true])
-        _ = detector.onWindow(heavy)
-        detector.reset()
-        let afterReset = detector.onWindow(heavy)
-        #expect(!afterReset)
-    }
-
     // MARK: GPU frames in flight (GpuInFlight)
 
     @Test func twoFramesInFlightHoldTheNextDrawUntilOneFinishesOrIsStuck() {
@@ -83,20 +52,6 @@ import Testing
         skips.append(inFlight.shouldSkip(now: 2.26))
         #expect(skips == [false, true, true, false, true, false])
         #expect(inFlight.count == 0)
-    }
-
-    @Test func theWindowMeterClosesASecondOfFrames() {
-        var meter = UpscalerWindowMeter()
-        for i in 0..<60 { meter.arrived(at: Double(i) / 60) }
-        var closed: UpscalerWindow?
-        for i in 0..<61 {
-            if i % 10 == 0 { meter.gpuWork(seconds: 0.004) }
-            if let window = meter.drew(at: Double(i) / 60) { closed = window }
-        }
-        let window = closed
-        #expect(window?.draws == 61)
-        #expect(window?.arrived == 60)
-        #expect(window.map { abs($0.gpuAverageMilliseconds - 4) < 1e-9 } == true)
     }
 
     @Test func theSettingsClamp() {

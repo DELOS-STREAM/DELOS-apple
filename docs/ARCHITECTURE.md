@@ -794,9 +794,22 @@ What else was tried to keep the GPU time down, each against the kernels above on
 
 The load: at most two drawings of GPU work in flight, including with the upscaler off. Refresh callbacks blocked by
 that cap are counted as GPU-busy callbacks, not discarded pictures; queued pictures remain subject to the queue's
-normal bounds. GPU time comes from command-buffer timestamps. One-second windows (`UpscalerWindowMeter`) let
-`OverloadDetector` report an overload above 90 % of the frame period or more than 20 % blocked callbacks.
-The overload only tells (a warning toast, once per stream and mode); nothing is switched off. Sixty failed drawings in a row switch the
+normal bounds. GPU time comes from command-buffer timestamps.
+
+The frame budget (Android `FrameBudget.java`, docs/FRAME_GENERATION.md "Frame budget note" in DELOS for Android; owner,
+2026-12-12): nothing is shown during the stream. While the upscaler or DELOS Tide runs, one-second windows
+(`FrameBudgetMeter`) count the frames due (each decoded picture and each refresh Tide fills, plus Tide's steps whose refresh
+had passed, `TidePlan.late`) and the frames missed (a drawing whose GPU work ended after its refresh, `gpuFinishedLate`, and
+those passed Tide steps). A refresh blocked by the in-flight cap is not a miss here: its picture stays queued and is shown on
+the next refresh. The earlier `OverloadDetector` counted those blocked callbacks (more than 20 %) and the GPU time (above
+90 % of the frame period) and showed a "too heavy" toast on an iPad that kept every frame; it was removed. The windows go
+into `FrameBudgetTally` per combination (`FrameBudget.combination`: requested refresh rate = frame rate × Tide multiplier,
+upscaler mode or off, supersampling level where the mode scales, Tide multiplier; the stream menu's live changes start
+another). When the stream screen ends, every combination measured for at least 30 s gets a verdict (more than 5 % missed
+is a miss) and `FrameBudgetStore` (UserDefaults, `frameBudget.<combination>`, shared by all profiles and hosts) keeps a
+miss with whether supersampling ran, or removes it when the budget was kept. The Settings help of the DELOS Pearl,
+supersampling and DELOS Tide rows then ends with `help_note_frame_budget_supersampling` or `help_note_frame_budget` for
+exactly that combination (`StreamSettingsForm.details`). Nothing is switched off. Sixty failed drawings in a row switch the
 upscaler off for the stream (`upscalerStatus` = unavailable) and the picture is drawn directly. The display layer draws no
 shader: a requested upscaler is unavailable there. `VideoRenderer.setUpscaler`, `upscalerSettings`, `upscalerStatus`
 (off, starting, stopping, on with the mode, unavailable), `isSupersampling` and `setScaleMode` are what the stream menu's

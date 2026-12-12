@@ -156,10 +156,6 @@ struct StreamScreen: View {
         // Picture in Picture (`checkbox_enable_pip`) where the device has it: the renderer with the layer it shows
         let pictureInPicture = settings.bool(.enablePip) && DeviceHardware.pictureInPicture
         let renderer: any VideoRenderer = pictureInPicture ? PictureInPictureVideo(wrapping: made, options: options) : made
-        // Android's notice when the upscaler cannot keep up (once per stream and mode); nothing is switched off
-        renderer.observeUpscalerOverload { [toasts] _, _ in
-            Task { @MainActor in toasts?.show(UpscalerOverload.message, icon: Symbols.warning, durationMs: 6500, kind: .warning) }
-        }
         let playtime = profileID.map { profile in
             let store = PlaytimeStore()
             return PlaytimeTracker(sink: { [hostID, appID] in store.add($0, profile: profile, hostID: hostID, appID: appID) })
@@ -305,6 +301,9 @@ struct StreamScreen: View {
         IdleTimer.disabled = false
         if let shutdownID { StreamShutdown.shared.unregister(shutdownID) }
         shutdownID = nil
+        // The frame budget of each combination measured long enough becomes the device's result, which the Settings note reads
+        // (Android `MediaCodecDecoderRenderer.recordFrameBudget`); nothing was shown during the stream
+        if let renderer { FrameBudgetStore().record(renderer.frameBudget.verdicts) }
         // Leaving the screen any other way than through the menu disconnects (the app keeps running on the PC)
         if let controller { Task { await controller.leave(quit: false) } }
     }

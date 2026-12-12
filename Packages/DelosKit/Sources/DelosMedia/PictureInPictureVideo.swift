@@ -171,6 +171,6 @@ public final class PictureInPictureVideo: VideoRenderer {
     public var supportsFrameGeneration: Bool { main.supportsFrameGeneration }
     public var frameGenerationSettings: FrameGenerationSettings { main.frameGenerationSettings }
     public func setFrameGeneration(_ settings: FrameGenerationSettings) { main.setFrameGeneration(settings) }
-    public func observeUpscalerOverload(_ body: (@Sendable (UpscalerMode, Bool) -> Void)?) { main.observeUpscalerOverload(body) }
+    public var frameBudget: FrameBudgetTally { main.frameBudget }
     public var abFrames: AbFrames? { main.abFrames }
 }
