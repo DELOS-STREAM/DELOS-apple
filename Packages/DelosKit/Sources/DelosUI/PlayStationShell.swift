@@ -21,7 +21,7 @@ import SwiftUI
     var settledBySwipe = false
     /// The look shown: PlayStation's from halfway through a swipe, else the active world's.
     var showsPlayStation: Bool { swipe.map { $0 >= 0.5 } ?? active }
-    /// Whether internet play is on (Android `PsInternetPlay.signedIn`), shown under the start screen's heading; nil where there is
+    /// Whether internet play is on (Android `PsInternetPlay.on`; a sign-in kept while it is off reads off), shown under the start screen's heading; nil where there is
     /// no internet play (tvOS), which shows nothing.
     var internetPlay: Bool?
     @ObservationIgnored private var signIn: (any NSObjectProtocol)?
@@ -38,11 +38,11 @@ import SwiftUI
         store = PSConsoleStore()
         #endif
         #if !os(tvOS)
-        // Internet play follows its PSN sign-in live (Android PsInternetPlay.signedIn); Apple TV has none
+        // Internet play follows its switch live (Android PsInternetPlay.on); Apple TV has none
         guard internetPlay == nil else { return }
-        internetPlay = PSNTokenStore.shared.isSignedIn
+        internetPlay = PSNTokenStore.shared.isOn
         signIn = NotificationCenter.default.addObserver(forName: PSNTokenStore.changed, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.internetPlay = PSNTokenStore.shared.isSignedIn }
+            MainActor.assumeIsolated { self?.internetPlay = PSNTokenStore.shared.isOn }
         }
         #endif
     }

@@ -2,8 +2,9 @@ import Foundation
 import Testing
 @testable import DelosPlayStation
 
-/// Internet play's sign-in: opt-in, kept in the Keychain, used while fresh, refreshed near its end, forgotten when PSN refuses
-/// it, on sign-out or with the last console; another account's console matches go (PsnTokenStoreTest of DELOS for Android).
+/// Internet play's sign-in: opt-in, kept in the Keychain, used while fresh, refreshed near its end, kept while internet play is
+/// off and reused when it is turned on again, forgotten when PSN refuses it, on sign-out, with the last console or when an
+/// earlier installation left it; another account's console matches go (PsnTokenStoreTest of DELOS for Android).
 struct PSNTokenStoreTests {
     /// A stand-in for the Keychain: keeps the record in memory, and can be made to fail.
     final class FakeKeychain: PSNSecretStore, @unchecked Sendable {
@@ -48,7 +49,77 @@ struct PSNTokenStoreTests {
         let t = tokens("access-1", now + 3_600_000)
         store.tokens = t
         #expect(store.isSignedIn)
+        #expect(store.isOn)
         #expect(try store.validTokens { Issue.record("refreshed fresh tokens"); return $0 } == t)
+    }
+
+    @Test func turningInternetPlayOffKeepsTheSignInAndTurningItOnAgainNeedsNoSignIn() {
+        let t = tokens("access-1", now + 3_600_000)
+        store.tokens = t
+        store.setConsoleDUID("aabbccddeeff", "duid-console")
+        store.turnOff()
+        #expect(!store.isOn)
+        #expect(store.isSignedIn)
+        #expect(store.tokens == t)
+        #expect(store.consoleDUID("aabbccddeeff") == "duid-console")
+        // A fresh sign-in is used as it is: on again without asking PSN
+        #expect(store.turnOn { Issue.record("refreshed fresh tokens"); return $0 })
+        #expect(store.isOn)
+        #expect(store.tokens == t)
+    }
+
+    @Test func turningOnRefreshesAnOldSignInSilently() {
+        store.tokens = tokens("access-1", now - 1000)
+        store.turnOff()
+        let renewed = tokens("access-2", now + 3_600_000)
+        #expect(store.turnOn { _ in renewed })
+        #expect(store.isOn)
+        #expect(store.tokens == renewed)
+    }
+
+    @Test func turningOnAfterPsnRefusedTheSignInAsksForANewOne() {
+        store.tokens = tokens("access-1", now - 1000)
+        store.turnOff()
+        #expect(!store.turnOn { _ in throw PSRemoteError.signInNeeded("PSN token: HTTP 400") })
+        #expect(!store.isOn)
+        #expect(!store.isSignedIn)
+        #expect(store.tokens == nil)
+        // Without any sign-in there is nothing to turn on
+        #expect(!store.turnOn { Issue.record("refreshed without tokens"); return $0 })
+    }
+
+    @Test func turningOnWithoutANetworkKeepsTheSignInForTheNextStart() {
+        let old = tokens("access-1", now - 1000)
+        store.tokens = old
+        store.turnOff()
+        #expect(store.turnOn { _ in throw PSRemoteError.io("no network") })
+        #expect(store.isOn)
+        #expect(store.tokens == old)
+    }
+
+    @Test func pairingsSignInKeepsTheTokensAndTurnsInternetPlayOn() {
+        store.tokens = tokens("access-1", now + 3_600_000)
+        store.turnOff()
+        #expect(store.keepSignIn(tokens("access-2", now + 3_600_000)))
+        #expect(store.isOn)
+        keychain.broken = true
+        #expect(!store.keepSignIn(tokens("access-3", now + 3_600_000)))
+        #expect(!store.isOn)
+    }
+
+    @Test func aSignInAnEarlierInstallationLeftInTheKeychainIsDeleted() {
+        // The Keychain outlives a deleted app, its preferences do not: a record without them is stale
+        store.tokens = tokens("access-1", now + 3_600_000)
+        let fresh = UserDefaults(suiteName: "psn-\(UUID().uuidString)")!
+        let reinstalled = PSNTokenStore(defaults: fresh, secret: keychain)
+        #expect(!reinstalled.isSignedIn)
+        #expect(!reinstalled.isOn)
+        #expect(reinstalled.tokens == nil)
+        // The same installation keeps its sign-in at the next start
+        store.tokens = tokens("access-2", now + 3_600_000)
+        let restarted = PSNTokenStore(defaults: defaults, secret: keychain)
+        #expect(restarted.isOn)
+        #expect(restarted.tokens?.access == "access-2")
     }
 
     @Test func theTokensAreNeverKeptInThePreferences() {
@@ -108,9 +179,11 @@ struct PSNTokenStoreTests {
         store.tokens = tokens("access-1", now + 3_600_000)
         store.setConsoleDUID("aabbccddeeff", "duid-console")
         store.pendingSession = "session-1"
+        store.turnOff()
         store.signOut()
         #expect(store.tokens == nil)
         #expect(!store.isSignedIn)
+        #expect(!store.isOn)
         #expect(store.consoleDUID("aabbccddeeff") == nil)
         #expect(store.pendingSession == nil)
         #expect(defaults.persistentDomain(forName: suite)?.isEmpty ?? true)
@@ -124,8 +197,11 @@ struct PSNTokenStoreTests {
         #expect(store.consoleDUID("aa") == nil)
         #expect(store.consoleDUID("bb") == "duid-b")
         #expect(store.isSignedIn)
+        // Also while internet play is off: the last PlayStation takes the sign-in with it
+        store.turnOff()
         store.consoleRemoved("bb", anyLeft: false)
         #expect(store.tokens == nil)
+        #expect(!store.isSignedIn)
         #expect(store.consoleDUID("bb") == nil)
     }
 
@@ -135,6 +211,11 @@ struct PSNTokenStoreTests {
         #expect(PSRemotePlay.available(target: .ps5v1, store: store))
         // A PS4 keeps the LAN path
         #expect(!PSRemotePlay.available(target: .ps4v10, store: store))
+        // Off with the sign-in kept is off; on again it is available without a new sign-in
+        store.turnOff()
+        #expect(!PSRemotePlay.available(target: .ps5v1, store: store))
+        #expect(store.turnOn { Issue.record("refreshed fresh tokens"); return $0 })
+        #expect(PSRemotePlay.available(target: .ps5v1, store: store))
         store.signOut()
         #expect(!PSRemotePlay.available(target: .ps5v1, store: store))
     }

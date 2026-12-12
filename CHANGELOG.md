@@ -18,6 +18,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
 - **PlayStation internet play (not verified on a console yet)**: Turn on Play over the internet in the PlayStation
   settings to play your PS5 from anywhere through PSN; both networks must allow a direct connection. The start screen
   shows whether it is on. (based on work by [@Seth-0](https://github.com/Seth-0))
+- **Sign in to PSN once**: Turning Play over the internet off and on again does not ask you to sign in. The sign-in stays
+  on your device, encrypted, until you choose Sign out of PSN under the switch.
 - **PlayStation bitrate on mobile data**: On mobile data and hotspots a console stream keeps to a lower bitrate you set,
   and Automatic bitrate on metered networks lets the console adapt it while you keep a fixed bitrate at home.
 - **PlayStation streams that hold on**: When the picture stops for 10 seconds, DELOS reconnects by itself, at 720p if the

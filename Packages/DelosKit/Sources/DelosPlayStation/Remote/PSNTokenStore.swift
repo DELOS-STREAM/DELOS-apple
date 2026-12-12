@@ -48,15 +48,19 @@ struct PSNKeychain: PSNSecretStore {
     func delete() { SecItemDelete(query as CFDictionary) }
 }
 
-/// What internet play keeps (opt-in: only while it is on; PsnTokenStore of DELOS for Android): the PSN tokens in the
-/// Keychain (a Keychain that cannot be used counts as signed out, never plain text), which PSN console (duid) each paired
-/// console is, and a PSN session not yet left, in the `ps_psn` preferences.
+/// What internet play keeps (opt-in; PsnTokenStore of DELOS for Android): the PSN tokens in the Keychain (a Keychain that
+/// cannot be used counts as signed out, never plain text), and in the `ps_psn` preferences whether internet play is switched
+/// on, which PSN console (duid) each paired console is, and a PSN session not yet left. The sign-in stays while internet
+/// play is off (owner, 2026-12-12: sign in once), until the player signs out, PSN refuses it, the last PlayStation is
+/// removed or the app is deleted. The Keychain outlives a deleted app, the preferences do not: a Keychain record without
+/// the account in the preferences was left by an earlier installation and goes at the first start.
 public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
-    /// Posted when internet play turns on or off (a sign-in kept, refused or signed out).
+    /// Posted when internet play turns on or off, or its sign-in is kept, refused or signed out.
     public static let changed = Notification.Name("PSNTokenStore.changed")
     public static let shared = PSNTokenStore(defaults: UserDefaults(suiteName: "ps_psn")!, secret: PSNKeychain())
 
     private static let account = "account"
+    private static let enabled = "enabled"
     private static let pending = "pending_session"
     private static let console = "console/"
 
@@ -64,22 +68,45 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
     private let secret: any PSNSecretStore
     private let lock = NSRecursiveLock()
     private var signedInValue: Bool
+    private var onValue: Bool
 
     init(defaults: UserDefaults, secret: any PSNSecretStore) {
         self.defaults = defaults
         self.secret = secret
-        signedInValue = ((try? secret.read()) ?? nil) != nil
+        var kept = ((try? secret.read()) ?? nil) != nil
+        // Every kept sign-in writes its account to the preferences, which a deleted app takes with it
+        if kept, defaults.string(forKey: Self.account) == nil {
+            DiagLog.i("PsRemote", "a PSN sign-in an earlier installation left in the Keychain: deleted")
+            secret.delete()
+            kept = false
+        }
+        signedInValue = kept
+        onValue = kept && Self.switchedOn(defaults)
     }
 
-    /// Whether internet play is on: a sign-in is kept.
+    /// Whether a PSN sign-in is kept on this device, also while internet play is off.
     public var isSignedIn: Bool { lock.withLock { signedInValue } }
+
+    /// Whether internet play is on: switched on, with a sign-in kept.
+    public var isOn: Bool { lock.withLock { onValue } }
+
+    // A sign-in kept by a build before the switch was its own counts as on: that build had it on while it was kept
+    private static func switchedOn(_ defaults: UserDefaults) -> Bool { defaults.object(forKey: enabled) as? Bool ?? true }
 
     private func setSignedIn(_ value: Bool) {
         let changed = lock.withLock { () -> Bool in
-            defer { signedInValue = value }
-            return signedInValue != value
+            let on = value && Self.switchedOn(defaults)
+            defer { signedInValue = value; onValue = on }
+            return signedInValue != value || onValue != on
         }
         if changed { NotificationCenter.default.post(name: Self.changed, object: self) }
+    }
+
+    private func setEnabled(_ value: Bool) {
+        lock.withLock {
+            defaults.set(value, forKey: Self.enabled)
+            setSignedIn(signedInValue)
+        }
     }
 
     /// The kept tokens; nil without a sign-in, or when the record cannot be read (then it is forgotten).
@@ -148,11 +175,49 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
         set { if let newValue { defaults.set(newValue, forKey: Self.pending) } else { defaults.removeObject(forKey: Self.pending) } }
     }
 
-    /// Turns internet play off: the tokens, the account, every console match and a session id not left yet.
+    /// Keeps the tokens of internet play's sign-in (also pairing's, which asks for them only while it is on) and turns it on;
+    /// false when they cannot be kept (PsnTokenStore.signIn of DELOS for Android).
+    @discardableResult
+    public func keepSignIn(_ fresh: PSNTokens) -> Bool {
+        lock.withLock {
+            tokens = fresh
+            guard tokens != nil else { return false }
+            setEnabled(true)
+            return true
+        }
+    }
+
+    /// Turns internet play on with the kept sign-in, refreshed first when near its end (``validTokens(refresh:)``): true when
+    /// it is on, false when a new sign-in is needed (none kept, or PSN refused it, which forgets it). Without an answer from
+    /// PSN (no network) the kept sign-in is trusted and internet play goes on: the next start refreshes it. Blocking.
+    public func turnOn() -> Bool { turnOn(refresh: { try PSNAuth.refresh($0) }) }
+
+    func turnOn(refresh: (PSNTokens) throws -> PSNTokens) -> Bool {
+        let kept: PSNTokens?
+        do {
+            kept = try validTokens(refresh: refresh)
+        } catch PSRemoteError.signInNeeded {
+            DiagLog.i("PsRemote", "the kept PSN sign-in was refused: a new sign-in is needed")
+            kept = nil
+        } catch {
+            DiagLog.i("PsRemote", "the kept PSN sign-in could not be refreshed now (\(type(of: error))): kept for the next start")
+            kept = tokens
+        }
+        guard kept != nil else { return false }
+        setEnabled(true)
+        return true
+    }
+
+    /// Turns internet play off: the sign-in, the console matches and a session id not left yet stay for turning it on again.
+    public func turnOff() { setEnabled(false) }
+
+    /// Signs this device out of PSN (and so turns internet play off): the tokens, the account, every console match and a
+    /// session id not left yet.
     public func signOut() {
         lock.withLock {
             secret.delete()
-            for key in defaults.dictionaryRepresentation().keys where key == Self.account || key == Self.pending || key.hasPrefix(Self.console) {
+            for key in defaults.dictionaryRepresentation().keys
+            where key == Self.account || key == Self.enabled || key == Self.pending || key.hasPrefix(Self.console) {
                 defaults.removeObject(forKey: key)
             }
             setSignedIn(false)

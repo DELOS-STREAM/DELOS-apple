@@ -1,12 +1,12 @@
 import DelosCore
 import Foundation
 
-/// Internet play (docs/research/ps-remote-play-internet.md of DELOS for Android; PsRemotePlay): opt-in, on while a PSN
-/// sign-in for it is kept (``PSNTokenStore``); the session for a paired PS5 that is not on this network, and the clean-ups
+/// Internet play (docs/research/ps-remote-play-internet.md of DELOS for Android; PsRemotePlay): opt-in, on while switched on
+/// with a PSN sign-in kept (``PSNTokenStore``, which keeps the sign-in while it is off); the session for a paired PS5 that is not on this network, and the clean-ups
 /// of the sign-in.
 public enum PSRemotePlay {
     /// Whether internet play can be tried for a console of [target] now: a PS5 (a PS4 keeps the LAN path), and internet play on.
-    public static func available(target: PSTarget, store: PSNTokenStore = .shared) -> Bool { target.isPS5 && store.isSignedIn }
+    public static func available(target: PSTarget, store: PSNTokenStore = .shared) -> Bool { target.isPS5 && store.isOn }
 
     /// The session with the paired console [consoleID], named [names] (DELOS name, console nickname) for finding it among
     /// the account's consoles: signed in, a session left behind left first, the console's PSN id known. Not opened yet

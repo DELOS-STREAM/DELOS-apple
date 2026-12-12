@@ -70803,61 +70803,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hra přes internet je vypnutá: zařízení je odhlášené z PSN"
+            "value": "Hra přes internet je vypnutá. Přihlášení k PSN zůstává v tomto zařízení."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spielen über das Internet ist aus: Dieses Gerät ist von PSN abgemeldet"
+            "value": "Spielen über das Internet ist aus. Die PSN-Anmeldung bleibt auf diesem Gerät."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Internet play is off: this device is signed out of PSN"
+            "value": "Internet play is off. The PSN sign-in stays on this device."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El juego por internet está desactivado: este dispositivo cerró la sesión de PSN"
+            "value": "El juego por internet está desactivado. La sesión de PSN sigue guardada en este dispositivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le jeu par internet est désactivé : cet appareil est déconnecté de PSN"
+            "value": "Le jeu par internet est désactivé. La connexion PSN reste sur cet appareil."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "インターネット経由のプレイはオフです: このデバイスは PSN からサインアウトしました"
+            "value": "インターネット経由のプレイはオフです。PSN のサインインはこのデバイスに残ります"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "인터넷 플레이가 꺼졌어요: 이 기기는 PSN에서 로그아웃했어요"
+            "value": "인터넷 플레이가 꺼졌어요. PSN 로그인은 이 기기에 남아 있어요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O jogo pela internet está desativado: este dispositivo saiu da PSN"
+            "value": "O jogo pela internet está desativado. A entrada na PSN continua neste dispositivo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Гру через інтернет вимкнено: цей пристрій вийшов з PSN"
+            "value": "Гру через інтернет вимкнено. Вхід у PSN залишається на цьому пристрої"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过互联网游玩已关闭：此设备已退出 PSN"
+            "value": "通过互联网游玩已关闭。PSN 登录信息仍保存在此设备上"
           }
         }
       }
@@ -72483,6 +72483,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "立即游玩"
+          }
+        }
+      }
+    },
+    "ps_psn_sign_out_confirm_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odhlásit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abmelden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar sesión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se déconnecter"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインアウト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그아웃"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вийти"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
+        }
+      }
+    },
+    "ps_psn_sign_out_confirm_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hra přes internet se vypne a při dalším zapnutí se znovu přihlásíš k PSN."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet wird ausgeschaltet, und beim nächsten Einschalten meldest du dich erneut bei PSN an."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internet play turns off, and turning it on again asks you to sign in to PSN."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El juego por internet se desactiva y, al volver a activarlo, tendrás que iniciar sesión en PSN."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le jeu par internet se désactive, et pour le réactiver tu devras te reconnecter à PSN."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイがオフになり、次にオンにするときは PSN に再度サインインします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이가 꺼지고, 다시 켜면 PSN에 다시 로그인해야 해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O jogo pela internet é desativado e, ao ativar de novo, você precisará entrar na PSN outra vez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гру через інтернет буде вимкнено, а під час наступного увімкнення доведеться знову увійти в PSN."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩将关闭，再次打开时需要重新登录 PSN。"
+          }
+        }
+      }
+    },
+    "ps_psn_sign_out_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odhlásit se z PSN?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von PSN abmelden?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of PSN?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cerrar sesión de PSN?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se déconnecter de PSN ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN からサインアウトしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN에서 로그아웃할까요?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair da PSN?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вийти з PSN?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出 PSN？"
+          }
+        }
+      }
+    },
+    "ps_psn_signed_out": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zařízení je odhlášené z PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät ist von PSN abgemeldet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is signed out of PSN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo cerró la sesión de PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil est déconnecté de PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスは PSN からサインアウトしました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기는 PSN에서 로그아웃했어요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo saiu da PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій вийшов з PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备已退出 PSN"
           }
         }
       }
@@ -75483,61 +75743,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hraj na PS5 mimo domov přes PSN. Zapnutí otevře přihlášení Sony a přihlášení se uloží v tomto zařízení, šifrovaně. Vypnutí zařízení odhlásí z PSN; v nastavení účtu PSN můžeš odhlásit všechna zařízení. Obě sítě musí povolit přímé spojení. Nejde o oficiální funkci Sony."
+            "value": "Hraj na PS5 mimo domov přes PSN. Při prvním zapnutí se otevře přihlášení Sony; přihlášení se uloží v tomto zařízení, šifrovaně, takže vypnutí a nové zapnutí už další přihlášení nepotřebuje. Odhlásit se z PSN níže ho smaže; v nastavení účtu PSN můžeš odhlásit všechna zařízení. Obě sítě musí povolit přímé spojení. Nejde o oficiální funkci Sony."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spiele deine PS5 unterwegs über PSN. Beim Einschalten öffnet sich die Anmeldung von Sony, und die Anmeldung wird verschlüsselt auf diesem Gerät gespeichert. Ausschalten meldet dieses Gerät von PSN ab; in den Einstellungen deines PSN-Kontos kannst du alle Geräte abmelden. Beide Netzwerke müssen eine direkte Verbindung erlauben. Dies ist keine offizielle Funktion von Sony."
+            "value": "Spiele deine PS5 unterwegs über PSN. Beim ersten Einschalten öffnet sich die Anmeldung von Sony; die Anmeldung wird verschlüsselt auf diesem Gerät gespeichert, sodass Aus- und wieder Einschalten keine neue Anmeldung braucht. Von PSN abmelden weiter unten löscht sie; in den Einstellungen deines PSN-Kontos kannst du alle Geräte abmelden. Beide Netzwerke müssen eine direkte Verbindung erlauben. Dies ist keine offizielle Funktion von Sony."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Play your PS5 away from home through PSN. Turning this on opens Sony's sign-in, and the sign-in is kept on this device, encrypted. Turning it off signs this device out of PSN; your PSN account settings can sign out every device. Both networks must allow a direct connection. This is not an official Sony feature."
+            "value": "Play your PS5 away from home through PSN. The first time you turn this on, Sony's sign-in opens; the sign-in is kept on this device, encrypted, so turning this off and on again needs no new sign-in. Sign out of PSN below deletes it; your PSN account settings can sign out every device. Both networks must allow a direct connection. This is not an official Sony feature."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Juega con tu PS5 fuera de casa a través de PSN. Al activarlo se abre el inicio de sesión de Sony, y la sesión se guarda cifrada en este dispositivo. Al desactivarlo, este dispositivo cierra la sesión de PSN; en los ajustes de tu cuenta de PSN puedes cerrar la sesión en todos los dispositivos. Ambas redes deben permitir una conexión directa. No es una función oficial de Sony."
+            "value": "Juega con tu PS5 fuera de casa a través de PSN. La primera vez que lo activas se abre el inicio de sesión de Sony; la sesión se guarda cifrada en este dispositivo, así que desactivarlo y volver a activarlo no pide iniciar sesión de nuevo. Cerrar sesión de PSN, más abajo, la borra; en los ajustes de tu cuenta de PSN puedes cerrar la sesión en todos los dispositivos. Ambas redes deben permitir una conexión directa. No es una función oficial de Sony."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Joue à ta PS5 hors de chez toi via PSN. L'activer ouvre la connexion de Sony, et la connexion est gardée chiffrée sur cet appareil. La désactiver déconnecte cet appareil de PSN ; les paramètres de ton compte PSN permettent de déconnecter tous les appareils. Les deux réseaux doivent permettre une connexion directe. Ce n'est pas une fonction officielle de Sony."
+            "value": "Joue à ta PS5 hors de chez toi via PSN. La première activation ouvre la connexion de Sony ; la connexion est gardée chiffrée sur cet appareil, donc désactiver puis réactiver ne demande pas de nouvelle connexion. Se déconnecter de PSN, plus bas, la supprime ; les paramètres de ton compte PSN permettent de déconnecter tous les appareils. Les deux réseaux doivent permettre une connexion directe. Ce n'est pas une fonction officielle de Sony."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "外出先から PSN 経由で PS5 をプレイします。オンにすると Sony のサインインが開き、サインインはこのデバイスに暗号化して保存されます。オフにするとこのデバイスは PSN からサインアウトします。PSN アカウントの設定ですべてのデバイスをサインアウトできます。両方のネットワークで直接接続が可能である必要があります。これは Sony の公式機能ではありません。"
+            "value": "外出先から PSN 経由で PS5 をプレイします。初めてオンにすると Sony のサインインが開きます。サインインはこのデバイスに暗号化して保存されるため、オフにしてから再びオンにしてもサインインし直す必要はありません。下の「PSN からサインアウト」で削除できます。PSN アカウントの設定ですべてのデバイスをサインアウトできます。両方のネットワークで直接接続が可能である必要があります。これは Sony の公式機能ではありません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "밖에서 PSN을 통해 PS5를 플레이해요. 켜면 Sony 로그인이 열리고, 로그인은 이 기기에 암호화되어 저장돼요. 끄면 이 기기가 PSN에서 로그아웃해요. PSN 계정 설정에서 모든 기기를 로그아웃할 수 있어요. 두 네트워크 모두 직접 연결을 허용해야 해요. Sony의 공식 기능이 아니에요."
+            "value": "밖에서 PSN을 통해 PS5를 플레이해요. 처음 켜면 Sony 로그인이 열려요. 로그인은 이 기기에 암호화되어 저장되므로 껐다가 다시 켜도 다시 로그인할 필요가 없어요. 아래의 PSN에서 로그아웃으로 삭제할 수 있고, PSN 계정 설정에서 모든 기기를 로그아웃할 수 있어요. 두 네트워크 모두 직접 연결을 허용해야 해요. Sony의 공식 기능이 아니에요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jogue no seu PS5 fora de casa pela PSN. Ao ativar, abre a entrada da Sony, e a entrada fica guardada criptografada neste dispositivo. Ao desativar, este dispositivo sai da PSN; nas configurações da sua conta PSN você pode sair de todos os dispositivos. As duas redes precisam permitir uma conexão direta. Não é um recurso oficial da Sony."
+            "value": "Jogue no seu PS5 fora de casa pela PSN. Na primeira vez que você ativa, abre a entrada da Sony; a entrada fica guardada criptografada neste dispositivo, então desativar e ativar de novo não pede uma nova entrada. Sair da PSN, mais abaixo, apaga a entrada; nas configurações da sua conta PSN você pode sair de todos os dispositivos. As duas redes precisam permitir uma conexão direta. Não é um recurso oficial da Sony."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Грай на PS5 поза домом через PSN. Увімкнення відкриває вхід Sony, і вхід зберігається на цьому пристрої в зашифрованому вигляді. Вимкнення виводить цей пристрій з PSN; у налаштуваннях облікового запису PSN можна вийти на всіх пристроях. Обидві мережі мають дозволяти пряме з'єднання. Це не офіційна функція Sony."
+            "value": "Грай на PS5 поза домом через PSN. Перше увімкнення відкриває вхід Sony; вхід зберігається на цьому пристрої в зашифрованому вигляді, тож вимкнення й повторне увімкнення не потребують нового входу. Пункт «Вийти з PSN» нижче видаляє його; у налаштуваннях облікового запису PSN можна вийти на всіх пристроях. Обидві мережі мають дозволяти пряме з'єднання. Це не офіційна функція Sony."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在外面通过 PSN 游玩你的 PS5。打开后会显示 Sony 的登录页面，登录信息会加密保存在此设备上。关闭后此设备会退出 PSN；在 PSN 账户设置中可以让所有设备退出。两边的网络都必须允许直接连接。这不是 Sony 的官方功能。"
+            "value": "在外面通过 PSN 游玩你的 PS5。第一次打开时会显示 Sony 的登录页面；登录信息会加密保存在此设备上，因此关闭后再打开无需重新登录。下方的“退出 PSN”会删除它；在 PSN 账户设置中可以让所有设备退出。两边的网络都必须允许直接连接。这不是 Sony 的官方功能。"
           }
         }
       }
@@ -76188,6 +76448,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "这些设置适用于每次 PlayStation 串流。电脑的设置保持不变。"
+          }
+        }
+      }
+    },
+    "ps_settings_psn_sign_out_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaže přihlášení k PSN uložené v tomto zařízení a vypne hru přes internet. Nové zapnutí otevře přihlášení Sony."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht die auf diesem Gerät gespeicherte PSN-Anmeldung und schaltet das Spielen über das Internet aus. Erneutes Einschalten öffnet die Anmeldung von Sony."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletes the PSN sign-in kept on this device and turns internet play off. Turning it on again opens Sony's sign-in."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borra la sesión de PSN guardada en este dispositivo y desactiva el juego por internet. Al volver a activarlo se abre el inicio de sesión de Sony."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime la connexion PSN gardée sur cet appareil et désactive le jeu par internet. Le réactiver ouvre la connexion de Sony."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスに保存された PSN のサインインを削除し、インターネット経由のプレイをオフにします。再びオンにすると Sony のサインインが開きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에 저장된 PSN 로그인을 삭제하고 인터넷 플레이를 꺼요. 다시 켜면 Sony 로그인이 열려요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apaga a entrada na PSN guardada neste dispositivo e desativa o jogo pela internet. Ao ativar de novo, abre a entrada da Sony."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видаляє вхід у PSN, збережений на цьому пристрої, і вимикає гру через інтернет. Повторне увімкнення відкриває вхід Sony."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除此设备上保存的 PSN 登录信息，并关闭通过互联网游玩。再次打开时会显示 Sony 的登录页面。"
+          }
+        }
+      }
+    },
+    "ps_settings_psn_sign_out_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odhlásit se z PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von PSN abmelden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of PSN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar sesión de PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se déconnecter de PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN からサインアウト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN에서 로그아웃"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair da PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вийти з PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出 PSN"
           }
         }
       }

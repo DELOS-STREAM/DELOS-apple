@@ -58,7 +58,7 @@ import Testing
         ])
         // PsSettingsLayout.kt:46-53,76-83: Prevent packet loss opens Network, Sound on device opens Stream audio; the
         // video queue has no Apple counterpart (no queue before the decoder)
-        #expect(PlayStationSettingsScreen.tabKeys[2] == ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss", "ps_internet_play", "ps_internet_handover"])
+        #expect(PlayStationSettingsScreen.tabKeys[2] == ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss", "ps_internet_play", "ps_internet_handover", "ps_psn_sign_out"])
         #expect(PlayStationSettingsScreen.tabKeys[4] == ["ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone"])
         // Every section title has a text
         for section in PlayStationSettingsScreen.tabSections.flatMap({ $0 }) {
@@ -78,5 +78,30 @@ import Testing
     @Test func emptyDiscoveryStartsOnSearchNotManualAddress() {
         #expect(PlayStationPairingFocus.find(address: nil) == "ps-search")
         #expect(PlayStationPairingFocus.find(address: "192.0.2.1") == "ps-found-192.0.2.1")
+    }
+
+    /// PsSettingsLogicTest of DELOS for Android: the internet play switch reuses a kept sign-in and opens the sign-in only
+    /// without one (owner, 2026-12-12: sign in once).
+    @Test func theInternetPlaySwitchReusesAKeptSignIn() {
+        var calls = ""
+        func flip(_ want: Bool, signedIn: Bool, accepted: Bool) -> PlayStationSettingsHelp.InternetSwitch {
+            PlayStationSettingsHelp.switchInternetPlay(want: want, signedIn: signedIn,
+                                                       turnOn: { calls += "on "; return accepted }, turnOff: { calls += "off " })
+        }
+        // Off keeps the sign-in: only turned off, never signed out
+        #expect(flip(false, signedIn: true, accepted: true) == .off)
+        #expect(calls == "off ")
+        // On with a kept sign-in PSN still accepts: no sign-in screen
+        calls = ""
+        #expect(flip(true, signedIn: true, accepted: true) == .on)
+        #expect(calls == "on ")
+        // PSN refused the kept sign-in: the sign-in screen
+        #expect(flip(true, signedIn: true, accepted: false) == .signIn)
+        // Never signed in: the sign-in screen at once, PSN not asked
+        calls = ""
+        #expect(flip(true, signedIn: false, accepted: true) == .signIn)
+        #expect(calls == "")
+        // Sign out of PSN sits with the internet play rows: a PS5 only
+        #expect(PlayStationSettingsScreen.shows("ps_psn_sign_out", ps5: false) == false)
     }
 }

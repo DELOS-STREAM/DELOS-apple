@@ -79,8 +79,7 @@ import SwiftUI
                 if let duid {
                     // Pairing never fails for internet play: an answer that cannot keep a sign-in still gives the account id
                     let (tokens, account) = try await PSNAuth.signIn(code: code, duid: duid)
-                    if let tokens { PSNTokenStore.shared.tokens = tokens }
-                    kept = tokens != nil && PSNTokenStore.shared.tokens != nil
+                    if let tokens { kept = PSNTokenStore.shared.keepSignIn(tokens) }
                     id = account
                 } else {
                     id = try await PSAccount().accountID(code: code)
@@ -279,7 +278,7 @@ struct PlayStationPairingScreen: View {
             #if canImport(WebKit) && !os(tvOS)
             button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark) {
                 // With internet play on, the sign-in keeps its PSN tokens again (the account may change)
-                model.openSignIn(internet: PSNTokenStore.shared.isSignedIn)
+                model.openSignIn(internet: PSNTokenStore.shared.isOn)
             }
             #endif
             button("ps-account-manual", L("ps_account_manual"), icon: Symbols.edit) {

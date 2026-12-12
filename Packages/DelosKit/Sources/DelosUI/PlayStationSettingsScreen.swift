@@ -20,8 +20,12 @@ struct PlayStationSettingsScreen: View {
     @State private var tab = 0
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
-    /// Internet play is on: a PSN sign-in is kept (``PSNTokenStore``); follows its changes.
-    @State private var internetPlay = PSNTokenStore.shared.isSignedIn
+    /// Internet play is on: switched on with a PSN sign-in kept (``PSNTokenStore``); follows its changes.
+    @State private var internetPlay = PSNTokenStore.shared.isOn
+    /// A PSN sign-in is kept, also while internet play is off: the switch reuses it, Sign out of PSN deletes it.
+    @State private var psnSignedIn = PSNTokenStore.shared.isSignedIn
+    /// One switch at a time: turning on may wait for PSN's refresh.
+    @State private var switching = false
     /// The row focused first: the internet play switch after its sign-in screen, else the tab's first.
     @State private var startRow: String?
 
@@ -103,7 +107,8 @@ struct PlayStationSettingsScreen: View {
             navigator.takeInput(focus, capture: capture)
         }
         .onReceive(NotificationCenter.default.publisher(for: PSNTokenStore.changed).receive(on: DispatchQueue.main)) { _ in
-            internetPlay = PSNTokenStore.shared.isSignedIn
+            internetPlay = PSNTokenStore.shared.isOn
+            psnSignedIn = PSNTokenStore.shared.isSignedIn
         }
         .onDisappear { navigator.releaseInput(focus) }
     }
@@ -236,18 +241,10 @@ struct PlayStationSettingsScreen: View {
                     } else { toasts?.show(L("ps_microphone_denied"), icon: Symbols.warning, kind: .warning) }
                 }
             } else if row.id == Self.internetPlayKey {
-                // The switch is the PSN sign-in itself (opt-in): on opens pairing's sign-in screen, off signs this device out
-                if value {
-                    PSNTokenStore.shared.signOut()
-                    internetPlay = false
-                    layers?.feedback?.play(.toggle)
-                    toasts?.show(L("ps_internet_play_off"), icon: Symbols.logout)
-                } else {
-                    Self.returnTo = (tab, row.id)
-                    layers?.feedback?.play(.select)
-                    navigator.push(.playStationInternetSignIn)
-                }
+                switchInternetPlay(on: !value, row: row.id)
             } else { settings.set(row.id, !value); layers?.feedback?.play(.toggle) }
+        case .action where row.id == Self.psnSignOutKey:
+            confirmSignOut()
         case .choice(_, _, let selected):
             let values = choices(row.id)
             guard !values.isEmpty else { return }
@@ -261,6 +258,47 @@ struct PlayStationSettingsScreen: View {
         default: break
         }
     }
+    /// The internet play switch (PsSettingsScreen.kt internetPlayRows, PsSettingsLogic.switchInternetPlay; owner, 2026-12-12:
+    /// sign in once): off keeps the PSN sign-in; on reuses the kept one, refreshed silently when needed, and only without one,
+    /// or when PSN refuses it, opens pairing's sign-in screen.
+    private func switchInternetPlay(on want: Bool, row: String) {
+        guard !switching else { return }
+        switching = true
+        let signedIn = psnSignedIn
+        Task { @MainActor in
+            let done = await Task.detached {
+                PlayStationSettingsHelp.switchInternetPlay(want: want, signedIn: signedIn,
+                    turnOn: { PSNTokenStore.shared.turnOn() }, turnOff: { PSNTokenStore.shared.turnOff() })
+            }.value
+            switching = false
+            internetPlay = PSNTokenStore.shared.isOn
+            psnSignedIn = PSNTokenStore.shared.isSignedIn
+            switch done {
+            case .off:
+                layers?.feedback?.play(.toggle)
+                toasts?.show(L("ps_internet_play_off"), icon: Symbols.public)
+            case .on:
+                layers?.feedback?.play(.toggle)
+                toasts?.show(L("ps_internet_play_on"), icon: Symbols.public, kind: .success)
+            case .signIn:
+                Self.returnTo = (tab, row)
+                layers?.feedback?.play(.select)
+                navigator.push(.playStationInternetSignIn)
+            }
+        }
+    }
+
+    /// Sign out of PSN, after a confirmation: the kept sign-in and every console's PSN id go, internet play turns off.
+    private func confirmSignOut() {
+        layers?.feedback?.play(.open)
+        layers?.openDialog(DialogSpec(title: L("ps_psn_sign_out_confirm_title"), note: L("ps_psn_sign_out_confirm_note"), fields: [],
+                                      confirm: L("ps_psn_sign_out_confirm_action")) { _ in
+            PSNTokenStore.shared.signOut()
+            toasts?.show(L("ps_psn_signed_out"), icon: Symbols.logout)
+            return true
+        })
+    }
+
     private func choices(_ key: String) -> [String] {
         switch key {
         case "list_resolution": PlayStationSettingsHelp.resolutions
@@ -328,9 +366,9 @@ struct PlayStationSettingsScreen: View {
         // Network
         [
             Section(titleKey: "settings_section_network", keys: ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss"]),
-            // Internet play (a PS5; not on Apple TV, which has no web view for Sony's sign-in): the opt-in that keeps a PSN
-            // sign-in, and the handover of a home stream to it
-            Section(titleKey: "ps_settings_section_internet", keys: [internetPlayKey, "ps_internet_handover"]),
+            // Internet play (a PS5; not on Apple TV, which has no web view for Sony's sign-in): the opt-in, the handover of a
+            // home stream to it, and the sign-out of the PSN sign-in it keeps
+            Section(titleKey: "ps_settings_section_internet", keys: [internetPlayKey, "ps_internet_handover", psnSignOutKey]),
         ],
         // Controller
         [
@@ -366,13 +404,15 @@ struct PlayStationSettingsScreen: View {
         }
     }
 
-    /// The internet play switch's row id: not a stored setting, it is on while a PSN sign-in is kept.
+    /// The internet play switch's row id: not a stored setting (``PSNTokenStore``).
     static let internetPlayKey = "ps_internet_play"
+    /// Sign out of PSN's row id: an action, shown while a PSN sign-in is kept.
+    static let psnSignOutKey = "ps_psn_sign_out"
 
     /// Internet play's rows show for a PS5 only (a PS4 keeps the LAN path), and not on Apple TV: it has no web view for
     /// Sony's sign-in (a technical limit; docs/ARCHITECTURE.md).
     static func shows(_ key: String, ps5: Bool) -> Bool {
-        guard key == internetPlayKey || key == "ps_internet_handover" else { return true }
+        guard key == internetPlayKey || key == "ps_internet_handover" || key == psnSignOutKey else { return true }
         #if os(tvOS)
         return false
         #else
@@ -409,6 +449,10 @@ struct PlayStationSettingsScreen: View {
             var row = toggle(key, "ps_settings_internet_handover_title", "ps_settings_internet_handover_description")
             row.enabled = internetPlay
             return row
+        case Self.psnSignOutKey:
+            guard psnSignedIn else { return nil }
+            return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.logout, label: L("ps_settings_psn_sign_out_title"),
+                              value: .action(label: nil), help: L("ps_settings_psn_sign_out_description"))
         case "ps_visible_loss": return toggle(key, "ps_settings_visible_loss_title", "ps_settings_visible_loss_description")
         case "ps_touchscreen_touchpad": return toggle(key, "ps_settings_touchscreen_touchpad_title", "ps_settings_touchscreen_touchpad_description")
         case "ps_gyro_aim":
@@ -482,5 +526,17 @@ enum PlayStationSettingsHelp {
         case "checkbox_enable_hdr": "ps_help_checkbox_enable_hdr"
         default: nil
         }
+    }
+
+    /// What setting the internet play switch did (`PsSettingsLogic.InternetSwitch`): off, on with the kept sign-in, or a
+    /// sign-in is needed first.
+    enum InternetSwitch: Sendable { case off, on, signIn }
+
+    /// The internet play switch set to [want] (`PsSettingsLogic.switchInternetPlay`; owner, 2026-12-12: sign in once): off
+    /// keeps the PSN sign-in ([turnOff]); on reuses the kept one ([signedIn]; [turnOn] refreshes it when needed), and only
+    /// without one, or when PSN refuses it, the sign-in opens. Blocking ([turnOn] may ask PSN).
+    static func switchInternetPlay(want: Bool, signedIn: Bool, turnOn: () -> Bool, turnOff: () -> Void) -> InternetSwitch {
+        if !want { turnOff(); return .off }
+        return signedIn && turnOn() ? .on : .signIn
     }
 }
