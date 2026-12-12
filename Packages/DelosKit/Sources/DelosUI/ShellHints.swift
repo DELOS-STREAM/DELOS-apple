@@ -165,7 +165,7 @@ enum ShellHints {
         case .start: return [hint(.south, L("shell_hint_connect")), menu] + optionsHint
         case .boot: return [select] + (c.canGoBack ? [back] : [])
         case .createProfile: return [select, back]
-        case .pair: return [select, back] + optionsHint
+        case .pair, .playStationInternetSignIn: return [select, back] + optionsHint
         case .pin, .pairCode: return [hint(.east, L("shell_hint_cancel"))]
         case .playStationSettings:
             return adjustHint + tabs + [hint(.south, L("shell_hint_change")), back]

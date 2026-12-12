@@ -91,22 +91,39 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, supportsHDR: false).codec == .hevc)
     }
 
-    /// PsConnection.kt:248-260: the step-down request is 720p at most, an automatic bitrate takes that size's ceiling and a
-    /// fixed one is kept.
-    @Test func stepDownRequestIs720pAtMost() {
+    /// The chosen size on every route (owner, 2026-12-12); only a PS4 stops at 720p (PsSmallPartsTest
+    /// theInternetRouteKeepsTheChosenSize… of DELOS for Android).
+    @Test func theChosenSizeIsKeptOnEveryRoute() {
+        #expect(PlayStationStreamTarget.streamSize(height: 1080, ps5: true) == (1920, 1080))
+        #expect(PlayStationStreamTarget.streamSize(height: 540, ps5: true) == (960, 540))
+        #expect(PlayStationStreamTarget.streamSize(height: 1080, ps5: false) == (1280, 720))
+    }
+
+    /// Home and metered networks keep their own choice of automatic or fixed bitrate (owner, 2026-12-12; PsPrefsModelTest
+    /// aMeteredNetworkHasItsOwnAutomaticBitrateChoice of DELOS for Android), and the metered bitrate caps either.
+    @Test func aMeteredNetworkHasItsOwnAutomaticBitrateChoice() {
         let suite = "ps-routing-test-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = PlayStationSettings(defaults: defaults)
         settings.resolution = "1920x1080"
-        let automatic = PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true, supportsHDR: true)
-        #expect(automatic.width == 1280 && automatic.height == 720)
-        #expect(automatic.bitrateKbps == 20_000)
+        func session(_ metered: Bool) -> (request: PSStreamRequest, options: PSStream.Options) {
+            PlayStationStreamTarget.plan(settings: settings, target: .ps5v1, supportsHDR: true).session(metered: metered)
+        }
+        // Defaults: automatic everywhere; on a metered network the ceiling is the metered bitrate
+        #expect(session(false).request.bitrateKbps == 50_000 && !session(false).options.holdBitrate)
+        #expect(session(true).request.bitrateKbps == 5_000 && !session(true).options.holdBitrate)
+        // Fixed at home, automatic on mobile data
         settings.autoBitrate = false
-        settings.bitrateKbps = 35_000
-        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true, supportsHDR: true).bitrateKbps == 35_000)
-        settings.resolution = "640x360"
-        #expect(PlayStationStreamTarget.request(settings: settings, target: .ps5v1, stepDown: true, supportsHDR: true).height == 360)
+        settings.bitrateKbps = 30_000
+        #expect(session(false).request.bitrateKbps == 30_000 && session(false).options.holdBitrate)
+        #expect(session(true).request.bitrateKbps == 5_000 && !session(true).options.holdBitrate)
+        // Automatic at home, fixed on mobile data: never raised to the metered value
+        settings.autoBitrate = true
+        settings.meteredAutoBitrate = false
+        settings.bitrateKbps = 3_000
+        #expect(!session(false).options.holdBitrate)
+        #expect(session(true).request.bitrateKbps == 3_000 && session(true).options.holdBitrate)
     }
 
     @Test func restModeFinishesBeforeStreamCloseAndNeverQuitsAGame() async {

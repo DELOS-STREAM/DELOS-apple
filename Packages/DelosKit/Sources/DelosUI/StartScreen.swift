@@ -893,6 +893,10 @@ public struct DelosRoot: View {
         case .playStationSettings(let ps5):
             PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, ps5: ps5)
                 .environment(\.delosColors, .playStation)
+        case .playStationInternetSignIn:
+            PlayStationInternetSignInScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }
+                .environment(playStation)
+                .environment(\.delosColors, .playStation)
         case .settings:
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo") {

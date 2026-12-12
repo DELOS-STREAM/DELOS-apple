@@ -1,4 +1,5 @@
 import DelosCore
+import DelosData
 import DelosInput
 import DelosMedia
 import DelosPlayStation
@@ -24,11 +25,15 @@ final class PlayStationLiveStream: StreamSteps {
     private let host: String
     private let console: PSRegisteredConsole
     private let request: PSStreamRequest
-    /// A second reconnect in a row asks for this one: 720p at most (PsConnection.kt:202-206).
-    private let stepDownRequest: PSStreamRequest
+    /// The request and options of each session, from the network it starts on (metered or not).
+    private let plan: PlayStationSessionPlan
+    /// The console's id and names, for internet play.
+    private let consoleID: String
+    private let names: [String]
+    /// `ps_internet_handover`.
+    private let handover: Bool
     /// The request of the running session.
     private var active: PSStreamRequest
-    private let options: PSStream.Options
     private let session: PSSession
     private let receiver: Receiver
     private let controls: PlayStationInput
@@ -50,9 +55,10 @@ final class PlayStationLiveStream: StreamSteps {
     /// The running session's stream for the microphone's audio thread: a reconnect replaces it (PsConnection's `stream?`).
     private let current = CurrentPSStream()
 
-    init(host: String, console: PSRegisteredConsole, name: String, request: PSStreamRequest, stepDownRequest: PSStreamRequest,
-         options: PSStream.Options, audioBufferFrames: (start: Int, max: Int), microphone: Bool, swapChannels: Bool = false,
-         touchscreenTouchpad: Bool = true, soundOnDevice: Bool = true, preventPacketLoss: Bool = false, renderer: any VideoRenderer) {
+    init(host: String, console: PSRegisteredConsole, name: String, consoleID: String = "", names: [String] = [], request: PSStreamRequest,
+         plan: PlayStationSessionPlan, handover: Bool = false, audioBufferFrames: (start: Int, max: Int), microphone: Bool,
+         swapChannels: Bool = false, touchscreenTouchpad: Bool = true, soundOnDevice: Bool = true, preventPacketLoss: Bool = false,
+         renderer: any VideoRenderer) {
         audioSession = PlayStationAudioSession(soundOnDevice: soundOnDevice)
         self.preventPacketLoss = preventPacketLoss
         #if os(tvOS)
@@ -63,9 +69,11 @@ final class PlayStationLiveStream: StreamSteps {
         self.host = host
         self.console = console
         self.request = request
-        self.stepDownRequest = stepDownRequest
+        self.plan = plan
+        self.consoleID = consoleID
+        self.names = names
+        self.handover = handover
         active = request
-        self.options = options
         pcName = name
         let (stream, continuation) = AsyncStream<StreamEvent>.makeStream()
         events = stream
@@ -103,13 +111,48 @@ final class PlayStationLiveStream: StreamSteps {
         if case let PSSession.Failure.controlRefused(status, reason, detail) = error {
             return .playStationRefused(status: status, reason: reason, detail: detail)
         }
+        // Internet play names its step and the reason on the result screen (PsRoute.failedStage of DELOS for Android)
+        if case let PSSession.Failure.internet(step, reason, detail) = error {
+            return .playStationInternet(stage: L("ps_remote_failed", L(step.textKey), L(reason.textKey)), detail: detail)
+        }
         return .stageFailed(.controlStreamStart, errorCode: -1)
+    }
+
+    /// What the player reads for a start's notice (PsConnection's displayMessage of DELOS for Android).
+    nonisolated static func noticeText(_ notice: PSSessionNotice, name: String) -> String {
+        switch notice {
+        case .notSignedIn: L("ps_remote_not_signed_in", name)
+        case .handover(let metered): L(metered ? "ps_remote_handover_metered" : "ps_remote_handover")
+        }
+    }
+
+    /// The metered network's notice: the cap and the data an hour of it uses at most (`ps_metered_notice`).
+    nonisolated static func meteredNotice(kbps: Int) -> String {
+        L("ps_metered_notice", kbps / 1000, String(format: "%.1f", locale: .current, PlayStationSettings.gigabytesPerHour(kbps)))
     }
 
     private var launched = false
 
-    /// Wakes the console and opens its session (loader: wake), then measures the network once per console and starts the
-    /// Takion stream (loader: session), as Android's `STAGE_WAKE` and `STAGE_STREAM`.
+    /// Opens a session with the request and options of the network this device is on now, internet play allowed by
+    /// [internet] (and continuing a home stream when [handover]); internet play's steps and notices go to the loader.
+    private func startSession(ctrlTries: Int, internet: Bool, handover: Bool, metered: Bool, opened: @escaping @Sendable () async -> Void = {},
+                              configure: @escaping @Sendable (PSStream) -> Void) async throws {
+        let (request, options) = plan.session(metered: metered)
+        receiver.configure(bitrateKbps: request.bitrateKbps)
+        let emit = emit
+        let name = pcName
+        let route = PSRouteChoice(consoleID: consoleID, names: names, internet: internet, handover: handover, metered: metered)
+        try await session.start(request: request, options: options, listener: receiver, ctrlTries: ctrlTries, route: route,
+                                step: { emit.yield(.consoleStage(.internet($0.stage))) },
+                                notice: { emit.yield(.notice(Self.noticeText($0, name: name))) },
+                                opened: opened, configure: configure)
+        active = request
+        // Over the internet one more frame of sound is buffered (PsPrefs.audioBuffer of DELOS for Android)
+        receiver.setInternet(await session.internet)
+    }
+
+    /// Finds the console (or takes internet play), wakes it and opens its session (loader: wake), then measures the network
+    /// and starts the Takion stream (loader: session), as Android's `STAGE_WAKE` and `STAGE_STREAM`.
     func connect() async throws(StreamError) {
         guard launched else { throw .cancelled }
         let started = ContinuousClock.now
@@ -123,15 +166,17 @@ final class PlayStationLiveStream: StreamSteps {
         let configure: @Sendable (PSStream) -> Void = { stream in
             receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) }
         }
+        // Mobile data: the stream keeps to the metered bitrate, and the player sees what an hour of it uses
+        let metered = await NetworkPath.isMetered()
+        if metered { emit.yield(.notice(Self.meteredNotice(kbps: plan.meteredBitrateKbps))) }
         do {
             try audioSession.prepare(microphone: wantsMicrophone)
-            try await session.start(request: request, options: options, listener: receiver, opened: opened, configure: configure)
+            try await startSession(ctrlTries: 15, internet: true, handover: false, metered: metered, opened: opened, configure: configure)
         } catch PSSession.Failure.noSessionID {
             // A console just waking: one more try with a fresh session (PsConnection's SESSION_ID_TRIES)
             await session.close()
             do {
-                try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3, opened: opened,
-                                        configure: configure)
+                try await startSession(ctrlTries: 3, internet: true, handover: false, metered: metered, opened: opened, configure: configure)
             } catch {
                 DiagLog.e("PlayStation", "Connection retry failed: \(error)")
                 throw Self.connectionFailure(error)
@@ -220,14 +265,20 @@ final class PlayStationLiveStream: StreamSteps {
         }
     }
 
-    /// PsConnection.kt:188-225: the old session is closed and a new one opened for up to ``PSReconnect/seconds``, keeping the
-    /// stream screen, the decoder and the audio; the console's first frame of the new session is a keyframe.
+    /// PsConnection.kt reconnect: the old session is closed and a new one opened for up to ``PSReconnect/seconds``
+    /// (``PSReconnect/internetSeconds`` when it may go over the internet: a PSN session takes longer to set up), keeping the
+    /// stream screen, the decoder and the audio; the console's first frame of the new session is a keyframe. A LAN session
+    /// stays on the LAN (a Wi-Fi drop must not become a PSN connection over mobile data) unless the player turned on the
+    /// handover to internet play (`ps_internet_handover`); a found console still takes the LAN first.
     private func reconnectSession() async -> Bool {
         guard reconnect.begin(packetSinceLast: receiver.takePacketSinceReconnect()) else {
             DiagLog.i("PlayStation", "No packet after \(PSReconnect.maxQuietReconnects) reconnects")
             return false
         }
         DiagLog.i("PlayStation", "No packet for \(PSReconnect.silenceMs / 1000) s: reconnecting")
+        let internetSession = await session.internet
+        let handover = !internetSession && self.handover
+        let internet = internetSession || handover
         controls.stream = nil
         current.stream = nil
         await session.close()
@@ -237,17 +288,13 @@ final class PlayStationLiveStream: StreamSteps {
         let configure: @Sendable (PSStream) -> Void = { stream in
             receiver.keyframe = { stream.requestKeyframe(rewrittenPictureRejected: $0) }
         }
-        let until = ContinuousClock.now + .seconds(PSReconnect.seconds)
+        let until = ContinuousClock.now + .seconds(internet ? PSReconnect.internetSeconds : PSReconnect.seconds)
         while !stopped, ContinuousClock.now < until {
             do {
-                // Automatic step-down (F8): a second reconnect in a row asks for 720p at most (the upscaler enlarges it);
-                // the decoder takes the new size from the session's parameter sets
-                let stepDown = reconnect.stepDown
-                if stepDown { DiagLog.i("PlayStation", "Reconnecting at 720p at most after repeated drops") }
-                let request = stepDown ? stepDownRequest : self.request
-                receiver.configure(bitrateKbps: request.bitrateKbps)
-                try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3, configure: configure)
-                active = request
+                // The resolution is always the player's choice (owner, 2026-12-12): a reconnect never lowers it; the
+                // metered state is read again (a handover to mobile data)
+                let metered = await NetworkPath.isMetered()
+                try await startSession(ctrlTries: 3, internet: internet, handover: handover, metered: metered, configure: configure)
                 guard !stopped else { await session.close(); return false }
                 guard let stream = await session.stream else { throw PSSession.Failure.stream("no stream") }
                 controls.stream = stream
@@ -305,13 +352,40 @@ final class PlayStationLiveStream: StreamSteps {
     }
 
     /// The app is back within the park: sound plays again and the picture from the next keyframe, which is asked for now.
+    /// When this device is on another network than when the session opened (a hotspot left for home Wi-Fi), or no packet
+    /// arrives within ``resumePacketMs``, the session's path is gone: a new one opens at once, LAN first, instead of waiting
+    /// for the silence (PsConnection.resumeParked and PsSessionPark.take of DELOS for Android).
     func takeBack() {
         receiver.takeBack()
         if mutedForPark {
             mutedForPark = false
             Task { await setMicrophoneMuted(false) }
         }
+        let session = session
+        let current = current
+        Task { [weak self] in
+            let parked = await session.network
+            let now = await Task.detached { PSRoutes.localAddress() }.value
+            var why: String?
+            if !Self.sameNetwork(parked, now) { why = "this device is on another network now" } else {
+                let until = ContinuousClock.now + .milliseconds(Self.resumePacketMs)
+                while (current.stream?.quietMs ?? .max) > Self.freshPacketMs {
+                    if ContinuousClock.now > until { why = "no packet within \(Self.resumePacketMs) ms"; break }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+            guard let why, let self else { return }
+            DiagLog.i("PlayStation", "kept session not taken back: \(why)")
+            silenceReached()
+        }
     }
+
+    /// A kept session taken back must show it still streams: a packet at most ``freshPacketMs`` old within this long.
+    static let resumePacketMs = 2_000
+    static let freshPacketMs: UInt64 = 1_000
+
+    /// Whether a session opened at the address [parked] still has its path at [now]: the same address, and one at all.
+    nonisolated static func sameNetwork(_ parked: String?, _ now: String?) -> Bool { parked != nil && parked == now }
 }
 
 /// A stream reference that threads off the main actor read (the microphone's audio thread, the keep-alive pings).
@@ -422,6 +496,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         self.events = events
         self.swapChannels = swapChannels
         jitter = PSAudioJitter(startFrames: buffer.start, maxFrames: buffer.max)
+        self.buffer = buffer
         clock = PSFrameClock(fps: fps)
     }
 
@@ -429,6 +504,20 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
 
     /// The bitrate the next session asks the console for: DELOS Pearl's bit-rate input until its first frame.
     func configure(bitrateKbps: Int) { video.configure(bitrateKbps: bitrateKbps) }
+
+    /// The chosen audio buffer, and whether the session runs over the internet: one more frame of each then.
+    private let buffer: (start: Int, max: Int)
+    private var internet = false
+
+    /// A session opened on the LAN or over the internet: the jitter buffer takes the size for it, from the next units on.
+    func setInternet(_ internet: Bool) {
+        audioQueue.async { [self] in
+            guard internet != self.internet else { return }
+            self.internet = internet
+            let frames = PlayStationSettings.audioBuffer((buffer.start, buffer.max), internet: internet)
+            jitter = PSAudioJitter(startFrames: frames.initial, maxFrames: frames.maximum)
+        }
+    }
 
     /// Android `PsConnection.onConnectionQuality`: the field carries bits per second.
     func psStreamConnectionQuality(rtt: Double, targetKbps: Int) {

@@ -26,6 +26,9 @@ public enum Screen: Hashable, Sendable {
     case playStationStream(consoleID: String)
     /// The PlayStation settings of a PS5 ([ps5]) or a PS4 (#180): the PlayStation tab's button asks which first.
     case playStationSettings(ps5: Bool)
+    /// Internet play's PSN sign-in from the PlayStation settings: pairing's sign-in screen without the steps (Android's
+    /// `Screen.PairPs(PsPairStep.InternetSignIn)`); back and a done sign-in return to the switch.
+    case playStationInternetSignIn
     /// Settings: the tabs, the rows of the selected one and the help of the focused row.
     case settings
     /// The paired PCs and what can be done with each (Android's `Screen.Devices`).

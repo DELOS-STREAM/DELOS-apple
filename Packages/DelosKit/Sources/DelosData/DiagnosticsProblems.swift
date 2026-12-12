@@ -190,4 +190,11 @@ public enum ProblemDetector {
         next.streamOfferMs = nowMs
         return Detection(problem: problem, ledger: next)
     }
+
+    /// Whether the offer for [problem] is out of date: a failed stream the user already got past, because a stream started
+    /// after it ([streamStartedAtMs]; "Try again" succeeded). Other problems stay until they are answered
+    /// (ProblemDetector.outdated of DELOS for Android).
+    public static func outdated(_ problem: Problem, streamStartedAtMs: Int64) -> Bool {
+        problem.kind == .streamFailed && streamStartedAtMs > problem.atMs
+    }
 }

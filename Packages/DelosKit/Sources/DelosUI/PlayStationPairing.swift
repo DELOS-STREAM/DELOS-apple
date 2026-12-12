@@ -3,8 +3,11 @@ import DelosPlayStation
 import Observation
 import SwiftUI
 
+/// The PlayStation pairing flow, and ``Step/internetSignIn``: internet play's sign-in from the PlayStation settings, the same
+/// sign-in screen without the steps, so every PSN sign-in in DELOS opens the same way (PsPairStep.InternetSignIn of DELOS for
+/// Android).
 @MainActor @Observable final class PlayStationPairing {
-    enum Step { case find, account, pin, done }
+    enum Step { case find, account, pin, done, internetSignIn }
     var step: Step = .find
     var hosts: [PSHost] = []
     var selected: PSHost?
@@ -16,18 +19,32 @@ import SwiftUI
     var showSignIn = false
     var address = ""
     var manualAccount = ""
+    /// The client duid Sony's page is opened with when the sign-in keeps the PSN tokens for internet play; nil for pairing's
+    /// plain sign-in.
+    private(set) var duid: String?
+    /// Internet play's sign-in ended: whether its tokens were kept (the settings' toast).
+    var internetKept: ((Bool) -> Void)?
     private var work: Task<Void, Never>?
+    init(step: Step = .find) { self.step = step }
     func cancel() { work?.cancel(); work = nil }
     func back() -> Bool {
         cancel()
         busy = false
         error = nil
+        if showSignIn { showSignIn = false; return true }
         switch step {
-        case .find, .done: return false
+        case .find, .done, .internetSignIn: return false
         case .account: step = .find
         case .pin: step = .account; pin = ""
         }
         return true
+    }
+    /// Opens Sony's page. With internet play on (or for its own sign-in) the sign-in keeps the PSN tokens again, bound to a
+    /// new client duid (the account may change); without, it is pairing's plain sign-in.
+    func openSignIn(internet: Bool) {
+        error = nil
+        duid = internet ? PSNAuth.newDUID() : nil
+        showSignIn = true
     }
     func search() {
         cancel()
@@ -54,11 +71,23 @@ import SwiftUI
     }
     func signIn(code: String, store: PSConsoleStore) {
         cancel(); busy = true; error = nil; showSignIn = false
+        let duid = duid
         work = Task {
             do {
-                let id = try await PSAccount().accountID(code: code)
+                let id: [UInt8]
+                var kept = false
+                if let duid {
+                    // Pairing never fails for internet play: an answer that cannot keep a sign-in still gives the account id
+                    let (tokens, account) = try await PSNAuth.signIn(code: code, duid: duid)
+                    if let tokens { PSNTokenStore.shared.tokens = tokens }
+                    kept = tokens != nil && PSNTokenStore.shared.tokens != nil
+                    id = account
+                } else {
+                    id = try await PSAccount().accountID(code: code)
+                }
                 guard !Task.isCancelled else { return }
                 store.accountID = PSAccountID.toBase64(id)
+                if step == .internetSignIn { busy = false; internetKept?(kept); return }
                 step = .pin
             } catch is CancellationError { return }
             catch { self.error = L("ps_sign_in_failed", error.localizedDescription) }
@@ -100,6 +129,7 @@ struct PlayStationPairingScreen: View {
             case .find: find
             case .account: account
             case .pin: pin
+            case .internetSignIn: internetSignIn
             case .done:
                 Heading(title: L("ps_paired_title", model.pairedConsole?.name ?? model.selected?.name ?? "PlayStation"), sub: L("ps_paired_note"))
                 HStack(spacing: stage.px(48)) {
@@ -122,11 +152,19 @@ struct PlayStationPairingScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, stage.px(model.step == .pin && !stage.compact ? 120 : 72)).padding(.vertical, stage.px(120))
-        .sheet(isPresented: Bindable(model).showSignIn) {
+        // Sony's page fades in and out over the shell like the rest of DELOS (Motion.fade, Theme.Delos.PsSignIn of DELOS for
+        // Android), never a sheet sliding up; the same for every PSN sign-in
+        .overlay {
             #if canImport(WebKit) && !os(tvOS)
-            PlayStationSignIn { code in model.signIn(code: code, store: world.store) }
+            if model.showSignIn {
+                PlayStationSignIn(duid: model.duid, onCancel: { model.showSignIn = false }) { code in
+                    model.signIn(code: code, store: world.store)
+                }
+                .transition(.opacity)
+            }
             #endif
         }
+        .animation(.easeInOut(duration: Motion.fade / 1000), value: model.showSignIn)
         .onAppear {
             installInput()
             focus.focus(firstFocus)
@@ -163,6 +201,7 @@ struct PlayStationPairingScreen: View {
             PlayStationPairingFocus.account(saved: world.store.accountID, webSignIn: false)
             #endif
         case .pin: "ps-digit-1"
+        case .internetSignIn: "ps-sign-in"
         case .done: model.pairedConsole == nil ? "ps-done" : "ps-play"
         }
     }
@@ -238,7 +277,10 @@ struct PlayStationPairingScreen: View {
                 }.font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
             }
             #if canImport(WebKit) && !os(tvOS)
-            button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark) { model.showSignIn = true }
+            button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark) {
+                // With internet play on, the sign-in keeps its PSN tokens again (the account may change)
+                model.openSignIn(internet: PSNTokenStore.shared.isSignedIn)
+            }
             #endif
             button("ps-account-manual", L("ps_account_manual"), icon: Symbols.edit) {
                 actions.layers.openDialog(DialogSpec(title: L("ps_account_manual"), note: L("ps_account_manual_note"),
@@ -251,6 +293,16 @@ struct PlayStationPairingScreen: View {
                         model.step = .pin; return true
                     })
             }
+        }
+    }
+    /// Internet play's sign-in (PlayStation settings › Network): pairing's sign-in screen without the steps, never the saved
+    /// account (only a new sign-in gives the tokens).
+    private var internetSignIn: some View {
+        VStack(spacing: stage.px(40)) {
+            Heading(title: L("ps_sign_in_title"), sub: L("ps_sign_in_note"))
+            #if canImport(WebKit) && !os(tvOS)
+            button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark, primary: true) { model.openSignIn(internet: true) }
+            #endif
         }
     }
     private var pin: some View {
@@ -343,5 +395,25 @@ enum PlayStationPairingFocus {
     static func account(saved: String?, webSignIn: Bool) -> String {
         if saved.flatMap(PSAccountID.fromBase64) != nil { return "ps-account-keep" }
         return webSignIn ? "ps-sign-in" : "ps-account-manual"
+    }
+}
+
+/// Internet play's sign-in screen (``PlayStationPairing/Step/internetSignIn``): back to the switch with a toast that says
+/// whether the PSN tokens were kept.
+struct PlayStationInternetSignInScreen: View {
+    let focus: FocusModel
+    let actions: ShellActions
+    let onClose: @MainActor @Sendable () -> Void
+    @State private var model = PlayStationPairing(step: .internetSignIn)
+
+    var body: some View {
+        PlayStationPairingScreen(model: model, focus: focus, actions: actions, onClose: onClose)
+            .onAppear {
+                model.internetKept = { [actions, onClose] kept in
+                    if kept { actions.toasts.show(L("ps_internet_play_on"), icon: Symbols.public, kind: .success) }
+                    else { actions.toasts.show(L("ps_internet_play_not_kept"), icon: Symbols.error, kind: .error) }
+                    onClose()
+                }
+            }
     }
 }

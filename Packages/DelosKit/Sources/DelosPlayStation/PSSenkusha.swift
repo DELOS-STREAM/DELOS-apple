@@ -25,14 +25,18 @@ public struct PSNetworkMeasurement: Sendable, Equatable {
 
 /// Unencrypted Takion v7 on UDP 9297, before the encrypted stream starts.
 public enum PSSenkusha {
-    /// `address` is an already-resolved IPv4/IPv6 address, as returned by console discovery.
+    /// `address` is an already-resolved IPv4/IPv6 address, as returned by console discovery. Internet play passes the
+    /// punched data socket [connected], already connected to the console; it stays open after the test (PsSenkusha of DELOS
+    /// for Android).
     /// BSD sockets expose EMSGSIZE synchronously for don't-fragment probes. Blocking waits run off the concurrency executor.
-    public static func measure(address: String) async -> PSNetworkMeasurement {
+    public static func measure(address: String) async -> PSNetworkMeasurement { await measure(address: address, connected: nil) }
+
+    static func measure(address: String, connected: Int32?) async -> PSNetworkMeasurement {
         let cancelled = PSSenkushaCancellation()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
-                    let worker = PSSenkushaWorker(cancelled: cancelled)
+                    let worker = PSSenkushaWorker(cancelled: cancelled, connected: connected)
                     defer { worker.close() }
                     continuation.resume(returning: (try? worker.measure(address: address)) ?? .fallback)
                 }
@@ -100,6 +104,8 @@ private final class PSSenkushaWorker {
     private let filler = Array("CHIAKI".utf8)
     private let deadline = DispatchTime.now().uptimeNanoseconds + 8_000_000_000
     private var fd: Int32 = -1
+    /// The data hole of internet play: used, never closed here.
+    private let external: Int32?
     private let ownTag = UInt32.random(in: 1...UInt32.max)
     private var consoleTag: UInt32 = 0
     private var sendTSN: UInt32 = 0
@@ -111,8 +117,15 @@ private final class PSSenkushaWorker {
     private var av: [[UInt8]] = []
     private var buffer = [UInt8](repeating: 0, count: 0x19000)
 
-    init(cancelled: PSSenkushaCancellation) { self.cancelled = cancelled }
-    func close() { if fd >= 0 { Darwin.close(fd); fd = -1 } }
+    init(cancelled: PSSenkushaCancellation, connected: Int32? = nil) {
+        self.cancelled = cancelled
+        external = connected
+    }
+
+    func close() {
+        if fd >= 0, external == nil { Darwin.close(fd) }
+        fd = -1
+    }
 
     func measure(address: String) throws -> PSNetworkMeasurement {
         let dontFragment = try connect(address)
@@ -181,6 +194,14 @@ private final class PSSenkushaWorker {
     }
 
     private func connect(_ address: String) throws -> Bool {
+        if let external {
+            fd = external
+            guard fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK) == 0 else { throw Failure.socket }
+            var size: Int32 = 0x19000
+            _ = setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &size, socklen_t(MemoryLayout.size(ofValue: size)))
+            var enabled: Int32 = 1
+            return setsockopt(fd, IPPROTO_IP, IP_DONTFRAG, &enabled, socklen_t(MemoryLayout.size(ofValue: enabled))) == 0
+        }
         var hints = addrinfo()
         hints.ai_flags = AI_NUMERICHOST
         hints.ai_family = AF_UNSPEC

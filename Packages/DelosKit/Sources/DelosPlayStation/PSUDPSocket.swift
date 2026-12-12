@@ -93,6 +93,25 @@ final class PSUDPSocket: @unchecked Sendable {
         receiveBuffer = effective
     }
 
+    /// Internet play (Remote/): the punched data socket [descriptor], already connected to the console, instead of a new one
+    /// to UDP 9296 (PsStream's `connected` of DELOS for Android). This socket closes it when it stops.
+    init(connected descriptor: Int32, dontFragment: Bool = false) {
+        var size = Self.requestedReceiveBuffer
+        var effective: Int32 = 0
+        var length = socklen_t(MemoryLayout<Int32>.size)
+        _ = setsockopt(descriptor, SOL_SOCKET, SO_RCVBUF, &size, length)
+        _ = getsockopt(descriptor, SOL_SOCKET, SO_RCVBUF, &effective, &length)
+        // Blocking again: Senkusha may have used it without blocking
+        _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) & ~O_NONBLOCK)
+        // Senkusha turned don't-fragment on for its probes: the stream's own choice from now on
+        var fragment: Int32 = dontFragment ? 1 : 0
+        _ = setsockopt(descriptor, IPPROTO_IP, IP_DONTFRAG, &fragment, length)
+        var service = Int32(NET_SERVICE_TYPE_VI)
+        serviceTypeSet = setsockopt(descriptor, SOL_SOCKET, SO_NET_SERVICE_TYPE, &service, length) == 0
+        fd = descriptor
+        receiveBuffer = effective
+    }
+
     deinit { stop() }
 
     /// [receive] gets the only reference to each datagram, so the stream decrypts it in place without copying it again, and

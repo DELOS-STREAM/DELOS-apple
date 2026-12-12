@@ -30,7 +30,8 @@ public final class PlayStationSettings {
             "ps_audio_buffer": "low", "ps_gyro_aim": "off",
             "ps_gyro_aim_h": 100, "ps_gyro_aim_v": 180, "ps_touchscreen_touchpad": true,
             "frame_pacing": "latency", "checkbox_enable_rumble": true, "list_rumble_feel": "ORIGINAL",
-            "checkbox_vibrate_fallback": true, "ps_sound_on_device": true
+            "checkbox_vibrate_fallback": true, "ps_sound_on_device": true,
+            "ps_metered_bitrate": Self.meteredBitrateDefaultKbps, "ps_metered_auto_bitrate": true, "ps_internet_handover": false
         ])
         if let old = defaults.string(forKey: "ps_gyro_aim_sensitivity") {
             let factor = old == "low" ? 0.5 : old == "high" ? 2.0 : 1.0
@@ -125,8 +126,36 @@ public final class PlayStationSettings {
     public var height: Int { Int(resolution.split(separator: "x").last ?? "1080") ?? 1080 }
     public var autoCeilingKbps: Int { Self.autoCeilingKbps(height: height) }
     public var idealBitrateKbps: Int { Self.idealBitrateKbps(height: height) }
-    public static func autoCeilingKbps(height: Int) -> Int { height <= 360 ? 4000 : height <= 540 ? 8000 : height <= 720 ? 20000 : 50000 }
-    public static func idealBitrateKbps(height: Int) -> Int { height <= 360 ? 3000 : height <= 540 ? 6000 : height <= 720 ? 12000 : 30000 }
+    nonisolated public static func autoCeilingKbps(height: Int) -> Int { height <= 360 ? 4000 : height <= 540 ? 8000 : height <= 720 ? 20000 : 50000 }
+    nonisolated public static func idealBitrateKbps(height: Int) -> Int { height <= 360 ? 3000 : height <= 540 ? 6000 : height <= 720 ? 12000 : 30000 }
+
+    /// `ps_metered_bitrate`, kbit/s in 2,000–50,000, steps of 1,000, default 5,000: the most a stream asks for on a network
+    /// marked as metered (mobile data, some hotspots), on the LAN or over the internet. 5 Mbit/s is about 2.3 GB per hour
+    /// (Android PsPrefs.METERED_BITRATE).
+    nonisolated public static let meteredBitrateDefaultKbps = 5_000
+    nonisolated public static let meteredBitrateStepKbps = 1_000
+    public var meteredBitrateKbps: Int {
+        get { Self.meteredBitrate(integer("ps_metered_bitrate")) }
+        set { set("ps_metered_bitrate", Self.meteredBitrate(newValue)) }
+    }
+    /// A stored metered bitrate within its range (Android PsSettingsLogic.meteredBitrate and PsPrefs.meteredBitrateKbps).
+    nonisolated public static func meteredBitrate(_ value: Int?) -> Int { min(max(value ?? meteredBitrateDefaultKbps, 2000), 50000) }
+    /// `ps_metered_auto_bitrate`, default on: on a metered network a session uses automatic bitrate, its ceiling at most the
+    /// metered bitrate, whatever ``autoBitrate`` says for other networks (owner, 2026-12-12; Android PsPrefs.METERED_AUTO_BITRATE).
+    public var meteredAutoBitrate: Bool { get { bool("ps_metered_auto_bitrate") } set { set("ps_metered_auto_bitrate", newValue) } }
+    /// `ps_internet_handover`, default off: a PS5 stream that started at home goes on over internet play when this device
+    /// leaves the console's network (Android PsPrefs.INTERNET_HANDOVER).
+    public var internetHandover: Bool { get { bool("ps_internet_handover") } set { set("ps_internet_handover", newValue) } }
+
+    /// Whether a session on a network [metered] or not uses automatic bitrate (Android PsPrefs.autoBitrate(prefs, metered)).
+    public func autoBitrate(metered: Bool) -> Bool { Self.sessionAutoBitrate(auto: autoBitrate, meteredAuto: meteredAutoBitrate, metered: metered) }
+    /// The session's choice: [meteredAuto] on a [metered] network, [auto] on any other.
+    nonisolated public static func sessionAutoBitrate(auto: Bool, meteredAuto: Bool, metered: Bool) -> Bool { metered ? meteredAuto : auto }
+    /// The bitrate a session asks for: the [chosen] one (fixed, or the automatic ceiling), at most [meteredKbps] on a [metered]
+    /// network. The console takes it as a ceiling, so automatic bitrate still moves below it.
+    nonisolated public static func sessionBitrateKbps(_ chosen: Int, metered: Bool, meteredKbps: Int) -> Int { metered ? min(chosen, meteredKbps) : chosen }
+    /// The data an hour of a stream at [kbps] uses at most, in gigabytes (10^9 bytes).
+    nonisolated public static func gigabytesPerHour(_ kbps: Int) -> Double { Double(kbps) * 3600 / 8 / 1_000_000 }
 
     /// The console's renderer, input and overlay settings never inherit a PC profile.
     public var streamSettings: StreamSettings {
@@ -166,5 +195,11 @@ extension PlayStationSettings {
         case "high": (6, 12)
         default: (2, 6)
         }
+    }
+
+    /// Audio frames (10 ms each) buffered before playback starts, and the most kept; one more of each over the [internet],
+    /// whose jitter is larger than a home network's (Android PsPrefs.audioBuffer).
+    nonisolated public static func audioBuffer(_ frames: (initial: Int, maximum: Int), internet: Bool) -> (initial: Int, maximum: Int) {
+        internet ? (frames.initial + 1, frames.maximum + 1) : frames
     }
 }

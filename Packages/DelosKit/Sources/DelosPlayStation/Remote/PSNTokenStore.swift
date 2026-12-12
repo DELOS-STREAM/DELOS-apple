@@ -1,0 +1,168 @@
+import DelosCore
+import Foundation
+import Security
+
+/// Where a PSN session id waits until its leave is confirmed: a crash or a failed leave leaves it for the next start (9.12).
+protocol PSNSessionRecord: AnyObject, Sendable {
+    var pendingSession: String? { get set }
+}
+
+/// Keeps the sealed token record (PsnSeal of DELOS for Android): [read] gives back what [write] stored; both throw when the
+/// store cannot be used. Tests replace the Keychain.
+protocol PSNSecretStore: Sendable {
+    func read() throws -> Data?
+    func write(_ data: Data) throws
+    func delete()
+}
+
+/// The Keychain: a generic password of this device only (never synced, readable after the first unlock), as the paired
+/// consoles' keys (PSConsoleStore). No user authentication: a stream start must not ask for Face ID.
+struct PSNKeychain: PSNSecretStore {
+    private static let service = "io.github.meitoncz.delos.psn"
+    private var query: [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: Self.service, kSecAttrAccount: "tokens", kSecAttrSynchronizable: false]
+    }
+
+    func read() throws -> Data? {
+        var q = query
+        q[kSecReturnData] = true
+        q[kSecMatchLimit] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(q as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = item as? Data else { throw PSRemoteError.failed("Keychain \(status)") }
+        return data
+    }
+
+    func write(_ data: Data) throws {
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query
+            item[kSecValueData] = data
+            item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            let added = SecItemAdd(item as CFDictionary, nil)
+            guard added == errSecSuccess else { throw PSRemoteError.failed("Keychain \(added)") }
+        } else if status != errSecSuccess { throw PSRemoteError.failed("Keychain \(status)") }
+    }
+
+    func delete() { SecItemDelete(query as CFDictionary) }
+}
+
+/// What internet play keeps (opt-in: only while it is on; PsnTokenStore of DELOS for Android): the PSN tokens in the
+/// Keychain (a Keychain that cannot be used counts as signed out, never plain text), which PSN console (duid) each paired
+/// console is, and a PSN session not yet left, in the `ps_psn` preferences.
+public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
+    /// Posted when internet play turns on or off (a sign-in kept, refused or signed out).
+    public static let changed = Notification.Name("PSNTokenStore.changed")
+    public static let shared = PSNTokenStore(defaults: UserDefaults(suiteName: "ps_psn")!, secret: PSNKeychain())
+
+    private static let account = "account"
+    private static let pending = "pending_session"
+    private static let console = "console/"
+
+    private let defaults: UserDefaults
+    private let secret: any PSNSecretStore
+    private let lock = NSRecursiveLock()
+    private var signedInValue: Bool
+
+    init(defaults: UserDefaults, secret: any PSNSecretStore) {
+        self.defaults = defaults
+        self.secret = secret
+        signedInValue = ((try? secret.read()) ?? nil) != nil
+    }
+
+    /// Whether internet play is on: a sign-in is kept.
+    public var isSignedIn: Bool { lock.withLock { signedInValue } }
+
+    private func setSignedIn(_ value: Bool) {
+        let changed = lock.withLock { () -> Bool in
+            defer { signedInValue = value }
+            return signedInValue != value
+        }
+        if changed { NotificationCenter.default.post(name: Self.changed, object: self) }
+    }
+
+    /// The kept tokens; nil without a sign-in, or when the record cannot be read (then it is forgotten).
+    public var tokens: PSNTokens? {
+        get {
+            lock.withLock {
+                do {
+                    guard let data = try secret.read() else { return nil }
+                    return try JSONDecoder().decode(PSNTokens.self, from: data)
+                } catch {
+                    DiagLog.w("PsRemote", "the kept PSN sign-in cannot be read: signed out (\(type(of: error)))")
+                    forget()
+                    return nil
+                }
+            }
+        }
+        set {
+            lock.withLock {
+                guard let value = newValue else { forget(); return }
+                do { try secret.write(try JSONEncoder().encode(value)) } catch {
+                    DiagLog.w("PsRemote", "the PSN sign-in cannot be kept: not kept (\(type(of: error)))")
+                    forget()
+                    return
+                }
+                // Another PSN account has other consoles: the matches of the old one go (they would never work again)
+                if let old = defaults.string(forKey: Self.account), old != value.account { consoleKeys().forEach(defaults.removeObject) }
+                defaults.set(value.account, forKey: Self.account)
+                setSignedIn(true)
+            }
+        }
+    }
+
+    /// Forgets the tokens only (PSN refused them); the console matches stay for a sign-in with the same account.
+    private func forget() {
+        secret.delete()
+        setSignedIn(false)
+    }
+
+    /// A fresh access token, refreshed first through [refresh] when it is near its end (9.2 step 5); nil without a sign-in.
+    /// A refusal by PSN forgets the tokens; any other failure (no network) keeps them for the next try.
+    func validTokens(refresh: (PSNTokens) throws -> PSNTokens = { try PSNAuth.refresh($0) }) throws -> PSNTokens? {
+        try lock.withLock {
+            guard let t = tokens else { return nil }
+            if t.fresh() { return t }
+            do {
+                let renewed = try refresh(t)
+                tokens = renewed
+                return renewed
+            } catch PSRemoteError.signInNeeded(let message) {
+                tokens = nil
+                throw PSRemoteError.signInNeeded(message)
+            }
+        }
+    }
+
+    /// The PSN duid of the paired console [consoleID], once matched.
+    func consoleDUID(_ consoleID: String) -> String? { defaults.string(forKey: Self.console + consoleID) }
+
+    func setConsoleDUID(_ consoleID: String, _ duid: String) { defaults.set(duid, forKey: Self.console + consoleID) }
+
+    /// Forgets the match of [consoleID]: the next start looks the console up on PSN again.
+    func forgetConsoleDUID(_ consoleID: String) { defaults.removeObject(forKey: Self.console + consoleID) }
+
+    var pendingSession: String? {
+        get { defaults.string(forKey: Self.pending) }
+        set { if let newValue { defaults.set(newValue, forKey: Self.pending) } else { defaults.removeObject(forKey: Self.pending) } }
+    }
+
+    /// Turns internet play off: the tokens, the account, every console match and a session id not left yet.
+    public func signOut() {
+        lock.withLock {
+            secret.delete()
+            for key in defaults.dictionaryRepresentation().keys where key == Self.account || key == Self.pending || key.hasPrefix(Self.console) {
+                defaults.removeObject(forKey: key)
+            }
+            setSignedIn(false)
+        }
+    }
+
+    /// The console [consoleID] was removed: its match goes, and the sign-in too when no PlayStation is left ([anyLeft]).
+    public func consoleRemoved(_ consoleID: String, anyLeft: Bool) {
+        if anyLeft { forgetConsoleDUID(consoleID) } else { signOut() }
+    }
+
+    private func consoleKeys() -> [String] { defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(Self.console) } }
+}

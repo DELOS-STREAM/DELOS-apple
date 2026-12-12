@@ -521,7 +521,15 @@ final class ProblemOffers {
     }
 
     private func show(_ found: Problem) {
+        guard !ProblemMonitor.outdated(found) else { return }
         withAnimation(.easeOut(duration: 0.3)) { problem = found }
+    }
+
+    /// A stream started: a failed stream's offer still pending is out of date now ("Try again" streamed), and is dropped
+    /// (Android ProblemMonitor.streamStarted and Shell's offerShown check).
+    func streamStarted() {
+        ProblemMonitor.streamStarted()
+        if let problem, ProblemMonitor.outdated(problem) { self.problem = nil }
     }
 
     #if DEBUG

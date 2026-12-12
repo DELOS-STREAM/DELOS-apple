@@ -434,6 +434,9 @@ final class StreamController {
             guard phase == .connecting else { return }
             line = StageLines.line(StageLines.group(stage), pcName: steps.pcName)
             progress = min(progress + 0.08, 0.92)
+        case .notice(let text):
+            // Android's displayMessage: a long toast over the loader or the stream
+            toast?(text, .info, ToastTiming.streamLongMs)
         case .connectionStarted:
             connected()
         case .terminated(let termination):
@@ -486,6 +489,8 @@ final class StreamController {
         phase = .streaming
         loader.connected()
         progress = 1
+        // A failed stream's report offer still pending is out of date now (DelosStreamActivity.connectionStarted of Android)
+        ProblemOffers.shared.streamStarted()
         // The launch card names the codec and size the PC set up (StreamLoader.kt:300, `launchStreamParameters`)
         negotiatedVideo = steps.negotiatedVideo
         if let sink = steps.input, input == nil {

@@ -109,14 +109,14 @@ struct ControlProtocolTests {
     @Test(arguments: PSTarget.allCases)
     func controlRequestLayouts(target: PSTarget) throws {
         let console = PSRegisteredConsole(target: target, registKey: Array("1a2b\0".utf8), morning: Array(0x40..<0x50), mac: [])
-        let initial = PSControlSession.initialRequest(host: "console.example", port: 9295, console: console)
+        let initial = PSControlSession.initialRequest(hostHeader: "console.example:9295", console: console)
         let path = target.isPre10 ? "/sce/rp/session" : target.sessionPrefix + "init"
         #expect(initial.hasPrefix("GET \(path) HTTP/1.1\r\nHost: console.example:9295\r\n"))
         #expect(initial.contains("RP-Registkey: 31613262\r\nRp-Version: \(target.rpVersion)\r\n\r\n"))
         let headers = PSControlSession.ctrlHeaders(crypt: sessionCrypt(target), registKey: console.registKey,
                                                   did: PSControlSession.newDID(random: [UInt8](repeating: 0, count: 16)), codec: .hevcHDR)
         #expect(headers.nextCounter == (target.isPS5 ? 5 : target.isPre10 ? 3 : 4))
-        let control = try PSControlSession.controlRequest(host: "console.example", port: 9295, target: target, headers: headers.values)
+        let control = try PSControlSession.controlRequest(hostHeader: "console.example:9295", target: target, headers: headers.values)
         let ctrlPath = target.isPre10 ? "/sce/rp/session/ctrl" : target.sessionPrefix + "ctrl"
         #expect(control.hasPrefix("GET \(ctrlPath) HTTP/1.1\r\n"))
         #expect(control.contains("Connection: keep-alive\r\n"))
@@ -134,11 +134,11 @@ struct ControlProtocolTests {
         for name in ["RP-Auth", "RP-Did", "RP-OSType"] {
             let missing = headers.values.filter { $0.0 != name }
             #expect(throws: PSControlError.invalidRequest("missing \(name)")) {
-                try PSControlSession.controlRequest(host: "console.example", port: 9295, target: .ps5v1, headers: missing)
+                try PSControlSession.controlRequest(hostHeader: "console.example:9295", target: .ps5v1, headers: missing)
             }
         }
         #expect(throws: PSControlError.invalidRequest("RP-Did twice")) {
-            try PSControlSession.controlRequest(host: "console.example", port: 9295, target: .ps5v1,
+            try PSControlSession.controlRequest(hostHeader: "console.example:9295", target: .ps5v1,
                                                 headers: headers.values + [("RP-Did", "again")])
         }
     }

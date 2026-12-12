@@ -103,6 +103,10 @@ enum StreamText {
         switch error {
         case .cancelled:
             return nil
+        case let .playStationInternet(stage, detail):
+            // Internet play names its step and the reason (PsInternetRoute.failedStage of DELOS for Android)
+            let text = stageFailure(stage: stage, errorCode: -1)
+            return ResultText(title: text.title, sentence: text.sentence, details: (text.details ?? "") + "\n\n" + detail)
         case let .playStationRefused(status, reason, detail):
             let fallback = stageFailure(stage: StreamStage.controlStreamStart.name, errorCode: -1)
             let details = "\(detail)\nHTTP \(status)"
@@ -188,6 +192,9 @@ enum StageLines {
         case unlocking
         /// A console: woken and asked for its session (Android `PsConnection.STAGE_WAKE`), then the stream opened (`STAGE_STREAM`).
         case playStationWake, playStationSession
+        /// Internet play's steps (PsRemoteStep.stage, StreamLoader.STAGE_LINES of DELOS for Android); both holes share theirs.
+        case internetSignIn, internetFind, internetSession, internetNat, internetWake, internetHole, internetRegister, internetCtrl,
+             internetSwitch
     }
 
     private static var told: [Group: Int] = [:]
@@ -208,7 +215,19 @@ enum StageLines {
         switch stage {
         case .wake: .playStationWake
         case .session: .playStationSession
+        case .internet(let name): internetGroup(name)
         }
+    }
+
+    /// The group of an internet play stage name: the first key it contains, in Android's order (StreamLoader.STAGE_LINES).
+    static func internetGroup(_ name: String) -> Group {
+        let keys: [(String, Group)] = [
+            ("ps internet sign-in", .internetSignIn), ("ps internet find", .internetFind), ("ps internet session", .internetSession),
+            ("ps internet nat", .internetNat), ("ps internet wake", .internetWake), ("ps internet hole", .internetHole),
+            ("ps internet registration", .internetRegister), ("ps internet ctrl", .internetCtrl), ("ps internet switch", .internetSwitch),
+        ]
+        let m = name.lowercased()
+        return keys.first { m.contains($0.0) }?.1 ?? .playStationWake
     }
 
     static func options(_ group: Group, pcName pc: String) -> [String] {
@@ -239,7 +258,20 @@ enum StageLines {
         case .playStationSession:
             [L("stream_loader_lines_ps_session_0", pc), L("stream_loader_lines_ps_session_1", pc),
              L("stream_loader_lines_ps_session_2", pc)]
+        case .internetSignIn: internet("sign_in", pc)
+        case .internetFind: internet("find", pc)
+        case .internetSession: internet("session", pc)
+        case .internetNat: internet("nat", pc)
+        case .internetWake: internet("wake", pc)
+        case .internetHole: internet("hole", pc)
+        case .internetRegister: internet("register", pc)
+        case .internetCtrl: internet("ctrl", pc)
+        case .internetSwitch: internet("switch", pc)
         }
+    }
+
+    private static func internet(_ step: String, _ pc: String) -> [String] {
+        (0..<3).map { L("stream_loader_lines_ps_internet_\(step)_\($0)", pc) }
     }
 
     /// The next line of `group`.

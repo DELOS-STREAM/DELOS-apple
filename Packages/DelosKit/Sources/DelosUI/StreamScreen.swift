@@ -172,8 +172,8 @@ struct StreamScreen: View {
         ) { [hosts, hostID, appID, settings, toasts, playStation, bridge] in
             if let ps = playStation {
                 let steps = PlayStationLiveStream(
-                    host: ps.host, console: ps.console, name: ps.name, request: ps.request, stepDownRequest: ps.stepDownRequest,
-                    options: ps.options,
+                    host: ps.host, console: ps.console, name: ps.name, consoleID: ps.consoleID, names: ps.names, request: ps.request,
+                    plan: ps.plan, handover: ps.internetHandover,
                     audioBufferFrames: ps.audioBuffer, microphone: ps.microphone, swapChannels: ps.swapChannels,
                     touchscreenTouchpad: ps.touchscreenTouchpad, soundOnDevice: ps.soundOnDevice,
                     preventPacketLoss: ps.settings.bool(.preventPacketLoss), renderer: renderer)

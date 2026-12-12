@@ -50,6 +50,19 @@ public enum ProblemMonitor {
         }
     }
 
+    /// When a stream last started in this process (wall clock): a failed stream offered before it is out of date.
+    private static let streamStartedAtMs = Mutex<Int64>(0)
+
+    /// A stream started (Android ProblemMonitor.streamStarted).
+    public static func streamStarted() { streamStartedAtMs.withLock { $0 = CrashReporter.nowMs() } }
+
+    /// Whether the offer for [problem] is out of date (``ProblemDetector/outdated(_:streamStartedAtMs:)``): the shell drops it.
+    public static func outdated(_ problem: Problem) -> Bool {
+        let outdated = ProblemDetector.outdated(problem, streamStartedAtMs: streamStartedAtMs.withLock { $0 })
+        if outdated { DiagLog.i("Problem", "Not offered: a stream started after \(problem.id)") }
+        return outdated
+    }
+
     /// The user dismissed or reported [problem]: its crash files are not needed any more.
     public static func resolve(_ problem: Problem) {
         DiagLog.i("Problem", "Handled: \(problem.kind.rawValue) \(problem.id)")

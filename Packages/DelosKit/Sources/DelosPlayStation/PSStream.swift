@@ -108,6 +108,8 @@ public final class PSStream: @unchecked Sendable {
     }
 
     private let host: String
+    /// Internet play (Remote/): the punched data socket, already connected to the console, instead of a new one to UDP 9296.
+    private let connected: Int32?
     private let target: PSTarget
     private let sessionKey: String
     private let rpCrypt: RPCrypt
@@ -181,8 +183,9 @@ public final class PSStream: @unchecked Sendable {
     }
 
     init(host: String, target: PSTarget, sessionKey: String, rpCrypt: RPCrypt, request: PSStreamRequest,
-                listener: any PSStreamListener, options: Options = Options()) {
+                listener: any PSStreamListener, options: Options = Options(), connected: Int32? = nil) {
         self.host = host
+        self.connected = connected
         self.target = target
         self.sessionKey = sessionKey
         self.rpCrypt = rpCrypt
@@ -234,7 +237,8 @@ public final class PSStream: @unchecked Sendable {
                 return
             }
             do {
-                let socket = try PSUDPSocket(host: self.host, dontFragment: self.request.dontFragment)
+                let socket = try self.connected.map { PSUDPSocket(connected: $0, dontFragment: self.request.dontFragment) }
+                    ?? PSUDPSocket(host: self.host, dontFragment: self.request.dontFragment)
                 self.connection = socket
                 self.running = true
                 DiagLog.i("PlayStation", "UDP receive buffer: requested=\(PSUDPSocket.requestedReceiveBuffer) effective=\(socket.receiveBuffer) service=\(socket.serviceTypeSet ? "interactive-video" : "best-effort")")

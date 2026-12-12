@@ -41,6 +41,10 @@ struct PSRegistrationRequest: Sendable {
     let key0Off = 1
     let key1Off = 8
     let crypt: RPCrypt
+    /// The `HOST` header: a dummy address on the LAN; the internet registration sends the client's address (Remote/).
+    let hostHeader: String
+    /// The internet registration's aeropause (``PSInternetRegistration/aeropause(target:ambassador:key1Off:)``), 9.9.
+    private let internet: Bool
 
     init(target: PSTarget, accountID: [UInt8], pin: UInt32, ambassador: [UInt8] = SecureRandom.bytes(16)) {
         precondition(accountID.count == 8 && ambassador.count == 16)
@@ -48,10 +52,30 @@ struct PSRegistrationRequest: Sendable {
         self.accountID = accountID
         self.ambassador = ambassador
         crypt = .registration(target: target, ambassador: ambassador, pin: pin, key0Off: 1)
+        hostHeader = "10.0.2.15"
+        internet = false
+    }
+
+    /// The registration made at every internet connection (9.9): the LAN request with another bright and aeropause, no PIN,
+    /// and the client's LAN address as `HOST`. [customData1] is what the console published (9.5), [data1] and [data2] the
+    /// values sent with the start command (PsInternetRegistrationRequest of DELOS for Android).
+    init(internet target: PSTarget, accountID: [UInt8], customData1: [UInt8], data1: [UInt8], data2: [UInt8], clientAddress: String,
+         ambassador: [UInt8] = SecureRandom.bytes(16)) {
+        precondition(accountID.count == 8 && ambassador.count == 16)
+        precondition(customData1.count == 16 && data1.count == 16 && data2.count == 16, "customData1, data1 and data2 are 16 bytes")
+        precondition(!target.isPre10, "internet registration needs PS4 10.0 or PS5")
+        self.target = target
+        self.accountID = accountID
+        self.ambassador = ambassador
+        crypt = RPCrypt(target: target, bright: PSInternetRegistration.bright(target: target, customData1: customData1, data1: data1,
+                                                                               data2: data2, key0Off: 1), ambassador: ambassador)
+        hostHeader = clientAddress
+        internet = true
     }
 
     func aeropause() -> [UInt8] {
-        (0..<16).map { i in
+        if internet { return PSInternetRegistration.aeropause(target: target, ambassador: ambassador, key1Off: key1Off) }
+        return (0..<16).map { i in
             let a = ambassador[i]
             switch target {
             case .ps4v8, .ps4v9:
@@ -84,7 +108,7 @@ struct PSRegistrationRequest: Sendable {
     /// The whole request: the HTTP header as the console expects it, literal quirks included, then the payload.
     func bytes() -> [UInt8] {
         let body = payload()
-        var head = "POST \(target.registPath) HTTP/1.1\r\n HTTP/1.1\r\nHOST: 10.0.2.15\r\n"
+        var head = "POST \(target.registPath) HTTP/1.1\r\n HTTP/1.1\r\nHOST: \(hostHeader)\r\n"
         head += "User-Agent: remoteplay Windows\r\nConnection: close\r\nContent-Length: \(body.count)\r\n"
         if target != .ps4v8 { head += "RP-Version: \(target.rpVersion)\r\n" }
         return Array((head + "\r\n").utf8) + body

@@ -21,8 +21,8 @@ public actor PSAccount {
     private static let clientID = "ba495a24-818c-472b-b12d-ff231c1b5745"
     private static let clientSecret = "mvaiZkRsAsI1IBkY"
     public static let redirect = "https://remoteplay.dl.playstation.net/remoteplay/redirect"
-    private static let scope = "psn:clientapp referenceDataService:countryConfig.read pushNotification:webSocket.desktop.connect sessionManager:remotePlaySession.system.update"
-    private static let base = "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth"
+    static let scope = "psn:clientapp referenceDataService:countryConfig.read pushNotification:webSocket.desktop.connect sessionManager:remotePlaySession.system.update"
+    static let base = "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth"
     private let session: URLSession
 
     public init() {
@@ -32,13 +32,14 @@ public actor PSAccount {
         session = URLSession(configuration: configuration)
     }
 
-    /// The sign-in page to open; the browser ends at redirect with ?code=.
-    public static func authorizeURL() -> URL {
+    /// The sign-in page to open; the browser ends at redirect with ?code=. A [duid] binds the tokens to this client for internet
+    /// play (docs/research/ps-remote-play-internet.md of DELOS for Android, 9.2; ``PSNAuth/newDUID(random:)``).
+    public static func authorizeURL(duid: String? = nil) -> URL {
         let fields = [
             ("service_entity", "urn:service-entity:psn"), ("response_type", "code"), ("client_id", clientID), ("redirect_uri", redirect),
             ("scope", scope), ("request_locale", "en_US"), ("ui", "pr"), ("service_logo", "ps"), ("layout_type", "popup"),
             ("smcid", "remoteplay"), ("prompt", "always"), ("PlatformPrivacyWs1", "minimal")
-        ]
+        ] + (duid.map { [("duid", $0)] } ?? [])
         return URL(string: base + "/authorize?" + fields.map { $0 + "=" + encode($1) }.joined(separator: "&"))!
     }
 
@@ -57,15 +58,19 @@ public actor PSAccount {
     }
 
     static func tokenRequest(code: String) -> URLRequest {
+        tokenRequest(form: [("grant_type", "authorization_code"), ("code", code), ("scope", scope), ("redirect_uri", redirect)])
+    }
+
+    /// A POST of [form] to the token endpoint under [base] (the code, or a refresh token for internet play).
+    static func tokenRequest(form: [(String, String)], base: String = base) -> URLRequest {
         var request = authorizedRequest(url: URL(string: base + "/token")!)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data([("grant_type", "authorization_code"), ("code", code), ("scope", scope), ("redirect_uri", redirect)]
-            .map { encode($0) + "=" + encode($1) }.joined(separator: "&").utf8)
+        request.httpBody = Data(form.map { encode($0) + "=" + encode($1) }.joined(separator: "&").utf8)
         return request
     }
 
-    static func userRequest(token: String) -> URLRequest {
+    static func userRequest(token: String, base: String = base) -> URLRequest {
         authorizedRequest(url: URL(string: base + "/token/" + encode(token))!)
     }
 

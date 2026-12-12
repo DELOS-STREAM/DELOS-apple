@@ -140,6 +140,9 @@ public struct PSReconnect: Sendable, Equatable {
     public static let silenceMs: UInt64 = 10_000
     /// How long a reconnect after silence keeps trying (RECONNECT_MS, PsConnection.kt:1011).
     public static let seconds = 20
+    /// The same when the reconnect may go over the internet: a PSN session, two holes and a registration take longer
+    /// (RECONNECT_INTERNET_MS of DELOS for Android).
+    public static let internetSeconds = 60
     /// Reconnects in a row without a packet before the stream ends (MAX_QUIET_RECONNECTS, PsConnection.kt:1013).
     public static let maxQuietReconnects = 3
 
@@ -154,9 +157,6 @@ public struct PSReconnect: Sendable, Equatable {
         consecutive = packetSinceLast ? 1 : consecutive + 1
         return consecutive <= Self.maxQuietReconnects
     }
-
-    /// A second reconnect in a row asks for 720p at most (automatic step-down F8, PsConnection.kt:202-204).
-    public var stepDown: Bool { consecutive >= 2 }
 }
 
 /// A queue-confined connect waiter. Timeout, cancellation and ready compete for one completion only.

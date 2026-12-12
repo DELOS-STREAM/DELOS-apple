@@ -3,24 +3,26 @@ import DelosPlayStation
 import SwiftUI
 import WebKit
 
-/// Sony owns the page. Credentials and transient OAuth tokens are never persisted by DELOS.
+/// Sony's sign-in page over the whole shell, faded in and out by its presenter (PsSignInActivity of DELOS for Android). Sony
+/// owns the page; the redirect with the code is caught and never loaded. With a [duid] (internet play) the sign-in binds the
+/// PSN tokens to this client. Credentials are never seen by DELOS.
 struct PlayStationSignIn: View {
+    let duid: String?
+    let onCancel: @MainActor () -> Void
     let onCode: @MainActor (String) -> Void
-    @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
-            SonyAccountWebView { code in dismiss(); onCode(code) }
+            SonyAccountWebView(url: PSAccount.authorizeURL(duid: duid)) { code in onCode(code) }
                 .navigationTitle(L("ps_sign_in_title"))
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common_cancel")) { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common_cancel")) { onCancel() } } }
         }
-        #if os(macOS)
-        // A macOS sheet sizes to its content; WKWebView has no intrinsic size.
-        .frame(width: 640, height: 560)
-        #endif
+        .background(Color.black)
+        .ignoresSafeArea(edges: .bottom)
     }
 }
 
 @MainActor private struct SonyAccountWebView {
+    let url: URL
     let onCode: @MainActor (String) -> Void
     func makeCoordinator() -> Coordinator { Coordinator(onCode: onCode) }
     @MainActor func makeWebView(coordinator: Coordinator) -> WKWebView {
@@ -28,7 +30,7 @@ struct PlayStationSignIn: View {
         configuration.websiteDataStore = .nonPersistent()
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = coordinator
-        view.load(URLRequest(url: PSAccount.authorizeURL()))
+        view.load(URLRequest(url: url))
         return view
     }
     @MainActor final class Coordinator: NSObject, WKNavigationDelegate {

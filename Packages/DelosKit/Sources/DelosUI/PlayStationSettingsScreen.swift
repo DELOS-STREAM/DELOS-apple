@@ -1,6 +1,7 @@
 import AVFAudio
 import DelosData
 import DelosInput
+import DelosPlayStation
 import SwiftUI
 
 /// The console's settings (`PsSettingsScreen` of DELOS for Android) with Settings' rules: a first tap focuses a row and shows
@@ -19,6 +20,14 @@ struct PlayStationSettingsScreen: View {
     @State private var tab = 0
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
+    /// Internet play is on: a PSN sign-in is kept (``PSNTokenStore``); follows its changes.
+    @State private var internetPlay = PSNTokenStore.shared.isSignedIn
+    /// The row focused first: the internet play switch after its sign-in screen, else the tab's first.
+    @State private var startRow: String?
+
+    /// Where the settings return after internet play's sign-in screen (Android's `Screen.PsSettings` startTab and startRow):
+    /// the Network tab and the switch.
+    static var returnTo: (tab: Int, row: String)?
 
     /// The device shows and decodes HDR (``PlayStationStreamTarget/supportsHDR``).
     private let supportsHDR: Bool
@@ -32,6 +41,11 @@ struct PlayStationSettingsScreen: View {
         self.ps5 = ps5
         self.supportsHDR = supportsHDR
         _settings = State(wrappedValue: settings ?? PlayStationSettings(ps5: ps5))
+        if let back = Self.returnTo {
+            Self.returnTo = nil
+            _tab = State(wrappedValue: back.tab)
+            _startRow = State(wrappedValue: back.row)
+        }
     }
 
     static let space = "ps-settings"
@@ -84,8 +98,12 @@ struct PlayStationSettingsScreen: View {
         }
         .task {
             try? await Task.sleep(for: .milliseconds(150))
-            if let first = rows.first { focus.focus(first.id) }
+            if let row = startRow, rows.contains(where: { $0.id == row }) { focus.focus(row) }
+            else if let first = rows.first { focus.focus(first.id) }
             navigator.takeInput(focus, capture: capture)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: PSNTokenStore.changed).receive(on: DispatchQueue.main)) { _ in
+            internetPlay = PSNTokenStore.shared.isSignedIn
         }
         .onDisappear { navigator.releaseInput(focus) }
     }
@@ -192,7 +210,9 @@ struct PlayStationSettingsScreen: View {
     }
 
     private func slide(_ id: String, _ value: Int) {
-        if id == "seekbar_bitrate_kbps" { settings.bitrateKbps = value } else { settings.set(id, value) }
+        if id == "seekbar_bitrate_kbps" { settings.bitrateKbps = value }
+        else if id == "ps_metered_bitrate" { settings.meteredBitrateKbps = value }
+        else { settings.set(id, value) }
     }
 
     private func closePopup() {
@@ -214,6 +234,18 @@ struct PlayStationSettingsScreen: View {
                         settings.microphone = true
                         layers?.feedback?.play(.toggle)
                     } else { toasts?.show(L("ps_microphone_denied"), icon: Symbols.warning, kind: .warning) }
+                }
+            } else if row.id == Self.internetPlayKey {
+                // The switch is the PSN sign-in itself (opt-in): on opens pairing's sign-in screen, off signs this device out
+                if value {
+                    PSNTokenStore.shared.signOut()
+                    internetPlay = false
+                    layers?.feedback?.play(.toggle)
+                    toasts?.show(L("ps_internet_play_off"), icon: Symbols.logout)
+                } else {
+                    Self.returnTo = (tab, row.id)
+                    layers?.feedback?.play(.select)
+                    navigator.push(.playStationInternetSignIn)
                 }
             } else { settings.set(row.id, !value); layers?.feedback?.play(.toggle) }
         case .choice(_, _, let selected):
@@ -247,6 +279,8 @@ struct PlayStationSettingsScreen: View {
         let icon: String = switch key {
         case "ps_auto_bitrate": Symbols.networkCheck
         case "ps_unlock_bitrate": Symbols.manualBitrate
+        case "ps_metered_auto_bitrate": Symbols.meteredNetwork
+        case "ps_internet_handover": Symbols.wifiOff
         case "ps_keyframe_on_loss": Symbols.refresh
         case "ps_visible_loss": Symbols.highQuality
         case "ps_swap_channels": Symbols.swapHoriz
@@ -278,7 +312,7 @@ struct PlayStationSettingsScreen: View {
         [
             Section(titleKey: "settings_section_video", keys: [
                 "list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr",
-                "ps_unlock_bitrate",
+                "ps_unlock_bitrate", "ps_metered_bitrate", "ps_metered_auto_bitrate",
             ]),
             Section(titleKey: "settings_section_timing", keys: ["frame_pacing"]),
         ],
@@ -292,7 +326,12 @@ struct PlayStationSettingsScreen: View {
             Section(titleKey: "settings_native_section_statistics", keys: ["checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"]),
         ],
         // Network
-        [Section(titleKey: "settings_section_network", keys: ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss"])],
+        [
+            Section(titleKey: "settings_section_network", keys: ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss"]),
+            // Internet play (a PS5; not on Apple TV, which has no web view for Sony's sign-in): the opt-in that keeps a PSN
+            // sign-in, and the handover of a home stream to it
+            Section(titleKey: "ps_settings_section_internet", keys: [internetPlayKey, "ps_internet_handover"]),
+        ],
         // Controller
         [
             Section(titleKey: "settings_section_controllers", keys: ["seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad"]),
@@ -319,12 +358,26 @@ struct PlayStationSettingsScreen: View {
     private var rows: [SettingRow] {
         Self.tabSections[tab].flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
-                guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr),
+                guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr), Self.shows(key, ps5: ps5),
                       ps5 || !PlayStationSettings.ps5Only.contains(key), var row = row(key) else { return nil }
                 row.section = L(section.titleKey)
                 return row
             }
         }
+    }
+
+    /// The internet play switch's row id: not a stored setting, it is on while a PSN sign-in is kept.
+    static let internetPlayKey = "ps_internet_play"
+
+    /// Internet play's rows show for a PS5 only (a PS4 keeps the LAN path), and not on Apple TV: it has no web view for
+    /// Sony's sign-in (a technical limit; docs/ARCHITECTURE.md).
+    static func shows(_ key: String, ps5: Bool) -> Bool {
+        guard key == internetPlayKey || key == "ps_internet_handover" else { return true }
+        #if os(tvOS)
+        return false
+        #else
+        return ps5
+        #endif
     }
 
     /// Whether `key` has a row on this device. HDR only where the device shows and decodes it, as Android leaves out the rows
@@ -342,6 +395,20 @@ struct PlayStationSettingsScreen: View {
             row.enabled = !settings.autoBitrate
             return row
         case "ps_keyframe_on_loss": return toggle(key, "ps_settings_keyframe_title", "ps_settings_keyframe_description")
+        case "ps_metered_bitrate":
+            let help = L("ps_settings_metered_bitrate_description")
+            return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.meteredNetwork, label: L("title_seekbar_metered_bitrate"),
+                              value: .slider(value: settings.meteredBitrateKbps, range: 2000...50000, step: PlayStationSettings.meteredBitrateStepKbps,
+                                             divisor: 1000, unit: " Mbit/s"), help: help)
+        case "ps_metered_auto_bitrate":
+            return toggle(key, "ps_settings_metered_auto_bitrate_title", "ps_settings_metered_auto_bitrate_description")
+        case Self.internetPlayKey:
+            return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.public, label: L("ps_settings_internet_play_title"),
+                              value: .toggle(internetPlay), help: L("ps_settings_internet_play_description"))
+        case "ps_internet_handover":
+            var row = toggle(key, "ps_settings_internet_handover_title", "ps_settings_internet_handover_description")
+            row.enabled = internetPlay
+            return row
         case "ps_visible_loss": return toggle(key, "ps_settings_visible_loss_title", "ps_settings_visible_loss_description")
         case "ps_touchscreen_touchpad": return toggle(key, "ps_settings_touchscreen_touchpad_title", "ps_settings_touchscreen_touchpad_description")
         case "ps_gyro_aim":

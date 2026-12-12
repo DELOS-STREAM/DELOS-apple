@@ -57,6 +57,8 @@ public enum ConsoleStage: Sendable, Equatable {
     case wake
     /// The network test and the Remote Play stream's handshake, up to the first picture's format.
     case session
+    /// A step of internet play by its stage name (PsRemoteStep.stage of DELOS for Android, e.g. "ps internet nat").
+    case internet(String)
 }
 
 /// One report of the core, in the order the core made them.
@@ -66,6 +68,9 @@ public enum StreamEvent: Sendable, Equatable {
     case stageFailed(StreamStage, errorCode: Int32)
     /// A console stream's own step (it has no core stages): the loader's next line.
     case consoleStage(ConsoleStage)
+    /// A message for the player while the stream starts or runs (a console's metered network or handover; Android's
+    /// `displayMessage`).
+    case notice(String)
     /// All stages are done; video and audio flow.
     case connectionStarted
     case connectionStatus(ConnectionStatus)
@@ -95,6 +100,9 @@ public enum StreamError: Error, Sendable, Equatable {
     case stageFailed(StreamStage, errorCode: Int32)
     /// The PlayStation console refused its control session; retain the HTTP and application codes for Details.
     case playStationRefused(status: Int, reason: UInt64?, detail: String)
+    /// Internet play stopped: [stage] names the step and the reason, in the player's language (PsInternetRoute.failedStage
+    /// of DELOS for Android).
+    case playStationInternet(stage: String, detail: String)
     /// The starting task was cancelled or `stop()` was called during the start.
     case cancelled
 }

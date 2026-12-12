@@ -224,8 +224,106 @@ actor PSNetworkConnection {
     }
 }
 
-/// The ctrl channel (4.1–4.5): session init for the nonce, then the ctrl request and its binary messages.
-/// Owns the connection and both encryption counters; receiveMessage answers heartbeats and reports other messages.
+/// How the ctrl channel reaches the console (PsCtrlTransport of DELOS for Android): TCP on the LAN
+/// (``PSTCPControlTransport``), RUDP over the internet (Remote/). Session init is one request and its answer; the ctrl
+/// request's answer opens a channel that carries the binary ctrl messages (header ‖ body).
+protocol PSControlTransport: Sendable {
+    /// host:port for the `Host` headers.
+    var hostHeader: String { get }
+    /// Extra steps of the local crypt counter right after the ctrl request is built (internet play on a PS5, 9.10).
+    var ctrlCounterSkip: UInt64 { get }
+    /// Sends the session init request; returns the console's answer (its header).
+    func sessionInit(_ request: [UInt8]) async throws -> PSHTTPResponse
+    /// Sends the ctrl request; returns the answer, after which the channel stays open.
+    func openCtrl(_ request: [UInt8]) async throws -> PSHTTPResponse
+    /// Sends one ctrl message.
+    func write(_ message: [UInt8]) async throws
+    /// The next ctrl message (header ‖ body), or nil when the channel ended.
+    func read() async throws -> [UInt8]?
+    /// Ends the channel and wakes a pending call.
+    func close() async
+}
+
+/// The LAN ctrl transport: a TCP connection per request to [port] (9295); the ctrl one is held for the whole session.
+actor PSTCPControlTransport: PSControlTransport {
+    private let host: String
+    private let port: UInt16
+    private var connection: PSNetworkConnection?
+    private var opening: PSNetworkConnection?
+    private var closed = false
+    nonisolated let hostHeader: String
+    nonisolated var ctrlCounterSkip: UInt64 { 0 }
+
+    init(host: String, port: UInt16) {
+        self.host = host
+        self.port = port
+        hostHeader = "\(host):\(port)"
+    }
+
+    private func connect() async throws -> PSNetworkConnection {
+        guard !closed else { throw PSControlError.closed }
+        let c = PSNetworkConnection(host: host, port: port, udp: false)
+        opening = c
+        try await c.connect(timeout: 5)
+        guard !closed else { await c.close(); throw PSControlError.closed }
+        return c
+    }
+
+    func sessionInit(_ request: [UInt8]) async throws -> PSHTTPResponse {
+        let c = try await connect()
+        do {
+            try await c.send(Data(request))
+            let r = try await c.readResponse(timeout: 5)
+            await c.close()
+            opening = nil
+            return r
+        } catch {
+            await c.close()
+            throw error
+        }
+    }
+
+    func openCtrl(_ request: [UInt8]) async throws -> PSHTTPResponse {
+        let c = try await connect()
+        do {
+            try await c.send(Data(request))
+            let r = try await c.readResponse(timeout: 5)
+            opening = nil
+            guard !closed else { throw PSControlError.closed }
+            if r.status == 200 { connection = c } else { await c.close() }
+            return r
+        } catch {
+            await c.close()
+            throw error
+        }
+    }
+
+    func write(_ message: [UInt8]) async throws {
+        guard let connection else { throw PSControlError.closed }
+        try await connection.send(Data(message))
+    }
+
+    func read() async throws -> [UInt8]? {
+        guard let connection else { return nil }
+        let header = try await connection.readExactly(8)
+        let (_, length) = try PSControlSession.frameHeader(Array(header))
+        return Array(header) + Array(try await connection.readExactly(length))
+    }
+
+    func close() async {
+        closed = true
+        let active = connection
+        let pending = opening
+        connection = nil
+        opening = nil
+        await active?.close()
+        await pending?.close()
+    }
+}
+
+/// The ctrl channel (4.1–4.5): session init for the nonce, then the ctrl request and its binary messages, over its
+/// [transport] (TCP on the LAN, RUDP over the internet). Owns both encryption counters; receiveMessage answers heartbeats
+/// and reports other messages.
 public actor PSControlSession {
     public struct Message: Sendable, Equatable {
         public let type: UInt16
@@ -236,6 +334,8 @@ public actor PSControlSession {
     public static let heartbeatRequest: UInt16 = 0x00fe
     public static let heartbeatReply: UInt16 = 0x01fe
     public static let loginPINRequest: UInt16 = 0x0004
+    /// The console's login result (byte 0: 0 when it succeeded); a PS5 sends it right after connecting.
+    public static let login: UInt16 = 0x0005
     public static let gotoBed: UInt16 = 0x0050
     public static let micToggle: UInt16 = 0x0036
     public static let micConnect: UInt16 = 0x0030
@@ -243,42 +343,40 @@ public actor PSControlSession {
     public static let enableDualSense: UInt16 = 0x0013
     public static let dualSenseConnect: UInt16 = 0x0011
 
-    private let host: String
-    private let port: UInt16
+    private let transport: any PSControlTransport
     public let console: PSRegisteredConsole
     private let codec: PSCodec
-    private var connection: PSNetworkConnection?
-    private var opening: PSNetworkConnection?
     private var crypt: RPCrypt?
     private var localCounter: UInt64 = 0
     private var remoteCounter: UInt64 = 0
     private var receiving = false
+    private var started = false
     private var generation: UInt64 = 0
     public private(set) var serverType = -1
     /// The session's RP crypt once ctrl is open (PSSession hands it to the stream).
     var currentCrypt: RPCrypt? { crypt }
 
     public init(host: String, port: UInt16 = 9295, console: PSRegisteredConsole, codec: PSCodec = .hevc) {
-        self.host = host
-        self.port = port
+        self.init(transport: PSTCPControlTransport(host: host, port: port), console: console, codec: codec)
+    }
+
+    init(transport: any PSControlTransport, console: PSRegisteredConsole, codec: PSCodec = .hevc) {
+        self.transport = transport
         self.console = console
         self.codec = codec
     }
 
     /// Session init then ctrl; returns after the console accepted the ctrl request.
     public func open(did: [UInt8] = PSControlSession.newDID()) async throws {
-        guard opening == nil, connection == nil else { throw PSControlError.invalidResponse("session already open") }
+        guard !started else { throw PSControlError.invalidResponse("session already open") }
         guard did.count == 32, console.morning.count == 16 else { throw PSControlError.invalidResponse("invalid session credentials") }
+        started = true
         generation &+= 1
         let current = generation
         let target = console.target
-        let initial = PSNetworkConnection(host: host, port: port, udp: false)
-        opening = initial
+        let host = transport.hostHeader
         do {
-            try await initial.connect(timeout: 5)
-            try await initial.send(Data(Self.initialRequest(host: host, port: port, console: console).utf8))
-            let response = try await initial.readResponse(timeout: 5)
-            await initial.close()
+            let response = try await transport.sessionInit(Array(Self.initialRequest(hostHeader: host, console: console).utf8))
             guard response.status == 200 else { throw PSControlError.refused("session", status: response.status, reason: response.reason) }
             guard let text = response.header("RP-Nonce"), let nonce = Data(base64Encoded: text), nonce.count == 16 else {
                 throw PSControlError.invalidResponse("missing or invalid nonce")
@@ -288,11 +386,7 @@ public actor PSControlSession {
             try await Task.sleep(for: .milliseconds(10))
             guard generation == current else { throw PSControlError.closed }
             let headers = Self.ctrlHeaders(crypt: crypt, registKey: console.registKey, did: did, codec: codec)
-            let control = PSNetworkConnection(host: host, port: port, udp: false)
-            opening = control
-            try await control.connect(timeout: 5)
-            try await control.send(Data(try Self.controlRequest(host: host, port: port, target: target, headers: headers.values).utf8))
-            let answer = try await control.readResponse(timeout: 5)
+            let answer = try await transport.openCtrl(Array(try Self.controlRequest(hostHeader: host, target: target, headers: headers.values).utf8))
             guard answer.status == 200 else { throw PSControlError.refused("ctrl", status: answer.status, reason: answer.reason) }
             guard answer.header("RP-Prohibit") != "1" else { throw PSControlError.invalidResponse("this content cannot be streamed") }
             guard generation == current else { throw PSControlError.closed }
@@ -306,47 +400,40 @@ public actor PSControlSession {
                 remote = 1
             }
             self.crypt = crypt
-            localCounter = headers.nextCounter
+            localCounter = headers.nextCounter + transport.ctrlCounterSkip
             remoteCounter = remote
             serverType = type
-            connection = control
-            opening = nil
         } catch {
-            if generation == current {
-                let pending = opening
-                opening = nil
-                await pending?.close()
-            }
-            await initial.close()
+            if generation == current { await transport.close() }
             throw error
         }
     }
 
     public func send(type: UInt16, payload: [UInt8] = []) async throws {
-        guard let connection, let crypt else { throw PSControlError.closed }
+        guard let crypt else { throw PSControlError.closed }
         let body: [UInt8]
         if payload.isEmpty { body = [] } else {
             body = crypt.encrypt(localCounter, payload)
             localCounter &+= 1
         }
-        try await connection.send(Data(Self.frame(type: type, payload: body)))
+        try await transport.write(Self.frame(type: type, payload: body))
     }
 
     /// Reads one non-heartbeat message. Only one reader may be active; writes can proceed while it awaits the network.
     public func receiveMessage() async throws -> Message {
         guard !receiving else { throw PSControlError.invalidResponse("ctrl already has a reader") }
-        guard let connection, let crypt else { throw PSControlError.closed }
+        guard let crypt else { throw PSControlError.closed }
         let current = generation
         receiving = true
         defer { receiving = false }
         while true {
-            let header = try await connection.readExactly(8)
-            let (type, length) = try Self.frameHeader(Array(header))
-            let bytes = try await connection.readExactly(length)
-            guard generation == current else { throw PSControlError.closed }
+            guard let message = try await transport.read(), message.count >= 8 else { throw PSControlError.closed }
+            let (type, _) = try Self.frameHeader(Array(message.prefix(8)))
+            guard generation == current, self.crypt != nil else { throw PSControlError.closed }
+            let bytes = Array(message.dropFirst(8))
             let payload: [UInt8]
             if bytes.isEmpty { payload = [] } else {
-                payload = crypt.decrypt(remoteCounter, Array(bytes))
+                payload = crypt.decrypt(remoteCounter, bytes)
                 remoteCounter &+= 1
             }
             if type == Self.heartbeatRequest { try await send(type: Self.heartbeatReply) }
@@ -356,14 +443,9 @@ public actor PSControlSession {
 
     public func close() async {
         generation &+= 1
-        let active = connection
-        let pending = opening
-        connection = nil
-        opening = nil
         crypt = nil
         serverType = -1
-        await active?.close()
-        await pending?.close()
+        await transport.close()
     }
 
     /// A fresh device id: a fixed 10-byte prefix, 16 random bytes, 6 zero bytes (4.3).
@@ -398,16 +480,16 @@ public actor PSControlSession {
         return (out, counter)
     }
 
-    static func initialRequest(host: String, port: UInt16, console: PSRegisteredConsole) -> String {
+    static func initialRequest(hostHeader host: String, console: PSRegisteredConsole) -> String {
         let target = console.target
         let path = target.isPre10 ? "/sce/rp/session" : target.sessionPrefix + "init"
-        return "GET \(path) HTTP/1.1\r\nHost: \(host):\(port)\r\nUser-Agent: remoteplay Windows\r\nConnection: close\r\nContent-Length: 0\r\n" +
+        return "GET \(path) HTTP/1.1\r\nHost: \(host)\r\nUser-Agent: remoteplay Windows\r\nConnection: close\r\nContent-Length: 0\r\n" +
             "RP-Registkey: \(registKeyHeader(console.registKey))\r\nRp-Version: \(target.rpVersion)\r\n\r\n"
     }
 
     /// The ctrl request with the encrypted values of ``ctrlHeaders(crypt:registKey:did:codec:)``. Throws
     /// ``PSControlError/invalidRequest(_:)`` when RP-Auth, RP-Did or RP-OSType is missing or a header comes twice.
-    static func controlRequest(host: String, port: UInt16, target: PSTarget, headers: [(String, String)]) throws -> String {
+    static func controlRequest(hostHeader host: String, target: PSTarget, headers: [(String, String)]) throws -> String {
         var values: [String: String] = [:]
         for (name, value) in headers {
             guard values.updateValue(value, forKey: name) == nil else { throw PSControlError.invalidRequest("\(name) twice") }
@@ -417,7 +499,7 @@ public actor PSControlSession {
             return value
         }
         let path = target.isPre10 ? "/sce/rp/session/ctrl" : target.sessionPrefix + "ctrl"
-        var head = "GET \(path) HTTP/1.1\r\nHost: \(host):\(port)\r\nUser-Agent: remoteplay Windows\r\nConnection: keep-alive\r\nContent-Length: 0\r\n"
+        var head = "GET \(path) HTTP/1.1\r\nHost: \(host)\r\nUser-Agent: remoteplay Windows\r\nConnection: keep-alive\r\nContent-Length: 0\r\n"
         head += "RP-Auth: \(try required("RP-Auth"))\r\nRP-Version: \(target.rpVersion)\r\nRP-Did: \(try required("RP-Did"))\r\nRP-ControllerType: 3\r\nRP-ClientType: 11\r\n"
         head += "RP-OSType: \(try required("RP-OSType"))\r\nRP-ConPath: 1\r\n"
         if target.isPS5 { head += "RP-PadProcNo: 3\r\n" }
