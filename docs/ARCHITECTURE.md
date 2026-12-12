@@ -602,19 +602,16 @@ The upscaler is **DELOS Pearl** (Settings → Display: `checkbox_sgsr`, `list_sg
 Resolution 1 kind, with steps for stream video (a light deblocking of the decoder's block grid, a light smoothing, a
 sharpen and a clarity lift behind a noise gate) whose strengths a tiny trained net picks for every part of the picture
 (owner, 2026-12-11).
-Its Mode row offers three methods: Pearl (`pearl`), MetalFX Spatial (`standard`) and Sharpen only (`sharpen`). MetalFX
-Spatial exists only on Apple; it stays next to Pearl by the owner's decision of 2026-12-11, so the two can be compared on
-the devices. It is the default when the upscaler is switched on, as before Pearl. A stored `pearl` or `sharpen` stays;
-`standard`, the retired MetalFX modes before it and unknown values read as MetalFX Spatial (`UpscalerMode(value:)`,
-`SettingKey.migrated`). Pearl's compute kernels run on every Metal GPU the app supports; MetalFX Spatial falls back to
-Sharpen only where its scaler is missing (below). The input is the decoded picture converted to RGB at the stream's size,
-its top row first: 8-bit, or half floats for 10-bit streams, which keep HDR's encoded PQ/HLG values in 0–1. The spatial
-scaler runs in MetalFX's perceptual colour mode.
+Its Mode row offers Pearl (`pearl`, the default) and Sharpen only (`sharpen`), as on Android. MetalFX Spatial
+(`standard`), which DELOS for Apple offered next to Pearl from 2026-12-11 so the two could be compared, was removed on
+2026-12-12 once Pearl was final (owner, DELOS-android #116). A stored `pearl` or `sharpen` stays; `standard`, the older
+MetalFX modes and unknown values read as Pearl (`UpscalerMode(value:)`, `SettingKey.migrated`). Pearl's compute kernels
+run on every Metal GPU the app supports. The input is the decoded picture converted to RGB at the stream's size, its top
+row first: 8-bit, or half floats for 10-bit streams, which keep HDR's encoded PQ/HLG values in 0–1.
 
 | Mode (`UpscalerMode`) | Passes |
 |---|---|
 | DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of seven kernels (`PearlShaders.metal`): `pearlDeblock` at the stream's size, `pearlNetFeatures`, `pearlNetContext` and `pearlNetHeads` at half of it, `pearlSmooth` and `pearlDetail` at the stream's size with the Sharpness setting, `pearlUpscale` into the output at the internal size. Then `presentFragment` samples it into the picture's place (bilinear only) |
-| MetalFX Spatial (`standard`) | `MTLFXSpatialScaler` from the stream's RGB picture to the scaler size, then `casFragment` (FidelityFX CAS on the five-sample cross at the sharpness) samples it into the picture's place |
 | Sharpen only (`sharpen`) | No scaling: `casFragment` (FidelityFX CAS on the five-sample cross) at the stream's size, then a plain bilinear presentation |
 
 `PearlFilter` and `PearlNet` (DelosMedia) are the CPU references of the kernels and the one place their constants are
@@ -711,42 +708,29 @@ kernels run in 16 × 16 threadgroups too.
 The Sharpness setting (default 0) is extra sharpening (`UpscalerSettings.effectiveSharpness`, Android's
 `effectiveSharpness`): with Pearl it adds to the net's maps, 0.3 × setting to the detail strength (capped at 1.4) and 0.15
 × setting to the clarity (`PearlNet.sharpnessDetail`, `sharpnessClarity`), and the presentation only resamples
-(Android's `supersample_present.frag`); MetalFX Spatial, which has no sharpening of its own, and Sharpen only start from
-50 % (`50 + setting / 2`; MetalFX's CAS strength was 50 % by default before Pearl).
+(Android's `supersample_present.frag`); Sharpen only starts from 50 % (`50 + setting / 2`).
 
 `UpscalerDimensions` gives the presentation size (the picture's rectangle, even) and the internal size: a stream that
 already has the presentation size (within 2 pixels) is supersampled at 4/3 of it at level 1 ("1.33×") and twice it at
 level 2, within 3840 × 3840, 3840 × 2160 pixels and the GPU's texture limit; otherwise the internal size is the
 presentation size, which Pearl writes directly (Stretch included). Pearl's pictures and the net's textures are made again
 when the stream's size or bit depth changes, its upscaled picture and its output when the internal size or bit depth changes.
-MetalFX writes the stream enlarged by one factor on both axes (`MetalUpscaler.scalerOutput`): the smaller of the two
-factors to the internal size (the presentation stretches the rest for Stretch). MetalFX only enlarges: a stream as large
-as the picture or larger skips the scaler and is sampled into it by `casFragment` directly. The scaler and its texture are
-made again when the sizes or bit depth change. A drawing of the same frame again (a resize, the arrival) presents the
-upscaled picture again unless the Sharpness changed for Pearl or Sharpen only, which sharpen before the presentation;
-during the arrival the upscaled picture is what the arrival poses.
+A drawing of the same frame again (a resize, the arrival) presents the upscaled picture again unless the Sharpness
+changed, which Pearl and Sharpen only apply before the presentation; during the arrival the upscaled picture is what the
+arrival poses.
 
-The sizes the user sees come from the same rule before a frame is drawn: `UpscalerSizes.plan` composes `PictureGeometry`,
-`UpscalerDimensions.plan` and, for MetalFX Spatial, `MetalUpscaler.scalerOutput` for a stream on a display, and the
-drawing reports `UpscalerSizes` in the counters. `UpscalerSizePlan` (DelosUI) holds the stream, the display's panel in
-landscape, the scale mode and `MetalFXSupport`; `UpscalerSizeText`
+The sizes the user sees come from the same rule before a frame is drawn: `UpscalerSizes.plan` composes `PictureGeometry`
+and `UpscalerDimensions.plan` for a stream on a display, and the drawing reports `UpscalerSizes` in the counters.
+`UpscalerSizePlan` (DelosUI) holds the stream, the display's panel in landscape and the scale mode; `UpscalerSizeText`
 words it. Settings adds a note to the resolution, upscaler and mode rows
 ("Upscaler: 1440 × 1080 → 2752 × 2064 on this display.", supersampled, or not enlarged), names each supersampling level
 with the size it renders a display-sized stream at ("1.33× · 3226 × 2224"; the bare factor where the size is over the
 limit) and says when the stream is not at the display's size. The impact chips of the supersampling row dim while it does
-nothing; the mode row's GPU chip is Medium for Pearl and Low for MetalFX Spatial and Sharpen only (Android's `SettingsImpact.kt`). The stream
+nothing; the mode row's GPU chip is Medium for Pearl and Low for Sharpen only (Android's `SettingsImpact.kt`). The stream
 menu's Enabled row carries the same note and its level row the same names; it keeps the level row
 while the stream has the picture's size and a level fits
 (Android's `isSupersamplingMode`), so a 2× that does not fit can go back to 1.33×. On a 13" iPad Pro (2752 × 2064) the
 display's own resolution fits neither level (4/3 is 3668 × 2752), on an 11" iPad Pro (2420 × 1668) only 1.33×.
-
-Availability (`MetalFXSupport`): MetalFX is part of iOS, iPadOS and macOS, where `supportsDevice` decides per GPU, and of
-tvOS only from 27.1 (the scalers' API is `tvos(27.1)` in the SDK; the app targets tvOS 18). The simulators' SDKs have no
-MetalFX framework, so the code is compiled out there (`canImport(MetalFX)`). Where the spatial scaler is missing the drawer
-runs Sharpen only instead of MetalFX Spatial and `upscalerStatus` reports unavailable (the stream menu says so); Settings
-adds a note to the mode and supersampling rows (`StreamDevice.metalFX`, `help_note_metalfx_unavailable`).
-DELOS Pearl and Sharpen only need no MetalFX. The mode's label "MetalFX Spatial" is Apple's product name and is not
-translated; its strings are Apple-only (`tools/l10n/apple_only.json`).
 
 Names and icons follow Android: the Settings row is "DELOS Pearl" with "Upscaler" under it and the Beta badge, and search
 still finds it by "upscaler"; the stream menu's tile is "Upscaler" (or "Supersampling") with the Pearl glyph (U+F158,
@@ -876,9 +860,7 @@ fabricate presentation timestamps. Flush rejects stale feedback while outstandin
 callback-to-submission time, CPU submission deadline misses (`over`), GPU failures and completion after estimated
 presentation (`late`), and drawable presentation offset/loss. Counter samples measure elapsed fragment stage time of
 render passes and the whole of DELOS Pearl's compute pass (`pearl`); `GPUPassTimer` converts them with the CPU's
-nanoseconds from `sampleTimestamps`. MetalFX encodes its own passes without a descriptor, so they are not sampled: with
-MetalFX Spatial the residual time is `fx`, otherwise `rest`; neither can be attributed to one pass, MetalFX alone or the
-compositor. Persisted
+nanoseconds from `sampleTimestamps`. The residual time is `rest`; it cannot be attributed to one pass or the compositor. Persisted
 windows are aggregates, not correlated per-frame traces. The modeled jitter tests cannot establish sustained
 120 FPS or decoded-to-display latency on physical iPad/iPhone hardware.
 

@@ -10,7 +10,7 @@ import Synchronization
 /// not queue selection or command-buffer submission.
 ///
 /// The second path of decision L4 and the default (``RendererChoice``). It is where the launch scene's arrival
-/// (``LaunchArrival``), the upscalers (DELOS Pearl, MetalFX Spatial and Sharpen only: ``MetalUpscaler``), the scale
+/// (``LaunchArrival``), the upscalers (DELOS Pearl and Sharpen only: ``MetalUpscaler``), the scale
 /// modes, HDR tone mapping (issue #11) and PyroWave (issue #13) draw.
 ///
 /// `CAMetalDisplayLink` exists on iOS and tvOS 17, and on macOS 14 (the app's minimum is 15), so the Mac needs no second

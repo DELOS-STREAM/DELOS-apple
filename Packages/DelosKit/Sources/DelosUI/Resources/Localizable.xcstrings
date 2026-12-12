@@ -36165,61 +36165,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zvětší stream s nižším rozlišením na velikost displeje, nebo ho jen zostří (Režim). Stojí výkon GPU. Změny z menu platí jednu relaci."
+            "value": "Použije DELOS Pearl, vlastní upscaler týmu DELOS, ke zvětšení streamu s nižším rozlišením na tomto zařízení. Malá neuronová síť, kterou tým natrénoval, ho přizpůsobí každé části obrazu i bitrate streamu: vyčistí kompresi a textury nechá ostré. Stojí to výkon GPU. Změny v nabídce streamu se uloží pro danou aplikaci."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skaliert einen Stream mit niedrigerer Auflösung auf die Display-Größe hoch oder schärft ihn nur (Modus). Kostet GPU-Zeit. Änderungen im Menü gelten eine Sitzung lang."
+            "value": "Vergrößert mit DELOS Pearl, dem eigenen Upscaler des DELOS-Teams, einen Stream mit niedrigerer Auflösung auf diesem Gerät. Ein kleines neuronales Netz, das das Team trainiert hat, passt ihn an jeden Bildbereich und an die Bitrate des Streams an: Er bereinigt Kompressionsspuren und hält Texturen scharf. Das kostet GPU-Zeit. Änderungen im Stream-Menü werden für diese App gespeichert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscales a lower-resolution stream to the display size, or only sharpens it (Mode). Costs GPU time. Menu changes last one session."
+            "value": "Uses DELOS Pearl, the DELOS team's own upscaler, to enlarge a lower-resolution stream on this device. A small neural network the team trained adapts it to each part of the picture and to the stream's bitrate: it cleans up compression and keeps texture sharp. It costs GPU time. Changes made in the stream menu are saved for that app."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escala un stream de menor resolución al tamaño de la pantalla, o solo le aplica nitidez (Modo). Consume tiempo de GPU. Los cambios desde el menú duran una sesión."
+            "value": "Usa DELOS Pearl, el escalador propio del equipo de DELOS, para ampliar un stream de menor resolución en este dispositivo. Una pequeña red neuronal entrenada por el equipo lo adapta a cada parte de la imagen y al bitrate del stream: limpia la compresión y mantiene nítidas las texturas. Consume GPU. Los cambios del menú del stream se guardan para esa aplicación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscale un stream en basse résolution à la taille de l’écran, ou l’accentue seulement (Mode). Coûte du GPU. Les changements du menu durent une session."
+            "value": "Utilise DELOS Pearl, l’upscaler conçu par l’équipe DELOS, pour agrandir un stream de plus faible résolution sur cet appareil. Un petit réseau neuronal entraîné par l’équipe l’adapte à chaque zone de l’image et au débit du stream : il nettoie la compression et garde les textures nettes. Cela coûte du temps GPU. Les changements faits dans le menu du stream sont enregistrés pour cette application."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "低解像度のストリームをディスプレイのサイズにアップスケールするか、シャープ化のみを行います（モード）。GPU時間を消費します。メニューでの変更は1セッションのみ有効です。"
+            "value": "DELOS チーム独自のアップスケーラー DELOS Pearl で、このデバイス上で低い解像度のストリームを拡大します。チームが学習させた小さなニューラルネットワークが映像の各部分とストリームのビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。GPU の負荷が増えます。ストリームメニューでの変更はそのアプリに保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "낮은 해상도의 스트림을 디스플레이 크기로 업스케일하거나 선명화만 해요 (모드). GPU 시간을 써요. 메뉴에서 바꾼 내용은 한 세션 동안만 유지돼요."
+            "value": "DELOS 팀이 직접 만든 업스케일러 DELOS Pearl로 이 기기에서 낮은 해상도의 스트림을 키워요. 팀이 학습시킨 작은 신경망이 화면의 각 부분과 스트림의 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. GPU를 더 써요. 스트림 메뉴에서 바꾼 내용은 그 앱에 저장돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faz upscale de um stream de menor resolução para o tamanho da tela, ou só aumenta a nitidez (Modo). Consome GPU. Mudanças pelo menu valem por uma sessão."
+            "value": "Usa o DELOS Pearl, upscaler próprio da equipe DELOS, para ampliar um stream de resolução menor neste dispositivo. Uma pequena rede neural treinada pela equipe o adapta a cada parte da imagem e ao bitrate do stream: limpa a compressão e mantém as texturas nítidas. Usa GPU. As mudanças feitas no menu do stream são salvas para esse app."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Апскейлить стрім нижчої роздільної здатності до розміру екрана або лише підвищує різкість (Режим апскейлера). Навантажує GPU. Зміни з меню діють одну сесію."
+            "value": "Використовує DELOS Pearl, власний апскейлер команди DELOS, щоб збільшити трансляцію нижчої роздільності на цьому пристрої. Невелика нейронна мережа, яку навчила команда, підлаштовує його під кожну частину зображення й бітрейт трансляції: він прибирає сліди стиснення й зберігає текстури чіткими. Це навантажує GPU. Зміни в меню трансляції зберігаються для цієї програми."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将较低分辨率的串流超分到屏幕尺寸，或仅进行锐化（模式）。会占用 GPU 时间。在菜单中的更改仅在本次会话内有效。"
+            "value": "在此设备上用 DELOS 团队自己开发的超分 DELOS Pearl 放大较低分辨率的串流。团队训练的小型神经网络会根据画面的每个部分和串流码率进行调整：清除压缩痕迹，同时保持纹理清晰。会占用 GPU。在串流菜单中的更改会为该应用保存。"
           }
         }
       }
@@ -37270,61 +37270,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide odhadne pohyb mezi dvěma nejnovějšími snímky videa a mezi ně vloží plynulé mezisnímky. Čeká přitom na další snímek, což trochu přidá na latenci. Nejlépe funguje se hrou v 60 fps; rychlý pohyb při 30 fps může ukázat artefakty. Vyžaduje vykreslování přes Metal. Zobrazené fps omezuje obnovovací frekvence displeje."
+            "value": "DELOS Tide je vlastní interpolace snímků týmu DELOS pro streamované video. Odhadne pohyb mezi dvěma nejnovějšími snímky streamu a dopočítá snímky mezi nimi, takže pohyb působí plynuleji; každý snímek hry se ukáže o kousek později. Nejlépe se hrou na 60 fps; rychlý pohyb na 30 fps může mít artefakty. Vyžaduje vykreslování přes Metal. Počet zobrazených snímků omezuje obnovovací frekvence displeje."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide schätzt die Bewegung zwischen den beiden neuesten Videobildern und zeigt flüssige Zwischenbilder. Es wartet dafür auf das nächste Bild, was etwas Latenz hinzufügt. Am besten mit einem Spiel in 60 fps; schnelle Bewegung bei 30 fps kann Artefakte zeigen. Erfordert den Metal-Renderer. Die Bildwiederholrate des Displays begrenzt die angezeigte Bildrate."
+            "value": "DELOS Tide ist die eigene Bildinterpolation des DELOS-Teams für gestreamtes Video. Sie schätzt die Bewegung zwischen den zwei neuesten Bildern des Streams und berechnet die Bilder dazwischen, sodass Bewegung flüssiger wirkt; jedes Spielbild erscheint etwas später. Am besten bei Spielen mit 60 fps; schnelle Bewegungen bei 30 fps können Artefakte zeigen. Erfordert den Metal-Renderer. Die Bildwiederholrate begrenzt die angezeigte Bildrate."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide estimates the motion between the two newest video frames and shows smooth frames in between. It waits for the next frame, which adds a little latency. Best with a game at 60 fps; fast motion at 30 fps can show artefacts. Requires the Metal renderer. The display refresh rate limits the shown frame rate."
+            "value": "DELOS Tide is the DELOS team's own frame interpolation for streamed video. It estimates the motion between the two newest frames of the stream and makes the frames in between, so motion looks smoother; each game frame is shown a little later. Best with a game at 60 fps; fast motion at 30 fps can show artefacts. Requires the Metal renderer. The display refresh rate limits the shown frame rate."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide estima el movimiento entre los dos fotogramas de vídeo más recientes y muestra fotogramas intermedios fluidos. Para ello espera al siguiente fotograma, lo que añade un poco de latencia. Funciona mejor con un juego a 60 fps; el movimiento rápido a 30 fps puede mostrar artefactos. Requiere el renderizador Metal. La frecuencia de actualización de la pantalla limita la tasa de fotogramas mostrada."
+            "value": "DELOS Tide es la interpolación de fotogramas propia del equipo de DELOS para vídeo transmitido. Estima el movimiento entre los dos fotogramas más recientes del stream y calcula los intermedios, así el movimiento se ve más fluido; cada fotograma del juego se muestra un poco más tarde. Funciona mejor a 60 fps; el movimiento rápido a 30 fps puede mostrar artefactos. Requiere el renderizador Metal. La frecuencia de la pantalla limita los fotogramas mostrados."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide estime le mouvement entre les deux images vidéo les plus récentes et affiche des images intermédiaires fluides. Il attend pour cela l'image suivante, ce qui ajoute un peu de latence. Idéal avec un jeu à 60 fps ; un mouvement rapide à 30 fps peut montrer des artefacts. Nécessite le moteur de rendu Metal. La fréquence de rafraîchissement de l'écran limite la fréquence d'images affichée."
+            "value": "DELOS Tide est l’interpolation d’images conçue par l’équipe DELOS pour la vidéo diffusée. Elle estime le mouvement entre les deux images les plus récentes du stream et calcule les images intermédiaires : le mouvement paraît plus fluide, et chaque image du jeu s’affiche un peu plus tard. Idéal pour un jeu à 60 fps ; les mouvements rapides à 30 fps peuvent présenter des artefacts. Nécessite le moteur Metal. La fréquence de l’écran limite le nombre d’images affichées."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide は最新の 2 つの映像フレーム間の動きを推定し、その間に滑らかなフレームを表示します。次のフレームを待つため、遅延がわずかに増えます。60 fps のゲームで最も効果的です。30 fps の速い動きではアーティファクトが出ることがあります。Metal レンダラーが必要です。表示されるフレームレートはディスプレイのリフレッシュレートで制限されます。"
+            "value": "DELOS Tide は DELOS チーム独自のストリーム映像用フレーム補間です。ストリームの最新 2 フレーム間の動きを推定して中間のフレームを作るため、動きが滑らかに見えます。ゲームの各フレームは少し遅れて表示されます。60 fpsのゲームに最適です。30 fpsの高速な動きでは乱れが生じる場合があります。Metalレンダラーが必要です。表示フレーム数は画面のリフレッシュレートに制限されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide는 가장 최근의 두 영상 프레임 사이의 움직임을 추정해 그 사이에 부드러운 프레임을 보여 줍니다. 다음 프레임을 기다리므로 지연 시간이 약간 늘어납니다. 60fps 게임에서 가장 좋으며, 30fps의 빠른 움직임에서는 아티팩트가 보일 수 있습니다. Metal 렌더러가 필요합니다. 표시되는 프레임 속도는 디스플레이 주사율로 제한됩니다."
+            "value": "DELOS Tide는 DELOS 팀이 직접 만든 스트리밍 영상용 프레임 보간입니다. 스트림의 최신 두 프레임 사이의 움직임을 추정해 중간 프레임을 만들므로 움직임이 더 부드럽게 보이고, 게임의 각 프레임은 조금 늦게 표시됩니다. 60 fps 게임에서 가장 효과적이며 30 fps의 빠른 움직임에는 왜곡이 생길 수 있습니다. Metal 렌더러가 필요합니다. 표시 프레임 속도는 화면 주사율로 제한됩니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O DELOS Tide estima o movimento entre os dois quadros de vídeo mais recentes e mostra quadros intermediários suaves. Para isso ele espera o próximo quadro, o que adiciona um pouco de latência. Funciona melhor com um jogo a 60 fps; movimento rápido a 30 fps pode mostrar artefatos. Requer o renderizador Metal. A taxa de atualização da tela limita a taxa de quadros exibida."
+            "value": "DELOS Tide é a interpolação de quadros própria da equipe DELOS para vídeo transmitido. Ela estima o movimento entre os dois quadros mais recentes do stream e calcula os quadros intermediários, então o movimento fica mais suave; cada quadro do jogo aparece um pouco depois. Funciona melhor em jogos a 60 fps; movimentos rápidos a 30 fps podem apresentar artefatos. Requer o renderizador Metal. A taxa de atualização da tela limita os quadros exibidos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide оцінює рух між двома найновішими кадрами відео й показує між ними плавні проміжні кадри. Для цього він чекає на наступний кадр, що трохи додає затримки. Найкраще працює з грою в 60 fps; швидкий рух при 30 fps може показувати артефакти. Потрібен рендерер Metal. Показану частоту кадрів обмежує частота оновлення дисплея."
+            "value": "DELOS Tide — власна інтерполяція кадрів команди DELOS для трансляції відео. Вона оцінює рух між двома найновішими кадрами трансляції та обчислює проміжні кадри, тож рух виглядає плавніше; кожен кадр гри з’являється трохи пізніше. Найкраще для гри при 60 fps; швидкий рух при 30 fps може мати артефакти. Потрібен рендерер Metal. Частота оновлення дисплея обмежує кількість показаних кадрів."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide 估算最新两帧视频之间的运动，并在其间显示流畅的中间帧。它需要等待下一帧，因此会略微增加延迟。最适合 60 fps 的游戏；30 fps 下的快速运动可能出现伪影。需要 Metal 渲染器。显示的帧率受屏幕刷新率限制。"
+            "value": "DELOS Tide 是 DELOS 团队自己开发的串流视频插帧。它估算串流中最新两帧之间的运动并计算中间帧，因此运动更流畅；游戏的每一帧会稍晚显示。最适合 60 fps 游戏；30 fps 下快速运动可能出现瑕疵。需要 Metal 渲染器。显示帧率受屏幕刷新率限制。"
           }
         }
       }
@@ -39025,61 +39025,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeden předpovězený snímek na snímek hry: 60 → 120 fps."
+            "value": "Jeden dopočítaný snímek na snímek hry: 60 → 120 fps."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein vorhergesagtes Bild pro Spielbild: 60 → 120 fps."
+            "value": "Ein berechnetes Zwischenbild pro Spielbild: 60 → 120 fps."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One predicted frame per game frame: 60 → 120 fps."
+            "value": "One frame made in between per game frame: 60 → 120 fps."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un fotograma previsto por fotograma del juego: 60 → 120 fps."
+            "value": "Un fotograma intermedio por fotograma del juego: 60 → 120 fps."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une image prédite par image du jeu : 60 → 120 fps."
+            "value": "Une image intermédiaire par image du jeu : 60 → 120 fps."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ゲームの 1 フレームごとに予測フレーム 1 枚：60 → 120 fps。"
+            "value": "ゲームの 1 フレームごとに中間フレーム 1 枚：60 → 120 fps。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임 프레임마다 예측 프레임 1개: 60 → 120 fps."
+            "value": "게임 프레임마다 중간 프레임 1개: 60 → 120 fps."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um quadro previsto por quadro do jogo: 60 → 120 fps."
+            "value": "Um quadro intermediário por quadro do jogo: 60 → 120 fps."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Один передбачений кадр на кадр гри: 60 → 120 fps."
+            "value": "Один проміжний кадр на кадр гри: 60 → 120 fps."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个游戏帧一个预测帧：60 → 120 fps。"
+            "value": "每个游戏帧一个中间帧：60 → 120 fps。"
           }
         }
       }
@@ -39090,61 +39090,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dva předpovězené snímky na snímek hry: 30 → 90 fps."
+            "value": "Dva dopočítané snímky na snímek hry: 30 → 90 fps."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zwei vorhergesagte Bilder pro Spielbild: 30 → 90 fps."
+            "value": "Zwei berechnete Zwischenbilder pro Spielbild: 30 → 90 fps."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Two predicted frames per game frame: 30 → 90 fps."
+            "value": "Two frames made in between per game frame: 30 → 90 fps."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dos fotogramas predichos por fotograma del juego: 30 → 90 fps."
+            "value": "Dos fotogramas intermedios por fotograma del juego: 30 → 90 fps."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deux images prédites par image du jeu : 30 → 90 fps."
+            "value": "Deux images intermédiaires par image du jeu : 30 → 90 fps."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ゲームの 1 フレームごとに予測フレーム 2 枚：30 → 90 fps。"
+            "value": "ゲームの 1 フレームごとに中間フレーム 2 枚：30 → 90 fps。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임 프레임마다 예측 프레임 2개: 30 → 90 fps."
+            "value": "게임 프레임마다 중간 프레임 2개: 30 → 90 fps."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dois quadros previstos por quadro do jogo: 30 → 90 fps."
+            "value": "Dois quadros intermediários por quadro do jogo: 30 → 90 fps."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Два передбачені кадри на кадр гри: 30 → 90 fps."
+            "value": "Два проміжні кадри на кадр гри: 30 → 90 fps."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个游戏帧两个预测帧：30 → 90 fps。"
+            "value": "每个游戏帧两个中间帧：30 → 90 fps。"
           }
         }
       }
@@ -39155,61 +39155,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tři předpovězené snímky na snímek hry: 30 → 120 fps."
+            "value": "Tři dopočítané snímky na snímek hry: 30 → 120 fps."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drei vorhergesagte Bilder pro Spielbild: 30 → 120 fps."
+            "value": "Drei berechnete Zwischenbilder pro Spielbild: 30 → 120 fps."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Three predicted frames per game frame: 30 → 120 fps."
+            "value": "Three frames made in between per game frame: 30 → 120 fps."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tres fotogramas predichos por fotograma del juego: 30 → 120 fps."
+            "value": "Tres fotogramas intermedios por fotograma del juego: 30 → 120 fps."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trois images prédites par image du jeu : 30 → 120 fps."
+            "value": "Trois images intermédiaires par image du jeu : 30 → 120 fps."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ゲームの 1 フレームごとに予測フレーム 3 枚：30 → 120 fps。"
+            "value": "ゲームの 1 フレームごとに中間フレーム 3 枚：30 → 120 fps。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임 프레임마다 예측 프레임 3개: 30 → 120 fps."
+            "value": "게임 프레임마다 중간 프레임 3개: 30 → 120 fps."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Três quadros previstos por quadro do jogo: 30 → 120 fps."
+            "value": "Três quadros intermediários por quadro do jogo: 30 → 120 fps."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Три передбачені кадри на кадр гри: 30 → 120 fps."
+            "value": "Три проміжні кадри на кадр гри: 30 → 120 fps."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个游戏帧三个预测帧：30 → 120 fps。"
+            "value": "每个游戏帧三个中间帧：30 → 120 fps。"
           }
         }
       }
@@ -40065,61 +40065,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl zvětší obraz s ostrými hranami a skryje kostičky z komprese; Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU."
+            "value": "Pearl je vlastní upscaler týmu DELOS: malá natrénovaná síť ho přizpůsobí každé části obrazu i bitrate, takže vyčistí kompresi a textury nechá ostré. Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl skaliert mit scharfen Kanten hoch und verbirgt Kompressionsblöcke; „Nur schärfen“ behält die Stream-Größe und schärft nur, mit weniger GPU-Last."
+            "value": "Pearl ist der eigene Upscaler des DELOS-Teams: Ein kleines trainiertes Netz passt ihn an jeden Bildbereich und an die Bitrate an, sodass er Kompressionsspuren bereinigt und Texturen scharf hält. „Nur schärfen“ behält die Stream-Größe und schärft nur, mit weniger GPU-Last."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl upscales with crisp edges and hides compression blocks; Sharpen only keeps the stream's size and only sharpens, for less GPU time."
+            "value": "Pearl is the DELOS team's own upscaler: a small trained network adapts it to each part of the picture and to the bitrate, so it cleans up compression and keeps texture sharp. Sharpen only keeps the stream's size and only sharpens, for less GPU time."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl escala con bordes nítidos y oculta los bloques de la compresión; Solo nitidez mantiene el tamaño del stream y solo aplica nitidez, con menos GPU."
+            "value": "Pearl es el escalador propio del equipo de DELOS: una pequeña red entrenada lo adapta a cada parte de la imagen y al bitrate, así limpia la compresión y mantiene nítidas las texturas. Solo nitidez mantiene el tamaño del stream y solo aplica nitidez, con menos GPU."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl agrandit avec des contours nets et masque les blocs de compression ; Netteté seule garde la taille du stream et ne fait qu’affiner, avec moins de GPU."
+            "value": "Pearl est l’upscaler conçu par l’équipe DELOS : un petit réseau entraîné l’adapte à chaque zone de l’image et au débit, il nettoie donc la compression et garde les textures nettes. Netteté seule garde la taille du stream et ne fait qu’affiner, avec moins de GPU."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl はエッジをくっきり保って拡大し、圧縮のブロックノイズを目立たなくします。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。"
+            "value": "Pearl は DELOS チーム独自のアップスケーラーです。学習済みの小さなネットワークが映像の各部分とビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl은 가장자리를 선명하게 키우고 압축 블록을 가려 줘요. 선명화만은 스트림 크기를 유지하고 선명하게만 해서 GPU를 덜 써요."
+            "value": "Pearl은 DELOS 팀이 직접 만든 업스케일러예요. 학습된 작은 신경망이 화면의 각 부분과 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. 선명화만은 스트림 크기를 유지하고 선명하게만 해서 GPU를 덜 써요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Pearl amplia com bordas nítidas e esconde os blocos da compressão; Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU."
+            "value": "O Pearl é o upscaler próprio da equipe DELOS: uma pequena rede treinada o adapta a cada parte da imagem e ao bitrate, então limpa a compressão e mantém as texturas nítidas. Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl збільшує з чіткими краями й приховує блоки від стиснення; «Лише різкість» зберігає розмір трансляції й лише додає різкість, з меншим навантаженням на GPU."
+            "value": "Pearl — власний апскейлер команди DELOS: невелика навчена мережа підлаштовує його під кожну частину зображення й бітрейт, тож він прибирає сліди стиснення й зберігає текстури чіткими. «Лише різкість» зберігає розмір трансляції й лише додає різкість, з меншим навантаженням на GPU."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl 放大时保持边缘清晰，并隐藏压缩方块；仅锐化保持串流尺寸，只做锐化，GPU 负载更低。"
+            "value": "Pearl 是 DELOS 团队自己开发的超分：小型训练网络根据画面的每个部分和码率进行调整，因此能清除压缩痕迹并保持纹理清晰。仅锐化保持串流尺寸，只做锐化，GPU 负载更低。"
           }
         }
       }
@@ -40130,61 +40130,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ostré zvětšení, které skryje kostičky z komprese; víc práce pro GPU."
+            "value": "Vlastní upscaler týmu DELOS: vyčistí kompresi, textury nechá ostré; víc práce pro GPU."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scharfe Hochskalierung, die Kompressionsblöcke verbirgt; mehr GPU-Last."
+            "value": "Eigener Upscaler des DELOS-Teams: bereinigt Kompression, hält Texturen scharf; mehr GPU-Last."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sharp upscale that hides compression blocks; more GPU."
+            "value": "The DELOS team's own upscaler: cleans up compression, keeps texture sharp; more GPU."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escalado nítido que oculta los bloques de la compresión; más carga de GPU."
+            "value": "Escalador propio del equipo de DELOS: limpia la compresión y mantiene nítidas las texturas; más carga de GPU."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mise à l’échelle nette qui masque les blocs de compression ; plus de GPU."
+            "value": "L’upscaler de l’équipe DELOS : nettoie la compression, garde les textures nettes ; plus de GPU."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "圧縮のブロックノイズを目立たせないシャープな拡大。GPU 負荷が増えます。"
+            "value": "DELOS チーム独自のアップスケーラー。圧縮ノイズを取り除き、質感をシャープに保ちます。GPU 負荷が増えます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "압축 블록을 가려 주는 선명한 업스케일. GPU를 더 써요."
+            "value": "DELOS 팀이 직접 만든 업스케일러. 압축 흔적은 정리하고 질감은 선명하게. GPU를 더 써요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscale nítido que esconde os blocos da compressão; mais uso de GPU."
+            "value": "Upscaler próprio da equipe DELOS: limpa a compressão, mantém as texturas nítidas; mais uso de GPU."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Чітке збільшення, що приховує блоки від стиснення; більше навантаження на GPU."
+            "value": "Власний апскейлер команди DELOS: прибирає сліди стиснення, зберігає текстури чіткими; більше навантаження на GPU."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清晰放大并隐藏压缩方块；GPU 负载更高。"
+            "value": "DELOS 团队自己开发的超分：清除压缩痕迹，保持纹理清晰；GPU 负载更高。"
           }
         }
       }
@@ -41355,71 +41355,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "触控定位鼠标；左右键互换。"
-          }
-        }
-      }
-    },
-    "help_note_metalfx_unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX na tomto zařízení není k dispozici: místo něj běží Jen zostření."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX ist auf diesem Gerät nicht verfügbar: Stattdessen läuft „Nur schärfen“."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX is not available on this device: Sharpen only runs instead."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX no está disponible en este dispositivo: se usa Solo nitidez en su lugar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX n’est pas disponible sur cet appareil : Netteté seule est utilisé à la place."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このデバイスではMetalFXを使用できません。代わりに「シャープのみ」が動作します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 기기에서는 MetalFX를 쓸 수 없어요. 대신 선명화만 모드가 동작해요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX não está disponível neste dispositivo: Apenas nitidez é usado no lugar."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX недоступний на цьому пристрої: замість нього працює «Лише різкість»."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此设备不支持 MetalFX：将改用仅锐化。"
           }
         }
       }
@@ -43630,71 +43565,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 超过超分上限 %2$@ 像素：不进行超采样。"
-          }
-        }
-      }
-    },
-    "help_upscaler_mode_metalfx_spatial": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prostorové zvětšení aktuálního snímku. Málo zatěžuje GPU. Doporučeno."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Räumliche Hochskalierung des aktuellen Frames. Wenig GPU-Last. Empfohlen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spatial upscaling of the current frame. Light on the GPU. Recommended."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escalado espacial del fotograma actual. Consume poca GPU. Recomendado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mise à l’échelle spatiale de l’image courante. Coûte peu de GPU. Recommandé."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "現在のフレームを空間的にアップスケールします。GPU負荷は小さいです。推奨のモードです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "현재 프레임을 공간적으로 업스케일해요. GPU를 적게 써요. 권장하는 모드예요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upscaling espacial do quadro atual. Custa pouca GPU. Recomendado."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Просторове масштабування поточного кадру. Мало навантажує GPU. Рекомендовано."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "对当前帧进行空间超分。GPU 开销小。推荐使用。"
           }
         }
       }
@@ -105583,61 +105453,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zvětší stream s nízkým rozlišením, nebo udělá supersampling nativního. Stojí výkon GPU; projeví se hned a uloží se."
+            "value": "Vlastní upscaler týmu DELOS: zvětší stream s nízkým rozlišením, nebo udělá supersampling nativního. Projeví se hned a uloží se."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skaliert hoch oder supersampelt native Streams. Kostet GPU-Zeit; gilt sofort, wird gespeichert."
+            "value": "Eigener Upscaler des DELOS-Teams: skaliert hoch oder supersampelt native Streams. Gilt sofort, wird gespeichert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upscales a low-resolution stream, or supersamples a native one. Costs GPU time; applies live and is kept."
+            "value": "The DELOS team's own upscaler: enlarges a low-resolution stream or supersamples a native one. Applies live and is kept."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escala un stream de baja resolución o aplica supermuestreo a uno nativo. Consume tiempo de GPU; se aplica en directo y se conserva."
+            "value": "Escalador propio del equipo de DELOS: escala un stream de baja resolución o supermuestrea uno nativo. Se aplica en directo y se conserva."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agrandit un stream peu défini ou fait du supersampling. Coût GPU ; effet immédiat, gardé."
+            "value": "L’upscaler de l’équipe DELOS : agrandit un stream peu défini ou fait du supersampling. Effet immédiat, gardé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "低解像度のストリームをアップスケールするか、ネイティブ解像度のストリームをスーパーサンプリングします。GPU時間を消費します。リアルタイムに適用され、保存されます。"
+            "value": "DELOS チーム独自のアップスケーラー。低解像度のストリームを拡大するか、ネイティブ解像度をスーパーサンプリングします。すぐに適用され、保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "낮은 해상도의 스트림을 업스케일하거나 기본 해상도 스트림을 슈퍼샘플링해요. GPU 시간을 쓰며 실시간으로 적용되고 저장돼요."
+            "value": "DELOS 팀이 직접 만든 업스케일러. 낮은 해상도의 스트림을 업스케일하거나 기본 해상도를 슈퍼샘플링해요. 바로 적용되고 저장돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amplia streams menores ou suaviza nativos com supersampling. Usa GPU; aplica e salva na hora."
+            "value": "Upscaler próprio da equipe DELOS: amplia streams menores ou faz supersampling dos nativos. Aplica e salva na hora."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Апскейлить стрім низької роздільної здатності або робить суперсемплінг рідного. Навантажує GPU; застосовується наживо й зберігається."
+            "value": "Власний апскейлер команди DELOS: збільшує стрім низької роздільності або робить суперсемплінг рідного. Діє наживо й зберігається."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将低分辨率串流超分，或对原生分辨率串流进行超采样。会占用 GPU 时间；实时生效并保留。"
+            "value": "DELOS 团队自己开发的超分：放大低分辨率串流，或对原生分辨率串流超采样。实时生效并保留。"
           }
         }
       }
@@ -105843,61 +105713,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, generování snímků (beta). Nejlépe s hrou na 60 fps; na 30 fps má artefakty. Platí hned a uloží se."
+            "value": "DELOS Tide, vlastní interpolace snímků týmu DELOS (beta). Nejlépe s hrou na 60 fps; na 30 fps má artefakty. Platí hned a uloží se."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, Bildgenerierung (Beta). Am besten mit einem Spiel mit 60 fps; bei 30 fps zeigt sie Artefakte. Gilt sofort, wird gemerkt."
+            "value": "DELOS Tide, die eigene Bildinterpolation des DELOS-Teams (Beta). Am besten mit einem Spiel mit 60 fps; bei 30 fps zeigt sie Artefakte. Gilt sofort, wird gemerkt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, frame generation (beta). Best with a game at 60 fps; 30 fps shows artefacts. Applies at once and is kept."
+            "value": "DELOS Tide, the DELOS team's own frame interpolation (beta). Best with a game at 60 fps; 30 fps shows artefacts. Applies at once and is kept."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, generación de fotogramas (beta). Mejor con un juego a 60 fps; a 30 fps muestra artefactos. Se aplica al instante y se conserva."
+            "value": "DELOS Tide, la interpolación de fotogramas propia del equipo de DELOS (beta). Mejor con un juego a 60 fps; a 30 fps muestra artefactos. Se aplica al instante y se conserva."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, génération d’images (bêta). Idéal avec un jeu à 60 fps ; à 30 fps, des artefacts apparaissent. S’applique aussitôt et est gardé."
+            "value": "DELOS Tide, l’interpolation d’images de l’équipe DELOS (bêta). Idéal avec un jeu à 60 fps ; à 30 fps, des artefacts apparaissent. S’applique aussitôt et est gardé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide（フレーム生成、ベータ版）。60 fps のゲームで最適です。30 fps ではアーティファクトが出ます。すぐに適用され、保存されます。"
+            "value": "DELOS Tide（DELOS チーム独自のフレーム補間、ベータ版）。60 fps のゲームで最適です。30 fps ではアーティファクトが出ます。すぐに適用され、保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, 프레임 생성(베타). 60 fps 게임에서 가장 좋아요. 30 fps에서는 아티팩트가 보여요. 바로 적용되고 유지돼요."
+            "value": "DELOS Tide, DELOS 팀이 직접 만든 프레임 보간(베타). 60 fps 게임에서 가장 좋아요. 30 fps에서는 아티팩트가 보여요. 바로 적용되고 유지돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, geração de quadros (beta). Melhor com um jogo a 60 fps; a 30 fps mostra artefatos. Vale na hora e fica salvo."
+            "value": "DELOS Tide, a interpolação de quadros própria da equipe DELOS (beta). Melhor com um jogo a 60 fps; a 30 fps mostra artefatos. Vale na hora e fica salvo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide, генерація кадрів (бета). Найкраще з грою на 60 fps; на 30 fps є артефакти. Діє одразу й зберігається."
+            "value": "DELOS Tide, власна інтерполяція кадрів команди DELOS (бета). Найкраще з грою на 60 fps; на 30 fps є артефакти. Діє одразу й зберігається."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS Tide，帧生成（测试版）。最适合 60 fps 的游戏；30 fps 时会有伪影。立即生效并保留。"
+            "value": "DELOS Tide，DELOS 团队自己开发的插帧（测试版）。最适合 60 fps 的游戏；30 fps 时会有伪影。立即生效并保留。"
           }
         }
       }
@@ -113827,7 +113697,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "超分"
+            "value": "超分辨率"
           }
         }
       }
@@ -136072,71 +135942,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更改开关或选择继续"
-          }
-        }
-      }
-    },
-    "upscaler_mode_metalfx_spatial": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MetalFX Spatial"
           }
         }
       }

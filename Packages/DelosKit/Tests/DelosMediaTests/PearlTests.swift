@@ -201,15 +201,14 @@ import Testing
 
     @Test func theUpscalerRunsPearlAtTheInternalSize() throws {
         let drawer = try UpscalerGPU.drawer()
-        // DELOS Pearl needs no MetalFX
-        let upscaler = MetalUpscaler(cache: drawer.cache, support: .none)
+        let upscaler = MetalUpscaler(cache: drawer.cache)
         let source = try #require(drawer.cache.texture(.rgba8Unorm, width: 40, height: 24, usage: MetalUpscaler.sourceUsage))
         let command = try #require(drawer.queue.makeCommandBuffer())
         // A stream at the picture's size supersamples (4/3 at level 1)
         let native = try #require(upscaler.upscale(
             source: source, mode: .pearl, presentation: (40, 24), supersamplingLevel: 1, sharpness: 0, hdr: false,
             qn: PearlQuality.usual, commandBuffer: command))
-        #expect(native.texture.width == 52 && native.texture.height == 32 && native.presentation == "presentFragment")
+        #expect(native.texture.width == 52 && native.texture.height == 32)
         #expect(native.dimensions.isSupersampling)
         // A larger picture: the picture's size
         let upscaled = try #require(upscaler.upscale(

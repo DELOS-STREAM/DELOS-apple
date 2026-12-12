@@ -77,28 +77,14 @@ import Testing
             .contains(L("help_note_upscaler_supersamples", "1920 × 1080", "2560 × 1440", "1920 × 1080")))
         // Sharpen only never scales: no note
         #expect(!help("list_resolution", upscaled(mode: "sharpen"), on: iPad13).contains(note))
-        // MetalFX Spatial enlarges as DELOS Pearl does; without MetalFX Sharpen only runs and says so instead
-        #expect(help("list_resolution", upscaled(mode: "standard"), on: iPad13).contains(note))
-        var noMetalFX = iPad13
-        noMetalFX.metalFX = MetalFXSupport.none
-        #expect(!help("list_resolution", upscaled(mode: "standard"), on: noMetalFX).contains(note))
-        #expect(help("list_resolution", upscaled(mode: "pearl"), on: noMetalFX).contains(note))
     }
 
-    @Test func theModeRowOffersPearlMetalFXSpatialAndSharpenOnly() {
-        let labels = [L("sgsr_quality_pearl"), "MetalFX Spatial", L("sgsr_quality_sharpen")]
-        #expect(L("upscaler_mode_metalfx_spatial") == "MetalFX Spatial")
-        for (index, mode) in ["pearl", "standard", "sharpen"].enumerated() {
+    @Test func theModeRowOffersPearlAndSharpenOnly() {
+        let labels = [L("sgsr_quality_pearl"), L("sgsr_quality_sharpen")]
+        for (index, mode) in ["pearl", "sharpen"].enumerated() {
             let row = StreamSettingsForm(settings: upscaled(mode: mode), device: iPad13).catalogRow("list_sgsr_quality")
             #expect(row?.value == .choice(label: labels[index], options: labels, selected: index))
         }
-        // Only MetalFX Spatial needs its scaler; the row says when Sharpen only runs instead
-        var noMetalFX = iPad13
-        noMetalFX.metalFX = MetalFXSupport.none
-        let unavailable = L("help_note_metalfx_unavailable")
-        #expect(help("list_sgsr_quality", upscaled(mode: "standard"), on: noMetalFX).contains(unavailable))
-        #expect(!help("list_sgsr_quality", upscaled(mode: "pearl"), on: noMetalFX).contains(unavailable))
-        #expect(!help("list_sgsr_quality", upscaled(mode: "standard"), on: iPad13).contains(unavailable))
     }
 
     @Test func theSupersamplingLevelsNameThisDisplaysSizes() {
@@ -130,13 +116,11 @@ import Testing
         #expect(form13.catalogRow("list_sgsr_supersampling_level")?.impact == .quiet)
         let form11 = StreamSettingsForm(settings: upscaled(StreamResolution(width: 2420, height: 1668)), device: iPad11)
         #expect(form11.catalogRow("list_sgsr_supersampling_level")?.impact == SettingImpact(gpu: .low, latency: .low, network: .none))
-        // DELOS Pearl's network costs more than MetalFX Spatial's or Sharpen only's pass (SettingsImpact.kt `mode`)
+        // DELOS Pearl's network costs more than Sharpen only's pass (SettingsImpact.kt `mode`)
         let pearl = StreamSettingsForm(settings: upscaled(), device: iPad13)
         #expect(pearl.catalogRow("list_sgsr_quality")?.impact == SettingImpact(gpu: .medium, latency: .low, network: .none))
-        for mode in ["standard", "sharpen"] {
-            let form = StreamSettingsForm(settings: upscaled(mode: mode), device: iPad13)
-            #expect(form.catalogRow("list_sgsr_quality")?.impact == SettingImpact(gpu: .low, latency: .low, network: .none))
-        }
+        let sharpen = StreamSettingsForm(settings: upscaled(mode: "sharpen"), device: iPad13)
+        #expect(sharpen.catalogRow("list_sgsr_quality")?.impact == SettingImpact(gpu: .low, latency: .low, network: .none))
     }
 
     // MARK: The stream menu and the statistics
@@ -146,8 +130,7 @@ import Testing
             var options = VideoRenderOptions()
             options.upscaler = UpscalerSettings(enabled: true, mode: .pearl, supersamplingLevel: level)
             let plan = UpscalerSizePlan(
-                stream: stream, displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, scaleMode: .fit,
-                support: device.metalFX)
+                stream: stream, displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, scaleMode: .fit)
             return RendererUpscaler(renderer: RendererChoice.layer.makeRenderer(pacing: .phaseLock, fps: 60, options: options), sizePlan: plan)
         }
         // A 2× that does not fit on the 11" iPad still offers the 1.33× that does

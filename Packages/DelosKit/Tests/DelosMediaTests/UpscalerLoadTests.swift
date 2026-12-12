@@ -111,37 +111,24 @@ import Testing
 
     @Test func theModesMapTheStoredValues() {
         #expect(UpscalerMode(value: "pearl") == .pearl && UpscalerMode.pearl.rawValue == "pearl")
-        #expect(UpscalerMode(value: "standard") == .spatial && UpscalerMode.spatial.rawValue == "standard")
-        // The MetalFX modes before Spatial was the only one, and anything unknown, read as MetalFX Spatial
-        for legacy in ["high", "temporal", "temporal-quality", "neural", "newer", ""] {
-            #expect(UpscalerMode(value: legacy) == .spatial)
+        // MetalFX Spatial (`standard`), the MetalFX modes before it, and anything unknown read as DELOS Pearl
+        for legacy in ["standard", "high", "temporal", "temporal-quality", "neural", "newer", ""] {
+            #expect(UpscalerMode(value: legacy) == .pearl)
         }
         #expect(UpscalerMode(value: "sharpen") == .sharpen)
-        #expect(UpscalerMode.allCases == [.pearl, .spatial, .sharpen])
-        #expect(UpscalerMode(index: 9) == .sharpen && UpscalerMode.sharpen.index == 2 && UpscalerMode(index: -1) == .pearl)
-        #expect(!UpscalerMode.sharpen.scales && UpscalerMode.pearl.scales && UpscalerMode.spatial.scales)
-        #expect(UpscalerSettings().mode == .spatial)
+        #expect(UpscalerMode.allCases == [.pearl, .sharpen])
+        #expect(UpscalerMode(index: 9) == .sharpen && UpscalerMode.sharpen.index == 1 && UpscalerMode(index: -1) == .pearl)
+        #expect(!UpscalerMode.sharpen.scales && UpscalerMode.pearl.scales)
+        #expect(UpscalerSettings().mode == .pearl)
     }
 
     @Test func theSharpnessSettingIsExtraSharpening() {
-        // DELOS Pearl sharpens on its own; the setting adds the presentation's pass. MetalFX Spatial and Sharpen only
-        // start from 50 %.
+        // DELOS Pearl sharpens on its own; the setting adds the presentation's pass. Sharpen only starts from 50 %.
         #expect(UpscalerSettings().sharpness == 0)
         #expect(UpscalerSettings(mode: .pearl, sharpness: 0).effectiveSharpness == 0)
         #expect(UpscalerSettings(mode: .pearl, sharpness: 70).effectiveSharpness == 70)
-        #expect(UpscalerSettings(mode: .spatial, sharpness: 0).effectiveSharpness == 50)
-        #expect(UpscalerSettings(mode: .spatial, sharpness: 100).effectiveSharpness == 100)
         #expect(UpscalerSettings(mode: .sharpen, sharpness: 0).effectiveSharpness == 50)
         #expect(UpscalerSettings(mode: .sharpen, sharpness: 75).effectiveSharpness == 87)
         #expect(UpscalerSettings(mode: .sharpen, sharpness: 100).effectiveSharpness == 100)
-    }
-
-    @Test func withoutMetalFXOnlyMetalFXSpatialFallsBackToSharpenOnly() {
-        #expect(MetalFXSupport.none.effectiveMode(.spatial) == .sharpen)
-        #expect(MetalFXSupport.none.effectiveMode(.pearl) == .pearl)
-        #expect(MetalFXSupport.none.effectiveMode(.sharpen) == .sharpen)
-        let spatial = MetalFXSupport.scalers(spatial: true)
-        #expect(UpscalerMode.allCases.allSatisfy { spatial.effectiveMode($0) == $0 })
-        #expect(MetalFXSupport.probe(nil) == .none)
     }
 }

@@ -11,7 +11,7 @@ import Synchronization
 /// One-off lines (``note(_:)``) say what the launch asked for and how the display was planned. Nothing is counted in
 /// release builds.
 ///
-///     StreamPerf req=120 link=120 in=119.8 gap=0 host=120.0 mbps=38.2 fecfail=0 oos=0 asm=0.90/2.10 submit=0.08/0.30/0.90 dec=120/120 decfail=0 decq=1 dect=3.10/4.00 queue=120 same=0 selected=120 shown=120 draw=120 drawfail=0 drop=0 full=0 skip=0 gpu-busy=0 repeat=0 wait=0.40 tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=2.40/6.80/31 encode=0.40/0.60 over=0 gpu=0.40/0.60 gpufail=0 late=0 up=off conv=- fx=- sharp=- present=0.30/0.50 rest=0.05/0.10 glass=120 lost=0 off=0.02/0.10 thermal=nominal lpm=0
+///     StreamPerf req=120 link=120 in=119.8 gap=0 host=120.0 mbps=38.2 fecfail=0 oos=0 asm=0.90/2.10 submit=0.08/0.30/0.90 dec=120/120 decfail=0 decq=1 dect=3.10/4.00 queue=120 same=0 selected=120 shown=120 draw=120 drawfail=0 drop=0 full=0 skip=0 gpu-busy=0 repeat=0 wait=0.40 tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=2.40/6.80/31 encode=0.40/0.60 over=0 gpu=0.40/0.60 gpufail=0 late=0 up=off conv=- pearl=- sharp=- present=0.30/0.50 rest=0.05/0.10 glass=120 lost=0 off=0.02/0.10 thermal=nominal lpm=0
 ///
 /// - `req`: the frame rate the stream negotiated; `link`: the rate the display link asks for.
 /// - `in`: frames per second from the core; `gap`: frame numbers that never arrived; `host`: the rate the host encoded at
@@ -33,11 +33,10 @@ import Synchronization
 ///   continue after that deadline; crossing it is not itself a GPU deadline miss.
 /// - `gpu`: summed command-buffer GPU durations, including intervening contention, not necessarily active shader time;
 ///   `gpufail`: failed command buffers; `late`: GPU completion after the estimated presentation time.
-/// - `up`: the upscaler that drew (`off`, `pearl`, `spatial`, `sharpen`). The drawing's passes
+/// - `up`: the upscaler that drew (`off`, `pearl`, `sharpen`). The drawing's passes
 ///   (``GPUPassTimer``): `conv` the conversion to RGB, `pearl` DELOS Pearl's compute pass (deblocking, upscale, sharpen),
 ///   `sharp` Sharpen only, `present` the pass into the drawable, `amb` Ambient mode's passes. Render samples cover the
-///   fragment stage, not the entire render pass. `fx` and `rest` are unclassified residual command-buffer time with/without
-///   MetalFX Spatial respectively (MetalFX encodes its own passes, unsampled), not measurements of MetalFX cost or
+///   fragment stage, not the entire render pass. `rest` is unclassified residual command-buffer time, not a measurement of
 ///   compositor work.
 /// - `glass`: drawable callbacks with a positive system timestamp, including redraws; `lost`: callbacks reporting no
 ///   presentation; `off`: observed minus estimated presentation time. Simulators expose no presented time.
@@ -123,7 +122,7 @@ public final class StreamPerf: Sendable {
         var late = 0
         var over = 0
         /// The passes by ``GPUPass``'s order, then `fx` and `rest`.
-        var passes = [Samples](repeating: Samples(), count: GPUPass.allCases.count + 2)
+        var passes = [Samples](repeating: Samples(), count: GPUPass.allCases.count + 1)
         var onGlass = 0
         var neverShown = 0
         var offTarget = Samples()
@@ -371,9 +370,8 @@ public final class StreamPerf: Sendable {
             for pass in GPUPass.allCases {
                 if let time = passes[pass] { s.window.passes[pass.rawValue].add(time * 1000) }
             }
-            // Residual time is not attributable: it can include unsampled stages, MetalFX and GPU contention.
-            let metalFX = upscaler == .spatial
-            s.window.passes[GPUPass.allCases.count + (metalFX ? 0 : 1)].add(max(0, seconds - passes.total) * 1000)
+            // Residual time is not attributable: it can include unsampled stages and GPU contention.
+            s.window.passes[GPUPass.allCases.count].add(max(0, seconds - passes.total) * 1000)
         }
     }
 
@@ -456,8 +454,8 @@ public final class StreamPerf: Sendable {
             + "lock=\(w.lockWindow.values.isEmpty ? "-" : "\(median(w.lockMargin))/\(median(w.lockWindow))/\(w.caught)") "
             + "encode=\(times(w.encode)) over=\(w.over) gpu=\(times(w.gpu)) gpufail=\(w.gpuFailures) late=\(w.late) "
             + "up=\(upscaler.map(name) ?? "off") "
-            + "conv=\(pass(.conversion)) pearl=\(pass(.pearl)) fx=\(times(w.passes[extra])) sharp=\(pass(.sharpen)) "
-            + "present=\(pass(.present)) rest=\(times(w.passes[extra + 1])) amb=\(pass(.ambient)) "
+            + "conv=\(pass(.conversion)) pearl=\(pass(.pearl)) sharp=\(pass(.sharpen)) "
+            + "present=\(pass(.present)) rest=\(times(w.passes[extra])) amb=\(pass(.ambient)) "
             + "glass=\(w.onGlass) lost=\(w.neverShown) off=\(times(w.offTarget)) "
             + "thermal=\(name(thermal)) lpm=\(lowPower ? 1 : 0)"
     }
@@ -465,7 +463,6 @@ public final class StreamPerf: Sendable {
     static func name(_ mode: UpscalerMode) -> String {
         switch mode {
         case .pearl: "pearl"
-        case .spatial: "spatial"
         case .sharpen: "sharpen"
         }
     }

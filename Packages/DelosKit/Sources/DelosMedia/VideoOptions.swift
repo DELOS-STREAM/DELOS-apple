@@ -20,16 +20,13 @@ public enum VideoScaleMode: String, CaseIterable, Sendable {
 public enum UpscalerMode: String, CaseIterable, Sendable {
     /// DELOS Pearl: deblocking, edge-adaptive upscale and gated sharpening (``MetalPearl``).
     case pearl
-    /// MetalFX Spatial (`MTLFXSpatialScaler`) on the current frame; Apple only, kept next to DELOS Pearl by the owner's
-    /// decision (2026-12-11) to compare them. Without the scaler Sharpen only runs (``MetalFXSupport``).
-    case spatial = "standard"
     /// No scaling: one contrast-adaptive sharpen pass at the stream's own resolution.
     case sharpen
 
-    /// The stored value's mode: `pearl` and `sharpen` as they are; `standard`, the retired MetalFX modes of earlier builds
-    /// and unknown values are MetalFX Spatial, Apple's upscaler before DELOS Pearl.
+    /// The stored value's mode: `pearl` and `sharpen` as they are; `standard` (MetalFX Spatial, removed on 2026-12-12
+    /// once DELOS Pearl was final), the older MetalFX modes and unknown values are DELOS Pearl.
     public init(value: String) {
-        self = Self(rawValue: value) ?? .spatial
+        self = Self(rawValue: value) ?? .pearl
     }
 
     /// The mode at a stream menu position, clamped into the list.
@@ -56,7 +53,7 @@ public struct UpscalerSettings: Sendable, Equatable {
     /// 1 (4/3 of the view, the "1.33×" choice) or 2 (twice the view).
     public var supersamplingLevel: Int { didSet { supersamplingLevel = Self.clampLevel(supersamplingLevel) } }
 
-    public init(enabled: Bool = false, mode: UpscalerMode = .spatial, sharpness: Int = 0, supersamplingLevel: Int = 1) {
+    public init(enabled: Bool = false, mode: UpscalerMode = .pearl, sharpness: Int = 0, supersamplingLevel: Int = 1) {
         self.enabled = enabled
         self.mode = mode
         self.sharpness = Self.clampSharpness(sharpness)
@@ -67,7 +64,6 @@ public struct UpscalerSettings: Sendable, Equatable {
     /// 2026-12-06): DELOS Pearl always sharpens on its own and draws the setting as more of its detail step
     /// (``PearlNet/sharpnessDetail``, ``PearlNet/sharpnessClarity`` on top of the net's maps); Sharpen only starts from
     /// 50 %, the setting adding up to the other half.
-    /// MetalFX Spatial, which has no sharpening of its own, starts from the 50 % it had before DELOS Pearl, like Sharpen only.
     public var effectiveSharpness: Int { mode == .pearl ? sharpness : 50 + sharpness / 2 }
 
     /// Clamped into 0–100.
@@ -127,7 +123,7 @@ public enum UpscalerStatus: Sendable, Equatable {
     /// Running with this method.
     case on(UpscalerMode)
     /// Requested but impossible here: the display layer renderer has no upscaler, or the upscaler failed (the picture is
-    /// drawn directly), or this device lacks MetalFX Spatial's scaler (Sharpen only runs instead).
+    /// drawn directly).
     case unavailable
 
     /// Starting or stopping: the on/off switch waits.

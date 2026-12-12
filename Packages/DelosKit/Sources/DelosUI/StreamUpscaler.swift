@@ -146,7 +146,7 @@ final class NoUpscaler: UpscalerControl {
     var supersamplingMode: Bool { false }
     var supersamplingLevel: Int { 1 }
     var sizePlan: UpscalerSizePlan? { nil }
-    var mode: UpscalerMode { .spatial }
+    var mode: UpscalerMode { .pearl }
     var sharpness: Int { 0 }
     func setEnabled(_ on: Bool) {}
     func setMode(_ mode: UpscalerMode) {}

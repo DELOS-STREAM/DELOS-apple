@@ -1,8 +1,5 @@
 import Foundation
 import Metal
-#if canImport(MetalFX)
-import MetalFX
-#endif
 
 /// The GPU passes of an upscaled drawing that a ``GPUPassObserver`` can time apart.
 enum GPUPass: Int, CaseIterable, Sendable {
@@ -12,8 +9,7 @@ enum GPUPass: Int, CaseIterable, Sendable {
     case ambient
 }
 
-/// Sees each pass descriptor before its encoder is made (to attach counter sample buffers, for example). MetalFX's own
-/// encoders inside `encode(commandBuffer:)` take no descriptor and are not seen.
+/// Sees each pass descriptor before its encoder is made (to attach counter sample buffers, for example).
 protocol GPUPassObserver: AnyObject {
     func willEncode(_ pass: GPUPass, render: MTLRenderPassDescriptor)
     func willEncode(_ pass: GPUPass, compute: MTLComputePassDescriptor)
@@ -183,63 +179,27 @@ struct SharpenUniforms {
     }
 }
 
-/// Whether this GPU runs MetalFX Spatial. Without its scaler the MetalFX Spatial mode falls back to Sharpen only; DELOS
-/// Pearl and Sharpen only run everywhere.
-public struct MetalFXSupport: Sendable, Equatable {
-    public var spatial: Bool
-    public static let none = MetalFXSupport(spatial: false)
-    public static let system = probe(MTLCreateSystemDefaultDevice())
-
-    static func probe(_ device: (any MTLDevice)?) -> MetalFXSupport {
-        #if canImport(MetalFX)
-        guard let device, #available(tvOS 27.1, *) else { return .none }
-        return MetalFXSupport(spatial: MTLFXSpatialScalerDescriptor.supportsDevice(device))
-        #else
-        return .none
-        #endif
-    }
-
-    public func supports(_ mode: UpscalerMode) -> Bool {
-        mode != .spatial || spatial
-    }
-
-    public func effectiveMode(_ mode: UpscalerMode) -> UpscalerMode {
-        supports(mode) ? mode : .sharpen
-    }
-
-    func scales(_ mode: UpscalerMode) -> ClosedRange<Float> { 1...Float.greatestFiniteMagnitude }
-}
-
-/// What the upscaler made of one frame: the texture the presentation pass samples, and how.
+/// What the upscaler made of one frame: the texture the presentation pass samples.
 struct UpscaledPicture {
     var texture: any MTLTexture
     var dimensions: UpscalerDimensions
-    /// The presentation pass's fragment function: `presentFragment` resamples DELOS Pearl's picture (sharpened already,
-    /// the Sharpness setting included) and Sharpen only's; `casFragment` sharpens MetalFX Spatial's output by the Sharpness
-    /// setting, as before DELOS Pearl.
-    var presentation = "presentFragment"
 }
 
 /// DELOS Pearl reconstructs and sharpens the stream's RGB picture at the upscaler's internal size, the Sharpness setting
-/// being its gated extra sharpening (``MetalPearl``; DelosOutput.java:789-797 of DELOS for Android); MetalFX Spatial
-/// enlarges it by one factor on both axes up to that size (Apple only; owner, 2026-12-11: kept next to DELOS Pearl to
-/// compare them). The presentation pass then samples the picture into the view: Pearl's resampled only, MetalFX Spatial's
-/// with the Sharpness setting. Sharpen only applies CAS at the stream's size. HDR retains its encoded PQ/HLG values in 0–1.
-/// Used from the renderer's drawing thread only.
+/// being its gated extra sharpening (``MetalPearl``; DelosOutput.java:789-797 of DELOS for Android). The presentation pass
+/// then resamples the picture into the view. Sharpen only applies CAS at the stream's size. HDR retains its encoded PQ/HLG
+/// values in 0–1. Used from the renderer's drawing thread only.
 final class MetalUpscaler {
     /// What the stream's RGB picture (the upscalers' colour input) must allow besides being drawn into.
     static let sourceUsage: MTLTextureUsage = [.renderTarget, .shaderRead]
 
-    let support: MetalFXSupport
     private let cache: MetalPipelineCache
     private let pearl: MetalPearl
     /// DELOS Pearl's output at the internal size (DelosOutput's `supersampleTexture`).
     private var output: (any MTLTexture)?
-    private var scaler: MetalFXScaler?
 
-    init(cache: MetalPipelineCache, support: MetalFXSupport) {
+    init(cache: MetalPipelineCache) {
         self.cache = cache
-        self.support = support
         pearl = MetalPearl(cache: cache)
     }
 
@@ -249,30 +209,13 @@ final class MetalUpscaler {
     func releaseResources() {
         pearl.releaseResources()
         output = nil
-        scaler = nil
-    }
-
-    /// The size MetalFX writes for a stream of `input` pixels when the upscaler's internal size is `target`: the stream
-    /// enlarged by one factor on both axes, the smaller of the two (MetalFX keeps the aspect ratio; the presentation
-    /// stretches the rest), at most the largest factor in `scales`. Nil when that factor does not enlarge the stream or is
-    /// below the smallest in `scales` (a stream as large as the picture or larger): the stream is then presented directly.
-    static func scalerOutput(
-        input: (width: Int, height: Int), target: (width: Int, height: Int), scales: ClosedRange<Float>
-    ) -> (width: Int, height: Int)? {
-        guard input.width > 0, input.height > 0 else { return nil }
-        let fit = min(Float(target.width) / Float(input.width), Float(target.height) / Float(input.height))
-        let scale = min(fit, scales.upperBound)
-        guard scale > 1, scale >= scales.lowerBound else { return nil }
-        let output = (width: Int((Float(input.width) * scale).rounded()), height: Int((Float(input.height) * scale).rounded()))
-        guard output.width > input.width || output.height > input.height else { return nil }
-        return (max(output.width, input.width), max(output.height, input.height))
     }
 
     /// Encodes the upscaling of `source` for a picture of `presentation` pixels and returns what the presentation pass
-    /// samples; nil when a texture, a scaler or a pass could not be made. DELOS Pearl runs at every size, also for a stream
+    /// samples; nil when a texture or a pass could not be made. DELOS Pearl runs at every size, also for a stream
     /// as large as the picture or larger (DelosOutput.java:751-798), and sharpens by `sharpness` (the Sharpness setting,
-    /// 0–1); MetalFX only enlarges. `mode` is the one that runs (``MetalFXSupport/effectiveMode(_:)``). `hdr`: the stream is
-    /// HDR video (the net of DELOS Pearl gets it as a feature); `qn`: the net's bit-rate input (``PearlQuality/qn``).
+    /// 0–1). `hdr`: the stream is HDR video (the net of DELOS Pearl gets it as a feature); `qn`: the net's bit-rate input
+    /// (``PearlQuality/qn``).
     func upscale(
         source: any MTLTexture, mode: UpscalerMode, presentation: (width: Int, height: Int), supersamplingLevel: Int,
         sharpness: Float, hdr: Bool, qn: Float, commandBuffer: any MTLCommandBuffer
@@ -285,12 +228,9 @@ final class MetalUpscaler {
                 internalWidth: stream.width, internalHeight: stream.height)
             return UpscaledPicture(texture: source, dimensions: dimensions)
         }
-        var dimensions = UpscalerDimensions.plan(
+        let dimensions = UpscalerDimensions.plan(
             source: stream, presentation: presentation, maxTextureSize: maxTextureSize,
             supersamplingLevel: supersamplingLevel)
-        if mode == .spatial {
-            return upscaleSpatial(source: source, dimensions: &dimensions, commandBuffer: commandBuffer)
-        }
         if output?.width != dimensions.internalWidth || output?.height != dimensions.internalHeight
             || output?.pixelFormat != source.pixelFormat {
             output = cache.texture(
@@ -301,30 +241,6 @@ final class MetalUpscaler {
         let encoded = pearl.encode(source: source, into: output, sharpness: sharpness, hdr: hdr, qn: qn, encoder: encoder)
         encoder.endEncoding()
         return encoded ? UpscaledPicture(texture: output, dimensions: dimensions) : nil
-    }
-
-    private func upscaleSpatial(
-        source: any MTLTexture, dimensions: inout UpscalerDimensions, commandBuffer: any MTLCommandBuffer
-    ) -> UpscaledPicture? {
-        let stream = (width: source.width, height: source.height)
-        guard let output = Self.scalerOutput(
-            input: stream, target: (dimensions.internalWidth, dimensions.internalHeight), scales: support.scales(.spatial))
-        else {
-            // MetalFX only enlarges: a stream as large as the picture or larger is sampled into it directly
-            return UpscaledPicture(
-                texture: source, dimensions: dimensions, presentation: "casFragment")
-        }
-        dimensions.internalWidth = output.width
-        dimensions.internalHeight = output.height
-        let key = MetalFXScaler.Key(
-            inputWidth: stream.width, inputHeight: stream.height, outputWidth: output.width,
-            outputHeight: output.height, format: source.pixelFormat)
-        if scaler?.key != key {
-            scaler = MetalFXScaler(key: key, cache: cache)
-        }
-        guard let scaler, scaler.encodeSpatial(color: source, commandBuffer: commandBuffer) else { return nil }
-        return UpscaledPicture(
-            texture: scaler.output, dimensions: dimensions, presentation: "casFragment")
     }
 
     /// Sharpens at the stream's size.
@@ -338,70 +254,15 @@ final class MetalUpscaler {
             commandBuffer: commandBuffer)
     }
 
-    /// The presentation pass: samples `picture` into `viewport` of `target` with its ``UpscaledPicture/presentation``,
-    /// which for MetalFX Spatial sharpens by `sharpness`.
+    /// The presentation pass: resamples `picture` into `viewport` of `target`.
     func present(
         _ picture: UpscaledPicture, sharpness: Float, into target: any MTLTexture, viewport: MTLViewport?, crop: SIMD4<Float>,
         commandBuffer: any MTLCommandBuffer
     ) -> Bool {
         let sampled = (width: picture.texture.width, height: picture.texture.height)
         return cache.draw(
-            picture.presentation, into: target, textures: [picture.texture],
+            "presentFragment", into: target, textures: [picture.texture],
             uniforms: SharpenUniforms(sampled: sampled, strength: sharpness),
             viewport: viewport, crop: crop, clear: true, pass: .present, commandBuffer: commandBuffer)
-    }
-}
-
-/// One Spatial scaler and output texture, recreated when the sizes or format change.
-/// Kept as `AnyObject` because MetalFX exists on tvOS only from 27.1.
-final class MetalFXScaler {
-    struct Key: Equatable {
-        var inputWidth: Int
-        var inputHeight: Int
-        var outputWidth: Int
-        var outputHeight: Int
-        var format: MTLPixelFormat
-    }
-
-    let key: Key
-    let output: any MTLTexture
-    private let scaler: AnyObject
-
-    init?(key: Key, cache: MetalPipelineCache) {
-        #if canImport(MetalFX)
-        guard #available(tvOS 27.1, *) else { return nil }
-        self.key = key
-        let description = MTLFXSpatialScalerDescriptor()
-        description.inputWidth = key.inputWidth
-        description.inputHeight = key.inputHeight
-        description.outputWidth = key.outputWidth
-        description.outputHeight = key.outputHeight
-        description.colorTextureFormat = key.format
-        description.outputTextureFormat = key.format
-        description.colorProcessingMode = .perceptual
-        guard let scaler = description.makeSpatialScaler(device: cache.device),
-              scaler.colorTextureUsage.isSubset(of: MetalUpscaler.sourceUsage),
-              let output = cache.texture(
-                key.format, width: key.outputWidth, height: key.outputHeight, usage: scaler.outputTextureUsage.union(.shaderRead))
-        else { return nil }
-        self.scaler = scaler
-        self.output = output
-        #else
-        return nil
-        #endif
-    }
-
-    func encodeSpatial(color: any MTLTexture, commandBuffer: any MTLCommandBuffer) -> Bool {
-        #if canImport(MetalFX)
-        guard #available(tvOS 27.1, *), let scaler = scaler as? any MTLFXSpatialScaler else { return false }
-        scaler.colorTexture = color
-        scaler.outputTexture = output
-        scaler.inputContentWidth = key.inputWidth
-        scaler.inputContentHeight = key.inputHeight
-        scaler.encode(commandBuffer: commandBuffer)
-        return true
-        #else
-        return false
-        #endif
     }
 }

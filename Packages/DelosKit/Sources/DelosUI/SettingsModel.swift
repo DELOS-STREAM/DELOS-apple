@@ -3,7 +3,6 @@ import DelosData
 import DelosInput
 import enum DelosMedia.FramePacing
 import enum DelosMedia.RendererChoice
-import struct DelosMedia.MetalFXSupport
 import enum DelosMedia.UpscalerMode
 import struct DelosMedia.UpscalerSizes
 import enum DelosMedia.VideoScaleMode
@@ -207,10 +206,6 @@ struct StreamDevice: Equatable, Sendable {
     var upscaler = true
     /// A PyroWave decoder.
     var pyroWave = false
-    /// MetalFX Spatial on this GPU; without it that mode runs as Sharpen only.
-    var metalFX = MetalFXSupport.scalers(spatial: true)
-    /// Whether the stored upscaler mode `value` runs here as chosen (only MetalFX Spatial needs a scaler).
-    func metalFXRuns(_ value: String) -> Bool { metalFX.supports(UpscalerMode(value: value)) }
 
     /// HDR streaming needs a hardware HEVC Main10 decoder and an HDR display, both as on Android
     /// (`SettingsCapabilities`: no HDR10 display or no Main10 hides the row).
@@ -513,11 +508,11 @@ struct StreamSettingsForm: Equatable {
     var effectiveResolution: StreamResolution { settings.resolution ?? device.defaultResolution }
 
     /// What the upscaler works with for the next stream: its resolution on this display's whole panel, placed by the scale
-    /// mode, with this GPU's MetalFX scalers.
+    /// mode.
     var upscalerSizePlan: UpscalerSizePlan {
         UpscalerSizePlan(
             stream: effectiveResolution, displayWidth: device.pixelWidth, displayHeight: device.pixelHeight,
-            scaleMode: VideoScaleMode(value: settings.text(.videoScaleMode)), support: device.metalFX)
+            scaleMode: VideoScaleMode(value: settings.text(.videoScaleMode)))
     }
 
     /// The sizes the upscaler will use for the next stream with the chosen mode and supersampling level.
@@ -637,8 +632,7 @@ struct StreamSettingsForm: Equatable {
 
     /// The supersampling levels with the size each renders at on this display ("1.33× · 3226 × 2224"; the bare factor
     /// where that size is over the upscaler's limit), and the explanation of the chosen one for this display. The
-    /// catalog's labels and help name a 1080p display's sizes, so they are not shown; without MetalFX Spatial's scaler
-    /// the row has no explanation and the note says Sharpen only runs.
+    /// catalog's labels and help name a 1080p display's sizes, so they are not shown.
     private func supersamplingRow(_ spec: CatalogSpec) -> SettingRow {
         let plan = upscalerSizePlan, upscaler = settings.upscalerSettings
         let choices = allChoices(spec)
@@ -839,10 +833,6 @@ struct StreamSettingsForm: Equatable {
                 .map { L("help_note_pyrowave_recommends", $0 / 1000) }
         case SettingKey.asyncDecode.rawValue:
             return pyro ? L("help_note_not_with_pyrowave") : nil
-        case SettingKey.upscalerMode.rawValue where !device.metalFXRuns(settings.text(.upscalerMode)):
-            return L("help_note_metalfx_unavailable")
-        case SettingKey.upscalerSupersampling.rawValue where !device.metalFXRuns(settings.text(.upscalerMode)):
-            return L("help_note_metalfx_unavailable")
         // What the upscaler makes of the next stream on this display
         case Self.resolution, SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue:
             guard settings.bool(.upscaler), device.upscaler || pyro else { return nil }

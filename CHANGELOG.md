@@ -15,8 +15,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **Auto surround**: The new Auto choice in Settings → Audio → Surround sound picks 7.1, 5.1 or stereo for the output
   you use when the stream starts, and shows what you will get, for example "Auto (7.1 · spatial audio)".
 - **Audio in the statistics**: The statistics show the sound's channels, whether it is spatial, and its delay.
-- **DELOS Pearl upscaler**: The upscaler is now called DELOS Pearl, and its new Pearl mode joins MetalFX Spatial and
-  Sharpen only, so you can compare them; MetalFX Spatial stays the default. Pearl is our own sharp upscaler: it enlarges
+- **DELOS Pearl upscaler**: The upscaler is now called DELOS Pearl, and its Pearl mode is the default next to Sharpen
+  only. Pearl is our own sharp upscaler: it enlarges
   the picture with crisp edges, brings out fine texture and surface detail, smooths out the blocky patches of compression
   and leaves noise in flat areas alone instead of sharpening it. Pearl adapts to each part of the picture: a small network
   trained on gameplay footage decides where to calm compression noise and where to bring out detail, and it adjusts to
@@ -62,6 +62,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   hints switch to its buttons, and pressing the remote switches them back.
 
 ### Changed
+
+- **MetalFX Spatial is gone**: DELOS Pearl replaces it. If you had chosen MetalFX Spatial, the upscaler now uses Pearl.
+- **DELOS Pearl and DELOS Tide help**: The help now says plainly that both are made by the DELOS team: Pearl is an
+  upscaler steered by a small network the team trained, Tide makes frames in between two real ones.
 - **Smoother media viewer**: Moving between a video and a screenshot with L1 and R1 now reshapes the controls at the
   bottom in one smooth motion. One gold focus ring now covers both the close button and the controls.
 - **Xbox and other gamepads stay Xbox pads**: A gamepad that is not a PlayStation controller no longer sends its

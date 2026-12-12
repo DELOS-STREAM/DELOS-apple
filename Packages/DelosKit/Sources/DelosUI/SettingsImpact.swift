@@ -53,7 +53,7 @@ struct ImpactContext: Equatable {
     var pyro: Bool { codec == VideoCodec.pyroWave.rawValue }
     var periodMs: Double { 1000 / fps }
 
-    /// The upscaler pass in ms for the current mode, nil where there is no measurement (DELOS Pearl, MetalFX Spatial).
+    /// The upscaler pass in ms for the current mode, nil where there is no measurement (DELOS Pearl).
     var upscalerMs: Double? {
         guard upscaler, mode == "sharpen" else { return nil }
         return ImpactTiming.sharpen
@@ -76,8 +76,8 @@ struct ImpactContext: Equatable {
     }
 }
 
-/// The measured cost of the sharpen (CAS) pass at 1080p on a phone GPU, used as a budget estimate. DELOS Pearl's and
-/// MetalFX Spatial's chips are qualitative (SettingsImpact.kt of DELOS for Android).
+/// The measured cost of the sharpen (CAS) pass at 1080p on a phone GPU, used as a budget estimate. DELOS Pearl's chips
+/// are qualitative (SettingsImpact.kt of DELOS for Android).
 enum ImpactTiming {
     static let sharpen = 0.31
 }
@@ -119,7 +119,7 @@ func settingImpact(id: String, context c: ImpactContext) -> SettingImpact? {
         case "warp2": return SettingImpact(gpu: .high, latency: .low, network: .high)
         default: return SettingImpact(gpu: .low, latency: .low, network: .none)
         }
-    // DELOS Pearl's network costs more than MetalFX Spatial or Sharpen only's one pass (SettingsImpact.kt `mode`)
+    // DELOS Pearl's network costs more than Sharpen only's one pass (SettingsImpact.kt `mode`)
     case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue:
         guard c.upscaler else { return .quiet }
         return SettingImpact(gpu: c.mode == "pearl" ? .medium : .low, latency: .low, network: .none)
