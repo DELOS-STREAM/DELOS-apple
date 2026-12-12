@@ -1,6 +1,7 @@
 import DelosData
 import DelosHost
 import DelosInput
+import DelosMedia
 import SwiftUI
 
 /// The settings of one app (the game's menu → App settings; `GameSettingsScreen` of DELOS for Android, docs/PER_APP_SETTINGS.md):
@@ -134,6 +135,8 @@ struct GameSettingsScreen: View {
             navigator.takeInput(focus) { command in capture(command) }
             if focusedRow == nil { focus.focus(Self.firstFocus()) }
         }
+        // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
+        .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { model.device = .current }
         .onDisappear { navigator.releaseInput(focus) }
         .onChange(of: HintKey(focus: focus.focused, custom: model.overrides.count, popup: popup?.kind), initial: true) {
             navigator.setHints(ScreenHints(

@@ -190,6 +190,8 @@ struct SettingsScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
         .onChange(of: appearance) { _, now in appearances.save(now, profile: profileID) }
+        // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
+        .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { form.device = .current }
         .onAppear {
             navigator.takeInput(focus) { command in capture(command) }
             if focusedRow == nil { focus.focus(Self.firstRow(tab)) }
@@ -673,19 +675,21 @@ struct SettingsScreen: View {
 }
 
 extension StreamDevice {
-    /// This device's display, decoders and hardware.
+    /// This device's display, decoders and hardware. The display is the app's window in pixels (``AppScene``): on iPhone Duo
+    /// the outer or the inner display, whichever the app is on now; on a full-screen iPhone, iPad or Apple TV the screen.
     @MainActor static var current: StreamDevice {
         #if canImport(UIKit)
-        let screen = UIScreen.main
-        let size = screen.nativeBounds.size
-        let fps = screen.maximumFramesPerSecond
+        let window = AppScene.window
+        let screen = window?.windowScene?.screen
+        let scale = screen?.nativeScale ?? window?.traitCollection.displayScale ?? 1
+        let size = window.map { WindowPixels.of($0.bounds.size, scale: scale) } ?? CGSize(width: 1920, height: 1080)
+        let fps = screen?.maximumFramesPerSecond ?? 60
         // The panel without the camera cutout (Camera cutout, #166). Only an iPhone has one: the notch or the Dynamic Island,
         // which landscape reports as the safe area at both sides (portrait at the top). The home indicator's bottom inset is
         // not a cutout (the picture may lie under it), nor are an iPad's and a TV's insets (status bar, home indicator,
         // overscan): Android counts a display cutout only
-        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-        let cutout = UIDevice.current.userInterfaceIdiom != .phone ? nil : window.flatMap { window -> StreamResolution? in
-            let px = { (points: CGFloat) in Int((points * screen.nativeScale).rounded()) }
+        let cutout = window?.traitCollection.userInterfaceIdiom != .phone ? nil : window.flatMap { window -> StreamResolution? in
+            let px = { (points: CGFloat) in Int((points * scale).rounded()) }
             let insets = window.safeAreaInsets, landscape = window.bounds.width > window.bounds.height
             return CameraCutout.freeSize(
                 width: px(window.bounds.width), height: px(window.bounds.height), left: px(insets.left),

@@ -258,7 +258,9 @@ struct StreamDevice: Equatable, Sendable {
 /// only draws it.
 struct StreamSettingsForm: Equatable {
     var settings: StreamSettings
-    let device: StreamDevice
+    /// The display the rows describe (Automatic resolution, Device native). The screen sets it again when the window changes
+    /// (iPhone Duo folded or unfolded) without normalizing the settings again: a choice stays as it was made.
+    var device: StreamDevice
     /// Whether the bitrate is chosen here (an app's bitrate override; nil: it is whenever the settings have one), which
     /// decides if a codec change keeps it for the codec left.
     var ownsBitrate: Bool? = nil

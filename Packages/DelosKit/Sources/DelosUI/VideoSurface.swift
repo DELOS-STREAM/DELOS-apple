@@ -354,7 +354,9 @@ final class VideoHostView: UIView {
         #endif
         // The window's scale is known now
         setNeedsLayout()
-        let size = screen.nativeBounds.size
+        // The window in pixels: on iPhone Duo the display the app is on when the stream starts. A fold or unfold later
+        // keeps the stream's resolution; the picture is fitted into the new size (``layoutSubviews()``)
+        let size = WindowPixels.of(window?.bounds.size ?? screen.bounds.size, scale: screen.nativeScale)
         // The stream is told the refresh rate the display is expected to run (Cap FPS and the host use it)
         let info = DisplayInfo(pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: Int(plan.displayRefreshRate.rounded()))
         // Not inside the view update that added this view

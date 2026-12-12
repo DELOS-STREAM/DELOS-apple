@@ -176,8 +176,10 @@ struct RowPopover: View {
         .transition(.opacity)
         #if os(iOS)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            keyboardTop = frame.minY < UIScreen.main.bounds.height ? frame.minY : nil
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  let screen = note.object as? UIScreen else { return }
+            // The notification comes from the screen the keyboard is on (on iPhone Duo the outer or the inner display)
+            keyboardTop = frame.minY < screen.bounds.height ? frame.minY : nil
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardTop = nil }
         #endif

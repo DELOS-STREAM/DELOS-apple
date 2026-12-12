@@ -1,4 +1,5 @@
 #if DEBUG && canImport(UIKit)
+import DelosMedia
 import OSLog
 import QuartzCore
 import UIKit
@@ -19,6 +20,8 @@ final class OverviewFrameLog: NSObject {
     private var trace: [String] = []
     private var lastProgress = Double.nan
     private var label = ""
+    /// One refresh of the display the app is on, in milliseconds, read at ``start(_:)``.
+    private var frame = 1000.0 / 60
 
     func start(_ label: String) {
         stop()
@@ -28,6 +31,7 @@ final class OverviewFrameLog: NSObject {
         lastProgress = .nan
         last = 0
         started = CACurrentMediaTime()
+        frame = 1000 / Double(max(AppScene.screen?.maximumFramesPerSecond ?? 60, 1))
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
         self.link = link
@@ -68,16 +72,15 @@ final class OverviewFrameLog: NSObject {
             let line = trace[chunk..<min(chunk + 24, trace.count)].joined(separator: " ")
             Self.logger.notice("\(self.label, privacy: .public) trace \(line, privacy: .public)")
         }
-        let frame = 1000 / Double(max(UIScreen.main.maximumFramesPerSecond, 1))
         guard !intervals.isEmpty else { return }
         let sorted = intervals.sorted()
         let mean = intervals.reduce(0, +) / Double(intervals.count)
         let p95 = sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.95))]
-        let hitches = intervals.filter { $0 > frame * 1.5 }.count
+        let hitches = intervals.filter { $0 > self.frame * 1.5 }.count
         Self.logger.notice("""
             \(self.label, privacy: .public) frames=\(self.intervals.count) mean=\(mean, format: .fixed(precision: 2))ms \
             p95=\(p95, format: .fixed(precision: 2))ms max=\(sorted.last ?? 0, format: .fixed(precision: 2))ms \
-            hitches=\(hitches) target=\(frame, format: .fixed(precision: 2))ms
+            hitches=\(hitches) target=\(self.frame, format: .fixed(precision: 2))ms
             """)
     }
 
@@ -85,7 +88,6 @@ final class OverviewFrameLog: NSObject {
         if last > 0 {
             let interval = (link.timestamp - last) * 1000
             intervals.append(interval)
-            let frame = 1000 / Double(max(UIScreen.main.maximumFramesPerSecond, 1))
             if interval > frame * 1.5 { note(String(format: "long=%.0fms", interval)) }
         }
         last = link.timestamp

@@ -61,6 +61,43 @@ CSS zoom): `Stage.zoomed(by:)` makes one stage pixel larger by the scale and the
 a text scale of 1 inside, so the bar keeps its proportions and has as many stage pixels across as it really has room
 for. The stream screen's text does not follow the scale yet.
 
+### iPhone Duo
+
+iPhone Duo resizes the app's window when it folds or unfolds: the outer display (678 × 466 points in landscape, 2034 ×
+1398 pixels) and the inner display (951 × 669 points, 2853 × 2007 pixels). DELOS stays landscape only on both, as DELOS
+for Android stays `sensorLandscape` on foldables. Every size comes from the window, never from the device:
+
+- **Layout.** `Stage` follows the window through `StageReader`, so a fold lays every screen out again. The outer display
+  keeps 84 points clear beside its camera on one side only; `Stage.classify` subtracts the side insets before the
+  compact test (DELOS for Android counts the whole stage), so the outer display is a compact stage with the phone's
+  narrow layouts and the inner display a tall one like an iPad. The iPad's layouts are chosen by `Stage.largeWindow`
+  (the shorter side at least 600 points), not by the device idiom: the side menu is the floating box on the inner
+  display and the edge panel on the outer one (`SideMenuStyle`), and it changes with the fold.
+- **The display.** `UIScreen.main` kept the outer display's size while the app was on the inner one (iOS 27.2
+  simulator). `AppScene` (DelosMedia) is the app's own foreground window scene; the stream's display size
+  (`StreamDevice.current`, the stream view's `DisplayInfo`) is the window in pixels (`WindowPixels`), and the refresh
+  rate, HDR headroom, brightness, diagnostics and keyboard frames come from the screen the window is on.
+- **Automatic resolution** is the window's shape at the stream's start, capped at 1080p: 1570 × 1080 folded, 1534 ×
+  1080 unfolded. Settings and an app's settings show the value for the display the app is on now and follow a fold.
+- **A fold during a stream** keeps the stream's resolution and codec (the PC is not asked again). The stream view lays
+  out again: `MetalRenderer.resize` sets the new drawable size, and every pass sizes itself from the drawable each
+  frame, so DELOS Pearl's textures, DELOS Tide's ring and the upscaler's textures are made again at the new output
+  size, and the picture is fitted with the scale mode (Fit: whole, centred, thin bars on the axis that differs, about
+  2 % of the height). Touches are measured against the new size (`onLayout`). The brightness set in the stream menu
+  is given back to each display that had it changed.
+- **System bars.** DELOS draws its own bars; the one system navigation bar (PSN sign-in) has an icon on its Cancel
+  button, which iPhone Duo needs to show an item in a vertical bar.
+
+Checked in the iPhone Duo simulator (iOS 27.2) folded, unfolded and partially folded, also folding and unfolding with a
+screen open. A real stream was not run in the simulator (no PC); the fold during a stream is covered by the code path
+above and `IPhoneDuoPictureTests`. Not handled yet (#82, prototype first): DELOS's own bars on the trailing edge,
+content kept out of the fold when partially folded, art in letterbox bands, the clamshell layout with the touch
+controls on the lower half. Game info's header is still wider than the outer display beside its camera (its rating
+row): the screen overflows the window and its right edge is cut off (#82). Held upright, the unfolded inner display
+shows the landscape-only app as a letterboxed band across its middle (the system does not rotate it), which Apple's
+guidance for games (fill the screen in every pose) asks to improve. Motion controls read the interface orientation, which a fold does not change; whether the
+sensors' axes differ between the two halves was not testable in the simulator.
+
 ## The status bar
 
 `TopBar` (`StatusBar` of DELOS for Android, `StatusBar.swift`) is on every screen but the stream: the brand at the top

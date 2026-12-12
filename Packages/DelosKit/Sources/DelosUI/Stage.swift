@@ -98,7 +98,7 @@ public struct Stage: Equatable, Sendable {
         self.scale = scale
         self.width = width
         self.height = height
-        self.shape = shape ?? Self.classify(width: width, height: height)
+        self.shape = shape ?? Self.classify(width: width, height: height, sideInsets: safe.leading + safe.trailing)
         self.safe = safe
         self.textScale = textScale
         self.minimumText = minimumText
@@ -107,10 +107,14 @@ public struct Stage: Equatable, Sendable {
     /// The limiting axis is exactly 1920 or 1080, not w / (w / 1920) with its rounding error.
     private static func snap(_ value: Double, _ target: Double) -> Double { abs(value - target) < 0.01 ? target : value }
 
-    public static func classify(width: Double, height: Double) -> StageShape {
+    /// [sideInsets]: the safe area at the left and right together. Content keeps clear of it, so a stage whose width
+    /// without it is under ``compactWidth`` is compact: iPhone Duo's outer display keeps 84 points beside its camera on one
+    /// side only (195 of its 1573 stage pixels). Every other iPhone stays as wide as before (the 13 mini: 1656 of 1888),
+    /// and DELOS for Android, whose devices had no such inset yet, counts the whole stage.
+    public static func classify(width: Double, height: Double, sideInsets: Double = 0) -> StageShape {
         let aspect = width / height
         let standard = 16.0 / 9.0
-        if width < compactWidth { return .compact }
+        if width - sideInsets < compactWidth { return .compact }
         if abs(aspect - standard) <= standard * standardTolerance { return .standard }
         if aspect > standard { return .wide }
         if aspect >= tallLimit * (1 - standardTolerance) { return .tall }
@@ -118,6 +122,16 @@ public struct Stage: Equatable, Sendable {
     }
 
     public var compact: Bool { shape == .compact }
+
+    /// The shorter side in points from which a window is large (``largeWindow``): every iPhone's window is at most 440 points
+    /// on its shorter side (outer display of iPhone Duo: 466 × 678), an iPad's at least 744 (iPad mini), the inner display
+    /// of iPhone Duo 669.
+    public static let largeWindowSide = 600.0
+
+    /// The window is large enough for the iPad's layouts (the floating side menu): its shorter side has at least
+    /// ``largeWindowSide`` points. Decided by size, never by the device, so iPhone Duo gets them on its inner display and
+    /// an iPad in a small window does not.
+    public var largeWindow: Bool { min(width, height) * scale >= Self.largeWindowSide }
 
     /// The lowest ``compactScale`` (`Compact.MIN_SCALE` of DELOS for Android).
     public static let minCompactScale = 0.62

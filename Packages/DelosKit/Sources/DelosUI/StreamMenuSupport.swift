@@ -1,5 +1,8 @@
 import DelosData
 import DelosInput
+#if os(iOS)
+import DelosMedia
+#endif
 import Foundation
 #if os(iOS)
 import UIKit
@@ -17,27 +20,25 @@ protocol ScreenBrightness: AnyObject {
 
 #if os(iOS)
 /// The brightness of the screen the app is on (iPhone and iPad). The system's own setting is the screen's, so it is put back
-/// when the stream ends or the app leaves the screen; Android changes only its window's brightness.
+/// when the stream ends or the app leaves the screen; Android changes only its window's brightness. On iPhone Duo a fold
+/// or unfold moves the app to the other display: each display changed keeps its own original and gets it back.
 @MainActor
 final class DeviceBrightness: ScreenBrightness {
-    private var original: CGFloat?
+    private var originals: [(screen: UIScreen, brightness: CGFloat)] = []
 
-    private var screen: UIScreen? {
-        UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first
-    }
+    private var screen: UIScreen? { AppScene.screen }
 
     var percent: Int { Int(((screen?.brightness ?? 1) * 100).rounded()) }
 
     func set(_ percent: Int) {
         guard let screen else { return }
-        if original == nil { original = screen.brightness }
+        if !originals.contains(where: { $0.screen === screen }) { originals.append((screen, screen.brightness)) }
         screen.brightness = CGFloat(percent) / 100
     }
 
     func restore() {
-        guard let original else { return }
-        screen?.brightness = original
-        self.original = nil
+        for original in originals { original.screen.brightness = original.brightness }
+        originals.removeAll()
     }
 }
 #endif

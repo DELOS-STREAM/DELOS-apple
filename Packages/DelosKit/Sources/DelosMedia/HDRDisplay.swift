@@ -15,11 +15,11 @@ public enum HDRDisplay {
         hdr10Mode || (potentialHeadroom ?? 1) > 1
     }
 
-    /// The main display.
+    /// The display the app is on (on iPhone Duo the outer or the inner one, ``AppScene``).
     @MainActor public static var isSupported: Bool {
         #if os(iOS)
         return supports(
-            potentialHeadroom: Double(UIScreen.main.potentialEDRHeadroom), hdr10Mode: AVPlayer.availableHDRModes.contains(.hdr10))
+            potentialHeadroom: AppScene.screen.map { Double($0.potentialEDRHeadroom) }, hdr10Mode: AVPlayer.availableHDRModes.contains(.hdr10))
         #elseif os(macOS)
         return supports(
             potentialHeadroom: NSScreen.main.map { Double($0.maximumPotentialExtendedDynamicRangeColorComponentValue) },

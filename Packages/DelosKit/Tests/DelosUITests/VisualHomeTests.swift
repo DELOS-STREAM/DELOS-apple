@@ -56,7 +56,7 @@ import Testing
         let sizes: [(Double, Double)] = [(1920, 1080), (2560, 1440), (1024, 768), (932, 430), (2732, 2048)]
         for size in sizes {
             let s = stage(size.0, size.1)
-            let frame = SideMenuStyle(device: .phone, stage: s).frame(s)
+            let frame = SideMenuStyle(device: .mac, stage: s).frame(s)
             #expect(frame.minX == 0 && frame.minY == 0)
             #expect(frame.width == 680 && frame.height == s.height)
             #expect(abs(s.px(frame.width) - 680 * s.scale) < 1e-9)
@@ -80,7 +80,7 @@ import Testing
         for size in sizes {
             for safe in safes {
                 let s = stage(size.0, size.1, safe: safe)
-                let style = SideMenuStyle(device: .pad, stage: s)
+                let style = SideMenuStyle(device: .handheld, stage: s)
                 #expect(style.kind == .box)
                 let frame = style.frame(s)
                 #expect(frame.width == 680)
@@ -93,14 +93,25 @@ import Testing
         }
     }
 
-    @Test func theBoxIsForTheIPadAndTheTVOnly() {
+    @Test func theBoxIsForALargeWindowAndTheTVOnly() {
         let wide = stage(1920, 1080), phone = stage(932, 430), narrow = stage(320, 700)
         #expect(SideMenuStyle(device: .tv, stage: wide).kind == .box)
-        #expect(SideMenuStyle(device: .pad, stage: wide).kind == .box)
-        #expect(SideMenuStyle(device: .pad, stage: narrow).kind == .edge)
-        #expect(SideMenuStyle(device: .phone, stage: phone).kind == .edge)
-        #expect(SideMenuStyle(device: .phone, stage: wide).kind == .edge)
+        #expect(SideMenuStyle(device: .tv, stage: phone).kind == .box)
+        #expect(SideMenuStyle(device: .handheld, stage: wide).kind == .box)
+        #expect(SideMenuStyle(device: .handheld, stage: narrow).kind == .edge)
+        #expect(SideMenuStyle(device: .handheld, stage: phone).kind == .edge)
         #expect(SideMenuStyle(device: .mac, stage: wide).kind == .edge)
+    }
+
+    /// The window decides, not the device: iPhone Duo's outer display is a phone's window, its inner display an iPad's,
+    /// and a fold or unfold changes the menu with the window (the iPad's half of a Split View keeps the box, a third not).
+    @Test func iPhoneDuoGetsTheEdgePanelFoldedAndTheBoxUnfolded() {
+        let outer = stage(678, 466), inner = stage(951, 669)
+        #expect(SideMenuStyle(device: .handheld, stage: outer).kind == .edge)
+        #expect(SideMenuStyle(device: .handheld, stage: inner).kind == .box)
+        #expect(SideMenuStyle(device: .handheld, stage: stage(683, 1032)).kind == .box)
+        #expect(SideMenuStyle(device: .handheld, stage: stage(1133, 744)).kind == .box)
+        #expect(SideMenuStyle(device: .handheld, stage: stage(956, 440)).kind == .edge)
     }
 
     @Test func aTVStageKeepsTheBoxInsideItsTitleSafeArea() {
@@ -122,7 +133,7 @@ import Testing
 
     @Test func aDraggedPanelLeavesTheScreenAtZeroAndIsPulledAtMostTheRubberBandPastOpen() {
         let s = stage(1920, 1080, safe: EdgeInsets(top: 0, leading: 40, bottom: 0, trailing: 0))
-        for device in [SideMenuStyle.Device.phone, .pad] {
+        for device in [SideMenuStyle.Device.mac, .handheld] {
             let frame = SideMenuStyle(device: device, stage: s).frame(s)
             #expect(SideMenu.dragOffset(nil, frame: frame, stage: s) == 0)
             #expect(SideMenu.dragOffset(1, frame: frame, stage: s) == 0)
@@ -130,7 +141,7 @@ import Testing
             #expect(abs(SideMenu.dragOffset(2, frame: frame, stage: s) - frame.maxX * SideMenuSwipe.rubber) < 1e-9)
         }
         // The edge panel's glass reaches as far past the edge as the pull goes
-        let edge = SideMenuStyle(device: .phone, stage: s).frame(s)
+        let edge = SideMenuStyle(device: .mac, stage: s).frame(s)
         #expect(abs(SideMenu.overhang(edge, s) - edge.maxX * SideMenuSwipe.rubber) < 1e-9)
     }
 }

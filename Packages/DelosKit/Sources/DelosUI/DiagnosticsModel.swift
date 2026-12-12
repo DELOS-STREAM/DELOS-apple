@@ -1,6 +1,7 @@
 import DelosCore
 import DelosData
 import DelosHost
+import DelosMedia
 import DelosPlayStation
 import Foundation
 import Metal
@@ -69,14 +70,15 @@ struct DisplayFacts: Equatable {
 
     @MainActor static func all() -> [DisplayFacts] {
         #if os(iOS) || os(tvOS)
-        // The screens of the connected scenes, this device's own first (UIScreen.screens is deprecated)
-        var screens = [UIScreen.main]
+        // The screens of the connected scenes, the one the app's own window is on first (UIScreen.screens is deprecated; on
+        // iPhone Duo `UIScreen.main` stays the outer display while the app is on the inner one, AppScene)
+        var screens = AppScene.screen.map { [$0] } ?? []
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes where !screens.contains(scene.screen) { screens.append(scene.screen) }
         return screens.enumerated().map { index, screen in
             let size = screen.nativeBounds.size
             let details = "size: \(Int(size.width))x\(Int(size.height)) px\nscale: \(screen.nativeScale)\nrefresh: \(screen.maximumFramesPerSecond) Hz"
             return DisplayFacts(id: "\(index)", name: index == 0 ? DeviceFacts.kind : "External display \(index)",
-                                role: screen == UIScreen.main ? .main : .external, details: details)
+                                role: index == 0 ? .main : .external, details: details)
         }
         #else
         return NSScreen.screens.enumerated().map { index, screen in
@@ -163,14 +165,14 @@ enum DeviceFacts {
         #endif
     }
 
-    /// The main display's size, refresh rate and scale.
+    /// The size, refresh rate and scale of the display the app is on.
     @MainActor static var screen: String {
         #if os(macOS)
         guard let screen = NSScreen.main else { return "unknown" }
         let scale = screen.backingScaleFactor
         return "\(Int(screen.frame.width * scale))x\(Int(screen.frame.height * scale)) at \(screen.maximumFramesPerSecond) Hz, scale \(scale)"
         #else
-        let screen = UIScreen.main
+        guard let screen = AppScene.screen else { return "unknown" }
         return "\(Int(screen.nativeBounds.width))x\(Int(screen.nativeBounds.height)) at \(screen.maximumFramesPerSecond) Hz, scale \(screen.nativeScale)"
         #endif
     }

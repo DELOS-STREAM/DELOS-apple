@@ -86,6 +86,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   your recent games to start them at once. The icon shows the island of DELOS at sunset.
 - **Picture in Picture and external displays**: On iPhone and iPad a stream can keep playing in Picture in Picture when
   you leave DELOS, or move to an attached monitor or TV.
+- **iPhone Duo**: DELOS fills both displays and lays itself out again when you fold or unfold, even during a stream.
+  Unfolded it uses the larger iPad layouts, and Automatic resolution matches the display you start the stream on.
 - **Network help**: Test link measures your connection and recommends a bitrate, and a line under the status bar warns
   about mobile data or Wi-Fi drops.
 - **Clipboard and live bitrate**: Smart Clipboard Sync carries your clipboard to the PC and back, and the bitrate can

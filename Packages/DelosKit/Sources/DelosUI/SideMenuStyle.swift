@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// How the side menu is presented, decided in one place: the full-height panel on the left edge (``edge``) or, on iPad
-/// and Apple TV, a rounded glass box floating with the same gap to the left, top and bottom edges of the screen
-/// (``box``): the content, width and touch drag are the same. iPhone and Mac keep the edge panel.
+/// How the side menu is presented, decided in one place: the full-height panel on the left edge (``edge``) or, in a large
+/// window (an iPad, the inner display of iPhone Duo) and on Apple TV, a rounded glass box floating with the same gap to the
+/// left, top and bottom edges of the screen (``box``): the content, width and touch drag are the same. An iPhone's window
+/// (the outer display of iPhone Duo too) and the Mac keep the edge panel.
 struct SideMenuStyle: Equatable, Sendable {
-    enum Device: Sendable { case phone, pad, tv, mac }
+    /// iPhone and iPad are one kind: the window's size decides, not the device (``Stage/largeWindow``).
+    enum Device: Sendable { case handheld, tv, mac }
     enum Kind: Sendable { case edge, box }
 
     let kind: Kind
@@ -22,17 +24,19 @@ struct SideMenuStyle: Equatable, Sendable {
         #elseif os(macOS)
         .mac
         #else
-        UIDevice.current.userInterfaceIdiom == .pad ? .pad : .phone
+        .handheld
         #endif
     }
 
-    /// The style for a [device] on [stage]: the box on tvOS and on an iPad whose stage is at least ``Stage/compactWidth`` wide, in either orientation (a narrow Split View
-    /// or Slide Over window has no room for a floating box and gets the edge panel), the edge panel everywhere else.
+    /// The style for a [device] on [stage]: the box on tvOS, and on iPhone and iPad in a ``Stage/largeWindow`` whose stage is
+    /// at least ``Stage/compactWidth`` wide (a narrow Split View or Slide Over window has no room for a floating box and gets
+    /// the edge panel); the edge panel everywhere else. The box follows the window as it changes: unfolding iPhone Duo
+    /// turns the edge panel into the box, folding it turns it back.
     init(device: Device = Self.device, stage: Stage) {
         switch device {
         case .tv: kind = .box
-        case .pad: kind = stage.width < Stage.compactWidth ? .edge : .box
-        case .phone, .mac: kind = .edge
+        case .handheld: kind = stage.largeWindow && stage.width >= Stage.compactWidth ? .box : .edge
+        case .mac: kind = .edge
         }
     }
 

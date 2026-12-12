@@ -387,9 +387,13 @@ struct AgeBadge: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(rating.map { "\($0.organization) \($0.rating)" } ?? L("overview_not_rated"))
                     .font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text.color)
+                // At most two lines in at most 520 px, as on Android (GameOverview.kt AgeRatingView): a long list of
+                // descriptors made the ratings row wider than a narrow window (iPhone Duo's outer display)
                 Text(rating.map { $0.descriptors.isEmpty ? L("overview_no_descriptors") : $0.descriptors.joined(separator: ", ") } ?? L("overview_no_age_rating"))
                     .font(DelosFonts.figtree(stage.tpx(16))).foregroundStyle(colors.text3.color)
+                    .lineLimit(2).truncationMode(.tail)
             }
+            .frame(maxWidth: stage.px(520), alignment: .leading)
         }
         .fixedSize()
     }

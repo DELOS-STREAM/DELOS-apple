@@ -14,7 +14,8 @@ final class GameSettingsModel {
     let hostID: String
     let app: HostApp
     let profileID: String
-    let device: StreamDevice
+    /// The display the rows describe; the screen sets it again when the window changes (iPhone Duo folded or unfolded).
+    var device: StreamDevice
     /// What the app overrides now; every edit is stored at once.
     private(set) var overrides: GameSettingsOverride
     /// The profile's own settings (never written here).
