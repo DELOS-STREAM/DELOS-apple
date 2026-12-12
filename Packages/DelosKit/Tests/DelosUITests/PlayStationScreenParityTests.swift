@@ -104,4 +104,23 @@ import Testing
         // Sign out of PSN sits with the internet play rows: a PS5 only
         #expect(PlayStationSettingsScreen.shows("ps_psn_sign_out", ps5: false) == false)
     }
+
+    /// Pairing's "Also play over the internet" (PsPairInternetTest of DELOS for Android).
+    @Test func pairInternetOfferedOnlyForAPs5WhileInternetPlayIsOff() {
+        #expect(PlayStationPairInternet.offered(platform: true, ps5: true, internetOn: false))
+        #expect(!PlayStationPairInternet.offered(platform: true, ps5: false, internetOn: false))
+        #expect(!PlayStationPairInternet.offered(platform: true, ps5: true, internetOn: true))
+        #expect(!PlayStationPairInternet.offered(platform: false, ps5: true, internetOn: false))
+    }
+
+    @Test func pairInternetTickedBoxKeepsTheTokensAndHidesTheSavedAccount() {
+        #expect(PlayStationPairInternet.keepsTokens(internetOn: false, offered: true, ticked: true))
+        #expect(!PlayStationPairInternet.keepsTokens(internetOn: false, offered: true, ticked: false))
+        #expect(!PlayStationPairInternet.keepsTokens(internetOn: false, offered: false, ticked: true))
+        #expect(PlayStationPairInternet.keepsTokens(internetOn: true, offered: false, ticked: false))
+        let saved = Data(repeating: 1, count: 8).base64EncodedString()
+        #expect(PlayStationPairInternet.saved(saved, offered: true, ticked: false) == saved)
+        #expect(PlayStationPairInternet.saved(saved, offered: true, ticked: true) == nil)
+        #expect(PlayStationPairInternet.saved(saved, offered: false, ticked: true) == saved)
+    }
 }

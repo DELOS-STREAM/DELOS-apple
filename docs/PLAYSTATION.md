@@ -215,6 +215,11 @@ it. `PSRoutes.plan` picks the routes of a start: a console found on this network
 internet play on, the stored address first when it is on this device's subnet, then the internet; off that subnet the
 internet alone. A reconnect of a LAN session never takes the internet.
 
+Pairing a PS5 while internet play is off offers **Also play over the internet** under the sign-in button (`CheckOption`,
+`PlayStationPairInternet`, a port of DELOS for Android's `PsPairInternet`; off by default, only where Sony's page opens inside
+DELOS): ticked, that one sign-in pairs and keeps the tokens, so internet play is on afterwards, with the switch's toast saying
+whether PSN gave a sign-in that can be kept. A ticked box hides "Continue with this account": only a new sign-in gives the tokens.
+
 `PSInternetRoute` runs the steps (`PSRemoteStep`, each with its own loader lines and its name on the failure screen):
 sign-in (refresh near the end of the token), find the console on PSN (its duid is kept per console), the PSN session with
 the push WebSocket (`PSNPush`, `PSNNotifications`), STUN from the hole's own socket (`PSStun`: Google's and Cloudflare's

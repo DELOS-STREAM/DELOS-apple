@@ -24,6 +24,10 @@ import SwiftUI
     private(set) var duid: String?
     /// Internet play's sign-in ended: whether its tokens were kept (the settings' toast).
     var internetKept: ((Bool) -> Void)?
+    /// Pairing's "Also play over the internet" box (``PlayStationPairInternet``): ticked, the sign-in keeps the PSN tokens.
+    var internetTicked = false
+    /// The sign-in of a ticked box ended: whether its tokens were kept (the toast; pairing goes on either way).
+    var pairingInternetKept: ((Bool) -> Void)?
     private var work: Task<Void, Never>?
     init(step: Step = .find) { self.step = step }
     func cancel() { work?.cancel(); work = nil }
@@ -72,6 +76,7 @@ import SwiftUI
     func signIn(code: String, store: PSConsoleStore) {
         cancel(); busy = true; error = nil; showSignIn = false
         let duid = duid
+        let ticked = step == .account && internetTicked
         work = Task {
             do {
                 let id: [UInt8]
@@ -87,6 +92,7 @@ import SwiftUI
                 guard !Task.isCancelled else { return }
                 store.accountID = PSAccountID.toBase64(id)
                 if step == .internetSignIn { busy = false; internetKept?(kept); return }
+                if ticked { pairingInternetKept?(kept) }
                 step = .pin
             } catch is CancellationError { return }
             catch { self.error = L("ps_sign_in_failed", error.localizedDescription) }
@@ -120,6 +126,7 @@ struct PlayStationPairingScreen: View {
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.playStationLauncher) private var launcher
+    @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
         VStack(spacing: stage.px(40)) {
@@ -167,6 +174,12 @@ struct PlayStationPairingScreen: View {
         .onAppear {
             installInput()
             focus.focus(firstFocus)
+            if model.pairingInternetKept == nil {
+                model.pairingInternetKept = { [actions] kept in
+                    if kept { actions.toasts.show(L("ps_internet_play_on"), icon: Symbols.public, kind: .success) }
+                    else { actions.toasts.show(L("ps_internet_play_not_kept"), icon: Symbols.error, kind: .error) }
+                }
+            }
             #if DEBUG
             if PlayStationPreview.page != nil { return }
             #endif
@@ -189,6 +202,14 @@ struct PlayStationPairingScreen: View {
             if model.pin.count == 8 { model.register(store: world.store) }
             return .handled
         }
+    }
+    /// Whether Sony's page opens inside DELOS here (WebKit, not tvOS): only then can a sign-in keep the PSN tokens.
+    private static var webSignIn: Bool {
+        #if canImport(WebKit) && !os(tvOS)
+        true
+        #else
+        false
+        #endif
     }
     private var firstFocus: String {
         switch model.step {
@@ -265,22 +286,38 @@ struct PlayStationPairingScreen: View {
             #else
             Heading(title: L("ps_sign_in_title"), sub: L("ps_sign_in_note"))
             #endif
-            if let id = world.store.accountID, PSAccountID.fromBase64(id) != nil {
-                button("ps-account-keep", L("ps_sign_in_keep"), icon: Symbols.checkCircle, primary: true) { model.step = .pin }
-                Group {
-                    #if os(tvOS)
-                    Text(id)
-                    #else
-                    Text(id).textSelection(.enabled)
-                    #endif
-                }.font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
+            // With internet play on, the sign-in keeps its PSN tokens again (the account may change); while it is off, a PS5
+            // offers "Also play over the internet", whose ticked box makes this sign-in internet play's (PsScreens.kt · SignInStep)
+            let internetOn = PSNTokenStore.shared.isOn
+            let offered = PlayStationPairInternet.offered(platform: Self.webSignIn, ps5: model.selected?.ps5 == true, internetOn: internetOn)
+            if let id = PlayStationPairInternet.saved(world.store.accountID, offered: offered, ticked: model.internetTicked), PSAccountID.fromBase64(id) != nil {
+                VStack(spacing: stage.px(40)) {
+                    button("ps-account-keep", L("ps_sign_in_keep"), icon: Symbols.checkCircle, primary: true) { model.step = .pin }
+                    Group {
+                        #if os(tvOS)
+                        Text(id)
+                        #else
+                        Text(id).textSelection(.enabled)
+                        #endif
+                    }.font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
+                }
+                // It gives way while the box is ticked: only a new sign-in gives the tokens
+                .transition(.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000)))
             }
             #if canImport(WebKit) && !os(tvOS)
             button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark) {
-                // With internet play on, the sign-in keeps its PSN tokens again (the account may change)
-                model.openSignIn(internet: PSNTokenStore.shared.isOn)
+                model.openSignIn(internet: PlayStationPairInternet.keepsTokens(internetOn: internetOn, offered: offered, ticked: model.internetTicked))
             }
             #endif
+            if offered {
+                FocusItem(id: "ps-pair-internet", model: focus, action: { model.internetTicked.toggle() }) { focused in
+                    CheckOption(checked: model.internetTicked, label: L("ps_pair_internet"),
+                                note: L(model.internetTicked ? "ps_pair_internet_on" : "ps_pair_internet_off"),
+                                tag: L("ps_pair_internet_tag"), focused: focused)
+                }
+                // 60 px under the sign-in button (the column's 40 and 20 more): the option is not one of the buttons
+                .padding(.top, stage.px(20))
+            }
             button("ps-account-manual", L("ps_account_manual"), icon: Symbols.edit) {
                 actions.layers.openDialog(DialogSpec(title: L("ps_account_manual"), note: L("ps_account_manual_note"),
                     fields: [DialogField(icon: Symbols.edit, initial: world.store.accountID ?? "", maxLength: 12)],
@@ -293,6 +330,7 @@ struct PlayStationPairingScreen: View {
                     })
             }
         }
+        .animation(reduced ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000), value: model.internetTicked)
     }
     /// Internet play's sign-in (PlayStation settings › Network): pairing's sign-in screen without the steps, never the saved
     /// account (only a new sign-in gives the tokens).
@@ -384,6 +422,18 @@ struct PlayStationPairingScreen: View {
             return false
         }
     }
+}
+
+/// Pairing's "Also play over the internet" (PsPairInternet of DELOS for Android, owner's prototype A, 2026-12-12): one Sony
+/// sign-in pairs the console and turns internet play on. The choice binds the sign-in to a client duid, so it is made before
+/// Sony's page opens.
+enum PlayStationPairInternet {
+    /// Offered where Sony's page opens inside DELOS, for a PS5 (a PS4 keeps the LAN path), while internet play is off.
+    static func offered(platform: Bool, ps5: Bool, internetOn: Bool) -> Bool { platform && ps5 && !internetOn }
+    /// Whether the sign-in keeps the PSN tokens: internet play is on (the account may change), or the offered box is ticked.
+    static func keepsTokens(internetOn: Bool, offered: Bool, ticked: Bool) -> Bool { internetOn || (offered && ticked) }
+    /// The saved account offered first; none while the box is ticked: only a new sign-in gives the tokens.
+    static func saved(_ account: String?, offered: Bool, ticked: Bool) -> String? { offered && ticked ? nil : account }
 }
 
 /// Initial targets follow Android's PsScreens: keep the account, or search the local network.

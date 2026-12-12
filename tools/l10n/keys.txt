@@ -1762,6 +1762,10 @@ ps_settings_visible_loss_title
 ps_sign_in_button
 ps_sign_in_failed
 ps_sign_in_keep
+ps_pair_internet
+ps_pair_internet_tag
+ps_pair_internet_off
+ps_pair_internet_on
 ps_sign_in_note
 ps_sign_in_title
 ps_start_choose_note
