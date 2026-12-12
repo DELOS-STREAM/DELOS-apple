@@ -80,6 +80,36 @@ import Testing
         _ = navigator.back()
         #expect(!home.parked)
     }
+
+    @Test func theNearestItemTakesTheFocusWhenTheStartedGameIsGoneAfterTheStream() {
+        // The game's cover left the row during the stream (Android FocusTrackerReturnTest): the cover nearest to where it was
+        // takes the focus once the library is back, so the controller is not left without one
+        let navigator = Navigator(root: .home(hostID: "pc"), focus: "app-2")
+        let home = navigator.focus
+        home.register("app-1", frame: CGRect(x: 0, y: 600, width: 200, height: 300)) {}
+        home.register("app-2", frame: CGRect(x: 300, y: 600, width: 200, height: 300)) {}
+        navigator.push(.stream(hostID: "pc", appID: 2))
+        home.unregister("app-2")
+        home.unregister("app-1")
+        _ = navigator.back()
+        home.register("nav-settings", frame: CGRect(x: 600, y: 10, width: 50, height: 50)) {}
+        home.register("app-1", frame: CGRect(x: 0, y: 600, width: 200, height: 300)) {}
+        home.returnFocus()
+        #expect(home.focused == AnyHashable("app-1"))
+    }
+
+    @Test func theStartedGameKeepsTheFocusWhenItIsStillThere() {
+        let navigator = Navigator(root: .home(hostID: "pc"), focus: "app-2")
+        let home = navigator.focus
+        home.register("app-1", frame: CGRect(x: 0, y: 600, width: 200, height: 300)) {}
+        home.register("app-2", frame: CGRect(x: 300, y: 600, width: 200, height: 300)) {}
+        navigator.push(.stream(hostID: "pc", appID: 2))
+        home.unregister("app-2")
+        _ = navigator.back()
+        home.register("app-2", frame: CGRect(x: 300, y: 600, width: 200, height: 300)) {}
+        home.returnFocus()
+        #expect(home.focused == AnyHashable("app-2"))
+    }
 }
 
 /// Cases from StagePlannerTest in DELOS for Android, plus the owner's Apple devices.

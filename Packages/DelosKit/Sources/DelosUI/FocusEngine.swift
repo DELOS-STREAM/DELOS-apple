@@ -164,7 +164,29 @@ public final class FocusModel {
     /// Another screen is on top of this one's (``Navigator``): its items leave with the screen transition, and the focus
     /// must stay where it was for the way back instead of falling to a neighbour that is still fading out (a cover two to
     /// the right of the game left for Settings, because the top navigation's items had gone first).
-    @ObservationIgnored var parked = false
+    @ObservationIgnored var parked = false {
+        didSet {
+            guard oldValue, !parked else { return }
+            // The screen's items register again as it comes back: asked once its entrance has settled
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(ScreenMotion.enter))
+                guard let self, !parked else { return }
+                returnFocus()
+            }
+        }
+    }
+    /// Where the focused item was when it left while the screen was parked (``unregister(_:)``).
+    @ObservationIgnored private var departed: CGRect?
+
+    /// The screen is on top again (after a launch, a stream or a screen above it): the focused item keeps the focus; when it
+    /// left meanwhile (the started game's cover left the row during the stream), the item nearest to where it was takes it,
+    /// so the controller is never left without a focus (Android `FocusTracker.returnFocus`, ShellState.kt:306-313).
+    func returnFocus() {
+        guard let focused, frames[focused] == nil else { departed = nil; return }
+        guard let next = fallback(near: departed) else { return }
+        departed = nil
+        move(to: next)
+    }
 
     public init(initial: AnyHashable? = nil) {
         focused = initial
@@ -288,6 +310,7 @@ public final class FocusModel {
         clips[id] = nil
         if remembered?.id == id { remembered = nil }
         guard focused == id else { return }
+        if parked { departed = last }
         // A screen that leaves unregisters all its items one after the other: its focus must stay on the item it had, for
         // the way back. So the focus moves on only if other items are still there once the layout has settled.
         Task { [weak self] in

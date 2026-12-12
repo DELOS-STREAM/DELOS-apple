@@ -122,6 +122,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **Focus after a game**: When the game you started has left the library by the time the stream ends, the game next
+  to where it was takes the focus, so the controller always has something to move.
 - **Full-screen screenshots and videos with a trackpad or mouse**: In the full-screen viewer, a swipe on a trackpad or a
   tilt of the mouse wheel now moves to exactly the next or previous screenshot or video, on iPad and now also on Mac. It
   stops at the first and last one instead of stretching past them.
