@@ -397,7 +397,7 @@ struct PlayStationSettingsScreen: View {
             row.sliderZones = [
                 SliderZone(limit: settings.idealBitrateKbps, color: .onlineGreen),
                 SliderZone(limit: settings.autoCeilingKbps, color: RGBA(red: 1, green: 157.0 / 255, blue: 72.0 / 255)),
-                SliderZone(limit: 200000, color: RGBA(red: 1, green: 69.0 / 255, blue: 58.0 / 255))
+                SliderZone(limit: PlayStationSettings.unlockedMaxBitrateKbps, color: RGBA(red: 1, green: 69.0 / 255, blue: 58.0 / 255))
             ]
         }
         return row

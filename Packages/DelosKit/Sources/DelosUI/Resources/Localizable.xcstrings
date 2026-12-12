@@ -73988,61 +73988,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pevný datový tok může jít až na 200 Mbit/s. PS5 podle zpráv posílá nejvýš asi 50 Mbit/s, takže víc nemusí obraz změnit. Vypnuto: pevný datový tok zůstane na 50 Mbit/s nebo méně."
+            "value": "Pevný datový tok může jít až na 100 Mbit/s. PS5 neposílá víc než asi 100 Mbit/s a často posílá méně, než si řekneš. Vypnuto: pevný datový tok zůstane na 50 Mbit/s nebo méně."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die feste Bitrate darf bis 200 Mbit/s gehen. Eine PS5 sendet Berichten zufolge höchstens etwa 50 Mbit/s, mehr ändert das Bild also eventuell nicht. Aus: Die feste Bitrate bleibt bei 50 Mbit/s oder darunter."
+            "value": "Die feste Bitrate darf bis 100 Mbit/s gehen. Eine PS5 sendet nicht mehr als etwa 100 Mbit/s und oft weniger, als du anforderst. Aus: Die feste Bitrate bleibt bei 50 Mbit/s oder darunter."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lets the fixed bitrate go up to 200 Mbit/s. A PS5 is reported to send about 50 Mbit/s at most, so more may not change the picture. Off: the fixed bitrate stays at 50 Mbit/s or less."
+            "value": "Lets the fixed bitrate go up to 100 Mbit/s. A PS5 does not send more than about 100 Mbit/s, and it often sends less than you ask for. Off: the fixed bitrate stays at 50 Mbit/s or less."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permite que la tasa de bits fija llegue a 200 Mbit/s. Según los informes, una PS5 envía como máximo unos 50 Mbit/s, así que más puede no cambiar la imagen. Desactivado: la tasa fija se queda en 50 Mbit/s o menos."
+            "value": "Permite que la tasa de bits fija llegue a 100 Mbit/s. Una PS5 no envía más de unos 100 Mbit/s y a menudo envía menos de lo que pides. Desactivado: la tasa fija se queda en 50 Mbit/s o menos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le débit fixe peut monter jusqu’à 200 Mbit/s. Une PS5 enverrait au plus environ 50 Mbit/s, donc plus peut ne rien changer à l’image. Désactivé : le débit fixe reste à 50 Mbit/s ou moins."
+            "value": "Le débit fixe peut monter jusqu’à 100 Mbit/s. Une PS5 n’envoie pas plus d’environ 100 Mbit/s, et souvent moins que ce que vous demandez. Désactivé : le débit fixe reste à 50 Mbit/s ou moins."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定ビットレートを200 Mbit/sまで上げられます。PS5が送るのは最大約50 Mbit/sと報告されているため、それ以上では画質が変わらないことがあります。オフ：固定ビットレートは50 Mbit/s以下のままです。"
+            "value": "固定ビットレートを100 Mbit/sまで上げられます。PS5が送るのは約100 Mbit/sまでで、指定より少ないこともよくあります。オフ：固定ビットレートは50 Mbit/s以下のままです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "고정 비트레이트를 200 Mbit/s까지 올릴 수 있어요. PS5는 최대 약 50 Mbit/s를 보내는 것으로 알려져 있어 그 이상은 화질이 달라지지 않을 수 있어요. 끄면 고정 비트레이트가 50 Mbit/s 이하로 유지돼요."
+            "value": "고정 비트레이트를 100 Mbit/s까지 올릴 수 있어요. PS5는 약 100 Mbit/s보다 많이 보내지 않고, 요청한 것보다 적게 보낼 때가 많아요. 끄면 고정 비트레이트가 50 Mbit/s 이하로 유지돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deixa a taxa de bits fixa ir até 200 Mbit/s. Relatos indicam que um PS5 envia no máximo cerca de 50 Mbit/s, então mais pode não mudar a imagem. Desligado: a taxa fixa fica em 50 Mbit/s ou menos."
+            "value": "Deixa a taxa de bits fixa ir até 100 Mbit/s. Um PS5 não envia mais que cerca de 100 Mbit/s e muitas vezes envia menos do que você pede. Desligado: a taxa fixa fica em 50 Mbit/s ou menos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Фіксований бітрейт може сягати 200 Мбіт/с. За повідомленнями, PS5 надсилає щонайбільше близько 50 Мбіт/с, тож більше може не змінити зображення. Вимкнено: фіксований бітрейт лишається 50 Мбіт/с або менше."
+            "value": "Фіксований бітрейт може сягати 100 Мбіт/с. PS5 не надсилає більше ніж близько 100 Мбіт/с і часто надсилає менше, ніж ви просите. Вимкнено: фіксований бітрейт лишається 50 Мбіт/с або менше."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定码率最高可设为 200 Mbit/s。据报告 PS5 最多发送约 50 Mbit/s，因此更高可能不会改善画面。关闭时固定码率保持在 50 Mbit/s 或以下。"
+            "value": "固定码率最高可设为 100 Mbit/s。PS5 发送的码率不会超过约 100 Mbit/s，而且常常低于你设定的值。关闭时固定码率保持在 50 Mbit/s 或以下。"
           }
         }
       }
@@ -74053,61 +74053,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odemknout datový tok až na 200 Mbit/s"
+            "value": "Odemknout datový tok až na 100 Mbit/s"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitrate bis 200 Mbit/s freischalten"
+            "value": "Bitrate bis 100 Mbit/s freischalten"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unlock bitrate up to 200 Mbit/s"
+            "value": "Unlock bitrate up to 100 Mbit/s"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbloquear tasa de bits hasta 200 Mbit/s"
+            "value": "Desbloquear tasa de bits hasta 100 Mbit/s"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Débloquer le débit jusqu’à 200 Mbit/s"
+            "value": "Débloquer le débit jusqu’à 100 Mbit/s"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ビットレートを200 Mbit/sまで解放"
+            "value": "ビットレートを100 Mbit/sまで解放"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "비트레이트 200 Mbit/s까지 잠금 해제"
+            "value": "비트레이트 100 Mbit/s까지 잠금 해제"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liberar taxa de bits até 200 Mbit/s"
+            "value": "Liberar taxa de bits até 100 Mbit/s"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Розблокувати бітрейт до 200 Мбіт/с"
+            "value": "Розблокувати бітрейт до 100 Мбіт/с"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "解锁码率至 200 Mbit/s"
+            "value": "解锁码率至 100 Mbit/s"
           }
         }
       }

@@ -62,6 +62,7 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   hints switch to its buttons, and pressing the remote switches them back.
 
 ### Changed
+- **PlayStation bitrate unlock up to 100 Mbit/s:** Unlock bitrate now goes up to 100 Mbit/s instead of 200, because a PS5 does not send more than about that. Its description now says so.
 
 - **No more "too heavy" message during a stream**: The warning that DELOS Pearl was too much for your device is gone: it
   also appeared when the stream ran smoothly. If your device really drops frames with DELOS Pearl, supersampling or DELOS

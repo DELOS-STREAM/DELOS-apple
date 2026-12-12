@@ -71,7 +71,7 @@ struct PlayStationSettingsTests {
         #expect(settings.gyroVertical == 180)
         settings.unlockBitrate = true
         settings.bitrateKbps = 200000
-        #expect(settings.bitrateKbps == 200000)
+        #expect(settings.bitrateKbps == 100000)
         settings.unlockBitrate = false
         #expect(settings.bitrateKbps == 50000)
         settings.microphone = true

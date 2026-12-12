@@ -109,7 +109,9 @@ public final class PlayStationSettings {
     public var hdr: Bool { get { bool("checkbox_enable_hdr") } set { set("checkbox_enable_hdr", newValue) } }
     public var autoBitrate: Bool { get { bool("ps_auto_bitrate") } set { set("ps_auto_bitrate", newValue) } }
     public var unlockBitrate: Bool { get { bool("ps_unlock_bitrate") } set { set("ps_unlock_bitrate", newValue) } }
-    public var maximumBitrateKbps: Int { unlockBitrate ? 200000 : 50000 }
+    /// A PS5 sends no more than about 100 Mbit/s (PsPrefs.UNLOCKED_MAX_BITRATE_KBPS, Android PsPrefs.kt; #190).
+    public static let unlockedMaxBitrateKbps = 100_000
+    public var maximumBitrateKbps: Int { unlockBitrate ? Self.unlockedMaxBitrateKbps : 50000 }
     public var bitrateKbps: Int {
         get { min(max(integer("seekbar_bitrate_kbps"), 2000), maximumBitrateKbps) }
         set { set("seekbar_bitrate_kbps", min(max(newValue, 2000), maximumBitrateKbps)) }
