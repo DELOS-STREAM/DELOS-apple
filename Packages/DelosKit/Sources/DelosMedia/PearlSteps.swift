@@ -503,15 +503,15 @@ enum PearlSteps {
     /// `history` (updated) and, for the carry, each pixel's integer motion `vx`, `vy` (nil: no carry). `picture`: Pearl's
     /// picture number (the grain's offset).
     static func frame(
-        _ stream: PearlFilter.Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool,
+        _ stream: PearlFilter.Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float, _ net: NacreNet, _ hdr: Bool,
         _ qn: Float, _ meanQstep: Float, _ qstep: Float, _ history: inout History, _ vx: [Int]?, _ vy: [Int]?,
         _ picture: Int, _ tuning: Tuning = Tuning()
     ) -> PearlFilter.Picture {
         let w = stream.width, h = stream.height
         let scale = qpScale(qstep, meanQstep, tuning.qpGateExp)
         let deblocked = PearlFilter.deblock(stream, scale: scale)
-        let z = net.heads(PearlNet.features(deblocked, hdr), PearlNet.half(w), PearlNet.half(h), qn, PearlNet.sn(outHeight, h))
-        let p = PearlNet.params(z, w, h, sharpness)
+        let z = net.heads(NacreNet.features(deblocked, hdr), NacreNet.half(w), NacreNet.half(h), qn, NacreNet.sn(outHeight, h), NacreNet.on(outHeight))
+        let p = NacreNet.params(z, w, h, sharpness)
         let x1 = PearlFilter.mix(stream, deblocked, p)
         let cdef = cdefStrength(meanQstep, tuning.cdef)
         let smoothed = smooth(x1, cdef > 0 ? cdefCodes(x1) : nil, cdef, p.smooth)

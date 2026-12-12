@@ -10,7 +10,7 @@ using namespace metal;
 // DELOS Pearl's compute passes, ported from DELOS for Android's pearl_deblock.frag, pearl_net_features.frag,
 // pearl_net_context.frag, pearl_net_heads.frag, pearl_mix.frag, pearl_cdef_stats.frag, pearl_cdef_dir.frag,
 // pearl_smooth.frag, pearl_change.frag, pearl_detail.frag, pearl_carry.frag, pearl_grain_measure.frag,
-// pearl_grain_detect.frag and pearl_upscale.frag (issue #116). PearlFilter.swift, PearlNet.swift and PearlSteps.swift are
+// pearl_grain_detect.frag and pearl_upscale.frag (issue #116). PearlFilter.swift, NacreNet.swift and PearlSteps.swift are
 // their CPU reference and explain the constants; keep them in step. Values stay in
 // the stream's encoding (SDR gamma or HDR code values), per colour channel. The stream picture's top row is the texture's
 // first row (the conversion draws it upright), so the block grid starts at row 0 and the net's textures need no flip.
@@ -85,7 +85,7 @@ constant float MAX_PEAK = 0.2;
 constant float MIN_MAX = 0.0001;
 constant int CLARITY_LEVEL = 2;
 constant float CLARITY_KNEE = 0.06;
-// PearlNet's bounds of the parameter maps and the Sharpness setting's increments
+// NacreNet's bounds of the parameter maps and the Sharpness setting's increments
 constant float DETAIL_MAX = 1.4;
 constant float GATE_SCALE = 4.0;
 constant float CLARITY_MAX = 0.8;
@@ -155,15 +155,15 @@ static inline float3 constrain(float3 d, float s) {
 constant int FEATURES = 10;
 constant float FEATURE_SCALE = 16.0;
 constant int GRID = 4;
-// The most channels and heads the kernels hold (PearlNet.maxChannels; PearlNet.parameterCount + residualCount)
+// The most channels and heads the kernels hold (NacreNet.maxChannels; NacreNet.parameterCount + residualCount)
 constant int MAX_CHANNELS = 8;
 constant int MAX_HEADS = 9;
-// The net's channels and heads (PearlNet.channels, PearlNet.headCount), set when the pipelines are made
+// The net's channels and heads (NacreNet.channels, NacreNet.headCount), set when the pipelines are made
 constant int CHANNELS [[function_constant(0)]];
 constant int HEADS [[function_constant(1)]];
-// The weights in their constant buffer (PearlNet.constants): each layer's weights row by row, then its biases; layer 1 has
+// The weights in their constant buffer (NacreNet.constants): each layer's weights row by row, then its biases; layer 1 has
 // the features' columns only and no bias: its bias, with the stream's bit rate and the upscale's scale folded in, comes per
-// frame (PearlNet.l1Bias)
+// frame (NacreNet.l1Bias)
 #define L1_WEIGHT 0
 #define DW2_WEIGHT (L1_WEIGHT + CHANNELS * FEATURES)
 #define DW2_BIAS (DW2_WEIGHT + CHANNELS * 9)
@@ -195,7 +195,7 @@ static inline float4 bilinear(texture2d<float, access::read> t, int2 size, int2 
     return top + (bottom - top) * a.y;
 }
 
-// The features of the deblocked picture's 2x2 block at half-size pixel q (PearlNet.features): the 4x4 window around the
+// The features of the deblocked picture's 2x2 block at half-size pixel q (NacreNet.features): the 4x4 window around the
 // block, the edge repeated (picture columns and rows 2q - 1 ... 2q + 2); on an odd last column (row) the block's second
 // pixel is its first one again. `mean`: the deblocked picture's local mean (mip level CLARITY_LEVEL of its luma).
 static inline void features(texture2d<float, access::read> deblocked, texture2d<float, access::read> mean, int2 size, int2 q,
@@ -634,7 +634,7 @@ static inline float3 deband(texture2d<float, access::read> source, int2 size, in
 // clarity lift of the result's luma against the local mean (`mean`, read bilinearly with the edge texel repeated),
 // soft-limited by CLARITY_KNEE and added to R, G and B alike; both faded in by the noise gate of the five-pixel luma range,
 // its thresholds scaled by the net's gate map and the frame's QP scale; then the net's residual (PearlFilter.detail,
-// PearlNet.params). The gate's shut share starts from the debanded pixel while deband is on. Then the still blend: where the
+// NacreNet.params). The gate's shut share starts from the debanded pixel while deband is on. Then the still blend: where the
 // deblocked picture's 4 px means did not change (`change`, read bilinearly), a share of the previous Pearl picture
 // (PearlSteps.still). Writes the gate into alpha and, with `writeLuma`, the result's luma (the detail carry's inputs).
 kernel void pearlDetail(texture2d<float, access::read> source [[texture(0)]],

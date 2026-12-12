@@ -62,7 +62,7 @@ public struct UpscalerSettings: Sendable, Equatable {
 
     /// The sharpening the drawing does, 0–100 (Android `MediaCodecDecoderRenderer.effectiveSharpness`; owner,
     /// 2026-12-06): DELOS Pearl always sharpens on its own and draws the setting as more of its detail step
-    /// (``PearlNet/sharpnessDetail``, ``PearlNet/sharpnessClarity`` on top of the net's maps); Sharpen only starts from
+    /// (``NacreNet/sharpnessDetail``, ``NacreNet/sharpnessClarity`` on top of the net's maps); Sharpen only starts from
     /// 50 %, the setting adding up to the other half.
     public var effectiveSharpness: Int { mode == .pearl ? sharpness : 50 + sharpness / 2 }
 

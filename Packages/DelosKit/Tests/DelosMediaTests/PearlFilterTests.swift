@@ -55,16 +55,29 @@ import Testing
         PearlFilter.upscale(PearlFilter.deblock(input), width, height)
     }
 
-    static let net = try! PearlNet.shipped()
+    static let net = try! NacreNet.shipped()
 
     /// The net's bit-rate input of a usual stream: 0.16 bits per pixel, 20 Mbps at 1080p60.
     static let usualQN = PearlQuality.normalised(0.16)
     /// The ends and the middle of the bit-rate input's whole range (the app's cap keeps it at or below 0.42).
     static let qns: [Float] = [-1.5, 0, 1.5]
 
-    /// The whole of Pearl with the shipped net, on SDR video, the net's bit-rate input at `qn` (a usual stream's).
-    static func pearl(_ input: Picture, _ width: Int, _ height: Int, _ sharpness: Float, _ qn: Float = usualQN) -> Picture {
-        PearlFilter.run(input, width, height, sharpness, net, false, qn)
+    /// The display height the small test pictures stand for: Nacre's output-height input is 0 there (``NacreNet/on(_:)``).
+    /// Their real output would be a few dozen pixels tall, the smallest screen it knows, where it backs off the most.
+    static let displayHeight = NacreNet.outReferenceHeight
+    /// Output heights from the smallest screen to the largest output Pearl draws (2160p supersampling; the export's
+    /// black-level fold covers 720-2160 and the bottom of the input's range).
+    static let displayHeights = [300, displayHeight, 2160]
+
+    /// The whole of Pearl with the shipped net, on SDR video, the net's bit-rate input at `qn` (a usual stream's), the net
+    /// told the output is `display` tall.
+    static func pearl(
+        _ input: Picture, _ width: Int, _ height: Int, _ sharpness: Float, _ qn: Float = usualQN, display: Int = displayHeight,
+        hdr: Bool = false
+    ) -> Picture {
+        PearlFilter.upscale(
+            PearlFilter.detailed(input, sharpness, net, hdr, qn, NacreNet.sn(height, input.height), NacreNet.on(display)),
+            width, height)
     }
 
     /// The detail step with the same strength and clarity everywhere (the fixed look before the net), no residual.
@@ -140,14 +153,16 @@ import Testing
 
     @Test func flatAreasStayFlatAtAnyScale() {
         // Flat stays flat (the net's maps barely vary on it, a quarter of a code value at most) and within a few tenths of a
-        // code value of its level, at any bit rate
+        // code value of its level, at any bit rate and output height
         let flat = Self.grey(12, 10) { _, _ in 0.37 }
         for qn in Self.qns {
+            for display in Self.displayHeights {
             for (width, height) in [(24, 20), (18, 15), (12, 10), (31, 17)] {
-                let out = Self.pearl(flat, width, height, 1, qn)
-                let at = "qn \(qn), \(width)x\(height)"
+                let out = Self.pearl(flat, width, height, 1, qn, display: display)
+                let at = "qn \(qn), \(width)x\(height), display \(display)"
                 #expect(abs(Self.minimum(out) - 0.37) <= 0.3 / 255 && abs(Self.maximum(out) - 0.37) <= 0.3 / 255, "\(at)")
                 #expect(Self.maximum(out) - Self.minimum(out) < 0.25 / 255, "\(at): \((Self.maximum(out) - Self.minimum(out)) * 255)")
+            }
             }
         }
     }
@@ -155,19 +170,24 @@ import Testing
     @Test func blackStaysBlackAndWhiteStaysWhite() {
         // The net's residual must not lift black (dark scenes, OLED), in SDR and HDR, at any bit rate and scale, nor dim SDR
         // white by more than a quarter of a code value (the residual's black-level fold leaves it a little below; the 8-bit
-        // picture rounds it back to white)
+        // picture rounds it back to white), at any output height
         for hdr in [false, true] {
             for qn in Self.qns {
+                for display in Self.displayHeights {
                 for (width, height) in [(24, 16), (36, 24), (48, 32)] {
                     for sharpness: Float in [0, 1] {
-                        let black = PearlFilter.run(Self.grey(24, 16) { _, _ in 0 }, width, height, sharpness, Self.net, hdr, qn)
-                        #expect(Self.maximum(black) == 0, "HDR \(hdr), qn \(qn), \(width)x\(height), Sharpness \(sharpness)")
+                        let black = Self.pearl(Self.grey(24, 16) { _, _ in 0 }, width, height, sharpness, qn, display: display, hdr: hdr)
+                        #expect(Self.maximum(black) == 0, "HDR \(hdr), qn \(qn), \(width)x\(height), Sharpness \(sharpness), display \(display)")
                     }
+                }
                 }
             }
         }
         for qn in Self.qns {
-            #expect(abs(Self.minimum(Self.pearl(Self.grey(24, 16) { _, _ in 1 }, 36, 24, 0, qn)) - 1) <= 0.25 / 255, "qn \(qn)")
+            for display in Self.displayHeights {
+                let white = Self.pearl(Self.grey(24, 16) { _, _ in 1 }, 36, 24, 0, qn, display: display)
+                #expect(abs(Self.minimum(white) - 1) <= 0.25 / 255, "qn \(qn), display \(display)")
+            }
         }
     }
 
@@ -178,7 +198,7 @@ import Testing
         }
         for hdr in [false, true] {
             for qn in Self.qns {
-                let out = PearlFilter.detailed(box, 1, Self.net, hdr, qn, PearlNet.sn(72, 48))
+                let out = PearlFilter.detailed(box, 1, Self.net, hdr, qn, NacreNet.sn(72, 48), NacreNet.on(72))
                 for y in 0..<48 where y < 8 || y >= 40 {
                     for x in 0..<64 { #expect(out.at(1, x, y) == 0, "HDR \(hdr), qn \(qn) at \(x), \(y)") }
                 }
@@ -233,7 +253,7 @@ import Testing
         #expect(abs(PearlFilter.clarityLift(0.003, 0.3) - 0.3 * 0.003) <= 0.3 * 0.003 * 0.06)
         // ... half way at the knee, and never more than amount × knee however large the edge
         #expect(abs(PearlFilter.clarityLift(PearlFilter.clarityKnee, 0.3) - 0.3 * PearlFilter.clarityKnee / 2) <= 1e-7)
-        let most = PearlNet.clarityMax + PearlNet.sharpnessClarity
+        let most = NacreNet.clarityMax + NacreNet.sharpnessClarity
         for step in 0...200 {
             let diff = Float(step - 100) / 100
             #expect(abs(PearlFilter.clarityLift(diff, most)) < most * PearlFilter.clarityKnee)
@@ -248,6 +268,9 @@ import Testing
         let s100 = Self.largestStepAcross(Self.pearl(soft, 48, 32, 1))
         #expect(s0 > upscaled * 1.3, "Sharpness 0: \(s0 / upscaled)")
         #expect(s100 > s0 * 1.05, "Sharpness 100: \(s100 / s0)")
+        // On the smallest screen Nacre sharpens less on its own, but still sharpens
+        let small = Self.largestStepAcross(Self.pearl(soft, 48, 32, 0, display: Self.displayHeights[0]))
+        #expect(small > upscaled * 1.1 && small < s0, "small screen: \(small / upscaled)")
     }
 
     @Test func anImpulseGainsContrastWithAShallowRing() {
@@ -274,12 +297,12 @@ import Testing
                 for c in 0..<3 {
                     sharp.set(c, x, y, PearlFilter.sharpen(
                         edge.at(c, x, y), edge.at(c, x, y - 1), edge.at(c, x - 1, y), edge.at(c, x + 1, y), edge.at(c, x, y + 1),
-                        PearlNet.detailMax))
+                        NacreNet.detailMax))
                 }
             }
         }
         let strongest = Self.plain(sharp, 48, 32)
-        let cap = (PearlNet.clarityMax + PearlNet.sharpnessClarity) * PearlFilter.clarityKnee + PearlNet.residualMax
+        let cap = (NacreNet.clarityMax + NacreNet.sharpnessClarity) * PearlFilter.clarityKnee + NacreNet.residualMax
         for qn in Self.qns {
             for sharpness: Float in [0, 1] {
                 let pearl = Self.pearl(edge, 48, 32, sharpness, qn)
@@ -294,7 +317,7 @@ import Testing
         // No room below black or above white: the sharpen and the clarity leave it as the plain upscale has it
         let edge = Self.grey(24, 16) { x, _ in x < 12 ? 0 : 1 }
         let upscaled = Self.plain(edge, 48, 32)
-        for strength: Float in [0, 0.7, PearlNet.detailMax] {
+        for strength: Float in [0, 0.7, NacreNet.detailMax] {
             #expect(PearlFilter.upscale(Self.detail(PearlFilter.deblock(edge), strength, 0.95), 48, 32).planes[1]
                 == upscaled.planes[1], "\(strength)")
         }
@@ -344,11 +367,11 @@ import Testing
             "DIRECTION_FLOOR": PearlFilter.directionFloor, "RATIO_FLOOR": PearlFilter.ratioFloor,
             "GATE_LOW": PearlFilter.gateLow, "GATE_HIGH": PearlFilter.gateHigh, "MAX_PEAK": PearlFilter.maxPeak,
             "MIN_MAX": PearlFilter.minMax, "CLARITY_LEVEL": Float(PearlFilter.clarityLevel), "CLARITY_KNEE": PearlFilter.clarityKnee,
-            "DETAIL_MAX": PearlNet.detailMax, "GATE_SCALE": PearlNet.gateScale, "CLARITY_MAX": PearlNet.clarityMax,
-            "RESIDUAL_MAX": PearlNet.residualMax, "SHARPNESS_DETAIL": PearlNet.sharpnessDetail,
-            "SHARPNESS_CLARITY": PearlNet.sharpnessClarity, "DEBLOCK_MAX": PearlNet.deblockMax, "SMOOTH_MAX": PearlNet.smoothMax,
-            "FEATURES": Float(PearlNet.featureCount), "FEATURE_SCALE": PearlNet.featureScale, "GRID": Float(PearlNet.grid),
-            "MAX_CHANNELS": Float(PearlNet.maxChannels), "MAX_HEADS": Float(PearlNet.parameterCount + PearlNet.residualCount),
+            "DETAIL_MAX": NacreNet.detailMax, "GATE_SCALE": NacreNet.gateScale, "CLARITY_MAX": NacreNet.clarityMax,
+            "RESIDUAL_MAX": NacreNet.residualMax, "SHARPNESS_DETAIL": NacreNet.sharpnessDetail,
+            "SHARPNESS_CLARITY": NacreNet.sharpnessClarity, "DEBLOCK_MAX": NacreNet.deblockMax, "SMOOTH_MAX": NacreNet.smoothMax,
+            "FEATURES": Float(NacreNet.featureCount), "FEATURE_SCALE": NacreNet.featureScale, "GRID": Float(NacreNet.grid),
+            "MAX_CHANNELS": Float(NacreNet.maxChannels), "MAX_HEADS": Float(NacreNet.parameterCount + NacreNet.residualCount),
             "TILE": Float(MetalPearl.tile),
             // The steps around the net (PearlSteps)
             "CDEF_BLOCK": Float(PearlSteps.cdefBlock), "CDEF_CELL": Float(PearlSteps.cdefCell),

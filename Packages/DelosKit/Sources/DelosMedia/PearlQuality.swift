@@ -53,11 +53,11 @@ public final class PearlQuality: Sendable {
         current.store(qn.bitPattern, ordering: .relaxed)
     }
 
-    /// The net's bit-rate input now (``PearlNet/qn(_:)`` of the measured bits per pixel).
+    /// The net's bit-rate input now (``NacreNet/qn(_:)`` of the measured bits per pixel).
     var qn: Float { Float(bitPattern: current.load(ordering: .relaxed)) }
 
-    /// The net's input for `bpp` bits per pixel, kept within ``PearlNet/qMinBpp``...``PearlNet/qMaxBpp``.
+    /// The net's input for `bpp` bits per pixel, kept within ``NacreNet/qMinBpp``...``NacreNet/qMaxBpp``.
     static func normalised(_ bpp: Float) -> Float {
-        PearlNet.qn(max(PearlNet.qMinBpp, min(PearlNet.qMaxBpp, bpp)))
+        NacreNet.qn(max(NacreNet.qMinBpp, min(NacreNet.qMaxBpp, bpp)))
     }
 }

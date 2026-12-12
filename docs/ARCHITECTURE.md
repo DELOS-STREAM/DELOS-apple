@@ -643,7 +643,7 @@ watchdog compares it with the frames it submitted over a window of a second or m
 
 The upscaler is **DELOS Pearl** (Settings → Display: `checkbox_sgsr`, `list_sgsr_quality`, `seekbar_sgsr_sharpness`,
 `list_sgsr_supersampling_level`; DELOS-android #116), ported from DELOS for Android's `Pearl.java`, `PearlFilter.java`,
-`PearlNet.java`, `PearlSteps.java` and their use in `DelosOutput.java` (:789-797): our own edge-adaptive upscaler of the FidelityFX Super
+`NacreNet.java`, `PearlSteps.java` and their use in `DelosOutput.java` (:789-797): our own edge-adaptive upscaler of the FidelityFX Super
 Resolution 1 kind, with steps for stream video (a light deblocking of the decoder's block grid, a light smoothing, a
 sharpen and a clarity lift behind a noise gate) whose strengths a tiny trained net picks for every part of the picture
 (owner, 2026-12-11).
@@ -659,11 +659,11 @@ row first: 8-bit, or half floats for 10-bit streams, which keep HDR's encoded PQ
 | DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of the kernels of `PearlShaders.metal`: `pearlDeblock` at the stream's size, `pearlNetFeatures`, `pearlNetContext` and `pearlNetHeads` at half of it, the steps' `pearlCdefStats` and `pearlCdefDirections` (per 4 × 4 cell and 8 × 8 block), `pearlSmooth`, the steps' `pearlChange` (at a quarter), `pearlDetail` with the Sharpness setting and the steps' `pearlCarry` at the stream's size, `pearlUpscale` into the output at the internal size (the steps run only while their inputs are there, [below](#pearl-steps)). Then `presentFragment` samples it into the picture's place (bilinear only) |
 | Sharpen only (`sharpen`) | No scaling: `casFragment` (FidelityFX CAS on the five-sample cross) at the stream's size, then a plain bilinear presentation |
 
-`PearlFilter` and `PearlNet` (DelosMedia) are the CPU references of the kernels and the one place their constants are
-explained, ports of Android's `PearlFilter.java` and `PearlNet.java` with the same numbers. `PearlFilterTests` carries
+`PearlFilter` and `NacreNet` (DelosMedia) are the CPU references of the kernels and the one place their constants are
+explained, ports of Android's `PearlFilter.java` and `NacreNet.java` with the same numbers. `PearlFilterTests` carries
 Android's `PearlFilterTest` cases (black stays black, letterbox bars stay black, flat stays flat, the halo bound, the gate's
-scale) and checks that the kernels carry the same constants; `PearlNetTests` carries Android's `PearlNetTest`: the CPU
-reference against the PyTorch Pearl the net was trained through on Android's golden pictures (`Fixtures/pearl_golden.json`,
+scale) and checks that the kernels carry the same constants; `NacreNetTests` carries Android's `PearlNetTest`: the CPU
+reference against the PyTorch Pearl the net was trained through on Android's golden pictures (`Fixtures/nacre_golden.json`,
 within 2e-4), weights files of the wrong shape refused, the Sharpness mapping, the residual's order. `PearlTests` compares
 the kernels with the references: each kernel within 5e-6 at odd sizes, the whole chain within 5e-4 in floats (2.5e-3 at the starved end of the bit-rate input).
 
@@ -675,7 +675,7 @@ the kernels with the references: each kernel within 5e-6 at odd sizes, the whole
    every path). It also makes the deblocked picture's local mean for the net: its BT.709 luma's mip level 2 (Android's
    mean pass), each texel the mean of a 4 × 4 block, an `r32Float` texture of floor(w/4) × floor(h/4) (at least 1 × 1; an
    odd last row or column of a level is left out).
-2. The net (`PearlNet`), at half the stream's size (rounded up; an odd last column or row pairs with itself), per 2 × 2
+2. The net (`NacreNet`), at half the stream's size (rounded up; an odd last column or row pairs with itself), per 2 × 2
    block of the deblocked picture: ten features (the block's four lumas minus their mean × 16, the mean, the largest
    five-pixel luma range × 16, the mean |luma − local mean| × 16, whether the column and the row lie next to an 8 px border,
    the HDR flag) and two inputs that are the same for the whole frame (the stream's bit rate and the upscale's scale,
@@ -713,33 +713,43 @@ output size, so Pearl also runs for a stream as large as the picture or larger, 
 steps on their PQ or HLG code values; the net gets the HDR flag from the drawing's colour conversion
 (`ColorConversion.isHDR`; Android: the DELOS output's HDR state).
 
-The net's weights are `pearl_net.json`, a DelosMedia resource that is byte for byte Android's `assets/delos/pearl_net.json`
-(written there by `tools/pearl/export_weights.py`; `PearlNet.parse` refuses another format or shape). A retrained net of
-the same layout swaps in by replacing it and `Fixtures/pearl_golden.json` with Android's. A gap against Android: Android
-turns the weights into GLSL constants in the net shaders' source when Pearl starts (`PearlNet.glsl` at the
+The net, **Nacre** since 2026-12-13 (the name is never translated), has its weights in `nacre.json`, a DelosMedia resource
+that is byte for byte Android's `assets/delos/nacre.json` (written there by `tools/pearl/export_weights.py`;
+`NacreNet.parse` refuses another format or shape). A retrained net of the same layout swaps in by replacing it and
+`Fixtures/nacre_golden.json` with Android's. A gap against Android: Android
+turns the weights into GLSL constants in the net shaders' source when Pearl starts (`NacreNet.glsl` at the
 `// PEARL_NET_WEIGHTS` line); the Metal library is compiled with the app, so the weights reach the three net kernels as one
-constant buffer (`PearlNet.constants`: each layer's weights row by row, then its biases, in the order l1, dw2, pw2, dw3,
+constant buffer (`NacreNet.constants`: each layer's weights row by row, then its biases, in the order l1, dw2, pw2, dw3,
 head; layer 1 with its ten feature columns only and no bias) and the channel and head counts as the function constants `CHANNELS` and `HEADS` of their pipelines, which keep the
 loops as fixed as Android's constants do. Without the weights Pearl draws nothing (the drawing fails; sixty in a row switch
 the upscaler off).
 
-The shipped net is gq1 (weights format 2: twelve inputs, the last two named `q` and `scale`). Its two inputs that are
-constant over a frame fold into layer 1's bias on the CPU once per frame (`PearlNet.l1Bias`: b[c] + W[c][q] qn +
-W[c][scale] sn), which `MetalPearl` hands `pearlNetFeatures` as bytes (buffer 2, one float per channel; Android: the
+The shipped net is Nacre (weights format 3: thirteen inputs, the last three named `q`, `scale` and `out`). Its three
+inputs that are constant over a frame fold into layer 1's bias on the CPU once per frame (`NacreNet.l1Bias`: b[c] +
+W[c][q] qn + W[c][scale] sn + W[c][out] on), which `MetalPearl` hands `pearlNetFeatures` as bytes (buffer 2, one float per channel; Android: the
 features pass's `l1Bias` uniform), so the kernels' per-pixel work is unchanged. The scale input is sn =
 clamp((output height / stream height − 1.5) × 2, −1, 3) (0 at 1.5 ×, 1 at 2 ×; 1:1 and downscales as 1 ×), from the size of
-Pearl's output. The bit-rate input is qn = clamp((log₂ bpp + 3) / 3, −1.5, 1.5) (0 at 0.125 bits per pixel, 1 at 1), of
+Pearl's output; the output-height input on = clamp(2 log₂(output height / 1440), −2, 2) (`NacreNet.on`) from the same
+height, so Nacre backs off on small screens by itself. The bit-rate input is qn = clamp((log₂ bpp + 3) / 3, −1.5, 1.5) (0 at 0.125 bits per pixel, 1 at 1), of
 the bits per stream pixel `PearlQuality` measures as the net was trained: the sizes of the last 30 frames (I-frames
 included; the decode units of one frame add up to that frame), bits over frames × stream pixels, kept within 0.01–0.3 bpp
-(`PearlNet.qMinBpp`, `qMaxBpp`; near-clean PC streams run as at 37 Mbps at 1080p60). Before the first frame the configured
+(`NacreNet.qMinBpp`, `qMaxBpp`; near-clean PC streams run as at 37 Mbps at 1080p60). Before the first frame the configured
 rate stands in (hosts send less than it: CBR without filler). `VideoOutput` makes one per stream in `setup` from the
 configured bitrate (`configure(bitrateKbps:)`: the PC stream's plan, the PlayStation session's request) and the negotiated
 size and frame rate, counts every frame from the core's `submit` and the PlayStation path's `submit(annexB:)` (Android:
 `MediaCodecDecoderRenderer.submitDecodeUnit`), and hands it to the renderer (`VideoRenderer.setPearlQuality`); the
 drawing thread reads its `qn` (an atomic float) for each upscale. `PearlQualityTests` carries Android's `PearlQualityTest`;
-`PearlNetTests` checks the golden pictures each at its bit rate and scale and that the maps move by less than 0.05 per 10 %
-bit-rate step; `PearlFilterTests` runs black, flat, halo and letterbox at qn −1.5, 0 and 1.5; `PearlTests` compares the
-kernels with the reference at several qn.
+`NacreNetTests` checks the golden pictures each at its bit rate, scale and output height and that the maps move by less than 0.05 per 10 %
+bit-rate step; `PearlFilterTests` runs black, flat, halo and letterbox at qn −1.5, 0 and 1.5 (black, white and flat also
+at the smallest output, 1440 and 2160); `PearlTests` compares the kernels with the reference at several qn.
+
+Debug builds keep the previous net, gq1 (format 2, without `out`), for a comparison switch: the DELOS Pearl page of the
+stream menu has a **Pearl net: Nacre / gq1 (old)** row (`PearlNetSwitch`, off at every start), and `MetalUpscaler` starts
+Pearl again with the chosen net at its next picture. gq1's weights are `App/Shared/pearl_net_gq1.json`, a resource of the
+app that `Config/Release.xcconfig` excludes (`EXCLUDED_SOURCE_FILE_NAMES`), so release builds have neither the file nor
+the row; `NacreNetTests` checks gq1 against `Fixtures/pearl_gq1_golden.json`. A difference from Android: Android keeps
+gq1's small-output strength rule for the switch; DELOS for Apple never had that rule, so its gq1 runs as it shipped here.
+The switch goes away with DELOS-android #274.
 
 **Stream QP** (DELOS-android #116, Android's docs/PEARL.md "Stream QP"; the input of Pearl's steps, below): `PearlQuality.qp`
 (`StreamQp`) reads every frame's base quantiser and type from the bitstream with `StreamQpParser`, ported 1:1 from
@@ -806,7 +816,7 @@ CDEF, the still blend and the carry are off. σ(Q) = 0.4 Q^0.65 code values.
 
 Pearl keeps its last result, its luma and the deblocked picture's means (two of each, in turn) and forgets them when the
 stream's size or format, the HDR state or the Sharpness changes; DELOS for Apple has no net strength to change (Android's
-`PearlNet.strength`). `PearlStepsTests` carries Android's `PearlStepsTest`: each step's behaviour and the CPU reference
+`NacreNet.strength`). `PearlStepsTests` carries Android's `PearlStepsTest`: each step's behaviour and the CPU reference
 against Android's PyTorch ground truth (`Fixtures/pearl_steps_golden.json`, Android's `pearl_steps_golden.json`: each step
 within 2e-6, deband 1e-5, grain 2e-5, the CDEF codes and the hash exact), and the reuse's grid test. `PearlFilterTests`
 checks that the kernels carry the steps' constants, directions and hash. `PearlTests` runs the kernels over three
@@ -826,7 +836,7 @@ kernels run in 16 × 16 threadgroups too.
 
 The Sharpness setting (default 0) is extra sharpening (`UpscalerSettings.effectiveSharpness`, Android's
 `effectiveSharpness`): with Pearl it adds to the net's maps, 0.3 × setting to the detail strength (capped at 1.4) and 0.15
-× setting to the clarity (`PearlNet.sharpnessDetail`, `sharpnessClarity`), and the presentation only resamples
+× setting to the clarity (`NacreNet.sharpnessDetail`, `sharpnessClarity`), and the presentation only resamples
 (Android's `supersample_present.frag`); Sharpen only starts from 50 % (`50 + setting / 2`).
 
 `UpscalerDimensions` gives the presentation size (the picture's rectangle, even) and the internal size: a stream that

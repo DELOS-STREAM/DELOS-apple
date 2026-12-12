@@ -51,8 +51,9 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   screens that reach them.
 - **Camera cutout**: On an iPhone with a notch or the Dynamic Island, the Camera cutout setting under Display → Picture
   can keep the game beside the cutout, or draw it under the cutout with Whole screen. (requested on Discord)
-- **DELOS Pearl upscaler**: The DELOS team's own upscaler keeps edges, text and fine detail sharp while calming the
-  blocks and noise of compression. Sharpen only and supersampling are there too.
+- **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre, a small neural network we trained ourselves, keeps edges,
+  text and fine detail sharp while calming the blocks and noise of compression. It knows how big your screen is, so small
+  screens get a gentler, calmer picture. Sharpen only and supersampling are there too.
 - **DELOS Pearl cleans compression ringing and flicker better**: Pearl calms the ringing next to edges, keeps still parts
   of the picture steady from frame to frame, and with DELOS Tide on keeps fine detail across frames. A repeated frame
   shows the last picture again instead of being worked on twice.

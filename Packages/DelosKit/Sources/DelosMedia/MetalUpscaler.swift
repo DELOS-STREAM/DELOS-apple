@@ -194,7 +194,7 @@ final class MetalUpscaler {
     static let sourceUsage: MTLTextureUsage = [.renderTarget, .shaderRead]
 
     private let cache: MetalPipelineCache
-    private let pearl: MetalPearl
+    private var pearl: MetalPearl
     /// DELOS Pearl's output at the internal size (DelosOutput's `supersampleTexture`).
     private var output: (any MTLTexture)?
 
@@ -238,6 +238,12 @@ final class MetalUpscaler {
                 usage: [.shaderRead, .shaderWrite])
         }
         guard let output, let encoder = cache.computeEncoder(.pearl, commandBuffer: commandBuffer) else { return nil }
+        // The debug comparison switch (PearlNetSwitch) changes the net live: Pearl starts again with it
+        let oldNet = PearlNetSwitch.oldNet
+        if pearl.oldNet != oldNet {
+            pearl.releaseResources()
+            pearl = MetalPearl(cache: cache, oldNet: oldNet)
+        }
         let encoded = pearl.encode(
             source: source, into: output, sharpness: sharpness, hdr: hdr, qn: qn, frame: frame, encoder: encoder)
         encoder.endEncoding()

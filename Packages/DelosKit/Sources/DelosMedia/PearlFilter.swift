@@ -3,7 +3,7 @@ import Foundation
 /// DELOS Pearl's steps as plain arithmetic, ported 1:1 from DELOS for Android's `PearlFilter.java` (issue #116, owner
 /// 2026-12-11): the CPU reference of the compute kernels `pearlDeblock`, `pearlSmooth`, `pearlDetail` and `pearlUpscale`
 /// (PearlShaders.metal) that ``MetalPearl`` runs, and the one place their constants are explained. Keep the kernels and
-/// this type in step: PearlFilterTests checks that they carry the same constants. ``PearlNet`` is the reference of the net
+/// this type in step: PearlFilterTests checks that they carry the same constants. ``NacreNet`` is the reference of the net
 /// kernel that picks the steps' strengths per pixel (``Params``).
 ///
 /// The upscale follows the published idea of FidelityFX Super Resolution 1's edge-adaptive upscale, which the MetalFX study
@@ -92,7 +92,7 @@ enum PearlFilter {
         return t * t * (3 - 2 * t)
     }
 
-    /// Pearl's parameters at every stream pixel (``PearlNet/params(_:_:_:_:)`` makes them from the net): how much of the
+    /// Pearl's parameters at every stream pixel (``NacreNet/params(_:_:_:_:)`` makes them from the net): how much of the
     /// deblocking is mixed in (0–2, 1 = as ``deblock(_:)`` has it), how much of the 3 × 3 smoothing (0–1), the sharpen's
     /// strength, the noise gate's scale, the clarity amount, and the residual added to the result (nil: none).
     struct Params {
@@ -192,7 +192,7 @@ enum PearlFilter {
     // MARK: Step 3: detail, at the stream's size
 
     /// Sharpen only's contrast-adaptive filter for one channel (``sharpenOnlyChannel(_:_:_:_:_:_:)``), at a strength that
-    /// may go past Sharpen only's 1 (peak lobe 0.2 × √strength), up to ``PearlNet/detailMax``.
+    /// may go past Sharpen only's 1 (peak lobe 0.2 × √strength), up to ``NacreNet/detailMax``.
     static func sharpen(_ e: Float, _ up: Float, _ left: Float, _ right: Float, _ down: Float, _ strength: Float) -> Float {
         let mn = min(min(min(left, e), min(right, up)), down)
         let mx = max(max(max(left, e), max(right, up)), down)
@@ -409,21 +409,23 @@ enum PearlFilter {
 
     /// The whole of DELOS Pearl: deblock, the net's parameters (with the Sharpness setting, 0–1, on top), smoothing,
     /// detail, upscale to the target size. `hdr`: the stream is HDR video (PQ code values). `qn`: the net's bit-rate input
-    /// (``PearlNet/qn(_:)``); the scale input follows from the sizes.
+    /// (``NacreNet/qn(_:)``); the scale and output-height inputs follow from the sizes.
     static func run(
-        _ stream: Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool, _ qn: Float
+        _ stream: Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float, _ net: NacreNet, _ hdr: Bool, _ qn: Float
     ) -> Picture {
-        upscale(detailed(stream, sharpness, net, hdr, qn, PearlNet.sn(outHeight, stream.height)), outWidth, outHeight)
+        upscale(
+            detailed(stream, sharpness, net, hdr, qn, NacreNet.sn(outHeight, stream.height), NacreNet.on(outHeight)),
+            outWidth, outHeight)
     }
 
-    /// Pearl up to the upscale: the detailed picture at the stream's size, the net at inputs `qn` and `sn`.
+    /// Pearl up to the upscale: the detailed picture at the stream's size, the net at inputs `qn`, `sn` and `on`.
     static func detailed(
-        _ stream: Picture, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool, _ qn: Float, _ sn: Float
+        _ stream: Picture, _ sharpness: Float, _ net: NacreNet, _ hdr: Bool, _ qn: Float, _ sn: Float, _ on: Float
     ) -> Picture {
         let deblocked = deblock(stream)
         let z = net.heads(
-            PearlNet.features(deblocked, hdr), PearlNet.half(stream.width), PearlNet.half(stream.height), qn, sn)
-        let p = PearlNet.params(z, stream.width, stream.height, sharpness)
+            NacreNet.features(deblocked, hdr), NacreNet.half(stream.width), NacreNet.half(stream.height), qn, sn, on)
+        let p = NacreNet.params(z, stream.width, stream.height, sharpness)
         return detail(smooth(stream, deblocked, p), p)
     }
 }

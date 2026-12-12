@@ -4,3 +4,6 @@ SWIFT_OPTIMIZATION_LEVEL = -O
 SWIFT_COMPILATION_MODE = wholemodule
 DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
 VALIDATE_PRODUCT = YES
+
+// gq1, DELOS Pearl's previous net, is the debug comparison switch's (NacreNet.oldWeights): debug builds only
+EXCLUDED_SOURCE_FILE_NAMES = pearl_net_gq1.json

@@ -36295,61 +36295,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Použije DELOS Pearl, vlastní upscaler týmu DELOS, ke zvětšení streamu s nižším rozlišením na tomto zařízení. Malá neuronová síť, kterou tým natrénoval, ho přizpůsobí každé části obrazu i bitrate streamu: vyčistí kompresi a textury nechá ostré. Stojí to výkon GPU. Změny v nabídce streamu se uloží pro danou aplikaci."
+            "value": "Použije DELOS Pearl, náš vlastní upscaler, ke zvětšení streamu s nižším rozlišením na tomto zařízení. Řídí ho Nacre, malá neuronová síť, kterou jsme sami natrénovali, a přizpůsobí ho každé části obrazu i bitrate streamu: vyčistí kompresi a textury nechá ostré. Stojí to výkon GPU. Změny v nabídce streamu se uloží pro danou aplikaci."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vergrößert mit DELOS Pearl, dem eigenen Upscaler des DELOS-Teams, einen Stream mit niedrigerer Auflösung auf diesem Gerät. Ein kleines neuronales Netz, das das Team trainiert hat, passt ihn an jeden Bildbereich und an die Bitrate des Streams an: Er bereinigt Kompressionsspuren und hält Texturen scharf. Das kostet GPU-Zeit. Änderungen im Stream-Menü werden für diese App gespeichert."
+            "value": "Vergrößert mit DELOS Pearl, unserem eigenen Upscaler, einen Stream mit niedrigerer Auflösung auf diesem Gerät. Gesteuert wird er von Nacre, einem kleinen neuronalen Netz, das wir selbst trainiert haben; es passt ihn an jeden Bildbereich und an die Bitrate des Streams an: Er bereinigt Kompressionsspuren und hält Texturen scharf. Das kostet GPU-Zeit. Änderungen im Stream-Menü werden für diese App gespeichert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses DELOS Pearl, the DELOS team's own upscaler, to enlarge a lower-resolution stream on this device. A small neural network the team trained adapts it to each part of the picture and to the stream's bitrate: it cleans up compression and keeps texture sharp. It costs GPU time. Changes made in the stream menu are saved for that app."
+            "value": "Uses DELOS Pearl, our own upscaler, to enlarge a lower-resolution stream on this device. It is guided by Nacre, a small neural network we trained ourselves, which adapts it to each part of the picture and to the stream's bitrate: it cleans up compression and keeps texture sharp. It costs GPU time. Changes made in the stream menu are saved for that app."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa DELOS Pearl, el escalador propio del equipo de DELOS, para ampliar un stream de menor resolución en este dispositivo. Una pequeña red neuronal entrenada por el equipo lo adapta a cada parte de la imagen y al bitrate del stream: limpia la compresión y mantiene nítidas las texturas. Consume GPU. Los cambios del menú del stream se guardan para esa aplicación."
+            "value": "Usa DELOS Pearl, nuestro propio escalador, para ampliar un stream de menor resolución en este dispositivo. Lo guía Nacre, una pequeña red neuronal que entrenamos nosotros mismos, que lo adapta a cada parte de la imagen y al bitrate del stream: limpia la compresión y mantiene nítidas las texturas. Consume GPU. Los cambios del menú del stream se guardan para esa aplicación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise DELOS Pearl, l’upscaler conçu par l’équipe DELOS, pour agrandir un stream de plus faible résolution sur cet appareil. Un petit réseau neuronal entraîné par l’équipe l’adapte à chaque zone de l’image et au débit du stream : il nettoie la compression et garde les textures nettes. Cela coûte du temps GPU. Les changements faits dans le menu du stream sont enregistrés pour cette application."
+            "value": "Utilise DELOS Pearl, notre propre upscaler, pour agrandir un stream de plus faible résolution sur cet appareil. Il est guidé par Nacre, un petit réseau neuronal que nous avons entraîné nous-mêmes, qui l’adapte à chaque zone de l’image et au débit du stream : il nettoie la compression et garde les textures nettes. Cela coûte du temps GPU. Les changements faits dans le menu du stream sont enregistrés pour cette application."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS チーム独自のアップスケーラー DELOS Pearl で、このデバイス上で低い解像度のストリームを拡大します。チームが学習させた小さなニューラルネットワークが映像の各部分とストリームのビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。GPU の負荷が増えます。ストリームメニューでの変更はそのアプリに保存されます。"
+            "value": "私たち独自のアップスケーラー DELOS Pearl で、このデバイス上で低い解像度のストリームを拡大します。私たちが自ら学習させた小さなニューラルネットワーク Nacre が映像の各部分とストリームのビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。GPU の負荷が増えます。ストリームメニューでの変更はそのアプリに保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "DELOS 팀이 직접 만든 업스케일러 DELOS Pearl로 이 기기에서 낮은 해상도의 스트림을 키워요. 팀이 학습시킨 작은 신경망이 화면의 각 부분과 스트림의 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. GPU를 더 써요. 스트림 메뉴에서 바꾼 내용은 그 앱에 저장돼요."
+            "value": "저희가 직접 만든 업스케일러 DELOS Pearl로 이 기기에서 낮은 해상도의 스트림을 키워요. 저희가 직접 학습시킨 작은 신경망 Nacre가 화면의 각 부분과 스트림의 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. GPU를 더 써요. 스트림 메뉴에서 바꾼 내용은 그 앱에 저장돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa o DELOS Pearl, upscaler próprio da equipe DELOS, para ampliar um stream de resolução menor neste dispositivo. Uma pequena rede neural treinada pela equipe o adapta a cada parte da imagem e ao bitrate do stream: limpa a compressão e mantém as texturas nítidas. Usa GPU. As mudanças feitas no menu do stream são salvas para esse app."
+            "value": "Usa o DELOS Pearl, nosso próprio upscaler, para ampliar um stream de resolução menor neste dispositivo. Ele é guiado por Nacre, uma pequena rede neural que nós mesmos treinamos, que o adapta a cada parte da imagem e ao bitrate do stream: limpa a compressão e mantém as texturas nítidas. Usa GPU. As mudanças feitas no menu do stream são salvas para esse app."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує DELOS Pearl, власний апскейлер команди DELOS, щоб збільшити трансляцію нижчої роздільності на цьому пристрої. Невелика нейронна мережа, яку навчила команда, підлаштовує його під кожну частину зображення й бітрейт трансляції: він прибирає сліди стиснення й зберігає текстури чіткими. Це навантажує GPU. Зміни в меню трансляції зберігаються для цієї програми."
+            "value": "Використовує DELOS Pearl, наш власний апскейлер, щоб збільшити трансляцію нижчої роздільності на цьому пристрої. Ним керує Nacre, невелика нейронна мережа, яку ми навчили самі; вона підлаштовує його під кожну частину зображення й бітрейт трансляції: він прибирає сліди стиснення й зберігає текстури чіткими. Це навантажує GPU. Зміни в меню трансляції зберігаються для цієї програми."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在此设备上用 DELOS 团队自己开发的超分 DELOS Pearl 放大较低分辨率的串流。团队训练的小型神经网络会根据画面的每个部分和串流码率进行调整：清除压缩痕迹，同时保持纹理清晰。会占用 GPU。在串流菜单中的更改会为该应用保存。"
+            "value": "在此设备上用我们自己开发的超分 DELOS Pearl 放大较低分辨率的串流。我们亲自训练的小型神经网络 Nacre 会根据画面的每个部分和串流码率进行调整：清除压缩痕迹，同时保持纹理清晰。会占用 GPU。在串流菜单中的更改会为该应用保存。"
           }
         }
       }
@@ -40390,61 +40390,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl je vlastní upscaler týmu DELOS: malá natrénovaná síť ho přizpůsobí každé části obrazu i bitrate, takže vyčistí kompresi a textury nechá ostré. Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU."
+            "value": "Pearl je náš vlastní upscaler, který řídí Nacre, malá neuronová síť, kterou jsme sami natrénovali: přizpůsobí ho každé části obrazu i bitrate, takže vyčistí kompresi a textury nechá ostré. Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl ist der eigene Upscaler des DELOS-Teams: Ein kleines trainiertes Netz passt ihn an jeden Bildbereich und an die Bitrate an, sodass er Kompressionsspuren bereinigt und Texturen scharf hält. „Nur schärfen“ behält die Stream-Größe und schärft nur, mit weniger GPU-Last."
+            "value": "Pearl ist unser eigener Upscaler, gesteuert von Nacre, einem kleinen neuronalen Netz, das wir selbst trainiert haben: Es passt ihn an jeden Bildbereich und an die Bitrate an, sodass er Kompressionsspuren bereinigt und Texturen scharf hält. „Nur schärfen“ behält die Stream-Größe und schärft nur, mit weniger GPU-Last."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl is the DELOS team's own upscaler: a small trained network adapts it to each part of the picture and to the bitrate, so it cleans up compression and keeps texture sharp. Sharpen only keeps the stream's size and only sharpens, for less GPU time."
+            "value": "Pearl is our own upscaler, guided by Nacre, a small neural network we trained ourselves that adapts it to each part of the picture and to the bitrate, so it cleans up compression and keeps texture sharp. Sharpen only keeps the stream's size and only sharpens, for less GPU time."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl es el escalador propio del equipo de DELOS: una pequeña red entrenada lo adapta a cada parte de la imagen y al bitrate, así limpia la compresión y mantiene nítidas las texturas. Solo nitidez mantiene el tamaño del stream y solo aplica nitidez, con menos GPU."
+            "value": "Pearl es nuestro propio escalador, guiado por Nacre, una pequeña red neuronal que entrenamos nosotros mismos: lo adapta a cada parte de la imagen y al bitrate, así limpia la compresión y mantiene nítidas las texturas. Solo nitidez mantiene el tamaño del stream y solo aplica nitidez, con menos GPU."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl est l’upscaler conçu par l’équipe DELOS : un petit réseau entraîné l’adapte à chaque zone de l’image et au débit, il nettoie donc la compression et garde les textures nettes. Netteté seule garde la taille du stream et ne fait qu’affiner, avec moins de GPU."
+            "value": "Pearl est notre propre upscaler, guidé par Nacre, un petit réseau neuronal que nous avons entraîné nous-mêmes : il l’adapte à chaque zone de l’image et au débit, il nettoie donc la compression et garde les textures nettes. Netteté seule garde la taille du stream et ne fait qu’affiner, avec moins de GPU."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl は DELOS チーム独自のアップスケーラーです。学習済みの小さなネットワークが映像の各部分とビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。"
+            "value": "Pearl は私たち独自のアップスケーラーで、私たちが自ら学習させた小さなニューラルネットワーク Nacre が導きます。Nacre が映像の各部分とビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl은 DELOS 팀이 직접 만든 업스케일러예요. 학습된 작은 신경망이 화면의 각 부분과 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. 선명화만은 스트림 크기를 유지하고 선명하게만 해서 GPU를 덜 써요."
+            "value": "Pearl은 저희가 직접 만든 업스케일러로, 저희가 직접 학습시킨 작은 신경망 Nacre가 이끌어요. Nacre가 화면의 각 부분과 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. 선명화만은 스트림 크기를 유지하고 선명하게만 해서 GPU를 덜 써요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Pearl é o upscaler próprio da equipe DELOS: uma pequena rede treinada o adapta a cada parte da imagem e ao bitrate, então limpa a compressão e mantém as texturas nítidas. Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU."
+            "value": "O Pearl é o nosso próprio upscaler, guiado por Nacre, uma pequena rede neural que nós mesmos treinamos: ela o adapta a cada parte da imagem e ao bitrate, então limpa a compressão e mantém as texturas nítidas. Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl — власний апскейлер команди DELOS: невелика навчена мережа підлаштовує його під кожну частину зображення й бітрейт, тож він прибирає сліди стиснення й зберігає текстури чіткими. «Лише різкість» зберігає розмір трансляції й лише додає різкість, з меншим навантаженням на GPU."
+            "value": "Pearl — наш власний апскейлер, яким керує Nacre, невелика нейронна мережа, яку ми навчили самі: вона підлаштовує його під кожну частину зображення й бітрейт, тож він прибирає сліди стиснення й зберігає текстури чіткими. «Лише різкість» зберігає розмір трансляції й лише додає різкість, з меншим навантаженням на GPU."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pearl 是 DELOS 团队自己开发的超分：小型训练网络根据画面的每个部分和码率进行调整，因此能清除压缩痕迹并保持纹理清晰。仅锐化保持串流尺寸，只做锐化，GPU 负载更低。"
+            "value": "Pearl 是我们自己开发的超分，由我们亲自训练的小型神经网络 Nacre 引导：它根据画面的每个部分和码率进行调整，因此能清除压缩痕迹并保持纹理清晰。仅锐化保持串流尺寸，只做锐化，GPU 负载更低。"
           }
         }
       }

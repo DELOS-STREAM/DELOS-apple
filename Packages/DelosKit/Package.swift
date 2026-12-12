@@ -124,9 +124,9 @@ let package = Package(
         // The stream's media pipeline is optimized in Debug builds too: the debug builds are the ones played on devices, and an
         // unoptimized DELOS Tide camera fit took 15 ms on the drawing thread (0.2 ms optimized), a dropped refresh on every fast
         // pair during a camera turn (iPad, 2026-12-11). The last -O wins over Xcode's -Onone.
-        // DELOS Pearl's net weights are copied byte for byte (DELOS for Android's assets/delos/pearl_net.json).
+        // Nacre, DELOS Pearl's net: its weights are copied byte for byte (DELOS for Android's assets/delos/nacre.json).
         .target(
-            name: "DelosMedia", dependencies: ["DelosCore", "COpus"], resources: [.copy("Resources/pearl_net.json")],
+            name: "DelosMedia", dependencies: ["DelosCore", "COpus"], resources: [.copy("Resources/nacre.json")],
             swiftSettings: strict + [.unsafeFlags(["-O"])]
         ),
         .target(name: "DelosInput", dependencies: ["DelosCore"], swiftSettings: strict),

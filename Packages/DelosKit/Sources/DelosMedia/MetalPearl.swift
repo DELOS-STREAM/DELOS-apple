@@ -2,7 +2,7 @@ import Metal
 
 /// DELOS Pearl, the upscaler, ported from DELOS for Android's `Pearl.java` (issue #116; owner 2026-12-11: our own
 /// edge-adaptive upscaler, steered per pixel by a tiny net). Compute kernels of PearlShaders.metal, each the Metal twin of
-/// a step of ``PearlFilter``, ``PearlNet`` or ``PearlSteps``, the CPU references that explain them:
+/// a step of ``PearlFilter``, ``NacreNet`` or ``PearlSteps``, the CPU references that explain them:
 /// 1. `pearlDeblock` at the stream's size: smooths the decoder's 8 px block borders on flat content, and makes the
 ///    deblocked luma's mip level ``PearlFilter/clarityLevel`` for the net's features and the still blend (Android:
 ///    pearl_mean.frag);
@@ -18,9 +18,9 @@ import Metal
 ///    precision, for the app's 8-bit and half-float pictures), with `pearlGrainMeasure` and `pearlGrainDetect` before it
 ///    while the grain is on.
 ///
-/// The net's weights are ``PearlNet/shipped()``: one constant buffer (``PearlNet/constants``), its channel and head counts
+/// The net's weights are ``NacreNet/shipped()``: one constant buffer (``NacreNet/constants``), its channel and head counts
 /// function constants of the pipelines (Android writes them into the shaders' source as GLSL constants); layer 1's bias,
-/// with the stream's bit rate and the upscale's scale folded in (``PearlNet/l1Bias(_:_:)``), is set every frame. Deband and
+/// with the stream's bit rate, the upscale's scale and Pearl's output height folded in (``NacreNet/l1Bias(_:_:_:)``), is set every frame. Deband and
 /// grain are function constants too, compiled in only while on (Android's `PEARL_DEBAND`, `PEARL_GRAIN`). Pearl keeps its
 /// last stream-size result and the deblocked picture's 4 px means for the next picture's still blend and carry (two of
 /// each, in turn), and forgets them when the stream's size or format, the HDR state or the Sharpness changes. Values stay
@@ -87,7 +87,7 @@ final class MetalPearl {
     /// other kernels run in threadgroups of the same size too (the net's context and heads 15 % faster than in 8 × 8 ones).
     static let tile = 16
 
-    private let net: PearlNet?
+    private let net: NacreNet?
     private let kernels: MetalComputeKernels
     private let weights: (any MTLBuffer)?
     /// The steps' strengths: ``PearlSteps``' constants in the app; the tests vary them.
@@ -129,9 +129,13 @@ final class MetalPearl {
     /// Pearl's picture number: the grain's offset.
     private var picture = 0
 
-    /// Without the net's weights (a missing or malformed resource) nothing is encoded.
-    init(cache: MetalPipelineCache, tuning: PearlSteps.Tuning = PearlSteps.Tuning()) {
-        let net = try? PearlNet.shipped()
+    /// This Pearl runs gq1, the debug comparison switch's old net (``PearlNetSwitch``).
+    let oldNet: Bool
+
+    /// Without the net's weights (a missing or malformed resource) nothing is encoded. `oldNet`: run gq1 instead of Nacre.
+    init(cache: MetalPipelineCache, tuning: PearlSteps.Tuning = PearlSteps.Tuning(), oldNet: Bool = false) {
+        self.oldNet = oldNet
+        let net = try? (oldNet ? NacreNet.old() : NacreNet.shipped())
         self.net = net
         self.tuning = tuning
         kernels = net.map { Self.kernels(cache: cache, net: $0, tuning: tuning) } ?? MetalComputeKernels(cache: cache)
@@ -141,7 +145,7 @@ final class MetalPearl {
     /// Pearl's kernels for `net`: its channel and head counts are the function constants `CHANNELS` and `HEADS`, whether
     /// deband and grain are compiled in (`tuning`'s strengths above 0) `DEBAND` and `GRAIN`.
     static func kernels(
-        cache: MetalPipelineCache, net: PearlNet, tuning: PearlSteps.Tuning = PearlSteps.Tuning()
+        cache: MetalPipelineCache, net: NacreNet, tuning: PearlSteps.Tuning = PearlSteps.Tuning()
     ) -> MetalComputeKernels {
         let constants = MTLFunctionConstantValues()
         var channels = Int32(net.channels), heads = Int32(net.headCount)
@@ -153,8 +157,8 @@ final class MetalPearl {
         return MetalComputeKernels(cache: cache, constants: constants)
     }
 
-    /// `net`'s weights as the net kernels' constant buffer (``PearlNet/constants``).
-    static func weights(device: any MTLDevice, net: PearlNet) -> (any MTLBuffer)? {
+    /// `net`'s weights as the net kernels' constant buffer (``NacreNet/constants``).
+    static func weights(device: any MTLDevice, net: NacreNet) -> (any MTLBuffer)? {
         net.constants.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared) }
     }
 
@@ -204,7 +208,7 @@ final class MetalPearl {
     ) -> [Pass]? {
         guard let net, let weights else { return nil }
         let stream = (width: source.width, height: source.height), target = (width: output.width, height: output.height)
-        let half = (width: PearlNet.half(stream.width), height: PearlNet.half(stream.height))
+        let half = (width: NacreNet.half(stream.width), height: NacreNet.half(stream.height))
         let means = PearlFilter.Mip.size(width: stream.width, height: stream.height, level: PearlFilter.clarityLevel)
         let blocks = (width: (stream.width + PearlSteps.cdefBlock - 1) / PearlSteps.cdefBlock,
                       height: (stream.height + PearlSteps.cdefBlock - 1) / PearlSteps.cdefBlock)
@@ -264,7 +268,7 @@ final class MetalPearl {
         let carry = frame.tide && history && historyLuma && sigma > 0 && tuning.carry > 0
             && (frame.samePicture || frame.motion != nil)
         let flag: Float = hdr ? 1 : 0
-        let l1Bias = net.l1Bias(qn, PearlNet.sn(target.height, stream.height))
+        let l1Bias = net.l1Bias(qn, NacreNet.sn(target.height, stream.height), NacreNet.on(target.height))
         let detail = DetailUniforms(
             sharpness: sharpness, qpScale: qpScale,
             debandThreshold: PearlSteps.debandThreshold(frame.meanQstep, tuning.deband),

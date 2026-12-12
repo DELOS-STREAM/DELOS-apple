@@ -1,37 +1,48 @@
 import Foundation
 
-/// DELOS Pearl's net, ported 1:1 from DELOS for Android's `PearlNet.java` (issue #116, owner 2026-12-11): a tiny network at
-/// half the stream's size that picks, for every part of the picture, how strongly Pearl deblocks, smooths, sharpens and
-/// lifts clarity there, and a small luma correction of its own. This type is the CPU reference of the net kernel
-/// (`pearlNet` in PearlShaders.metal; Android: the three passes `pearl_net_features.frag`, `pearl_net_context.frag`,
-/// `pearl_net_heads.frag`) and of how the stream-size kernels turn the net's outputs into Pearl's parameters;
-/// ``PearlFilter`` runs the filter with them.
+/// Nacre, DELOS Pearl's net, ported 1:1 from DELOS for Android's `NacreNet.java` (issue #116, owner 2026-12-11; Nacre since
+/// 2026-12-13): a tiny network at half the stream's size that picks, for every part of the picture, how strongly Pearl
+/// deblocks, smooths, sharpens and lifts clarity there, and a small luma correction of its own. This type is the CPU
+/// reference of the net kernel (`pearlNet` in PearlShaders.metal; Android: the three passes `pearl_net_features.frag`,
+/// `pearl_net_context.frag`, `pearl_net_heads.frag`) and of how the stream-size kernels turn the net's outputs into Pearl's
+/// parameters; ``PearlFilter`` runs the filter with them.
 ///
-/// The weights are data: `pearl_net.json` (a resource of DelosMedia, byte for byte Android's `assets/delos/pearl_net.json`,
+/// The weights are data: `nacre.json` (a resource of DelosMedia, byte for byte Android's `assets/delos/nacre.json`,
 /// written by Android's `tools/pearl/export_weights.py` from a trained checkpoint) is the only file that changes when the
 /// net is retrained. ``constants`` lays them out as the one constant buffer the net kernel reads. The PyTorch definition the
-/// net was trained with (Android's `tools/pearl/pearlnet.py`) is the ground truth; PearlNetTests checks this type against
+/// net was trained with (Android's `tools/pearl/pearlnet.py`) is the ground truth; NacreNetTests checks this type against
 /// its golden pictures.
 ///
-/// Layout (pearlnet.PNet, depth 3): ten features per half-size pixel and two inputs constant over a frame (the stream's bit
-/// rate ``qn(_:)`` and the upscale's scale ``sn(_:_:)``), then a 1 × 1 layer to ``channels`` channels, a depthwise 3 × 3 and
-/// a 1 × 1 layer, a depthwise 3 × 3 with dilation 2, each followed by ReLU, then the 1 × 1 heads. The two constant inputs
-/// fold into layer 1's bias once per frame (``l1Bias(_:_:)``), so the per-pixel work is that of the ten features. Every
-/// 3 × 3 repeats the edge pixel outside the picture, as a texture read clamped to its edge.
-struct PearlNet: Decodable, Sendable {
-    /// The weights resource's name (Android `WEIGHTS`, `delos/pearl_net.json`).
-    static let weights = "pearl_net"
+/// Layout (pearlnet.PNet, depth 3): ten features per half-size pixel and three inputs constant over a frame (the stream's
+/// bit rate ``qn(_:)``, the upscale's scale ``sn(_:_:)`` and Pearl's output height ``on(_:)``), then a 1 × 1 layer to
+/// ``channels`` channels, a depthwise 3 × 3 and a 1 × 1 layer, a depthwise 3 × 3 with dilation 2, each followed by ReLU,
+/// then the 1 × 1 heads. The constant inputs fold into layer 1's bias once per frame (``l1Bias(_:_:_:)``), so the
+/// per-pixel work is that of the ten features. Every 3 × 3 repeats the edge pixel outside the picture, as a texture read
+/// clamped to its edge.
+///
+/// Debug builds also carry the previous net, gq1 (``oldWeights``, format 2: no output-height input, a resource of the
+/// app's debug build only), for the stream menu's comparison switch (``PearlNetSwitch``). Android keeps gq1's small-output
+/// strength rule for the switch; DELOS for Apple never had that rule, so its gq1 runs as it shipped here (full strength).
+struct NacreNet: Decodable, Sendable {
+    /// The weights resource's name (Android `WEIGHTS`, `delos/nacre.json`).
+    static let weights = "nacre"
+    /// gq1's weights, a resource of the app's debug build only (Android `OLD_WEIGHTS`, `delos/pearl_net_gq1.json`).
+    static let oldWeights = "pearl_net_gq1"
     /// The weights file's layout version, `export_weights.py`'s FORMAT.
-    static let format = 2
+    static let format = 3
+    /// gq1's layout: the inputs without the output height (Android `OLD_FORMAT`).
+    static let oldFormat = 2
     /// Features per half-size pixel (Android `FEATURES`): the 2 × 2 luma block minus its mean (4), the mean, range, detail,
     /// grid x, grid y, HDR.
     static let featureCount = 10
-    /// Layer 1's inputs (Android `INPUTS`): the features, then the bit rate and the scale (columns ``qInput``,
-    /// ``scaleInput``).
-    static let inputCount = featureCount + 2
-    static let qInput = featureCount, scaleInput = featureCount + 1
-    /// The names the weights file gives the last two inputs (Android `Q_NAME`, `SCALE_NAME`).
-    static let qName = "q", scaleName = "scale"
+    /// Layer 1's inputs (Android `INPUTS`): the features, then the bit rate, the scale and the output height (columns
+    /// ``qInput``, ``scaleInput``, ``outInput``); gq1 has no output height.
+    static let inputCount = featureCount + 3
+    static let qInput = featureCount, scaleInput = featureCount + 1, outInput = featureCount + 2
+    /// The names the weights file gives the last three inputs (Android `Q_NAME`, `SCALE_NAME`, `OUT_NAME`).
+    static let qName = "q", scaleName = "scale", outName = "out"
+    /// The output height at which the output-height input is 0 (Android `OUT_REFERENCE_HEIGHT`).
+    static let outReferenceHeight = 1440
     /// The bits per stream pixel the net is fed are kept within these (Android `Q_MIN_BPP`, `Q_MAX_BPP`). The cap:
     /// near-clean streams (PC streams at 100 or 200 Mbps) run as at 0.3 bpp (37 Mbps at 1080p60), where the net sharpens
     /// like the fixed Pearl with less halo and noise; above it, the net backs off towards a soft, very clean picture.
@@ -66,7 +77,7 @@ struct PearlNet: Decodable, Sendable {
     /// ... and this much clarity, on top of the net's maps: the increments of the fixed Pearl it replaced.
     static let sharpnessClarity: Float = 0.15
 
-    /// A weights file that is not of ``format`` or of the layout's shapes.
+    /// A weights file that is not of ``format`` (or gq1's ``oldFormat``) or of the layout's shapes.
     struct Malformed: Error, CustomStringConvertible {
         let description: String
     }
@@ -89,22 +100,26 @@ struct PearlNet: Decodable, Sendable {
     let dw3: Layer
     let head: Layer
 
-    /// Reads and checks a weights file.
-    static func parse(_ json: Data) throws -> PearlNet {
-        let net: PearlNet
+    /// Reads and checks a weights file: Nacre's format, or gq1's (the debug comparison switch).
+    static func parse(_ json: Data) throws -> NacreNet {
+        let net: NacreNet
         do {
-            net = try JSONDecoder().decode(PearlNet.self, from: json)
+            net = try JSONDecoder().decode(NacreNet.self, from: json)
         } catch {
             throw Malformed(description: "Pearl net: \(error)")
         }
-        guard net.format == format else { throw Malformed(description: "Pearl net: unknown format") }
-        guard net.features == inputCount, (1...maxChannels).contains(net.channels) else {
+        guard net.format == format || net.format == oldFormat else { throw Malformed(description: "Pearl net: unknown format") }
+        let count = net.hasOut ? inputCount : inputCount - 1
+        guard net.features == count, (1...maxChannels).contains(net.channels) else {
             throw Malformed(description: "Pearl net: \(net.features) inputs, \(net.channels) channels")
         }
-        guard let inputs = net.inputs, inputs.count == inputCount, inputs[qInput] == qName, inputs[scaleInput] == scaleName
-        else { throw Malformed(description: "Pearl net: the last inputs are not \(qName), \(scaleName)") }
+        guard let inputs = net.inputs, inputs.count == count, inputs[qInput] == qName, inputs[scaleInput] == scaleName,
+              !net.hasOut || inputs[outInput] == outName
+        else {
+            throw Malformed(description: "Pearl net: the last inputs are not \(qName), \(scaleName)\(net.hasOut ? ", \(outName)" : "")")
+        }
         let c = net.channels
-        try check(net.l1, c, inputCount, "l1")
+        try check(net.l1, c, count, "l1")
         try check(net.dw2, c, 9, "dw2")
         try check(net.pw2, c, c, "pw2")
         try check(net.dw3, c, 9, "dw3")
@@ -115,11 +130,23 @@ struct PearlNet: Decodable, Sendable {
     /// The weights resource.
     static var weightsURL: URL? { Bundle.module.url(forResource: weights, withExtension: "json") }
 
+    /// gq1's weights, in the app's debug build only (nil elsewhere).
+    static var oldWeightsURL: URL? { Bundle.main.url(forResource: oldWeights, withExtension: "json") }
+
     /// The net Pearl ships with: the weights resource.
-    static func shipped() throws -> PearlNet {
+    static func shipped() throws -> NacreNet {
         guard let url = weightsURL else { throw Malformed(description: "Pearl net: no \(weights).json") }
         return try parse(Data(contentsOf: url))
     }
+
+    /// gq1, the debug comparison switch's old net; throws where the build has no gq1 (release builds, the tests).
+    static func old() throws -> NacreNet {
+        guard let url = oldWeightsURL else { throw Malformed(description: "Pearl net: no \(oldWeights).json") }
+        return try parse(Data(contentsOf: url))
+    }
+
+    /// Whether layer 1 has the output-height input (Nacre; gq1 has not).
+    var hasOut: Bool { format == Self.format }
 
     private static func check(_ layer: Layer, _ out: Int, _ input: Int, _ name: String) throws {
         guard layer.weight.count == out, layer.bias.count == out, layer.weight.allSatisfy({ $0.count == input }) else {
@@ -145,9 +172,21 @@ struct PearlNet: Decodable, Sendable {
         max(-1, min(3, (Float(outHeight) / Float(streamHeight) - 1.5) * 2))
     }
 
-    /// Layer 1's bias with the two constant inputs folded in: `bias[c] + W[c][q] qn + W[c][scale] sn`.
-    func l1Bias(_ qn: Float, _ sn: Float) -> [Float] {
-        (0..<channels).map { c in l1.bias[c] + l1.weight[c][Self.qInput] * qn + l1.weight[c][Self.scaleInput] * sn }
+    /// The output-height input for Pearl's output `outHeight` pixels tall (the height ``sn(_:_:)`` uses): 0 at 1440,
+    /// 2 log2(outHeight / 1440) within -2...2 (1080: -0.83, 2160: 1.17).
+    static func on(_ outHeight: Int) -> Float {
+        let o = Float(2.0 * log(Double(outHeight) / Double(outReferenceHeight)) / log(2.0))
+        return max(-2, min(2, o))
+    }
+
+    /// Layer 1's bias with the constant inputs folded in: `bias[c] + W[c][q] qn + W[c][scale] sn + W[c][out] on` (gq1:
+    /// without the last term).
+    func l1Bias(_ qn: Float, _ sn: Float, _ on: Float) -> [Float] {
+        let withOut = hasOut
+        return (0..<channels).map { c in
+            let w = l1.weight[c]
+            return l1.bias[c] + w[Self.qInput] * qn + w[Self.scaleInput] * sn + (withOut ? w[Self.outInput] * on : 0)
+        }
     }
 
     static func sigmoid(_ z: Float) -> Float { Float(1 / (1 + exp(-Double(z)))) }
@@ -186,11 +225,11 @@ struct PearlNet: Decodable, Sendable {
         return f
     }
 
-    /// The net on the features of a `hw` × `hh` half-size picture at the bit-rate input `qn` and the scale input `sn`:
-    /// ``headCount`` planes of raw head outputs.
-    func heads(_ features: [[Float]], _ hw: Int, _ hh: Int, _ qn: Float, _ sn: Float) -> [[Float]] {
+    /// The net on the features of a `hw` × `hh` half-size picture at the bit-rate input `qn`, the scale input `sn` and the
+    /// output-height input `on`: ``headCount`` planes of raw head outputs.
+    func heads(_ features: [[Float]], _ hw: Int, _ hh: Int, _ qn: Float, _ sn: Float, _ on: Float) -> [[Float]] {
         let n = hw * hh
-        let bias = l1Bias(qn, sn)
+        let bias = l1Bias(qn, sn, on)
         var a = [[Float]](repeating: [Float](repeating: 0, count: n), count: channels)
         for p in 0..<n {
             for o in 0..<channels {
@@ -273,8 +312,8 @@ struct PearlNet: Decodable, Sendable {
 
     /// The weights as the net kernel's constant buffer (Android: `glsl()`, GLSL constants put in place of the shaders'
     /// marker line): each layer's weights row by row, then its biases, in the order l1, dw2, pw2, dw3, head. Layer 1 gets the
-    /// ``featureCount`` columns of its weight only and no bias: its bias, with the bit rate and the scale folded in, is the
-    /// features kernel's per-frame `l1Bias` buffer (``l1Bias(_:_:)``).
+    /// ``featureCount`` columns of its weight only and no bias: its bias, with the frame inputs folded in, is the
+    /// features kernel's per-frame `l1Bias` buffer (``l1Bias(_:_:_:)``).
     var constants: [Float] {
         l1.weight.flatMap { $0.prefix(Self.featureCount) } + [dw2, pw2, dw3, head].flatMap { $0.weight.joined() + $0.bias }
     }

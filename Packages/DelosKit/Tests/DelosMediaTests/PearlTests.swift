@@ -43,7 +43,7 @@ import Testing
         return 10 * log10(1 / (squares / Double(a.pixels.count * 3)))
     }
 
-    static let net = try! PearlNet.shipped()
+    static let net = try! NacreNet.shipped()
 
     @Test(arguments: [(122, 90), (92, 68), (61, 45), (40, 30)])
     func theKernelsMatchTheReferenceWithFloatIntermediates(width: Int, height: Int) throws {
@@ -61,8 +61,9 @@ import Testing
             // The kernels' last-bit differences reach the upscale, whose edge-length ratios of near-equal neighbours magnify
             // them (Android's GLES upscale against its reference: 1.3e-4; with the net 0.006 code values; gq1 on the Mac's
             // OpenGL with float textures at 0.01-0.3 bpp: 0.053 code values). The starved end (qn -1.5) smooths most and
-            // leaves the flattest neighbours: 1.7e-3 there at 122x90, every kernel on its own within 2e-5
-            let bound: Float = qn < -1 ? 2.5e-3 : 5e-4
+            // leaves the flattest neighbours: 1.7e-3 there at 122x90, every kernel on its own within 2e-5. Nacre told these
+            // outputs are the smallest screen (on -2) smooths SDR at Sharpness 0 as much: 2.4e-3 at 122x90 (2026-12-13)
+            let bound: Float = qn < -1 || (sharpness == 0 && !hdr) ? 2.5e-3 : 5e-4
             #expect(largest < bound, "\(width)x\(height) at \(sharpness), HDR \(hdr), qn \(qn): largest \(largest)")
         }
     }
@@ -82,13 +83,13 @@ import Testing
         let stream = stored(Self.filterPicture(Self.picture))
         let deblocked = stored(PearlFilter.deblock(stream))
         let z = Self.net.heads(
-            PearlNet.features(deblocked, false), PearlNet.half(stream.width), PearlNet.half(stream.height),
-            PearlQuality.usual, PearlNet.sn(90, stream.height)
+            NacreNet.features(deblocked, false), NacreNet.half(stream.width), NacreNet.half(stream.height),
+            PearlQuality.usual, NacreNet.sn(90, stream.height), NacreNet.on(90)
         ).map { $0.map { Float(Float16($0)) } }
         for sharpness: Float in [0, 1] {
             let gpu = try Self.upscale(
                 Self.picture, format: format, width: 122, height: 90, sharpness: sharpness, hdr: false, qn: PearlQuality.usual)
-            let p = PearlNet.params(z, stream.width, stream.height, sharpness)
+            let p = NacreNet.params(z, stream.width, stream.height, sharpness)
             let detailed = stored(PearlFilter.detail(stored(PearlFilter.smooth(stream, deblocked, p)), p))
             let cpu = Self.referenceImage(stored(PearlFilter.upscale(detailed, 122, 90)))
             let psnr = Self.psnr(gpu, cpu)
@@ -111,7 +112,7 @@ import Testing
         let drawer = try UpscalerGPU.drawer()
         let kernels = MetalPearl.kernels(cache: drawer.cache, net: Self.net)
         let weights = try #require(MetalPearl.weights(device: drawer.device, net: Self.net))
-        let stream = (width: width, height: height), half = (width: PearlNet.half(width), height: PearlNet.half(height))
+        let stream = (width: width, height: height), half = (width: NacreNet.half(width), height: NacreNet.half(height))
         let means = PearlFilter.Mip.size(width: width, height: height, level: PearlFilter.clarityLevel)
         #expect(means.width == max(1, width / 4) && means.height == max(1, height / 4))
         func texture(_ format: MTLPixelFormat, _ size: (width: Int, height: Int)) throws -> any MTLTexture {
@@ -129,10 +130,10 @@ import Testing
         let picture = Self.filterPicture(image)
         let cpuDeblocked = PearlFilter.deblock(picture)
         // The net at both ends of the bit-rate input, scale 1.5x
-        let sn = PearlNet.sn(height * 3 / 2, height)
+        let sn = NacreNet.sn(height * 3 / 2, height), on = NacreNet.on(height * 3 / 2)
         for (sharpness, qn): (Float, Float) in [(0, -1.5), (1, 1.5), (0, 0)] {
             let detailed = try texture(.rgba32Float, stream)
-            let l1Bias = Self.net.l1Bias(qn, sn)
+            let l1Bias = Self.net.l1Bias(qn, sn, on)
             let command = try #require(drawer.queue.makeCommandBuffer())
             let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
             #expect(kernels.dispatch(
@@ -166,7 +167,7 @@ import Testing
             let deblockError = UpscalerGPU.difference(Self.read(deblocked), Self.referenceImage(cpuDeblocked))
             let meanError = Self.largest(
                 Self.floats(deblockedMean, 1), PearlFilter.Mip.of(gpuDeblocked, PearlFilter.clarityLevel).luma)
-            let z = Self.net.heads(PearlNet.features(gpuDeblocked, true), half.width, half.height, qn, sn)
+            let z = Self.net.heads(NacreNet.features(gpuDeblocked, true), half.width, half.height, qn, sn, on)
             let heads = (Self.floats(mixing, 2), Self.floats(strengths, 4), Self.floats(residual, 4))
             var gpuZ = z
             for i in 0..<(half.width * half.height) {
@@ -175,7 +176,7 @@ import Testing
                 for k in 0..<4 { gpuZ[5 + k][i] = heads.2[4 * i + k] }
             }
             let netError = zip(z, gpuZ).map { Self.largest($0, $1) }.max() ?? .infinity
-            let p = PearlNet.params(gpuZ, width, height, sharpness)
+            let p = NacreNet.params(gpuZ, width, height, sharpness)
             let smoothError = UpscalerGPU.difference(
                 Self.read(smoothed), Self.referenceImage(PearlFilter.smooth(picture, gpuDeblocked, p)))
             let gpuSmoothed = Self.filterPicture(Self.read(smoothed))
