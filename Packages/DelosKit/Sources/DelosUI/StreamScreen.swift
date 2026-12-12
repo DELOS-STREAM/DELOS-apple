@@ -143,8 +143,10 @@ struct StreamScreen: View {
         // The Metal renderer unless the debug switch asks for the display layer (RendererChoice); the Display settings
         // (scale mode, upscaler, refresh rate) go with it
         let device = StreamDevice.current
+        // The screen's own size: beside a camera cutout, the panel without its band (Camera cutout, #166)
+        let screen = device.screen(settings)
         var options = settings.videoRenderOptions(
-            displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, decodable: device.decodable,
+            displayWidth: screen.width, displayHeight: screen.height, decodable: device.decodable,
             displaySupportsHDR: device.hdrDisplay)
         // This console model's PlayStation settings (#180): a PS4 and a PS5 keep their own
         let consoleSettings = PlayStationSettings(ps5: playStation?.console.target.isPS5 ?? true)
@@ -160,10 +162,11 @@ struct StreamScreen: View {
             let store = PlaytimeStore()
             return PlaytimeTracker(sink: { [hostID, appID] in store.add($0, profile: profile, hostID: hostID, appID: appID) })
         }
-        // The stream fills this display's panel: the Upscaler page names the sizes the upscaler uses on it
+        // The stream fills this display's panel (beside a camera cutout, the panel without its band): the Upscaler page names
+        // the sizes the upscaler uses on it
         let sizePlan = UpscalerSizePlan(
             stream: StreamResolution(width: options.streamWidth, height: options.streamHeight),
-            displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, scaleMode: options.scaleMode)
+            displayWidth: screen.width, displayHeight: screen.height, scaleMode: options.scaleMode)
         let controller = StreamController(
             brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, playtime: playtime,
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
@@ -197,6 +200,7 @@ struct StreamScreen: View {
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
         controller.rumbleConfiguration = settings.rumble
         controller.videoScaleMode = options.scaleMode
+        controller.besideCutout = CameraCutout.isBeside(settings) && device.cutoutFree != nil
         controller.ambient = options.ambient
         controller.ambientChosen = { renderer.setAmbient($0) }
         controller.pictureInPictureEnabled = pictureInPicture
@@ -228,7 +232,7 @@ struct StreamScreen: View {
         controller.bitrateRecommendation = { [hostID, settings] in
             let device = StreamDevice.current
             guard let guidance = LinkGuidance.forStream(
-                hostID: hostID, settings: settings, resolution: settings.resolution(displayWidth: device.pixelWidth, displayHeight: device.pixelHeight))
+                hostID: hostID, settings: settings, resolution: settings.resolution(displayWidth: device.screen(settings).width, displayHeight: device.screen(settings).height))
             else { return nil }
             return BitrateRecommendation(line: guidance.line, kbps: guidance.recommendation.kbps, help: guidance.streamHelp())
         }
@@ -511,7 +515,8 @@ struct StreamContent: View {
                         pictureInPicture: controller.pictureInPictureMayStart,
                         onPictureInPicture: { controller.pictureInPicture($0) }
                     )
-                    .ignoresSafeArea()
+                    // Beside a camera cutout the picture keeps out of the safe area at the sides (#166); the black lies under it
+                    .ignoresSafeArea(edges: controller.besideCutout ? .vertical : .all)
                     .opacity(pictureOpacity(cover))
                     // The stream behind the menu is blurred (it follows the gradient behind the tiles)
                     // Sharp while the Upscaler or Visuals page is open, so its changes can be judged (StreamMenuRoot.kt:167-170,298-300)

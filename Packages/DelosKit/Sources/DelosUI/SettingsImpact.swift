@@ -158,7 +158,7 @@ extension StreamSettingsForm {
         let sizes = upscalerSizes
         c.supersampling = sizes.isSupersampling
         c.twoTimes = sizes.isSupersampling && settings.upscalerSettings.supersamplingLevel >= 2
-        c.pyroKbps = settings.pyroWaveRecommendedKbps(displayResolution: device.defaultResolution)
+        c.pyroKbps = settings.pyroWaveRecommendedKbps(displayResolution: device.defaultResolution(settings))
         return c
     }
 }

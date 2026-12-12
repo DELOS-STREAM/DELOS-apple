@@ -66,7 +66,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
 
         /// `DISPLAY_KEYS`: Picture, Enhancement, Refresh, Displays, Statistics.
         public static let display: [Key] = [
-            Key("list_video_scale_mode"), Key("seekbar_resolution_scale_factor"), Key("checkbox_enable_view_top_center"),
+            Key("list_video_scale_mode"), Key(SettingKey.displayCutout.rawValue), Key("seekbar_resolution_scale_factor"), Key("checkbox_enable_view_top_center"),
             Key("checkbox_full_range"),
             Key("checkbox_sgsr"), Key("list_sgsr_quality"), Key("seekbar_sgsr_sharpness"), Key("list_sgsr_supersampling_level"),
             Key("list_frame_generation"),

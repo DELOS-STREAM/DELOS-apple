@@ -23,7 +23,7 @@ enum SettingsSections {
         ]),
         Section(titleKey: "settings_section_network", keys: ["checkbox_prevent_packet_loss"]),
         Section(titleKey: "settings_section_picture", keys: [
-            "list_video_scale_mode", "seekbar_resolution_scale_factor", "checkbox_auto_orientation",
+            "list_video_scale_mode", "list_display_cutout", "seekbar_resolution_scale_factor", "checkbox_auto_orientation",
             "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center", "checkbox_full_range",
         ]),
         Section(titleKey: "settings_section_enhancement", keys: [

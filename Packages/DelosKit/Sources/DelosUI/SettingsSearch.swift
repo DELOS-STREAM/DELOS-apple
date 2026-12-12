@@ -173,6 +173,9 @@ enum SettingsSearch {
             "ambilight bias lighting letterbox black bars background glow blur"
         case SettingKey.vrr.rawValue:
             "vrr arr adaptive refresh rate freesync g-sync variable"
+        // Camera cutout: the words a punch hole, notch or Dynamic Island goes by
+        case SettingKey.displayCutout.rawValue:
+            "notch punch hole dynamic island display cutout safe area"
         case AppearanceForm.matchColors, AppearanceForm.heroBackground, AppearanceForm.heroBlur, AppearanceForm.heroOpacity,
              CoversForm.choose:
             "game " + L("settings_search_alias_game")

@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- **Camera cutout**: On an iPhone with a notch or the Dynamic Island, the new Camera cutout setting under Display →
+  Picture can keep the game beside the cutout with a black strip along it; Native resolution then streams exactly the part
+  you see. Whole screen draws the game under it as before. (requested on Discord)
 - **Spatial audio for surround games**: A 5.1 or 7.1 PC stream now keeps all its channels, so your iPhone, iPad, Apple
   TV or Mac plays real spatial audio on AirPods (Off, Fixed or Head Tracked in Control Center), virtual surround on the
   built-in speakers, and every channel on HDMI or an AirPlay receiver.

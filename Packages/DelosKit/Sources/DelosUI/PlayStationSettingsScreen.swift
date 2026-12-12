@@ -318,7 +318,7 @@ struct PlayStationSettingsScreen: View {
         ],
         // Picture
         [
-            Section(titleKey: "settings_section_picture", keys: ["list_video_scale_mode"]),
+            Section(titleKey: "settings_section_picture", keys: ["list_video_scale_mode", "list_display_cutout"]),
             Section(titleKey: "settings_section_enhancement", keys: [
                 "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
             ]),

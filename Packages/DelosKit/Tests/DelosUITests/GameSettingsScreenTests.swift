@@ -55,7 +55,7 @@ import Testing
     @Test func eachTabShowsSettingsRowsInTheirSectionsLessTheAppWideOnes() {
         // A device with every capability: the per-game keys are exactly Settings' rows of the four tabs less APP_WIDE
         var full = StreamDevice(pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [.h264, .hevc, .hevcMain10],
-                                hdrDisplay: true, touchscreen: true, deviceMotion: true, haptics: true, pictureInPicture: true,
+                                hdrDisplay: true, cutoutFree: StreamResolution(width: 2440, height: 1288), touchscreen: true, deviceMotion: true, haptics: true, pictureInPicture: true,
                                 dualSenseAudio: true)
         full.pyroWave = true
         let suite = "delos.tests.\(UUID().uuidString)"

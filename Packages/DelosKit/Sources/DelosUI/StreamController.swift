@@ -251,6 +251,9 @@ final class StreamController {
     /// Called with the rumble preset the Rumble feel page chose: the screen keeps it where its value comes from (MenuSaveRule).
     @ObservationIgnored var rumblePresetChosen: (@MainActor (RumblePreset) -> Void)?
     @ObservationIgnored var rumbleIntensityChosen: (@MainActor (Int) -> Void)?
+    /// Camera cutout's Beside the cutout on a screen that has one (#166): the picture keeps out of the safe area at the sides,
+    /// whose band stays black (Android: margins on the stream container).
+    var besideCutout = false
     var videoScaleMode = VideoScaleMode.fit
     @ObservationIgnored var videoScaleModeChosen: (@MainActor (VideoScaleMode) -> Void)?
     /// Ambient mode (More → Visuals); the screen hands each change to the renderer.

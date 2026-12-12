@@ -20,7 +20,7 @@ import Testing
         list_aspect_ratio list_resolution list_fps seekbar_bitrate_kbps seekbar_metered_bitrate_kbps frame_pacing checkbox_async_decode checkbox_sgsr \
         list_sgsr_quality seekbar_sgsr_sharpness list_sgsr_supersampling_level list_frame_generation pref_low_latency_frame_balance checkbox_ultra_low_latency \
         checkbox_use_virtual_display checkbox_auto_orientation checkbox_auto_invert_video_resolution checkbox_enable_view_top_center \
-        seekbar_resolution_scale_factor list_video_scale_mode list_vrr edit_diy_w_h edit_diy_bitrate custom_refresh_rate \
+        seekbar_resolution_scale_factor list_video_scale_mode list_display_cutout list_vrr edit_diy_w_h edit_diy_bitrate custom_refresh_rate \
         checkbox_enforce_display_mode checkbox_enable_hdr checkbox_enable_fullexdisplay list_audio_config checkbox_enable_audiofx checkbox_sound_on_device \
         seekbar_deadzone checkbox_multi_controller checkbox_usb_driver checkbox_usb_bind_all checkbox_mouse_emulation analog_scrolling \
         checkbox_flip_face_buttons checkbox_gamepad_touchpad_as_mouse checkbox_gamepad_motion_sensors checkbox_gamepad_motion_other_pads \
@@ -105,7 +105,7 @@ import Testing
             "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
             "list_frame_generation",
             "checkbox_use_virtual_display",
-            "checkbox_enable_view_top_center", "seekbar_resolution_scale_factor", "list_video_scale_mode", "list_vrr",
+            "checkbox_enable_view_top_center", "seekbar_resolution_scale_factor", "list_video_scale_mode", "list_display_cutout", "list_vrr",
             "checkbox_enforce_display_mode", "checkbox_enable_fullexdisplay", "checkbox_enable_pip",
             "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "checkbox_reduce_refresh_rate", "checkbox_full_range",
         ])
@@ -161,8 +161,8 @@ import Testing
 
 @Suite struct SettingsCatalogFormTests {
     let phone = StreamDevice(
-        pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [.h264, .hevc], safePixelWidth: 2556,
-        safePixelHeight: 1290, touchscreen: true, deviceMotion: true, haptics: true, pictureInPicture: true)
+        pixelWidth: 2796, pixelHeight: 1290, maxFramesPerSecond: 120, decodable: [.h264, .hevc],
+        cutoutFree: CameraCutout.freeSize(width: 2796, height: 1290, left: 177, top: 0, right: 177, bottom: 0), touchscreen: true, deviceMotion: true, haptics: true, pictureInPicture: true)
     let mac = StreamDevice(pixelWidth: 3024, pixelHeight: 1964, maxFramesPerSecond: 120, decodable: [.h264, .hevc])
 
     @Test func theStreamTabFollowsAndroid() {
@@ -271,12 +271,6 @@ import Testing
         // A whole custom rate is the preset it equals, not a second choice
         #expect(form.setText("custom_refresh_rate", "60") == nil)
         #expect(form.frameRateOptions.filter { $0.value.fps == 60 }.count == 1)
-    }
-
-    @Test func theNotchGivesFullscreenResolutions() {
-        let labels = StreamSettingsForm(settings: StreamSettings(), device: phone).resolutionOptions.map(\.label)
-        #expect(labels.contains("Native (2556 × 1290)"))
-        #expect(labels.contains(L("settings_resolution_native_fullscreen", "2796 × 1290")))
     }
 
     /// Surround's Auto choice says what the current output gives (Android `audioconf_auto_preview`), in the row's value and

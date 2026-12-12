@@ -1028,6 +1028,9 @@ help_list_video_scale_mode
 help_list_video_scale_mode_fill
 help_list_video_scale_mode_fit
 help_list_video_scale_mode_stretch
+help_list_display_cutout
+help_list_display_cutout_beside
+help_list_display_cutout_whole
 help_list_vrr_off
 help_mouse_mode_list
 help_mouse_mode_list_0
@@ -1109,8 +1112,6 @@ settings_native_stats_top_left
 settings_native_stats_top_right
 settings_native_version_title
 settings_resolution_custom
-settings_resolution_native_fullscreen
-settings_resolution_native_fullscreen_portrait
 settings_screen_gyro_off
 settings_search_alias_gyro_smoothing
 settings_search_alias_motion_sensors
@@ -1206,11 +1207,14 @@ title_unlock_fps
 title_sgsr
 subtitle_sgsr
 title_video_scale_mode
+title_display_cutout
 title_virtual_trackpad_settings
 title_vrr
 video_scale_mode_fill
 video_scale_mode_fit
 video_scale_mode_stretch
+display_cutout_beside
+display_cutout_whole
 videoformat_pyrowave
 vrr_auto
 vrr_off

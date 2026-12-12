@@ -679,25 +679,28 @@ extension StreamDevice {
         let screen = UIScreen.main
         let size = screen.nativeBounds.size
         let fps = screen.maximumFramesPerSecond
-        // The safe area of the window in pixels: smaller than the panel around a notch or the Dynamic Island. Only an
-        // iPhone has one; an iPad's and a TV's insets are the status bar, the home indicator and overscan, which a stream
-        // covers, so their native resolution is the whole panel (Android counts a display cutout only)
+        // The panel without the camera cutout (Camera cutout, #166). Only an iPhone has one: the notch or the Dynamic Island,
+        // which landscape reports as the safe area at both sides (portrait at the top). The home indicator's bottom inset is
+        // not a cutout (the picture may lie under it), nor are an iPad's and a TV's insets (status bar, home indicator,
+        // overscan): Android counts a display cutout only
         let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-        let safe = UIDevice.current.userInterfaceIdiom != .phone ? nil : window.map { $0.bounds.inset(by: $0.safeAreaInsets).size }
-            .map { CGSize(width: $0.width * screen.nativeScale, height: $0.height * screen.nativeScale) }
+        let cutout = UIDevice.current.userInterfaceIdiom != .phone ? nil : window.flatMap { window -> StreamResolution? in
+            let px = { (points: CGFloat) in Int((points * screen.nativeScale).rounded()) }
+            let insets = window.safeAreaInsets, landscape = window.bounds.width > window.bounds.height
+            return CameraCutout.freeSize(
+                width: px(window.bounds.width), height: px(window.bounds.height), left: px(insets.left),
+                top: landscape ? 0 : px(insets.top), right: px(insets.right), bottom: 0)
+        }
         #elseif canImport(AppKit)
         let screen = NSScreen.main
         let size = screen.map { $0.convertRectToBacking($0.frame).size } ?? CGSize(width: 1920, height: 1080)
         let fps = screen?.maximumFramesPerSecond ?? 60
-        let safe: CGSize? = nil
+        let cutout: StreamResolution? = nil
         #endif
         var device = StreamDevice(
             pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: fps, decodable: DecoderSupport.device,
             hdrDisplay: HDRDisplay.isSupported)
-        if let safe {
-            device.safePixelWidth = Int(safe.width.rounded())
-            device.safePixelHeight = Int(safe.height.rounded())
-        }
+        device.cutoutFree = cutout
         device.touchscreen = DeviceHardware.touchscreen
         device.trackpad = DeviceHardware.trackpad
         device.deviceMotion = DeviceHardware.motion

@@ -45,8 +45,8 @@ import Testing
             ["settings_section_stream_audio"],
             ["title_ambient_mode"],
         ])
-        // Picture keeps Video scale mode alone; Picture-in-Picture sits under Displays
-        #expect(PlayStationSettingsScreen.tabSections[1][0].keys == ["list_video_scale_mode"])
+        // Picture holds Video scale mode and Camera cutout; Picture-in-Picture sits under Displays
+        #expect(PlayStationSettingsScreen.tabSections[1][0].keys == ["list_video_scale_mode", "list_display_cutout"])
         #expect(PlayStationSettingsScreen.tabSections[1][2].keys == ["checkbox_enable_pip"])
         // The last tab, Appearance as on a PC, holds only Ambient mode
         #expect(PlayStationSettingsScreen.tabKeys[5]

@@ -118,6 +118,12 @@ enum SettingsCatalog {
                 CatalogChoice(value: "stretch", label: L("video_scale_mode_stretch"), help: L("help_list_video_scale_mode_stretch")),
             ])),
             CatalogSpec(
+                id: "list_display_cutout", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.displayCutout,
+                label: L("title_display_cutout"), help: L("help_list_display_cutout"), kind: .choice([
+                CatalogChoice(value: "whole", label: L("display_cutout_whole"), help: L("help_list_display_cutout_whole")),
+                CatalogChoice(value: "beside", label: L("display_cutout_beside"), help: L("help_list_display_cutout_beside")),
+            ])),
+            CatalogSpec(
                 id: "list_vrr", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.customRefresh,
                 label: L("title_vrr"), help: L("summary_vrr"), kind: .choice([
                 CatalogChoice(value: "auto", label: L("vrr_auto"), help: L("help_list_vrr_auto")),

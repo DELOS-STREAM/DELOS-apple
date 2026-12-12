@@ -1672,9 +1672,16 @@ the screen's shape plus the screen itself (13" iPad Pro: 1280 × 960, 1920 × 14
 above 4K plus a quarter (`AspectRatios.pixelLimit`) are left out. Every resolution is labelled by its numbers
 (`AspectRatios.name`); one that equals the display's own resolution keeps its Native name and stays only in Device native or
 a ratio of the same shape. A new ratio keeps the resolution when it is among its steps, else takes the step of the same
-width, else the nearest height (`AspectRatios.closest`). Only an iPhone gives the native resolutions a safe area (a notch or
-the Dynamic Island, Android's display cutout); an iPad's status bar and home indicator insets are none, so its Native is the
-whole panel (`StreamDevice.current`). A stored value the device does not offer is replaced when Settings opens
+width, else the nearest height (`AspectRatios.closest`). Camera cutout (`list_display_cutout`, `CameraCutout`, a port of
+Android's `CameraCutout.kt`, DELOS-android #166) sits under Picture fit in Display → Picture, per-app and PlayStation
+settings, and shows only on an iPhone: the notch or the Dynamic Island is its cutout (`StreamDevice.cutoutFree`: the
+landscape panel without the safe area at both sides, each side rounded down to a multiple of 8; the home indicator's bottom
+inset is no cutout, nor are an iPad's or Apple TV's insets). Whole screen (the default) lays the picture over the whole
+panel. Beside the cutout keeps the video surface inside the side safe area (`StreamController.besideCutout`; the black
+under it fills the bands) and makes the screen's own size the panel without the band (`StreamChoices.screen`): Native,
+Device native's shape, Automatic and the upscaler's target follow it (iPhone 15 Pro: 2556 × 1179 → 2200 × 1176).
+Switching it moves a resolution of the native list to the new list's of nearest height and keeps any other. A PlayStation
+stream keeps its fixed sizes and only places the picture. A stored value the device does not offer is replaced when Settings opens
 (`StreamChoices.normalized`, Android's `normalize`, checked against every ratio's sizes so the filter alone never drops one):
 the last preset, 60 fps, Automatic. Android has no "Automatic" resolution: here it is the first choice and reads
 "Automatic · 1920 × 884" (`videoformat_auto` and the display's resolution, joined by `settings_screen_dot_join`).

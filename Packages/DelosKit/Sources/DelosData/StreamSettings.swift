@@ -299,15 +299,15 @@ public enum StreamChoices {
     public enum Resolution: Hashable, Sendable {
         /// One of the four steps of the chosen aspect ratio (``AspectRatios``).
         case preset(StreamResolution)
-        /// The display's resolution (`settings_resolution_native`); [portrait] on a squarish display; [fullscreen] the
-        /// whole panel of a display whose safe area is smaller (`settings_resolution_native_fullscreen`).
-        case native(StreamResolution, portrait: Bool, fullscreen: Bool = false)
+        /// The display's resolution (`settings_resolution_native`); [portrait] on a squarish display. Beside a camera cutout
+        /// it is the panel without the cutout's band (``CameraCutout``).
+        case native(StreamResolution, portrait: Bool)
         /// `edit_diy_w_h` once it was typed (`settings_resolution_custom`).
         case custom(StreamResolution)
 
         public var resolution: StreamResolution {
             switch self {
-            case .preset(let r), .native(let r, _, _), .custom(let r): r
+            case .preset(let r), .native(let r, _), .custom(let r): r
             }
         }
     }
@@ -365,28 +365,28 @@ public enum StreamChoices {
         return .custom(min(max(Int(value.rounded()), 1), 1000), text: settings.text(.customRefreshRate))
     }
 
+    /// The screen's own size for [settings] (Android `SettingsCapabilities.nativeSize`): the [display], or the panel without
+    /// the camera cutout's band ([cutout], ``CameraCutout/freeSize(width:height:left:top:right:bottom:)``) when the settings
+    /// keep the picture beside it.
+    public static func screen(display: StreamResolution, cutout: StreamResolution?, settings: StreamSettings) -> StreamResolution {
+        CameraCutout.isBeside(settings) ? cutout ?? display : display
+    }
+
     /// The four steps of the chosen [aspect] ratio (``AspectRatios``, Android 1.6.1 `SettingsCapabilities.choices`), then the
     /// display's resolution in landscape (only in ``AspectRatios/native`` or ``AspectRatios/all``, or when it has the chosen
-    /// shape); on a squarish display (aspect below 1.3) its portrait one first. Where the safe area ([safeWidth] ×
-    /// [safeHeight]) is smaller than the panel, the safe area's resolution comes first and the whole panel's is the fullscreen
-    /// one, as Android does for a display cutout. Then the [custom] resolution. A value the list has already is not repeated.
+    /// shape); on a squarish display (aspect below 1.3) its portrait one first. Then the [custom] resolution. A value the list
+    /// has already is not repeated. The display is the screen's own size (``screen(display:cutout:settings:)``).
     public static func resolutions(
-        displayWidth: Int, displayHeight: Int, safeWidth: Int? = nil, safeHeight: Int? = nil, custom: StreamResolution? = nil,
-        aspect: String = AspectRatios.native
+        displayWidth: Int, displayHeight: Int, custom: StreamResolution? = nil, aspect: String = AspectRatios.native
     ) -> [Resolution] {
         var natives: [Resolution] = []
-        func add(_ width: Int, _ height: Int, fullscreen: Bool) {
-            let w = max(width, height), h = min(width, height)
-            guard w > 0, h > 0 else { return }
+        let w = max(displayWidth, displayHeight), h = min(displayWidth, displayHeight)
+        if w > 0, h > 0 {
             if Double(w) / Double(h) < 1.3 {
-                natives.append(.native(StreamResolution(width: h, height: w), portrait: true, fullscreen: fullscreen))
+                natives.append(.native(StreamResolution(width: h, height: w), portrait: true))
             }
-            natives.append(.native(StreamResolution(width: w, height: h), portrait: false, fullscreen: fullscreen))
+            natives.append(.native(StreamResolution(width: w, height: h), portrait: false))
         }
-        let cutout = safeWidth.map { $0 > 0 } == true && safeHeight.map { $0 > 0 } == true
-            && (safeWidth != displayWidth || safeHeight != displayHeight)
-        if cutout, let safeWidth, let safeHeight { add(safeWidth & ~1, safeHeight & ~1, fullscreen: false) }
-        add(displayWidth, displayHeight, fullscreen: cutout)
         let shape = AspectRatios.resolutions(aspect: aspect, width: displayWidth, height: displayHeight)
         let steps = AspectRatios.values(aspect: aspect, width: displayWidth, height: displayHeight)
         // The screen's own sizes keep their Native name; in a preset ratio only those of that shape stay
@@ -413,17 +413,18 @@ public enum StreamChoices {
     }
 
     /// The settings with every chosen value the device does not offer replaced (`StreamSettingsStore.normalize` of
-    /// DELOS for Android): a resolution by the last preset, a frame rate by 60, a codec by Automatic.
+    /// DELOS for Android): a resolution by the last preset, a frame rate by 60, a codec by Automatic. [cutout] is the panel
+    /// without its camera cutout's band (``screen(display:cutout:settings:)``).
     public static func normalized(
         _ settings: StreamSettings, displayWidth: Int, displayHeight: Int, maxFramesPerSecond: Int, decodable: VideoFormats,
-        safeWidth: Int? = nil, safeHeight: Int? = nil, pyroWave: Bool = false
+        cutout: StreamResolution? = nil, pyroWave: Bool = false
     ) -> StreamSettings {
         var next = settings
         if let chosen = settings.resolution {
             // Device rules only: a saved resolution of another aspect ratio is never dropped here, only when the ratio changes
+            let own = Self.screen(display: StreamResolution(width: displayWidth, height: displayHeight), cutout: cutout, settings: settings)
             let list = resolutions(
-                displayWidth: displayWidth, displayHeight: displayHeight, safeWidth: safeWidth, safeHeight: safeHeight,
-                custom: customResolution(settings), aspect: AspectRatios.all)
+                displayWidth: own.width, displayHeight: own.height, custom: customResolution(settings), aspect: AspectRatios.all)
             if !list.contains(where: { $0.resolution == chosen }) { next.resolution = StreamResolution.presets.last }
         }
         let rates = frameRates(

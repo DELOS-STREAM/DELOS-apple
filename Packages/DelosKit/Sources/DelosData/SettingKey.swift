@@ -31,6 +31,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case enableViewTopCenter = "checkbox_enable_view_top_center"
     case resolutionScaleFactor = "seekbar_resolution_scale_factor"
     case videoScaleMode = "list_video_scale_mode"
+    /// Camera cutout (``CameraCutout``, DELOS-android #166): the picture over the whole screen or beside the notch.
+    case displayCutout = "list_display_cutout"
     case vrr = "list_vrr"
     case customResolution = "edit_diy_w_h"
     case customBitrate = "edit_diy_bitrate"
@@ -121,6 +123,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .enableViewTopCenter: .bool(false)
         case .resolutionScaleFactor: .int(100)
         case .videoScaleMode: .text("fit")
+        case .displayCutout: .text(CameraCutout.whole)
         case .vrr: .text("auto")
         case .customResolution: .text("1920x1080")
         case .customBitrate: .text("20")
@@ -228,6 +231,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .upscalerMode: ["pearl", "sharpen"]
         case .upscalerSupersampling: ["1", "2"]
         case .videoScaleMode: ["fit", "fill", "stretch"]
+        case .displayCutout: [CameraCutout.whole, CameraCutout.beside]
         case .vrr: ["auto", "on", "off"]
         case .audioConfiguration: ["2", "51", "71", "auto"]
         case .analogScrolling: ["none", "right", "left"]

@@ -185,10 +185,9 @@ struct StreamDevice: Equatable, Sendable {
     var decodable: VideoFormats
     /// The display shows HDR (``HDRDisplay``).
     var hdrDisplay = false
-    /// The safe area in pixels where it is smaller than the display (a notch or the Dynamic Island): the resolutions
-    /// then have a fullscreen variant, as Android's for a display cutout.
-    var safePixelWidth: Int? = nil
-    var safePixelHeight: Int? = nil
+    /// The panel in landscape without its camera cutout (the notch or the Dynamic Island; ``CameraCutout``), nil without one:
+    /// the Camera cutout row and, beside the cutout, the screen's own size (Android `SettingsCapabilities.cutoutWidth`).
+    var cutoutFree: StreamResolution? = nil
     /// A touchscreen: the on-screen controls and their key layouts (Android's touchscreen-only categories) and the touch rows.
     var touchscreen = false
     /// A trackpad whose scrolling the trackpad rows tune (the Mac's, ``GameInput/scrollWheel(dx:dy:precise:)``).
@@ -211,8 +210,17 @@ struct StreamDevice: Equatable, Sendable {
     /// (`SettingsCapabilities`: no HDR10 display or no Main10 hides the row).
     var supportsHDR: Bool { hdrDisplay && decodable.contains(.hevcMain10) }
 
-    /// The display's resolution while the profile has not chosen one.
-    var defaultResolution: StreamResolution { .forDisplay(pixelWidth: pixelWidth, pixelHeight: pixelHeight) }
+    /// The screen's own size for [settings]: the display, or the panel without the cutout's band beside it
+    /// (``StreamChoices/screen(display:cutout:settings:)``).
+    func screen(_ settings: StreamSettings) -> StreamResolution {
+        StreamChoices.screen(display: StreamResolution(width: pixelWidth, height: pixelHeight), cutout: cutoutFree, settings: settings)
+    }
+
+    /// The screen's resolution while the profile has not chosen one.
+    func defaultResolution(_ settings: StreamSettings) -> StreamResolution {
+        let own = screen(settings)
+        return .forDisplay(pixelWidth: own.width, pixelHeight: own.height)
+    }
 
     /// The catalog rows this device does not have (`SettingsCapabilities.hidden` plus the touchscreen-only categories and
     /// rows).
@@ -225,6 +233,8 @@ struct StreamDevice: Equatable, Sendable {
             return !upscaler && !pyroWave
         case SettingKey.gamepadMotionFallback.rawValue, SettingKey.forceDeviceMotion.rawValue: return !deviceMotion
         case SettingKey.enablePip.rawValue: return !pictureInPicture
+        // Camera cutout only on a screen that has one (Android SettingsCapabilities.kt, #166)
+        case SettingKey.displayCutout.rawValue: return cutoutFree == nil
         // A device that cannot move the sound off a USB DualSense (SettingsCapabilities.kt:130, no USB host)
         case SettingKey.soundOnDevice.rawValue: return !dualSenseAudio
         // What the system keyboard types: only iPhone and iPad raise one in a stream (`StreamMenuCapabilities.systemKeyboard`)
@@ -269,8 +279,11 @@ struct StreamSettingsForm: Equatable {
         StreamChoices.normalized(
             settings, displayWidth: device.pixelWidth, displayHeight: device.pixelHeight,
             maxFramesPerSecond: device.maxFramesPerSecond, decodable: device.decodable,
-            safeWidth: device.safePixelWidth, safeHeight: device.safePixelHeight, pyroWave: device.pyroWave)
+            cutout: device.cutoutFree, pyroWave: device.pyroWave)
     }
+
+    /// The screen's own size for these settings (beside a camera cutout, the panel without its band).
+    var screen: StreamResolution { device.screen(settings) }
 
     static let aspectRatio = SettingKey.aspectRatio.rawValue
     static let resolution = "list_resolution"
@@ -400,13 +413,13 @@ struct StreamSettingsForm: Equatable {
     /// custom one.
     var resolutionOptions: [(value: StreamResolution?, label: String)] {
         let steps = StreamChoices.resolutions(
-            displayWidth: device.pixelWidth, displayHeight: device.pixelHeight, safeWidth: device.safePixelWidth,
-            safeHeight: device.safePixelHeight, custom: StreamChoices.customResolution(settings), aspect: settings.text(.aspectRatio))
-        return [(nil, L("settings_screen_dot_join", L("videoformat_auto"), AspectRatios.name(device.defaultResolution)))]
+            displayWidth: screen.width, displayHeight: screen.height, custom: StreamChoices.customResolution(settings),
+            aspect: settings.text(.aspectRatio))
+        return [(nil, L("settings_screen_dot_join", L("videoformat_auto"), AspectRatios.name(device.defaultResolution(settings))))]
             + steps.map { choice in
                 switch choice {
                 case .preset(let r): (r, AspectRatios.name(r))
-                case .native(let r, let portrait, let fullscreen): (r, Self.nativeLabel(r, portrait: portrait, fullscreen: fullscreen))
+                case .native(let r, let portrait): (r, L(portrait ? "settings_resolution_native_portrait" : "settings_resolution_native", AspectRatios.name(r)))
                 case .custom(let r): (r, L("settings_resolution_custom", AspectRatios.name(r)))
                 }
             }
@@ -416,7 +429,7 @@ struct StreamSettingsForm: Equatable {
     var aspectRatioOptions: [(value: String, label: String)] {
         AspectRatios.choices.map { value in
             (value, value == AspectRatios.native
-                ? L("settings_aspect_native", AspectRatios.label(width: device.pixelWidth, height: device.pixelHeight)) : value)
+                ? L("settings_aspect_native", AspectRatios.label(width: screen.width, height: screen.height)) : value)
         }
     }
 
@@ -425,9 +438,22 @@ struct StreamSettingsForm: Equatable {
     private mutating func chooseAspectRatio(_ value: String) {
         settings.set(.aspectRatio, .text(value))
         guard let current = settings.resolution else { return }
-        let steps = AspectRatios.values(aspect: value, width: device.pixelWidth, height: device.pixelHeight)
+        let steps = AspectRatios.values(aspect: value, width: screen.width, height: screen.height)
         if let next = AspectRatios.closest(current, in: steps) { settings.resolution = next }
     }
+
+    /// Camera cutout changes the screen's own sizes (Android `StreamSettingsStore.write`): a resolution of the old list (the
+    /// native one, a step of the native shape) becomes the new list's of nearest height, so Native stays native; any other
+    /// resolution and Automatic stay.
+    private mutating func followCutout(from before: StreamSettings) {
+        guard let current = settings.resolution else { return }
+        let old = device.screen(before)
+        guard StreamChoices.resolutions(displayWidth: old.width, displayHeight: old.height, aspect: before.text(.aspectRatio))
+            .contains(where: { $0.resolution == current }) else { return }
+        let steps = AspectRatios.values(aspect: settings.text(.aspectRatio), width: screen.width, height: screen.height)
+        if let next = AspectRatios.closest(current, in: steps) { settings.resolution = next }
+    }
+
     /// A typed-in value as its row shows it, with its unit (Android `GameSettingsLogic.kt · textValueLabel`, owner 2026-12-01:
     /// every value names its unit): the custom frame rate in FPS, the custom bitrate in Mbps, the custom resolution as
     /// "1920 × 1080". Empty when nothing is set; the row keeps the typed text for its editor.
@@ -439,16 +465,6 @@ struct StreamSettingsForm: Equatable {
         case "edit_diy_bitrate": return "\(text) \(L("suffix_seekbar_bitrate_mbps"))"
         case "edit_diy_w_h": return text.replacingOccurrences(of: "x", with: " × ")
         default: return text
-        }
-    }
-
-    private static func nativeLabel(_ r: StreamResolution, portrait: Bool, fullscreen: Bool) -> String {
-        let size = AspectRatios.name(r)
-        return switch (fullscreen, portrait) {
-        case (true, true): L("settings_resolution_native_fullscreen_portrait", size)
-        case (true, false): L("settings_resolution_native_fullscreen", size)
-        case (false, true): L("settings_resolution_native_portrait", size)
-        case (false, false): L("settings_resolution_native", size)
         }
     }
 
@@ -508,13 +524,13 @@ struct StreamSettingsForm: Equatable {
     }
 
     /// The resolution the next stream asks for.
-    var effectiveResolution: StreamResolution { settings.resolution ?? device.defaultResolution }
+    var effectiveResolution: StreamResolution { settings.resolution ?? device.defaultResolution(settings) }
 
-    /// What the upscaler works with for the next stream: its resolution on this display's whole panel, placed by the scale
-    /// mode.
+    /// What the upscaler works with for the next stream: its resolution on this display's whole panel (beside a camera
+    /// cutout, the panel without its band), placed by the scale mode.
     var upscalerSizePlan: UpscalerSizePlan {
         UpscalerSizePlan(
-            stream: effectiveResolution, displayWidth: device.pixelWidth, displayHeight: device.pixelHeight,
+            stream: effectiveResolution, displayWidth: screen.width, displayHeight: screen.height,
             scaleMode: VideoScaleMode(value: settings.text(.videoScaleMode)))
     }
 
@@ -832,7 +848,7 @@ struct StreamSettingsForm: Equatable {
         case SettingKey.frameGeneration.rawValue where !device.upscaler || RendererChoice.current != .metal:
             return L("frame_generation_unavailable_metal")
         case Self.bitrate:
-            return settings.pyroWaveRecommendedKbps(displayResolution: device.defaultResolution)
+            return settings.pyroWaveRecommendedKbps(displayResolution: device.defaultResolution(settings))
                 .map { L("help_note_pyrowave_recommends", $0 / 1000) }
         case SettingKey.asyncDecode.rawValue:
             return pyro ? L("help_note_not_with_pyrowave") : nil
@@ -946,18 +962,19 @@ struct StreamSettingsForm: Equatable {
     }
 
     /// What follows a change, as Android's store writes it: PyroWave's bitrate follows the resolution, frame rate and HDR,
-    /// and the choices are normalized again when "Unlock all FPS" changes.
+    /// the choices are normalized again when "Unlock all FPS" changes, and a native resolution follows Camera cutout.
     private mutating func settled(after before: StreamSettings) {
+        if settings.text(.displayCutout) != before.text(.displayCutout) { followCutout(from: before) }
         if settings.codec == .pyroWave, settings.codec == before.codec,
            settings.resolution != before.resolution || settings.fps != before.fps || settings.hdr != before.hdr {
-            settings.followPyroWave(displayResolution: device.defaultResolution)
+            settings.followPyroWave(displayResolution: device.defaultResolution(settings))
         }
         if settings.bool(.unlockFps) != before.bool(.unlockFps) { settings = Self.normalized(settings, device: device) }
     }
 
     /// The codec, with each codec's own bitrate (``StreamSettings/changeCodec(to:displayResolution:ownsBitrate:)``).
     mutating func setCodec(_ codec: VideoCodec) {
-        settings.changeCodec(to: codec, displayResolution: device.defaultResolution, ownsBitrate: ownsBitrate)
+        settings.changeCodec(to: codec, displayResolution: device.defaultResolution(settings), ownsBitrate: ownsBitrate)
     }
 
     /// The bitrate from the slider, snapped to whole Mbps within the range. Once moved it stays: it no longer follows
