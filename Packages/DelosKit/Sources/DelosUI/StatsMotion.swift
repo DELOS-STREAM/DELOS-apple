@@ -132,12 +132,21 @@ final class StatsMotion {
 /// Where Compact's endless row stands (Android `StatsTicker`, StreamStats.kt; owner 2026-12-10): it runs left at a steady
 /// speed, a swipe moves it by hand, and after the swipe it waits before running on. In points; each frame advances it by the
 /// time since the last one, so two views drawing the same frame do not move it twice.
+///
+/// It also keeps the notch still while its values change: each reading keeps the widest width it has had
+/// (``slot(key:width:pinned:scale:)``), so a value that gets shorter and longer again from one update to the next ("9.8 ms",
+/// "10.2 ms") no longer pushes everything after it back and forth, and when a reading does grow before the part of the row in
+/// view, the row moves on with it, so what is in view stays where it was.
 @MainActor final class StatsTicker {
     private var offset = 0.0
     private var last: Double?
     private var holdUntil = 0.0
     /// The swipe's translation so far, while a finger is down.
     private var dragged: Double?
+    /// The widest each reading has been, by key, in stage pixels.
+    private var widest: [Int: Double] = [:]
+    /// Where each running reading ended in its copy of the row at the last layout, by key, in points.
+    private var ends: [Int: Double] = [:]
 
     /// The swipe has moved [translation] points from where it began (right is positive).
     func drag(to translation: Double) {
@@ -158,4 +167,19 @@ final class StatsMotion {
         if length > 0 { offset = (offset.truncatingRemainder(dividingBy: length) + length).truncatingRemainder(dividingBy: length) }
         return offset
     }
+
+    /// The width (stage pixels) of the reading under [key] whose text is [width] stage pixels wide: the widest it has been
+    /// (Android `StatsTicker.slot`). Growing wider, it moves everything after it right by the difference; when it lies before
+    /// the part of the row in view ([pinned]: before the row itself; or ending before the row's left edge), the row moves on by
+    /// as much ([scale] points a stage pixel) once it has run, so nothing in view moves.
+    func slot(key: Int, width: Double, pinned: Bool, scale: Double) -> Double {
+        let old = widest[key]
+        if let old, width <= old { return old }
+        widest[key] = width
+        if let old, last != nil, pinned || (ends[key] ?? .infinity) <= offset { offset += (width - old) * scale }
+        return width
+    }
+
+    /// The running reading under [key] ends [end] points into its copy of the row.
+    func placed(key: Int, end: Double) { ends[key] = end }
 }

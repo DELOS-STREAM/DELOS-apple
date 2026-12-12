@@ -138,6 +138,33 @@ import Testing
         #expect(abs(ticker.advance(now: 6, speed: 50, length: 400) - 370) < 0.01)
         #expect(abs(ticker.advance(now: 8, speed: 50, length: 400) - 20) < 0.01)
     }
+
+    /// StatsMetricTest.readingsThatChangeLengthNeverMoveWhatIsInView of DELOS for Android, at 2 points a stage pixel.
+    @MainActor @Test func readingsThatChangeLengthNeverMoveWhatIsInView() {
+        let ticker = StatsTicker()
+        let key = { (metric: StatsMetric) in metric.rawValue }
+        // Before the row has run, a pinned reading growing ("—" becoming "60") does not start it part-way along
+        #expect(ticker.slot(key: key(.drawn), width: 10, pinned: true, scale: 2) == 10)
+        #expect(ticker.slot(key: key(.drawn), width: 16.5, pinned: true, scale: 2) == 16.5)
+        #expect(ticker.slot(key: key(.target), width: 30, pinned: false, scale: 2) == 30)
+        ticker.placed(key: key(.target), end: 100)
+        #expect(ticker.slot(key: key(.decode), width: 20, pinned: false, scale: 2) == 20)
+        ticker.placed(key: key(.decode), end: 300)
+        _ = ticker.advance(now: 0, speed: 50, length: 1000)
+        #expect(abs(ticker.advance(now: 4, speed: 50, length: 1000) - 200) < 0.01)
+        // A value that gets shorter keeps its width, so nothing after it moves back
+        #expect(ticker.slot(key: key(.target), width: 23.5, pinned: false, scale: 2) == 30)
+        #expect(abs(ticker.advance(now: 4, speed: 50, length: 1000) - 200) < 0.01)
+        // Growing wider before the left edge (it ends at 100, the row stands at 200), the row moves on with it
+        #expect(ticker.slot(key: key(.target), width: 36.5, pinned: false, scale: 2) == 36.5)
+        #expect(abs(ticker.advance(now: 4, speed: 50, length: 1013) - 213) < 0.01)
+        // A reading in view that grows does not move the row
+        #expect(ticker.slot(key: key(.decode), width: 26.5, pinned: false, scale: 2) == 26.5)
+        #expect(abs(ticker.advance(now: 4, speed: 50, length: 1026) - 213) < 0.01)
+        // A pinned reading that grows pushes the row's window right: the row moves on by as much
+        #expect(ticker.slot(key: key(.drawn), width: 23, pinned: true, scale: 2) == 23)
+        #expect(abs(ticker.advance(now: 4, speed: 50, length: 1026) - 226) < 0.01)
+    }
 }
 
 /// The Full roll-up and the overlay's entrance (Android `StatsRoll` and `StatsPresence`).

@@ -1162,8 +1162,11 @@ then off again; its pill says Off, On or Compact. `StreamStatsOverlay` is DELOS 
   with its group tags; a swipe moves it either way and it runs on 5 s later (`StatsTicker`, Android `StatsTicker`); with
   reduced motion it stays still and only a swipe moves it. Only the row takes touches.
 - Full's readings have fixed right-aligned JetBrains Mono slots (`StatsMetric.slots`), Compact's their own width (8 px after
-  the label, 32 px between readings); one that was not measured shows "—", never 0, and one the stream cannot have is left
-  out (`statsApplicable`). The drawn FPS, the 1 % low, the round trip and the loss take the status colours (`StatisticsHealth`).
+  the label, 32 px between readings), which each keeps at the widest it has been, right-aligned in it (`StatsSlot`,
+  `StatsTicker.slot`, Android `StatsTicker.slot`): a value that changes length never moves the readings after it, and one
+  that grows before the part of the row in view (or a pinned one) moves the row on by as much in the same frame
+  (`StatsTrack` takes the offset while placing), so nothing in view jumps. One that was not measured shows "—", never 0,
+  and one the stream cannot have is left out (`statsApplicable`). The drawn FPS, the 1 % low, the round trip and the loss take the status colours (`StatisticsHealth`).
 
 `StatsMotion` is Android's `StatsPresence` and `StatsRoll` on one clock: the overlay appears once the launch scene has
 handed over to the picture and goes with the overlay (Compact grows out of its centre on the popover spring, its readings

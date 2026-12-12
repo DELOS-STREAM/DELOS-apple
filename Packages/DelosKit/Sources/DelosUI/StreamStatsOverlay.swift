@@ -367,11 +367,18 @@ struct StreamStatsOverlay: View {
                     .foregroundStyle((pin ? colors.accent : colors.text2).color)
                     .lineLimit(1)
                     .fixedSize()
-                Text(verbatim: text)
-                    .font(DelosFonts.mono(px(pin ? 24 : 22), weight: unavailable ? 400 : 650))
-                    .foregroundStyle((unavailable ? colors.text2 : color(metric)).color)
-                    .lineLimit(1)
-                    .fixedSize()
+                // Each reading keeps the widest it has been, right-aligned in it, so a value that changes length each update
+                // never jerks the row (StatsTicker.slot)
+                StatsSlot(ticker: ticker, key: metric.rawValue, pinned: pin, scale: px(1)) {
+                    Text(verbatim: text)
+                        .font(DelosFonts.mono(px(pin ? 24 : 22), weight: unavailable ? 400 : 650))
+                        .foregroundStyle((unavailable ? colors.text2 : color(metric)).color)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(statsCopySpace)).maxX } action: { end in
+                if !pin { ticker.placed(key: metric.rawValue, end: Double(end)) }
             }
         }
         func divider() -> some View { Rectangle().fill(colors.line.color).frame(width: px(1), height: px(28)) }
@@ -466,13 +473,11 @@ private struct StatsRow<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             .overlay(alignment: .leading) {
                 TimelineView(.animation(paused: !runs || (speed == 0 && !dragging))) { timeline in
-                    let offset = runs ? ticker.advance(now: timeline.date.timeIntervalSinceReferenceDate, speed: speed, length: Double(unit)) : 0
-                    HStack(spacing: 0) {
-                        content().fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unit = $0 }
-                        if runs { content().fixedSize() }
+                    StatsTrack(ticker: ticker, now: timeline.date.timeIntervalSinceReferenceDate, speed: speed, runs: runs) {
+                        content().fixedSize().coordinateSpace(.named(statsCopySpace))
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unit = $0 }
+                        if runs { content().fixedSize().coordinateSpace(.named(statsCopySpace)) }
                     }
-                    .fixedSize()
-                    .offset(x: -CGFloat(offset))
                 }
             }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { window = $0 }
@@ -504,6 +509,56 @@ private struct StatsRow<Content: View>: View {
                 ticker.release(now: Date().timeIntervalSinceReferenceDate, hold: hold)
             })
         #endif
+    }
+}
+
+/// The coordinate space of one copy of Compact's row, where its readings say where they end (``StatsTicker/placed(key:end:)``).
+private let statsCopySpace = "statsRowCopy"
+
+/// Compact's copies of the row end to end, at the ticker's offset. The offset is taken while placing, after the readings are
+/// measured, so a reading that grew in this update moves the row on in the same frame (``StatsTicker/slot(key:width:pinned:scale:)``),
+/// never a frame late. SwiftUI lays out on the main actor, where the ticker lives.
+private struct StatsTrack: Layout {
+    let ticker: StatsTicker
+    let now: Double
+    let speed: Double
+    let runs: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.reduce(.zero) { size, view in
+            let own = view.sizeThatFits(.unspecified)
+            return CGSize(width: size.width + own.width, height: max(size.height, own.height))
+        }
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let unit = Double(subviews.first?.sizeThatFits(.unspecified).width ?? 0)
+        let (ticker, now, speed) = (ticker, now, speed)
+        var x = bounds.minX - (runs ? CGFloat(MainActor.assumeIsolated { ticker.advance(now: now, speed: speed, length: unit) }) : 0)
+        for view in subviews {
+            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+            x += view.sizeThatFits(.unspecified).width
+        }
+    }
+}
+
+/// One of Compact's readings at the widest it has been (Android `Datum`'s layout and `StatsTicker.slot`), right-aligned in
+/// it; [scale] is points a stage pixel.
+private struct StatsSlot: Layout {
+    let ticker: StatsTicker
+    let key: Int
+    let pinned: Bool
+    let scale: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let text = subviews.first?.sizeThatFits(.unspecified) ?? .zero
+        let (ticker, key, pinned, scale) = (ticker, key, pinned, Double(scale))
+        let widest = MainActor.assumeIsolated { ticker.slot(key: key, width: Double(text.width) / scale, pinned: pinned, scale: scale) }
+        return CGSize(width: max(text.width, CGFloat(widest * scale)), height: text.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
     }
 }
 
