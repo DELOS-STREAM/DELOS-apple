@@ -70407,6 +70407,201 @@
         }
       }
     },
+    "ps_internet_play_not_kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN nedala přihlášení, které jde uchovat. Hra přes internet zůstává vypnutá."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN hat keine Anmeldung geliefert, die gespeichert werden kann. Spielen über das Internet bleibt aus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN did not give a sign-in that can be kept. Internet play stays off."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN no dio un inicio de sesión que se pueda guardar. El juego por internet sigue desactivado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN n'a pas fourni de connexion qui puisse être gardée. Le jeu par internet reste désactivé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN から保存できるサインインが得られませんでした。インターネット経由のプレイはオフのままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN에서 저장할 수 있는 로그인을 받지 못했어요. 인터넷 플레이는 꺼진 상태로 남아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A PSN não forneceu uma entrada que possa ser guardada. O jogo pela internet continua desativado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN не дала входу, який можна зберегти. Гра через інтернет залишається вимкненою."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN 没有提供可保存的登录。通过互联网游玩保持关闭。"
+          }
+        }
+      }
+    },
+    "ps_internet_play_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hra přes internet je vypnutá: zařízení je odhlášené z PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet ist aus: Dieses Gerät ist von PSN abgemeldet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internet play is off: this device is signed out of PSN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El juego por internet está desactivado: este dispositivo cerró la sesión de PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le jeu par internet est désactivé : cet appareil est déconnecté de PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイはオフです: このデバイスは PSN からサインアウトしました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이가 꺼졌어요: 이 기기는 PSN에서 로그아웃했어요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O jogo pela internet está desativado: este dispositivo saiu da PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гру через інтернет вимкнено: цей пристрій вийшов з PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩已关闭：此设备已退出 PSN"
+          }
+        }
+      }
+    },
+    "ps_internet_play_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hra přes internet je zapnutá"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet ist eingeschaltet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internet play is on"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El juego por internet está activado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le jeu par internet est activé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイがオンになりました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이가 켜졌어요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O jogo pela internet está ativado"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гру через інтернет увімкнено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩已打开"
+          }
+        }
+      }
+    },
     "ps_menu_create": {
       "extractionState": "manual",
       "localizations": {
@@ -70728,6 +70923,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "待机模式"
+          }
+        }
+      }
+    },
+    "ps_metered_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Měřená síť: stream použije nejvýš %1$d Mbps, asi %2$@ GB za hodinu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getaktetes Netzwerk: Der Stream nutzt höchstens %1$d Mbps, etwa %2$@ GB pro Stunde."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metered network: the stream uses at most %1$d Mbps, about %2$@ GB per hour."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Red de datos limitados: el stream usa como máximo %1$d Mbps, unos %2$@ GB por hora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau limité : le stream utilise au plus %1$d Mbps, environ %2$@ Go par heure."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "従量制ネットワーク: ストリームは最大 %1$d Mbps、1 時間あたり約 %2$@ GB を使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종량제 네트워크: 스트림은 최대 %1$d Mbps, 시간당 약 %2$@ GB를 사용해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rede com franquia: o stream usa no máximo %1$d Mbps, cerca de %2$@ GB por hora."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мережа з обмеженим трафіком: стрим використовує щонайбільше %1$d Mbps, близько %2$@ ГБ на годину."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "计费网络：串流最多使用 %1$d Mbps，每小时约 %2$@ GB。"
           }
         }
       }
@@ -71898,6 +72158,1501 @@
           "stringUnit": {
             "state": "translated",
             "value": "立即游玩"
+          }
+        }
+      }
+    },
+    "ps_remote_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "ps_remote_handover": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi vypadla: přepínám na hru přes internet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WLAN verloren: Wechsel zum Spielen über das Internet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi lost: switching to internet play"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi perdido: cambiando al juego por internet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi perdu : passage au jeu par internet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi が切れました: インターネット経由のプレイに切り替えています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi 끊김: 인터넷 플레이로 전환하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi perdido: mudando para o jogo pela internet"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi зник: перемикаю на гру через інтернет"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi 已断开：正在切换到通过互联网游玩"
+          }
+        }
+      }
+    },
+    "ps_remote_handover_metered": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi vypadla: přepínám na hru přes internet přes mobilní data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WLAN verloren: Wechsel zum Spielen über das Internet mit mobilen Daten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi lost: switching to internet play on mobile data"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi perdido: cambiando al juego por internet con datos móviles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi perdu : passage au jeu par internet avec les données mobiles"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi が切れました: モバイルデータでインターネット経由のプレイに切り替えています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi 끊김: 모바일 데이터로 인터넷 플레이로 전환하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi perdido: mudando para o jogo pela internet com dados móveis"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi зник: перемикаю на гру через інтернет через мобільні дані"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi 已断开：正在使用移动数据切换到通过互联网游玩"
+          }
+        }
+      }
+    },
+    "ps_remote_not_signed_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ nebyla v této síti nalezena. Pro hraní mimo domov zapni Hrát přes internet v nastavení PlayStationu (Síť)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wurde in diesem Netzwerk nicht gefunden. Um unterwegs zu spielen, schalte Über das Internet spielen in den PlayStation-Einstellungen (Netzwerk) ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ was not found on this network. To play it away from home, turn on Play over the internet in the PlayStation settings (Network)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró %1$@ en esta red. Para jugar fuera de casa, activa Jugar por internet en los ajustes de PlayStation (Red)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ est introuvable sur ce réseau. Pour jouer hors de chez toi, active Jouer par internet dans les paramètres PlayStation (Réseau)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このネットワークで %1$@ が見つかりませんでした。外出先からプレイするには、PlayStation の設定（ネットワーク）で「インターネット経由でプレイ」をオンにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 네트워크에서 %1$@을(를) 찾지 못했어요. 밖에서 플레이하려면 PlayStation 설정(네트워크)에서 인터넷으로 플레이를 켜세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ não foi encontrado nesta rede. Para jogar fora de casa, ative Jogar pela internet nas configurações do PlayStation (Rede)."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ не знайдено в цій мережі. Щоб грати поза домом, увімкни Грати через інтернет у налаштуваннях PlayStation (Мережа)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此网络中未找到 %1$@。要在外面游玩，请在 PlayStation 设置（网络）中打开“通过互联网游玩”。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_console": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konzole neodpověděla. Musí být zapnutá nebo v klidovém režimu, připojená k internetu a se zapnutým Remote Play."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Konsole hat nicht geantwortet. Sie muss eingeschaltet oder im Ruhemodus sein, online und mit eingeschaltetem Remote Play."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The console did not answer. It must be on or in rest mode, online, with Remote Play turned on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La consola no respondió. Debe estar encendida o en modo de reposo, conectada a internet y con Remote Play activado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La console n'a pas répondu. Elle doit être allumée ou en mode repos, connectée à internet, avec la Lecture à distance activée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体が応答しませんでした。電源オンまたはレストモードで、インターネットに接続し、リモートプレイをオンにしておく必要があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 응답하지 않았어요. 콘솔이 켜져 있거나 휴식 모드이고, 인터넷에 연결되어 있으며 리모트 플레이가 켜져 있어야 해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O console não respondeu. Ele precisa estar ligado ou em modo de descanso, conectado à internet e com o Reprodução Remota ativado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Консоль не відповіла. Вона має бути увімкнена або в режимі спокою, підключена до інтернету, з увімкненим Remote Play."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机没有响应。主机必须开机或处于待机模式，已联网并开启遥控游玩。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_ipv4": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tahle síť nemá připojení IPv4, které hra přes internet potřebuje. Zkus jinou síť."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Netzwerk hat keine IPv4-Verbindung, die das Spielen über das Internet braucht. Versuche ein anderes Netzwerk."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This network has no IPv4 connection, which internet play needs. Try another network."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta red no tiene conexión IPv4, que el juego por internet necesita. Prueba otra red."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce réseau n'a pas de connexion IPv4, nécessaire au jeu par internet. Essaie un autre réseau."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このネットワークにはインターネット経由のプレイに必要な IPv4 接続がありません。別のネットワークをお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 네트워크에는 인터넷 플레이에 필요한 IPv4 연결이 없어요. 다른 네트워크를 사용해 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta rede não tem conexão IPv4, necessária para o jogo pela internet. Tente outra rede."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця мережа не має з'єднання IPv4, потрібного для гри через інтернет. Спробуй іншу мережу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此网络没有通过互联网游玩所需的 IPv4 连接。请尝试其他网络。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_nat": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tahle síť a síť konzole se nemůžou spojit přímo. Zkus jinou síť, třeba mobilní data."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Netzwerk und das Netzwerk der Konsole können sich nicht direkt verbinden. Versuche ein anderes Netzwerk, etwa mobile Daten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This network and the console's network cannot connect directly. Try another network, such as mobile data."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta red y la red de la consola no pueden conectarse directamente. Prueba otra red, como los datos móviles."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce réseau et celui de la console ne peuvent pas se connecter directement. Essaie un autre réseau, comme les données mobiles."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このネットワークと本体のネットワークは直接つながりません。モバイルデータなど別のネットワークをお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 네트워크와 콘솔의 네트워크는 직접 연결할 수 없어요. 모바일 데이터 같은 다른 네트워크를 사용해 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta rede e a rede do console não conseguem se conectar diretamente. Tente outra rede, como os dados móveis."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця мережа і мережа консолі не можуть з'єднатися напряму. Спробуй іншу мережу, наприклад мобільні дані."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此网络和主机所在的网络无法直接连接。请尝试其他网络，例如移动数据。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_no_console": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na tvém účtu PSN není žádná konzole se zapnutým Remote Play."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deinem PSN-Konto wurde keine Konsole mit eingeschaltetem Remote Play gefunden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No console with Remote Play turned on was found on your PSN account."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró ninguna consola con Remote Play activado en tu cuenta de PSN."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune console avec la Lecture à distance activée n'a été trouvée sur ton compte PSN."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN アカウントにリモートプレイがオンの本体が見つかりませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN 계정에서 리모트 플레이가 켜진 콘솔을 찾지 못했어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum console com o Reprodução Remota ativado foi encontrado na sua conta PSN."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У твоєму обліковому записі PSN не знайдено консолі з увімкненим Remote Play."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你的 PSN 账户中没有找到已开启遥控游玩的主机。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_other": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spojení se přerušilo. Podrobnosti jsou v diagnostickém logu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Verbindung ist abgebrochen. Details stehen im Diagnoseprotokoll."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection broke off. The details are in the diagnostic log."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La conexión se cortó. Los detalles están en el registro de diagnóstico."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La connexion a été interrompue. Les détails sont dans le journal de diagnostic."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続が切れました。詳細は診断ログにあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결이 끊겼어요. 자세한 내용은 진단 로그에 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conexão caiu. Os detalhes estão no registro de diagnóstico."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "З'єднання обірвалося. Подробиці є в журналі діагностики."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接中断。详细信息在诊断日志中。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_psn": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN neodpověděla včas. Zkontroluj připojení a zkus to znovu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN hat nicht rechtzeitig geantwortet. Prüfe die Verbindung und versuche es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN did not answer in time. Check the connection and try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN no respondió a tiempo. Revisa la conexión y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN n'a pas répondu à temps. Vérifie la connexion et réessaie."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN が時間内に応答しませんでした。接続を確認して、もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN이 제시간에 응답하지 않았어요. 연결을 확인하고 다시 시도하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A PSN não respondeu a tempo. Verifique a conexão e tente de novo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN не відповіла вчасно. Перевір з'єднання і спробуй ще раз."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN 没有及时响应。请检查连接后重试。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_registration": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konzole spojení odmítla. Spáruj ji znovu doma."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Konsole hat die Verbindung abgelehnt. Kopple sie zu Hause erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The console refused the connection. Pair it again on your home network."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La consola rechazó la conexión. Vuelve a vincularla en casa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La console a refusé la connexion. Associe-la à nouveau chez toi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体が接続を拒否しました。自宅のネットワークでもう一度登録してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘솔이 연결을 거부했어요. 집 네트워크에서 다시 등록하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O console recusou a conexão. Pareie-o de novo em casa."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Консоль відхилила з'єднання. Сполучи її знову вдома."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机拒绝了连接。请在家中网络重新配对。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_sign_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN už přihlášení nepřijímá. Znovu zapni Hrát přes internet v nastavení PlayStationu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN akzeptiert die Anmeldung nicht mehr. Schalte Über das Internet spielen in den PlayStation-Einstellungen erneut ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN no longer accepts the sign-in. Turn on Play over the internet again in the PlayStation settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN ya no acepta el inicio de sesión. Vuelve a activar Jugar por internet en los ajustes de PlayStation."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN n'accepte plus la connexion. Réactive Jouer par internet dans les paramètres PlayStation."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN がサインインを受け付けなくなりました。PlayStation の設定で「インターネット経由でプレイ」をもう一度オンにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN이 더 이상 로그인을 받지 않아요. PlayStation 설정에서 인터넷으로 플레이를 다시 켜세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A PSN não aceita mais a entrada. Ative Jogar pela internet de novo nas configurações do PlayStation."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN більше не приймає вхід. Знову увімкни Грати через інтернет у налаштуваннях PlayStation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN 不再接受该登录。请在 PlayStation 设置中重新打开“通过互联网游玩”。"
+          }
+        }
+      }
+    },
+    "ps_remote_reason_udp": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tahle síť blokuje spojení, které hra přes internet potřebuje. Zkus jinou síť, třeba mobilní data."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Netzwerk blockiert die Verbindung, die das Spielen über das Internet braucht. Versuche ein anderes Netzwerk, etwa mobile Daten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This network blocks the connection internet play needs. Try another network, such as mobile data."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta red bloquea la conexión que necesita el juego por internet. Prueba otra red, como los datos móviles."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce réseau bloque la connexion dont le jeu par internet a besoin. Essaie un autre réseau, comme les données mobiles."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このネットワークはインターネット経由のプレイに必要な接続をブロックしています。モバイルデータなど別のネットワークをお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 네트워크가 인터넷 플레이에 필요한 연결을 막고 있어요. 모바일 데이터 같은 다른 네트워크를 사용해 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta rede bloqueia a conexão de que o jogo pela internet precisa. Tente outra rede, como os dados móveis."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця мережа блокує з'єднання, потрібне для гри через інтернет. Спробуй іншу мережу, наприклад мобільні дані."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此网络阻止了通过互联网游玩所需的连接。请尝试其他网络，例如移动数据。"
+          }
+        }
+      }
+    },
+    "ps_remote_step_ctrl": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: otevírání relace"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Sitzung wird geöffnet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: opening the session"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: abriendo la sesión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : ouverture de la session"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: セッションを開いています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: 세션 여는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: abrindo a sessão"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: відкриття сеансу"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：正在打开会话"
+          }
+        }
+      }
+    },
+    "ps_remote_step_ctrl_hole": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: připojování ke konzoli (ovládání)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Verbindung zur Konsole (Steuerung)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: connecting to the console (control)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: conectando con la consola (control)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : connexion à la console (contrôle)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: コンソールに接続中（コントロール）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: 콘솔에 연결 중(컨트롤)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: conectando ao console (controle)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: підключення до консолі (керування)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：正在连接主机（控制）"
+          }
+        }
+      }
+    },
+    "ps_remote_step_data_hole": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: připojování ke konzoli (stream)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Verbindung zur Konsole (Stream)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: connecting to the console (stream)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: conectando con la consola (stream)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : connexion à la console (flux)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: コンソールに接続中（ストリーム）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: 콘솔에 연결 중(스트림)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: conectando ao console (stream)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: підключення до консолі (стрим)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：正在连接主机（串流）"
+          }
+        }
+      }
+    },
+    "ps_remote_step_find": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: hledání konzole na PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Konsole auf PSN suchen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: finding the console on PSN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: buscando la consola en PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : recherche de la console sur PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: PSN でコンソールを検索"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: PSN에서 콘솔 찾는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: procurando o console na PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: пошук консолі в PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：在 PSN 上查找主机"
+          }
+        }
+      }
+    },
+    "ps_remote_step_nat": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: zjišťování cesty sítí"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Netzwerkweg wird geprüft"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: checking the network path"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: comprobando la ruta de red"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : vérification du chemin réseau"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: ネットワーク経路を確認中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: 네트워크 경로 확인 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: verificando o caminho da rede"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: перевірка мережевого шляху"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：正在检查网络路径"
+          }
+        }
+      }
+    },
+    "ps_remote_step_register": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: registrace u konzole"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Registrierung bei der Konsole"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: registering with the console"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: registro en la consola"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : enregistrement auprès de la console"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: コンソールに登録中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: 콘솔에 등록 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: registro no console"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: реєстрація на консолі"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：正在向主机注册"
+          }
+        }
+      }
+    },
+    "ps_remote_step_session": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: relace PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: PSN-Sitzung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: PSN session"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: sesión de PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : session PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: PSN セッション"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: PSN 세션"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: sessão da PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: сеанс PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：PSN 会话"
+          }
+        }
+      }
+    },
+    "ps_remote_step_sign_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: přihlášení k PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Anmeldung bei PSN"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: PSN sign-in"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: inicio de sesión en PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : connexion à PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: PSN にサインイン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: PSN 로그인"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: entrada na PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: вхід у PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：登录 PSN"
+          }
+        }
+      }
+    },
+    "ps_remote_step_switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: spouštění streamu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Stream wird gestartet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: starting the stream"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: iniciando el stream"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : démarrage du flux"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: ストリームを開始しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: 스트림 시작 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: iniciando o stream"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: запуск стриму"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：正在开始串流"
+          }
+        }
+      }
+    },
+    "ps_remote_step_wake": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hra přes internet: probouzení konzole přes PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet: Konsole über PSN aufwecken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet play: waking the console through PSN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "juego por internet: despertando la consola a través de PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jeu à distance : réveil de la console par PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ: PSN 経由でコンソールを起動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이: PSN으로 콘솔 깨우는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jogo pela internet: acordando o console pela PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гра через інтернет: пробудження консолі через PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩：通过 PSN 唤醒主机"
           }
         }
       }
@@ -73267,6 +75022,266 @@
         }
       }
     },
+    "ps_settings_internet_handover_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Když stream spuštěný doma ztratí Wi-Fi, pokračuje přes internet a PSN, třeba na mobilních datech. Vypnuto: stream čeká na domácí síť. Vyžaduje Hrát přes internet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verliert ein zu Hause gestarteter Stream das WLAN, läuft er über das Internet und PSN weiter, zum Beispiel mit mobilen Daten. Aus: Der Stream wartet auf das Heimnetz. Benötigt Über das Internet spielen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a stream that started at home loses Wi-Fi, it continues over the internet through PSN, for example on mobile data. Off: the stream waits for the home network. Needs Play over the internet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si un stream iniciado en casa pierde el Wi-Fi, continúa por internet a través de PSN, por ejemplo con datos móviles. Desactivado: el stream espera a la red de casa. Requiere Jugar por internet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand un stream lancé à la maison perd le Wi-Fi, il continue par internet via PSN, par exemple avec les données mobiles. Désactivé : le stream attend le réseau de la maison. Nécessite Jouer par internet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自宅で始めたストリームが Wi-Fi を失うと、モバイルデータなどでインターネットと PSN 経由で続きます。オフ: ストリームは自宅のネットワークを待ちます。「インターネット経由でプレイ」が必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "집에서 시작한 스트림이 Wi-Fi를 잃으면 모바일 데이터 등으로 인터넷과 PSN을 통해 계속돼요. 끄면 스트림이 집 네트워크를 기다려요. 인터넷으로 플레이가 필요해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando um stream iniciado em casa perde o Wi-Fi, ele continua pela internet via PSN, por exemplo com dados móveis. Desativado: o stream espera pela rede de casa. Requer Jogar pela internet."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли стрим, запущений удома, втрачає Wi-Fi, він продовжується через інтернет і PSN, наприклад на мобільних даних. Вимкнено: стрим чекає на домашню мережу. Потрібно Грати через інтернет."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在家中开始的串流失去 Wi-Fi 时，会通过互联网和 PSN 继续，例如使用移动数据。关闭：串流会等待家中网络。需要打开“通过互联网游玩”。"
+          }
+        }
+      }
+    },
+    "ps_settings_internet_handover_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hrát dál, když vypadne Wi-Fi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiterspielen, wenn das WLAN wegfällt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep playing when Wi-Fi drops"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir jugando si se pierde el Wi-Fi"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer à jouer si le Wi-Fi coupe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi が切れてもプレイを続ける"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi가 끊겨도 계속 플레이"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar jogando se o Wi-Fi cair"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Грати далі, коли зникає Wi-Fi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi 断开时继续游玩"
+          }
+        }
+      }
+    },
+    "ps_settings_internet_play_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hraj na PS5 mimo domov přes PSN. Zapnutí otevře přihlášení Sony a přihlášení se uloží v tomto zařízení, šifrovaně. Vypnutí zařízení odhlásí z PSN; v nastavení účtu PSN můžeš odhlásit všechna zařízení. Obě sítě musí povolit přímé spojení. Nejde o oficiální funkci Sony."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spiele deine PS5 unterwegs über PSN. Beim Einschalten öffnet sich die Anmeldung von Sony, und die Anmeldung wird verschlüsselt auf diesem Gerät gespeichert. Ausschalten meldet dieses Gerät von PSN ab; in den Einstellungen deines PSN-Kontos kannst du alle Geräte abmelden. Beide Netzwerke müssen eine direkte Verbindung erlauben. Dies ist keine offizielle Funktion von Sony."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play your PS5 away from home through PSN. Turning this on opens Sony's sign-in, and the sign-in is kept on this device, encrypted. Turning it off signs this device out of PSN; your PSN account settings can sign out every device. Both networks must allow a direct connection. This is not an official Sony feature."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Juega con tu PS5 fuera de casa a través de PSN. Al activarlo se abre el inicio de sesión de Sony, y la sesión se guarda cifrada en este dispositivo. Al desactivarlo, este dispositivo cierra la sesión de PSN; en los ajustes de tu cuenta de PSN puedes cerrar la sesión en todos los dispositivos. Ambas redes deben permitir una conexión directa. No es una función oficial de Sony."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joue à ta PS5 hors de chez toi via PSN. L'activer ouvre la connexion de Sony, et la connexion est gardée chiffrée sur cet appareil. La désactiver déconnecte cet appareil de PSN ; les paramètres de ton compte PSN permettent de déconnecter tous les appareils. Les deux réseaux doivent permettre une connexion directe. Ce n'est pas une fonction officielle de Sony."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外出先から PSN 経由で PS5 をプレイします。オンにすると Sony のサインインが開き、サインインはこのデバイスに暗号化して保存されます。オフにするとこのデバイスは PSN からサインアウトします。PSN アカウントの設定ですべてのデバイスをサインアウトできます。両方のネットワークで直接接続が可能である必要があります。これは Sony の公式機能ではありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "밖에서 PSN을 통해 PS5를 플레이해요. 켜면 Sony 로그인이 열리고, 로그인은 이 기기에 암호화되어 저장돼요. 끄면 이 기기가 PSN에서 로그아웃해요. PSN 계정 설정에서 모든 기기를 로그아웃할 수 있어요. 두 네트워크 모두 직접 연결을 허용해야 해요. Sony의 공식 기능이 아니에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jogue no seu PS5 fora de casa pela PSN. Ao ativar, abre a entrada da Sony, e a entrada fica guardada criptografada neste dispositivo. Ao desativar, este dispositivo sai da PSN; nas configurações da sua conta PSN você pode sair de todos os dispositivos. As duas redes precisam permitir uma conexão direta. Não é um recurso oficial da Sony."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Грай на PS5 поза домом через PSN. Увімкнення відкриває вхід Sony, і вхід зберігається на цьому пристрої в зашифрованому вигляді. Вимкнення виводить цей пристрій з PSN; у налаштуваннях облікового запису PSN можна вийти на всіх пристроях. Обидві мережі мають дозволяти пряме з'єднання. Це не офіційна функція Sony."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在外面通过 PSN 游玩你的 PS5。打开后会显示 Sony 的登录页面，登录信息会加密保存在此设备上。关闭后此设备会退出 PSN；在 PSN 账户设置中可以让所有设备退出。两边的网络都必须允许直接连接。这不是 Sony 的官方功能。"
+          }
+        }
+      }
+    },
+    "ps_settings_internet_play_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hrát přes internet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über das Internet spielen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play over the internet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jugar por internet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jouer par internet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由でプレイ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷으로 플레이"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jogar pela internet"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Грати через інтернет"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩"
+          }
+        }
+      }
+    },
     "ps_settings_keyframe_description": {
       "extractionState": "manual",
       "localizations": {
@@ -73393,6 +75408,201 @@
           "stringUnit": {
             "state": "translated",
             "value": "丢包后请求完整帧"
+          }
+        }
+      }
+    },
+    "ps_settings_metered_auto_bitrate_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V síti označené jako měřená (mobilní data, hotspot) si konzole volí datový tok sama, nejvýš do datového toku pro měřené sítě, a při potížích sítě ho sníží. Vypnuto: pevný datový tok, nejvýš do této hodnoty. Ostatní sítě se řídí Automatickým datovým tokem."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In einem als getaktet markierten Netzwerk (mobile Daten, Hotspot) wählt die Konsole die Bitrate selbst, höchstens bis zur Bitrate für getaktete Netzwerke, und senkt sie, wenn das Netzwerk Probleme hat. Aus: die feste Bitrate, höchstens bis zu diesem Wert. Andere Netzwerke folgen der automatischen Bitrate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On a network marked as metered (mobile data, hotspot), the console sets the bitrate itself, up to the bitrate on metered networks, and lowers it when the network struggles. Off: the fixed bitrate, at most that value. Other networks follow Automatic bitrate."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En una red marcada como de uso medido (datos móviles, punto de acceso), la consola elige la tasa de bits, como máximo la de redes de uso medido, y la baja cuando la red tiene problemas. Desactivada: la tasa fija, como máximo ese valor. Las demás redes siguen la tasa de bits automática."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur un réseau marqué comme limité (données mobiles, point d'accès), la console choisit le débit, au plus le débit des réseaux limités, et le baisse quand le réseau peine. Désactivé : le débit fixe, au plus cette valeur. Les autres réseaux suivent le débit automatique."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "従量制としてマークされたネットワーク（モバイルデータ、テザリング）では、本体がビットレートを自動で選び、従量制ネットワークのビットレートを上限とし、回線が不安定なときは下げます。オフ：固定ビットレートを使い、上限はその値です。ほかのネットワークは自動ビットレートの設定に従います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종량제로 표시된 네트워크(모바일 데이터, 핫스폿)에서는 본체가 비트레이트를 직접 고르고, 종량제 네트워크 비트레이트를 넘지 않으며, 네트워크가 불안정하면 낮춰요. 끄면 고정 비트레이트를 쓰고 그 값을 넘지 않아요. 다른 네트워크는 자동 비트레이트 설정을 따라요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em uma rede marcada como limitada (dados móveis, hotspot), o console escolhe a taxa de bits, no máximo a de redes limitadas, e a reduz quando a rede tem problemas. Desligado: a taxa fixa, no máximo esse valor. As outras redes seguem a taxa de bits automática."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У мережі, позначеній як лімітна (мобільні дані, точка доступу), консоль сама обирає бітрейт, не вище бітрейту для лімітних мереж, і знижує його, коли мережа не справляється. Вимкнено: фіксований бітрейт, не вище цього значення. Інші мережі дотримуються автоматичного бітрейту."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在标记为计费的网络（移动数据、热点）上，由主机自行选择码率，最高不超过计费网络码率，网络不稳时会降低。关闭时使用固定码率，最高为该值。其他网络按自动码率设置。"
+          }
+        }
+      }
+    },
+    "ps_settings_metered_auto_bitrate_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatický datový tok v měřených sítích"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatische Bitrate in getakteten Netzwerken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic bitrate on metered networks"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasa de bits automática en redes de uso medido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Débit automatique sur réseaux limités"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "従量制ネットワークでの自動ビットレート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종량제 네트워크에서 자동 비트레이트"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taxa de bits automática em redes limitadas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматичний бітрейт у лімітних мережах"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "计费网络上的自动码率"
+          }
+        }
+      }
+    },
+    "ps_settings_metered_bitrate_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejvyšší datový tok streamu z PlayStationu v síti označené jako měřená (mobilní data, hotspot), doma i přes internet. Nižší hodnota spotřebuje méně dat. 5 Mbps je asi 2,3 GB za hodinu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die höchste Bitrate eines PlayStation-Streams in einem als getaktet markierten Netzwerk (mobile Daten, Hotspot), zu Hause oder über das Internet. Niedrigere Werte verbrauchen weniger Daten. 5 Mbps sind etwa 2,3 GB pro Stunde."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most a PlayStation stream uses on a network marked as metered (mobile data, hotspot), at home or over the internet. Lower values use less data. 5 Mbps is about 2.3 GB per hour."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo máximo que usa un stream de PlayStation en una red marcada como de uso medido (datos móviles, punto de acceso), en casa o por internet. Los valores bajos usan menos datos. 5 Mbps son unos 2,3 GB por hora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le débit maximal d'un stream PlayStation sur un réseau marqué comme limité (données mobiles, point d'accès), à la maison ou par internet. Une valeur plus basse consomme moins de données. 5 Mbps font environ 2,3 Go par heure."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "従量制としてマークされたネットワーク（モバイルデータ、テザリング）で、PlayStation のストリームが使う上限です。自宅でもインターネット経由でも適用されます。値が低いほどデータ使用量が減ります。5 Mbps は 1 時間あたり約 2.3 GB です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종량제로 표시된 네트워크(모바일 데이터, 핫스폿)에서 PlayStation 스트림이 사용하는 최대값이에요. 집에서도 인터넷으로도 적용돼요. 값이 낮을수록 데이터를 적게 써요. 5 Mbps는 시간당 약 2.3 GB예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O máximo que um stream do PlayStation usa em uma rede marcada como limitada (dados móveis, hotspot), em casa ou pela internet. Valores menores usam menos dados. 5 Mbps são cerca de 2,3 GB por hora."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найбільший бітрейт стриму PlayStation у мережі, позначеній як лімітна (мобільні дані, точка доступу), удома або через інтернет. Нижчі значення витрачають менше даних. 5 Mbps — це близько 2,3 ГБ на годину."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在标记为计费的网络（移动数据、热点）上，PlayStation 串流使用的最高码率，在家中或通过互联网都适用。数值越低，用的数据越少。5 Mbps 每小时约 2.3 GB。"
           }
         }
       }
@@ -73718,6 +75928,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "每次 PlayStation 串流的画面、声音和连接方式。"
+          }
+        }
+      }
+    },
+    "ps_settings_section_internet": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hra přes internet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielen über das Internet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internet play"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Juego por internet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeu par internet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネット経由のプレイ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 플레이"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jogo pela internet"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гра через інтернет"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过互联网游玩"
           }
         }
       }
@@ -108823,6 +111098,1761 @@
           "stringUnit": {
             "state": "translated",
             "value": "开局前先热个身"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_ctrl_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podávám si s konzolí %1$@ ruku na dálku"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schüttle %1$@ aus der Ferne die Hand"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shaking hands with %1$@ from afar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saludando a %1$@ desde lejos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je serre la main de %1$@ à distance"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遠くから %1$@ と握手中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "멀리서 %1$@와(과) 악수하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cumprimentando o %1$@ de longe"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тисну руку %1$@ здалеку"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在远远地和 %1$@ 握手"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_ctrl_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otevírám relaci Remote Play oklikou přes internet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne die Remote-Play-Sitzung auf dem langen Weg"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening the Remote Play session the long way"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo la sesión de Remote Play por el camino largo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J’ouvre la session Remote Play par le chemin le plus long"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遠回りしてリモートプレイのセッションを開いています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "먼 길로 리모트 플레이 세션을 여는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrindo a sessão de Remote Play pelo caminho mais longo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриваю сеанс Remote Play довгим шляхом"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在绕远路打开遥控游玩会话"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_ctrl_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hlásím konzoli %1$@, že jsme na cestách"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sage %1$@, dass wir unterwegs sind"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telling %1$@ we are on the road"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisando a %1$@ de que estamos de viaje"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je préviens %1$@ que je suis en déplacement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ に旅先からだと伝えています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에게 여행 중이라고 알리는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisando o %1$@ que estamos viajando"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кажу %1$@, що ми в дорозі"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在告诉 %1$@ 我们在路上"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_find_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ptám se PSN, kde bydlí %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage PSN, wo %1$@ wohnt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking PSN where %1$@ lives"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntando a PSN dónde vive %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je demande à PSN où habite %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の住所を PSN に聞いています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN에 %1$@의 주소를 묻는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntando à PSN onde o %1$@ mora"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Питаю PSN, де живе %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在问 PSN %1$@ 住在哪儿"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_find_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hledám %1$@ někde venku na internetu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche %1$@ irgendwo da draußen im Internet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for %1$@ out there on the internet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando %1$@ por ahí en internet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je cherche %1$@ quelque part sur internet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネットのどこかにいる %1$@ を探しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷 어딘가에서 %1$@을(를) 찾는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurando o %1$@ por aí na internet"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шукаю %1$@ десь в інтернеті"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在互联网上到处找 %1$@"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_find_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prohledávám na PSN všechny gauče, jestli tam není %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schaue bei PSN unter jedem Sofa nach %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking every couch on PSN for %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando debajo de todos los sofás de PSN por si está %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je regarde sous tous les canapés de PSN pour trouver %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN のソファの下まで %1$@ を探しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN 소파 밑까지 %1$@을(를) 찾는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olhando embaixo de todos os sofás da PSN atrás do %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зазираю під усі дивани PSN у пошуках %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在 PSN 的每张沙发底下找 %1$@"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_hole_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopu tunel ke konzoli %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabe einen Tunnel zu %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digging a tunnel to %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cavando un túnel hasta %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je creuse un tunnel jusqu’à %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ までトンネルを掘っています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@까지 터널을 파는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cavando um túnel até o %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копаю тунель до %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在挖一条通往 %1$@ 的隧道"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_hole_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pašuju pakety přes dva routery"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schmuggle Pakete an zwei Routern vorbei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sneaking packets past two routers"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colando paquetes entre dos routers"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je glisse des paquets entre deux routeurs"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 台のルーターの間をパケットでこっそり通過中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라우터 두 대 사이로 패킷을 몰래 보내는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passando pacotes escondido por dois roteadores"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Протягую пакети повз два роутери"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在把数据包偷偷送过两台路由器"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_hole_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Házím pakety přes plot ke konzoli %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werfe Pakete über den Zaun zu %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Throwing packets over the fence to %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lanzando paquetes por encima de la valla hacia %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je lance des paquets par-dessus la clôture vers %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フェンス越しに %1$@ へパケットを投げています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "울타리 너머 %1$@에게 패킷을 던지는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jogando pacotes por cima do muro para o %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перекидаю пакети через паркан до %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在隔着篱笆把数据包扔给 %1$@"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_nat_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ptám se internetu, jak vypadáme zvenku"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage das Internet, wie wir von außen aussehen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking the internet how we look from outside"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntando a internet cómo nos ve desde fuera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je demande à internet de quoi j’ai l’air vu de dehors"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外からどう見えるかインターネットに聞いています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "밖에서 우리가 어떻게 보이는지 인터넷에 묻는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntando à internet como a gente aparece lá fora"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Питаю інтернет, який вигляд ми маємо ззовні"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在问互联网我们从外面看起来什么样"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_nat_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Počítám routery mezi námi a konzolí %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zähle die Router zwischen uns und %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counting the routers between us and %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contando los routers entre nosotros y %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je compte les routeurs entre moi et %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ までのルーターを数えています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@까지 라우터 수를 세는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contando os roteadores entre nós e o %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рахую роутери між нами та %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在数我们和 %1$@ 之间有几台路由器"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_nat_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zjišťuju, které dveře nechal router otevřené"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe, welche Türen der Router offen lässt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking which doors the router leaves open"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando qué puertas deja abiertas el router"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je regarde quelles portes le routeur laisse ouvertes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルーターがどのドアを開けているか確認中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라우터가 어떤 문을 열어 뒀는지 확인하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vendo quais portas o roteador deixou abertas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дивлюся, які двері роутер залишив відчиненими"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在看路由器留了哪些门"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_register_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukazuju konzoli %1$@ občanku"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeige %1$@ unseren Ausweis"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing %1$@ our ID"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enseñándole el carné a %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je montre mes papiers à %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ に身分証を見せています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에게 신분증을 보여주는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrando a identidade para o %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показую %1$@ посвідчення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在给 %1$@ 看证件"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_register_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyměňuju si tajné klíče s konzolí %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tausche geheime Schlüssel mit %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swapping secret keys with %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intercambiando claves secretas con %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J’échange des clés secrètes avec %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ と秘密の鍵を交換中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@와(과) 비밀 열쇠를 교환하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trocando chaves secretas com o %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обмінююся таємними ключами з %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在和 %1$@ 交换秘密钥匙"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_register_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Připomínám konzoli %1$@, kdo jsme"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnere %1$@ daran, wer wir sind"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminding %1$@ who we are"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordándole a %1$@ quiénes somos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je rappelle à %1$@ qui je suis"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ に自己紹介をし直しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에게 우리가 누군지 다시 알려주는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lembrando o %1$@ de quem a gente é"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нагадую %1$@, хто ми"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在提醒 %1$@ 我们是谁"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_session_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rezervuju na PSN stůl pro dva"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reserviere bei PSN einen Tisch für zwei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Booking a table for two on PSN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservando en PSN una mesa para dos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je réserve une table pour deux sur PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN で二人分の席を予約中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN에 2인석을 예약하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservando uma mesa para dois na PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бронюю в PSN столик на двох"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在 PSN 上订一张双人桌"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_session_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zakládám soukromou linku ke konzoli %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lege eine Privatleitung zu %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening a private line to %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo una línea privada con %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J’ouvre une ligne privée vers %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ への専用回線を開いています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@까지 전용 회선을 여는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrindo uma linha particular com o %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прокладаю приватну лінію до %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在开通到 %1$@ 的专线"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_session_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ať nás PSN seznámí s konzolí %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitte PSN, uns %1$@ vorzustellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting PSN to introduce us to %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pidiendo a PSN que nos presente a %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je demande à PSN de me présenter %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN に %1$@ を紹介してもらっています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN에 %1$@ 소개를 부탁하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedindo à PSN para nos apresentar ao %1$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прошу PSN познайомити нас із %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在请 PSN 介绍我们认识 %1$@"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_sign_in_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukazuju u dveří průkazku PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeige den PSN-Pass an der Tür"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing our PSN pass at the door"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enseñando el pase de PSN en la puerta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je montre mon pass PSN à l’entrée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN のパスを入口で見せています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입구에서 PSN 출입증을 보여주는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrando o passe da PSN na porta"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показую перепустку PSN на вході"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在门口出示 PSN 通行证"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_sign_in_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hledám nás na seznamu hostů PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche uns auf der PSN-Gästeliste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking our name is on the PSN guest list"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscándonos en la lista de invitados de PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je cherche mon nom sur la liste des invités PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN のゲストリストで名前を確認中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN 초대 명단에서 이름을 찾는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurando nosso nome na lista de convidados da PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шукаю нас у списку гостей PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在 PSN 宾客名单上找我们的名字"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_sign_in_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Šacuju kapsy, kde jsou klíče od PSN"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klopfe die Taschen nach den PSN-Schlüsseln ab"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patting our pockets for the PSN keys"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rebuscando en los bolsillos las llaves de PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je fouille mes poches pour les clés PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN の鍵をポケットから探しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주머니에서 PSN 열쇠를 찾는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revirando os bolsos atrás das chaves da PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нишпорю по кишенях у пошуках ключів від PSN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在翻口袋找 PSN 钥匙"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_switch_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prosím konzoli %1$@, ať pošle obraz sem"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitte %1$@, das Bild hierher zu schicken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking %1$@ to send the picture this way"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pidiendo a %1$@ que mande la imagen hacia aquí"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je demande à %1$@ d’envoyer l’image par ici"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ に映像をこっちへ送ってもらっています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에게 화면을 이쪽으로 보내 달라고 하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedindo ao %1$@ para mandar a imagem para cá"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прошу %1$@ надіслати зображення сюди"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在请 %1$@ 把画面送到这边"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_switch_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kutálím obraz tunelem"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rolle das Bild durch den Tunnel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rolling the picture down the tunnel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haciendo rodar la imagen por el túnel"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je fais rouler l’image dans le tunnel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トンネルに映像を転がしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터널로 화면을 굴려 보내는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rolando a imagem pelo túnel"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Котю зображення тунелем"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在把画面滚进隧道"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_switch_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zahřívám pixely na dlouhou trať"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wärme die Fernverkehrspixel auf"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warming up the long-distance pixels"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calentando los píxeles de larga distancia"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je chauffe les pixels longue distance"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長距離用のピクセルを温めています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장거리용 픽셀을 데우는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquecendo os pixels de longa distância"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розігріваю пікселі для далекої дороги"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在给长途像素热身"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_wake_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Budím %1$@ přes půl města"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wecke %1$@ vom anderen Ende der Stadt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waking %1$@ from across town"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Despertando %1$@ desde la otra punta de la ciudad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je réveille %1$@ depuis l’autre bout de la ville"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "街の向こうから %1$@ を起こしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시 반대편에서 %1$@을(를) 깨우는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acordando o %1$@ do outro lado da cidade"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Буджу %1$@ з іншого кінця міста"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在隔着半个城叫醒 %1$@"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_wake_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volám konzoli %1$@ budíček"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schicke %1$@ einen Weckruf"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending %1$@ a wake-up call"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haciéndole a %1$@ una llamada despertador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J’envoie un appel réveil à %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ にモーニングコール中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에게 모닝콜하는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligando para o %1$@ com o despertador"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дзвоню %1$@ з будильником"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在给 %1$@ 打叫醒电话"
+          }
+        }
+      }
+    },
+    "stream_loader_lines_ps_internet_wake_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zvoním přes PSN na zvonek konzole %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klingle über PSN bei %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringing the doorbell at %1$@ through PSN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocando el timbre de %1$@ a través de PSN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je sonne chez %1$@ via PSN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN 経由で %1$@ の呼び鈴を鳴らしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PSN으로 %1$@의 초인종을 누르는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocando a campainha do %1$@ pela PSN"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дзвоню через PSN у двері %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在通过 PSN 按 %1$@ 的门铃"
           }
         }
       }

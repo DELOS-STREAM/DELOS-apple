@@ -28,7 +28,7 @@ import Testing
         // HDR right under the codec, frame pacing in its own Timing section
         #expect(PlayStationSettingsScreen.tabKeys[0] == [
             "list_resolution", "list_fps", "seekbar_bitrate_kbps", "ps_auto_bitrate", "video_format", "checkbox_enable_hdr",
-            "ps_unlock_bitrate", "frame_pacing",
+            "ps_unlock_bitrate", "ps_metered_bitrate", "ps_metered_auto_bitrate", "frame_pacing",
         ])
         #expect(PlayStationSettingsScreen.tabSections[0].last == .init(titleKey: "settings_section_timing", keys: ["frame_pacing"]))
         let keys = PlayStationSettingsScreen.tabKeys.flatMap { $0 }
@@ -40,7 +40,7 @@ import Testing
         #expect(PlayStationSettingsScreen.tabSections.map { $0.map(\.titleKey) } == [
             ["settings_section_video", "settings_section_timing"],
             ["settings_section_picture", "settings_section_enhancement", "settings_native_section_displays", "settings_native_section_statistics"],
-            ["settings_section_network"],
+            ["settings_section_network", "ps_settings_section_internet"],
             ["settings_section_controllers", "settings_section_rumble", "settings_section_motion"],
             ["settings_section_stream_audio"],
             ["title_ambient_mode"],
@@ -58,7 +58,7 @@ import Testing
         ])
         // PsSettingsLayout.kt:46-53,76-83: Prevent packet loss opens Network, Sound on device opens Stream audio; the
         // video queue has no Apple counterpart (no queue before the decoder)
-        #expect(PlayStationSettingsScreen.tabKeys[2] == ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss"])
+        #expect(PlayStationSettingsScreen.tabKeys[2] == ["checkbox_prevent_packet_loss", "ps_keyframe_on_loss", "ps_visible_loss", "ps_internet_play", "ps_internet_handover"])
         #expect(PlayStationSettingsScreen.tabKeys[4] == ["ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone"])
         // Every section title has a text
         for section in PlayStationSettingsScreen.tabSections.flatMap({ $0 }) {

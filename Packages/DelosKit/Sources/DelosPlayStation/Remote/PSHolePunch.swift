@@ -98,7 +98,8 @@ enum PSQuiet {
         while true {
             let now = DispatchTime.now().uptimeNanoseconds
             let last = lastNs()
-            if now < last || (now - last) / 1_000_000 >= UInt64(quietMs) { return true }
+            // Signed, as Android's nanoTime arithmetic: a request stamped after [now] is not quiet
+            if (Int64(bitPattern: now &- last)) / 1_000_000 >= Int64(quietMs) { return true }
             if now >= until { return false }
             Thread.sleep(forTimeInterval: Double(stepMs) / 1000)
         }

@@ -258,20 +258,25 @@ enum StageLines {
         case .playStationSession:
             [L("stream_loader_lines_ps_session_0", pc), L("stream_loader_lines_ps_session_1", pc),
              L("stream_loader_lines_ps_session_2", pc)]
-        case .internetSignIn: internet("sign_in", pc)
-        case .internetFind: internet("find", pc)
-        case .internetSession: internet("session", pc)
-        case .internetNat: internet("nat", pc)
-        case .internetWake: internet("wake", pc)
-        case .internetHole: internet("hole", pc)
-        case .internetRegister: internet("register", pc)
-        case .internetCtrl: internet("ctrl", pc)
-        case .internetSwitch: internet("switch", pc)
+        case .internetSignIn:
+            [L("stream_loader_lines_ps_internet_sign_in_0", pc), L("stream_loader_lines_ps_internet_sign_in_1", pc), L("stream_loader_lines_ps_internet_sign_in_2", pc)]
+        case .internetFind:
+            [L("stream_loader_lines_ps_internet_find_0", pc), L("stream_loader_lines_ps_internet_find_1", pc), L("stream_loader_lines_ps_internet_find_2", pc)]
+        case .internetSession:
+            [L("stream_loader_lines_ps_internet_session_0", pc), L("stream_loader_lines_ps_internet_session_1", pc), L("stream_loader_lines_ps_internet_session_2", pc)]
+        case .internetNat:
+            [L("stream_loader_lines_ps_internet_nat_0", pc), L("stream_loader_lines_ps_internet_nat_1", pc), L("stream_loader_lines_ps_internet_nat_2", pc)]
+        case .internetWake:
+            [L("stream_loader_lines_ps_internet_wake_0", pc), L("stream_loader_lines_ps_internet_wake_1", pc), L("stream_loader_lines_ps_internet_wake_2", pc)]
+        case .internetHole:
+            [L("stream_loader_lines_ps_internet_hole_0", pc), L("stream_loader_lines_ps_internet_hole_1", pc), L("stream_loader_lines_ps_internet_hole_2", pc)]
+        case .internetRegister:
+            [L("stream_loader_lines_ps_internet_register_0", pc), L("stream_loader_lines_ps_internet_register_1", pc), L("stream_loader_lines_ps_internet_register_2", pc)]
+        case .internetCtrl:
+            [L("stream_loader_lines_ps_internet_ctrl_0", pc), L("stream_loader_lines_ps_internet_ctrl_1", pc), L("stream_loader_lines_ps_internet_ctrl_2", pc)]
+        case .internetSwitch:
+            [L("stream_loader_lines_ps_internet_switch_0", pc), L("stream_loader_lines_ps_internet_switch_1", pc), L("stream_loader_lines_ps_internet_switch_2", pc)]
         }
-    }
-
-    private static func internet(_ step: String, _ pc: String) -> [String] {
-        (0..<3).map { L("stream_loader_lines_ps_internet_\(step)_\($0)", pc) }
     }
 
     /// The next line of `group`.

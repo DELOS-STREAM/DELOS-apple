@@ -112,6 +112,8 @@ struct PlayStationStartContent: View {
             MenuItem(icon: Symbols.close, label: L("ps_console_remove")) {
                 do {
                     guard let restore = try world.store.remove(id: console.id) else { return }
+                    // Internet play forgets the console's PSN id, and its sign-in with the last PlayStation
+                    PSNTokenStore.shared.consoleRemoved(console.id, anyLeft: !world.store.consoles.isEmpty)
                     let undo = ToastAction(label: L("profile_undo")) {
                         do { try restore() }
                         catch { actions.toasts.show(error.localizedDescription) }

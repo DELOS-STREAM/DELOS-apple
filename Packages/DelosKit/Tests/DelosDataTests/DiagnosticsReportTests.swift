@@ -182,6 +182,17 @@ let diagnosticsInfo = DeviceInfo(
             .problem != nil)
     }
 
+    @Test func aFailedStreamFollowedByAStreamThatRanIsNoLongerOffered() throws {
+        // A resume that failed, then "Try again" streamed: the card must not show up when the player leaves that stream
+        let failed = try #require(ProblemDetector.streamFailed(ledger: ProblemLedger(), nowMs: now, title: "Couldn't start the stream", details: nil).problem)
+        #expect(ProblemDetector.outdated(failed, streamStartedAtMs: now + minute))
+        #expect(!ProblemDetector.outdated(failed, streamStartedAtMs: now - minute))
+        #expect(!ProblemDetector.outdated(failed, streamStartedAtMs: 0))
+        // A crash stays until it is answered, streams or not
+        let crash = Problem(id: "crash-1", kind: .crash, atMs: now, subject: "", detail: "")
+        #expect(!ProblemDetector.outdated(crash, streamStartedAtMs: now + minute))
+    }
+
     @Test func theLedgerAndTheExitRecordsAreKept() throws {
         let defaults = try #require(UserDefaults(suiteName: "diag-\(UUID().uuidString)"))
         let ledger = ProblemLedger(crashMs: 1, exitMs: 2, sessionMs: 3, streamOfferMs: 4)

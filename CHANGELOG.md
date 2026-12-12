@@ -48,6 +48,12 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   drops again right away, it comes back at 720p, which a weak connection carries more easily.
 - **Two more PlayStation settings**: Prevent packet loss (Network) keeps the Wi-Fi awake between frames, and on iPhone and
   iPad, Sound on device (Audio) can be turned off to hear the game on a DualSense plugged in by cable.
+- **PlayStation internet play (not verified on a console yet)**: Turn on Play over the internet in the PlayStation
+  settings to play your PS5 from anywhere through PSN. On mobile data the stream keeps to a lower bitrate you can set, and
+  an optional switch keeps a home stream going when Wi-Fi drops. Both networks must allow a direct connection.
+- **PlayStation automatic bitrate on mobile data**: Automatic bitrate on metered networks lets the console adapt the
+  bitrate on mobile data and hotspots while you keep a fixed bitrate at home. It is on by default and never goes above
+  your bitrate for metered networks.
 - **PlayStation stream waits for a moment**: Leave DELOS for a few seconds during a console stream (to check a message,
   say) and come back: the same stream continues instead of ending. iPhone, iPad and Apple TV let an app stay connected
   in the background only for about half a minute, so after that the stream still ends.

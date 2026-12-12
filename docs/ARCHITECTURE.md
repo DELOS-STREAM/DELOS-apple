@@ -39,6 +39,8 @@ graph LR
   TopShelf --> DelosShelf
 ```
 
+`DelosPlayStation` (PlayStation Remote Play, LAN and internet) is described in [PLAYSTATION.md](PLAYSTATION.md).
+
 Every module is compiled in the Swift 6 language mode with warnings as errors.
 
 ## The stage

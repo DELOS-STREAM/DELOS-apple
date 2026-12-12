@@ -1,0 +1,24 @@
+{
+  "psn_regist_ps5": {
+    "custom_data1": "101112131415161718191a1b1c1d1e1f",
+    "data1": "202122232425262728292a2b2c2d2e2f",
+    "data2": "303132333435363738393a3b3c3d3e3f",
+    "ambassador": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "key0_off": 13,
+    "key1_off": 21,
+    "encrypted_custom_data1": "513e097bfa01dd8ee7e91ffcedff2dd0",
+    "bright": "e3ae53b9a19ce836ed3894d495316977",
+    "aeropause": "2cd890c9e7fd81788bf1bb477adb7f62"
+  },
+  "psn_regist_ps4": {
+    "custom_data1": "101112131415161718191a1b1c1d1e1f",
+    "data1": "202122232425262728292a2b2c2d2e2f",
+    "data2": "303132333435363738393a3b3c3d3e3f",
+    "ambassador": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "key0_off": 13,
+    "key1_off": 21,
+    "encrypted_custom_data1": "7446b623628c8ca9b7755bc9c5699cf2",
+    "bright": "224e8c57ff3dd0b7f21457c20712a165",
+    "aeropause": "3d7f4e7c77bd30f0280f9db9a7c129f6"
+  }
+}

@@ -13,6 +13,7 @@ the cross-platform test vectors in `Packages/DelosKit/Tests/DelosPlayStationTest
 | | `PSDiscovery`, `PSRegistration`, `PSAccount` | Search and wake, PIN registration, PSN account id |
 | | `PSControlSession`, `PSSenkusha`, `PSStream`, `PSSession` | ctrl session, network test, Takion stream, the session from wake to stream |
 | | `PSVideoAssembler`, `PSHEVCReferences` | Frames from units with FEC, keyframe detection, HEVC references |
+| | `Remote/` (`PSRemoteSession`, `PSNApi`, `PSNPush`, `PSStun`, `PSHolePunch`, `PSRudp`, `PSNTokenStore`), `PSRoutes` | Internet play: PSN session and signalling, STUN, hole punching, RUDP, the kept sign-in; the LAN or internet route |
 | `DelosData` | `PSConsoleStore`, `PlayStationSettings` | Consoles (secrets in the Keychain), PlayStation settings |
 | `DelosMedia` | `VideoOutput.submit(annexB:)`, `MicrophoneCapture` | The console's access units into the decoder, the microphone as Opus |
 | `DelosUI` | `PlayStationLiveStream`, `PlayStationInput`, PlayStation shell, settings and menu | The stream steps, input mapping and screens |
@@ -198,3 +199,29 @@ marked by a green dot and pulse. Manual address entry is available separately.
 During a console stream, **More → Picture scale mode** follows Rumble intensity. The existing choice row steps through
 Fit, Fill and Stretch, applies the renderer geometry immediately (including a still frame), and keeps
 `list_video_scale_mode` in the PlayStation settings for the next console stream. PC settings are unchanged.
+
+## Internet play
+
+A port of DELOS for Android's `ps/remote/` (docs/research/ps-remote-play-internet.md there; same steps, names and numbers).
+Opt-in: PlayStation settings → Network → Play over the internet signs in to PSN with the pairing sign-in screen
+(`Screen.playStationInternetSignIn`) and keeps the tokens in the Keychain (`PSNTokenStore`; see SECURITY.md). Only a PS5 uses
+it. `PSRoutes.plan` picks the routes of a start: a console found on this network takes the LAN alone; otherwise, with
+internet play on, the stored address first when it is on this device's subnet, then the internet; off that subnet the
+internet alone. A reconnect of a LAN session never takes the internet.
+
+`PSInternetRoute` runs the steps (`PSRemoteStep`, each with its own loader lines and its name on the failure screen):
+sign-in (refresh near the end of the token), find the console on PSN (its duid is kept per console), the PSN session with
+the push WebSocket (`PSNPush`, `PSNNotifications`), STUN from the hole's own socket (`PSStun`: Google's and Cloudflare's
+servers, all at once, the NAT's port step), the start command that wakes the console, the ctrl hole (`PSHolePunch`: OFFER,
+connectivity checks, ACCEPT), the registration made at every connection over RUDP (`PSRegistrationRequest(internet:)`),
+ctrl over RUDP (`PSRudp`; a PS5 skips one crypt counter step), the data hole and the switch to stream on it. From there
+the LAN stream code runs unchanged. `PSRemoteFailure` turns an error into the reason the player reads. Closing leaves the
+PSN session; its id is kept until PSN confirms, so a session a crash left behind is left at the next start. Removing a
+console forgets its PSN match, and removing the last one signs out.
+
+On a metered network (`NetworkPath.isMetered`: expensive or constrained) the stream keeps to the metered bitrate and shows how much data an hour uses
+at most; Automatic bitrate on metered networks lets the console adapt below that cap. With Keep the stream when Wi-Fi
+drops, a home stream that loses its LAN path is handed over to internet play.
+
+Verified only by the package tests (loopback console for RUDP, hole punching and STUN; the shared registration test
+vectors; PSN bodies and notifications with PSN answered in place): no stream over the internet has run on an Apple device.

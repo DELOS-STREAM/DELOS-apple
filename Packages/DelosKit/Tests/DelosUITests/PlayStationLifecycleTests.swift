@@ -1,6 +1,7 @@
 import DelosCore
 import DelosData
 import DelosInput
+import DelosPlayStation
 import Foundation
 import Testing
 @testable import DelosUI
