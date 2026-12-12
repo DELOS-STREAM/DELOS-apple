@@ -10,21 +10,21 @@ import Testing
 
     @Test func theConfiguredRateStandsInBeforeTheFirstFrame() {
         // 20 Mbps at 1080p60 is 0.161 bits per pixel
-        #expect(abs(PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60).qn
+        #expect(abs(PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60, codec: .hevc).qn
             - PearlNet.qn(20_000_000 / (60 * Float(Self.w * Self.h)))) <= 1e-6)
         // A PC stream at 150 Mbps runs as at the cap
-        #expect(PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 150_000, fps: 60).qn == PearlNet.qn(PearlNet.qMaxBpp))
+        #expect(PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 150_000, fps: 60, codec: .hevc).qn == PearlNet.qn(PearlNet.qMaxBpp))
     }
 
     @Test func theFirstFrameReplacesTheConfiguredRate() {
         // The host sends less than configured (CBR without filler): the net follows what arrives
-        let quality = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60)
+        let quality = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60, codec: .hevc)
         quality.add(frameNumber: 1, bytes: Self.bytes(0.1))
         #expect(abs(quality.qn - PearlNet.qn(0.1)) <= 1e-4)
     }
 
     @Test func theBitsAreAveragedOverTheLastThirtyFrames() {
-        let quality = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60)
+        let quality = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60, codec: .hevc)
         var frame = 1
         func add(_ count: Int, _ bpp: Double) {
             for _ in 0..<count {
@@ -44,7 +44,7 @@ import Testing
 
     @Test func theUnitsOfOneFrameCountAsThatFrame() {
         // An IDR frame arrives as its parameter sets and its picture: one frame of their total size, not three frames
-        let quality = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60)
+        let quality = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60, codec: .hevc)
         quality.add(frameNumber: 1, bytes: 30)
         quality.add(frameNumber: 1, bytes: 20)
         quality.add(frameNumber: 1, bytes: Self.bytes(0.2) - 50)
@@ -54,10 +54,10 @@ import Testing
     }
 
     @Test func theBitRateIsKeptWithinTheNetsBounds() {
-        let starved = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60)
+        let starved = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60, codec: .hevc)
         for frame in 1...PearlQuality.frames { starved.add(frameNumber: frame, bytes: 100) }
         #expect(starved.qn == PearlNet.qn(PearlNet.qMinBpp))
-        let clean = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60)
+        let clean = PearlQuality(width: Self.w, height: Self.h, bitrateKbps: 20_000, fps: 60, codec: .hevc)
         for frame in 1...PearlQuality.frames { clean.add(frameNumber: frame, bytes: Self.bytes(2)) }
         #expect(clean.qn == PearlNet.qn(PearlNet.qMaxBpp))
     }

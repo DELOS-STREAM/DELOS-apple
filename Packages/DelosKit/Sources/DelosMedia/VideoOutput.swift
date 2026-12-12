@@ -69,7 +69,8 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     public func setup(format: VideoFormats, width: Int, height: Int, frameRate: Int) -> Bool {
         guard let codec = Self.codec(for: format) else { return false }
         let quality = PearlQuality(
-            width: width, height: height, bitrateKbps: configuredBitrateKbps.load(ordering: .relaxed), fps: frameRate)
+            width: width, height: height, bitrateKbps: configuredBitrateKbps.load(ordering: .relaxed), fps: frameRate,
+            codec: codec)
         pearlQuality = quality
         renderer.setPearlQuality(quality)
         samples = VideoSamples(codec: codec)
@@ -127,6 +128,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
             frame.append(contentsOf: UnsafeBufferPointer(
                 start: bytes.baseAddress?.assumingMemoryBound(to: UInt8.self), count: bytes.count))
         }
+        readQp(frame)
         let keyFrame = unit.isIDRFrame
         // Each key frame is where the picture's description may change: the host's HDR mode and metadata are read then
         if keyFrame { updateHDR(unit.hdrActive) }
@@ -135,6 +137,13 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         let accepted = sample.map { renderer.enqueue($0) } ?? false
         if let perf { perf.submitted(seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000) }
         return accepted ? .ok : .needIDRFrame
+    }
+
+    /// The assembled frame's quantiser for DELOS Pearl (Android `submitDecodeUnit`'s `streamQp.add`), and its 5 s summary.
+    private func readQp(_ unit: [UInt8]) {
+        guard let qp = pearlQuality?.qp else { return }
+        unit.withUnsafeBytes { qp.add($0) }
+        if let line = qp.takeSummary(nowMs: DispatchTime.now().uptimeNanoseconds / 1_000_000) { DiagLog.i("Stream", line) }
     }
 
     /// One frame that is already a whole Annex B access unit (a PlayStation stream's, which does not come through the core):
@@ -160,6 +169,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         statistics.record(frameNumber: UInt32(truncatingIfNeeded: frameNumber), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr,
                           completeUs: DispatchTime.now().uptimeNanoseconds / 1000)
         pearlQuality?.add(frameNumber: frameNumber, bytes: frame.count)
+        readQp(frame)
         if keyFrame, hdr != hdrActive { hdrActive = hdr; renderer.setHDR(hdr) }
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
         let accepted = sample.map { renderer.enqueue($0) } ?? false

@@ -6,7 +6,7 @@ import Synchronization
 /// only until the first frame arrives.
 ///
 /// The receive thread adds every frame (``add(frameNumber:bytes:)``, from ``VideoOutput``); the drawing thread reads
-/// ``qn`` once per frame.
+/// ``qn`` once per frame. The stream's per-frame quantiser (``qp``) travels with it to Pearl.
 public final class PearlQuality: Sendable {
     /// The frames the bits are averaged over (Android `FRAMES`).
     static let frames = 30
@@ -25,10 +25,13 @@ public final class PearlQuality: Sendable {
     private let ring = Mutex(Ring())
     /// The bit pattern of the net's input now, read by the drawing thread.
     private let current: Atomic<UInt32>
+    /// The stream's per-frame quantiser, read from the decode units' bitstream.
+    let qp: StreamQp
 
-    /// A stream of `width` × `height` at the configured `bitrateKbps` and `fps`.
-    init(width: Int, height: Int, bitrateKbps: Int, fps: Int) {
+    /// A stream of `width` × `height` at the configured `bitrateKbps` and `fps`, coded as `codec`.
+    init(width: Int, height: Int, bitrateKbps: Int, fps: Int, codec: VideoCodec) {
         pixels = width * height
+        qp = StreamQp(codec: codec, width: width, height: height)
         current = Atomic(Self.normalised(Float(bitrateKbps) * 1000 / (Float(fps) * Float(pixels))).bitPattern)
     }
 

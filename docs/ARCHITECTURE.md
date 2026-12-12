@@ -699,6 +699,20 @@ drawing thread reads its `qn` (an atomic float) for each upscale. `PearlQualityT
 bit-rate step; `PearlFilterTests` runs black, flat, halo and letterbox at qn −1.5, 0 and 1.5; `PearlTests` compares the
 kernels with the reference at several qn.
 
+**Stream QP** (DELOS-android #116, Android's docs/PEARL.md "Stream QP"; not used by the kernels yet): `PearlQuality.qp`
+(`StreamQp`) reads every frame's base quantiser and type from the bitstream with `StreamQpParser`, ported 1:1 from
+Android's `StreamQp.java` and `StreamQpParser.java` (same fields, limits and constants): H.264 and HEVC from the PPS's
+initial QP plus the first slice's `slice_qp_delta`, AV1 from `base_q_idx` (a hidden frame shown later gets its own
+through the reference slots), no decoder API. `VideoOutput` feeds it each assembled frame (the core's `submit`, the
+PlayStation path's `submit(annexB:)`; here a key frame's unit carries its parameter sets, so its size includes them).
+The drawing thread can read `frame` (one atomic value: read or not, QP, intra or inter, near-empty below 0.006 bits per
+pixel, a 12-bit picture counter, the unit's bytes), `qstep(_:)` (2^((QP − 4) / 6) for H.264 and HEVC, AV1's 8-bit
+quantiser / 8) and `meanQstep` (geometric mean over the last 30 read pictures). Damaged or unknown syntax gives an
+unread picture, never a trap; the next parameter sets or key frame recover. Every 5 s the receive thread logs
+`Stream QP 5.0 s: … pictures, QP min … avg … max …, Qstep avg …, … intra, … near-empty, … unread` (tag `Stream`).
+`StreamQpTests` carries Android's `StreamQpTest` on the same fixtures (`Fixtures/streamqp`: x264, x265, VideoToolbox
+and SVT-AV1 encodes checked against FFmpeg's `trace_headers`), the damage and noise rounds and the summary.
+
 Two passes differ in their arithmetic's order of work, not in their results (both within 1.2e-7 of the reference): a
 threadgroup of `pearlDeblock` and `pearlSmooth` works on a 16 × 16 tile (`MetalPearl.tile`, the kernels' `TILE`). The
 deblocking smooths the vertical borders of the tile and of two rows above and below it once into threadgroup memory and
