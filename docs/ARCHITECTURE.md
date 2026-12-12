@@ -623,7 +623,7 @@ Android's `PearlFilterTest` cases (black stays black, letterbox bars stay black,
 scale) and checks that the kernels carry the same constants; `PearlNetTests` carries Android's `PearlNetTest`: the CPU
 reference against the PyTorch Pearl the net was trained through on Android's golden pictures (`Fixtures/pearl_golden.json`,
 within 2e-4), weights files of the wrong shape refused, the Sharpness mapping, the residual's order. `PearlTests` compares
-the kernels with the references: each kernel within 5e-6 at odd sizes, the whole chain within 5e-4 in floats.
+the kernels with the references: each kernel within 5e-6 at odd sizes, the whole chain within 5e-4 in floats (2.5e-3 at the starved end of the bit-rate input).
 
 1. `pearlDeblock` smooths the decoder's 8 px block borders (between columns and rows 8k-1 and 8k, counted from the
    picture's top left), the vertical ones first, then the horizontal ones on that result. A border moves only where its
@@ -635,7 +635,8 @@ the kernels with the references: each kernel within 5e-6 at odd sizes, the whole
 2. The net (`PearlNet`), at half the stream's size (rounded up; an odd last column or row pairs with itself), per 2 × 2
    block of the deblocked picture: ten features (the block's four lumas minus their mean × 16, the mean, the largest
    five-pixel luma range × 16, the mean |luma − local mean| × 16, whether the column and the row lie next to an 8 px border,
-   the HDR flag), a 1 × 1 layer to six channels (`pearlNetFeatures`), a depthwise 3 × 3 and a 1 × 1 layer
+   the HDR flag) and two inputs that are the same for the whole frame (the stream's bit rate and the upscale's scale,
+   below), a 1 × 1 layer to six channels (`pearlNetFeatures`), a depthwise 3 × 3 and a 1 × 1 layer
    (`pearlNetContext`), a depthwise 3 × 3 with its taps two pixels apart and the nine raw heads (`pearlNetHeads`), ReLU
    after each layer, every 3 × 3 repeating the edge. The layers are half floats of four channels per texture, as Android's
    RGBA16F; the heads go to three half-float textures by the pass that reads them: deblock and smoothing (`rg16Float`),
@@ -671,9 +672,27 @@ the same layout swaps in by replacing it and `Fixtures/pearl_golden.json` with A
 turns the weights into GLSL constants in the net shaders' source when Pearl starts (`PearlNet.glsl` at the
 `// PEARL_NET_WEIGHTS` line); the Metal library is compiled with the app, so the weights reach the three net kernels as one
 constant buffer (`PearlNet.constants`: each layer's weights row by row, then its biases, in the order l1, dw2, pw2, dw3,
-head) and the channel and head counts as the function constants `CHANNELS` and `HEADS` of their pipelines, which keep the
+head; layer 1 with its ten feature columns only and no bias) and the channel and head counts as the function constants `CHANNELS` and `HEADS` of their pipelines, which keep the
 loops as fixed as Android's constants do. Without the weights Pearl draws nothing (the drawing fails; sixty in a row switch
 the upscaler off).
+
+The shipped net is gq1 (weights format 2: twelve inputs, the last two named `q` and `scale`). Its two inputs that are
+constant over a frame fold into layer 1's bias on the CPU once per frame (`PearlNet.l1Bias`: b[c] + W[c][q] qn +
+W[c][scale] sn), which `MetalPearl` hands `pearlNetFeatures` as bytes (buffer 2, one float per channel; Android: the
+features pass's `l1Bias` uniform), so the kernels' per-pixel work is unchanged. The scale input is sn =
+clamp((output height / stream height − 1.5) × 2, −1, 3) (0 at 1.5 ×, 1 at 2 ×; 1:1 and downscales as 1 ×), from the size of
+Pearl's output. The bit-rate input is qn = clamp((log₂ bpp + 3) / 3, −1.5, 1.5) (0 at 0.125 bits per pixel, 1 at 1), of
+the bits per stream pixel `PearlQuality` measures as the net was trained: the sizes of the last 30 frames (I-frames
+included; the decode units of one frame add up to that frame), bits over frames × stream pixels, kept within 0.01–0.3 bpp
+(`PearlNet.qMinBpp`, `qMaxBpp`; near-clean PC streams run as at 37 Mbps at 1080p60). Before the first frame the configured
+rate stands in (hosts send less than it: CBR without filler). `VideoOutput` makes one per stream in `setup` from the
+configured bitrate (`configure(bitrateKbps:)`: the PC stream's plan, the PlayStation session's request) and the negotiated
+size and frame rate, counts every frame from the core's `submit` and the PlayStation path's `submit(annexB:)` (Android:
+`MediaCodecDecoderRenderer.submitDecodeUnit`), and hands it to the renderer (`VideoRenderer.setPearlQuality`); the
+drawing thread reads its `qn` (an atomic float) for each upscale. `PearlQualityTests` carries Android's `PearlQualityTest`;
+`PearlNetTests` checks the golden pictures each at its bit rate and scale and that the maps move by less than 0.05 per 10 %
+bit-rate step; `PearlFilterTests` runs black, flat, halo and letterbox at qn −1.5, 0 and 1.5; `PearlTests` compares the
+kernels with the reference at several qn.
 
 Two passes differ in their arithmetic's order of work, not in their results (both within 1.2e-7 of the reference): a
 threadgroup of `pearlDeblock` and `pearlSmooth` works on a 16 × 16 tile (`MetalPearl.tile`, the kernels' `TILE`). The

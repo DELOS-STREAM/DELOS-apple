@@ -73,6 +73,7 @@ final class PlayStationLiveStream: StreamSteps {
         session = PSSession(host: host, console: console)
         let watchdog = WatchdogVideoRenderer(renderer: renderer)
         let video = VideoOutput(renderer: watchdog, supportedFormats: DecoderSupport.device)
+        video.configure(bitrateKbps: request.bitrateKbps)
         let session = session
         let audio = AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: soundOnDevice)
         let receiver = Receiver(video: video, audio: audio,
@@ -229,6 +230,7 @@ final class PlayStationLiveStream: StreamSteps {
                 let stepDown = reconnect.stepDown
                 if stepDown { DiagLog.i("PlayStation", "Reconnecting at 720p at most after repeated drops") }
                 let request = stepDown ? stepDownRequest : self.request
+                receiver.configure(bitrateKbps: request.bitrateKbps)
                 try await session.start(request: request, options: options, listener: receiver, ctrlTries: 3, configure: configure)
                 active = request
                 guard !stopped else { await session.close(); return false }
@@ -409,6 +411,9 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     }
 
     func psStreamStatus(_ text: String) {}
+
+    /// The bitrate the next session asks the console for: DELOS Pearl's bit-rate input until its first frame.
+    func configure(bitrateKbps: Int) { video.configure(bitrateKbps: bitrateKbps) }
 
     /// Android `PsConnection.onConnectionQuality`: the field carries bits per second.
     func psStreamConnectionQuality(rtt: Double, targetKbps: Int) {

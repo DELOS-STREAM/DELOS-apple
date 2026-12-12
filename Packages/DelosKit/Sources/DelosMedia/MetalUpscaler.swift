@@ -272,10 +272,10 @@ final class MetalUpscaler {
     /// samples; nil when a texture, a scaler or a pass could not be made. DELOS Pearl runs at every size, also for a stream
     /// as large as the picture or larger (DelosOutput.java:751-798), and sharpens by `sharpness` (the Sharpness setting,
     /// 0–1); MetalFX only enlarges. `mode` is the one that runs (``MetalFXSupport/effectiveMode(_:)``). `hdr`: the stream is
-    /// HDR video (the net of DELOS Pearl gets it as a feature).
+    /// HDR video (the net of DELOS Pearl gets it as a feature); `qn`: the net's bit-rate input (``PearlQuality/qn``).
     func upscale(
         source: any MTLTexture, mode: UpscalerMode, presentation: (width: Int, height: Int), supersamplingLevel: Int,
-        sharpness: Float, hdr: Bool, commandBuffer: any MTLCommandBuffer
+        sharpness: Float, hdr: Bool, qn: Float, commandBuffer: any MTLCommandBuffer
     ) -> UpscaledPicture? {
         let stream = (width: source.width, height: source.height)
         if mode == .sharpen {
@@ -298,7 +298,7 @@ final class MetalUpscaler {
                 usage: [.shaderRead, .shaderWrite])
         }
         guard let output, let encoder = cache.computeEncoder(.pearl, commandBuffer: commandBuffer) else { return nil }
-        let encoded = pearl.encode(source: source, into: output, sharpness: sharpness, hdr: hdr, encoder: encoder)
+        let encoded = pearl.encode(source: source, into: output, sharpness: sharpness, hdr: hdr, qn: qn, encoder: encoder)
         encoder.endEncoding()
         return encoded ? UpscaledPicture(texture: output, dimensions: dimensions) : nil
     }

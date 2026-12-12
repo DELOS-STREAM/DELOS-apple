@@ -57,9 +57,14 @@ import Testing
 
     static let net = try! PearlNet.shipped()
 
-    /// The whole of Pearl with the shipped net, on SDR video.
-    static func pearl(_ input: Picture, _ width: Int, _ height: Int, _ sharpness: Float) -> Picture {
-        PearlFilter.run(input, width, height, sharpness, net, false)
+    /// The net's bit-rate input of a usual stream: 0.16 bits per pixel, 20 Mbps at 1080p60.
+    static let usualQN = PearlQuality.normalised(0.16)
+    /// The ends and the middle of the bit-rate input's whole range (the app's cap keeps it at or below 0.42).
+    static let qns: [Float] = [-1.5, 0, 1.5]
+
+    /// The whole of Pearl with the shipped net, on SDR video, the net's bit-rate input at `qn` (a usual stream's).
+    static func pearl(_ input: Picture, _ width: Int, _ height: Int, _ sharpness: Float, _ qn: Float = usualQN) -> Picture {
+        PearlFilter.run(input, width, height, sharpness, net, false, qn)
     }
 
     /// The detail step with the same strength and clarity everywhere (the fixed look before the net), no residual.
@@ -89,16 +94,22 @@ import Testing
         let blocky = Self.grey(40, 40) { x, y in 0.3 + 0.02 * Float(x / 8) + 0.015 * Float(y / 8) }
         // Each border's step is spread over its two pixels: 3/8, 2/8 and 3/8 of it
         #expect(abs(Self.largestStep(PearlFilter.deblock(blocky)) - 0.02 * 3 / 8) <= 1e-6)
-        // Through the whole of Pearl (1.5x, both ends of the Sharpness setting) the steps stay below 75 % of the block step
-        // (the net deblocks more lightly than full strength, and smooths), where upscaling and sharpening the blocky picture
-        // without the deblocking makes them sharper still
-        for sharpness: Float in [0, 1] {
-            let with = Self.largestStepAcross(Self.pearl(blocky, 60, 60, sharpness))
-            let without = Self.largestStepAcross(
-                PearlFilter.upscale(Self.detail(blocky, 0.7 + 0.3 * sharpness, 0.3 + 0.15 * sharpness), 60, 60))
-            #expect(with < 0.02 * 0.75, "with \(with)")
-            #expect(without > 0.02 * 1.5, "without \(without)")
+        // Through the whole of Pearl (1.5x, both ends of the Sharpness setting, any bit rate) the steps stay below half of what
+        // upscaling and sharpening the blocky picture without the deblocking leaves (over twice the block step). The net
+        // weighs deblocking against sharpening by the bit rate: on a usual stream, at the default Sharpness, the steps stay
+        // below 85 % of the block step; on a starved one it keeps more of the steps' contrast (up to 1.4 times the step at
+        // the top of the Sharpness setting)
+        for qn in Self.qns {
+            for sharpness: Float in [0, 1] {
+                let with = Self.largestStepAcross(Self.pearl(blocky, 60, 60, sharpness, qn))
+                let without = Self.largestStepAcross(
+                    PearlFilter.upscale(Self.detail(blocky, 0.7 + 0.3 * sharpness, 0.3 + 0.15 * sharpness), 60, 60))
+                #expect(with < without * 0.5, "qn \(qn), Sharpness \(sharpness): with \(with), without \(without)")
+                #expect(without > 0.02 * 1.5, "without \(without)")
+            }
         }
+        let usual = Self.largestStepAcross(Self.pearl(blocky, 60, 60, 0))
+        #expect(usual < 0.02 * 0.85, "usual bit rate, Sharpness 0: \(usual)")
     }
 
     @Test func realEdgesTextureAndStepsOffTheGridAreLeftAlone() {
@@ -128,35 +139,49 @@ import Testing
     // MARK: Upscale
 
     @Test func flatAreasStayFlatAtAnyScale() {
-        // Flat stays flat (the net's maps barely vary on it) and within a few tenths of a code value of its level
+        // Flat stays flat (the net's maps barely vary on it, a quarter of a code value at most) and within a few tenths of a
+        // code value of its level, at any bit rate
         let flat = Self.grey(12, 10) { _, _ in 0.37 }
-        for (width, height) in [(24, 20), (18, 15), (12, 10), (31, 17)] {
-            let out = Self.pearl(flat, width, height, 1)
-            #expect(abs(Self.minimum(out) - 0.37) <= 0.3 / 255 && abs(Self.maximum(out) - 0.37) <= 0.3 / 255, "\(width)x\(height)")
-            #expect(Self.maximum(out) - Self.minimum(out) < 0.2 / 255, "\(width)x\(height)")
+        for qn in Self.qns {
+            for (width, height) in [(24, 20), (18, 15), (12, 10), (31, 17)] {
+                let out = Self.pearl(flat, width, height, 1, qn)
+                let at = "qn \(qn), \(width)x\(height)"
+                #expect(abs(Self.minimum(out) - 0.37) <= 0.3 / 255 && abs(Self.maximum(out) - 0.37) <= 0.3 / 255, "\(at)")
+                #expect(Self.maximum(out) - Self.minimum(out) < 0.25 / 255, "\(at): \((Self.maximum(out) - Self.minimum(out)) * 255)")
+            }
         }
     }
 
     @Test func blackStaysBlackAndWhiteStaysWhite() {
-        // The net's residual must not lift black (dark scenes, OLED), in SDR and HDR, nor dim SDR white
+        // The net's residual must not lift black (dark scenes, OLED), in SDR and HDR, at any bit rate and scale, nor dim SDR
+        // white by more than a quarter of a code value (the residual's black-level fold leaves it a little below; the 8-bit
+        // picture rounds it back to white)
         for hdr in [false, true] {
-            for sharpness: Float in [0, 1] {
-                let black = PearlFilter.run(Self.grey(24, 16) { _, _ in 0 }, 36, 24, sharpness, Self.net, hdr)
-                #expect(Self.maximum(black) == 0, "HDR \(hdr), Sharpness \(sharpness)")
+            for qn in Self.qns {
+                for (width, height) in [(24, 16), (36, 24), (48, 32)] {
+                    for sharpness: Float in [0, 1] {
+                        let black = PearlFilter.run(Self.grey(24, 16) { _, _ in 0 }, width, height, sharpness, Self.net, hdr, qn)
+                        #expect(Self.maximum(black) == 0, "HDR \(hdr), qn \(qn), \(width)x\(height), Sharpness \(sharpness)")
+                    }
+                }
             }
         }
-        #expect(Self.minimum(Self.pearl(Self.grey(24, 16) { _, _ in 1 }, 36, 24, 0)) == 1)
+        for qn in Self.qns {
+            #expect(abs(Self.minimum(Self.pearl(Self.grey(24, 16) { _, _ in 1 }, 36, 24, 0, qn)) - 1) <= 0.25 / 255, "qn \(qn)")
+        }
     }
 
     @Test func letterboxBarsStayBlack() {
         // Black bars above and below a picture: beyond the net's reach (8 px) from the picture they stay exact black
+        let box = Self.grey(64, 48) { x, y in
+            y < 16 || y >= 32 ? 0 : 0.4 + 0.2 * Float(sin(Double(x) / 3) * cos(Double(y) / 2))
+        }
         for hdr in [false, true] {
-            let box = Self.grey(64, 48) { x, y in
-                y < 16 || y >= 32 ? 0 : 0.4 + 0.2 * Float(sin(Double(x) / 3) * cos(Double(y) / 2))
-            }
-            let out = PearlFilter.detailed(box, 1, Self.net, hdr)
-            for y in 0..<48 where y < 8 || y >= 40 {
-                for x in 0..<64 { #expect(out.at(1, x, y) == 0, "HDR \(hdr) at \(x), \(y)") }
+            for qn in Self.qns {
+                let out = PearlFilter.detailed(box, 1, Self.net, hdr, qn, PearlNet.sn(72, 48))
+                for y in 0..<48 where y < 8 || y >= 40 {
+                    for x in 0..<64 { #expect(out.at(1, x, y) == 0, "HDR \(hdr), qn \(qn) at \(x), \(y)") }
+                }
             }
         }
     }
@@ -255,10 +280,13 @@ import Testing
         }
         let strongest = Self.plain(sharp, 48, 32)
         let cap = (PearlNet.clarityMax + PearlNet.sharpnessClarity) * PearlFilter.clarityKnee + PearlNet.residualMax
-        for sharpness: Float in [0, 1] {
-            let pearl = Self.pearl(edge, 48, 32, sharpness)
-            #expect(Self.minimum(pearl) >= Self.minimum(strongest) - cap, "Sharpness \(sharpness): \((0.2 - Self.minimum(pearl)) / 0.6)")
-            #expect(Self.maximum(pearl) <= Self.maximum(strongest) + cap, "Sharpness \(sharpness): \((Self.maximum(pearl) - 0.8) / 0.6)")
+        for qn in Self.qns {
+            for sharpness: Float in [0, 1] {
+                let pearl = Self.pearl(edge, 48, 32, sharpness, qn)
+                let at = "Sharpness \(sharpness), qn \(qn): "
+                #expect(Self.minimum(pearl) >= Self.minimum(strongest) - cap, "\(at)\((0.2 - Self.minimum(pearl)) / 0.6)")
+                #expect(Self.maximum(pearl) <= Self.maximum(strongest) + cap, "\(at)\((Self.maximum(pearl) - 0.8) / 0.6)")
+            }
         }
     }
 

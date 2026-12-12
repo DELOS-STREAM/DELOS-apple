@@ -4,7 +4,8 @@ import Testing
 
 /// DELOS Pearl's net (``PearlNet``) and the whole CPU reference against the PyTorch Pearl the net was trained through: the
 /// golden pictures DELOS for Android's `tools/pearl/export_weights.py` ran through `tools/pearl/pearlnet.py` with the
-/// shipped weights (`Fixtures/pearl_golden.json`, Android's `pearl_golden.json`). Ported from Android's PearlNetTest.
+/// shipped weights (`Fixtures/pearl_golden.json`, Android's `pearl_golden.json`), each at its bit rate and scale. Ported
+/// from Android's PearlNetTest.
 @Suite struct PearlNetTests {
     /// The CPU reference keeps to the PyTorch Pearl within this (a twentieth of a code value).
     static let golden: Float = 2e-4
@@ -18,14 +19,15 @@ import Testing
         let name: String
         let width: Int
         let height: Int
-        let outWidth: Int?
-        let outHeight: Int?
+        let outWidth: Int
+        let outHeight: Int
         let hdr: Bool
         let sharpness: Float
+        let bpp: Float
         let input: [Int]
         let heads: [[Float]]
         let detailed: [Float]
-        let output: [Float]?
+        let output: [Float]
     }
 
     private static func picture(_ c: Case) -> PearlFilter.Picture {
@@ -53,18 +55,67 @@ import Testing
         #expect(net.name == golden.net)
         for c in golden.cases {
             let stream = Self.picture(c)
-            let z = net.heads(PearlNet.features(PearlFilter.deblock(stream), c.hdr), PearlNet.half(c.width), PearlNet.half(c.height))
+            // The golden bit rates go beyond the app's cap on purpose: the net itself is checked over its whole range
+            let qn = PearlNet.qn(c.bpp), sn = PearlNet.sn(c.outHeight, c.height)
+            let z = net.heads(
+                PearlNet.features(PearlFilter.deblock(stream), c.hdr), PearlNet.half(c.width), PearlNet.half(c.height), qn, sn)
             var heads: Float = 0
             for k in z.indices { for i in z[k].indices { heads = max(heads, abs(z[k][i] - c.heads[k][i])) } }
             #expect(heads < Self.golden, "\(c.name) heads \(heads)")
-            let detailed = PearlFilter.detailed(stream, c.sharpness, net, c.hdr)
+            let detailed = PearlFilter.detailed(stream, c.sharpness, net, c.hdr, qn, sn)
             let detail = Self.difference(detailed, c.detailed)
             #expect(detail < Self.golden, "\(c.name) detailed \(detail)")
-            if let output = c.output, let width = c.outWidth, let height = c.outHeight {
-                let error = Self.difference(PearlFilter.upscale(detailed, width, height), output)
-                #expect(error < Self.golden, "\(c.name) output \(error)")
-            }
+            let error = Self.difference(PearlFilter.run(stream, c.outWidth, c.outHeight, c.sharpness, net, c.hdr, qn), c.output)
+            #expect(error < Self.golden, "\(c.name) output \(error)")
         }
+    }
+
+    @Test func theBitRateAndScaleInputsAreNormalisedAsTheNetWasTrained() {
+        #expect(abs(PearlNet.qn(0.125)) <= 1e-6)
+        #expect(abs(PearlNet.qn(1) - 1) <= 1e-6)
+        #expect(PearlNet.qn(0.001) == -1.5)
+        #expect(PearlNet.qn(100) == 1.5)
+        // 1080p to 1620p is 1.5x, to 2160p 2x; 1:1 and downscales count as 1x
+        #expect(abs(PearlNet.sn(1620, 1080)) <= 1e-6)
+        #expect(abs(PearlNet.sn(2160, 1080) - 1) <= 1e-6)
+        #expect(PearlNet.sn(1080, 1080) == -1)
+        #expect(PearlNet.sn(720, 1080) == -1)
+        #expect(PearlNet.sn(4320, 720) == 3)
+    }
+
+    /// The largest change of each parameter map between two sets of raw heads (the gate in its exponent, tanh).
+    private static func mapChange(_ a: [[Float]], _ b: [[Float]], _ w: Int, _ h: Int) -> Float {
+        let p = PearlNet.params(a, w, h, 0), q = PearlNet.params(b, w, h, 0)
+        var d: Float = 0
+        for i in 0..<(w * h) {
+            d = max(d, abs(p.deblock[i] - q.deblock[i]))
+            d = max(d, abs(p.smooth[i] - q.smooth[i]))
+            d = max(d, abs(p.detail[i] - q.detail[i]))
+            d = max(d, abs(p.clarity[i] - q.clarity[i]))
+            d = max(d, Float(abs(log(Double(p.gate[i] / q.gate[i])) / log(Double(PearlNet.gateScale)))))
+        }
+        return d
+    }
+
+    @Test func aChangingBitRateMovesTheMapsGradually() throws {
+        // A still picture while the measured bit rate drifts in 10 % steps over the whole trained range: no step in the look,
+        // each map moves by less than 0.05 per step
+        let net = try PearlNet.shipped()
+        let golden = try JSONDecoder().decode(Golden.self, from: Fixtures.data("pearl_golden.json"))
+        let c = golden.cases[0]
+        let features = PearlNet.features(PearlFilter.deblock(Self.picture(c)), false)
+        let hw = PearlNet.half(c.width), hh = PearlNet.half(c.height)
+        let sn = PearlNet.sn(c.outHeight, c.height)
+        var largest: Float = 0
+        var previous = net.heads(features, hw, hh, PearlNet.qn(0.01), sn)
+        var bpp: Float = 0.011
+        while bpp < 3 {
+            let z = net.heads(features, hw, hh, PearlNet.qn(bpp), sn)
+            largest = max(largest, Self.mapChange(previous, z, c.width, c.height))
+            previous = z
+            bpp *= 1.1
+        }
+        #expect(largest < 0.05, "largest change per step \(largest)")
     }
 
     @Test func theShippedNetIsTheResidualNetOfSixChannels() throws {
@@ -88,20 +139,34 @@ import Testing
         // Heads for the residual net without the residual flag
         #expect(throws: PearlNet.Malformed.self) { try parse { $0["residual"] = false } }
         #expect(throws: PearlNet.Malformed.self) { try parse { $0["dw3"] = nil } }
+        // A net without the bit-rate and scale inputs, or with them in another order
+        #expect(throws: PearlNet.Malformed.self) { try parse { $0["inputs"] = nil } }
+        #expect(throws: PearlNet.Malformed.self) {
+            try parse {
+                var names = $0["inputs"] as! [String]
+                names.swapAt(PearlNet.qInput, PearlNet.scaleInput)
+                $0["inputs"] = names
+            }
+        }
     }
 
     @Test func theKernelGetsTheWeightsUnchanged() throws {
         let net = try PearlNet.shipped()
         let constants = net.constants
-        // 291 weights: the layers one after the other, each its weights row by row and then its biases
+        // 285 weights: the layers one after the other, each its weights row by row and then its biases; layer 1 without the
+        // bit-rate and scale columns and without its bias (the features kernel's per-frame l1Bias)
         let c = net.channels, heads = net.headCount
-        #expect(constants.count == c * 10 + c + 2 * (c * 9 + c) + c * c + c + heads * c + heads)
+        #expect(constants.count == c * PearlNet.featureCount + 2 * (c * 9 + c) + c * c + c + heads * c + heads)
         let head = constants.count - heads * c - heads
         for o in 0..<heads {
             for k in 0..<c { #expect(constants[head + o * c + k] == net.head.weight[o][k]) }
             #expect(constants[constants.count - heads + o] == net.head.bias[o])
         }
-        #expect(Array(constants[0..<10]) == net.l1.weight[0])
+        for o in 0..<c {
+            let row = o * PearlNet.featureCount
+            #expect(Array(constants[row..<(row + PearlNet.featureCount)]) == Array(net.l1.weight[o].prefix(PearlNet.featureCount)))
+        }
+        #expect(constants[c * PearlNet.featureCount] == net.dw2.weight[0][0])
     }
 
     @Test func theSharpnessSettingAddsToTheNetsDetailAndClarity() {

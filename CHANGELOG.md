@@ -19,8 +19,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   Sharpen only, so you can compare them; MetalFX Spatial stays the default. Pearl is our own sharp upscaler: it enlarges
   the picture with crisp edges, brings out fine texture and surface detail, smooths out the blocky patches of compression
   and leaves noise in flat areas alone instead of sharpening it. Pearl adapts to each part of the picture: a small network
-  trained on gameplay footage decides where to calm compression noise and where to bring out detail. It is crisp already
-  at Sharpness 0; Sharpness adds more detail on top that still skips that noise. Pearl and DELOS Tide have their own
+  trained on gameplay footage decides where to calm compression noise and where to bring out detail, and it adjusts to
+  how much data your stream carries and how much the picture is enlarged, so small text and fine texture stay sharp. It
+  is crisp already at Sharpness 0; Sharpness adds more detail on top that still skips that noise. Pearl and DELOS Tide have their own
   icons, also on their stream menu tiles.
 - **Recent games on the Apple TV home screen**: The Top Shelf above DELOS shows the last ten games you played on each PC,
   newest first, with their wide covers (or their name on their colors when they have none). Select one to start it right

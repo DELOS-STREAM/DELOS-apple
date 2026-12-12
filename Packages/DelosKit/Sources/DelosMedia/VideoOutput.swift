@@ -1,5 +1,6 @@
 import DelosCore
 import Foundation
+import Synchronization
 
 /// Receives the core's video frames and shows them with a ``VideoRenderer``. The core calls it on its video thread,
 /// one call at a time, so its state needs no lock. It runs on the core's receive thread (direct submit), so a frame
@@ -21,6 +22,10 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     private let perf: StreamPerf?
     /// A console's 16-bit frame index unwrapped for StreamPerf's gap count: the last index and the wraps so far.
     private var consoleIndex: (last: Int, wraps: Int)?
+    /// The bitrate the stream was configured with (kilobits per second): DELOS Pearl's bit-rate input until the first frame.
+    private let configuredBitrateKbps = Atomic(0)
+    /// DELOS Pearl's bit-rate input (#116), measured from the frames' sizes; made per stream in ``setup(format:width:height:frameRate:)``.
+    private var pearlQuality: PearlQuality?
 
     public convenience init(
         renderer: any VideoRenderer, supportedFormats: VideoFormats,
@@ -58,8 +63,15 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         return nil
     }
 
+    /// The bitrate the next stream is configured with, before it starts (Android `prefs.bitrate`).
+    public func configure(bitrateKbps: Int) { configuredBitrateKbps.store(bitrateKbps, ordering: .relaxed) }
+
     public func setup(format: VideoFormats, width: Int, height: Int, frameRate: Int) -> Bool {
         guard let codec = Self.codec(for: format) else { return false }
+        let quality = PearlQuality(
+            width: width, height: height, bitrateKbps: configuredBitrateKbps.load(ordering: .relaxed), fps: frameRate)
+        pearlQuality = quality
+        renderer.setPearlQuality(quality)
         samples = VideoSamples(codec: codec)
         threadRaised = false
         consoleIndex = nil
@@ -108,6 +120,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         statistics.record(
             frameNumber: UInt32(truncatingIfNeeded: unit.frameNumber), bytes: unit.fullLength,
             hostLatencyTenths: unit.hostProcessingLatencyTenthsOfMs, hdr: unit.hdrActive, completeUs: unit.enqueueTimeUs)
+        pearlQuality?.add(frameNumber: unit.frameNumber, bytes: unit.fullLength)
         frame.removeAll(keepingCapacity: true)
         frame.reserveCapacity(unit.fullLength)
         unit.forEachBuffer { _, bytes in
@@ -146,6 +159,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         }
         statistics.record(frameNumber: UInt32(truncatingIfNeeded: frameNumber), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr,
                           completeUs: DispatchTime.now().uptimeNanoseconds / 1000)
+        pearlQuality?.add(frameNumber: frameNumber, bytes: frame.count)
         if keyFrame, hdr != hdrActive { hdrActive = hdr; renderer.setHDR(hdr) }
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
         let accepted = sample.map { renderer.enqueue($0) } ?? false

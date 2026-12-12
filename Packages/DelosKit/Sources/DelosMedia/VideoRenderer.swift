@@ -46,6 +46,9 @@ public protocol VideoRenderer: Sendable {
     /// The upscaler's switch, mode, sharpness and supersampling, from the next drawing on (the stream menu's Upscaler
     /// page; Android `StreamSurfaceController.setUpscaling*`).
     func setUpscaler(_ settings: UpscalerSettings)
+    /// The stream's bit-rate measurement that DELOS Pearl's net follows (``PearlQuality``), from the next drawing on; set by
+    /// ``VideoOutput`` when a stream is set up. Only the Metal renderer runs Pearl.
+    func setPearlQuality(_ quality: PearlQuality?)
     /// What the stream asks of the upscaler now.
     var upscalerSettings: UpscalerSettings { get }
     /// What the upscaler is doing (the stream menu's status pill).
@@ -76,6 +79,7 @@ extension VideoRenderer {
     public func setScaleMode(_ mode: VideoScaleMode) {}
     public func setAmbient(_ settings: AmbientSettings) {}
     public func setUpscaler(_ settings: UpscalerSettings) {}
+    public func setPearlQuality(_ quality: PearlQuality?) {}
     public var upscalerSettings: UpscalerSettings { UpscalerSettings() }
     public var upscalerStatus: UpscalerStatus { .off }
     public var isSupersampling: Bool { false }

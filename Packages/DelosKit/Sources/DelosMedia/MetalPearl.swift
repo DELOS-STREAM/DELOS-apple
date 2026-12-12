@@ -14,7 +14,8 @@ import Metal
 /// 5. `pearlUpscale` into the output: the edge-adaptive 12-tap upscale.
 ///
 /// The net's weights are ``PearlNet/shipped()``: one constant buffer (``PearlNet/constants``), its channel and head counts
-/// function constants of the pipelines (Android writes them into the shaders' source as GLSL constants). Values stay in the
+/// function constants of the pipelines (Android writes them into the shaders' source as GLSL constants); layer 1's bias,
+/// with the stream's bit rate and the upscale's scale folded in (``PearlNet/l1Bias(_:_:)``), is set every frame. Values stay in the
 /// stream's encoding (SDR gamma or HDR PQ/HLG code values); the stream-size pictures have the stream picture's format:
 /// `rgba8Unorm` for SDR, as the study's measurements used, `rgba16Float` for ten-bit video (Android: RGBA8 and RGBA16F);
 /// the means are `r32Float` (Android: levels of those textures), the net's layers and raw parameters half floats as
@@ -22,7 +23,7 @@ import Metal
 ///
 /// Used from the renderer's drawing thread only.
 final class MetalPearl {
-    /// One kernel's dispatch: ``encode(source:into:sharpness:hdr:encoder:)`` runs them in order in one encoder;
+    /// One kernel's dispatch: ``encode(source:into:sharpness:hdr:qn:encoder:)`` runs them in order in one encoder;
     /// `PearlBenchmark` times them one by one.
     struct Pass {
         let name: String
@@ -84,18 +85,20 @@ final class MetalPearl {
     }
 
     /// Encodes the upscaling of the stream picture `source` into `output` (any size; `shaderWrite`) in `encoder`
-    /// (Pearl.java `render`). `sharpness`: the Sharpness setting, 0–1; `hdr`: the stream is HDR video. False when a texture,
-    /// a kernel or the net's weights could not be made.
+    /// (Pearl.java `render`). `sharpness`: the Sharpness setting, 0–1; `hdr`: the stream is HDR video; `qn`: the net's
+    /// bit-rate input (``PearlQuality/qn``), the scale input follows from the sizes. False when a texture, a kernel or the
+    /// net's weights could not be made.
     func encode(
-        source: any MTLTexture, into output: any MTLTexture, sharpness: Float, hdr: Bool, encoder: any MTLComputeCommandEncoder
+        source: any MTLTexture, into output: any MTLTexture, sharpness: Float, hdr: Bool, qn: Float,
+        encoder: any MTLComputeCommandEncoder
     ) -> Bool {
-        guard let passes = passes(source: source, into: output, sharpness: sharpness, hdr: hdr) else { return false }
+        guard let passes = passes(source: source, into: output, sharpness: sharpness, hdr: hdr, qn: qn) else { return false }
         return passes.allSatisfy { $0.encode(encoder) }
     }
 
     /// Pearl's dispatches for `source` into `output`, in order; nil when a texture or the net's weights could not be made.
-    func passes(source: any MTLTexture, into output: any MTLTexture, sharpness: Float, hdr: Bool) -> [Pass]? {
-        guard net != nil, let weights else { return nil }
+    func passes(source: any MTLTexture, into output: any MTLTexture, sharpness: Float, hdr: Bool, qn: Float) -> [Pass]? {
+        guard let net, let weights else { return nil }
         let stream = (width: source.width, height: source.height), target = (width: output.width, height: output.height)
         let half = (width: PearlNet.half(stream.width), height: PearlNet.half(stream.height))
         let means = PearlFilter.Mip.size(width: stream.width, height: stream.height, level: PearlFilter.clarityLevel)
@@ -117,15 +120,17 @@ final class MetalPearl {
         let kernels = kernels, tile = Self.tile
         let flag: Float = hdr ? 1 : 0
         let sharpness = max(0, min(1, sharpness))
+        let l1Bias = net.l1Bias(qn, PearlNet.sn(target.height, stream.height))
         let scale = SIMD2(Float(stream.width) / Float(target.width), Float(stream.height) / Float(target.height))
         return [
             Pass(name: "deblock") {
                 kernels.dispatch(
                     "pearlDeblock", textures: [source, deblocked, deblockedMean], size: stream, group: tile, encoder: $0)
             },
-            Pass(name: "net features") {
-                kernels.dispatch("pearlNetFeatures", textures: [deblocked, deblockedMean, first, second], uniforms: flag,
-                                 buffer: weights, size: half, encoder: $0)
+            Pass(name: "net features") { encoder in
+                l1Bias.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
+                return kernels.dispatch("pearlNetFeatures", textures: [deblocked, deblockedMean, first, second], uniforms: flag,
+                                 buffer: weights, size: half, encoder: encoder)
             },
             Pass(name: "net context") {
                 kernels.dispatch("pearlNetContext", textures: [first, second, third, fourth], buffer: weights, size: half,

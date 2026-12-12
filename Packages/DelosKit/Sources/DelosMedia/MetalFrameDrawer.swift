@@ -49,6 +49,8 @@ struct UpscaleRequest {
     var settings: UpscalerSettings
     /// The frame's number: repeated drawings reuse the upscaled picture.
     var sequence: Int
+    /// DELOS Pearl's bit-rate input for this frame (``PearlQuality/qn``).
+    var qn: Float
 }
 
 /// What a drawing through the upscaler did, for the renderer's statistics and load decisions.
@@ -294,7 +296,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
             guard var made = upscaler.upscale(
                 source: source, mode: mode, presentation: (geometry.presentationWidth, geometry.presentationHeight),
                 supersamplingLevel: settings.supersamplingLevel, sharpness: sharpness, hdr: conversion.isHDR,
-                commandBuffer: commandBuffer)
+                qn: request.qn, commandBuffer: commandBuffer)
             else { return false }
             report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true, fellBack: fellBack)
             if sharpenOnly {

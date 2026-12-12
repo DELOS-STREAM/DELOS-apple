@@ -47,17 +47,23 @@ import Testing
 
     @Test(arguments: [(122, 90), (92, 68), (61, 45), (40, 30)])
     func theKernelsMatchTheReferenceWithFloatIntermediates(width: Int, height: Int) throws {
-        // Twice, 1.5 times, the stream's own size and smaller; float pictures throughout, as the reference computes
+        // Twice, 1.5 times, the stream's own size and smaller; float pictures throughout, as the reference computes; the net's
+        // bit-rate input at both ends of its range and a usual stream's
         let stream = Self.filterPicture(Self.picture)
-        for (sharpness, hdr): (Float, Bool) in [(0, false), (0.5, false), (1, false), (1, true)] {
+        for (sharpness, hdr, qn): (Float, Bool, Float) in [
+            (0, false, PearlQuality.usual), (0.5, false, -1.5), (1, false, 1.5), (1, true, PearlQuality.usual), (0, true, -1.5),
+        ] {
             let gpu = try Self.upscale(
-                Self.picture, format: .rgba32Float, width: width, height: height, sharpness: sharpness, hdr: hdr)
-            let cpu = Self.referenceImage(PearlFilter.run(stream, width, height, sharpness, Self.net, hdr))
+                Self.picture, format: .rgba32Float, width: width, height: height, sharpness: sharpness, hdr: hdr, qn: qn)
+            let cpu = Self.referenceImage(PearlFilter.run(stream, width, height, sharpness, Self.net, hdr, qn))
             let largest = UpscalerGPU.difference(gpu, cpu)
-            print("PearlTests whole \(width)x\(height) Sharpness \(Int(sharpness * 100)) HDR \(hdr): largest \(largest)")
+            print("PearlTests whole \(width)x\(height) Sharpness \(Int(sharpness * 100)) HDR \(hdr) qn \(qn): largest \(largest)")
             // The kernels' last-bit differences reach the upscale, whose edge-length ratios of near-equal neighbours magnify
-            // them (Android's GLES upscale against its reference: 1.3e-4; with the net 0.006 code values)
-            #expect(largest < 5e-4, "\(width)x\(height) at \(sharpness), HDR \(hdr): largest \(largest)")
+            // them (Android's GLES upscale against its reference: 1.3e-4; with the net 0.006 code values; gq1 on the Mac's
+            // OpenGL with float textures at 0.01-0.3 bpp: 0.053 code values). The starved end (qn -1.5) smooths most and
+            // leaves the flattest neighbours: 1.7e-3 there at 122x90, every kernel on its own within 2e-5
+            let bound: Float = qn < -1 ? 2.5e-3 : 5e-4
+            #expect(largest < bound, "\(width)x\(height) at \(sharpness), HDR \(hdr), qn \(qn): largest \(largest)")
         }
     }
 
@@ -76,10 +82,12 @@ import Testing
         let stream = stored(Self.filterPicture(Self.picture))
         let deblocked = stored(PearlFilter.deblock(stream))
         let z = Self.net.heads(
-            PearlNet.features(deblocked, false), PearlNet.half(stream.width), PearlNet.half(stream.height)
+            PearlNet.features(deblocked, false), PearlNet.half(stream.width), PearlNet.half(stream.height),
+            PearlQuality.usual, PearlNet.sn(90, stream.height)
         ).map { $0.map { Float(Float16($0)) } }
         for sharpness: Float in [0, 1] {
-            let gpu = try Self.upscale(Self.picture, format: format, width: 122, height: 90, sharpness: sharpness, hdr: false)
+            let gpu = try Self.upscale(
+                Self.picture, format: format, width: 122, height: 90, sharpness: sharpness, hdr: false, qn: PearlQuality.usual)
             let p = PearlNet.params(z, stream.width, stream.height, sharpness)
             let detailed = stored(PearlFilter.detail(stored(PearlFilter.smooth(stream, deblocked, p)), p))
             let cpu = Self.referenceImage(stored(PearlFilter.upscale(detailed, 122, 90)))
@@ -117,12 +125,16 @@ import Testing
         let smoothed = try texture(.rgba32Float, stream), smoothedMean = try texture(.r32Float, means)
         let picture = Self.filterPicture(image)
         let cpuDeblocked = PearlFilter.deblock(picture)
-        for sharpness: Float in [0, 1] {
+        // The net at both ends of the bit-rate input, scale 1.5x
+        let sn = PearlNet.sn(height * 3 / 2, height)
+        for (sharpness, qn): (Float, Float) in [(0, -1.5), (1, 1.5), (0, 0)] {
             let detailed = try texture(.rgba32Float, stream)
+            let l1Bias = Self.net.l1Bias(qn, sn)
             let command = try #require(drawer.queue.makeCommandBuffer())
             let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
             #expect(kernels.dispatch(
                 "pearlDeblock", textures: [source, deblocked, deblockedMean], size: stream, group: MetalPearl.tile, encoder: encoder))
+            l1Bias.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
             #expect(kernels.dispatch(
                 "pearlNetFeatures", textures: [deblocked, deblockedMean, layers[0], layers[1]], uniforms: Float(1),
                 buffer: weights, size: half, encoder: encoder))
@@ -148,7 +160,7 @@ import Testing
             let deblockError = UpscalerGPU.difference(Self.read(deblocked), Self.referenceImage(cpuDeblocked))
             let meanError = Self.largest(
                 Self.floats(deblockedMean, 1), PearlFilter.Mip.of(gpuDeblocked, PearlFilter.clarityLevel).luma)
-            let z = Self.net.heads(PearlNet.features(gpuDeblocked, true), half.width, half.height)
+            let z = Self.net.heads(PearlNet.features(gpuDeblocked, true), half.width, half.height, qn, sn)
             let heads = (Self.floats(mixing, 2), Self.floats(strengths, 4), Self.floats(residual, 4))
             var gpuZ = z
             for i in 0..<(half.width * half.height) {
@@ -164,7 +176,7 @@ import Testing
             let smoothMeanError = Self.largest(
                 Self.floats(smoothedMean, 1), PearlFilter.Mip.of(gpuSmoothed, PearlFilter.clarityLevel).luma)
             let detailError = UpscalerGPU.difference(Self.read(detailed), Self.referenceImage(PearlFilter.detail(gpuSmoothed, p)))
-            print("PearlTests \(width)x\(height) Sharpness \(Int(sharpness * 100)): deblock \(deblockError), mean \(meanError), "
+            print("PearlTests \(width)x\(height) Sharpness \(Int(sharpness * 100)) qn \(qn): deblock \(deblockError), mean \(meanError), "
                 + "net \(netError), smooth \(smoothError), mean \(smoothMeanError), detail \(detailError)")
             #expect(deblockError < 1e-6 && meanError < 1e-6 && smoothMeanError < 1e-6,
                     "\(width)x\(height): deblock \(deblockError), means \(meanError) \(smoothMeanError)")
@@ -196,18 +208,18 @@ import Testing
         // A stream at the picture's size supersamples (4/3 at level 1)
         let native = try #require(upscaler.upscale(
             source: source, mode: .pearl, presentation: (40, 24), supersamplingLevel: 1, sharpness: 0, hdr: false,
-            commandBuffer: command))
+            qn: PearlQuality.usual, commandBuffer: command))
         #expect(native.texture.width == 52 && native.texture.height == 32 && native.presentation == "presentFragment")
         #expect(native.dimensions.isSupersampling)
         // A larger picture: the picture's size
         let upscaled = try #require(upscaler.upscale(
             source: source, mode: .pearl, presentation: (100, 60), supersamplingLevel: 2, sharpness: 1, hdr: true,
-            commandBuffer: command))
+            qn: PearlQuality.usual, commandBuffer: command))
         #expect(upscaled.texture.width == 100 && upscaled.texture.height == 60 && !upscaled.dimensions.isSupersampling)
         // Sharpen only keeps the stream's picture
         let sharpen = try #require(upscaler.upscale(
             source: source, mode: .sharpen, presentation: (100, 60), supersamplingLevel: 2, sharpness: 1, hdr: false,
-            commandBuffer: command))
+            qn: PearlQuality.usual, commandBuffer: command))
         #expect(sharpen.texture === source)
         command.commit()
         command.waitUntilCompleted()
@@ -225,7 +237,8 @@ import Testing
         let command = try #require(drawer.queue.makeCommandBuffer())
         timer.begin()
         let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
-        #expect(MetalPearl(cache: drawer.cache).encode(source: source, into: output, sharpness: 1, hdr: false, encoder: encoder))
+        #expect(MetalPearl(cache: drawer.cache).encode(source: source, into: output, sharpness: 1, hdr: false, qn: PearlQuality.usual,
+                                                         encoder: encoder))
         encoder.endEncoding()
         let drawing = try #require(timer.end())
         command.commit()
@@ -238,7 +251,7 @@ import Testing
     /// DELOS Pearl's picture of `image`, uploaded in `format` (its intermediates and output then have that format), at
     /// `width` × `height` and the Sharpness `sharpness` (0–1); `hdr`: as HDR video.
     static func upscale(
-        _ image: ReferenceImage, format: MTLPixelFormat, width: Int, height: Int, sharpness: Float, hdr: Bool
+        _ image: ReferenceImage, format: MTLPixelFormat, width: Int, height: Int, sharpness: Float, hdr: Bool, qn: Float
     ) throws -> ReferenceImage {
         let drawer = try UpscalerGPU.drawer()
         let source = try image.sourceTexture(drawer.device, format: format)
@@ -246,7 +259,7 @@ import Testing
         let command = try #require(drawer.queue.makeCommandBuffer())
         let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
         #expect(MetalPearl(cache: drawer.cache).encode(
-            source: source, into: output, sharpness: sharpness, hdr: hdr, encoder: encoder))
+            source: source, into: output, sharpness: sharpness, hdr: hdr, qn: qn, encoder: encoder))
         encoder.endEncoding()
         command.commit()
         command.waitUntilCompleted()

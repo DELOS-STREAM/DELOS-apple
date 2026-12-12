@@ -21,6 +21,7 @@ final class LiveStream: StreamSteps {
     private let hostID: String
     private let appID: Int
     private let session: StreamSession
+    private let video: VideoOutput
     private let formats: VideoFormats
     private let settings: StreamSettings
     private var client: (HostClient, HostPin)?
@@ -53,6 +54,7 @@ final class LiveStream: StreamSteps {
         let soundOnDevice = Self.soundOnDevice(settings)
         audioSession = soundOnDevice ? PlayStationAudioSession(soundOnDevice: true) : nil
         let audio = soundOnDevice ? AudioOutput(managesAudioSession: false, avoidsDualSenseOutput: true) : AudioOutput()
+        self.video = video
         session = StreamSession(videoSink: video, audioSink: audio)
         // Debug builds: the throughput line reads the core's FEC and reordering counters of this stream (weakly: the line
         // is global and must not keep a finished stream's renderer alive)
@@ -147,6 +149,7 @@ final class LiveStream: StreamSteps {
         guard let plan else { throw .cancelled }
         // The session is set up before the core sets up the audio output, as a console stream's (PlayStationLiveStream)
         try? audioSession?.prepare(microphone: false)
+        video.configure(bitrateKbps: plan.configuration.bitrateKbps)
         do {
             try await session.start(server: plan.server, configuration: plan.configuration)
         } catch {

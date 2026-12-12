@@ -94,10 +94,11 @@ constant int MAX_HEADS = 9;
 // The net's channels and heads (PearlNet.channels, PearlNet.headCount), set when the pipelines are made
 constant int CHANNELS [[function_constant(0)]];
 constant int HEADS [[function_constant(1)]];
-// The weights in their constant buffer (PearlNet.constants): each layer's weights row by row, then its biases
+// The weights in their constant buffer (PearlNet.constants): each layer's weights row by row, then its biases; layer 1 has
+// the features' columns only and no bias: its bias, with the stream's bit rate and the upscale's scale folded in, comes per
+// frame (PearlNet.l1Bias)
 #define L1_WEIGHT 0
-#define L1_BIAS (L1_WEIGHT + CHANNELS * FEATURES)
-#define DW2_WEIGHT (L1_BIAS + CHANNELS)
+#define DW2_WEIGHT (L1_WEIGHT + CHANNELS * FEATURES)
 #define DW2_BIAS (DW2_WEIGHT + CHANNELS * 9)
 #define PW2_WEIGHT (DW2_BIAS + CHANNELS)
 #define PW2_BIAS (PW2_WEIGHT + CHANNELS * CHANNELS)
@@ -156,10 +157,10 @@ static inline void features(texture2d<float, access::read> deblocked, texture2d<
     f[9] = hdr;
 }
 
-// The net's first 1x1 layer with ReLU
-static inline void layer1(constant float *weights, thread const float *f, thread float *a) {
+// The net's first 1x1 layer with ReLU, its bias that of the frame
+static inline void layer1(constant float *weights, constant float *bias, thread const float *f, thread float *a) {
     for (int o = 0; o < CHANNELS; o++) {
-        float v = weights[L1_BIAS + o];
+        float v = bias[o];
         for (int k = 0; k < FEATURES; k++) v += weights[L1_WEIGHT + o * FEATURES + k] * f[k];
         a[o] = max(v, 0.0);
     }
@@ -257,11 +258,12 @@ kernel void pearlNetFeatures(texture2d<float, access::read> deblocked [[texture(
                              texture2d<float, access::write> channels1 [[texture(3)]],
                              constant float &hdr [[buffer(0)]],
                              constant float *weights [[buffer(1)]],
+                             constant float *l1Bias [[buffer(2)]],
                              uint2 gid [[thread_position_in_grid]]) {
     if (gid.x >= channels0.get_width() || gid.y >= channels0.get_height()) return;
     float f[FEATURES], a[MAX_CHANNELS] = {0.0};
     features(deblocked, mean, int2(deblocked.get_width(), deblocked.get_height()), int2(gid), hdr, f);
-    layer1(weights, f, a);
+    layer1(weights, l1Bias, f, a);
     channels0.write(float4(a[0], a[1], a[2], a[3]), gid);
     channels1.write(float4(a[4], a[5], a[6], a[7]), gid);
 }

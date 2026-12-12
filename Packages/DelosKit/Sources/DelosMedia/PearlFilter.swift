@@ -396,17 +396,21 @@ enum PearlFilter {
     }
 
     /// The whole of DELOS Pearl: deblock, the net's parameters (with the Sharpness setting, 0–1, on top), smoothing,
-    /// detail, upscale to the target size. `hdr`: the stream is HDR video (PQ code values).
+    /// detail, upscale to the target size. `hdr`: the stream is HDR video (PQ code values). `qn`: the net's bit-rate input
+    /// (``PearlNet/qn(_:)``); the scale input follows from the sizes.
     static func run(
-        _ stream: Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool
+        _ stream: Picture, _ outWidth: Int, _ outHeight: Int, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool, _ qn: Float
     ) -> Picture {
-        upscale(detailed(stream, sharpness, net, hdr), outWidth, outHeight)
+        upscale(detailed(stream, sharpness, net, hdr, qn, PearlNet.sn(outHeight, stream.height)), outWidth, outHeight)
     }
 
-    /// Pearl up to the upscale: the detailed picture at the stream's size.
-    static func detailed(_ stream: Picture, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool) -> Picture {
+    /// Pearl up to the upscale: the detailed picture at the stream's size, the net at inputs `qn` and `sn`.
+    static func detailed(
+        _ stream: Picture, _ sharpness: Float, _ net: PearlNet, _ hdr: Bool, _ qn: Float, _ sn: Float
+    ) -> Picture {
         let deblocked = deblock(stream)
-        let z = net.heads(PearlNet.features(deblocked, hdr), PearlNet.half(stream.width), PearlNet.half(stream.height))
+        let z = net.heads(
+            PearlNet.features(deblocked, hdr), PearlNet.half(stream.width), PearlNet.half(stream.height), qn, sn)
         let p = PearlNet.params(z, stream.width, stream.height, sharpness)
         return detail(smooth(stream, deblocked, p), p)
     }

@@ -141,6 +141,8 @@ final class MetalPipeline: @unchecked Sendable {
         /// Ambient mode changed: the last picture is drawn again even without a new frame (a paused game).
         var ambientRedraw = false
         var upscaler: UpscalerSettings
+        /// DELOS Pearl's bit-rate input of the stream (``VideoOutput`` measures it); nil before a stream sets it up.
+        var pearlQuality: PearlQuality?
         var frameGeneration = FrameGenerationSettings()
         /// DELOS Tide's plan: which refresh shows which frame between the two newest pictures.
         var tide = TidePlan()
@@ -412,6 +414,9 @@ final class MetalPipeline: @unchecked Sendable {
     }
 
     var upscaler: UpscalerSettings { state.withLock { $0.upscaler } }
+
+    /// The stream's bit-rate measurement for DELOS Pearl's net, from the next drawing on.
+    func setPearlQuality(_ quality: PearlQuality?) { state.withLock { $0.pearlQuality = quality } }
 
     var frameGeneration: FrameGenerationSettings { state.withLock { $0.frameGeneration } }
 
@@ -737,7 +742,8 @@ final class MetalPipeline: @unchecked Sendable {
             let taken = s.queue.take(at: tick.presentation, refresh: tick.refresh, latest: latest)
             func upscale(_ frame: NumberedFrame) -> UpscaleRequest? {
                 guard upscaling else { return nil }
-                return UpscaleRequest(settings: s.upscaler, sequence: frame.sequence)
+                return UpscaleRequest(
+                    settings: s.upscaler, sequence: frame.sequence, qn: s.pearlQuality?.qn ?? PearlQuality.usual)
             }
             func ambient(_ frame: NumberedFrame) -> AmbientRequest? {
                 s.ambient.enabled ? AmbientRequest(settings: s.ambient, sequence: frame.sequence) : nil

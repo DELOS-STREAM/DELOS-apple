@@ -13,17 +13,29 @@ import Foundation
 /// net was trained with (Android's `tools/pearl/pearlnet.py`) is the ground truth; PearlNetTests checks this type against
 /// its golden pictures.
 ///
-/// Layout (pearlnet.PNet, depth 3): ten features per half-size pixel, then a 1 × 1 layer to ``channels`` channels, a
-/// depthwise 3 × 3 and a 1 × 1 layer, a depthwise 3 × 3 with dilation 2, each followed by ReLU, then the 1 × 1 heads. Every
+/// Layout (pearlnet.PNet, depth 3): ten features per half-size pixel and two inputs constant over a frame (the stream's bit
+/// rate ``qn(_:)`` and the upscale's scale ``sn(_:_:)``), then a 1 × 1 layer to ``channels`` channels, a depthwise 3 × 3 and
+/// a 1 × 1 layer, a depthwise 3 × 3 with dilation 2, each followed by ReLU, then the 1 × 1 heads. The two constant inputs
+/// fold into layer 1's bias once per frame (``l1Bias(_:_:)``), so the per-pixel work is that of the ten features. Every
 /// 3 × 3 repeats the edge pixel outside the picture, as a texture read clamped to its edge.
 struct PearlNet: Decodable, Sendable {
     /// The weights resource's name (Android `WEIGHTS`, `delos/pearl_net.json`).
     static let weights = "pearl_net"
     /// The weights file's layout version, `export_weights.py`'s FORMAT.
-    static let format = 1
+    static let format = 2
     /// Features per half-size pixel (Android `FEATURES`): the 2 × 2 luma block minus its mean (4), the mean, range, detail,
     /// grid x, grid y, HDR.
     static let featureCount = 10
+    /// Layer 1's inputs (Android `INPUTS`): the features, then the bit rate and the scale (columns ``qInput``,
+    /// ``scaleInput``).
+    static let inputCount = featureCount + 2
+    static let qInput = featureCount, scaleInput = featureCount + 1
+    /// The names the weights file gives the last two inputs (Android `Q_NAME`, `SCALE_NAME`).
+    static let qName = "q", scaleName = "scale"
+    /// The bits per stream pixel the net is fed are kept within these (Android `Q_MIN_BPP`, `Q_MAX_BPP`). The cap:
+    /// near-clean streams (PC streams at 100 or 200 Mbps) run as at 0.3 bpp (37 Mbps at 1080p60), where the net sharpens
+    /// like the fixed Pearl with less halo and noise; above it, the net backs off towards a soft, very clean picture.
+    static let qMinBpp: Float = 0.01, qMaxBpp: Float = 0.3
     /// The most channels the net carries (Android `MAX_CHANNELS`: two RGBA16F targets there).
     static let maxChannels = 8
     /// Heads (Android `PARAMETERS`): deblock, smoothing, detail strength, gate scale, clarity; with the residual
@@ -69,6 +81,7 @@ struct PearlNet: Decodable, Sendable {
     let name: String
     let channels: Int
     let features: Int
+    let inputs: [String]?
     let residual: Bool
     let l1: Layer
     let dw2: Layer
@@ -85,11 +98,13 @@ struct PearlNet: Decodable, Sendable {
             throw Malformed(description: "Pearl net: \(error)")
         }
         guard net.format == format else { throw Malformed(description: "Pearl net: unknown format") }
-        guard net.features == featureCount, (1...maxChannels).contains(net.channels) else {
-            throw Malformed(description: "Pearl net: \(net.features) features, \(net.channels) channels")
+        guard net.features == inputCount, (1...maxChannels).contains(net.channels) else {
+            throw Malformed(description: "Pearl net: \(net.features) inputs, \(net.channels) channels")
         }
+        guard let inputs = net.inputs, inputs.count == inputCount, inputs[qInput] == qName, inputs[scaleInput] == scaleName
+        else { throw Malformed(description: "Pearl net: the last inputs are not \(qName), \(scaleName)") }
         let c = net.channels
-        try check(net.l1, c, featureCount, "l1")
+        try check(net.l1, c, inputCount, "l1")
         try check(net.dw2, c, 9, "dw2")
         try check(net.pw2, c, c, "pw2")
         try check(net.dw3, c, 9, "dw3")
@@ -117,6 +132,23 @@ struct PearlNet: Decodable, Sendable {
 
     /// The half size of a stream dimension: an odd last column (row) pairs with itself.
     static func half(_ size: Int) -> Int { (size + 1) / 2 }
+
+    /// The bit-rate input for a stream of `bpp` bits per pixel (averaged over the last frames): 0 at 0.125 bpp, 1 at 1 bpp,
+    /// within -1.5...1.5. The caller keeps bpp within ``qMinBpp``...``qMaxBpp`` (``PearlQuality``).
+    static func qn(_ bpp: Float) -> Float {
+        let q = Float((log(Double(max(bpp, 1e-4))) / log(2.0) + 3.0) / 3.0)
+        return max(-1.5, min(1.5, q))
+    }
+
+    /// The scale input for an upscale from `streamHeight` to `outHeight`: 0 at 1.5 ×, 1 at 2 ×; 1:1 and downscales as 1 ×.
+    static func sn(_ outHeight: Int, _ streamHeight: Int) -> Float {
+        max(-1, min(3, (Float(outHeight) / Float(streamHeight) - 1.5) * 2))
+    }
+
+    /// Layer 1's bias with the two constant inputs folded in: `bias[c] + W[c][q] qn + W[c][scale] sn`.
+    func l1Bias(_ qn: Float, _ sn: Float) -> [Float] {
+        (0..<channels).map { c in l1.bias[c] + l1.weight[c][Self.qInput] * qn + l1.weight[c][Self.scaleInput] * sn }
+    }
 
     static func sigmoid(_ z: Float) -> Float { Float(1 / (1 + exp(-Double(z)))) }
 
@@ -154,13 +186,15 @@ struct PearlNet: Decodable, Sendable {
         return f
     }
 
-    /// The net on the features of a `hw` × `hh` half-size picture: ``headCount`` planes of raw head outputs.
-    func heads(_ features: [[Float]], _ hw: Int, _ hh: Int) -> [[Float]] {
+    /// The net on the features of a `hw` × `hh` half-size picture at the bit-rate input `qn` and the scale input `sn`:
+    /// ``headCount`` planes of raw head outputs.
+    func heads(_ features: [[Float]], _ hw: Int, _ hh: Int, _ qn: Float, _ sn: Float) -> [[Float]] {
         let n = hw * hh
+        let bias = l1Bias(qn, sn)
         var a = [[Float]](repeating: [Float](repeating: 0, count: n), count: channels)
         for p in 0..<n {
             for o in 0..<channels {
-                var v = l1.bias[o]
+                var v = bias[o]
                 for k in 0..<Self.featureCount { v += l1.weight[o][k] * features[k][p] }
                 a[o][p] = max(0, v)
             }
@@ -238,8 +272,10 @@ struct PearlNet: Decodable, Sendable {
     // MARK: The kernel's constants
 
     /// The weights as the net kernel's constant buffer (Android: `glsl()`, GLSL constants put in place of the shaders'
-    /// marker line): each layer's weights row by row, then its biases, in the order l1, dw2, pw2, dw3, head.
+    /// marker line): each layer's weights row by row, then its biases, in the order l1, dw2, pw2, dw3, head. Layer 1 gets the
+    /// ``featureCount`` columns of its weight only and no bias: its bias, with the bit rate and the scale folded in, is the
+    /// features kernel's per-frame `l1Bias` buffer (``l1Bias(_:_:)``).
     var constants: [Float] {
-        [l1, dw2, pw2, dw3, head].flatMap { $0.weight.joined() + $0.bias }
+        l1.weight.flatMap { $0.prefix(Self.featureCount) } + [dw2, pw2, dw3, head].flatMap { $0.weight.joined() + $0.bias }
     }
 }

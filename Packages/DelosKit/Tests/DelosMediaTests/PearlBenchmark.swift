@@ -32,7 +32,7 @@ struct PearlBenchmark {
             let stream = try Self.load(URL(fileURLWithPath: bench).appendingPathComponent("\(name).png"))
             let ours = try PearlTests.upscale(
                 stream, format: .rgba8Unorm, width: theirs.width, height: theirs.height, sharpness: Float(percent) / 100,
-                hdr: false)
+                hdr: false, qn: PearlQuality.usual)
             print(String(format: "PearlBenchmark %@ (%dx%d -> %dx%d, Sharpness %d): PSNR against the device %.2f dB",
                          name, stream.width, stream.height, theirs.width, theirs.height, percent, PearlTests.psnr(ours, theirs)))
         }
@@ -75,7 +75,7 @@ struct PearlBenchmark {
         let source = try ReferenceImage.pattern(width: stream.0, height: stream.1).texture(device)
         let target = try #require(drawer.cache.texture(.rgba8Unorm, width: output.0, height: output.1, usage: [.shaderRead, .shaderWrite]))
         let pearl = MetalPearl(cache: drawer.cache)
-        let passes = try #require(pearl.passes(source: source, into: target, sharpness: 0, hdr: false))
+        let passes = try #require(pearl.passes(source: source, into: target, sharpness: 0, hdr: false, qn: PearlQuality.usual))
         let set = try #require(device.counterSets?.first { $0.name == MTLCommonCounterSet.timestamp.rawValue })
         let description = MTLCounterSampleBufferDescriptor()
         description.counterSet = set
