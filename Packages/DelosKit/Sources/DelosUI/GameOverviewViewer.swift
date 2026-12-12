@@ -233,7 +233,7 @@ struct OverviewViewer: View {
     #if !os(tvOS)
     /// Over the picture, under the dock. Touch: a tap shows or hides the overlay, a double tap in the left or right third
     /// seeks ``OverviewViewerControls/seekStep``. Pointer: a click shows or hides the overlay as a tap does (Play is the
-    /// dock's button); a trackpad's two-finger swipe sideways browses.
+    /// dock's button); a trackpad's two-finger swipe sideways or a tilt-wheel notch moves exactly one item (``WheelPaging``).
     private func tapLayer(_ item: OverviewContent.Media) -> some View {
         let controls = video.controls
         return GeometryReader { proxy in
@@ -253,9 +253,9 @@ struct OverviewViewer: View {
                     }
                 }))
                 #if os(iOS)
-                .gesture(ViewerScrollBrowseGesture(onChange: { follow($0) }, onEnd: { x, velocity in
-                    endSlide(x, predicted: x + velocity * 0.25, width: proxy.size.width)
-                }))
+                .gesture(ViewerWheelGesture(onFollow: { wheelFollow($0) }, onPage: { wheelPage($0, width: proxy.size.width) }))
+                #elseif os(macOS)
+                .background(ViewerWheelMonitor(onFollow: { wheelFollow($0) }, onPage: { wheelPage($0, width: proxy.size.width) }))
                 #endif
         }
         .accessibilityHidden(true)
@@ -366,6 +366,27 @@ struct OverviewViewer: View {
         track.offset = ViewerSlide.follow(x: x, hasNeighbor: neighbor(x) != nil)
     }
 
+    /// The pointer's wheel paging (``ViewerWheelDriver``) follows [forward] points: the item stands off by them, and not at
+    /// all towards a side without an item (the first and last items stop hard, no rubber band).
+    private func wheelFollow(_ forward: Double) {
+        video.controls.onInput()
+        guard !video.slideCommitting, !closing, !session.viewerClosing else { return }
+        let x = -forward
+        track.offset = ViewerSlide.wheelFollow(x: x, hasNeighbor: neighbor(x) != nil)
+    }
+
+    /// The pointer's wheel paging moves one item in [direction] (1 forward, -1 back) or, with 0 or past the first or last
+    /// item, springs back; [width] as in ``endSlide(_:predicted:width:)``.
+    private func wheelPage(_ direction: Int, width: CGFloat) {
+        video.controls.onInput()
+        guard !video.slideCommitting, !closing, !session.viewerClosing else { return }
+        guard let next = ViewerSlide.wheelTarget(index: index, count: media.count, direction: direction) else {
+            withAnimation(reduced ? nil : Motion.spring(400)) { track.offset = 0 }
+            return
+        }
+        slide(to: next, x: direction > 0 ? -1 : 1, width: width)
+    }
+
     /// A sideways swipe let go at [x], heading for [predicted]: past 90 px or half the width ([width]) the item slides
     /// out and the one beside it in (then they swap places without a transition); otherwise it springs back.
     private func endSlide(_ x: CGFloat, predicted: CGFloat, width: CGFloat) {
@@ -376,6 +397,11 @@ struct OverviewViewer: View {
             withAnimation(reduced ? nil : Motion.spring(400)) { track.offset = 0 }
             return
         }
+        slide(to: next, x: x, width: width)
+    }
+
+    /// The item slides out towards the side of [x] (negative: left) and [next] in, then they swap places.
+    private func slide(to next: Int, x: CGFloat, width: CGFloat) {
         let distance = (x < 0 ? -1 : 1) * (width + stage.px(Self.slideGap))
         let capturedIndex = index
         video.slideCommitting = true
@@ -524,6 +550,15 @@ enum ViewerSlide {
     }
 
     static func follow(x: CGFloat, hasNeighbor: Bool) -> CGFloat { hasNeighbor ? x : x * 0.25 }
+
+    /// A wheel's follow of [x] (as ``follow(x:hasNeighbor:)``): none towards a side without an item, the ends stop hard.
+    static func wheelFollow(x: CGFloat, hasNeighbor: Bool) -> CGFloat { hasNeighbor ? x : 0 }
+
+    /// The item a wheel's page in [direction] (1 forward, -1 back, 0 none) brings in, or nil past the first or last item.
+    static func wheelTarget(index: Int, count: Int, direction: Int) -> Int? {
+        let next = index + direction
+        return direction != 0 && (0..<count).contains(next) ? next : nil
+    }
 
     static func canCommit(capturedIndex: Int, currentIndex: Int?, closing: Bool) -> Bool {
         !closing && currentIndex == capturedIndex

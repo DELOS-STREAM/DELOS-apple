@@ -122,9 +122,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
-- **Game info gallery with a trackpad or mouse**: A swipe on a trackpad or a tilt of the mouse wheel now moves the
-  screenshots and the similar games by exactly one item, on iPad and Mac. They no longer fly far ahead or bounce past
-  the first or last item.
+- **Full-screen screenshots and videos with a trackpad or mouse**: In the full-screen viewer, a swipe on a trackpad or a
+  tilt of the mouse wheel now moves to exactly the next or previous screenshot or video, on iPad and now also on Mac. It
+  stops at the first and last one instead of stretching past them.
 - **Game info only opens on purpose**: Scrolling with a trackpad or a mouse wheel over a game's cover on iPad no longer
   opens its game info; the swipe up is for touch screens. Click the Game info label on the cover instead.
 - **Clipboard errors**: When sending or getting the clipboard fails, the message no longer shows technical details,

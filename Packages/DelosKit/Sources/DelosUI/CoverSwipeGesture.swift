@@ -151,29 +151,6 @@ final class CoverScrollRecognizer: UIPanGestureRecognizer, UIGestureRecognizerDe
     }
 }
 
-/// A trackpad's two-finger swipe sideways (or a tilt wheel) over the media viewer: the item follows it ([onChange], the
-/// sideways travel in points), and as it ends [onEnd] gets the travel and the sideways speed (points per second).
-struct ViewerScrollBrowseGesture: UIGestureRecognizerRepresentable {
-    let onChange: (CGFloat) -> Void
-    let onEnd: (CGFloat, CGFloat) -> Void
-
-    func makeUIGestureRecognizer(context: Context) -> CoverScrollRecognizer { CoverScrollRecognizer() }
-
-    func handleUIGestureRecognizerAction(_ recognizer: CoverScrollRecognizer, context: Context) {
-        let t = recognizer.translation(in: recognizer.view)
-        switch recognizer.state {
-        case .began, .changed:
-            // Decided once, at the start: a sideways swipe follows, an upright one is the page's
-            if recognizer.axis.follows(x: t.x, y: t.y) { onChange(t.x) }
-        case .ended:
-            if recognizer.axis.horizontal == true { onEnd(t.x, recognizer.velocity(in: recognizer.view).x) }
-        case .cancelled:
-            if recognizer.axis.horizontal == true { onEnd(0, 0) }
-        default:
-            break
-        }
-    }
-}
 #endif
 
 /// A scroll's first non-zero travel locks its axis, including a vertical scroll that later drifts sideways.

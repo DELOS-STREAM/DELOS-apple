@@ -1,8 +1,7 @@
 import Testing
 @testable import DelosUI
 
-/// Android's WheelPagingTest and WheelPagesTest (`ui/WheelPages.kt`), ported: one swipe pages exactly once, momentum
-/// included, and the row stops hard at both ends.
+/// Android's WheelPagingTest (`ui/WheelPages.kt`), ported: one swipe pages exactly once, momentum included.
 @Suite struct WheelPagingTests {
     private struct Run {
         var paging = WheelPaging(step: 64)
@@ -88,55 +87,31 @@ import Testing
     }
 }
 
-/// A carousel of eight items 120 points apart whose offset ends at 620 points.
-@MainActor @Suite struct CarouselWheelPagerTests {
-    @MainActor private final class Row {
-        var offset = 0.0
-        var seen: [Double] = []
-        lazy var pager = CarouselWheelPager(
-            step: 64, count: 8, stride: 120, maxOffset: 620,
-            offset: { [unowned self] in offset },
-            setOffset: { [unowned self] in offset = $0; seen.append($0) },
-            glide: { [unowned self] to, done in offset = to; seen.append(to); done() })
-        var touch = 0
-
-        /// A trackpad swipe of small steps while held, the lift, then its momentum.
-        func swipe(_ direction: Double) {
-            touch += 1
-            for _ in 0..<12 { pager.scroll(0.15 * direction, held: true, coasting: false, touch: touch) }
-            pager.frame(now: 0, held: false, coasting: true, touch: touch)
-            for _ in 0..<40 { pager.scroll(0.3 * direction, held: false, coasting: true, touch: touch) }
-        }
+/// The viewer's wheel decisions: one item per page, and the first and last items stop hard.
+@Suite struct ViewerWheelTests {
+    @Test func aWheelStopsHardAtTheFirstAndLastItems() {
+        #expect(ViewerSlide.wheelFollow(x: 30, hasNeighbor: false) == 0)
+        #expect(ViewerSlide.wheelFollow(x: -30, hasNeighbor: true) == -30)
+        #expect(ViewerSlide.wheelTarget(index: 0, count: 3, direction: -1) == nil)
+        #expect(ViewerSlide.wheelTarget(index: 2, count: 3, direction: 1) == nil)
     }
 
-    @Test func aSwipeWithItsMomentumMovesExactlyOneItem() {
-        let row = Row()
-        row.swipe(1)
-        #expect(row.offset == 120)
-        #expect(row.seen.allSatisfy { $0 >= 0 && $0 <= 120 })
-        row.swipe(1)
-        #expect(row.offset == 240)
-        row.swipe(-1)
-        #expect(row.offset == 120)
+    @Test func aWheelsPageBringsInExactlyTheNeighbour() {
+        #expect(ViewerSlide.wheelTarget(index: 1, count: 3, direction: 1) == 2)
+        #expect(ViewerSlide.wheelTarget(index: 1, count: 3, direction: -1) == 0)
+        #expect(ViewerSlide.wheelTarget(index: 1, count: 3, direction: 0) == nil)
     }
 
-    @Test func theLastItemStaysPut() {
-        let row = Row()
-        row.offset = 620
-        row.swipe(1)
-        #expect(row.seen.allSatisfy { $0 == 620 })
-    }
-
-    @Test func theFirstItemStaysPut() {
-        let row = Row()
-        row.swipe(-1)
-        #expect(row.seen.allSatisfy { $0 == 0 })
-    }
-
-    @Test func fromTheEndASwipeBackGoesToTheItemBeforeTheOneNearestTheAnchor() {
-        let row = Row()
-        row.offset = 620
-        row.swipe(-1)
-        #expect(row.offset == 480)
+    @MainActor @Test func theDriverPagesOnceForASwipeAndItsMomentum() {
+        let driver = ViewerWheelDriver()
+        var pages: [Int] = []
+        var follows: [Double] = []
+        driver.onPage = { pages.append($0) }
+        driver.onFollow = { follows.append($0) }
+        for _ in 0..<12 { driver.scroll(0.15, held: true, coasting: false, touch: 1) }
+        driver.frame(now: 0, held: false, coasting: true, touch: 1)
+        for _ in 0..<40 { driver.scroll(0.3, held: false, coasting: true, touch: 1) }
+        #expect(pages == [1])
+        #expect(follows.allSatisfy { $0 >= 0 && $0 <= wheelPageStep * WheelPaging.follow })
     }
 }
