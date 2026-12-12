@@ -5,7 +5,7 @@ import Testing
 @testable import DelosData
 
 let diagnosticsInfo = DeviceInfo(
-    delosVersion: "0.1.0", buildType: "release", buildNumber: "100", deviceKind: "iPhone", model: "iPhone17,1", system: "iOS 26.1",
+    delosVersion: "1.7.0", buildType: "release", buildNumber: "100", deviceKind: "iPhone", model: "iPhone17,1", system: "iOS 26.1",
     systemBuild: "23B85", chip: "Apple A18 Pro", architecture: "arm64", gpu: "Apple A18 Pro GPU", screen: "2622x1206 at 120 Hz, scale 3.0",
     network: "Wi-Fi", locale: "en-US", timeZone: "UTC+01:00",
     settings: [("Codec", "hevc"), ("Resolution", "1920x1080"), ("Frame rate", "60"), ("HDR", "off")])
@@ -17,7 +17,7 @@ let diagnosticsInfo = DeviceInfo(
 
     @Test func theDeviceBlockListsTheFactsOneLineEach() {
         let text = diagnosticsInfo.format()
-        #expect(text.contains("Delos: 0.1.0 (release), build 100"))
+        #expect(text.contains("Delos: 1.7.0 (release), build 100"))
         #expect(text.contains("Device: iPhone (iPhone17,1)"))
         #expect(text.contains("System: iOS 26.1, build 23B85"))
         #expect(text.contains("  Codec: hevc"))
@@ -212,7 +212,7 @@ let diagnosticsInfo = DeviceInfo(
 @Suite struct IssueURLTests {
     private let draft = IssueDraft(
         title: "Crash: NSInvalidArgumentException: boom", whatHappened: "Delos stopped unexpectedly the last time.\nIt was reported from the app.",
-        device: "iPhone iPhone17,1, iOS 26.1", build: "Delos 0.1.0 (release), build 100", streamSettings: "Codec hevc, Frame rate 60",
+        device: "iPhone iPhone17,1, iOS 26.1", build: "Delos 1.7.0 (release), build 100", streamSettings: "Codec hevc, Frame rate 60",
         logs: "NSInvalidArgumentException: boom\nat DelosUI.Foo.bar() (DELOS)", area: "Other")
     private let link = "https://delos-reports.example.workers.dev/r/AbCdEfGhIjKlMnOpQrStUv"
 
@@ -286,7 +286,7 @@ let diagnosticsInfo = DeviceInfo(
         let draft = ProblemIssue.draft(crash, info: diagnosticsInfo, attachment: .file(name: "f.txt", folder: "the Downloads folder"))
         #expect(draft.title == "Crash: NSInvalidArgumentException: boom (at DelosUI.Frame1.run)")
         #expect(draft.device == "iPhone iPhone17,1, iOS 26.1")
-        #expect(draft.build == "Delos 0.1.0 (release), build 100")
+        #expect(draft.build == "Delos 1.7.0 (release), build 100")
         #expect(draft.streamSettings == "Codec hevc, Resolution 1920x1080, Frame rate 60, HDR off")
         #expect(draft.area == "Other" && draft.logLink == nil)
         #expect(draft.attachmentNote.contains("`f.txt` in the Downloads folder"))

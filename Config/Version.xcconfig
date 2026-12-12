@@ -1,4 +1,8 @@
 // The version of DELOS, shared by the app and its Top Shelf extension (an extension must carry the app's version).
+// Versions are unified across platforms (owner, 2026-12-12): MARKETING_VERSION is the same as DELOS for Android's
+// versionName, and CURRENT_PROJECT_VERSION follows Android's versionCode, MAJOR * 10000 + MINOR * 100 + PATCH.
+// A second upload of the same version to App Store Connect appends a counter (10700.1, 10700.2), since every upload
+// needs a higher build number. See CONTRIBUTING.md, "Versions".
 
-MARKETING_VERSION = 0.1.0
-CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 1.7.0
+CURRENT_PROJECT_VERSION = 10700

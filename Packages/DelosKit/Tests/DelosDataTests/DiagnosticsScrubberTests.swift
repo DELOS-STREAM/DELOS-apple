@@ -104,7 +104,7 @@ import Testing
     @Test func anOrdinaryLogLineIsLeftAloneAndScrubbingTwiceChangesNothingMore() {
         let line = "2026-11-10 12:34:56.789 I/Stream [main] Negotiated video: HEVC 4:2:0 10-bit (HDR) 1920x1080 at 120 fps, bitrate 80000 kbps"
         #expect(scrub(line) == line)
-        #expect(scrub("Process started: Delos 0.1.0 (debug), build 1, pid 12345") == "Process started: Delos 0.1.0 (debug), build 1, pid 12345")
+        #expect(scrub("Process started: Delos 1.7.0 (debug), build 1, pid 12345") == "Process started: Delos 1.7.0 (debug), build 1, pid 12345")
         let once = scrub("poll Meiton-PC (192.168.0.200:47989) https://192.168.0.200:47984/applist?uniqueid=0123456789abcdef mac 00:1A:2B:3C:4D:5E")
         #expect(scrub(once) == once)
     }

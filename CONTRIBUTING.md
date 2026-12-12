@@ -56,6 +56,15 @@ A feature or fix is built and merged on Android first, then ported here 1:1. Par
 in the same step: the fields are set, every Missing or Partial platform gets a task issue in its repository attached as a
 sub-issue, and when an Apple port lands its sub-issue is closed with the commit and the Apple field flips to Done.
 
+## Versions
+
+DELOS has one version on every platform (owner, 2026-12-12): DELOS for Apple, Android and Linux release under the same
+number, and Android sets it (DELOS-android `docs/VERSIONING.md` holds the policy). The first release of DELOS for Apple is
+1.7.0. `Config/Version.xcconfig` holds `MARKETING_VERSION` (the version, for example `1.7.0`) and
+`CURRENT_PROJECT_VERSION` (the build number, Android's `versionCode`: MAJOR × 10000 + MINOR × 100 + PATCH, so 1.7.0 is
+`10700`). App Store Connect needs a higher build number for every upload; a second upload of the same version appends a
+counter (`10700.1`, `10700.2`). A version bump happens only when the owner announces a release.
+
 ## Pull requests
 
 Please discuss in an issue first: the app is being written from scratch, and most areas are not settled yet. Keep pull
