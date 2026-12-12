@@ -512,7 +512,10 @@ A PlayStation stream setting up its voice-chat session showed the dial by itself
 setup on its own does not hold a key back: the interface sounds and a stream set their session without moving the
 volume, so iOS reports nothing then and the first key's report is the first with that setup; taking it for the setup's
 own volume showed the dial only from the second key (owner's iPad, 2026-12-05). When the app's own changes end
-(`AudioSessionChanges.endedNotification`), the session's volume and setup become the next key's baseline at once.
+(`AudioSessionChanges.endedNotification`), the session's volume and setup become the next key's baseline at once. The end
+is posted on a queue of its own, never on the thread that changed the session: the dial's observer runs on the main
+thread, and a change waiting for it while the main thread waited for that change (the audio restarter's activation while
+a console stream stopped) hung the Disconnect for good (owner's iPad, 2026-12-12).
 
 Limits: iOS reports the volume, not the key, so Volume Up at full and Volume Down at zero show nothing, a key within 0.5 s
 of a session change (2 s when it changed the setup) shows nothing, and the dial shows the percentage of iOS's 16 steps

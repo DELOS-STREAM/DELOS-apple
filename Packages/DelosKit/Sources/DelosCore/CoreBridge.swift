@@ -202,8 +202,9 @@ enum CoreBridge {
     }
 }
 
-/// Runs a blocking call of the core on its own thread, so it does not hold a thread of Swift's cooperative pool.
-func runOnCoreThread<Result: Sendable>(
+/// Runs a blocking call on its own thread, so it does not hold a thread of Swift's cooperative pool: the core's start and
+/// stop, and the blocking steps of a console stream's stop.
+public func runOnCoreThread<Result: Sendable>(
     _ name: String, _ body: @escaping @Sendable () -> Result
 ) async -> Result {
     await withCheckedContinuation { continuation in

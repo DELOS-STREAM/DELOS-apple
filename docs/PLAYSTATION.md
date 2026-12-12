@@ -70,6 +70,16 @@ at most (`PlayStationStreamTarget.stepDownRequest`, Android's automatic step-dow
 automatic bitrate then takes the 720p ceiling, a fixed one is kept. The constants are Android's `POOR_MS`, `SILENCE_MS`,
 `RECONNECT_MS` and `MAX_QUIET_RECONNECTS`.
 
+## Stop
+
+As Android's `PsConnection.stop`, which `DelosStreamActivity`'s stop thread runs, `PlayStationLiveStream.stop` keeps its
+blocking steps off the main thread: the microphone's engine and, after the session is closed, the decoder and the audio
+output (`Receiver.cleanup`), whose stop waits for a restart of its engine in progress. Each step is logged with its time
+(`Stop: <step> in N ms`, tag `PlayStation`), and a stop that takes longer than 2 s is logged while it hangs
+(`slowStopWarning`, Android's `STOP_WARN_MS`). On the main thread, the microphone's engine stopping changed the audio
+route, the audio output's restart then waited for the main thread, which waited for that restart, and the Disconnect hung
+until the system ended the app (owner's iPad, 2026-12-12).
+
 ## Platform limits
 
 | Area | Apple | Reason |

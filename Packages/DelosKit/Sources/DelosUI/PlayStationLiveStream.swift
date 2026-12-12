@@ -177,19 +177,34 @@ final class PlayStationLiveStream: StreamSteps {
         }
     }
 
+    /// Ends the stream (PsConnection.stop of DELOS for Android, which its stop thread runs): the blocking steps (the
+    /// microphone's engine; the decoder and the audio output, whose stop waits for a restart of its engine in progress)
+    /// run off the main thread, and each step is logged with its time, so a stop that hangs shows the last one that
+    /// finished. A stop that takes longer than ``stopWarnMs`` is logged while it hangs, as a PC stream's.
     func stop() async {
         stopped = true
         reconnecting?.cancel()
         reconnecting = nil
-        microphone?.stop()
-        microphone = nil
-        keepAlive?.cancel()
-        keepAlive = nil
-        controls.stream = nil
-        current.stream = nil
-        await session.close()
-        receiver.cleanup()
-        audioSession.restore()
+        DiagLog.i("PlayStation", "Stopping the stream")
+        await slowStopWarning(limitMs: stopWarnMs, warn: { DiagLog.w("Stream", $0) }) {
+            var steps = StopSteps()
+            if let microphone {
+                self.microphone = nil
+                await runOnCoreThread("DELOS PlayStation microphone stop") { microphone.stop() }
+                steps.done("microphone stopped")
+            }
+            keepAlive?.cancel()
+            keepAlive = nil
+            controls.stream = nil
+            current.stream = nil
+            await session.close()
+            steps.done("console session closed")
+            let receiver = receiver
+            await runOnCoreThread("DELOS PlayStation stop") { receiver.cleanup() }
+            steps.done("video and audio released")
+            audioSession.restore()
+            steps.done("audio session restored")
+        }
         emit.finish()
     }
 
@@ -515,12 +530,31 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         events.yield(.terminated(.error(-1)))
     }
 
+    /// Off the main thread (``PlayStationLiveStream/stop()``): the audio output's stop waits for a restart of its engine in
+    /// progress.
     func cleanup() {
+        var steps = StopSteps()
         video.cleanup()
+        steps.done("video output released")
         audio.stop()
+        steps.done("audio output stopped")
         // The stream is closed: no unit comes any more, and the ones waiting finish before the decoder goes
         audioQueue.sync {}
+        steps.done("audio units drained")
         audio.cleanup()
+        steps.done("audio output released")
+    }
+}
+
+/// Logs the steps of a console stream's stop with the time each took, so a stop that hangs shows the last one that finished
+/// (the Disconnect that hung on the owner's iPad, 2026-12-12, logged nothing after its start).
+private struct StopSteps {
+    private var last = ContinuousClock.now
+
+    mutating func done(_ step: String) {
+        let now = ContinuousClock.now
+        DiagLog.i("PlayStation", "Stop: \(step) in \(Int(last.duration(to: now) / .milliseconds(1))) ms")
+        last = now
     }
 }
 

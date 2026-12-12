@@ -24,7 +24,7 @@ unless the user starts it**: there is no analytics, no automatic upload, no acco
 |---|---|---|
 | Process start | `App` | version, build type, build, pid |
 | Streaming core | `Core` | the core's own log messages (connection stages, RTSP, errors), at most 60 a second |
-| Stream session | `Stream` | started, negotiated video (codec, chroma, HDR, size, rate, bitrate), encryption, start failed or cancelled, stopped, the result of a failed stream, the PC closing it |
+| Stream session | `Stream` | started, negotiated video (codec, chroma, HDR, size, rate, bitrate), encryption, start failed or cancelled, stopped, a stop that takes longer than 2 s (while it hangs and when it ends), each step of leaving a stream with its time (a console stream's stop steps under `PlayStation`), the result of a failed stream, the PC closing it |
 | Toasts | `Toast` | every warning and error toast |
 | Displays | `Display` | each display at the start and whenever one connects, disconnects or changes mode: the system's name, role, size, scale, refresh rate |
 | Problems and reports | `Problem`, `Report`, `Crash` | an offer, its handling, an upload's outcome (never the link or the text), an uncaught exception |

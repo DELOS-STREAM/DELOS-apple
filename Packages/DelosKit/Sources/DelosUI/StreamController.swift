@@ -1777,10 +1777,19 @@ final class StreamController {
         let task = Task { @MainActor [weak self] in
             defer { running.end() }
             let began = ContinuousClock.now
-            if psRest { await psActions?.restMode() }
+            // Each step with its time since the leaving began, so a leaving that hangs shows the last step that finished
+            func logStep(_ step: String) {
+                DiagLog.i("Stream", "Leaving: \(step) after \(Int(began.duration(to: .now) / .milliseconds(1))) ms")
+            }
+            DiagLog.i("Stream", quit ? "Leaving: Quit app" : "Leaving: Disconnect")
+            if psRest {
+                await psActions?.restMode()
+                logStep("rest mode asked")
+            }
             guard let owner = self else { return }
             let stopped = owner.endAttempt()
             await stopped.value
+            logStep("stream stopped")
             if quit && !psRest {
                 guard await steps.quitApp() else {
                     self?.phase = .failed(StreamText.quitFailure(appName: steps.appName))
@@ -1793,6 +1802,7 @@ final class StreamController {
             // The exit scene plays out before the library comes back
             try? await ContinuousClock().sleep(until: began.advanced(by: hold))
             self?.phase = .ended
+            logStep("back to the library")
         }
         leaving = task
         await task.value

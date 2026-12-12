@@ -66,6 +66,9 @@ final class AudioRestarter: Sendable {
     func handle(_ event: Event) -> Bool {
         // Serialize probes with each other and with setWanted(false), including activation and engine.start().
         // stop() therefore waits for an in-flight restart before stopping the engine, never the other way around.
+        // Nothing under the lock may wait for a thread that can wait for it: the end of an activation waited for the
+        // volume dial's observer on the main thread, which was stopping a console stream and waited for this lock, and
+        // the Disconnect hung (owner's iPad, 2026-12-12; AudioSessionChanges now posts its end without waiting).
         state.withLock { state -> Bool in
             switch event {
             case let .probe(samples, callbacks):

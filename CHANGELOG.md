@@ -118,6 +118,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **Smooth Balanced and Lowest latency on iPad**: Frames that arrived just as the screen asked for a picture could miss
   their refresh, so the picture skipped in short bursts. They are now shown on time, without giving up the shorter delay.
 - **PlayStation streaming**: Fixed a crash that could interrupt a stream when audio and video arrived close together.
+- **Leaving a PlayStation stream**: Disconnect could freeze on the exit screen until the app was closed. The library now
+  comes back as it should.
 
 - **PlayStation sound and Network value in busy scenes**: At a high bitrate a console stream no longer falls behind, so
   the sound no longer stutters and the picture no longer lags. The Network value in the statistics shows the real

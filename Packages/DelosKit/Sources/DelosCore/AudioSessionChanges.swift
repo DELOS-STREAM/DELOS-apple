@@ -20,8 +20,14 @@ public enum AudioSessionChanges {
 
     private static let state = Mutex(State())
 
-    /// Posted after the app's own changes end (none still runs), on the thread of the last one.
+    /// Posted after the app's own changes end (none still runs), on ``notifications``.
     public static let endedNotification = Notification.Name("DelosAudioSessionChangesEnded")
+    /// The queue ``endedNotification`` is posted on, one after another. A change never waits for an observer: an observer
+    /// with a queue (the volume dial's is the main queue) makes the posting thread wait until it ran, and a change can run
+    /// while the main thread waits for it, as the audio restarter's activation under the lock that stopping a console
+    /// stream on the main thread waited for. Posted on the changing thread, that wait hung the Disconnect for good
+    /// (owner's iPad, 2026-12-12).
+    static let notifications = DispatchQueue(label: "io.github.meitoncz.delos.audio.session-changes")
 
     /// Runs [change] on the audio session, marked as the app's own change.
     @discardableResult
@@ -33,7 +39,7 @@ public enum AudioSessionChanges {
                 $0.ended = .now
                 return $0.running == 0
             }
-            if idle { NotificationCenter.default.post(name: endedNotification, object: nil) }
+            if idle { notifications.async { NotificationCenter.default.post(name: endedNotification, object: nil) } }
         }
         return try change()
     }
