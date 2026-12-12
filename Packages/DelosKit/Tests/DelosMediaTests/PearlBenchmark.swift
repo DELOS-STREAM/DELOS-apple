@@ -6,8 +6,10 @@ import Testing
 @testable import DelosMedia
 
 /// DELOS Pearl's GPU time on this machine and its output against DELOS for Android's on a device. The GPU time
-/// (``gpuTimes(stream:output:drawer:)``) is that of Pearl's compute pass and of each of its kernels alone, for the common
-/// stream and output sizes; nothing about the machine's speed is asserted.
+/// (``gpuTimes(stream:output:drawer:steps:)``) is that of Pearl's compute pass and of each of its kernels alone, for the
+/// common stream and output sizes, without the steps around the net and with every step the app runs (as in a stream at
+/// QP 28 with DELOS Tide: the same picture again, the CDEF, the still blend and the carry without motion; Android's
+/// `PearlGpuInstrumentation`); nothing about the machine's speed is asserted.
 ///
 /// With `DELOS_PEARL_DEVICE` set to a folder of Android's `PearlDumpInstrumentation` output (`<name>_s<sharpness>.png`, the
 /// device's Pearl of `<name>.png` at that Sharpness, 8-bit SDR), every such picture is made again here from `<name>.png`
@@ -41,11 +43,13 @@ struct PearlBenchmark {
     @Test func pearlsGPUTime() throws {
         let drawer = try UpscalerGPU.drawer()
         for (stream, output) in [((1280, 720), (1920, 1080)), ((1920, 1080), (2752, 1548)), ((1920, 1080), (3840, 2160))] {
-            let times = try Self.gpuTimes(stream: stream, output: output, drawer: drawer)
-            let passes = times.passes.map { String(format: "%@ %.3f", $0.name, $0.median * 1000) }.joined(separator: ", ")
-            print(String(format: "PearlBenchmark GPU %dx%d -> %dx%d (%@): median %.3f ms, p95 %.3f ms; passes alone %.3f ms (%@)",
-                         stream.0, stream.1, output.0, output.1, drawer.device.name, times.median * 1000, times.p95 * 1000,
-                         times.passes.reduce(0) { $0 + $1.median } * 1000, passes))
+            for steps in [false, true] {
+                let times = try Self.gpuTimes(stream: stream, output: output, drawer: drawer, steps: steps)
+                let passes = times.passes.map { String(format: "%@ %.3f", $0.name, $0.median * 1000) }.joined(separator: ", ")
+                print(String(format: "PearlBenchmark GPU %dx%d -> %dx%d (%@)%@: median %.3f ms, p95 %.3f ms; passes alone %.3f ms (%@)",
+                             stream.0, stream.1, output.0, output.1, drawer.device.name, steps ? " with the steps" : "",
+                             times.median * 1000, times.p95 * 1000, times.passes.reduce(0) { $0 + $1.median } * 1000, passes))
+            }
         }
     }
 
@@ -69,13 +73,25 @@ struct PearlBenchmark {
     /// each of its kernels alone in its own encoder. The runs go one at a time after a burst that brings the GPU to its
     /// working clock; the best of five rounds keeps out other work on the GPU (simulators, the app).
     static func gpuTimes(
-        stream: (Int, Int), output: (Int, Int), drawer: MetalFrameDrawer
+        stream: (Int, Int), output: (Int, Int), drawer: MetalFrameDrawer, steps: Bool = false
     ) throws -> (median: Double, p95: Double, passes: [(name: String, median: Double)]) {
         let device = drawer.device
         let source = try ReferenceImage.pattern(width: stream.0, height: stream.1).texture(device)
         let target = try #require(drawer.cache.texture(.rgba8Unorm, width: output.0, height: output.1, usage: [.shaderRead, .shaderWrite]))
         let pearl = MetalPearl(cache: drawer.cache)
-        let passes = try #require(pearl.passes(source: source, into: target, sharpness: 0, hdr: false, qn: PearlQuality.usual))
+        // With the steps: a stream at QP 28 (Qstep 16) with DELOS Tide; the second picture has the first as its history
+        let frame = steps ? MetalPearl.Frame(meanQstep: 16, tide: true, samePicture: true) : MetalPearl.Frame()
+        if steps {
+            let command = try #require(drawer.queue.makeCommandBuffer())
+            let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
+            #expect(pearl.encode(source: source, into: target, sharpness: 0, hdr: false, qn: PearlQuality.usual, frame: frame,
+                                 encoder: encoder))
+            encoder.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+        }
+        let passes = try #require(pearl.passes(
+            source: source, into: target, sharpness: 0, hdr: false, qn: PearlQuality.usual, frame: frame))
         let set = try #require(device.counterSets?.first { $0.name == MTLCommonCounterSet.timestamp.rawValue })
         let description = MTLCounterSampleBufferDescriptor()
         description.counterSet = set

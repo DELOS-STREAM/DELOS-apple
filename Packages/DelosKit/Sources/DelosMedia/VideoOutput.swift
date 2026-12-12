@@ -128,21 +128,24 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
             frame.append(contentsOf: UnsafeBufferPointer(
                 start: bytes.baseAddress?.assumingMemoryBound(to: UInt8.self), count: bytes.count))
         }
-        readQp(frame)
+        let hostTimeUs = unit.presentationTimeUs
+        readQp(frame, ptsUs: hostTimeUs)
         let keyFrame = unit.isIDRFrame
         // Each key frame is where the picture's description may change: the host's HDR mode and metadata are read then
         if keyFrame { updateHDR(unit.hdrActive) }
-        let hostTimeUs = unit.presentationTimeUs
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
         let accepted = sample.map { renderer.enqueue($0) } ?? false
         if let perf { perf.submitted(seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000) }
         return accepted ? .ok : .needIDRFrame
     }
 
-    /// The assembled frame's quantiser for DELOS Pearl (Android `submitDecodeUnit`'s `streamQp.add`), and its 5 s summary.
-    private func readQp(_ unit: [UInt8]) {
+    /// The assembled frame's quantiser for DELOS Pearl (Android `submitDecodeUnit`'s `streamQp.add`), the presentation time
+    /// `ptsUs` its picture goes into the decoder with (`streamQp.queued`: Pearl finds the drawn picture's record by it,
+    /// ``StreamQp/drawn(ptsUs:)``), and its 5 s summary.
+    private func readQp(_ unit: [UInt8], ptsUs: UInt64?) {
         guard let qp = pearlQuality?.qp else { return }
         unit.withUnsafeBytes { qp.add($0) }
+        if let ptsUs { qp.queued(ptsUs: ptsUs) }
         if let line = qp.takeSummary(nowMs: DispatchTime.now().uptimeNanoseconds / 1_000_000) { DiagLog.i("Stream", line) }
     }
 
@@ -169,7 +172,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         statistics.record(frameNumber: UInt32(truncatingIfNeeded: frameNumber), bytes: frame.count, hostLatencyTenths: 0, hdr: hdr,
                           completeUs: DispatchTime.now().uptimeNanoseconds / 1000)
         pearlQuality?.add(frameNumber: frameNumber, bytes: frame.count)
-        readQp(frame)
+        readQp(frame, ptsUs: hostTimeUs)
         if keyFrame, hdr != hdrActive { hdrActive = hdr; renderer.setHDR(hdr) }
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
         let accepted = sample.map { renderer.enqueue($0) } ?? false

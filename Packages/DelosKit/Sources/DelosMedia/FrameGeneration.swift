@@ -208,70 +208,29 @@ struct TidePlan {
 /// picture (about 15-20 % of the cells, measured on the Odin). Without this rule fast motion feeds Tide a pair with almost
 /// no motion and then a jump, so only slow motion looked smooth. Storage is allocated once, never per frame.
 struct FramePictureCadence {
-    private static let columns = TideDecisions.CELLS_X, rows = TideDecisions.CELLS_Y, samplesPerCell = 16 * 3
-    private var samples = [UInt16](repeating: 0, count: Self.columns * Self.rows * Self.samplesPerCell)
-    private var dimensions = SIMD2<Int>.zero
-    private var format: OSType = 0
-    private var valid = false
+    /// The grid of samples of the decoded frames (Android Tide's `PictureChange`).
+    private var change = PictureChange()
     private var lastPictureCells = 0
     private var lastWasRepeat = false
-    /// The latest test's summed mean difference, Android DIFF's G channel (per cell the mean of the samples' largest
-    /// channel difference, ×4, as a byte), summed over the cells: how far the picture moved (Tide.java:366-370).
+    /// The latest test's summed mean difference (``PictureChange/Difference/error``): how far the picture moved
+    /// (Tide.java:366-370).
     private(set) var error = 0
 
-    mutating func reset() { valid = false; lastPictureCells = 0; lastWasRepeat = false; error = 0 }
+    mutating func reset() { change.forget(); lastPictureCells = 0; lastWasRepeat = false; error = 0 }
 
     mutating func isNew(_ buffer: CVPixelBuffer) -> Bool {
-        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
-        let format = CVPixelBufferGetPixelFormatType(buffer)
-        let wide = format == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-            || format == kCVPixelFormatType_420YpCbCr10BiPlanarFullRange
-        guard CVPixelBufferGetPlaneCount(buffer) == 2, width > 0, height > 0,
-              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { reset(); return true }
-        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-        guard let luma = CVPixelBufferGetBaseAddressOfPlane(buffer, 0),
-              let chroma = CVPixelBufferGetBaseAddressOfPlane(buffer, 1) else { reset(); return true }
-        let first = !valid || dimensions != SIMD2(width, height) || self.format != format
-        dimensions = SIMD2(width, height)
-        self.format = format
-        valid = true
-        let yStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
-        let uvStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1)
-        let chromaWidth = CVPixelBufferGetWidthOfPlane(buffer, 1)
-        let chromaHeight = CVPixelBufferGetHeightOfPlane(buffer, 1)
-        func code(_ row: UnsafeMutableRawPointer, _ index: Int) -> UInt16 {
-            wide ? row.assumingMemoryBound(to: UInt16.self)[index] >> 8
-                : UInt16(row.assumingMemoryBound(to: UInt8.self)[index])
+        guard change.sample(buffer) else {
+            // The first frame (or one of a new size or format, or one that could not be read): no pair to compare
+            change.keepNewest()
+            lastPictureCells = 0
+            lastWasRepeat = false
+            error = 0
+            return true
         }
-        var changed = 0, error = 0
-        for cy in 0..<Self.rows {
-            for cx in 0..<Self.columns {
-                var largest = 0, sum = 0
-                for sy in 0..<4 {
-                    let y = min(height - 1, (cy * 4 + sy) * height / (Self.rows * 4))
-                    let yRow = luma + y * yStride
-                    let uvRow = chroma + min(chromaHeight - 1, y / 2) * uvStride
-                    for sx in 0..<4 {
-                        let x = min(width - 1, (cx * 4 + sx) * width / (Self.columns * 4))
-                        let uv = min(chromaWidth - 1, x / 2) * 2
-                        let offset = ((cy * Self.columns + cx) * 16 + sy * 4 + sx) * 3
-                        let yCode = code(yRow, x), cb = code(uvRow, uv), cr = code(uvRow, uv + 1)
-                        let m = max(abs(Int(samples[offset]) - Int(yCode)),
-                                    abs(Int(samples[offset + 1]) - Int(cb)), abs(Int(samples[offset + 2]) - Int(cr)))
-                        largest = max(largest, m)
-                        sum += m
-                        samples[offset] = yCode
-                        samples[offset + 1] = cb
-                        samples[offset + 2] = cr
-                    }
-                }
-                // A cell changed when a sample moved by more than 3 of 255 (DIFF's R ×8 above 24)
-                if largest > 3 { changed += 1 }
-                error += min(255, (sum + 2) / 4)
-            }
-        }
-        self.error = error
-        if first { lastPictureCells = changed; lastWasRepeat = false; return true }
+        change.compareNewest()
+        change.keepNewest()
+        let changed = change.difference.changed
+        error = change.difference.error
         let refinement = TideDecisions.refinement(
             changed: changed, lastWasRepeat: lastWasRepeat, lastPictureCells: lastPictureCells)
         let repeated = TideDecisions.repeated(changed: changed, refinement: refinement)

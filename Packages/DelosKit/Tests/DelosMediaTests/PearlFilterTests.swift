@@ -350,6 +350,17 @@ import Testing
             "FEATURES": Float(PearlNet.featureCount), "FEATURE_SCALE": PearlNet.featureScale, "GRID": Float(PearlNet.grid),
             "MAX_CHANNELS": Float(PearlNet.maxChannels), "MAX_HEADS": Float(PearlNet.parameterCount + PearlNet.residualCount),
             "TILE": Float(MetalPearl.tile),
+            // The steps around the net (PearlSteps)
+            "CDEF_BLOCK": Float(PearlSteps.cdefBlock), "CDEF_CELL": Float(PearlSteps.cdefCell),
+            "CDEF_SECONDARY": PearlSteps.cdefSecondary, "CDEF_DAMPING": PearlSteps.cdefDamping,
+            "CDEF_EDGE_LO": PearlSteps.cdefEdgeLo, "CDEF_EDGE_HI": PearlSteps.cdefEdgeHi, "CARRY_LIMIT": PearlSteps.carryLimit,
+            "CARRY_ENERGY_LO": PearlSteps.carryEnergyLo, "CARRY_ENERGY_HI": PearlSteps.carryEnergyHi,
+            "CARRY_FLOOR": PearlSteps.carryFloor, "DEBAND_RADIUS": PearlSteps.debandRadius,
+            "DEBAND_DITHER": PearlSteps.debandDither, "GRAIN_MID_LO": PearlSteps.grainMidLo, "GRAIN_MID_HI": PearlSteps.grainMidHi,
+            "GRAIN_RATIO_LO": PearlSteps.grainRatioLo, "GRAIN_RATIO_HI": PearlSteps.grainRatioHi,
+            "GRAIN_EDGE_LO": PearlSteps.grainEdgeLo, "GRAIN_EDGE_HI": PearlSteps.grainEdgeHi, "GRAIN_FLOOR": PearlSteps.grainFloor,
+            "GRAIN_TILE": Float(PearlSteps.grainTileSize), "GRAIN_DARK_LO": PearlSteps.grainDarkLo,
+            "GRAIN_DARK_HI": PearlSteps.grainDarkHi,
         ]
         #expect(Set(found.keys) == Set(expected.keys))
         for (name, value) in expected {
@@ -365,5 +376,14 @@ import Testing
         let pairs = String(taps.1).matches(of: /int2\((-?\d+), (-?\d+)\)/).map { (Int(String($0.1))!, Int(String($0.2))!) }
         #expect(pairs.count == PearlFilter.taps.count)
         #expect(zip(pairs, PearlFilter.taps).allSatisfy { $0.0 == $1.x && $0.1 == $1.y })
+
+        // The CDEF's directions, two cells per block each way, the cells around the block its apron
+        #expect(PearlSteps.cdefBlock == 2 * PearlSteps.cdefCell && PearlSteps.cdefApron == PearlSteps.cdefCell)
+        let dirs = try #require(source.firstMatch(of: /constant int4 CDEF_DIRS\[8\] = \{([^;]*)\};/))
+        let fours = String(dirs.1).matches(of: /int4\((-?\d+), (-?\d+), (-?\d+), (-?\d+)\)/)
+            .map { [Int(String($0.1))!, Int(String($0.2))!, Int(String($0.3))!, Int(String($0.4))!] }
+        #expect(fours == PearlSteps.cdefDirs)
+        // The hash's multipliers are the reference's
+        for k in ["0x8DA6B343u", "0xD8163841u", "0xCB1AB31Fu", "0x7FEB352Du", "0x846CA68Bu"] { #expect(source.contains(k), "\(k)") }
     }
 }

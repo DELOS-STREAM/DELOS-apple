@@ -53,6 +53,9 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   can keep the game beside the cutout, or draw it under the cutout with Whole screen. (requested on Discord)
 - **DELOS Pearl upscaler**: The DELOS team's own upscaler keeps edges, text and fine detail sharp while calming the
   blocks and noise of compression. Sharpen only and supersampling are there too.
+- **DELOS Pearl cleans compression ringing and flicker better**: Pearl calms the ringing next to edges, keeps still parts
+  of the picture steady from frame to frame, and with DELOS Tide on keeps fine detail across frames. A repeated frame
+  shows the last picture again instead of being worked on twice.
 - **DELOS Tide frame generation**: DELOS Tide makes extra frames between two real pictures, so motion looks much
   smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or

@@ -51,6 +51,10 @@ struct UpscaleRequest {
     var sequence: Int
     /// DELOS Pearl's bit-rate input for this frame (``PearlQuality/qn``).
     var qn: Float
+    /// The stream's quantiser records for DELOS Pearl's steps (``PearlQuality/qp``; nil: none) and the frame's presentation
+    /// time in microseconds, which finds its record (``StreamQp/drawn(ptsUs:)``).
+    var qp: StreamQp? = nil
+    var ptsUs: UInt64? = nil
 }
 
 /// What a drawing through the upscaler did, for the renderer's statistics and load decisions.
@@ -89,6 +93,11 @@ final class MetalFrameDrawer: @unchecked Sendable {
     /// Sharpen only's output at the stream's size.
     private var sharpenedTexture: (any MTLTexture)?
     private var upscaled: (key: UpscaleKey, picture: UpscaledPicture)?
+    /// DELOS Pearl's test before it shows a near-empty frame's previous picture again (``PearlSteps/reuseNearEmpty``) and
+    /// the decoded frame of the picture Pearl last drew, its reference (Android DelosOutput's `pearlRepeat`). The grids are
+    /// read only for a frame below the mean: the reference is kept as its decoded frame, not as its grid.
+    private var pearlRepeat = PictureChange()
+    private var pearlReference: CVPixelBuffer?
     private var drawn = 0
     /// What the last drawing through the upscaler did; nil when it was drawn directly.
     private(set) var lastReport: UpscaleReport?
@@ -183,9 +192,19 @@ final class MetalFrameDrawer: @unchecked Sendable {
         // With Tide the picture goes into its ring; its luma and the frame follow below
         let drew: Bool
         if let upscale {
+            // With frame generation DELOS Pearl keeps its result's luma and carries detail along Tide's motion (a redraw of
+            // the same picture without motion)
+            var pearlTide: PearlTide?
+            if let tide, let generation {
+                switch generation {
+                case .picture(let next): pearlTide = PearlTide(samePicture: false, motion: tide.pearlMotion(stream: (width, height), next: next))
+                case .redraw: pearlTide = PearlTide(samePicture: true, motion: nil)
+                case .interpolated, .newest: break
+                }
+            }
             drew = drawUpscaled(
                 pixelBuffer, conversion: conversion, size: (width, height), wide: wide, into: target, geometry: geometry,
-                commandBuffer: commandBuffer, arrival: arrival, request: upscale)
+                commandBuffer: commandBuffer, arrival: arrival, request: upscale, tide: pearlTide)
         } else {
             releaseUpscaler()
             drew = drawDirect(
@@ -256,10 +275,17 @@ final class MetalFrameDrawer: @unchecked Sendable {
                        pass: .present, commandBuffer: commandBuffer)
     }
 
+    /// DELOS Tide's part of a picture DELOS Pearl draws (Android DelosOutput's `pearlFrame.tide`): whether it is the same
+    /// game picture again, and the motion from Pearl's last picture (``MetalTide/pearlMotion(stream:next:)``).
+    struct PearlTide {
+        var samePicture: Bool
+        var motion: (field: any MTLTexture, scale: SIMD2<Float>)?
+    }
+
     private func drawUpscaled(
         _ pixelBuffer: CVPixelBuffer, conversion: ColorConversion, size: (width: Int, height: Int), wide: Bool,
         into target: any MTLTexture, geometry: PictureGeometry, commandBuffer: any MTLCommandBuffer, arrival: ArrivalPose?,
-        request: UpscaleRequest
+        request: UpscaleRequest, tide: PearlTide?
     ) -> Bool {
         let settings = request.settings
         let mode = settings.mode
@@ -271,9 +297,34 @@ final class MetalFrameDrawer: @unchecked Sendable {
         let sharpness = Float(settings.effectiveSharpness) / 100
         var report: UpscaleReport
         let picture: UpscaledPicture
-        if let upscaled, upscaled.key == key {
+        // DELOS Pearl: the drawn picture's quantiser record (by its presentation time) and, without frame generation, whether
+        // it is a near-empty repeat of the picture Pearl last drew, which then shows again as frame generation shows an
+        // identical repeat (the steps bench: VideoToolbox's repeats, 2026-12-12)
+        let fresh = upscaled?.key != key
+        let streamQp = fresh && mode == .pearl ? request.qp : nil
+        let record = streamQp.flatMap { qp in request.ptsUs.map { qp.drawn(ptsUs: $0) } } ?? 0
+        var reuse = false
+        if streamQp != nil, tide == nil, arrival == nil, PearlSteps.reuseNearEmpty {
+            var same = upscaled?.key
+            same?.sequence = key.sequence
+            if same == key, StreamQp.belowMean(record), let reference = pearlReference {
+                pearlRepeat.forget()
+                _ = pearlRepeat.sample(reference)
+                pearlRepeat.keepNewest()
+                if pearlRepeat.sample(pixelBuffer) {
+                    pearlRepeat.compareNewest()
+                    reuse = pearlRepeat.difference.below(PearlSteps.reuseMaxChange)
+                }
+            }
+            // A reused frame keeps the reference it repeats
+            if !reuse { pearlReference = pixelBuffer }
+        } else if fresh {
+            pearlReference = nil
+        }
+        if let upscaled, !fresh || reuse {
             picture = upscaled.picture
             report = UpscaleReport(mode: mode, dimensions: picture.dimensions, fresh: false)
+            if reuse { self.upscaled = (key, picture) }
         } else {
             if sourceTexture?.width != size.width || sourceTexture?.height != size.height || sourceTexture?.pixelFormat != format {
                 sourceTexture = cache.texture(format, width: size.width, height: size.height, usage: MetalUpscaler.sourceUsage)
@@ -288,10 +339,21 @@ final class MetalFrameDrawer: @unchecked Sendable {
                           commandBuffer: preparation)
             else { return false }
             if sharpenOnly { preparation.commit() }
+            var frame = MetalPearl.Frame()
+            if let streamQp {
+                frame.meanQstep = streamQp.meanQstep
+                frame.qstep = streamQp.qstep(record)
+            }
+            if let tide {
+                frame.tide = true
+                frame.samePicture = tide.samePicture
+                frame.motion = tide.motion?.field
+                frame.motionScale = tide.motion?.scale ?? .zero
+            }
             guard var made = upscaler.upscale(
                 source: source, mode: mode, presentation: (geometry.presentationWidth, geometry.presentationHeight),
                 supersamplingLevel: settings.supersamplingLevel, sharpness: sharpness, hdr: conversion.isHDR,
-                qn: request.qn, commandBuffer: commandBuffer)
+                qn: request.qn, frame: frame, commandBuffer: commandBuffer)
             else { return false }
             report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true)
             if sharpenOnly {
@@ -336,6 +398,8 @@ final class MetalFrameDrawer: @unchecked Sendable {
         upscaled = nil
         sourceTexture = nil
         sharpenedTexture = nil
+        pearlReference = nil
+        pearlRepeat.forget()
         upscaler.releaseResources()
     }
 

@@ -748,7 +748,8 @@ final class MetalPipeline: @unchecked Sendable {
             func upscale(_ frame: NumberedFrame) -> UpscaleRequest? {
                 guard upscaling else { return nil }
                 return UpscaleRequest(
-                    settings: s.upscaler, sequence: frame.sequence, qn: s.pearlQuality?.qn ?? PearlQuality.usual)
+                    settings: s.upscaler, sequence: frame.sequence, qn: s.pearlQuality?.qn ?? PearlQuality.usual,
+                    qp: s.pearlQuality?.qp, ptsUs: frame.frame.sourceTime.map { UInt64(max(0, ($0 * 1_000_000).rounded())) })
             }
             func ambient(_ frame: NumberedFrame) -> AmbientRequest? {
                 s.ambient.enabled ? AmbientRequest(settings: s.ambient, sequence: frame.sequence) : nil

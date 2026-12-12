@@ -78,18 +78,84 @@ import Testing
     }
 
     @Test func flagsNearEmptyInterFramesAgainstTheStreamsSize() throws {
-        // A still picture: the encoder spends 18 to 273 bytes on each inter frame, near-empty at 1080p (below 1555 bytes),
-        // not at 160x90 (below 10 bytes)
+        // A still picture: the encoder spends 18 to 273 bytes on each inter frame, near-empty at 1080p (below 1555 bytes);
+        // at 160x90 (below 10 bytes) only where a frame is below a fifth of the mean of the ones before it
         let at1080 = StreamQp(codec: .hevc, width: 1920, height: 1080), atClip = StreamQp(codec: .hevc, width: Self.w, height: Self.h)
         var inter = 0
         for unit in try Self.units("still.hevc", .hevc) {
             unit.withUnsafeBytes { at1080.add($0); atClip.add($0) }
             let intra = StreamQp.type(at1080.frame) == StreamQpParser.typeIntra
             #expect(StreamQp.nearEmpty(at1080.frame) == !intra)
-            #expect(!StreamQp.nearEmpty(atClip.frame))
+            #expect(StreamQp.belowMean(atClip.frame) == StreamQp.nearEmpty(atClip.frame))
+            #expect(StreamQp.belowMean(atClip.frame) == StreamQp.belowMean(at1080.frame))
             if !intra { inter += 1 }
         }
         #expect(inter == 5)
+    }
+
+    /// `unit` with zero bytes appended up to `length` (trailing zeros, which no header reads).
+    static func padded(_ unit: [UInt8], _ length: Int) -> [UInt8] { unit + [UInt8](repeating: 0, count: max(0, length - unit.count)) }
+
+    @Test func aRepeatAmongMovingPicturesIsBelowTheMean() throws {
+        // A 30-in-60 stream: thirty moving inter pictures of 5000 bytes, then one below a fifth of their mean (a repeated
+        // frame, as VideoToolbox sends it), then one at a fifth of the (now lower) mean, which is a real picture
+        let units = try Self.units("x265.hevc", .hevc)
+        let inter = try #require(units.last)
+        let qp = StreamQp(codec: .hevc, width: 1920, height: 1080)
+        for unit in units { unit.withUnsafeBytes { qp.add($0) } }
+        for _ in 0..<30 { Self.padded(inter, 5000).withUnsafeBytes { qp.add($0) } }
+        #expect(!StreamQp.belowMean(qp.frame))
+        Self.padded(inter, 999).withUnsafeBytes { qp.add($0) }
+        #expect(StreamQp.belowMean(qp.frame) && StreamQp.nearEmpty(qp.frame))
+        // The mean is now (29 x 5000 + 999) / 30 = 4867, a fifth of it 973: 999 bytes is above it
+        Self.padded(inter, 999).withUnsafeBytes { qp.add($0) }
+        #expect(!StreamQp.belowMean(qp.frame))
+        // Key frames are never near-empty
+        let fresh = StreamQp(codec: .hevc, width: 1920, height: 1080)
+        for _ in 0..<30 { Self.padded(inter, 50_000).withUnsafeBytes { fresh.add($0) } }
+        var keys = 0
+        for unit in units {
+            unit.withUnsafeBytes { fresh.add($0) }
+            if StreamQp.type(fresh.frame) == StreamQpParser.typeIntra {
+                keys += 1
+                #expect(!StreamQp.nearEmpty(fresh.frame))
+            }
+        }
+        #expect(keys > 0)
+    }
+
+    @Test func theDrawnPictureIsFoundByItsPresentationTime() throws {
+        let units = try Self.units("x265.hevc", .hevc)
+        let qp = StreamQp(codec: .hevc, width: Self.w, height: Self.h)
+        var records: [UInt64] = []
+        let pts: UInt64 = 1_000
+        for unit in units {
+            let before = qp.frame
+            unit.withUnsafeBytes { qp.add($0) }
+            if qp.frame == before {
+                qp.queued(ptsUs: pts) // no picture to record
+                continue
+            }
+            records.append(qp.frame)
+            qp.queued(ptsUs: pts + UInt64(records.count) * 16_667)
+        }
+        #expect(qp.drawn(ptsUs: pts + 16_667) == records[0])
+        #expect(qp.drawn(ptsUs: pts + 5 * 16_667) == records[4])
+        #expect(qp.drawn(ptsUs: 123) == 0) // never queued
+        // A unit without a picture recorded nothing
+        #expect(qp.drawn(ptsUs: pts) == 0)
+        // Only the last `tracked` pictures are remembered
+        for i in 0..<StreamQp.tracked {
+            inter(units).withUnsafeBytes { qp.add($0) }
+            qp.queued(ptsUs: 9_000_000 + UInt64(i))
+        }
+        #expect(qp.drawn(ptsUs: pts + 16_667) == 0)
+        #expect(StreamQp.known(qp.drawn(ptsUs: 9_000_000 + UInt64(StreamQp.tracked) - 1)))
+        #expect(qp.takeSummary(nowMs: 0) == nil)
+        let line = try #require(qp.takeSummary(nowMs: StreamQp.summaryMs))
+        #expect(line.hasSuffix("drawn 3 known 3 unknown"), "\(line)")
+
+        func inter(_ units: [[UInt8]]) -> [UInt8] { units[units.count - 1] }
     }
 
     @Test func picturesBeforeTheirParameterSetsAreUnknownUntilTheNextKeyFrame() throws {
@@ -160,7 +226,8 @@ import Testing
         let line = try #require(qp.takeSummary(nowMs: 6_000))
         // 30 28 24 25 24 25 23 27 25 25: min 23, mean 25.6, max 30, two key frames
         #expect(line.hasPrefix("Stream QP 5.0 s: 10 pictures, QP min 23 avg 25.6 max 30, Qstep avg "), "\(line)")
-        #expect(line.hasSuffix(", 2 intra, 0 near-empty, 0 unread"), "\(line)")
+        #expect(line.contains(", 2 intra, "), "\(line)")
+        #expect(line.hasSuffix(" 0 unread, drawn 0 known 0 unknown"), "\(line)")
         #expect(qp.takeSummary(nowMs: 12_000) == nil) // no pictures in the next window
     }
 

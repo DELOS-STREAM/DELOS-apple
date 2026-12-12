@@ -135,31 +135,35 @@ enum PearlFilter {
     /// is touched only where its luma step is small and both sides are flat (a block edge on smooth content, not a real edge
     /// or texture); its two pixels then move towards each other by the H.264 in-loop filter's estimate of the step,
     /// (4 (q0 - p0) + (p1 - q1)) / 8, at most ``blockShift``. Luma decides, the three channels move.
-    static func deblock(_ input: Picture) -> Picture {
+    /// `scale`: the three limits' scale (``PearlSteps/qpScale(_:_:_:)``; 1 in the app).
+    static func deblock(_ input: Picture, scale: Float = 1) -> Picture {
         var across = input
         for y in 0..<input.height {
             for border in stride(from: block, through: input.width - 2, by: block) {
-                smoothBorder(input, &across, border, y, 1, 0)
+                smoothBorder(input, &across, border, y, 1, 0, scale)
             }
         }
         var out = across
         for x in 0..<input.width {
             for border in stride(from: block, through: input.height - 2, by: block) {
-                smoothBorder(across, &out, x, border, 0, 1)
+                smoothBorder(across, &out, x, border, 0, 1, scale)
             }
         }
         return out
     }
 
     /// One border: q0 at (x, y), p0 one step of (dx, dy) before it, p1 and q1 the next pixels out.
-    private static func smoothBorder(_ src: Picture, _ dst: inout Picture, _ x: Int, _ y: Int, _ dx: Int, _ dy: Int) {
+    private static func smoothBorder(
+        _ src: Picture, _ dst: inout Picture, _ x: Int, _ y: Int, _ dx: Int, _ dy: Int, _ scale: Float
+    ) {
         let lp1 = src.luma(x - 2 * dx, y - 2 * dy), lp0 = src.luma(x - dx, y - dy)
         let lq0 = src.luma(x, y), lq1 = src.luma(x + dx, y + dy)
-        guard abs(lp0 - lq0) < blockStep, abs(lp1 - lp0) < blockFlat, abs(lq1 - lq0) < blockFlat else { return }
+        let step = blockStep * scale, flat = blockFlat * scale, most = blockShift * scale
+        guard abs(lp0 - lq0) < step, abs(lp1 - lp0) < flat, abs(lq1 - lq0) < flat else { return }
         for c in 0..<3 {
             let p1 = src.at(c, x - 2 * dx, y - 2 * dy), p0 = src.at(c, x - dx, y - dy)
             let q0 = src.at(c, x, y), q1 = src.at(c, x + dx, y + dy)
-            let shift = max(-blockShift, min(blockShift, ((q0 - p0) * 4 + (p1 - q1)) / 8))
+            let shift = max(-most, min(most, ((q0 - p0) * 4 + (p1 - q1)) / 8))
             dst.set(c, x - dx, y - dy, p0 + shift)
             dst.set(c, x, y, q0 - shift)
         }
@@ -168,28 +172,21 @@ enum PearlFilter {
     // MARK: Step 2: smoothing, at the stream's size
 
     /// The deblocked picture mixed into the stream picture by the deblock map (x1 = stream + deblock (deblocked - stream)),
-    /// then a 3 × 3 blur (1 2 1 by 1 2 1, the edge repeated) of x1 mixed in by the smoothing map.
+    /// then a 3 × 3 blur (1 2 1 by 1 2 1, the edge repeated) of x1 mixed in by the smoothing map
+    /// (``PearlSteps/smooth(_:_:_:_:)`` without its CDEF).
     static func smooth(_ stream: Picture, _ deblocked: Picture, _ p: Params) -> Picture {
+        PearlSteps.smooth(mix(stream, deblocked, p), nil, 0, p.smooth)
+    }
+
+    /// The deblocked picture mixed into the stream picture by the deblock map (`pearlSmooth`'s first half).
+    static func mix(_ stream: Picture, _ deblocked: Picture, _ p: Params) -> Picture {
         var mixed = Picture(width: stream.width, height: stream.height)
         for c in 0..<3 {
             for i in 0..<mixed.planes[c].count {
                 mixed.planes[c][i] = stream.planes[c][i] + p.deblock[i] * (deblocked.planes[c][i] - stream.planes[c][i])
             }
         }
-        var out = Picture(width: stream.width, height: stream.height)
-        for y in 0..<stream.height {
-            for x in 0..<stream.width {
-                for c in 0..<3 {
-                    var blur: Float = 0
-                    for dy in -1...1 {
-                        for dx in -1...1 { blur += mixed.at(c, x + dx, y + dy) * Float((2 - abs(dx)) * (2 - abs(dy))) }
-                    }
-                    let e = mixed.at(c, x, y)
-                    out.set(c, x, y, e + p.smooth[y * stream.width + x] * (blur / 16 - e))
-                }
-            }
-        }
-        return out
+        return mixed
     }
 
     // MARK: Step 3: detail, at the stream's size
@@ -208,18 +205,33 @@ enum PearlFilter {
     /// the local mean (``clarityLift(_:_:)``, added to R, G and B alike), both faded in by the noise gate of the pixel's
     /// cross at the pixel's gate scale, then the residual added to R, G and B; clamped to 0–1.
     static func detail(_ input: Picture, _ p: Params) -> Picture {
+        var unused: [Float] = []
+        return detail(input, p, gateScale: 1, debandThreshold: 0, gateOut: &unused)
+    }
+
+    /// ``detail(_:_:)`` with the gate's thresholds scaled by `gateScale` (``PearlSteps/qpScale(_:_:_:)``), the gate's shut
+    /// share starting from the debanded pixel (``PearlSteps/deband(_:_:_:_:)`` at `debandThreshold`; 0: none), and each
+    /// pixel's gate written to `gateOut` when it has a value per pixel (the detail carry's input).
+    static func detail(
+        _ input: Picture, _ p: Params, gateScale: Float, debandThreshold: Float, gateOut: inout [Float]
+    ) -> Picture {
         let mean = Mip.of(input, clarityLevel)
         var out = Picture(width: input.width, height: input.height)
+        let keepsGate = gateOut.count == input.width * input.height
         for y in 0..<input.height {
             for x in 0..<input.width {
                 let i = y * input.width + x
-                let g = gate(crossLumaRange(input, x, y), p.gate[i])
+                let g = gate(crossLumaRange(input, x, y), p.gate[i] * gateScale)
+                if keepsGate { gateOut[i] = g }
+                let base = debandThreshold > 0
+                    ? PearlSteps.deband(input, x, y, debandThreshold)
+                    : SIMD3(input.at(0, x, y), input.at(1, x, y), input.at(2, x, y))
                 var rgb = SIMD3<Float>.zero
                 for c in 0..<3 {
                     let e = input.at(c, x, y)
                     let cas = sharpen(
                         e, input.at(c, x, y - 1), input.at(c, x - 1, y), input.at(c, x + 1, y), input.at(c, x, y + 1), p.detail[i])
-                    rgb[c] = e + (cas - e) * g
+                    rgb[c] = base[c] + (cas - base[c]) * g
                 }
                 let l = rgb.x * luma.x + rgb.y * luma.y + rgb.z * luma.z
                 let u = (Float(x) + 0.5) / Float(input.width), v = (Float(y) + 0.5) / Float(input.height)

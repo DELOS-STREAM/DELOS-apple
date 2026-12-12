@@ -151,6 +151,22 @@ final class MetalTide {
             commandBuffer: commandBuffer)
     }
 
+    /// DELOS Pearl's detail carry (#116; Tide.java `pearlMotion`): the field the warp samples, as the motion from Pearl's
+    /// last picture back to it, for the picture `next` that Pearl draws before it enters the ring (Pearl runs before this
+    /// pair takes that picture: the same motion again), for a stream of `stream` pixels. Nil when the newest pair has no
+    /// estimated field or `next` starts over or is a cut. Apple's orientation is always known (``sign``). On a fast pair
+    /// Tide estimates the next pair in a command buffer of its own, committed before Pearl's: the carry then reads that
+    /// pair's motion, the one from Pearl's last picture to this one.
+    func pearlMotion(
+        stream: (width: Int, height: Int), next: TidePicture
+    ) -> (field: any MTLTexture, scale: SIMD2<Float>)? {
+        guard let motion, motionReady, !failed, held >= 2, newest >= 0, fieldPicture == picture, !next.startedOver, !next.cut
+        else { return nil }
+        // The warp shows a pixel moved by v × sign / luma size (uv) a step on: its content was at -v × sign before
+        let scale = -Self.sign * SIMD2(Float(stream.width) / Float(motion.width), Float(stream.height) / Float(motion.height))
+        return (warpField(motion), scale)
+    }
+
     private func cameraIfUsable() -> MetalTideCamera? {
         guard !cameraOff, let motion else { return nil }
         if camera == nil {

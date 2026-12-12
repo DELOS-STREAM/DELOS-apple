@@ -123,6 +123,9 @@ import Testing
         let mixing = try texture(.rg32Float, half), strengths = try texture(.rgba32Float, half)
         let residual = try texture(.rgba32Float, half)
         let smoothed = try texture(.rgba32Float, stream), smoothedMean = try texture(.r32Float, means)
+        // The steps' inputs, unused without the stream's quantiser (the CDEF codes, the previous picture, the change, the luma)
+        let codes = try texture(.r8Uint, (1, 1)), previous = try texture(.rgba32Float, stream)
+        let change = try texture(.r32Float, means), luma = try texture(.r32Float, stream)
         let picture = Self.filterPicture(image)
         let cpuDeblocked = PearlFilter.deblock(picture)
         // The net at both ends of the bit-rate input, scale 1.5x
@@ -133,7 +136,8 @@ import Testing
             let command = try #require(drawer.queue.makeCommandBuffer())
             let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
             #expect(kernels.dispatch(
-                "pearlDeblock", textures: [source, deblocked, deblockedMean], size: stream, group: MetalPearl.tile, encoder: encoder))
+                "pearlDeblock", textures: [source, deblocked, deblockedMean], uniforms: Float(1), size: stream,
+                group: MetalPearl.tile, encoder: encoder))
             l1Bias.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
             #expect(kernels.dispatch(
                 "pearlNetFeatures", textures: [deblocked, deblockedMean, layers[0], layers[1]], uniforms: Float(1),
@@ -145,11 +149,13 @@ import Testing
                 "pearlNetHeads", textures: [layers[2], layers[3], mixing, strengths, residual], buffer: weights, size: half,
                 encoder: encoder))
             #expect(kernels.dispatch(
-                "pearlSmooth", textures: [source, deblocked, mixing, smoothed, smoothedMean], size: stream,
-                group: MetalPearl.tile, encoder: encoder))
+                "pearlSmooth", textures: [source, deblocked, mixing, smoothed, smoothedMean, codes], uniforms: Float(0),
+                size: stream, group: MetalPearl.tile, encoder: encoder))
+            let uniforms = MetalPearl.DetailUniforms(
+                sharpness: sharpness, qpScale: 1, debandThreshold: 0, stillBlend: 0, stillT: 0, writeLuma: 0)
             #expect(kernels.dispatch(
-                "pearlDetail", textures: [smoothed, smoothedMean, strengths, residual, detailed], uniforms: sharpness,
-                size: stream, encoder: encoder))
+                "pearlDetail", textures: [smoothed, smoothedMean, strengths, residual, detailed, previous, change, luma],
+                uniforms: uniforms, size: stream, encoder: encoder))
             encoder.endEncoding()
             command.commit()
             command.waitUntilCompleted()
@@ -182,6 +188,107 @@ import Testing
                     "\(width)x\(height): deblock \(deblockError), means \(meanError) \(smoothMeanError)")
             #expect(netError < 1e-4 && smoothError < 1e-5 && detailError < 1e-5,
                     "\(width)x\(height) at \(sharpness): net \(netError), smooth \(smoothError), detail \(detailError)")
+        }
+    }
+
+    /// Three pictures in a row through Pearl's steps (as Android's `tools/pearl/check_glsl.py` runs them): a picture, the
+    /// same with its right half moved 3 px right (and softened, so the history holds more detail to carry) and that motion in
+    /// DELOS Tide's field, and Tide's redraw of it (the carry without motion); the stream's mean Qstep 20. `tuning`: the steps' strengths; the outputs of the kernels and of
+    /// ``PearlSteps/frame(_:_:_:_:_:_:_:_:_:_:_:_:_:_:)``, float pictures throughout.
+    static func stepsFrames(
+        width: Int, height: Int, tuning: PearlSteps.Tuning, hdr: Bool = false, qstep: Float = 0
+    ) throws -> [(gpu: ReferenceImage, cpu: ReferenceImage)] {
+        let drawer = try UpscalerGPU.drawer()
+        let pearl = MetalPearl(cache: drawer.cache, tuning: tuning)
+        let first = Self.picture
+        let moved = ReferenceImage(width: first.width, height: first.height) { x, y in
+            x >= first.width / 2
+                ? (first.texel(max(first.width / 2, x - 3), y) + first.texel(max(first.width / 2, x - 4), y)) / 2
+                : first.texel(x, y)
+        }
+        // The field: 8 x 6 cells of Tide's luma pixels, scaled 1:1 to stream pixels; the right half's content was 3 px left
+        let cells = (width: 8, height: 6)
+        let field = try Self.readableTexture(drawer.device, format: .rg32Float, width: cells.width, height: cells.height)
+        let vectors = (0..<(cells.width * cells.height)).flatMap { i -> [Float] in
+            (i % cells.width) >= cells.width / 2 ? [-3, 0] : [0, 0]
+        }
+        field.replace(region: MTLRegionMake2D(0, 0, cells.width, cells.height), mipmapLevel: 0, withBytes: vectors,
+                      bytesPerRow: cells.width * 8)
+        let w = first.width, h = first.height
+        // pearlCarry's vector per pixel: its cell's, rounded to whole pixels
+        var vx = [Int](repeating: 0, count: w * h)
+        for y in 0..<h {
+            for x in 0..<w {
+                let cx = min(cells.width - 1, Int((Float(x) + 0.5) * Float(cells.width) / Float(w)))
+                let cy = min(cells.height - 1, Int((Float(y) + 0.5) * Float(cells.height) / Float(h)))
+                vx[y * w + x] = Int((vectors[(cy * cells.width + cx) * 2] + 0.5).rounded(.down))
+            }
+        }
+        let zero = [Int](repeating: 0, count: w * h)
+        var history = PearlSteps.History()
+        var results: [(gpu: ReferenceImage, cpu: ReferenceImage)] = []
+        for (n, (image, motion)) in [(first, nil), (moved, Optional(vx)), (moved, Optional(zero))].enumerated() {
+            var frame = MetalPearl.Frame(meanQstep: 20, qstep: qstep, tide: true)
+            if n == 1 {
+                frame.motion = field
+                frame.motionScale = SIMD2(1, 1)
+            }
+            frame.samePicture = n == 2
+            let source = try image.texture(drawer.device, format: .rgba32Float)
+            let output = try readableTexture(drawer.device, format: .rgba32Float, width: width, height: height)
+            let command = try #require(drawer.queue.makeCommandBuffer())
+            let encoder = try #require(drawer.cache.computeEncoder(.pearl, commandBuffer: command))
+            #expect(pearl.encode(source: source, into: output, sharpness: 0.5, hdr: hdr, qn: PearlQuality.usual, frame: frame,
+                                 encoder: encoder))
+            encoder.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+            #expect(command.status == .completed && command.error == nil)
+            let cpu = PearlSteps.frame(
+                Self.filterPicture(image), width, height, 0.5, Self.net, hdr, PearlQuality.usual, 20, qstep, &history,
+                motion.map { $0 }, motion.map { _ in zero }, n, tuning)
+            results.append((read(output), Self.referenceImage(cpu)))
+        }
+        return results
+    }
+
+    @Test(arguments: [(122, 90), (61, 45), (40, 30)])
+    func theStepKernelsMatchTheReference(width: Int, height: Int) throws {
+        // Every step the app runs (CDEF, still blend, carry with and without motion), against the CPU reference over the
+        // same three pictures; the stream-size history stays the GPU's own
+        for hdr in [false, true] {
+            let frames = try Self.stepsFrames(width: width, height: height, tuning: PearlSteps.Tuning(), hdr: hdr)
+            for (n, pair) in frames.enumerated() {
+                let largest = UpscalerGPU.difference(pair.gpu, pair.cpu)
+                print("PearlTests steps \(width)x\(height) HDR \(hdr) picture \(n): largest \(largest)")
+                #expect(largest < 5e-4, "\(width)x\(height) HDR \(hdr) picture \(n): largest \(largest)")
+            }
+            // The comparison can fail: the steps changed the pictures (the CDEF the first, the carry the second)
+            let plain = Self.referenceImage(PearlFilter.run(
+                Self.filterPicture(Self.picture), width, height, 0.5, Self.net, hdr, PearlQuality.usual))
+            var noCarry = PearlSteps.Tuning()
+            noCarry.carry = 0
+            let uncarried = try Self.stepsFrames(width: width, height: height, tuning: noCarry, hdr: hdr)
+            #expect(UpscalerGPU.difference(frames[0].cpu, plain) > 0.5 / 255)
+            #expect(UpscalerGPU.difference(frames[1].cpu, uncarried[1].cpu) > 0.5 / 255)
+        }
+    }
+
+    @Test func theStepsSwitchedOffInTheAppMatchTheReferenceWhenOn() throws {
+        // Deband (k 3), grain (2/255) and the QP gate scaling (exponent 1, the picture's Qstep 28) on: the deband's
+        // threshold test tips where the GPU's bilinear taps differ in the last bits (Android: 2.1 code values in single
+        // pixels, a mean of 0.0003), so single pixels may move by a few code values; the mean stays tiny
+        var all = PearlSteps.Tuning()
+        all.deband = 3
+        all.grain = 2 / 255
+        all.qpGateExp = 1
+        for (n, pair) in try Self.stepsFrames(width: 92, height: 68, tuning: all, qstep: 28).enumerated() {
+            let differences = zip(pair.gpu.pixels, pair.cpu.pixels).map { p, q in
+                max(abs(p.x - q.x), abs(p.y - q.y), abs(p.z - q.z))
+            }
+            let largest = differences.max() ?? .infinity, mean = differences.reduce(0, +) / Float(differences.count)
+            print("PearlTests every step on, picture \(n): largest \(largest * 255), mean \(mean * 255) code values")
+            #expect(largest < 4 / 255 && mean < 0.05 / 255, "picture \(n): largest \(largest * 255), mean \(mean * 255)")
         }
     }
 

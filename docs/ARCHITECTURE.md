@@ -640,7 +640,7 @@ watchdog compares it with the frames it submitted over a window of a second or m
 
 The upscaler is **DELOS Pearl** (Settings → Display: `checkbox_sgsr`, `list_sgsr_quality`, `seekbar_sgsr_sharpness`,
 `list_sgsr_supersampling_level`; DELOS-android #116), ported from DELOS for Android's `Pearl.java`, `PearlFilter.java`,
-`PearlNet.java` and their use in `DelosOutput.java` (:789-797): our own edge-adaptive upscaler of the FidelityFX Super
+`PearlNet.java`, `PearlSteps.java` and their use in `DelosOutput.java` (:789-797): our own edge-adaptive upscaler of the FidelityFX Super
 Resolution 1 kind, with steps for stream video (a light deblocking of the decoder's block grid, a light smoothing, a
 sharpen and a clarity lift behind a noise gate) whose strengths a tiny trained net picks for every part of the picture
 (owner, 2026-12-11).
@@ -653,7 +653,7 @@ row first: 8-bit, or half floats for 10-bit streams, which keep HDR's encoded PQ
 
 | Mode (`UpscalerMode`) | Passes |
 |---|---|
-| DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of seven kernels (`PearlShaders.metal`): `pearlDeblock` at the stream's size, `pearlNetFeatures`, `pearlNetContext` and `pearlNetHeads` at half of it, `pearlSmooth` and `pearlDetail` at the stream's size with the Sharpness setting, `pearlUpscale` into the output at the internal size. Then `presentFragment` samples it into the picture's place (bilinear only) |
+| DELOS Pearl (`pearl`) | One compute pass (`MetalPearl`, the `pearl` pass of the timer) of the kernels of `PearlShaders.metal`: `pearlDeblock` at the stream's size, `pearlNetFeatures`, `pearlNetContext` and `pearlNetHeads` at half of it, the steps' `pearlCdefStats` and `pearlCdefDirections` (per 4 × 4 cell and 8 × 8 block), `pearlSmooth`, the steps' `pearlChange` (at a quarter), `pearlDetail` with the Sharpness setting and the steps' `pearlCarry` at the stream's size, `pearlUpscale` into the output at the internal size (the steps run only while their inputs are there, [below](#pearl-steps)). Then `presentFragment` samples it into the picture's place (bilinear only) |
 | Sharpen only (`sharpen`) | No scaling: `casFragment` (FidelityFX CAS on the five-sample cross) at the stream's size, then a plain bilinear presentation |
 
 `PearlFilter` and `PearlNet` (DelosMedia) are the CPU references of the kernels and the one place their constants are
@@ -738,19 +738,79 @@ drawing thread reads its `qn` (an atomic float) for each upscale. `PearlQualityT
 bit-rate step; `PearlFilterTests` runs black, flat, halo and letterbox at qn −1.5, 0 and 1.5; `PearlTests` compares the
 kernels with the reference at several qn.
 
-**Stream QP** (DELOS-android #116, Android's docs/PEARL.md "Stream QP"; not used by the kernels yet): `PearlQuality.qp`
+**Stream QP** (DELOS-android #116, Android's docs/PEARL.md "Stream QP"; the input of Pearl's steps, below): `PearlQuality.qp`
 (`StreamQp`) reads every frame's base quantiser and type from the bitstream with `StreamQpParser`, ported 1:1 from
 Android's `StreamQp.java` and `StreamQpParser.java` (same fields, limits and constants): H.264 and HEVC from the PPS's
 initial QP plus the first slice's `slice_qp_delta`, AV1 from `base_q_idx` (a hidden frame shown later gets its own
 through the reference slots), no decoder API. `VideoOutput` feeds it each assembled frame (the core's `submit`, the
 PlayStation path's `submit(annexB:)`; here a key frame's unit carries its parameter sets, so its size includes them).
-The drawing thread can read `frame` (one atomic value: read or not, QP, intra or inter, near-empty below 0.006 bits per
-pixel, a 12-bit picture counter, the unit's bytes), `qstep(_:)` (2^((QP − 4) / 6) for H.264 and HEVC, AV1's 8-bit
-quantiser / 8) and `meanQstep` (geometric mean over the last 30 read pictures). Damaged or unknown syntax gives an
-unread picture, never a trap; the next parameter sets or key frame recover. Every 5 s the receive thread logs
-`Stream QP 5.0 s: … pictures, QP min … avg … max …, Qstep avg …, … intra, … near-empty, … unread` (tag `Stream`).
-`StreamQpTests` carries Android's `StreamQpTest` on the same fixtures (`Fixtures/streamqp`: x264, x265, VideoToolbox
-and SVT-AV1 encodes checked against FFmpeg's `trace_headers`), the damage and noise rounds and the summary.
+The drawing thread can read `frame` (one atomic value: read or not, QP, intra or inter, near-empty and below-mean, an
+11-bit picture counter, the unit's bytes), `qstep(_:)` (2^((QP − 4) / 6) for H.264 and HEVC, AV1's 8-bit quantiser / 8)
+and `meanQstep` (geometric mean over the last 30 read pictures). An inter picture is near-empty below 0.006 bits per pixel
+or when it is smaller than a fifth of the mean size of the 30 pictures before it (`nearEmptyRatio`, `belowMean(_:)`: a
+repeated frame among moving ones; on the steps bench's 30-in-60 streams 90 % of VideoToolbox's repeats, no new picture).
+The drawn picture's own record: `VideoOutput` tells `queued(ptsUs:)` the presentation time each picture goes into the
+decoder with, and the drawer looks the drawn frame's `sourceTime` up with `drawn(ptsUs:)` (the last 32 pictures; 0:
+unknown). Android also records the render timestamp each frame is released with (`released`), as its SurfaceTexture
+frames carry no presentation time; VideoToolbox's frames carry theirs, so that step has no Apple counterpart. Damaged or
+unknown syntax gives an unread picture, never a trap; the next parameter sets or key frame recover. Every 5 s the receive
+thread logs `Stream QP 5.0 s: … pictures, QP min … avg … max …, Qstep avg …, … intra, … near-empty, … unread, drawn …
+known … unknown` (tag `Stream`). `StreamQpTests` carries Android's `StreamQpTest` on the same fixtures
+(`Fixtures/streamqp`: x264, x265, VideoToolbox and SVT-AV1 encodes checked against FFmpeg's `trace_headers`), the damage
+and noise rounds, the below-mean rule, the drawn picture's look-up and the summary.
+
+<a id="pearl-steps"></a>**Pearl's steps around the net** (DELOS-android #116, 2026-12-12; Android's docs/PEARL.md "Steps
+around the net" and its bench evidence there), ported 1:1 from Android's `PearlSteps.java` and their GLSL twins:
+`PearlSteps` (DelosMedia) is the CPU reference and the one place their constants are explained, the same numbers.
+Their strengths follow the stream's mean quantiser step Q (`StreamQp.meanQstep`, never one picture's); with Q unknown the
+CDEF, the still blend and the carry are off. σ(Q) = 0.4 Q^0.65 code values.
+
+- **Reuse of a near-empty frame** (`reuseNearEmpty`): without DELOS Tide and without the arrival, a frame below the mean
+  (`StreamQp.belowMean` of the drawn frame's record) whose drawing settings did not change (`MetalFrameDrawer`'s
+  `UpscaleKey` apart from the frame) and whose decoded picture moved by less than 16 code values in every sample of the
+  repeat test's grid since the picture Pearl last drew (`PictureChange`, `reuseMaxChange`) presents Pearl's last picture
+  again without any pass. `PictureChange` is Android's grid (64 × 36 cells of 4 × 4 samples), also behind DELOS Tide's
+  repeat test (`FramePictureCadence`); a gap kept from the Tide port: it reads the decoded Y'CbCr planes on the CPU
+  (Android draws the converted RGB grid on the GPU), here only for a frame below the mean, so the drawer keeps the decoded
+  frame Pearl last drew as the reference rather than its grid.
+- **CDEF** (`cdefStrength` 4 × √(Q/16), at most 15; `cdefSecondary` 0.25, `cdefDamping` 4, `cdefEdgeLo`/`Hi`
+  0.08/0.2): `pearlCdefStats` per 4 × 4 cell of the deblock mix (luma minimum and maximum, the structure tensor's sums
+  gx², gy², gx gy), `pearlCdefDirections` per 8 × 8 block (0 where the block with its 4 px apron spans less than 0.08 of
+  luma, else 1 + the direction of AV1's eight along the tensor's lines, an `r8Uint` texture), then `pearlSmooth` filters
+  each pixel of a flagged block along it (primary taps ±1, ±2 px, weights 4 and 2 of 16; secondary taps 45° either side,
+  2 and 1, at a quarter; AV1's `constrain`; kept within the taps' range; 8-bit units), mixed in by smoothstep(0.08, 0.2) of
+  the luma range of the pixel and its twelve taps, before the net's 3 × 3 blur of the unfiltered mix. The deblock mix is
+  not stored: `pearlCdefStats` and `pearlSmooth` make it from the stream picture, the deblocked one and the net's deblock
+  map, the same expression (Android stores it in RGB10_A2); `pearlSmooth`'s tile holds two rings around it for the taps.
+- **Still blend** (`stillBlend` 0.5, `stillT` 0.75 σ): `pearlChange` makes the largest change of the deblocked picture's
+  4 px means (`pearlDeblock`'s mean of this picture and of the last one, two in turn) over each texel's 3 × 3; `pearlDetail`
+  then mixes 0.5 (1 − smoothstep(t, 2t, Δ)) of Pearl's last result in, Δ read bilinearly.
+- **Detail carry** (`carryWeight` 0.85 only with DELOS Tide's motion, `carryLimit` 8/255, `carryAgree` σ,
+  `carryEnergyLo`/`Hi` 1.1/1.6): `pearlDetail` writes its gate into alpha and, while Tide runs, its result's luma
+  (`r16Float`); `pearlCarry` adds clamp(w (H_prev − H), ±8/255) to R, G and B, H the fine band (luma − its 1 2 1 blur)
+  of the 3 × 3 at the pixel now and at the pixel moved by its cell's integer vector in Pearl's last result, w = 0.85 ×
+  agreement of the blurs × the history's fine-band energy over this one's × the gate. The motion is `MetalTide.pearlMotion`:
+  the field Tide's warp samples (the camera's ladder, the best of nine or the median) of its newest pair, scaled to stream
+  pixels with Apple's flow orientation (`sign`), nil when that pair has no field or the picture starts over or is a cut;
+  Tide's redraw of the same picture carries without motion. Pearl draws a picture before Tide takes it into its ring, so
+  the newest pair's motion stands for the motion since Pearl's last picture [INFERENCE: steady motion]; on a fast pair
+  Tide estimates the next pair in a command buffer of its own, committed before the drawing's, so the carry then reads
+  that pair's own motion.
+- **Grain and deband** (`grainAmplitude` 0, `debandK` 0) and the **QP gate scaling** (`qpGateExp` 0): implemented, off.
+  Deband (`pearlDetail`) and grain (`pearlGrainMeasure`, `pearlGrainDetect` at half size, added in `pearlUpscale` from a
+  64 × 64 `r32Float` tile) are compiled in only while on, as the function constants `DEBAND` and `GRAIN` (Android's
+  `PEARL_DEBAND`, `PEARL_GRAIN` defines); the scaling is `pearlDeblock`'s and the gate's `qpScale` uniform.
+
+Pearl keeps its last result, its luma and the deblocked picture's means (two of each, in turn) and forgets them when the
+stream's size or format, the HDR state or the Sharpness changes; DELOS for Apple has no net strength to change (Android's
+`PearlNet.strength`). `PearlStepsTests` carries Android's `PearlStepsTest`: each step's behaviour and the CPU reference
+against Android's PyTorch ground truth (`Fixtures/pearl_steps_golden.json`, Android's `pearl_steps_golden.json`: each step
+within 2e-6, deband 1e-5, grain 2e-5, the CDEF codes and the hash exact), and the reuse's grid test. `PearlFilterTests`
+checks that the kernels carry the steps' constants, directions and hash. `PearlTests` runs the kernels over three
+pictures in a row (a picture; its right half moved 3 px and softened, with that motion in the field; Tide's redraw of it;
+mean Qstep 20) against `PearlSteps.frame`: within 1.5e-5 in floats at 122 × 90, 61 × 45 and 40 × 30, SDR and HDR (and
+the comparison can fail: the CDEF and the carry changed those pictures); with deband, grain and the QP gate scaling on
+within 0.003 code values. `PearlBenchmark` times Pearl with and without the steps: on the Mac (M6), 1080p → 2752 × 1548, random pixels (every block an edge, the CDEF's worst case), every step on with the carry without motion, 1.08 ms before and 2.03 ms with the steps (CDEF cells 0.16, directions 0.03, the smoothing +0.5, change 0.02, the detail pass +0.07, carry 0.21 ms); a cell per thread made the CDEF cells 0.75 ms, a threadgroup's shared lumas 0.16-0.29.
 
 Two passes differ in their arithmetic's order of work, not in their results (both within 1.2e-7 of the reference): a
 threadgroup of `pearlDeblock` and `pearlSmooth` works on a 16 × 16 tile (`MetalPearl.tile`, the kernels' `TILE`). The
@@ -946,7 +1006,7 @@ and the picture itself comes as the last step: each picture is shown (1 − 1/st
 
 | Part | What it does |
 |---|---|
-| `FramePictureCadence` | Android's repeat test on the decoded planes (64 × 36 cells, `TideDecisions.refinement`/`repeated`); only new game pictures enter the queue. It also sums the cells' mean difference (Android DIFF's G), which marks a cut |
+| `FramePictureCadence` | Android's repeat test on the decoded planes (64 × 36 cells of `PictureChange`, Android's class of the grid, `TideDecisions.refinement`/`repeated`); only new game pictures enter the queue. It also sums the cells' mean difference (Android DIFF's G), which marks a cut |
 | `TidePlan` | Android's plan (`onRealFrame`, `hasStep`, `nextOffset`, `generate`): the smoothed game interval (`TideDecisions.smoothInterval`, an interval more than a quarter off is left out, two agreeing ones are a new rate), refreshes, steps, the anchor's time, and per refresh the step it shows; a step whose refresh passed is skipped |
 | `MetalTide` | The two newest pictures in a ring at the output's size (after colour conversion, the upscaler and Ambient mode, so generated frames keep them), and per pair: the block field, the pre-shift's second estimate and per-block choice, the 3 × 3 vector median, the best of nine, the camera's ladder on a fast pair and the still mask; per time τ the dense field (best of nine per luma texel by a 3 × 3 window cost on unblurred luma); then the frame (`tideInterpFragment`: the pair's field read where the newer picture's content comes from, both pictures moved there and blended τ : 1 − τ, the sample nearer its own picture where the two disagree by 16 to 48 of 255, both unmoved where the still mask says the content stands still) |
 | `MetalTideCamera` | On a pair whose previous pair's field was fast (mean length 20 luma px or 15 % at the search's edge, read a pair late), a 32 × 32 luma px block search over ±72 × ±56 luma px; `TideCamera.fitCamera` fits a robust homography to its 480 vectors on the CPU and each block keeps the camera's motion, the search's local vector or its own (the ladder) |
