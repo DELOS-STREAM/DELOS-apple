@@ -129,41 +129,9 @@ final class CoverSwipeRecognizer: UIGestureRecognizer, UIGestureRecognizerDelega
     }
 }
 
-/// A mouse wheel or a trackpad scrolled down over the focused cover (a pointer focuses the cover it is on) opens its
-/// overview, as Down does with a controller; scrolling up or sideways is left to the row. Only scroll events reach it:
-/// fingers on the screen are the swipe's (``CoverSwipeGesture``).
-struct CoverScrollOpenGesture: UIGestureRecognizerRepresentable {
-    let app: HostApp
-    let launcher: OverviewLauncher?
-    let enabled: Bool
-    /// How far the content scrolls down before it opens (points): about one wheel notch.
-    let threshold: CGFloat
-
-    func makeUIGestureRecognizer(context: Context) -> CoverScrollRecognizer {
-        let recognizer = CoverScrollRecognizer()
-        recognizer.isEnabled = enabled && launcher != nil
-        return recognizer
-    }
-
-    func updateUIGestureRecognizer(_ recognizer: CoverScrollRecognizer, context: Context) {
-        recognizer.isEnabled = enabled && launcher != nil
-    }
-
-    func handleUIGestureRecognizerAction(_ recognizer: CoverScrollRecognizer, context: Context) {
-        guard let launcher, recognizer.state == .changed, !recognizer.fired else { return }
-        let t = recognizer.translation(in: recognizer.view)
-        // Scrolling down moves the content up: a negative translation
-        guard -t.y >= threshold, abs(t.y) > abs(t.x), launcher.canSwipe(app) else { return }
-        recognizer.fired = true
-        launcher.open(app, nil)
-    }
-}
-
 /// A pan that only scroll events start (a trackpad's two fingers, a mouse wheel), never fingers on the screen.
 @MainActor
 final class CoverScrollRecognizer: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
-    /// This scroll has opened the overview: the rest of it does nothing.
-    var fired = false
     var axis = ViewerScrollAxis()
 
     init() {
@@ -175,7 +143,6 @@ final class CoverScrollRecognizer: UIPanGestureRecognizer, UIGestureRecognizerDe
 
     override func reset() {
         super.reset()
-        fired = false
         axis = ViewerScrollAxis()
     }
 

@@ -792,6 +792,8 @@ struct GameOverview: View {
             }
             .padding(.horizontal, stage.px(side))
             .padding(.vertical, stage.px(24))
+            // A trackpad swipe or a tilt-wheel notch moves the row one cover
+            .wheelPages(count: content.similar.count, stride: stage.px(SimilarCover.width + OverviewSpacing.similarGap), reduced: reduced)
         }
         .scrollPosition($similarPosition)
         .scrollClipDisabled()
@@ -1317,6 +1319,8 @@ private struct OverviewCarousel: View {
             .padding(.horizontal, stage.px(side))
             .padding(.top, stage.px(24))
             .padding(.bottom, stage.px(30))
+            // A trackpad swipe or a tilt-wheel notch moves the row one thumbnail
+            .wheelPages(count: media.count, stride: stage.px(OverviewSpacing.mediaWidth + OverviewSpacing.mediaGap), reduced: reduced)
         }
         .scrollPosition($position)
         .scrollClipDisabled()
@@ -1679,7 +1683,6 @@ struct CoverDescent: ViewModifier {
             .gesture(CoverSwipeGesture(
                 app: app, launcher: launcher, enabled: !descent.active,
                 minimumDistance: OverviewMotion.swipeSlop, threshold: stage.px(OverviewMotion.swipeOpen), cap: stage.px(OverviewMotion.swipeCap)))
-            .gesture(CoverScrollOpenGesture(app: app, launcher: launcher, enabled: !descent.active, threshold: 24))
             #endif
     }
 }

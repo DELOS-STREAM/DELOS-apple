@@ -112,6 +112,11 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **Game info gallery with a trackpad or mouse**: A swipe on a trackpad or a tilt of the mouse wheel now moves the
+  screenshots and the similar games by exactly one item, on iPad and Mac. They no longer fly far ahead or bounce past
+  the first or last item.
+- **Game info only opens on purpose**: Scrolling with a trackpad or a mouse wheel over a game's cover on iPad no longer
+  opens its game info; the swipe up is for touch screens. Click the Game info label on the cover instead.
 - **Clipboard errors**: When sending or getting the clipboard fails, the message no longer shows technical details,
   which could include the copied text.
 - **Stream menu buttons on PlayStation**: The buttons you set in Settings → Controls to open the stream menu (for
