@@ -108,6 +108,9 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **Stream menu buttons on PlayStation**: The buttons you set in Settings → Controls to open the stream menu (for
+  example a back button of your controller) and the swipe setting there now work on PlayStation streams too, not only
+  on PC streams.
 - **Quitting a game without a name**: The message now says "Successfully quit the app" or "Failed to quit" instead of an empty game name.
 
 - **X on Apple TV**: A controller's X opens the context menu once and keeps it open, and during a stream it goes to the

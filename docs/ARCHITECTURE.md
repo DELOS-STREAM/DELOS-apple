@@ -1698,7 +1698,9 @@ Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's 
 ("Not set" or the recorded buttons such as "L3 + R3"; its list clears them or records new ones, and a step records; a
 profile that never chose has the device default, Android's `StreamMenuSettings.buttons`: Select + Start on Apple TV, whose
 system keeps the controller's Home button, none elsewhere, and clearing stores an empty list that keeps the shortcut off)
-and Swipe up to open the menu (on by default). An appearance change goes
+and Swipe up to open the menu (on by default). Both are the profile's on every stream: a console stream plays with its
+PlayStation settings but takes these two from the profile (`StreamScreen.streamSettings(profile:console:)`, as Android's
+`StreamMenu` reads them from the profile). An appearance change goes
 into `DelosRoot`'s appearance through a binding, so the colors, the backdrop behind Settings, the clock, the interface
 scale, the sounds and the haptics change at once, and `SettingsScreen` stores it for the profile. The help is
 `NativeSettingsHelp.details` (a value with its own line shows that line alone, else the row's description); the

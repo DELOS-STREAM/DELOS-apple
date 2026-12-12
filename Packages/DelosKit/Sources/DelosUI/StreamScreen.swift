@@ -18,7 +18,8 @@ struct StreamScreen: View {
     let appID: Int
     /// The profile the streaming time is recorded for (nil: none).
     let profileID: String?
-    /// The current profile's stream settings, with the app's own laid over them (``ShellActions/streamSettings(hostID:appID:)``).
+    /// The current profile's stream settings, with the app's own laid over them (``ShellActions/streamSettings(hostID:appID:)``);
+    /// a console's PlayStation settings on a console (``streamSettings(profile:console:)``).
     let settings: StreamSettings
     /// Keeps what the stream menu changed (by Android's key) where its value comes from (``MenuSaveRule``: the app's own
     /// value, else the profile); nil for a PlayStation stream, which keeps its PlayStation settings.
@@ -50,10 +51,22 @@ struct StreamScreen: View {
         self.hostID = hostID
         self.appID = appID
         self.profileID = profileID
-        self.settings = playStation?.settings ?? settings
+        self.settings = Self.streamSettings(profile: settings, console: playStation?.settings)
         self.palette = palette
         self.playStation = playStation
         self.keepSettings = playStation == nil ? keepSettings : nil
+    }
+
+    /// The settings a stream plays with: the profile's for a PC, the console's own PlayStation settings for a console (they
+    /// never inherit a PC profile). How the stream menu opens (its recorded buttons and the swipe) is app-wide
+    /// (``GameSettingsModel/appWide``) and stays the profile's on a console too, as DELOS for Android's `StreamMenu` reads it
+    /// from the profile on every stream (StreamMenu.android.kt:80-91, StreamMenuSettings.kt:41-43): a console's settings
+    /// have no such rows, and their defaults left a recorded back paddle without its menu on a console.
+    static func streamSettings(profile: StreamSettings, console: StreamSettings?) -> StreamSettings {
+        guard var console else { return profile }
+        console.streamMenuButtons = profile.streamMenuButtons
+        console.streamMenuSwipe = profile.streamMenuSwipe
+        return console
     }
 
     var body: some View {
