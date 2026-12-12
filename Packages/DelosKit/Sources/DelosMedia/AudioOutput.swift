@@ -109,7 +109,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     }
 
     /// Tells the system the stream is multichannel content it may spatialize (the Control Center spatial audio choice).
-    /// Only iOS, iPadOS and tvOS have it; on the Mac the engine plays every stream.
+    /// Only iOS, iPadOS and tvOS have it; the Mac spatializes the renderer's multichannel content without being told.
     private static func announceMultichannel(_ on: Bool) {
         #if os(iOS) || os(tvOS)
         AudioSessionChanges.during {

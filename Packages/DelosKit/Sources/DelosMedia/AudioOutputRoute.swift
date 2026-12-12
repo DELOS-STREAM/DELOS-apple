@@ -21,10 +21,11 @@ public struct AudioOutputRoute: Sendable, Equatable {
         self.spatialAudio = spatialAudio
     }
 
-    /// A plain stereo output (the Mac's, whose engine plays every stream; or nothing known yet).
+    /// A plain stereo output (nothing known yet, or a Mac without an output device).
     public static let stereo = AudioOutputRoute(ports: [], channels: 2, spatialAudio: false)
 
-    /// The route now. On the Mac the engine mixes a surround stream to the output itself, so it reads as stereo there.
+    /// The route now. On the Mac: the default output device's channels and transport (``MacAudioDevice``); it never reads as
+    /// spatial there, because no public macOS API tells (the system still spatializes a surround stream on AirPods).
     public static var current: AudioOutputRoute {
         #if os(iOS) || os(tvOS)
         let session = AVAudioSession.sharedInstance()
@@ -33,7 +34,9 @@ public struct AudioOutputRoute: Sendable, Equatable {
             ports: outputs.map(\.portType.rawValue), channels: max(session.maximumOutputNumberOfChannels, 1),
             spatialAudio: outputs.contains(where: \.isSpatialAudioEnabled))
         #else
-        return .stereo
+        guard let device = MacAudioDevice.defaultOutput else { return .stereo }
+        return AudioOutputRoute(ports: [MacAudioDevice.transport(device)], channels: max(MacAudioDevice.outputChannels(device), 1),
+                                spatialAudio: false)
         #endif
     }
 
@@ -70,7 +73,7 @@ public struct SurroundAuto: Sendable, Equatable {
 }
 
 /// The current output's ``AudioOutputRoute``, kept up to date from the session's route and spatial playback notifications
-/// (on the Mac it stays stereo). The settings' Surround row reads it.
+/// (on the Mac from the default output device's changes). The settings' Surround row reads it.
 @MainActor @Observable
 public final class AudioOutputRouteMonitor {
     public static let shared = AudioOutputRouteMonitor()
@@ -88,6 +91,10 @@ public final class AudioOutputRouteMonitor {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.refresh() }
             })
+        }
+        #else
+        _ = MacAudioDevice.observeDefaultOutput { [weak self] in
+            MainActor.assumeIsolated { self?.refresh() }
         }
         #endif
     }

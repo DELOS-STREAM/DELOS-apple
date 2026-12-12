@@ -13,21 +13,17 @@ public enum AudioRendererPath: String, Sendable, Equatable {
     /// The renderer for a stream of [channels]. Technical limit (Apple): the system renders spatial audio (AirPods head
     /// tracking, virtual surround on the built-in speakers, the Control Center Off / Fixed / Head Tracked choice) only for
     /// multichannel content an `AVSampleBufferAudioRenderer` hands it; an engine's output reaches it already mixed down to
-    /// the route's two channels. So a surround stream goes to the system renderer where the session can announce
-    /// multichannel content (`setSupportsMultichannelContent`: iOS, iPadOS and tvOS, not the Mac), and everything else
-    /// keeps the engine. A PlayStation stream is stereo (the console sends no more), so it always keeps the engine.
+    /// the route's two channels. So a surround stream goes to the system renderer on every platform (iOS, iPadOS and tvOS
+    /// announce it with `setSupportsMultichannelContent`; macOS 12 and later spatialize the renderer's multichannel content
+    /// by default), and everything else keeps the engine. A PlayStation stream is stereo (the console sends no more), so it
+    /// always keeps the engine.
     public static func choose(channels: Int, systemRendererAvailable: Bool = AudioRendererPath.systemRendererAvailable) -> Self {
         channels > 2 && systemRendererAvailable ? .system : .engine
     }
 
-    /// Whether this platform can hand multichannel content to the system's spatial renderer.
-    public static var systemRendererAvailable: Bool {
-        #if os(iOS) || os(tvOS)
-        true
-        #else
-        false
-        #endif
-    }
+    /// Whether this platform can hand multichannel content to the system's spatial renderer: every platform DELOS for Apple
+    /// runs on (`AVSampleBufferAudioRenderer.allowedAudioSpatializationFormats`: iOS and tvOS 15, macOS 12).
+    public static let systemRendererAvailable = true
 }
 
 /// What the stream's sound does now, for the statistics overlay's audio readings and the log.
@@ -205,13 +201,13 @@ final class SystemAudioRenderer: @unchecked Sendable {
     }
 
     /// How long the route takes from the renderer to the ear: the session's output latency and I/O buffer, milliseconds
-    /// (zero on the Mac, which has no session; it never uses this renderer for a stream).
+    /// (on the Mac, which has no session, the default output device's own latencies, ``MacAudioDevice``).
     static func outputLatencyMilliseconds() -> Double {
         #if os(iOS) || os(tvOS)
         let session = AVAudioSession.sharedInstance()
         return (session.outputLatency + session.ioBufferDuration) * 1000
         #else
-        return 0
+        return MacAudioDevice.defaultOutput.map(MacAudioDevice.outputLatencyMilliseconds) ?? 0
         #endif
     }
 
@@ -398,7 +394,9 @@ final class SystemAudioRenderer: @unchecked Sendable {
             .joined(separator: ",")
         return String(format: "route=%@ outputLatency=%.1f ms", outputs, session.outputLatency * 1000)
         #else
-        return ""
+        guard let device = MacAudioDevice.defaultOutput else { return "route=none" }
+        return String(format: "route=%@ channels=%d outputLatency=%.1f ms", MacAudioDevice.transport(device),
+                      MacAudioDevice.outputChannels(device), MacAudioDevice.outputLatencyMilliseconds(device))
         #endif
     }
 }

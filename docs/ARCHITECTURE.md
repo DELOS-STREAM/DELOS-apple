@@ -1053,13 +1053,15 @@ Android reads it, anything unknown is stereo) is asked of the host by `StreamPla
 stream starts from `AudioOutputRoute.current`: 7.1 when the route plays eight channels
 (`maximumOutputNumberOfChannels`) or the system spatializes 7.1 there, 5.1 for six channels or spatialized 5.1, otherwise
 stereo. The system spatializes a surround stream where it goes to the system renderer (below) and a port of the route has
-`isSpatialAudioEnabled` (AirPods, Beats, the built-in speakers of recent iPhones and iPads; the Mac reads as stereo). The
+`isSpatialAudioEnabled` (AirPods, Beats, the built-in speakers of recent iPhones and iPads). On the Mac the route is the
+default output device's channels (Core Audio, `MacAudioDevice`); it never reads as spatial there, because no public macOS
+API tells whether the device spatializes (technical limit). The
 Auto choice names what the current output gives ("Auto (7.1 · spatial audio)", "Auto (stereo)"):
 `AudioOutputRouteMonitor` follows the session's route change, spatial playback capabilities and media services reset
-notifications, and Settings and the per-game settings read it while they are open. The host's Opus multistream (four
+notifications (on the Mac the default output device's changes), and Settings and the per-game settings read it while they are open. The host's Opus multistream (four
 streams for 5.1, five for 7.1) decodes in Windows' order, which the formats name with the WAVE 5.1 and 7.1 layouts.
 
-A stereo stream (every PlayStation stream), any stream on the Mac, and the fallback play through the engine: on iOS and
+A stereo stream (every PlayStation stream) and the fallback play through the engine: on iOS and
 tvOS the audio session is asked for up to that many output channels (`setPreferredOutputNumberOfChannels`; HDMI and
 AirPlay receivers give more than two only when asked), and when the route's output does not name its speakers itself,
 the main mixer feeds it in a format whose labels are the route's (`AVAudioSessionChannelDescription.channelLabel`), so
@@ -1067,9 +1069,12 @@ each channel reaches the speaker of its name whatever order the route has. On fe
 down (built-in speakers, headphones), as Android's audio framework does with a 5.1 `AudioTrack`. The route is applied
 again whenever the engine restarts after a route change.
 
-A 5.1 or 7.1 stream on iOS, iPadOS and tvOS plays through the system renderer instead (`AudioRendererPath.choose`,
+A 5.1 or 7.1 stream on every platform plays through the system renderer instead (`AudioRendererPath.choose`,
 `SystemAudioRenderer`): an `AVSampleBufferAudioRenderer` on an `AVSampleBufferRenderSynchronizer`, fed interleaved float
-with the WAVE layout, and the session marked `setSupportsMultichannelContent(true)` for the stream. Technical limit
+with the WAVE layout, and on iOS, iPadOS and tvOS the session marked `setSupportsMultichannelContent(true)` for the
+stream. macOS has no such session flag; since macOS 12 the renderer spatializes multichannel content by default
+(`allowedAudioSpatializationFormats`, Apple WWDC21 "Immerse your app in Spatial Audio"), with the user's choice on
+AirPods. Technical limit
 (Apple): the system spatializes only multichannel content handed to this renderer (or `AVPlayer`); an engine's output
 reaches it already mixed down to the route's two channels. So with the system renderer the device renders every
 channel itself: spatial audio with the Control Center choice (Off, Fixed, Head Tracked) on AirPods, virtual surround on
@@ -1078,7 +1083,7 @@ from its `AudioTrack`. Each decoded block is enqueued at once as one sample buff
 synchronizer's clock. That clock is the audible time (it follows the output device: on the Mac it stays at zero for
 about 115 ms after `setRate` while the device starts), and the renderer drops a block that reaches it later than the
 route's output latency before its time, heard as crackling. So blocks are kept a lead ahead of the clock: the session's
-`outputLatency` plus `ioBufferDuration` (AirPods over Bluetooth about 150-250 ms, the built-in speaker about 10 ms) plus a
+`outputLatency` plus `ioBufferDuration` (on the Mac the output device's latency, safety offset, buffer and stream latency) (AirPods over Bluetooth about 150-250 ms, the built-in speaker about 10 ms) plus a
 40 ms margin for network jitter, recomputed on every reset. The clock never runs before sound
 (`delaysRateChangeUntilHasSufficientMediaData` is off and `start()` only arms it): the first block after a start or
 reset is placed one lead ahead and starts the clock at zero, so a stream whose first sound comes late still gets the

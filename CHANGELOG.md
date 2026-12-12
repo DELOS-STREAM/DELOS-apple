@@ -9,8 +9,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Added
 
-- **Spatial audio for surround games**: A 5.1 or 7.1 PC stream now keeps all its channels, so your iPhone, iPad or Apple
-  TV plays real spatial audio on AirPods (Off, Fixed or Head Tracked in Control Center), virtual surround on the
+- **Spatial audio for surround games**: A 5.1 or 7.1 PC stream now keeps all its channels, so your iPhone, iPad, Apple
+  TV or Mac plays real spatial audio on AirPods (Off, Fixed or Head Tracked in Control Center), virtual surround on the
   built-in speakers, and every channel on HDMI or an AirPlay receiver.
 - **Auto surround**: The new Auto choice in Settings → Audio → Surround sound picks 7.1, 5.1 or stereo for the output
   you use when the stream starts, and shows what you will get, for example "Auto (7.1 · spatial audio)".

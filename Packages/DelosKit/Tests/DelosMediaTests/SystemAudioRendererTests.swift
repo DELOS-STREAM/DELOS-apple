@@ -5,16 +5,13 @@ import Testing
 
 /// The system renderer for surround streams (``SystemAudioRenderer``) and the choices around it.
 @Suite struct SystemAudioRendererTests {
-    /// Only a surround stream on a platform that can announce multichannel content leaves the engine; stereo (every
-    /// PlayStation stream) and the Mac keep it.
-    @Test func onlySurroundOnIOSAndTvOSGoesToTheSystemRenderer() {
-        #expect(AudioRendererPath.choose(channels: 8, systemRendererAvailable: true) == .system)
-        #expect(AudioRendererPath.choose(channels: 6, systemRendererAvailable: true) == .system)
-        #expect(AudioRendererPath.choose(channels: 2, systemRendererAvailable: true) == .engine)
+    /// Only a surround stream leaves the engine, on every platform, the Mac too (macOS 12 spatializes the renderer's
+    /// multichannel content); stereo (every PlayStation stream) keeps it.
+    @Test func onlySurroundGoesToTheSystemRenderer() {
+        #expect(AudioRendererPath.choose(channels: 8) == .system)
+        #expect(AudioRendererPath.choose(channels: 6) == .system)
+        #expect(AudioRendererPath.choose(channels: 2) == .engine)
         #expect(AudioRendererPath.choose(channels: 8, systemRendererAvailable: false) == .engine)
-        #if os(macOS)
-        #expect(!AudioRendererPath.systemRendererAvailable)
-        #endif
     }
 
     /// The renderer gets interleaved float with the host's WAVE layout, so the system knows which speaker each channel is.
