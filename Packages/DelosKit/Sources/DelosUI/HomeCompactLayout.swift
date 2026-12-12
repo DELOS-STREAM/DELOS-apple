@@ -49,9 +49,6 @@ enum HomeCompact {
     /// The least gaps: status bar to title, title to the info row, info row to the focused cover's ring, ring to hint bar.
     static let gapStatus = 16.0, gapTitle = 16.0, gapChips = 24.0, gapHint = 28.0
 
-    /// The info row: the streaming-time block at its start and the badges; its height at interface scale 1.
-    static let infoRowHeight = 44.0
-
     /// The air between the block and the first badge, and the least visible room of the badges beside the block.
     static let blockGapX = 30.0, minBadgesWidth = 160.0
 
@@ -90,7 +87,7 @@ enum HomeCompact {
     static let peekEdge = 24.0
 
     /// The info row at interface scale [scale] (its texts grow with it).
-    static func blockHeight(_ scale: Double) -> Double { infoRowHeight * scale }
+    static func blockHeight(_ scale: Double) -> Double { StatLines.row * scale }
 
     /// The room the badges need next to the block's widest form and its gap.
     static func besideWidth(_ scale: Double) -> Double { blockWidest * scale + blockGapX + minBadgesWidth }

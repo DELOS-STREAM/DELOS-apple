@@ -74,7 +74,7 @@ struct SideMenuHeader: View {
                             .font(DelosFonts.figtree(stage.tpx(20), .semibold))
                             .foregroundStyle(colors.text2.color)
                     }
-                    .frame(height: stage.tpx(30))
+                    .frame(height: stage.tpx(StatLines.value))
                 }
                 StatDivider()
                 VStack(alignment: .leading, spacing: stage.px(6)) {
@@ -82,7 +82,7 @@ struct SideMenuHeader: View {
                     Text(texts.last)
                         .font(DelosFonts.figtree(stage.tpx(23), .semibold).monospacedDigit())
                         .foregroundStyle(colors.text2.color)
-                        .frame(height: stage.tpx(30))
+                        .frame(height: stage.tpx(StatLines.value))
                 }
             }
             .lineLimit(1)

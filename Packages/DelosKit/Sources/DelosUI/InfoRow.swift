@@ -145,7 +145,7 @@ private struct StatRow: View {
                         .font(DelosFonts.figtree(stage.tpx(20), .semibold))
                         .foregroundStyle(colors.text2.color)
                 }
-                .frame(height: stage.tpx(30))
+                .frame(height: stage.tpx(StatLines.value))
             }
             if fit == .full {
                 StatDivider()
@@ -154,7 +154,7 @@ private struct StatRow: View {
                     Text(texts.last)
                         .font(DelosFonts.figtree(stage.tpx(23), .semibold).monospacedDigit())
                         .foregroundStyle(colors.text2.color)
-                        .frame(height: stage.tpx(30))
+                        .frame(height: stage.tpx(StatLines.value))
                 }
             }
         }
@@ -177,11 +177,11 @@ struct Eyebrow: View {
             .font(DelosFonts.figtree(stage.tpx(13), .bold))
             .tracking(stage.tpx(13) * 0.16)
             .foregroundStyle(color.color)
-            .frame(height: stage.tpx(14))
+            .frame(height: stage.tpx(StatLines.eyebrow))
     }
 }
 
-/// The bar between the block's columns: 2 px wide, 38 px high at the interface scale, the main color at 70 % fading out
+/// The bar between the block's columns: 2 px wide, 38 px high (50 in the CJK languages, ``StatLines``) at the interface scale, the main color at 70 % fading out
 /// over 22 % at both ends.
 struct StatDivider: View {
     @Environment(\.delosColors) private var colors
@@ -193,6 +193,23 @@ struct StatDivider: View {
             .fill(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: solid, location: 0.22),
                                          .init(color: solid, location: 0.78), .init(color: .clear, location: 1)],
                                  startPoint: .top, endPoint: .bottom))
-            .frame(width: stage.px(2), height: stage.tpx(38))
+            .frame(width: stage.px(2), height: stage.tpx(StatLines.bar))
+    }
+}
+
+/// The line heights of the stat block (an eyebrow line over a value line) and its divider (`StatLines`, PlaytimeBlock.kt).
+/// Korean, Japanese and Chinese glyphs are taller than the Latin ones the lines were made for: in those languages the lines
+/// are taller, so nothing is cut off (DELOS for Android #164), and the divider grows with them. Follows the app language.
+enum StatLines {
+    static var tall: Bool { isTall(Bundle.module.preferredLocalizations.first ?? "en") }
+    static var eyebrow: Double { tall ? 19 : 14 }
+    static var value: Double { tall ? 39 : 30 }
+    /// The block's height at interface scale 1 (44 in the Latin languages).
+    static var row: Double { eyebrow + value }
+    static var bar: Double { tall ? 50 : 38 }
+
+    /// Whether [language] (an ISO 639 code, or a localization such as zh-Hans) writes in a script with the taller glyphs.
+    static func isTall(_ language: String) -> Bool {
+        ["ko", "ja", "zh"].contains(Locale(identifier: language).language.languageCode?.identifier ?? language)
     }
 }

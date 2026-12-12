@@ -391,3 +391,11 @@ import Testing
         #expect(cache.totalCost == 100)
     }
 }
+
+/// The stat block's taller lines in Korean, Japanese and Chinese (StatLines, DELOS for Android #164).
+@Suite struct StatLinesTests {
+    @Test func cjkLanguagesGetTheTallerLines() {
+        for language in ["ko", "ja", "zh-Hans", "zh-Hant"] { #expect(StatLines.isTall(language), "\(language)") }
+        for language in ["en", "cs", "de", "pt-BR", "ru"] { #expect(!StatLines.isTall(language), "\(language)") }
+    }
+}
