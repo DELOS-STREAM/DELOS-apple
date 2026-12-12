@@ -225,3 +225,8 @@ drops, a home stream that loses its LAN path is handed over to internet play.
 
 Verified only by the package tests (loopback console for RUDP, hole punching and STUN; the shared registration test
 vectors; PSN bodies and notifications with PSN answered in place): no stream over the internet has run on an Apple device.
+
+A console session kept in the background (`StreamController.parkConsole`, PsSessionPark of DELOS for Android, also over the
+internet) is taken back only on the same network and while it still streams (`PlayStationLiveStream.notTakenBack`: the
+device's address as when it opened, quiet at most 5 s, a packet within 2 s). Otherwise the same stream screen opens a new
+session at once, LAN first.

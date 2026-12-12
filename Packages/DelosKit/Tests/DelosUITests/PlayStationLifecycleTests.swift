@@ -265,3 +265,55 @@ private let display = DisplayInfo(pixelWidth: 2752, pixelHeight: 2064, maxFrames
         #endif
     }
 }
+
+/// A kept console session is taken back only on the same network and while it still streams; otherwise the same start
+/// opens a new session, LAN first (PsParserBehaviorTest parkedSessionOnAnotherNetwork… and PsConnection.resumeParked of
+/// DELOS for Android, 4669f9dbb).
+struct PlayStationParkResumeTests {
+    private static let home = "192.168.1.20"
+    private static let hotspot = "172.20.10.2"
+
+    final class Quiet: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: UInt64?
+        init(_ value: UInt64?) { self.value = value }
+        var ms: UInt64? {
+            get { lock.withLock { value } }
+            set { lock.withLock { value = newValue } }
+        }
+    }
+
+    @Test func onlyTheSameNetworkKeepsTheSessionsPath() {
+        #expect(!PlayStationLiveStream.sameNetwork(Self.home, nil))
+        #expect(!PlayStationLiveStream.sameNetwork(nil, nil))
+        #expect(!PlayStationLiveStream.sameNetwork(Self.hotspot, Self.home))
+        #expect(PlayStationLiveStream.sameNetwork(Self.home, Self.home))
+    }
+
+    @Test func aSessionKeptOnAnotherNetworkIsNotTakenBack() async {
+        // A hotspot left for home Wi-Fi: the session's path is gone, a new session takes the LAN first
+        let why = await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.hotspot, network: Self.home, quietMs: { 0 })
+        #expect(why?.contains("another network") == true)
+        #expect(await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: nil, quietMs: { 0 }) != nil)
+    }
+
+    @Test func aSessionThatStreamsOnTheSameNetworkIsTakenBack() async {
+        #expect(await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: Self.home, quietMs: { 20 }) == nil)
+        // Packets come again within the wait: taken back
+        let quiet = Quiet(3_000)
+        Task { try? await Task.sleep(for: .milliseconds(100)); quiet.ms = 10 }
+        #expect(await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: Self.home, quietMs: { quiet.ms }) == nil)
+    }
+
+    @Test func aSessionThatWentQuietOrSendsNothingIsNotTakenBack() async {
+        // Quiet longer than the park allows, or the stream gone: closed at once
+        #expect(await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: Self.home,
+                                                         quietMs: { PlayStationLiveStream.parkQuietMs + 1 }) != nil)
+        #expect(await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: Self.home, quietMs: { nil }) != nil)
+        // No fresh packet within the wait
+        let started = ContinuousClock.now
+        let why = await PlayStationLiveStream.notTakenBack(parkedNetwork: Self.home, network: Self.home, quietMs: { 3_000 }, resumePacketMs: 200)
+        #expect(why?.contains("no packet") == true)
+        #expect(ContinuousClock.now - started >= .milliseconds(200))
+    }
+}

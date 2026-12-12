@@ -366,23 +366,33 @@ final class PlayStationLiveStream: StreamSteps {
         Task { [weak self] in
             let parked = await session.network
             let now = await Task.detached { PSRoutes.localAddress() }.value
-            var why: String?
-            if !Self.sameNetwork(parked, now) { why = "this device is on another network now" } else {
-                let until = ContinuousClock.now + .milliseconds(Self.resumePacketMs)
-                while (current.stream?.quietMs ?? .max) > Self.freshPacketMs {
-                    if ContinuousClock.now > until { why = "no packet within \(Self.resumePacketMs) ms"; break }
-                    try? await Task.sleep(for: .milliseconds(50))
-                }
-            }
-            guard let why, let self else { return }
+            guard let why = await Self.notTakenBack(parkedNetwork: parked, network: now, quietMs: { current.stream?.quietMs }),
+                  let self else { return }
             DiagLog.i("PlayStation", "kept session not taken back: \(why)")
             silenceReached()
         }
     }
 
+    /// A kept session silent for longer than this is closed instead of taken back.
+    nonisolated static let parkQuietMs: UInt64 = 5_000
     /// A kept session taken back must show it still streams: a packet at most ``freshPacketMs`` old within this long.
-    static let resumePacketMs = 2_000
-    static let freshPacketMs: UInt64 = 1_000
+    nonisolated static let resumePacketMs = 2_000
+    nonisolated static let freshPacketMs: UInt64 = 1_000
+
+    /// Why a kept session is not taken back, nil when it is (PsSessionPark.take and PsConnection.resumeParked of DELOS for
+    /// Android): this device is on another network than when it opened ([parkedNetwork], [network]), it went quiet while it
+    /// waited ([quietMs] above ``parkQuietMs``, or nil: the stream is gone), or no packet comes within ``resumePacketMs``.
+    nonisolated static func notTakenBack(parkedNetwork: String?, network: String?, quietMs: @Sendable () -> UInt64?,
+                                         resumePacketMs: Int = resumePacketMs) async -> String? {
+        if !sameNetwork(parkedNetwork, network) { return "this device is on another network now" }
+        guard let quiet = quietMs(), quiet <= parkQuietMs else { return "quiet for \(quietMs().map(String.init) ?? "ever") ms" }
+        let until = ContinuousClock.now + .milliseconds(resumePacketMs)
+        while (quietMs() ?? .max) > freshPacketMs {
+            if ContinuousClock.now > until { return "no packet within \(resumePacketMs) ms" }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return nil
+    }
 
     /// Whether a session opened at the address [parked] still has its path at [now]: the same address, and one at all.
     nonisolated static func sameNetwork(_ parked: String?, _ now: String?) -> Bool { parked != nil && parked == now }

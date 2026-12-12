@@ -58,7 +58,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
   your bitrate for metered networks.
 - **PlayStation stream waits for a moment**: Leave DELOS for a few seconds during a console stream (to check a message,
   say) and come back: the same stream continues instead of ending. iPhone, iPad and Apple TV let an app stay connected
-  in the background only for about half a minute, so after that the stream still ends.
+  in the background only for about half a minute, so after that the stream still ends. Back on another network, or when
+  the console no longer answers, DELOS starts a new stream right away instead of waiting.
 - **SteamGridDB key from your phone**: Settings → Covers → Scan QR code (or "Use your phone" in the key dialog) shows a
   code. Scan it, paste the key on your phone and DELOS checks and saves it, with no typing on a TV remote.
 
