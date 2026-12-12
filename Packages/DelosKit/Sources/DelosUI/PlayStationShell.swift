@@ -24,6 +24,7 @@ import SwiftUI
     /// Whether internet play is on (Android `PsInternetPlay.signedIn`), shown under the start screen's heading; nil where there is
     /// no internet play (tvOS), which shows nothing.
     var internetPlay: Bool?
+    @ObservationIgnored private var signIn: (any NSObjectProtocol)?
     let store: PSConsoleStore
     init() {
         #if DEBUG
@@ -35,6 +36,14 @@ import SwiftUI
         if UserDefaults.standard.object(forKey: "DelosWorldSwipe") != nil { swipe = UserDefaults.standard.double(forKey: "DelosWorldSwipe") }
         #else
         store = PSConsoleStore()
+        #endif
+        #if !os(tvOS)
+        // Internet play follows its PSN sign-in live (Android PsInternetPlay.signedIn); Apple TV has none
+        guard internetPlay == nil else { return }
+        internetPlay = PSNTokenStore.shared.isSignedIn
+        signIn = NotificationCenter.default.addObserver(forName: PSNTokenStore.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.internetPlay = PSNTokenStore.shared.isSignedIn }
+        }
         #endif
     }
 }

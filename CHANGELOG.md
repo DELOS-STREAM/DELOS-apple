@@ -51,6 +51,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 - **PlayStation internet play (not verified on a console yet)**: Turn on Play over the internet in the PlayStation
   settings to play your PS5 from anywhere through PSN. On mobile data the stream keeps to a lower bitrate you can set, and
   an optional switch keeps a home stream going when Wi-Fi drops. Both networks must allow a direct connection.
+- **Internet play at a glance**: With a PS5 paired, the PlayStation side of the start screen shows under the greeting
+  whether internet play is on: a green dot when it is, a dim one with a note on where to turn it on when it is not.
 - **PlayStation automatic bitrate on mobile data**: Automatic bitrate on metered networks lets the console adapt the
   bitrate on mobile data and hotspots while you keep a fixed bitrate at home. It is on by default and never goes above
   your bitrate for metered networks.
