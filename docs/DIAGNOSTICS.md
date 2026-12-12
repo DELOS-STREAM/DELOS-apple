@@ -97,7 +97,15 @@ Markers in `Application Support/diagnostics` (`DelosCore/DiagnosticsCrash.swift`
   own signal stack where the system has one, then restores the previous handler and raises the signal again. The marker is
   written last: a file without it is ignored. Frames are read back as `at <symbol> (<image>)`, Swift symbols demangled.
 - `session.marker`: `foreground|background pid startedAt updatedAt`, updated when the app becomes active or leaves it.
-- `exits.json`: MetricKit's crash and hang diagnostics of earlier runs (iPhone, iPad, Mac), at most 16, kept until offered.
+- `exits.json`: MetricKit's crash and hang diagnostics of earlier runs (iPhone, iPad, Mac), at most 16, kept until offered. A
+  hang also keeps the main thread's stack from its call stack tree (`MXHangDiagnostic.callStackTree`, `HangTrace` in
+  `DelosData/DiagnosticsHangTrace.swift`; `AnrTrace` of DELOS for Android), cut when it is delivered, because the tree comes only
+  then. MetricKit samples the main thread while it hangs and merges the samples into a tree; the stack the thread stood in for the
+  most samples is kept, innermost frame first under `Main thread (N of M samples)`, at most 60 frames (the tree read up to 50,000
+  frames). Frames are unsymbolicated as the system delivers them, `at <binary> + 0x<offset into its text segment>` (the build's
+  dSYM and `atos` resolve them; `???` for a binary known only by its UUID); frames of no known binary, the kernel's mostly, are
+  left out as Android leaves out the `native:` frames. The system records no locks, so unlike Android there is no second thread
+  holding the main thread's lock. Apple TV has no MetricKit, so no hang record.
 
 Detection (`ProblemDetector`, `DelosData/DiagnosticsProblems.swift`), at the start and again when MetricKit delivers diagnostics:
 
@@ -106,7 +114,7 @@ Detection (`ProblemDetector`, `DelosData/DiagnosticsProblems.swift`), at the sta
 | crash file | `CRASH`, summary `NSInvalidArgumentException: reason (at DelosUI.Foo.bar)` or `SIGSEGV (signal 11) (at …)` |
 | MetricKit crash of another process | `NATIVE_CRASH` with the system's description (`EXC_BAD_ACCESS, signal 11 (SIGSEGV)`) |
 | MetricKit crash of the crash file's process | the same crash, never a second offer |
-| MetricKit hang | `HANG` (`hang of 2.5 s`) |
+| MetricKit hang | `HANG` (`hang of 2.5 s`), its detail with the main thread's stack |
 | Apple TV (no MetricKit): previous process ended in the foreground, no crash file | `UNCLEAN_EXIT` |
 | several | one offer: crash, native crash, hang, unclean exit; the newest of a kind; all count as offered |
 | older than 7 days | dropped |
@@ -157,7 +165,7 @@ The report service is used only when the build sets `DELOS_REPORTS_URL` (Info.pl
 | `DelosCore/DiagnosticsLog.swift` | the log, its writer, `StreamLogLines` |
 | `DelosCore/DiagnosticsCrash.swift` | crash file, session marker, exception and signal handlers |
 | `DelosData/DiagnosticsScrubber.swift`, `DiagnosticsReport.swift` | scrubber, device block, report text |
-| `DelosData/DiagnosticsProblems.swift`, `DiagnosticsMonitor.swift` | detection, ledger, MetricKit |
+| `DelosData/DiagnosticsProblems.swift`, `DiagnosticsMonitor.swift`, `DiagnosticsHangTrace.swift` | detection, ledger, MetricKit, the hang's stack |
 | `DelosData/DiagnosticsIssue.swift`, `DiagnosticsUpload.swift` | draft address, upload, the choice between upload and save |
 | `DelosUI/DiagnosticsModel.swift` | start-up, device facts, export, toasts, `ProblemOffers` |
 | `DelosUI/DebugInfoScreen.swift`, `DebugRumbleLab.swift`, `DiagnosticsRows.swift` | Debug info |
@@ -166,8 +174,8 @@ The report service is used only when the build sets `DELOS_REPORTS_URL` (Info.pl
 ## Verification
 
 Automated: `swift test` in `Packages/DelosKit` (`DiagnosticsLogTests`, `CrashFileTests`, `DiagnosticsScrubberTests`,
-`DiagnosticsReportTests`, `ProblemDetectorTests`, `IssueURLTests`, `IssueFormContractTests`, `ReportUploadTests` against a
-URLProtocol stand-in service, `RumbleLabTests`, `AboutRowsTests`).
+`DiagnosticsReportTests`, `ProblemDetectorTests`, `HangTraceTests` with a sample call stack tree, `IssueURLTests`,
+`IssueFormContractTests`, `ReportUploadTests` against a URLProtocol stand-in service, `RumbleLabTests`, `AboutRowsTests`).
 
 On a device with a debug build: Debug info shows a size and the preview; Share, Copy and Clear work; Keep diagnostic logs off keeps
 the size; **Trigger test crash** closes DELOS and the next start shows the card once; Report saves the file and opens the draft
@@ -177,5 +185,6 @@ the size; **Trigger test crash** closes DELOS and the next start shows the card 
 
 - None of the above was run on a device or simulator: layout, focus and touch of Debug info and the card, the share sheet, saving
   to Files and Downloads, the browser draft, haptics and controllers.
-- A real crash through the signal handler, MetricKit delivery, an upload to the deployed service, the form rendered on GitHub.
+- A real crash through the signal handler, MetricKit delivery (a real hang's call stack tree), an upload to the deployed service,
+  the form rendered on GitHub.
 - The scrubber does not remove game titles, and names shorter than three characters are not recognised.

@@ -125,8 +125,10 @@ public final class SystemExitDiagnostics: NSObject, MXMetricManagerSubscriber, S
             }
             for hang in payload.hangDiagnostics ?? [] {
                 let seconds = hang.hangDuration.converted(to: .seconds).value
+                // The stack is delivered only now: it is cut to the main thread here and kept with the record
                 records.append(ExitRecord(timestamp: when, pid: hang.metaData.pid, kind: .hang,
-                                          description: String(format: "hang of %.1f s", locale: Locale(identifier: "en_US_POSIX"), seconds)))
+                                          description: String(format: "hang of %.1f s", locale: Locale(identifier: "en_US_POSIX"), seconds),
+                                          stack: HangTrace.mainThread(hang.callStackTree.jsonRepresentation())))
             }
         }
         guard !records.isEmpty else { return }

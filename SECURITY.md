@@ -48,7 +48,7 @@ listens on, keeps and sends.
 | SteamGridDB key (`ArtworkStore`) | Saved when a valid key is entered | Keychain item, never synced; never logged | The SteamGridDB API key |
 | PSN sign-in page (`PlayStationSignIn`, a WKWebView in a sheet) | Pairing a PlayStation and turning on internet play | A non-persistent website data store: no cookies or site data outlive the sheet | What the user types reaches Sony only |
 | Stream screenshots | The stream menu's Screenshot | Saved to Photos (the DELOS album with full access, add-only otherwise); on the Mac in `Pictures/DELOS` | The picture of the game |
-| Problem reports (`DiagnosticsScrubber`, `ReportUploader`) | Only when the user reports a problem | Cleaned before they leave the device: PC and console names, addresses, keys and the PSN account are removed. Builds with `DELOS_REPORTS_URL` upload the cleaned text over HTTPS to the DELOS report service ([its description](https://github.com/DELOS-STREAM/DELOS-android/blob/main/SECURITY.md#the-report-service)); otherwise the file is saved for the user to share | The cleaned diagnostic log and device details |
+| Problem reports (`DiagnosticsScrubber`, `ReportUploader`) | Only when the user reports a problem | Cleaned before they leave the device: PC and console names, addresses, keys and the PSN account are removed. Builds with `DELOS_REPORTS_URL` upload the cleaned text over HTTPS to the DELOS report service ([its description](https://github.com/DELOS-STREAM/DELOS-android/blob/main/SECURITY.md#the-report-service)); otherwise the file is saved for the user to share | The cleaned diagnostic log, device details and the problem's description and call stack (a hang's as binary names and offsets) |
 
 | Network call | When | Data |
 |---|---|---|

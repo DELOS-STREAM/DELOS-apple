@@ -34,17 +34,30 @@ public enum ExitKind: String, Sendable, Codable {
     case crash, hang, other
 }
 
+/// One exit record; [stack] is the main thread's stack of a hang (``HangTrace``), blank otherwise.
 public struct ExitRecord: Sendable, Equatable, Codable {
     public var timestamp: Int64
     public var pid: Int32
     public var kind: ExitKind
     public var description: String
+    public var stack: String
 
-    public init(timestamp: Int64, pid: Int32, kind: ExitKind, description: String) {
+    public init(timestamp: Int64, pid: Int32, kind: ExitKind, description: String, stack: String = "") {
         self.timestamp = timestamp
         self.pid = pid
         self.kind = kind
         self.description = description
+        self.stack = stack
+    }
+
+    /// Records stored before the stack existed have none.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        timestamp = try values.decode(Int64.self, forKey: .timestamp)
+        pid = try values.decode(Int32.self, forKey: .pid)
+        kind = try values.decode(ExitKind.self, forKey: .kind)
+        description = try values.decode(String.self, forKey: .description)
+        stack = try values.decodeIfPresent(String.self, forKey: .stack) ?? ""
     }
 }
 
@@ -157,8 +170,10 @@ public enum ProblemDetector {
             case .other: kind = nil
             }
             guard let kind else { continue }
+            let detail = [exit.description, exit.stack].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                .joined(separator: "\n\n")
             candidates.append(Problem(id: "exit-\(exit.timestamp)", kind: kind, atMs: exit.timestamp, subject: exit.description,
-                                      detail: exit.description, viaExitRecord: true))
+                                      detail: detail, viaExitRecord: true))
         }
 
         let session = signals.previousSession

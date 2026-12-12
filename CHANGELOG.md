@@ -88,8 +88,9 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   change during a stream.
 - **Links and shortcuts**: `art://` links and `.art` shortcut files can pair a PC, open its library or start a game,
   always after asking you.
-- **Problem reports**: After a crash or a failed stream DELOS offers to report it with a log cleaned of addresses, names,
-  keys and your PSN account. Nothing is sent without you.
+- **Problem reports**: After a crash, a freeze or a failed stream DELOS offers to report it with a log cleaned of
+  addresses, names, keys and your PSN account; a report after a freeze shows where DELOS got stuck. Nothing is sent
+  without you.
 - **Sounds and haptics**: Every action has its own interface sound, and the device or your controller gives a short
   pulse.
 - **VoiceOver**: Buttons, settings and menus are read out with their names and values.
