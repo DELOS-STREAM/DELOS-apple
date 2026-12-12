@@ -789,6 +789,8 @@ stream_result_terminated_details
 stream_result_timeout
 stream_result_timeout_details
 stream_result_try_again
+stream_result_unauthorized
+stream_result_unauthorized_details
 stream_result_unpaired
 stream_result_unpaired_details
 stream_mouse_emulation_on

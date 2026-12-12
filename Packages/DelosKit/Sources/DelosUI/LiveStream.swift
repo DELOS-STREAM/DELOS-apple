@@ -116,9 +116,7 @@ final class LiveStream: StreamSteps {
                 try? await Task.sleep(for: LaunchRetry.pause)
                 if Task.isCancelled { throw .offline }
             } catch {
-                if choice == .resume { throw Self.resumeFailure(error) }
-                if case HostError.hostStatus(code: 403, _) = error { throw .denied }
-                throw .launchFailed(detail: Self.detail(error))
+                throw choice == .resume ? Self.resumeFailure(error) : Self.launchFailure(error)
             }
         }
         self.client = (client, pin)
@@ -196,11 +194,21 @@ final class LiveStream: StreamSteps {
 
     // MARK: The PC's answers (NvConnection.startApp)
 
+    /// A launch the PC refused (`NvConnection.java` hands the status to `stageFailed`, StreamResult.kt:112-180).
+    static func launchFailure(_ error: any Error) -> LaunchFailure {
+        switch error {
+        case HostError.hostStatus(403, _): .denied
+        case HostError.hostStatus(401, _), HostError.httpStatus(401): .unauthorized
+        default: .launchFailed(detail: detail(error))
+        }
+    }
+
     static func resumeFailure(_ error: any Error) -> LaunchFailure {
         switch error {
         case HostError.hostStatus(470, _): .resumeForeign(code: 470)
         case HostError.hostStatus(525, _): .appMinimized
         case HostError.hostStatus(403, _): .denied
+        case HostError.hostStatus(401, _), HostError.httpStatus(401): .unauthorized
         default: .resumeFailed(detail: detail(error))
         }
     }

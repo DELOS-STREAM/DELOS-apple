@@ -121372,6 +121372,136 @@
         }
       }
     },
+    "stream_result_unauthorized": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC už toto zařízení nepřijímá."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der PC akzeptiert dieses Gerät nicht mehr."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC no longer accepts this device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PC ya no acepta este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PC n’accepte plus cet appareil."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCがこの端末を受け付けなくなりました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC가 더 이상 이 기기를 받아들이지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PC não aceita mais este dispositivo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПК більше не приймає цей пристрій."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑不再接受此设备。"
+          }
+        }
+      }
+    },
+    "stream_result_unauthorized_details": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC odmítlo spárování tohoto zařízení (Unauthorized). Zkontroluj ve webovém rozhraní hostitele, že je toto zařízení pořád mezi spárovanými klienty a je povolené, nebo zařízení s PC spáruj znovu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der PC hat die Kopplung dieses Geräts abgelehnt (Unauthorized). Prüfe in der Weboberfläche des Hosts, ob dieses Gerät noch unter den gekoppelten Clients steht und aktiviert ist, oder kopple dieses Gerät erneut mit dem PC."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PC refused this device's pairing (Unauthorized). Check in the host’s web UI that this device is still among its paired clients and is enabled, or pair this device with the PC again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PC ha rechazado el emparejamiento de este dispositivo (Unauthorized). Comprueba en la interfaz web del host que este dispositivo sigue entre sus clientes emparejados y está activado, o vuelve a emparejar este dispositivo con el PC."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PC a refusé l’association de cet appareil (Unauthorized). Vérifie dans l’interface web de l’hôte que cet appareil figure toujours parmi ses clients associés et qu’il est activé, ou associe à nouveau cet appareil au PC."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCがこの端末のペアリングを拒否しました（Unauthorized）。ホストのWeb UIで、この端末がペアリング済みクライアントに残っていて有効になっているか確認するか、この端末をPCともう一度ペアリングしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC가 이 기기의 페어링을 거부했어요 (Unauthorized). 호스트의 웹 UI에서 이 기기가 아직 페어링된 클라이언트 목록에 있고 사용 설정되어 있는지 확인하거나, 이 기기를 PC와 다시 페어링하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PC recusou o pareamento deste dispositivo (Unauthorized). Verifique na interface web do host se este dispositivo ainda está entre os clientes pareados e ativado, ou pareie este dispositivo com o PC novamente."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПК відхилив спарювання цього пристрою (Unauthorized). Перевір у вебінтерфейсі хоста, що цей пристрій досі є серед спарених клієнтів і ввімкнений, або спаруй цей пристрій із ПК знову."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑拒绝了此设备的配对（Unauthorized）。请在主机的网页界面中确认此设备仍在已配对客户端列表中且已启用，或将此设备与电脑重新配对。"
+          }
+        }
+      }
+    },
     "stream_result_unpaired": {
       "extractionState": "manual",
       "localizations": {

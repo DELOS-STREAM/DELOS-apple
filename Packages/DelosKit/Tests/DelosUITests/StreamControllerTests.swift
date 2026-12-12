@@ -600,6 +600,20 @@ private let iPhone = DisplayInfo(pixelWidth: 1290, pixelHeight: 2796, maxFramesP
         #expect(StreamText.termination(.noVideoFrame)?.sentence == L("stream_result_slow"))
     }
 
+    /// Vibepollo, Apollo and Sunshine answer 401 when this device's certificate matches no enabled pairing (DELOS-android#184).
+    @Test func aLaunchTheHostRefusesForThePairingSaysToCheckThePairing() {
+        let refused = HostError.hostStatus(code: 401, message: "The client is not authorized. Certificate verification failed.")
+        #expect(LiveStream.launchFailure(refused) == .unauthorized)
+        #expect(LiveStream.launchFailure(HostError.httpStatus(401)) == .unauthorized)
+        #expect(LiveStream.resumeFailure(refused) == .unauthorized)
+        #expect(LiveStream.launchFailure(HostError.hostStatus(code: 403, message: nil)) == .denied)
+        #expect(LiveStream.launchFailure(HostError.hostStatus(code: 500, message: "Busy")) == .launchFailed(detail: "Busy (500)"))
+        let text = StreamText.launchFailure(.unauthorized, pcName: "Gaming-PC", appName: "Desktop")
+        #expect(text.title == L("stream_result_start_title"))
+        #expect(text.sentence == L("stream_result_unauthorized"))
+        #expect(text.details == L("stream_result_failed_stage", "Desktop", Int32(401)) + "\n\n" + L("stream_result_unauthorized_details"))
+    }
+
     @Test func largeErrorCodesAreHexadecimalLikeAndroid() {
         #expect(StreamText.errorCode(-1) == "-1")
         #expect(StreamText.errorCode(1000) == "1000")

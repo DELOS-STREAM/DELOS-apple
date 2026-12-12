@@ -17,6 +17,8 @@ enum LaunchFailure: Error, Equatable, Sendable {
     case appNotFound
     /// The PC did not let DELOS start the app (status 403).
     case denied
+    /// The PC refused this device's client certificate (status 401): it no longer has an enabled pairing for it.
+    case unauthorized
     /// The running session belongs to another device (status 470).
     case resumeForeign(code: Int)
     /// The running app is minimized on the PC (status 525).
@@ -43,6 +45,8 @@ enum StreamText {
             return ResultText(title: title, sentence: L("conn_app_not_found", appName), details: nil)
         case .denied:
             return ResultText(title: title, sentence: L("stream_result_denied"), details: L("stream_result_denied_details"))
+        case .unauthorized:
+            return stageFailure(stage: appName, errorCode: 401)
         case .resumeForeign(let code):
             return ResultText(title: title, sentence: L("conn_resume_foreign", Int32(clamping: code)), details: nil)
         case .appMinimized:
@@ -59,12 +63,16 @@ enum StreamText {
     }
 
     /// A connection stage that failed with the core's error code (an errno, a host status, or -408 for a time-out)
-    /// (`describeStreamFailure`, StreamResult.kt:114-175). [ports] are the ports to check (nil: none), [blocked] says the connection
+    /// (`describeStreamFailure`, StreamResult.kt:112-180). [ports] are the ports to check (nil: none), [blocked] says the connection
     /// test found this network blocking them, [decoderFailed] that the video decoder could not start.
     static func stageFailure(stage: String, errorCode: Int32, ports: String? = nil, blocked: Bool = false, decoderFailed: Bool = false) -> ResultText {
         var details = L("stream_result_failed_stage", stage, errorCode)
         let sentence: String
         switch errorCode {
+        case 401:
+            // The host's HTTPS server refused this device's client certificate: it was unpaired or disabled on the host
+            sentence = L("stream_result_unauthorized")
+            details += "\n\n" + L("stream_result_unauthorized_details")
         case 403:
             sentence = L("stream_result_denied")
             details += "\n\n" + L("stream_result_denied_details")
