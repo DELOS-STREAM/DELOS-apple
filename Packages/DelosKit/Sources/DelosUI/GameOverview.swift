@@ -429,7 +429,9 @@ struct GameOverview: View {
                     }
                     .modifier(Rise(index: 1, delay: OverviewMotion.headerDelay, shown: session.shown))
                     if let content {
-                        HStack(spacing: stage.px(46)) {
+                        // Wraps on a narrow window (iPhone Duo's outer display beside its camera) instead of pushing the
+                        // whole screen past the window's edges; one row wherever it fits, as before
+                        WrapLayout(spacing: stage.px(46)) {
                             rating(content.critics, label: L("overview_critics"), color: colors.accent, delay: 0,
                                    sub: content.critics.value == nil ? L("overview_no_critics") : LPlural("overview_reviews", content.critics.count, content.critics.count.formatted()))
                             rating(content.players, label: L("overview_players"), color: colors.accent2, delay: OverviewMotion.ratingStagger,

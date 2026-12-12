@@ -8,7 +8,7 @@ import UIKit
 /// and iPhone); the application delegate's answer is the one the system asks at every rotation.
 final class OrientationLock: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        .landscape
+        OrientationLockedContainer.mask(for: window?.windowScene)
     }
 
     /// Also tells each window scene that it is landscape only, so the system does not start a rotation it then
@@ -31,7 +31,7 @@ final class OrientationLock: NSObject, UIApplicationDelegate {
 final class LandscapeScene: NSObject, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
-        windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
+        windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: OrientationLockedContainer.mask(for: windowScene)))
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
@@ -64,8 +64,37 @@ final class OrientationLockedContainer: UIViewController {
         if #available(iOS 26, *) { setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
     }
 
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
-    override var prefersInterfaceOrientationLocked: Bool { true }
+    /// Landscape, and on iPhone Duo's inner display portrait too (``OrientationRule``), read from the display the scene is
+    /// on now: folding or unfolding asks again.
+    static func mask(for scene: UIWindowScene?) -> UIInterfaceOrientationMask {
+        guard let scene else { return .landscape }
+        let size = scene.screen.nativeBounds.size, scale = max(scene.screen.nativeScale, 1)
+        let phone = scene.traitCollection.userInterfaceIdiom == .phone
+        return OrientationRule.allowsPortrait(phone: phone, width: size.width / scale, height: size.height / scale)
+            ? [.landscape, .portrait] : .landscape
+    }
+
+    private var portraitAllowed: Bool { Self.mask(for: view.window?.windowScene).contains(.portrait) }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        // A fold or unfold moves the app to the other display: its orientations are asked again once it is there
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in self?.updateOrientations() }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        updateOrientations()
+    }
+
+    private func updateOrientations() {
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+        if #available(iOS 26, *) { setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
+        view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: supportedInterfaceOrientations))
+    }
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { Self.mask(for: view.window?.windowScene) }
+    override var prefersInterfaceOrientationLocked: Bool { !portraitAllowed }
     override var prefersPointerLocked: Bool { StreamPointerLock.prefersLocked }
     override var childForStatusBarHidden: UIViewController? { content }
     override var childForHomeIndicatorAutoHidden: UIViewController? { content }

@@ -38,7 +38,9 @@ INFOPLIST_KEY_UILaunchScreen_Generation = YES
 // The full-screen and status bar keys are iOS and iPadOS keys; the Apple TV build does not carry them
 INFOPLIST_KEY_UIRequiresFullScreen[sdk=iphone*] = YES
 INFOPLIST_KEY_UIStatusBarHidden[sdk=iphone*] = YES
-INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+// Portrait is listed for iPhone Duo's inner display only: OrientationLock and OrientationLockedContainer keep every other
+// iPhone landscape (OrientationRule)
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 INFOPLIST_KEY_GCSupportsControllerUserInteraction = YES
 // iPhone and iPad: the app's Documents folder shows in the Files app as DELOS, where a problem report saves its cleaned log

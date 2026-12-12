@@ -45,3 +45,14 @@ import Testing
         #expect(settings.resolution(displayWidth: Int(unfolded.width), displayHeight: Int(unfolded.height)) == StreamResolution(width: 1534, height: 1080))
     }
 }
+
+/// Portrait is for iPhone Duo's inner display only: every other iPhone, iPad and Apple TV stay landscape.
+@Suite struct OrientationRuleTests {
+    @Test func onlyAPhonesLargeDisplayTurnsToPortrait() {
+        #expect(OrientationRule.allowsPortrait(phone: true, width: 669, height: 951))
+        #expect(OrientationRule.allowsPortrait(phone: true, width: 951, height: 669))
+        #expect(!OrientationRule.allowsPortrait(phone: true, width: 466, height: 678), "the outer display")
+        #expect(!OrientationRule.allowsPortrait(phone: true, width: 440, height: 956), "the largest other iPhone")
+        #expect(!OrientationRule.allowsPortrait(phone: false, width: 1032, height: 1376), "an iPad")
+    }
+}

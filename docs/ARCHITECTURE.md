@@ -64,8 +64,13 @@ for. The stream screen's text does not follow the scale yet.
 ### iPhone Duo
 
 iPhone Duo resizes the app's window when it folds or unfolds: the outer display (678 × 466 points in landscape, 2034 ×
-1398 pixels) and the inner display (951 × 669 points, 2853 × 2007 pixels). DELOS stays landscape only on both, as DELOS
-for Android stays `sensorLandscape` on foldables. Every size comes from the window, never from the device:
+1398 pixels) and the inner display (951 × 669 points, 2853 × 2007 pixels). DELOS stays landscape on the outer display, as
+DELOS for Android stays `sensorLandscape` on foldables. Held upright, the inner display showed the landscape-only app as
+a band across its middle (iOS does not turn it there), against Apple's rule that a game fills the display in every
+pose: the Info.plist lists portrait for iPhone too, and `OrientationRule` (a phone display whose shorter side has at
+least 600 points: the inner display only) decides in `OrientationLock` and `OrientationLockedContainer`, which ask again
+after every fold, so every other iPhone, iPad and Apple TV stays landscape. In the simulator the inner display is then
+filled in every pose. Every size comes from the window, never from the device:
 
 - **Layout.** `Stage` follows the window through `StageReader`, so a fold lays every screen out again. The outer display
   keeps 84 points clear beside its camera on one side only; `Stage.classify` subtracts the side insets before the
@@ -73,6 +78,7 @@ for Android stays `sensorLandscape` on foldables. Every size comes from the wind
   narrow layouts and the inner display a tall one like an iPad. The iPad's layouts are chosen by `Stage.largeWindow`
   (the shorter side at least 600 points), not by the device idiom: the side menu is the floating box on the inner
   display and the edge panel on the outer one (`SideMenuStyle`), and it changes with the fold.
+  Game info's ratings row wraps (`WrapLayout`, each row centred) where one row is wider than the window.
 - **The display.** `UIScreen.main` kept the outer display's size while the app was on the inner one (iOS 27.2
   simulator). `AppScene` (DelosMedia) is the app's own foreground window scene; the stream's display size
   (`StreamDevice.current`, the stream view's `DisplayInfo`) is the window in pixels (`WindowPixels`), and the refresh
@@ -92,10 +98,7 @@ Checked in the iPhone Duo simulator (iOS 27.2) folded, unfolded and partially fo
 screen open. A real stream was not run in the simulator (no PC); the fold during a stream is covered by the code path
 above and `IPhoneDuoPictureTests`. Not handled yet (#82, prototype first): DELOS's own bars on the trailing edge,
 content kept out of the fold when partially folded, art in letterbox bands, the clamshell layout with the touch
-controls on the lower half. Game info's header is still wider than the outer display beside its camera (its rating
-row): the screen overflows the window and its right edge is cut off (#82). Held upright, the unfolded inner display
-shows the landscape-only app as a letterboxed band across its middle (the system does not rotate it), which Apple's
-guidance for games (fill the screen in every pose) asks to improve. Motion controls read the interface orientation, which a fold does not change; whether the
+controls on the lower half. Motion controls read the interface orientation, which a fold does not change; whether the
 sensors' axes differ between the two halves was not testable in the simulator.
 
 ## The status bar

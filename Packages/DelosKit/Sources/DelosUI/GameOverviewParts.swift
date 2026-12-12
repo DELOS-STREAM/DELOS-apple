@@ -416,14 +416,26 @@ struct WrapLayout: Layout {
         return CGSize(width: proposal.width ?? widest, height: y + line)
     }
 
+    /// Each child is centred vertically in its row, as an `HStack` centres it.
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        // The rows first (their children and height), then the children placed in them
+        var rows: [(views: [(LayoutSubview, CGSize)], height: CGFloat)] = []
+        var x = bounds.minX
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX { y += line + spacing; x = bounds.minX; line = 0 }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            if rows.isEmpty || (x > bounds.minX && x + size.width > bounds.maxX) { rows.append(([], 0)); x = bounds.minX }
+            rows[rows.count - 1].views.append((view, size))
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
             x += size.width + spacing
-            line = max(line, size.height)
+        }
+        var y = bounds.minY
+        for row in rows {
+            var x = bounds.minX
+            for (view, size) in row.views {
+                view.place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
         }
     }
 }
