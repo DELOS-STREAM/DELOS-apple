@@ -47,6 +47,15 @@ git config core.hooksPath tools/hooks
 - The app is called DELOS in every language: the name is never translated or inflected.
 - DELOS is GPL-3.0. By contributing you agree your work is released under the same license.
 
+## Parity with Android and Linux
+
+DELOS for Android, Apple and Linux share the organisation Project [DELOS Roadmap](https://github.com/orgs/DELOS-STREAM/projects/1).
+A feature or fix is built and merged on Android first, then ported here 1:1. Parity is tracked per feature: one
+`Parity: <feature>` issue in DELOS-android (label `parity`, view "Parity") with the Project fields Android, Apple and Linux
+(Done, Missing, Partial, N/A). Every merged user-visible feature or fix on any platform creates or updates its Parity issue
+in the same step: the fields are set, every Missing or Partial platform gets a task issue in its repository attached as a
+sub-issue, and when an Apple port lands its sub-issue is closed with the commit and the Apple field flips to Done.
+
 ## Pull requests
 
 Please discuss in an issue first: the app is being written from scratch, and most areas are not settled yet. Keep pull
