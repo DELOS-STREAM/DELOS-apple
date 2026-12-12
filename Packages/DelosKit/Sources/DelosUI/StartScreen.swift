@@ -190,13 +190,10 @@ struct StartScreen: View {
     private var circles: some View {
         let paired = hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }
         return VStack(spacing: stage.px(48)) {
-            Heading(
+            StartHeading(
                 title: profile.map { L("devices_start_greeting", $0.name) } ?? L("devices_start_welcome"),
-                sub: paired.isEmpty ? L("devices_start_pair_note") : L("devices_start_choose_note"),
-                small: true
+                sub: paired.isEmpty ? L("devices_start_pair_note") : L("devices_start_choose_note")
             )
-            // The places run top-down and left to right, as Android composes them: the headline, the PCs, then the pair circle
-            .staggerEntrance(index: 0)
             CircleRow {
                 ForEach(Array(paired.enumerated()), id: \.element.id) { index, host in
                     FocusItem(id: Self.pcID(host.id), model: focus, menu: { actions.startMenu(host.id) }, action: { onPC(host) }) { focused in
@@ -271,6 +268,32 @@ final class StartFocus {
         if let last = lastConsole, last == "ps-pair" || last == Self.psSettings || consoleIDs.contains(where: { "ps-\($0)" == last }) { return last }
         return consoleIDs.first.map { "ps-\($0)" } ?? "ps-pair"
     }
+}
+
+/// The start screen's smaller heading with the room of one status line under it (Android `StartHeading`), on both sides, so
+/// they keep the heading, circles and pill level (#179). The PlayStation side shows internet play's state there (owner,
+/// 2026-12-12); the PC side, and a PlayStation side without a PS5, leave it empty. A [status] that wraps on a narrow stage hangs
+/// into the gap below without moving the circles.
+struct StartHeading<Status: View>: View {
+    let title: String
+    let sub: String
+    @ViewBuilder var status: () -> Status
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        VStack(spacing: stage.px(16)) {
+            Heading(title: title, sub: sub, small: true)
+                // The places run top-down and left to right, as Android composes them: the headline, the circles, the pill
+                .staggerEntrance(index: 0)
+            // The line's room: one line of 20 px text (Android START_STATUS_LINE 28)
+            Color.clear.frame(height: stage.px(28))
+                .overlay(alignment: .top) { status().fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+}
+
+extension StartHeading where Status == EmptyView {
+    init(title: String, sub: String) { self.init(title: title, sub: sub) { EmptyView() } }
 }
 
 /// A start screen side's settings pill with its quiet [notice] under it (Android `StartPill`): the pill pops in after the

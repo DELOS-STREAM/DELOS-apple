@@ -21,10 +21,15 @@ import SwiftUI
     var settledBySwipe = false
     /// The look shown: PlayStation's from halfway through a swipe, else the active world's.
     var showsPlayStation: Bool { swipe.map { $0 >= 0.5 } ?? active }
+    /// Whether internet play is on (Android `PsInternetPlay.signedIn`), shown under the start screen's heading; nil where there is
+    /// no internet play (tvOS), which shows nothing.
+    var internetPlay: Bool?
     let store: PSConsoleStore
     init() {
         #if DEBUG
         store = PlayStationPreview.store()
+        // Screenshots of the internet play line: -DelosInternetPlay on|off
+        if let play = UserDefaults.standard.string(forKey: "DelosInternetPlay") { internetPlay = play == "on" }
         active = PlayStationPreview.page != nil
         // Screenshots of a swipe held part way: -DelosWorldSwipe 0.4
         if UserDefaults.standard.object(forKey: "DelosWorldSwipe") != nil { swipe = UserDefaults.standard.double(forKey: "DelosWorldSwipe") }
@@ -61,9 +66,13 @@ struct PlayStationStartContent: View {
     var body: some View {
         // The places enter one after the other as the PC page's do (Android's CircleItem and Heading stagger themselves)
         VStack(spacing: stage.px(48)) {
-            Heading(title: profileName.map { L("devices_start_greeting", $0) } ?? L("devices_start_welcome"),
-                    sub: L(world.store.consoles.isEmpty ? "ps_start_pair_note" : "ps_start_choose_note"), small: true)
-                .staggerEntrance(index: 0)
+            StartHeading(title: profileName.map { L("devices_start_greeting", $0) } ?? L("devices_start_welcome"),
+                         sub: L(world.store.consoles.isEmpty ? "ps_start_pair_note" : "ps_start_choose_note")) {
+                // Internet play's state at a glance under the heading (owner, 2026-12-12), while a PS5 is paired
+                if let on = world.internetPlay, PlayStationInternetIndicator.shown(world.store.consoles) {
+                    PlayStationInternetLine(on: on).staggerEntrance(index: 1)
+                }
+            }
             CircleRow {
                 ForEach(Array(world.store.consoles.enumerated()), id: \.element.id) { index, console in
                     FocusItem(id: "ps-\(console.id)", model: focus, menu: { menu(console) }, action: {
@@ -145,4 +154,21 @@ enum PlayStationConsoleIcon {
 
     /// Whether a saved console is a PS5, by its saved target; a PS4 otherwise (#180).
     static func isPS5(_ console: PSConsoleRecord) -> Bool { PSTarget(rawValue: console.targetRawValue)?.isPS5 ?? true }
+}
+
+/// The internet play indicator of the PlayStation start screen (Android `ps/PsInternetIndicator.kt`, owner 2026-12-12, prototype A).
+enum PlayStationInternetIndicator {
+    /// Shown (where there is internet play) while a PS5 is paired: a PS4 keeps the LAN path (Android `PsInternetIndicator.shown`).
+    static func shown(_ consoles: [PSConsoleRecord]) -> Bool { consoles.contains(where: PlayStationConsoleIcon.isPS5) }
+}
+
+/// The indicator's line (Android `PsInternetLine`): on, the green dot with its glow and "Internet play on"; off, the dim dot and
+/// "Internet play off" with the note that it is optional and where to turn it on. A status line only: not focusable, no action.
+struct PlayStationInternetLine: View {
+    let on: Bool
+
+    var body: some View {
+        StatusLine(on: on, label: L(on ? "ps_internet_indicator_on" : "ps_internet_indicator_off"),
+                   note: on ? nil : L("ps_internet_indicator_note"))
+    }
 }
