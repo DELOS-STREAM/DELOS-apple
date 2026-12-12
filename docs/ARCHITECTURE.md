@@ -628,10 +628,11 @@ the kernels with the references: each kernel within 5e-6 at odd sizes, the whole
 1. `pearlDeblock` smooths the decoder's 8 px block borders (between columns and rows 8k-1 and 8k, counted from the
    picture's top left), the vertical ones first, then the horizontal ones on that result. A border moves only where its
    BT.709 luma step is below 0.06 and both sides are flatter than 0.012 (a block edge on smooth content); its two pixels
-   then move towards each other by (4 (q0 − p0) + (p1 − q1)) / 8, at most 0.03. It also makes the deblocked picture's
-   local mean for the net: its BT.709 luma's mip level 2 (Android's `glGenerateMipmap` level), each texel the mean of a
-   4 × 4 block, an `r32Float` texture of floor(w/4) × floor(h/4) (at least 1 × 1; an odd last row or column of a level is
-   left out).
+   then move towards each other by (4 (q0 − p0) + (p1 − q1)) / 8, at most 0.03. Every pixel runs the same code on the
+   four pixels of its border (Android's shader: a SIMD group always straddles the 8 px grid, so branches would make it run
+   every path). It also makes the deblocked picture's local mean for the net: its BT.709 luma's mip level 2 (Android's
+   mean pass), each texel the mean of a 4 × 4 block, an `r32Float` texture of floor(w/4) × floor(h/4) (at least 1 × 1; an
+   odd last row or column of a level is left out).
 2. The net (`PearlNet`), at half the stream's size (rounded up; an odd last column or row pairs with itself), per 2 × 2
    block of the deblocked picture: ten features (the block's four lumas minus their mean × 16, the mean, the largest
    five-pixel luma range × 16, the mean |luma − local mean| × 16, whether the column and the row lie next to an 8 px border,
@@ -656,12 +657,16 @@ the kernels with the references: each kernel within 5e-6 at odd sizes, the whole
 5. `pearlUpscale` reads twelve pixels around the 2 × 2 quad of each target position (pixel centres on pixel centres). The
    gradient of a cheap luma (R/2 + G + B/2), weighted bilinearly over the quad, gives the edge's direction, and how
    steadily the quad's neighbours step gives how much of an edge it is; the Lanczos-2-like kernel narrows across the edge
-   and lengthens along it, and the result is clamped to the quad's range per channel, so this step never rings.
+   and lengthens along it, and the result is clamped to the quad's range per channel, so this step never rings. The taps'
+   offsets in the kernel's frame are multiples of two vectors (Android's shader); for the app's 8-bit and half-float
+   pictures (`pearlUpscaleHalf`) the offsets and the kernel's weights are half precision, the colours, their sum and the
+   edge analysis float (Android: colours and weights mediump).
 
 The deblocked, smoothed and detailed pictures have the stream picture's format, `rgba8Unorm` for SDR and `rgba16Float`
 for 10-bit (Android: RGBA8 and RGBA16F); the upscale writes the output directly. The kernels compile in Metal's safe math
-mode, the arithmetic of Android's highp GLSL and of the reference: fast math moved single pixels by up to 4e-4. Only the
-heads' squeezes (σ, tanh) take the fast exponentials, a few units in the last place like GLSL's. The kernels run at any
+mode, the arithmetic of Android's highp GLSL and of the reference: fast math moved single pixels by up to 4e-4. The heads'
+squeezes (σ, tanh), the divisions and the square roots take the fast variants by name, a few units in the last place
+like GLSL's (the IEEE ones cost the upscale and the detail pass over a quarter of their time). The kernels run at any
 output size, so Pearl also runs for a stream as large as the picture or larger, as on Android. Ten-bit streams run the same
 steps on their PQ or HLG code values; the net gets the HDR flag from the drawing's colour conversion
 (`ColorConversion.isHDR`; Android: the DELOS output's HDR state).
@@ -698,9 +703,10 @@ Two passes differ in their arithmetic's order of work, not in their results (bot
 threadgroup of `pearlDeblock` and `pearlSmooth` works on a 16 × 16 tile (`MetalPearl.tile`, the kernels' `TILE`). The
 deblocking smooths the vertical borders of the tile and of two rows above and below it once into threadgroup memory and
 the horizontal ones from there (Android's shader runs the vertical step up to four times per pixel); the smoothing mixes
-the tile and the ring around it once, reading each pixel's maps once (Android's mixes each pixel nine times, once per tap
-of the blur). Each then writes its tile's 4 × 4 texels of the mean from the values before they are stored, so no pass makes
-the means (Android: `glGenerateMipmap` of the stored picture, whose 8-bit rounding the means here leave out).
+the tile and the ring around it once, reading each pixel's maps once (Android mixes in a pass of its own, stored with two
+more bits). Each then writes its tile's 4 × 4 texels of the mean from the values before they are stored, so no pass makes
+the means (Android: a small pass each, from the stored picture, whose 8-bit rounding the means here leave out). The other
+kernels run in 16 × 16 threadgroups too.
 
 The Sharpness setting (default 0) is extra sharpening (`UpscalerSettings.effectiveSharpness`, Android's
 `effectiveSharpness`): with Pearl it adds to the net's maps, 0.3 × setting to the detail strength (capped at 1.4) and 0.15
@@ -749,19 +755,30 @@ Tide's tile and page use the Tide glyph the same way. The statistics row is "Pea
 
 Measured on an M6 Mac (`PearlBenchmark`: the compute pass as the app encodes it, timed by the GPU's timestamps at its
 start and end like the statistics' timer, and each kernel alone in its own encoder; the best of five medians of 30, Sharpness
-0, an 8-bit picture; 2026-12-11). The Mac was shared with simulators, so a figure moved by up to a third between runs; the
-ranges are those of four runs, before the net (main at d7046614) → with it: 1280 × 720 → 1920 × 1080 0.52–0.54 → 0.70–0.96
-ms, 1920 × 1080 → 2752 × 1548 1.45–1.53 → 1.92–2.24 ms, 1920 × 1080 → 3840 × 2160 2.55–2.79 → 3.19–3.57 ms (Android's
-GLES Pearl on this Mac: 1.39 → 2.92 ms at 2752 × 1548). The kernels alone at 1920 × 1080 → 2752 × 1548 in the quietest
-run, before: deblock 0.30, mean 0.03, detail 0.16, upscale 0.76 ms; with the net: deblock (with its mean) 0.21, net 0.09 +
-0.08 + 0.07, smoothing (with its mean) 0.25, detail 0.24, upscale 0.79 ms. The pass as a whole costs more than its
-kernels alone, likely the drain between its seven dependent dispatches. The learned Pearl has not been compared with
-the device's output yet (before the net, on two of Android's 540p stream-degraded pictures, `cyberpunk-a_110` and
-`cyberpunk-a_80`, the 1080p output matched the Odin's at 72.3–72.6 dB PSNR at Sharpness 0 and 68.4–68.7 dB at 100). Not
-measured: an iPhone, an iPad or an Apple TV, whose GPUs have far less headroom than the Mac's.
+0, an 8-bit picture). The Mac was shared with simulators, so a figure moves by up to a third between runs; the ranges are
+those of three rounds alternating main at 93a5d7c7 and the faster kernels (2026-12-12), the pass as a whole:
 
-What else was tried to keep the GPU time down, each against the kernels above on the same pictures (2026-12-11; for
-Android to weigh too):
+| Stream → output | Before (ms) | After (ms) | Kernels alone, before → after (ms) |
+|---|---|---|---|
+| 1280 × 720 → 1920 × 1080 | 0.68–0.89 | 0.49 | 0.67–0.69 → 0.49–0.50 |
+| 1920 × 1080 → 2752 × 1548 | 2.02–2.10 | 1.27–1.40 | 1.49–1.63 → 1.09–1.11 |
+| 1920 × 1080 → 3840 × 2160 | 2.71–2.82 | 1.77–1.84 | 2.44–2.48 → 1.43–1.63 |
+
+The kernels alone at 1920 × 1080 → 2752 × 1548, the middle round, before → after: deblock (with its mean) 0.16 → 0.13,
+net 0.09 + 0.07 + 0.07 → 0.08 + 0.06 + 0.06, smoothing (with its mean) 0.25 → 0.23, detail 0.23 → 0.17, upscale 0.75 →
+0.37 ms. Each step on its own: the upscale's tap offsets as multiples of two vectors 5 %, its weights in half precision
+another 14 %, the fast divisions and square roots another 29 % of the upscale and 27 % of the detail pass; the
+branch-free deblocking 11–15 %; 16 × 16 threadgroups 10–17 % of the net's context and heads. The pass as a whole costs
+more than its kernels alone at 1080p streams (0.2–0.3 ms; none at 720p), the same with an encoder per kernel, likely the
+drain between its seven dependent dispatches. Before the net (main at d7046614) the pass took 0.52–0.54, 1.45–1.53 and
+2.55–2.79 ms (Android's GLES Pearl on this Mac: 1.39 → 2.92 ms at 2752 × 1548 with the net, 2.79–2.85 ms after Android's
+own speed-up). The learned Pearl has not been compared with the device's output yet (before the net, on two of Android's
+540p stream-degraded pictures, `cyberpunk-a_110` and `cyberpunk-a_80`, the 1080p output matched the Odin's at 72.3–72.6
+dB PSNR at Sharpness 0 and 68.4–68.7 dB at 100). Not measured: an iPhone, an iPad or an Apple TV, whose GPUs have far less
+headroom than the Mac's.
+
+What else was tried to keep the GPU time down, each against the kernels above on the same pictures (2026-12-11 and
+2026-12-12; for Android to weigh too):
 - The net as one kernel: a 16 × 16 threadgroup tile computing the first layer for the tile and the 3 half-size pixels
   around it (the two depthwise 3 × 3s' reach) and the second for 2 around it in threadgroup memory, then the heads; also
   with the deblocked lumas and mean texels under the tile read once into threadgroup memory. Results within 5e-6 of the
@@ -775,7 +792,18 @@ Android to weigh too):
   smoothing and detail kernels, but up to 3e-3 from the reference in the output. Dropped.
 - The deblocking and the smoothing per pixel, as Android's shaders run them: the tiled kernels above take about a third
   (deblocking) and two thirds (smoothing) less.
-- 16 × 16 threadgroups for the detail and upscale kernels: no gain.
+- 16 × 16 threadgroups for the detail and upscale kernels: no gain (they take them with the others).
+- The net's channels as four-wide vectors (Android's shaders): no gain, an Apple GPU works on one value per thread at a
+  time. Dropped.
+- The net's maps under a smoothing tile read once into threadgroup memory (bilinear reads from there, exact): no gain.
+  Dropped.
+- The upscale's colours and sum in half precision too, as on Android: no faster than the weights alone, and 4–5 dB
+  further from the reference for 8-bit pictures (60.3–60.7 dB against 64.3–65.4 dB). Dropped.
+- The gate's power and smoothstep with the fast variants: no gain. Dropped.
+- The means as a pass of their own (Android's way): folded into the tiles they cost the deblocking and the smoothing under
+  0.015 ms at 1080p, less than a dispatch. Kept folded.
+- Committing Pearl's command buffer apart or earlier (Android's flushes): encoding Pearl takes the CPU 0.01 ms, so the
+  GPU would start at most that much earlier. Not done.
 
 The load: at most two drawings of GPU work in flight, including with the upscaler off. Refresh callbacks blocked by
 that cap are counted as GPU-busy callbacks, not discarded pictures; queued pictures remain subject to the queue's

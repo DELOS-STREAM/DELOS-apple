@@ -11,7 +11,8 @@ import Metal
 ///    luma's mip level for the clarity's local mean;
 /// 4. `pearlDetail` at the stream's size: the sharpen and the clarity lift behind the noise gate, at the net's strengths
 ///    plus what the Sharpness setting adds, and the net's residual;
-/// 5. `pearlUpscale` into the output: the edge-adaptive 12-tap upscale.
+/// 5. `pearlUpscale` into the output: the edge-adaptive 12-tap upscale (`pearlUpscaleHalf`, its kernel's weights in half
+///    precision, for the app's 8-bit and half-float pictures).
 ///
 /// The net's weights are ``PearlNet/shipped()``: one constant buffer (``PearlNet/constants``), its channel and head counts
 /// function constants of the pipelines (Android writes them into the shaders' source as GLSL constants); layer 1's bias,
@@ -30,7 +31,8 @@ final class MetalPearl {
         let encode: (any MTLComputeCommandEncoder) -> Bool
     }
 
-    /// The stream pixels a threadgroup of `pearlDeblock` and `pearlSmooth` writes (`TILE` × `TILE`, one per thread).
+    /// The stream pixels a threadgroup of `pearlDeblock` and `pearlSmooth` writes (`TILE` × `TILE`, one per thread); the
+    /// other kernels run in threadgroups of the same size too (the net's context and heads 15 % faster than in 8 × 8 ones).
     static let tile = 16
 
     private let net: PearlNet?
@@ -122,6 +124,8 @@ final class MetalPearl {
         let sharpness = max(0, min(1, sharpness))
         let l1Bias = net.l1Bias(qn, PearlNet.sn(target.height, stream.height))
         let scale = SIMD2(Float(stream.width) / Float(target.width), Float(stream.height) / Float(target.height))
+        // The upscale's colours and weights in half precision for the app's pictures, in floats for a float one
+        let upscale = float32 ? "pearlUpscale" : "pearlUpscaleHalf"
         return [
             Pass(name: "deblock") {
                 kernels.dispatch(
@@ -130,15 +134,15 @@ final class MetalPearl {
             Pass(name: "net features") { encoder in
                 l1Bias.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 2) }
                 return kernels.dispatch("pearlNetFeatures", textures: [deblocked, deblockedMean, first, second], uniforms: flag,
-                                 buffer: weights, size: half, encoder: encoder)
+                                        buffer: weights, size: half, group: tile, encoder: encoder)
             },
             Pass(name: "net context") {
                 kernels.dispatch("pearlNetContext", textures: [first, second, third, fourth], buffer: weights, size: half,
-                                 encoder: $0)
+                                 group: tile, encoder: $0)
             },
             Pass(name: "net heads") {
                 kernels.dispatch("pearlNetHeads", textures: [third, fourth, mixing, strengths, residual], buffer: weights,
-                                 size: half, encoder: $0)
+                                 size: half, group: tile, encoder: $0)
             },
             Pass(name: "smooth") {
                 kernels.dispatch("pearlSmooth", textures: [source, deblocked, mixing, smoothed, smoothedMean], size: stream,
@@ -146,10 +150,10 @@ final class MetalPearl {
             },
             Pass(name: "detail") {
                 kernels.dispatch("pearlDetail", textures: [smoothed, smoothedMean, strengths, residual, detailed],
-                                 uniforms: sharpness, size: stream, encoder: $0)
+                                 uniforms: sharpness, size: stream, group: tile, encoder: $0)
             },
             Pass(name: "upscale") {
-                kernels.dispatch("pearlUpscale", textures: [detailed, output], uniforms: scale, size: target, encoder: $0)
+                kernels.dispatch(upscale, textures: [detailed, output], uniforms: scale, size: target, group: tile, encoder: $0)
             },
         ]
     }

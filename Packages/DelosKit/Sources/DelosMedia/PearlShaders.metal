@@ -1,5 +1,8 @@
-// Pearl's maths are those of Android's highp GLSL and of the reference: IEEE division, square roots and powers, no
-// reassociation. Fast math (the compiler's default) moved single pixels by up to 4e-4 against the reference.
+// Pearl's maths are those of Android's highp GLSL and of the reference: no reassociation, IEEE powers and logarithms. Fast
+// math (the compiler's default) moved single pixels by up to 4e-4 against the reference. Divisions and square roots take
+// the fast variants by name (fast::divide, fast::sqrt, fast::rsqrt; a few units in the last place, as GLSL's highp ones):
+// the IEEE ones cost the upscale and the detail pass over a quarter of their GPU time, and the whole chain stays within
+// 6e-5 of the reference (1.7e-3 at the starved end of the bit-rate input, as before).
 #pragma METAL fp math_mode(safe)
 #include <metal_stdlib>
 using namespace metal;
@@ -32,15 +35,23 @@ static inline float3 borderShift(float3 p1, float3 p0, float3 q0, float3 q1) {
     return blockEdge ? clamp(((q0 - p0) * 4.0 + (p1 - q1)) * 0.125, -BLOCK_SHIFT, BLOCK_SHIFT) : float3(0.0);
 }
 
-// The pixel once the vertical borders (between columns 8k-1 and 8k, up to the second last column) are smoothed
+// The pixel's role at the borders along one axis, by its picture position v in a picture n long: 1 when it is p0 (the last
+// pixel before a border, up to the second last pixel's border), -1 when it is q0, 0 elsewhere
+static inline float side(int v, int n) {
+    int m = v % BLOCK;
+    return m == BLOCK - 1 && v + 1 <= n - 2 ? 1.0 : m == 0 && v >= BLOCK && v <= n - 2 ? -1.0 : 0.0;
+}
+
+// The pixel once the vertical borders (between columns 8k-1 and 8k, up to the second last column) are smoothed. Every
+// pixel runs the same code on the four pixels p1 p0 q0 q1 of its border, the pixel at p0 or q0 (Android's
+// pearl_deblock.frag): a SIMD group always straddles the grid, so branches would make it run every path. At no border the
+// pixel is p0 and the others do not count (0 x the shift).
 static inline float3 acrossColumns(texture2d<float, access::read> source, int x, int y, int2 size) {
-    float3 c = at(source, x, y, size);
-    int m = x % BLOCK;
-    if (m == BLOCK - 1 && x + 1 <= size.x - 2)
-        return c + borderShift(at(source, x - 1, y, size), c, at(source, x + 1, y, size), at(source, x + 2, y, size));
-    if (m == 0 && x >= BLOCK && x <= size.x - 2)
-        return c - borderShift(at(source, x - 2, y, size), at(source, x - 1, y, size), c, at(source, x + 1, y, size));
-    return c;
+    float sx = side(x, size.x);
+    int first = x - (sx < 0.0 ? 2 : 1);
+    float3 p1 = at(source, first, y, size), p0 = at(source, first + 1, y, size);
+    float3 q0 = at(source, first + 2, y, size), q1 = at(source, first + 3, y, size);
+    return (sx < 0.0 ? q0 : p0) + sx * borderShift(p1, p0, q0, q1);
 }
 
 // MARK: Edge-adaptive upscale, at the target's size
@@ -56,8 +67,8 @@ constant int2 TAPS[12] = {int2(0, -1), int2(1, -1), int2(-1, 0), int2(0, 0), int
 // Adds one quad pixel's gradient and edge length (a steady ramp counts, a lone spike does not), weighted by w
 static inline void analyse(thread float3 &acc, float w, float up, float left, float centre, float right, float down) {
     float gx = right - left, gy = down - up;
-    float ex = min(1.0, abs(gx) / max(max(abs(right - centre), abs(centre - left)), RATIO_FLOOR));
-    float ey = min(1.0, abs(gy) / max(max(abs(down - centre), abs(centre - up)), RATIO_FLOOR));
+    float ex = min(1.0, fast::divide(abs(gx), max(max(abs(right - centre), abs(centre - left)), RATIO_FLOOR)));
+    float ey = min(1.0, fast::divide(abs(gy), max(max(abs(down - centre), abs(centre - up)), RATIO_FLOOR)));
     acc += float3(gx, gy, ex * ex + ey * ey) * w;
 }
 
@@ -109,7 +120,7 @@ constant int HEADS [[function_constant(1)]];
 
 // The heads' squeezes take the GPU's fast exponentials (a few units in the last place, as GLSL's highp ones): they shape
 // strengths, not the picture's values
-static inline float sigmoid(float z) { return 1.0 / (1.0 + fast::exp(-z)); }
+static inline float sigmoid(float z) { return fast::divide(1.0, 1.0 + fast::exp(-z)); }
 
 // tanh of a head; the clamp keeps it finite on large inputs (tanh(10) is 1 in float)
 static inline float squash(float z) { return fast::tanh(clamp(z, -10.0, 10.0)); }
@@ -118,7 +129,7 @@ static inline float squash(float z) { return fast::tanh(clamp(z, -10.0, 10.0)); 
 // picture of `size` (PearlFilter.bilinear, PearlFilter.Mip.sample)
 static inline float4 bilinear(texture2d<float, access::read> t, int2 size, int2 p) {
     int2 small = int2(t.get_width(), t.get_height());
-    float2 s = (float2(p) + 0.5) / float2(size) * float2(small) - 0.5;
+    float2 s = fast::divide(float2(p) + 0.5, float2(size)) * float2(small) - 0.5;
     float2 base = floor(s);
     float2 a = s - base;
     int2 lo = clamp(int2(base), int2(0), small - 1), hi = clamp(int2(base) + 1, int2(0), small - 1);
@@ -237,13 +248,11 @@ kernel void pearlDeblock(texture2d<float, access::read> source [[texture(0)]],
     for (int r = int(local.y); r < TILE + 4; r += TILE)
         across[r * TILE + local.x] = acrossColumns(source, x, origin.y - 2 + r, size);
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    auto row = [&](int v) { return across[(v - origin.y + 2) * TILE + local.x]; };
-    float3 c = row(y);
-    int m = y % BLOCK;
-    if (m == BLOCK - 1 && y + 1 <= size.y - 2)
-        c += borderShift(row(y - 1), c, row(y + 1), row(y + 2));
-    else if (m == 0 && y >= BLOCK && y <= size.y - 2)
-        c -= borderShift(row(y - 2), row(y - 1), c, row(y + 1));
+    // The pixel's column in the four rows p1 p0 q0 q1 of its horizontal border, as across columns
+    float sy = side(y, size.y);
+    int first = (y - (sy < 0.0 ? 2 : 1) - origin.y + 2) * TILE + int(local.x);
+    float3 p1 = across[first], p0 = across[first + TILE], q0 = across[first + 2 * TILE], q1 = across[first + 3 * TILE];
+    float3 c = (sy < 0.0 ? q0 : p0) + sy * borderShift(p1, p0, q0, q1);
     if (x < size.x && y < size.y) deblocked.write(float4(c, 1.0), uint2(x, y));
     luma[local.y * TILE + local.x] = dot(c, LUMA);
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -402,12 +411,12 @@ kernel void pearlDetail(texture2d<float, access::read> source [[texture(0)]],
     float range = max(max(max(le, lb), max(ld, lf)), lh) - min(min(min(le, lb), min(ld, lf)), lh);
     float g = smoothstep(GATE_LOW * gateScale, GATE_HIGH * gateScale, range);
     float3 mn = min(min(min(d, e), min(f, b)), h), mx = max(max(max(d, e), max(f, b)), h);
-    float3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, float3(MIN_MAX)), 0.0, 1.0));
-    float3 w = -amp * (MAX_PEAK * sqrt(strength));
-    float3 cas = clamp(((b + d + f + h) * w + e) / (1.0 + 4.0 * w), 0.0, 1.0);
+    float3 amp = fast::sqrt(clamp(fast::divide(min(mn, 1.0 - mx), max(mx, float3(MIN_MAX))), 0.0, 1.0));
+    float3 w = -amp * (MAX_PEAK * fast::sqrt(strength));
+    float3 cas = clamp(fast::divide((b + d + f + h) * w + e, 1.0 + 4.0 * w), 0.0, 1.0);
     float3 o = e + (cas - e) * g;
     float diff = dot(o, LUMA) - bilinear(mean, size, q).r;
-    o += amount * diff / (1.0 + abs(diff) / CLARITY_KNEE) * g + rho;
+    o += amount * fast::divide(diff, 1.0 + fast::divide(abs(diff), CLARITY_KNEE)) * g + rho;
     detailed.write(float4(clamp(o, 0.0, 1.0), 1.0), gid);
 }
 
@@ -415,10 +424,12 @@ kernel void pearlDetail(texture2d<float, access::read> source [[texture(0)]],
 // the gradient of a cheap luma gives the edge's direction and how much of an edge it is, the Lanczos-2-like kernel
 // narrows across the edge and lengthens along it, and the result is clamped to the quad's range so this pass never rings
 // (PearlFilter.upscalePixel). `scale`: the source size over the target size, target pixel centres on source pixel centres.
-kernel void pearlUpscale(texture2d<float, access::read> source [[texture(0)]],
-                         texture2d<float, access::write> output [[texture(1)]],
-                         constant float2 &scale [[buffer(0)]],
-                         uint2 gid [[thread_position_in_grid]]) {
+// `T` holds the taps' offsets in the kernel's frame and the kernel's weights: `pearlUpscale` in float for a float picture
+// (the tests' exact comparison), `pearlUpscaleHalf` in half for the app's 8-bit and half-float pictures (Android: mediump;
+// 14 % less GPU time). The colours and their sum stay in float (in half no faster, 4-5 dB further from the reference for
+// 8-bit pictures), and so does the edge analysis: its gradients and floors would underflow in half.
+template <typename T>
+static void upscale(texture2d<float, access::read> source, texture2d<float, access::write> output, float2 scale, uint2 gid) {
     if (gid.x >= output.get_width() || gid.y >= output.get_height()) return;
     int2 last = int2(source.get_width(), source.get_height()) - 1;
     float2 p = (float2(gid) + 0.5) * scale - 0.5;
@@ -439,27 +450,46 @@ kernel void pearlUpscale(texture2d<float, access::read> source [[texture(0)]],
     analyse(acc, a.x * a.y, l[4], l[7], l[8], l[9], l[11]);
     float2 dir = acc.xy;
     float d2 = dot(dir, dir);
-    dir = d2 < DIRECTION_FLOOR ? float2(1.0, 0.0) : dir * rsqrt(d2);
+    dir = d2 < DIRECTION_FLOOR ? float2(1.0, 0.0) : dir * fast::rsqrt(d2);
     float edge = acc.z * 0.5;
     edge *= edge;
-    float stretch = 1.0 / max(abs(dir.x), abs(dir.y));
+    float stretch = fast::divide(1.0, max(abs(dir.x), abs(dir.y)));
     float2 axes = float2(1.0 + (stretch - 1.0) * edge, 1.0 - 0.5 * edge);
     float lobe = LOBE_FLAT + (LOBE_EDGE - LOBE_FLAT) * edge;
-    float reach = 1.0 / lobe;
+    float reach = fast::divide(1.0, lobe);
+    // A tap's offset from the position in the kernel's frame (along the edge, across it), scaled by its axes: linear in
+    // the tap's whole-pixel offset, so each tap adds multiples of ex and ey to that of the base pixel
+    float2 along = dir * axes.x, across = float2(-dir.y, dir.x) * axes.y;
+    vec<T, 2> ex = vec<T, 2>(along.x, across.x), ey = vec<T, 2>(along.y, across.y);
+    vec<T, 2> origin = -(T(a.x) * ex + T(a.y) * ey);
+    T lobeT = T(lobe), reachT = T(reach);
     float3 sum = float3(0.0);
     float total = 0.0;
     for (int i = 0; i < 12; i++) {
-        float2 off = float2(TAPS[i]) - a;
-        float2 v = float2(dot(off, dir), dot(off, float2(-dir.y, dir.x))) * axes;
-        float r2 = min(dot(v, v), reach);
-        float window = WINDOW * r2 - 1.0;
-        window = 25.0 / 16.0 * window * window - 9.0 / 16.0;
-        float shape = lobe * r2 - 1.0;
-        float w = window * shape * shape;
-        sum += c[i] * w;
-        total += w;
+        vec<T, 2> v = origin + T(TAPS[i].x) * ex + T(TAPS[i].y) * ey;
+        T r2 = min(dot(v, v), reachT);
+        T window = T(WINDOW) * r2 - T(1.0);
+        window = T(25.0 / 16.0) * window * window - T(9.0 / 16.0);
+        T shape = lobeT * r2 - T(1.0);
+        T w = window * shape * shape;
+        sum += c[i] * float(w);
+        total += float(w);
     }
     float3 lo = min(min(c[3], c[4]), min(c[7], c[8]));
     float3 hi = max(max(c[3], c[4]), max(c[7], c[8]));
-    output.write(float4(clamp(sum / total, lo, hi), 1.0), gid);
+    output.write(float4(clamp(fast::divide(sum, float3(total)), lo, hi), 1.0), gid);
+}
+
+kernel void pearlUpscale(texture2d<float, access::read> source [[texture(0)]],
+                         texture2d<float, access::write> output [[texture(1)]],
+                         constant float2 &scale [[buffer(0)]],
+                         uint2 gid [[thread_position_in_grid]]) {
+    upscale<float>(source, output, scale, gid);
+}
+
+kernel void pearlUpscaleHalf(texture2d<float, access::read> source [[texture(0)]],
+                             texture2d<float, access::write> output [[texture(1)]],
+                             constant float2 &scale [[buffer(0)]],
+                             uint2 gid [[thread_position_in_grid]]) {
+    upscale<half>(source, output, scale, gid);
 }
