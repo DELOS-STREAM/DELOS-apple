@@ -94,8 +94,8 @@ final class ClipboardSync {
                     report(L("clipboard_sync_unsupported"), .warning)
                 }
             } catch {
-                // Android appends the exception's message to the text as it is (the resource's trailing space is trimmed)
-                report(L("send_clipboard_failed") + HostErrorMessage.of(error, url: host.clipboardURL), .error)
+                // The error can carry the clipboard's text: the toast only says it failed (StreamClipboardSync.java)
+                report(L("send_clipboard_failed"), .error)
             }
         }
     }
@@ -115,7 +115,7 @@ final class ClipboardSync {
                 pasteboard.putOwn(text, concealed: options.hideContent)
                 report(L("get_clipboard_success"), .success)
             } catch {
-                report(L("get_clipboard_failed") + HostErrorMessage.of(error, url: host.clipboardURL), .error)
+                report(L("get_clipboard_failed"), .error)
             }
         }
     }
@@ -131,9 +131,6 @@ final class ClipboardSync {
 protocol ClipboardHost: Sendable {
     func clipboard() async throws -> String
     func sendClipboard(_ text: String) async throws -> Bool
-    /// The command's address without its query: what a failure toast names when the PC has no such command (Android
-    /// names the complete URL there, client id included; that id is no help to the player and stays out).
-    var clipboardURL: String { get }
 }
 
 /// The paired PC of the stream over its pinned HTTPS connection.
@@ -144,35 +141,6 @@ struct PairedClipboardHost: ClipboardHost {
     func clipboard() async throws -> String { try await client.clipboard(pin: pin) }
 
     func sendClipboard(_ text: String) async throws -> Bool { try await client.sendClipboard(text, pin: pin) }
-
-    var clipboardURL: String { "https://\(HostAddress(host: client.address.host, port: pin.httpsPort))/actions/clipboard" }
-}
-
-/// The message of a failed request as DELOS for Android's toasts and help append it (`Exception.getMessage()`).
-enum HostErrorMessage {
-    static func of(_ error: any Error, url: String) -> String {
-        switch error {
-        case let HostError.hostStatus(code, message):
-            // HostHttpResponseException.getMessage(); Java writes a missing message as "null"
-            "Host PC returned error: \(message ?? "null") (Error code: \(code))"
-        case HostError.httpStatus(404):
-            // FileNotFoundException(url)
-            url
-        case let HostError.httpStatus(code):
-            "Host PC returned error:  (Error code: \(code))"
-        case HostError.certificateMismatch:
-            "Host PC returned error: Server certificate mismatch (Error code: 401)"
-        case HostError.timedOut:
-            // OkHttp's SocketTimeoutException
-            "timeout"
-        case let HostError.unreachable(detail), let HostError.malformedResponse(detail), let HostError.identity(detail):
-            detail
-        case is RuntimeBitrateOutOfRange:
-            "Bitrate must be between 1 and 1000 Mbps"
-        default:
-            String(describing: error)
-        }
-    }
 }
 
 // MARK: The clipboard

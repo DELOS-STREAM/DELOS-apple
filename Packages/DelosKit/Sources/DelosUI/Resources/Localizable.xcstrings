@@ -33500,61 +33500,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Získání schránky se nezdařilo:"
+            "value": "Získání schránky se nezdařilo"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zwischenablage konnte nicht geholt werden:"
+            "value": "Zwischenablage konnte nicht geholt werden"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Failed to get clipboard:"
+            "value": "Failed to get clipboard"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se pudo obtener el portapapeles:"
+            "value": "No se pudo obtener el portapapeles"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Échec de la récupération du presse-papiers :"
+            "value": "Échec de la récupération du presse-papiers"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "クリップボードを取得できませんでした："
+            "value": "クリップボードを取得できませんでした"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "클립보드 가져오기 실패:"
+            "value": "클립보드 가져오기 실패"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Falha ao obter a área de transferência:"
+            "value": "Falha ao obter a área de transferência"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не вдалося отримати буфер обміну:"
+            "value": "Не вдалося отримати буфер обміну"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "获取剪贴板失败："
+            "value": "获取剪贴板失败"
           }
         }
       }
@@ -77433,61 +77433,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odeslání schránky se nezdařilo:"
+            "value": "Odeslání schránky se nezdařilo"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zwischenablage konnte nicht gesendet werden:"
+            "value": "Zwischenablage konnte nicht gesendet werden"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Failed to send clipboard:"
+            "value": "Failed to send clipboard"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se pudo enviar el portapapeles:"
+            "value": "No se pudo enviar el portapapeles"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Échec de l’envoi du presse-papiers :"
+            "value": "Échec de l’envoi du presse-papiers"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "クリップボードを送信できませんでした："
+            "value": "クリップボードを送信できませんでした"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "클립보드 전송 실패:"
+            "value": "클립보드 전송 실패"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Falha ao enviar a área de transferência:"
+            "value": "Falha ao enviar a área de transferência"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не вдалося надіслати буфер обміну:"
+            "value": "Не вдалося надіслати буфер обміну"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发送剪贴板失败："
+            "value": "发送剪贴板失败"
           }
         }
       }

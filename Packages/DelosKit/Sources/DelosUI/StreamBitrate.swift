@@ -37,7 +37,8 @@ struct BitrateFailure: Equatable, Sendable {
         switch error {
         case HostError.httpStatus(404): .unsupported
         case HostError.hostStatus(code: 403, _): .denied
-        case HostError.hostStatus: .rejected(HostErrorMessage.of(error, url: ""))
+        // HostHttpResponseException.getMessage(); Java writes a missing message as "null"
+        case let HostError.hostStatus(code, message): .rejected("Host PC returned error: \(message ?? "null") (Error code: \(code))")
         default: .unconfirmed
         }
     }

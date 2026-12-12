@@ -108,6 +108,8 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- **Clipboard errors**: When sending or getting the clipboard fails, the message no longer shows technical details,
+  which could include the copied text.
 - **Stream menu buttons on PlayStation**: The buttons you set in Settings → Controls to open the stream menu (for
   example a back button of your controller) and the swipe setting there now work on PlayStation streams too, not only
   on PC streams.

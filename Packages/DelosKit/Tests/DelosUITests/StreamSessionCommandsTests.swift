@@ -13,7 +13,6 @@ final class FakeClipboardHost: ClipboardHost {
     let sent = Mutex<[String]>([])
     let failure: HostError?
     let supported: Bool
-    var clipboardURL: String { "https://pc:47984/actions/clipboard" }
 
     init(remote: String = "from the PC", failure: HostError? = nil, supported: Bool = true) {
         self.remote = Mutex(remote)
@@ -130,17 +129,14 @@ final class ToastRecorder {
         #expect(toasts.shown.map(\.1) == [.warning])
     }
 
-    @Test func failuresNameTheReasonAsAndroidsMessagesDo() async {
-        let missing = sync(MemoryPasteboard(items: [.init(text: "x")]), host: FakeClipboardHost(failure: .httpStatus(404)))
-        await missing.send(force: true)?.value
-        await missing.get().value
+    @Test func failuresSayOnlyThatTheTransferFailed() async {
+        // An error that carries the copied text must not put it on screen
+        let leaky = sync(MemoryPasteboard(items: [.init(text: "secret password")]),
+                         host: FakeClipboardHost(failure: .malformedResponse("bad request: secret password")))
+        await leaky.send(force: true)?.value
         let refused = sync(MemoryPasteboard(), host: FakeClipboardHost(failure: .hostStatus(code: 503, message: "Busy")))
         await refused.get().value
-        #expect(toasts.shown.map(\.0) == [
-            L("send_clipboard_failed") + "https://pc:47984/actions/clipboard",
-            L("get_clipboard_failed") + "https://pc:47984/actions/clipboard",
-            L("get_clipboard_failed") + "Host PC returned error: Busy (Error code: 503)",
-        ])
+        #expect(toasts.shown.map(\.0) == [L("send_clipboard_failed"), L("get_clipboard_failed")])
         #expect(toasts.shown.allSatisfy { $0.1 == .error })
     }
 
