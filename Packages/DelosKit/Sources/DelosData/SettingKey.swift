@@ -110,6 +110,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case ambientStyle = "list_ambient_style"
     case ambientOpacity = "seekbar_ambient_opacity"
     case ambientBlur = "seekbar_ambient_blur"
+    case ambientRemoveLetterbox = "checkbox_ambient_remove_letterbox"
 
     /// Android's default (`android:defaultValue`; a slider without one starts at its minimum).
     public var defaultValue: StoredSetting {
@@ -198,6 +199,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .ambientStyle: .text("blur")
         case .ambientOpacity: .int(60)
         case .ambientBlur: .int(40)
+        case .ambientRemoveLetterbox: .bool(false)
         }
     }
 

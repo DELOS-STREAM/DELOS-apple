@@ -15,7 +15,7 @@ extension StreamSettings {
     public var ambientSettings: AmbientSettings {
         AmbientSettings(
             enabled: bool(.ambientMode), style: AmbientSettings.Style(value: text(.ambientStyle)), opacity: int(.ambientOpacity),
-            blur: int(.ambientBlur))
+            blur: int(.ambientBlur), removeLetterbox: bool(.ambientRemoveLetterbox))
     }
 
     /// What the renderer needs from the settings besides the pacing and the frame rate, on a display of `displayWidth` ×

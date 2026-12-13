@@ -50,7 +50,8 @@ import Testing
         #expect(PlayStationSettingsScreen.tabSections[1][2].keys == ["checkbox_enable_pip"])
         // The last tab, Appearance as on a PC, holds only Ambient mode
         #expect(PlayStationSettingsScreen.tabKeys[5]
-                == ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur"])
+                == ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+                    "checkbox_ambient_remove_letterbox"])
         #expect(PlayStationSettingsScreen.tabKeys[3] == [
             "seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad",
             "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",

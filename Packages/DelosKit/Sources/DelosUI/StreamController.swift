@@ -937,7 +937,7 @@ final class StreamController {
     }
 
     /// More → Visuals (DELOS-android #174, the approved prototype): Ambient mode and, greyed while it is off, its style,
-    /// opacity and blur. They apply at once and are kept like the other live values.
+    /// opacity, blur and Remove letterboxing (#289). They apply at once and are kept like the other live values.
     private var visualsRows: [StreamMenuRow] {
         let styles = AmbientSettings.Style.allCases
         let labels = [L("ambient_style_blur"), L("ambient_style_glow")]
@@ -967,13 +967,18 @@ final class StreamController {
                 id: MenuRowID.ambientBlur.rawValue, icon: Symbols.blurOn, label: L("title_ambient_blur"),
                 value: .slider(value: ambient.blur, range: AmbientSettings.blurRange, step: AmbientSettings.step, unit: " px"),
                 enabled: on, help: L("help_seekbar_ambient_blur"), activate: {}, set: { value in with { $0.blur = value } }),
+            StreamMenuRow(
+                id: MenuRowID.ambientRemoveLetterbox.rawValue, icon: Symbols.aspectRatio, label: L("title_ambient_remove_letterbox"),
+                value: .toggle(ambient.removeLetterbox), enabled: on, help: L("help_checkbox_ambient_remove_letterbox"),
+                activate: { with { $0.removeLetterbox.toggle() } }),
         ]
     }
 
-    /// The four stored values of Ambient mode.
+    /// The five stored values of Ambient mode.
     static func ambientValues(_ settings: AmbientSettings) -> [SettingKey: StoredSetting] {
         [.ambientMode: .bool(settings.enabled), .ambientStyle: .text(settings.style.rawValue),
-         .ambientOpacity: .int(settings.opacity), .ambientBlur: .int(settings.blur)]
+         .ambientOpacity: .int(settings.opacity), .ambientBlur: .int(settings.blur),
+         .ambientRemoveLetterbox: .bool(settings.removeLetterbox)]
     }
 
     /// Ambient mode as More → Visuals changed it: drawn from the next picture on and kept, on a PC once it settles

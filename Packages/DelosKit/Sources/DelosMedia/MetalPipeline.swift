@@ -140,6 +140,10 @@ final class MetalPipeline: @unchecked Sendable {
         var ambient = AmbientSettings()
         /// Ambient mode changed: the last picture is drawn again even without a new frame (a paused game).
         var ambientRedraw = false
+        /// Ambient mode's letterbox trim is easing: the last picture is drawn again until it settles.
+        var ambientMoving = false
+        /// Reduced motion: the letterbox trim jumps.
+        var reducedMotion = false
         var upscaler: UpscalerSettings
         /// DELOS Pearl's bit-rate input of the stream (``VideoOutput`` measures it); nil before a stream sets it up.
         var pearlQuality: PearlQuality?
@@ -386,6 +390,7 @@ final class MetalPipeline: @unchecked Sendable {
             $0.frameGeneration = options.frameGeneration
             $0.budgetFPS = Double(options.frameRate > 0 ? options.frameRate : fps)
             $0.ambient = options.ambient
+            $0.reducedMotion = options.reducedMotion
         }
         let relay = DecoderRelay()
         decoder = VideoDecoder(
@@ -801,7 +806,8 @@ final class MetalPipeline: @unchecked Sendable {
                     qp: s.pearlQuality?.qp, ptsUs: frame.frame.sourceTime.map { UInt64(max(0, ($0 * 1_000_000).rounded())) })
             }
             func ambient(_ frame: NumberedFrame) -> AmbientRequest? {
-                s.ambient.enabled ? AmbientRequest(settings: s.ambient, sequence: frame.sequence) : nil
+                s.ambient.enabled
+                    ? AmbientRequest(settings: s.ambient, sequence: frame.sequence, reducedMotion: s.reducedMotion) : nil
             }
             /// The step of DELOS Tide's plan this refresh shows, taken; nil when it shows none.
             func tideStep(_ last: NumberedFrame) -> Work? {
@@ -860,11 +866,12 @@ final class MetalPipeline: @unchecked Sendable {
             let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
             guard resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw || s.scaleModeRedraw
-                    || s.ambientRedraw
+                    || s.ambientRedraw || s.ambientMoving
             else { return (nil, nil) }
             s.generationRedraw = false
             s.scaleModeRedraw = false
             s.ambientRedraw = false
+            s.ambientMoving = false
             if let size { s.lastDrawnSize = size }
             s.posedOnScreen = pose != nil
             return (nil, Work(
@@ -933,6 +940,10 @@ final class MetalPipeline: @unchecked Sendable {
             pixelBuffer, conversion: conversion, into: target, commandBuffer: commandBuffer, arrival: work.pose,
             scaleMode: work.scaleMode, topAligned: topAligned, upscale: work.upscale, generation: work.generation,
             ambient: work.ambient)
+        if work.ambient != nil {
+            let moving = drawer.ambientMoving
+            state.withLock { $0.ambientMoving = moving }
+        }
         let step = work.generation?.isStep ?? false
         guard step ? drawn : afterDrawing(
             drawn: drawn, upscaled: work.upscale != nil, report: drawer.lastReport, commandBuffer: commandBuffer, now: now)

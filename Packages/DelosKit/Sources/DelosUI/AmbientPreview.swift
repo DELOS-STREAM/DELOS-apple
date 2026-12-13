@@ -11,7 +11,7 @@ struct AmbientPreview: View {
     /// The rows whose help shows it.
     static let rows: Set<String> = [
         SettingKey.ambientMode.rawValue, SettingKey.ambientStyle.rawValue, SettingKey.ambientOpacity.rawValue,
-        SettingKey.ambientBlur.rawValue,
+        SettingKey.ambientBlur.rawValue, SettingKey.ambientRemoveLetterbox.rawValue,
     ]
     /// The picture's shape: a 16:9 stream.
     static let pictureAspect = 16.0 / 9.0

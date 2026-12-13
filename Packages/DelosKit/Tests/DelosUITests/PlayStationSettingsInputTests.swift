@@ -3,12 +3,14 @@ import DelosData
 import Testing
 @testable import DelosUI
 
-/// A controller on the settings rows that depend on another (Ambient mode's style, opacity and blur): A flips the switch every
+/// A controller on the settings rows that depend on another (Ambient mode's style, opacity, blur and Remove letterboxing): A flips the switch every
 /// time and the D-pad reaches every row whether they are switched on or off, on a console's settings as on a PC's.
 @MainActor @Suite struct PlayStationSettingsInputTests {
-    private static let ambient = ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur"]
+    private static let ambient = [
+        "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur", "checkbox_ambient_remove_letterbox",
+    ]
 
-    /// Down from the Ambient mode switch walks its three rows and Up comes back, with the rows switched on or off (a row that
+    /// Down from the Ambient mode switch walks its four rows and Up comes back, with the rows switched on or off (a row that
     /// is off is still focused for its help, as in Settings on a PC; A on it changes nothing).
     private func walk(_ shell: ShellHarness, _ state: String) async {
         for id in Self.ambient.dropFirst() {

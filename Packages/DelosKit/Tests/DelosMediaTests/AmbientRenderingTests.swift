@@ -61,6 +61,37 @@ import Testing
         #expect(fill(128, 10).x > 0.95)
     }
 
+    @Test func removeLetterboxingFillsTheBarsTheGameDrawsInsideItsPicture() throws {
+        // Red with black rows 0–15 and 112–127 (a letterbox inside the frame), on a target of the frame's own shape
+        let boxed = try picture { _, y in y < 16 || y >= 112 ? (16, 128, 128) : (63, 102, 240) }
+        let drawer = try #require(MetalFrameDrawer())
+        let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 256, height: 128, mipmapped: false)
+        description.usage = [.renderTarget, .shaderRead]
+        description.storageMode = .shared
+        let target = try #require(drawer.device.makeTexture(descriptor: description))
+        func red(_ x: Int, _ y: Int) -> Double {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            target.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(x, y, 1, 1), mipmapLevel: 0)
+            return Double(pixel[2]) / 255
+        }
+        let settings = AmbientSettings(enabled: true, style: .blur, opacity: 60, blur: 40, removeLetterbox: true)
+        // A sample every interval; the cut is made once the bars held for the settling run
+        for sequence in 0...(LetterboxDetector.settleSamples + 2) {
+            let commandBuffer = try #require(drawer.queue.makeCommandBuffer())
+            #expect(drawer.draw(
+                boxed, conversion: ColorConversion(), into: target, commandBuffer: commandBuffer,
+                ambient: AmbientRequest(settings: settings, sequence: sequence, reducedMotion: true)))
+            commandBuffer.commit()
+            commandBuffer.waitUntilCompleted()
+            if sequence == 0 { #expect(red(128, 8) < 0.02, "the game's own bars before the cut") }
+            Thread.sleep(forTimeInterval: LetterboxDetector.sampleInterval + 0.01)
+        }
+        // The game's bars show the fill made from the picture's part that stays (red at 60 %); the picture is untouched
+        #expect(abs(red(128, 8) - 0.6) < 0.06, "\(red(128, 8))")
+        #expect(abs(red(128, 120) - 0.6) < 0.06, "\(red(128, 120))")
+        #expect(red(128, 64) > 0.95)
+    }
+
     @Test func glowLightsTheBarOnlyWhereTheEdgeIsBright() throws {
         // White along the middle of the top edge, black everywhere else
         let patch = try picture { x, y in x >= 96 && x < 160 && y < 12 ? (235, 128, 128) : (16, 128, 128) }

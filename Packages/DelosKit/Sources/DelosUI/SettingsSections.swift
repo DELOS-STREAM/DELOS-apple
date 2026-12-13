@@ -92,6 +92,7 @@ enum SettingsSections {
         // Ambient mode (DELOS-android #174): between Backgrounds and Interface, as in the approved prototype
         Section(titleKey: "title_ambient_mode", keys: [
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+            "checkbox_ambient_remove_letterbox",
         ]),
         Section(titleKey: "settings_native_section_interface", keys: ["ui_scale", "ui_reduced_motion", "ui_clock", "checkbox_disable_warnings"]),
         Section(titleKey: "settings_native_section_steamgriddb", keys: [

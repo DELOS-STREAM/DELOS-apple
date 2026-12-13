@@ -171,6 +171,9 @@ enum SettingsSearch {
         case SettingKey.ambientMode.rawValue, SettingKey.ambientStyle.rawValue, SettingKey.ambientOpacity.rawValue,
              SettingKey.ambientBlur.rawValue:
             "ambilight bias lighting letterbox black bars background glow blur"
+        // Remove letterboxing: the words a film-like cutscene's bars go by
+        case SettingKey.ambientRemoveLetterbox.rawValue:
+            "ambilight letterbox pillarbox black bars crop cinematic cutscene widescreen 21:9 4:3"
         case SettingKey.vrr.rawValue:
             "vrr arr adaptive refresh rate freesync g-sync variable"
         // Camera cutout: the words a punch hole, notch or Dynamic Island goes by

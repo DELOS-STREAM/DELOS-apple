@@ -73,8 +73,8 @@ public struct UpscalerSettings: Sendable, Equatable {
 }
 
 /// Ambient mode (DELOS-android #174): the black bars of a fitted picture filled with a soft background made from the game
-/// itself (`checkbox_ambient_mode`, `list_ambient_style`, `seekbar_ambient_opacity`, `seekbar_ambient_blur`). Only Fit has
-/// bars; Fill and Stretch draw nothing extra.
+/// itself (`checkbox_ambient_mode`, `list_ambient_style`, `seekbar_ambient_opacity`, `seekbar_ambient_blur`,
+/// `checkbox_ambient_remove_letterbox`). Only Fit has bars; Fill and Stretch draw nothing extra.
 public struct AmbientSettings: Sendable, Equatable {
     public enum Style: String, CaseIterable, Sendable {
         /// The live picture enlarged to fill the screen, blurred.
@@ -101,12 +101,16 @@ public struct AmbientSettings: Sendable, Equatable {
     public var opacity: Int { didSet { opacity = Self.clamp(opacity, Self.opacityRange) } }
     /// 20–100 px of a 1920-pixel-wide screen (the prototype's stage): the fill's blur, or how soft Glow's beams are.
     public var blur: Int { didSet { blur = Self.clamp(blur, Self.blurRange) } }
+    /// Remove letterboxing (DELOS-android #289): black bars the game draws inside its own picture (a film-like cutscene's,
+    /// a 4:3 game's) are cut off and the fill takes their place (``LetterboxDetector``).
+    public var removeLetterbox: Bool
 
-    public init(enabled: Bool = false, style: Style = .blur, opacity: Int = 60, blur: Int = 40) {
+    public init(enabled: Bool = false, style: Style = .blur, opacity: Int = 60, blur: Int = 40, removeLetterbox: Bool = false) {
         self.enabled = enabled
         self.style = style
         self.opacity = Self.clamp(opacity, Self.opacityRange)
         self.blur = Self.clamp(blur, Self.blurRange)
+        self.removeLetterbox = removeLetterbox
     }
 
     static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int { max(range.lowerBound, min(range.upperBound, value)) }
@@ -176,6 +180,8 @@ public struct VideoRenderOptions: Sendable, Equatable {
     public var asyncDecode: Bool
     /// Ambient mode in the bars of a fitted picture.
     public var ambient: AmbientSettings
+    /// Reduced motion (Settings → Appearance): the renderer's own movements (the letterbox trim) jump instead of easing.
+    public var reducedMotion = false
 
     public init(
         scaleMode: VideoScaleMode = .fit, upscaler: UpscalerSettings = UpscalerSettings(), vrr: VariableRefreshRate = .auto,

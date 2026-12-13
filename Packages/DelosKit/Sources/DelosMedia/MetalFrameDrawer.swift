@@ -220,7 +220,17 @@ final class MetalFrameDrawer: @unchecked Sendable {
             if ambient == nil { ambient = MetalAmbient(cache: cache) }
             // Drawn into the real picture, so Tide's generated frames keep it
             _ = ambient?.draw(
-                request, picture: (width, height), wide: wide, into: target, geometry: geometry, commandBuffer: commandBuffer
+                request, picture: (width, height), wide: wide, into: target, geometry: geometry, commandBuffer: commandBuffer,
+                luma: { [self] in
+                    // The letterbox detection reads the decoded luma plane, kept until the GPU is done with it
+                    guard let plane = planeTexture(pixelBuffer, plane: 0, format: wide ? .r16Unorm : .r8Unorm),
+                          let texture = CVMetalTextureGetTexture(plane)
+                    else { return nil }
+                    nonisolated(unsafe) let held = (plane, pixelBuffer)
+                    commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
+                    let range = conversion.uniforms.range
+                    return AmbientLuma(texture: texture, range: SIMD2(range.x, range.y))
+                }
             ) { texture, viewport, crop in
                 convert(pixelBuffer, conversion: conversion, into: texture, viewport: viewport, crop: crop, pass: .ambient,
                         commandBuffer: commandBuffer)
@@ -254,6 +264,9 @@ final class MetalFrameDrawer: @unchecked Sendable {
     }
 
     func resetFrameGeneration() { tide?.reset() }
+
+    /// Ambient mode's letterbox trim is still easing: the picture needs drawing again even without a new frame.
+    var ambientMoving: Bool { ambient?.moving ?? false }
 
     /// The last drawing showed a frame DELOS Tide generated (the anchor or a step between two pictures).
     private(set) var tideGenerated = false

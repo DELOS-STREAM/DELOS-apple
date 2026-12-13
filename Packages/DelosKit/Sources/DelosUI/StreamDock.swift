@@ -1,3 +1,4 @@
+import DelosCore
 import SwiftUI
 
 /// The numbers of the stream menu's dock (`StreamMenuLayout` and `StreamMenuMotion` of DELOS for Android) for [count]

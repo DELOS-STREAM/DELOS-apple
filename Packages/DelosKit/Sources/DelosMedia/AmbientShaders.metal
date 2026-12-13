@@ -149,6 +149,36 @@ fragment float4 ambientGlowFragment(AmbientVertex in [[stage_in]],
     return float4(m > 0.0 ? light * ((1.0 - exp(-1.6 * m)) / m) : light, 1.0);
 }
 
+// Remove letterboxing (DELOS-android #289): the profiles LetterboxDetector reads. The target is L × 2 pixels (L the longer
+// of the luma plane's sides): row 0 holds, for each of the plane's rows, the brightest of `samples` samples spread across
+// it; row 1 the same for each column. Luma 0–1 with the plane's range taken off, as DELOS Tide reads it.
+struct AmbientLetterboxUniforms {
+    float rows;
+    float columns;
+    // The codes' black and the scale to 0–1
+    float2 range;
+    float samples;
+    float3 padding;
+};
+
+fragment float4 ambientLetterboxFragment(AmbientVertex in [[stage_in]],
+                                         texture2d<float> luma [[texture(0)]],
+                                         constant AmbientLetterboxUniforms &u [[buffer(0)]]) {
+    bool rows = in.position.y < 1.0;
+    float index = floor(in.position.x);
+    float count = rows ? u.rows : u.columns;
+    if (index >= count) return 0.0;
+    float across = rows ? u.columns : u.rows;
+    int samples = int(u.samples);
+    float brightest = 0.0;
+    for (int j = 0; j < samples; j++) {
+        uint at = uint(min(across - 1.0, floor((float(j) + 0.5) / u.samples * across)));
+        uint2 p = rows ? uint2(at, uint(index)) : uint2(uint(index), at);
+        brightest = max(brightest, saturate((luma.read(p).r - u.range.x) * u.range.y));
+    }
+    return float4(brightest, 0.0, 0.0, 1.0);
+}
+
 // The fill drawn into one bar: the ambient layer (the whole target's) with Blur's colour lift and the opacity, over black.
 struct AmbientCompositeUniforms {
     float opacity;

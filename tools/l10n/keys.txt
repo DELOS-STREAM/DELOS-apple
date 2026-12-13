@@ -1870,6 +1870,8 @@ title_ambient_opacity
 help_seekbar_ambient_opacity
 title_ambient_blur
 help_seekbar_ambient_blur
+title_ambient_remove_letterbox
+help_checkbox_ambient_remove_letterbox
 # Tutorial
 tutorial_back_body
 tutorial_back_title

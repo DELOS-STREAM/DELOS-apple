@@ -137,6 +137,7 @@ enum MenuRowID: String, Sendable {
     case ambientStyle = "more-ambient-style"
     case ambientOpacity = "more-ambient-opacity"
     case ambientBlur = "more-ambient-blur"
+    case ambientRemoveLetterbox = "more-ambient-remove-letterbox"
     case brightness = "brightness-screen"
     case bitrate = "bitrate-bitrate"
     case applyBitrate = "bitrate-apply"

@@ -308,6 +308,10 @@ enum SettingsCatalog {
             CatalogSpec(
                 id: "seekbar_ambient_blur", tab: .appearance, category: "category_ui_settings", section: L("title_ambient_mode"), icon: Symbols.blurOn,
                 label: L("title_ambient_blur"), help: L("help_seekbar_ambient_blur"), kind: .slider(range: 20...100, step: 5, divisor: 1, unit: " px"), dependency: "checkbox_ambient_mode"),
+            // Remove letterboxing (DELOS-android #289): the bars a game draws inside its picture cut off, the fill in their place
+            CatalogSpec(
+                id: "checkbox_ambient_remove_letterbox", tab: .appearance, category: "category_ui_settings", section: L("title_ambient_mode"), icon: Symbols.aspectRatio,
+                label: L("title_ambient_remove_letterbox"), help: L("help_checkbox_ambient_remove_letterbox"), kind: .toggle, dependency: "checkbox_ambient_mode"),
             CatalogSpec(
                 id: "checkbox_remember_zoom_pan", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.remember,
                 label: L("title_checkbox_remember_zoom_pan"), help: L("help_checkbox_remember_zoom_pan"), kind: .toggle),

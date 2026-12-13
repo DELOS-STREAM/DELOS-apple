@@ -65,6 +65,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   later but evenly, instead of stuttering.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
+- **Remove letterboxing**: With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture,
+  such as in film-style cutscenes, and fill that space with the ambient background instead.
 - **HDR**: Screens that show HDR10 can play HDR streams from a PC or a PlayStation.
 - **PyroWave**: Choose PyroWave as the codec for a sharp, low-latency picture from a Vibepollo PC on a fast network, with
   sharper colour (4:4:4) as an option. Needs an iPhone 12, iPad Air 4, Apple TV 4K (3rd generation), an M1 Mac or newer.

@@ -34859,6 +34859,71 @@
         }
       }
     },
+    "help_checkbox_ambient_remove_letterbox": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ořízne černé pruhy, které hra kreslí přímo do obrazu (třeba ve filmových cutscénách), a jejich místo vyplní ambientním pozadím. Samotný obraz si zachová velikost."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schneidet schwarze Balken ab, die das Spiel in sein eigenes Bild zeichnet, etwa in filmartigen Zwischensequenzen, und füllt den Platz stattdessen mit dem Ambient-Hintergrund. Das Bild selbst behält seine Größe."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuts off black bars that the game draws inside its own picture, such as in film-style cutscenes, and fills that space with the ambient background instead. The picture itself keeps its size."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorta las barras negras que el juego dibuja dentro de su propia imagen, como en las cinemáticas de estilo película, y rellena ese espacio con el fondo ambiental. La imagen conserva su tamaño."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retire les bandes noires que le jeu dessine dans sa propre image, comme dans les cinématiques façon film, et remplit cet espace avec le fond d’ambiance. L’image garde sa taille."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "映画風のカットシーンなど、ゲームが画面の中に描く黒い帯を切り取り、その部分をアンビエント背景で埋めます。画面自体のサイズはそのままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영화 같은 컷신처럼 게임이 화면 안에 그리는 검은 띠를 잘라 내고, 그 자리를 앰비언트 배경으로 채워요. 화면 자체의 크기는 그대로예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corta as barras pretas que o jogo desenha dentro da própria imagem, como em cenas de estilo cinema, e preenche esse espaço com o fundo ambiente. A imagem mantém o tamanho."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обрізає чорні смуги, які гра малює всередині власного зображення, як-от у кінематографічних катсценах, і заповнює це місце фоновим підсвічуванням. Саме зображення зберігає розмір."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裁掉游戏在画面内部绘制的黑边（例如电影式过场动画中的黑边），并用氛围背景填充这部分空间。画面本身的大小保持不变。"
+          }
+        }
+      }
+    },
     "help_checkbox_disable_warnings": {
       "extractionState": "manual",
       "localizations": {
@@ -127998,6 +128063,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "氛围不透明度"
+          }
+        }
+      }
+    },
+    "title_ambient_remove_letterbox": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ořezat pruhy v obraze"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letterbox entfernen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove letterboxing"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar barras negras"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer les bandes noires"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レターボックスを除去"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "레터박스 제거"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover barras pretas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрати чорні смуги"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去除画面黑边"
           }
         }
       }

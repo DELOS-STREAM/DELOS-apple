@@ -952,7 +952,8 @@ The scale mode (`list_video_scale_mode`) places the picture in both renderers: t
 Ambient mode (DELOS-android #174, built for the iPad first by the owner's decision; the approved prototype is
 `build/ambient-proto/ambient.html` of DELOS for Android, local) fills the bars of a fitted picture with a soft background
 made from the same frame. Settings: `checkbox_ambient_mode` (off), `list_ambient_style` (`blur`, `glow`),
-`seekbar_ambient_opacity` (5–100 %, 60) and `seekbar_ambient_blur` (20–100 px of a 1920-pixel-wide screen, 40), in
+`seekbar_ambient_opacity` (5–100 %, 60), `seekbar_ambient_blur` (20–100 px of a 1920-pixel-wide screen, 40) and
+`checkbox_ambient_remove_letterbox` (Remove letterboxing, off; see below), in
 Settings → Appearance (its own section after Backgrounds, with a live preview in the help) and in the stream menu's
 More → Visuals, which changes them live; they are profile values. A console keeps its own in its settings, as its scale
 mode: the PlayStation settings end with an Appearance tab (the PC tab's name and icon) holding only the same Ambient mode
@@ -966,6 +967,33 @@ over the picture; with Tide the fill goes into the real picture and the generate
 |---|---|
 | Blur | The frame covers the screen plus the prototype's margin (twice the blur plus 40 px), converted at 1/12 of the screen's size; a two-pass Gaussian (`ambientBlurFragment`, standard deviation = the blur value); drawn with `saturate(1.15)` and the opacity |
 | Glow | Per new frame, the whole picture at four pixels per slice, and `ambientBandFragment` averages the 2.5 % bands along the two edges that face bars into 64 slices (top and bottom) or 36 (left and right). The averages are copied into a shared buffer and read when the GPU has finished, one frame late, never waiting. `AmbientGlow` smooths them with the prototype's time constants (samples 300 ms, attack 150 ms, decay 700 ms, flare 120 / 600 ms, colour 250 ms). It is stronger than the prototype after the owner's iPad test (2026-12-04): a slice glows above `0.10 + 0.35 ×` the edge's mean luminance (prototype 0.45), so dark stretches stay black; its contrast becomes `min(1, 1.3 × c^1.2)` (prototype `c^1.7`), weighed `0.7 + 0.3 ×` saturation (prototype 0.6 + 0.4); the light keeps the edge's own hue and saturation at full value (prototype `1.9 S + 0.12`; a `2.4 S + 0.2` boost was too saturated on the iPad, 2026-12-04). `ambientGlowFragment` draws each slice's lobe at 1/4 of the screen's size (±8 slices around a pixel): reach `(bar + margin) × (0.45 + 1.22 p^0.6) × (1 + 0.25 noise + 0.35 flare)` (prototype 0.3 + 1.25 p^0.8), half-width `slice × (1.8 + 1.4 p)` (prototype 1.6 + 1.2 p), intensity `min(1, 2.6 × slice / half-width × p^0.6 × (1 + 0.3 flare))` (prototype 3 × … × p^0.7; 2026-12-04 the shader read each slice's flare from the wrong place, the colour of another slice, so the lights were longer and brighter than these formulas: the flare is read right now and the reach and intensity raised so the outer edge above a lit patch is at least as bright as the build the owner approved, 0.71 → 0.75; the owner found that too large, so reach 0.5 + 1.35 → 0.45 + 1.22 and intensity 2.8 → 2.6, halfway back: outer edge 0.75 → 0.68, bar middle 0.89 → 0.85), falloff stops 0 → 1, 0.25 → 0.75, 0.6 → 0.35, 1 → 0 (prototype 0.22 → 0.7, 0.55 → 0.22), so a lit slice reaches the outer edge of an iPad's bars. Each edge lights only its own half of the screen, so a long reach never spills into the opposite bar. The sum goes through an exposure curve on its brightest channel, `1 − e^(−1.6 m)`, which lifts faint light and rolls off overlapping light while keeping its hue (the prototype clips each channel). Then a blur of 0.35 × the blur value (prototype 0.45) and the opacity |
+
+**Remove letterboxing** (DELOS-android #289, built for the iPad first by the owner's decision of 2026-12-13; Android and
+DELOS for Linux port it 1:1) cuts off black bars a game draws inside its own picture (a film-like cutscene's letterbox, a
+4:3 game's pillarbox) and fills their place like the bars around the picture. The picture keeps its size and place: the
+fill is drawn over the cut part. At most every 100 ms (`LetterboxDetector.sampleInterval`), from a new frame only,
+`ambientLetterboxFragment` reads the decoded luma plane (the range taken off, as Tide does) into an L × 2 `r32Float`
+texture: for each row and each column the brightest of 32 samples spread across it. The profiles are copied into a shared
+buffer and read when the GPU has finished, never waiting. `LetterboxDetector` (pure Swift):
+
+| Rule | Value |
+|---|---|
+| A bar's rows | every sample at most `blackLuma` 0.0625 (16/255 above black: compression noise) |
+| Both bars of an axis | within `symmetry` 1 % of each other; both cut by the thinner one |
+| A real edge | a sample of at least `edgeLuma` 0.15 within `edgeDepth` 2 % past each bar (a dark scene's soft edge is no bar) |
+| Tells nothing | black all through (a fade), bars over `maximumBar` 30 %; bars under `minimumBar` 1 % are none |
+| New or thicker cut | the same measure (within `tolerance` 0.4 %) for `settleSamples` 10 samples in a row (a second); samples that tell nothing neither count nor break the run |
+| Hysteresis | a cut part that stays at most `contentLuma` 0.125 stays cut (noise, fades, dark scenes); brighter is picture, and the cut gives way after `releaseSamples` 3 samples |
+
+`LetterboxTrim` eases the cut to each new value over 560 ms (the interface's `Motion.RING`) on CSS `ease`
+(`CubicBezier.ease`, now in DelosCore) from wherever it is, so the bars shrink away as the fill grows in and the picture
+grows back the same way; with reduced motion it jumps. While it moves, `MetalPipeline` draws the last picture again on
+every refresh without a new frame (`ambientMoving`), so a paused game finishes the movement. `MetalAmbient.trimmed`
+rounds the kept part inward to whole pixels. A cut on the other axis than the screen's bars (a pillarbox on an iPad) leaves
+bars on all four sides: `AmbientBars.rectangles` fills all of them and Glow lights the pair with the larger area. Blur
+and Glow sample the kept part only. Tests: `LetterboxDetectorTests` (bars, pillarbox, dark scenes, fades, hysteresis, the
+easing), `AmbientRenderingTests.removeLetterboxingFillsTheBarsTheGameDrawsInsideItsPicture` (on the GPU). Not verified:
+an iPad stream of a letterboxed cutscene, and its cost in the `amb` pass.
 
 Glow's time moves with new frames only, so a redraw of the same frame (a slider while the game is paused:
 `MetalPipeline` redraws on an Ambient change) looks the same. HDR pictures keep their encoded values in half-float
@@ -1380,10 +1408,10 @@ percentage. `StatsOverlayTests` covers the slots, pages, formats, motions and th
 ### The stream menu
 
 More shows category rows opening subpages, matching Android's `StreamMenuLayout.kt:112-125` order and `:31-37` parents.
-PC order is Display (Zoom, Screen brightness), Visuals (Ambient mode, style, opacity, blur), Controller (Rumble feel, controller rumble intensity, Gyro smoothing),
+PC order is Display (Zoom, Screen brightness), Visuals (Ambient mode, style, opacity, blur, Remove letterboxing), Controller (Rumble feel, controller rumble intensity, Gyro smoothing),
 Input (Mouse mode, Touch sensitivity, On-screen controls, opacity, system keyboard, Send keys),
 PC (Send clipboard, Get clipboard, Commands, Task manager). PlayStation order is Console (Create, Microphone),
-Display (Video scale mode, Zoom), Visuals (Ambient mode, style, opacity, blur), Controller (Rumble feel, controller rumble intensity, Gyro aiming, left/right,
+Display (Video scale mode, Zoom), Visuals (Ambient mode, style, opacity, blur, Remove letterboxing), Controller (Rumble feel, controller rumble intensity, Gyro aiming, left/right,
 up/down, Gyro smoothing), Input (Touch sensitivity, On-screen controls, opacity). Existing platform and session visibility
 conditions remain: empty categories are omitted. Category rows reuse ordinary action icons and chevrons; as in
 `StreamMenuRoot.kt:607-615`, their help is the first visible child's help. Categories use the existing morphing popover.

@@ -10,7 +10,8 @@ import Testing
 @MainActor
 @Suite struct AmbientModeTests {
     @Test func theDefaultsAndRangesAreTheApprovedOnes() {
-        #expect(StreamSettings().ambientSettings == AmbientSettings(enabled: false, style: .blur, opacity: 60, blur: 40))
+        #expect(StreamSettings().ambientSettings
+                == AmbientSettings(enabled: false, style: .blur, opacity: 60, blur: 40, removeLetterbox: false))
         #expect(SettingKey.ambientOpacity.range == 5...100)
         #expect(SettingKey.ambientBlur.range == 20...100)
         #expect(SettingKey.ambientStyle.choices == ["blur", "glow"])
@@ -22,11 +23,12 @@ import Testing
 
     @Test func theValuesAreKeptAndReadBackLeniently() throws {
         var settings = StreamSettings()
-        for (key, value) in StreamController.ambientValues(AmbientSettings(enabled: true, style: .glow, opacity: 35, blur: 80)) {
+        let kept = AmbientSettings(enabled: true, style: .glow, opacity: 35, blur: 80, removeLetterbox: true)
+        for (key, value) in StreamController.ambientValues(kept) {
             settings.set(key, value)
         }
         let read = try JSONDecoder().decode(StreamSettings.self, from: JSONEncoder().encode(settings))
-        #expect(read.ambientSettings == AmbientSettings(enabled: true, style: .glow, opacity: 35, blur: 80))
+        #expect(read.ambientSettings == kept)
         #expect(read.videoRenderOptions(displayWidth: 2048, displayHeight: 1536, decodable: [.h264], displaySupportsHDR: false).ambient
                 == read.ambientSettings)
         // Out of range or unknown: the slider's nearest end, the default style
@@ -36,11 +38,14 @@ import Testing
     }
 
     @Test func theAppearanceTabHasItsOwnSectionAfterTheBackgrounds() {
-        let ids = ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur"]
+        let ids = [
+            "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+            "checkbox_ambient_remove_letterbox",
+        ]
         #expect(ids.allSatisfy { SettingsCatalog.spec($0)?.tab == .appearance })
         let places = ids.compactMap(SettingsSections.place)
-        #expect(places.count == 4 && Set(places.map(\.title)) == [L("title_ambient_mode")])
-        #expect(places.map(\.order) == Array(places[0].order..<(places[0].order + 4)))
+        #expect(places.count == 5 && Set(places.map(\.title)) == [L("title_ambient_mode")])
+        #expect(places.map(\.order) == Array(places[0].order..<(places[0].order + 5)))
         #expect(SettingsSections.place("ui_hero_opacity").map { $0.order + 1 } == places[0].order)
         #expect(ids.dropFirst().allSatisfy { SettingsCatalog.spec($0)?.dependency == "checkbox_ambient_mode" })
     }
@@ -59,18 +64,21 @@ import Testing
             guard case .rows(let rows) = controller.menuContent(.category(.visuals)) else { return [] }
             return rows
         }
-        #expect(rows().map(\.id) == [MenuRowID.ambient, .ambientStyle, .ambientOpacity, .ambientBlur].map(\.rawValue))
-        // Style, opacity and blur wait for the switch
-        #expect(rows().map(\.enabled) == [true, false, false, false])
+        #expect(rows().map(\.id)
+                == [MenuRowID.ambient, .ambientStyle, .ambientOpacity, .ambientBlur, .ambientRemoveLetterbox].map(\.rawValue))
+        // Style, opacity, blur and Remove letterboxing wait for the switch
+        #expect(rows().map(\.enabled) == [true, false, false, false, false])
         controller.openMenu()
         rows()[0].activate()
         rows()[1].step?(1)
         rows()[2].set?(80)
-        #expect(rows().map(\.enabled) == [true, true, true, true])
-        #expect(applied.last == AmbientSettings(enabled: true, style: .glow, opacity: 80, blur: 40))
+        rows()[4].activate()
+        #expect(rows().map(\.enabled) == [true, true, true, true, true])
+        let chosen = AmbientSettings(enabled: true, style: .glow, opacity: 80, blur: 40, removeLetterbox: true)
+        #expect(applied.last == chosen)
         controller.closeMenu()
         // Kept like the other live values once the menu closes (MenuSaveRule puts them in the profile)
-        #expect(saved.last == StreamController.ambientValues(AmbientSettings(enabled: true, style: .glow, opacity: 80, blur: 40)))
+        #expect(saved.last == StreamController.ambientValues(chosen))
         await controller.leave(quit: false)
     }
 

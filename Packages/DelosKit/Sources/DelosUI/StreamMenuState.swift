@@ -149,7 +149,9 @@ enum StreamMoreSection: String, CaseIterable, Sendable {
     }
 
     /// Ambient mode's rows (DELOS-android #174), next to Display on a PC and on a console.
-    private static let visualRows = ["more-ambient", "more-ambient-style", "more-ambient-opacity", "more-ambient-blur"]
+    private static let visualRows = [
+        "more-ambient", "more-ambient-style", "more-ambient-opacity", "more-ambient-blur", "more-ambient-remove-letterbox",
+    ]
     private static let consoleGroups: [(StreamMoreSection, [String])] = [
         (.console, ["ps-create", "ps-microphone"]),
         (.display, ["list_video_scale_mode", "more-zoom"]),

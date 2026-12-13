@@ -425,6 +425,7 @@ struct PlayStationSettingsScreen: View {
         // are the console's own
         [Section(titleKey: "title_ambient_mode", keys: [
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+            "checkbox_ambient_remove_letterbox",
         ])],
     ]
 
