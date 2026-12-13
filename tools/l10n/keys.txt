@@ -796,6 +796,7 @@ stream_result_unpaired_details
 stream_mouse_emulation_on
 stream_mouse_emulation_off
 toast_controller_type_changed
+razer_haptics_dead_toast
 pan_zoom_mode_enabled
 pan_zoom_mode_disabled
 

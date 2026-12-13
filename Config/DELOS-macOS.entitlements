@@ -7,6 +7,8 @@ Entitlements of the macOS build (Config/Shared.xcconfig, CODE_SIGN_ENTITLEMENTS[
 - Network server: Bonjour discovery (NWBrowser) and the stream's UDP sockets receive datagrams.
 - Downloads read-write: a problem report saves its cleaned log there for the user to attach (docs/DIAGNOSTICS.md).
 - Pictures read-write: a stream screenshot is saved in Pictures/DELOS, the folder DELOS for Android uses.
+- USB: a wired Razer Kishi V3 Pro / Pro XL rumbles through its own haptics HID interface (KishiHIDHaptics), which IOKit
+  opens only with this entitlement.
 -->
 <plist version="1.0">
 <dict>
@@ -19,6 +21,8 @@ Entitlements of the macOS build (Config/Shared.xcconfig, CODE_SIGN_ENTITLEMENTS[
 	<key>com.apple.security.files.downloads.read-write</key>
 	<true/>
 	<key>com.apple.security.assets.pictures.read-write</key>
+	<true/>
+	<key>com.apple.security.device.usb</key>
 	<true/>
 </dict>
 </plist>

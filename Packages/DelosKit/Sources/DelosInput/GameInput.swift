@@ -61,6 +61,8 @@ public final class GameInput {
         /// A controller that is not a PlayStation one was announced as a generic controller, so the PC emulates one with
         /// motion sensors (Android's `toast_controller_type_changed`).
         case controllerTypeChanged
+        /// A Razer Kishi's haptics stopped answering: unplug and replug it (Android's `razer_haptics_dead_toast`).
+        case kishiHapticsDead
         /// A keyboard combination of ``ClientKeyCombos``.
         case keyCombo(ClientKeyCombos.Action)
     }
@@ -319,6 +321,9 @@ public final class GameInput {
             }
         })
         attachAll()
+        #if os(macOS)
+        KishiHIDHaptics.shared.onDead = { [weak self] in self?.onEvent?(.kishiHapticsDead) }
+        #endif
     }
 
     /// Stops sending, releases what is held at the host and gives the controllers their system gestures back.
@@ -328,6 +333,9 @@ public final class GameInput {
         guard running else { return }
         releaseAll()
         deviceHaptics.stop()
+        #if os(macOS)
+        KishiHIDHaptics.shared.onDead = nil
+        #endif
         running = false
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()

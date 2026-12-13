@@ -552,7 +552,7 @@ final class StreamController {
         case .keyCombo(.toggleLocalCursor):
             inputGrabbed = input?.inputGrabbed ?? true
             setLocalCursor(!localCursorVisible)
-        case .mouseEmulation, .controllerTypeChanged:
+        case .mouseEmulation, .controllerTypeChanged, .kishiHapticsDead:
             inputNotice?(event)
         }
     }

@@ -78792,6 +78792,71 @@
         }
       }
     },
+    "razer_haptics_dead_toast": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi přestal vibrovat. Odpoj ho a znovu připoj."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Razer Kishi vibriert nicht mehr. Zieh ihn ab und steck ihn wieder ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Razer Kishi stopped vibrating. Unplug it and plug it back in."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Razer Kishi dejó de vibrar. Desconéctalo y vuelve a conectarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Razer Kishi ne vibre plus. Débranche-la puis rebranche-la."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishiの振動が止まりました。いったん抜いて、もう一度接続してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi의 진동이 멈췄습니다. 분리했다가 다시 연결하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Razer Kishi parou de vibrar. Desconecte-o e conecte-o de novo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi перестав вібрувати. Від’єднай його та підключи знову."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi 已停止振动。请拔下后重新插入。"
+          }
+        }
+      }
+    },
     "report_reason_busy": {
       "extractionState": "manual",
       "localizations": {
