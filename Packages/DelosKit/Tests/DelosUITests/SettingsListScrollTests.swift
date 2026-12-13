@@ -10,10 +10,18 @@ import Testing
 @MainActor @Suite struct SettingsListScrollTests {
     nonisolated static let devices = TestDevice.all.filter { $0.name == "iPad landscape" || $0.name.hasPrefix("iPhone") }
 
-    /// A few turns of the main loop: the list has laid out and scrolled after a press (reduced motion: at once).
+    /// Runs the main loop until the list has laid out and scrolled after a press (reduced motion: at once): the focused row's
+    /// frame has stayed the same for several turns. A fixed number of turns was too few on a loaded machine, where the
+    /// scroll's jump landed after the check.
     private func layout(_ shell: ShellHarness) async {
-        var turns = 0
-        await shell.host.until { turns += 1; return turns > 8 }
+        var last: CGRect?
+        var stable = 0
+        await shell.host.until {
+            let now = frame(shell)?.row
+            stable = now != nil && now == last ? stable + 1 : 0
+            last = now
+            return stable >= 6
+        }
     }
 
     private func frame(_ shell: ShellHarness) -> (row: CGRect, list: CGRect)? {
