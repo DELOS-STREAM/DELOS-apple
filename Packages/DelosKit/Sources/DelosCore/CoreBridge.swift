@@ -140,6 +140,14 @@ enum CoreBridge {
         callbacks.setControllerLED = { controller, red, green, blue in
             CoreBridge.emit(.controllerLED(controller: controller, red: red, green: green, blue: blue))
         }
+        // Vibepollo's waveform haptics (control message 0x5601, ControllerHaptics.h): a game's DualSense actuator PCM, 48 kHz
+        // stereo, every 5 ms, for a controller that advertised `ControllerCapabilities.hapticsPCM`. Setting the callback
+        // advertises ML_FF_HAPTICS_PCM for the connection; a host that does not know it sends none.
+        callbacks.controllerHaptics = { controller, _, pcm, frames in
+            guard let pcm, frames > 0 else { return }
+            CoreBridge.emit(.hapticsWaveform(controller: controller, pcm: Array(UnsafeBufferPointer(start: pcm, count: Int(frames) * 4)),
+                                             sampleRate: 48000))
+        }
         callbacks.setAdaptiveTriggers = { controller, eventFlags, typeLeft, typeRight, left, right in
             let size = Int(DS_EFFECT_PAYLOAD_SIZE)
             let leftPayload = left.map { Array(UnsafeBufferPointer(start: $0, count: size)) } ?? []

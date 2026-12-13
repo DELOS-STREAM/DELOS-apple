@@ -84,13 +84,14 @@ final class ControllerHaptics {
         #endif
     }
 
-    /// One unit of a console's DualSense haptics PCM for a pad that ``playsWaveform``, at the controller rumble strength.
-    func waveform(_ pcm: [UInt8]) {
+    /// One unit of DualSense haptics PCM at [sampleRate] (a console's or a PC's) for a pad that ``playsWaveform``, at the
+    /// controller rumble strength.
+    func waveform(_ pcm: [UInt8], sampleRate: Int) {
         guard playsWaveform else { return }
         #if os(macOS)
-        KishiHIDHaptics.shared.waveform(pcm, strength: configuration.controllerIntensity)
+        KishiHIDHaptics.shared.waveform(pcm, sampleRate: sampleRate, strength: configuration.controllerIntensity)
         #elseif os(iOS)
-        KishiDriverHaptics.shared.waveform(pcm, strength: configuration.controllerIntensity)
+        KishiDriverHaptics.shared.waveform(pcm, sampleRate: sampleRate, strength: configuration.controllerIntensity)
         #endif
     }
 

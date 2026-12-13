@@ -29,9 +29,9 @@ public final class KishiDriverOutput: Sendable {
         stream.setLevels(left: left, right: right)
     }
 
-    /// One unit of DualSense haptics PCM to play as its waveform (``RazerHapticsStream/playWaveform(_:strength:)``).
-    public func playWaveform(_ pcm: [UInt8], strength: Int) {
-        stream.playWaveform(pcm, strength: strength)
+    /// One unit of DualSense haptics PCM to play as its waveform (``RazerHapticsStream/playWaveform(_:sampleRate:strength:)``).
+    public func playWaveform(_ pcm: [UInt8], sampleRate: Int, strength: Int) {
+        stream.playWaveform(pcm, sampleRate: sampleRate, strength: strength)
     }
 
     /// What the driver counted.

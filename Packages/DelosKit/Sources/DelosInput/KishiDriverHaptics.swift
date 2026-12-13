@@ -64,9 +64,9 @@ public final class KishiDriverHaptics {
         output?.setLevels(left: levels[0], right: levels[1])
     }
 
-    /// Plays one unit of DualSense haptics PCM as its waveform (``RazerHapticsStream/playWaveform(_:strength:)``).
-    public func waveform(_ pcm: [UInt8], strength: Int) {
-        output?.playWaveform(pcm, strength: strength)
+    /// Plays one unit of DualSense haptics PCM as its waveform (``RazerHapticsStream/playWaveform(_:sampleRate:strength:)``).
+    public func waveform(_ pcm: [UInt8], sampleRate: Int, strength: Int) {
+        output?.playWaveform(pcm, sampleRate: sampleRate, strength: strength)
     }
 
     /// The open connection's driver counters and what its sends returned, for Debug info; nil when none is open.

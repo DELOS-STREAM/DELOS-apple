@@ -5,15 +5,17 @@ import Testing
 /// DualSense haptics as Kishi V3 Pro XL Sensa HD frames: synthetic 6 kHz units through ``SensaAnalyser`` and
 /// ``RazerHapticsStream``.
 struct SensaAnalyserTests {
-    /// Builds 6 kHz stereo units of 90 frames (15 ms, as a PS5 sends them) from a per-sample function.
+    /// Builds stereo units from a per-sample function: by default 6 kHz units of 90 frames (15 ms, as a PS5 sends them).
     private struct Signal {
+        var rate = SensaAnalyser.inputRate
+        var framesPerUnit = 90
         var sample = 0
         mutating func units(_ count: Int, _ value: (Double) -> (Double, Double)) -> [[UInt8]] {
             (0..<count).map { _ in
                 var pcm = [UInt8]()
-                pcm.reserveCapacity(360)
-                for _ in 0..<90 {
-                    let (left, right) = value(Double(sample) / SensaAnalyser.inputRate)
+                pcm.reserveCapacity(framesPerUnit * 4)
+                for _ in 0..<framesPerUnit {
+                    let (left, right) = value(Double(sample) / rate)
                     for v in [left, right] {
                         let s = UInt16(bitPattern: Int16(max(-32768, min(32767, v.rounded()))))
                         pcm.append(UInt8(s & 0xFF))
@@ -225,6 +227,28 @@ struct SensaAnalyserTests {
         #expect(!Self.isStreamFrame(transient))
     }
 
+    /// A PC's Vibepollo units (48 kHz, 240 frames every 5 ms) play as the same keyframes as a console's 6 kHz units.
+    @Test(arguments: [60.0, 130, 300])
+    func aPcsFortyEightKilohertzUnitsPlayAsAConsolesDo(hertz: Double) {
+        func lastFrame(_ signal: Signal, unitsPerFrame: Int) -> SensaFrame {
+            let analyser = SensaAnalyser()
+            var signal = signal
+            let rate = Int(signal.rate)
+            var frame = analyser.nextFrame()
+            for _ in 0..<6 {
+                signal.units(unitsPerFrame) { t in (Self.sine(hertz, 8000)(t), 0) }.forEach { analyser.feed($0, sampleRate: rate) }
+                frame = analyser.nextFrame()
+            }
+            return frame
+        }
+        let console = lastFrame(Signal(), unitsPerFrame: 2)
+        let pc = lastFrame(Signal(rate: 48000, framesPerUnit: 240), unitsPerFrame: 6)
+        let expected = RazerHaptics.frequencyIndex(hertz: hertz)
+        #expect(pc.left.allSatisfy { abs($0.frequency - expected) <= 1 && $0.amplitude > 0 })
+        #expect(zip(pc.left, console.left).allSatisfy { abs($0.amplitude - $1.amplitude) <= 2 })
+        #expect(pc.right.allSatisfy { $0.amplitude == 0 })
+    }
+
     // MARK: The stream
 
     private final class FakeTransport: RazerHapticsTransport, @unchecked Sendable {
@@ -243,12 +267,12 @@ struct SensaAnalyserTests {
         let stream = RazerHapticsStream(transport: transport)
         var signal = Signal()
         // Silent units send nothing
-        for unit in signal.units(4, { _ in (0, 0) }) { stream.playWaveform(unit, strength: 100) }
+        for unit in signal.units(4, { _ in (0, 0) }) { stream.playWaveform(unit, sampleRate: 6000, strength: 100) }
         #expect(transport.sent.isEmpty && !transport.ticking)
         let units = signal.units(8) { t in (Self.sine(60, 8000)(t), Self.sine(300, 8000)(t)) }
         for pair in stride(from: 0, to: units.count, by: 2) {
-            stream.playWaveform(units[pair], strength: 100)
-            stream.playWaveform(units[pair + 1], strength: 100)
+            stream.playWaveform(units[pair], sampleRate: 6000, strength: 100)
+            stream.playWaveform(units[pair + 1], sampleRate: 6000, strength: 100)
             if transport.ticking { stream.tick() }
         }
         #expect(transport.ticking)
@@ -262,7 +286,7 @@ struct SensaAnalyserTests {
         #expect(transport.sent.count <= playing + 3)
         let count = transport.sent.count
         stream.tick()
-        for unit in signal.units(2, { _ in (0, 0) }) { stream.playWaveform(unit, strength: 100) }
+        for unit in signal.units(2, { _ in (0, 0) }) { stream.playWaveform(unit, sampleRate: 6000, strength: 100) }
         #expect(transport.sent.count == count)
     }
 
@@ -270,7 +294,7 @@ struct SensaAnalyserTests {
         let transport = FakeTransport()
         let stream = RazerHapticsStream(transport: transport)
         var signal = Signal()
-        for unit in signal.units(2, { t in (Self.sine(100, 8000)(t), 0) }) { stream.playWaveform(unit, strength: 100) }
+        for unit in signal.units(2, { t in (Self.sine(100, 8000)(t), 0) }) { stream.playWaveform(unit, sampleRate: 6000, strength: 100) }
         stream.setLevels(left: 0, right: 0)
         #expect(transport.ticking)
         #expect(transport.sent.last != RazerHaptics.silentReport())

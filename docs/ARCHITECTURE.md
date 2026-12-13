@@ -2944,11 +2944,10 @@ pad echoes each one and vibrates, also right after it is plugged in.
 
 ### Kishi Sensa HD haptics
 
-A PS5's DualSense haptics play on a Razer Kishi V3 Pro XL as their waveform, not as two rumble levels
-([DELOS-android#284](https://github.com/DELOS-STREAM/DELOS-android/issues/284)); built on Apple first by the owner's decision, as pure
-logic (`SensaAnalyser`, `RazerHaptics`) that ports 1:1 to Android. The Kishi V3 Pro keeps two-level rumble until its own
-actuators are measured (`RazerHaptics.hasSensa`), and PC streams keep two-level rumble (no handler for Vibepollo's
-waveform message 0x5601 on Apple yet).
+A game's DualSense haptics play on a Razer Kishi V3 Pro XL as their waveform, not as two rumble levels
+([DELOS-android#284](https://github.com/DELOS-STREAM/DELOS-android/issues/284)): from a PS5, and from a Vibepollo PC that
+sends them. Built on Apple first by the owner's decision, as pure logic (`SensaAnalyser`, `RazerHaptics`) that ports 1:1
+to Android. The Kishi V3 Pro keeps two-level rumble until its own actuators are measured (`RazerHaptics.hasSensa`).
 
 **Route.** `PSStream` reports every haptics unit as it came (`psStreamHapticsWaveform`: signed 16-bit stereo PCM, 6 kHz,
 90 frames per 15 ms) next to the levels `PSHaptics` reduces it to (`psStreamHapticsRumble`); the stream events
@@ -2960,6 +2959,17 @@ asks it for each 30 ms frame on its tick, under its lock. On a console stream wi
 feel row is left out of the PlayStation settings (`PlayStationSettingsScreen.shows(_:sensa:)`) and of the stream menu,
 since the presets do not shape the waveform; the controller rumble strength stays, and so does the pad's own strength
 (Razer button with L1/R1). PC streams keep the presets: their rumble is two levels on every pad.
+
+**PC (Vibepollo).** The core (`delos-common-c`, `ControllerHaptics.h`, the pin Android uses) takes Vibepollo's control
+message 0x5601: a game's DualSense actuator PCM, 48 kHz signed 16-bit stereo, up to 240 frames every 5 ms. `CoreBridge`
+sets the `controllerHaptics` callback (which adds `ML_FF_HAPTICS_PCM` to the connection) and emits each message as
+`hapticsWaveform` at 48 kHz; `SensaAnalyser.feed(_:sampleRate:)` low-passes it at 2.4 kHz (two second-order filters) and
+keeps every 8th sample, then plays it as a console's units. A Kishi V3 Pro XL's arrival advertises
+`ControllerCapabilities.hapticsPCM` (`LI_CCAP_HAPTICS_PCM`, Android advertises it for a DualSense on USB): Vibepollo then
+passes the PCM instead of reducing it to rumble, but only for a controller it emulates as a DualSense (its gamepad
+setting, or a pad with motion that DELOS reports as of unknown type, `PadArrival.reportedType`) and only for a game that
+writes DualSense haptics. Everything else keeps the PC's two rumble levels, which still play whenever the waveform's
+frame is silent.
 
 **What the frame fields do** (measured on the XL with a microphone, Mac, 2026-12-13):
 

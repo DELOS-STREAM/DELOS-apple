@@ -62,9 +62,9 @@ public final class KishiHIDHaptics {
         opened?.stream.setLevels(left: levels[0], right: levels[1])
     }
 
-    /// Plays one unit of DualSense haptics PCM as its waveform (``RazerHapticsStream/playWaveform(_:strength:)``).
-    func waveform(_ pcm: [UInt8], strength: Int) {
-        opened?.stream.playWaveform(pcm, strength: strength)
+    /// Plays one unit of DualSense haptics PCM as its waveform (``RazerHapticsStream/playWaveform(_:sampleRate:strength:)``).
+    func waveform(_ pcm: [UInt8], sampleRate: Int, strength: Int) {
+        opened?.stream.playWaveform(pcm, sampleRate: sampleRate, strength: strength)
     }
 
     private func attach(_ device: IOHIDDevice) {

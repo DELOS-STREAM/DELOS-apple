@@ -98,32 +98,54 @@ public final class SensaAnalyser {
     private static let hann: [Double] = (0..<windowSamples).map { 0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(windowSamples - 1)) }
     private static let lowPass = Biquad.lowPass(hertz: 450, rate: inputRate)
     private static let deepPass = Biquad.lowPass(hertz: deepHz, rate: inputRate)
+    /// Before a faster input (a PC's 48 kHz) is brought to ``inputRate``: two low-passes at 2.4 kHz, below its 3 kHz Nyquist.
+    private static let antiAliasHz = 2400.0
 
     public init(response: SensaResponse = .microphone) {
         self.response = response
         landmarks = Self.landmarks(response)
     }
 
-    /// Adds one unit of PCM. Returns whether it holds anything above the silence floor at the current strength, so a stopped
-    /// stream knows to start.
+    /// Adds one unit of PCM at [sampleRate]: ``inputRate`` (a PS5's units) or a whole multiple of it (Vibepollo's 48 kHz
+    /// units from a PC), which is low-passed and brought down to ``inputRate`` first. Returns whether it holds anything above
+    /// the silence floor at the current strength, so a stopped stream knows to start.
     @discardableResult
-    public func feed(_ pcm: [UInt8]) -> Bool {
+    public func feed(_ pcm: [UInt8], sampleRate: Int = Int(inputRate)) -> Bool {
+        let factor = max(1, sampleRate / Int(Self.inputRate))
+        if factor > 1, antiAliasFactor != factor {
+            let pass = Biquad.lowPass(hertz: Self.antiAliasHz, rate: Double(sampleRate))
+            antiAlias = [pass, pass, pass, pass]
+            antiAliasFactor = factor
+            antiAliasPhase = 0
+        }
         var squares = (0.0, 0.0)
         var frames = 0
         var i = 0
         while i + 4 <= pcm.count {
-            let left = Double(Int16(bitPattern: UInt16(pcm[i]) | UInt16(pcm[i + 1]) << 8))
-            let right = Double(Int16(bitPattern: UInt16(pcm[i + 2]) | UInt16(pcm[i + 3]) << 8))
+            var left = Double(Int16(bitPattern: UInt16(pcm[i]) | UInt16(pcm[i + 1]) << 8))
+            var right = Double(Int16(bitPattern: UInt16(pcm[i + 2]) | UInt16(pcm[i + 3]) << 8))
+            i += 4
+            if factor > 1 {
+                left = antiAlias[1].next(antiAlias[0].next(left))
+                right = antiAlias[3].next(antiAlias[2].next(right))
+                let keep = antiAliasPhase == 0
+                antiAliasPhase = (antiAliasPhase + 1) % factor
+                if !keep { continue }
+            }
             queue.append(left, right, channels[0].filter.next(left), channels[1].filter.next(right))
             squares.0 += left * left
             squares.1 += right * right
             frames += 1
-            i += 4
         }
         guard frames > 0 else { return false }
         let loudest = sqrt(max(squares.0, squares.1) / Double(frames)) / Self.fullScale
         return loudest * Double(strength) / 100 >= Self.floor
     }
+
+    /// The anti-alias filters (left, left, right, right) and decimation phase of a faster input (``feed(_:sampleRate:)``).
+    private var antiAlias: [Biquad] = []
+    private var antiAliasFactor = 1
+    private var antiAliasPhase = 0
 
     /// Whether nothing waits and no level is held: the next frame is silent.
     public var isIdle: Bool {

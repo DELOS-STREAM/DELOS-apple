@@ -72,6 +72,9 @@ public struct ControllerCapabilities: OptionSet, Sendable, Hashable {
     public static let batteryState = ControllerCapabilities(rawValue: UInt16(LI_CCAP_BATTERY_STATE))
     public static let rgbLED = ControllerCapabilities(rawValue: UInt16(LI_CCAP_RGB_LED))
     public static let dualTouchpad = ControllerCapabilities(rawValue: UInt16(LI_CCAP_DUAL_TOUCHPAD))
+    /// Takes Vibepollo's waveform haptics (`LI_CCAP_HAPTICS_PCM`, ControllerHaptics.h): the host then sends a game's DualSense
+    /// actuator PCM (0x5601) instead of reducing it to rumble.
+    public static let hapticsPCM = ControllerCapabilities(rawValue: 0x8000)
 }
 
 /// The state of one game controller for `sendController`.

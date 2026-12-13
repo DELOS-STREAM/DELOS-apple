@@ -80,9 +80,9 @@ public enum StreamEvent: Sendable, Equatable {
     case rumble(controller: UInt16, lowFrequency: UInt16, highFrequency: UInt16)
     /// The motor levels a console's DualSense haptics were reduced to: pads that play the waveform itself skip them.
     case hapticsRumble(controller: UInt16, lowFrequency: UInt16, highFrequency: UInt16)
-    /// One unit of a console's DualSense haptics as PCM (signed 16-bit little-endian stereo, 6 kHz), for a pad that plays
-    /// the waveform itself (a Kishi V3 Pro XL).
-    case hapticsWaveform(controller: UInt16, pcm: [UInt8])
+    /// One unit of DualSense haptics as PCM (signed 16-bit little-endian stereo) at `sampleRate`: a console's 6 kHz units,
+    /// or a Vibepollo PC's 48 kHz units (control message 0x5601), for a pad that plays the waveform itself (a Kishi V3 Pro XL).
+    case hapticsWaveform(controller: UInt16, pcm: [UInt8], sampleRate: Int)
     case triggerRumble(controller: UInt16, left: UInt16, right: UInt16)
     /// The host wants motion events of `motionType` (`LI_MOTION_TYPE_*`) at `reportRateHz`; 0 stops them.
     case motionEventState(controller: UInt16, motionType: UInt8, reportRateHz: UInt16)

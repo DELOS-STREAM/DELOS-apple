@@ -19,8 +19,8 @@ import Foundation
 ///    only after it has answered in between.
 ///
 /// Two sources fill the frames: two-level rumble (``setLevels(left:right:)``) and a DualSense haptics waveform
-/// (``playWaveform(_:strength:)``, turned into keyframes by a ``SensaAnalyser``). While the waveform's frame vibrates it plays
-/// instead of the levels; "audible" is either one. The analyser runs on the tick, under the stream's lock.
+/// (``playWaveform(_:sampleRate:strength:)``, turned into keyframes by a ``SensaAnalyser``). While the waveform's frame
+/// vibrates it plays instead of the levels; "audible" is either one. The analyser runs on the tick, under the stream's lock.
 ///
 /// The platform supplies the writes and a repeating 30 ms tick (``RazerHapticsTransport``); the stream is pure logic. Its
 /// methods are safe from any thread (Java's `synchronized`: a recursive lock, so a transport may answer from inside a call).
@@ -57,10 +57,10 @@ public final class RazerHapticsStream: @unchecked Sendable {
         }
     }
 
-    /// One unit of DualSense haptics PCM (signed 16-bit little-endian stereo at 6 kHz) to play as its waveform, at the user's
-    /// controller rumble [strength] (0-100 %). Starts the frames on the first unit above the silence floor; the frames stop
-    /// by themselves, with the silent frame, once the waveform's frame is silent.
-    public func playWaveform(_ pcm: [UInt8], strength: Int) {
+    /// One unit of DualSense haptics PCM (signed 16-bit little-endian stereo at [sampleRate]: a PS5's 6 kHz or a PC's 48 kHz)
+    /// to play as its waveform, at the user's controller rumble [strength] (0-100 %). Starts the frames on the first unit
+    /// above the silence floor; the frames stop by themselves, with the silent frame, once the waveform's frame is silent.
+    public func playWaveform(_ pcm: [UInt8], sampleRate: Int, strength: Int) {
         lock.withLock {
             if closed { return }
             let sensa = self.sensa ?? SensaAnalyser()
@@ -68,7 +68,7 @@ public final class RazerHapticsStream: @unchecked Sendable {
             sensa.strength = max(0, min(100, strength))
             // Units that came while the pad was still are stale: the frames start at the unit that made them start
             if !streaming { sensa.discardQueued() }
-            if sensa.feed(pcm) && !streaming { start() }
+            if sensa.feed(pcm, sampleRate: sampleRate) && !streaming { start() }
         }
     }
 

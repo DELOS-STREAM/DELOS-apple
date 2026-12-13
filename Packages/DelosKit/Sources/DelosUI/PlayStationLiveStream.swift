@@ -612,7 +612,7 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
     }
 
     func psStreamHapticsWaveform(_ pcm: [UInt8]) {
-        events.yield(.hapticsWaveform(controller: 0, pcm: pcm))
+        events.yield(.hapticsWaveform(controller: 0, pcm: pcm, sampleRate: 6000))
     }
 
     func psStreamTriggerEffects(leftMode: Int, rightMode: Int, left: [UInt8], right: [UInt8]) {

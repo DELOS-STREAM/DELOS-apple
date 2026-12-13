@@ -362,7 +362,7 @@ public final class GameInput {
     // MARK: Rumble
 
     /// [fromWaveform]: the levels a console's DualSense haptics were reduced to; a pad that plays the waveform itself
-    /// (``hapticsWaveform(controller:pcm:)``) skips them.
+    /// (``hapticsWaveform(controller:pcm:sampleRate:)``) skips them.
     public func rumble(controller number: UInt16, low: UInt16, high: UInt16, fromWaveform: Bool = false) {
         guard running, !paused else { return }
         let matching = pads(number)
@@ -397,18 +397,18 @@ public final class GameInput {
         }
     }
 
-    /// One unit of a console's DualSense haptics PCM (signed 16-bit little-endian stereo, 6 kHz): the pads of [number] that
-    /// play it as their waveform (a Kishi V3 Pro XL's Sensa HD frames) get it; the others play its levels
-    /// (``rumble(controller:low:high:fromWaveform:)``).
-    public func hapticsWaveform(controller number: UInt16, pcm: [UInt8]) {
+    /// One unit of DualSense haptics PCM (signed 16-bit little-endian stereo at [sampleRate]: a console's 6 kHz, a PC's
+    /// 48 kHz): the pads of [number] that play it as their waveform (a Kishi V3 Pro XL's Sensa HD frames) get it; on a
+    /// console stream the others play its levels (``rumble(controller:low:high:fromWaveform:)``).
+    public func hapticsWaveform(controller number: UInt16, pcm: [UInt8], sampleRate: Int) {
         guard running, !paused else { return }
         for pad in pads(number) where pad.haptics.playsWaveform {
             if !loggedWaveformRoute {
                 loggedWaveformRoute = true
-                DiagLog.i("Rumble", "DualSense haptics for controller \(number) play as Kishi Sensa HD frames, "
+                DiagLog.i("Rumble", "DualSense haptics (\(sampleRate) Hz) for controller \(number) play as Kishi Sensa HD frames, "
                     + "controller intensity \(rumbleConfiguration.controllerIntensity) %")
             }
-            pad.haptics.waveform(pcm)
+            pad.haptics.waveform(pcm, sampleRate: sampleRate)
         }
     }
 
@@ -649,6 +649,9 @@ public final class GameInput {
         if pad.controller.light != nil { capabilities.insert(.rgbLED) }
         if pad.controller.battery != nil { capabilities.insert(.batteryState) }
         if !pad.touchpads.isEmpty { capabilities.insert(.touchpad) }
+        // A Kishi V3 Pro XL plays a game's DualSense haptics as Sensa HD frames: a Vibepollo PC that emulates a DualSense for
+        // it sends the waveform (0x5601) instead of reducing it to rumble (Android advertises it for a DualSense on USB)
+        if pad.haptics.hasSensa { capabilities.insert(.hapticsPCM) }
         let type = Self.type(of: pad.controller)
         switch pad.motionSource {
         case .controller(let motion)?:
