@@ -1054,6 +1054,9 @@ help_supersampling_too_large
 help_note_sharpen_only
 help_note_frame_budget
 help_note_frame_budget_supersampling
+help_note_gpu_pearl
+help_note_gpu_tide
+help_note_tide_no_room
 help_onscreen_keyboard_autofit
 help_option_help_custom_keys
 help_option_reset_osc_preference

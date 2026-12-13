@@ -942,6 +942,17 @@ shader: a requested upscaler is unavailable there. `VideoRenderer.setUpscaler`, 
 (off, starting, stopping, on with the mode, unavailable), `isSupersampling` and `setScaleMode` are what the stream menu's
 Upscaler page uses.
 
+The GPU fit (Android `GpuFit.java`, docs/FRAME_GENERATION.md "GPU fit" in DELOS for Android; owner, 2026-12-13): when the
+settings shown rest for 600 ms at sizes nothing was measured for, `GpuFitRunner` runs `GpuBenchmark` in the background:
+Pearl's picture from the stream to its internal size with every step on, Tide's first frame of a pair and a further step
+at the panel's size, and one copy to the panel, each the median GPU time of its command buffer. `GpuFitStore`
+(UserDefaults, `gpuFit.cost.<sizes>`, cleared on a new build) keeps the costs; `GpuFit` decides: the measured work may take
+90 % of a game frame (Pearl: the presentation plus one picture; Tide: the presentation on every refresh, Pearl's picture
+when it runs, the first frame and every further step), and Tide has no room when a game frame spans fewer than two
+refreshes. `StreamSettingsForm.isEnabled` greys out Pearl's switch and neural model (the Mode row stays open for Sharpen
+only) and the Tide row, and `gpuNote` says why (`help_note_gpu_pearl`, `help_note_gpu_tide`, `help_note_tide_no_room`).
+`StreamScreen.begin` starts the stream without what is greyed out (`GpuFitStore.apply`). PyroWave streams are not affected.
+
 The scale mode (`list_video_scale_mode`) places the picture in both renderers: the display layer's `videoGravity`
 (`resizeAspect`, `resizeAspectFill`, `resize`) and the Metal drawer's `PictureGeometry`.
 

@@ -8,6 +8,8 @@ import struct DelosMedia.UpscalerSizes
 import enum DelosMedia.VideoScaleMode
 import struct DelosMedia.AudioOutputRoute
 import struct DelosMedia.SurroundAuto
+import enum DelosMedia.GpuFit
+import struct DelosMedia.FrameGenerationSettings
 import enum DelosInput.ShortcutButton
 import Foundation
 
@@ -275,6 +277,8 @@ struct StreamSettingsForm: Equatable {
     /// The device's frame budget results (``FrameBudgetStore``): the upscaler, supersampling and DELOS Tide rows note a
     /// combination whose last stream dropped frames.
     var frameBudget = FrameBudgetStore()
+    /// This device's GPU benchmark results (``GpuFitStore``): DELOS Pearl and DELOS Tide grey out when they do not fit.
+    var gpuFit = GpuFitStore()
 
     init(settings: StreamSettings, device: StreamDevice, audioRoute: AudioOutputRoute = .stereo) {
         // Choices the device does not offer are replaced when the screen opens, as on Android
@@ -829,6 +833,14 @@ struct StreamSettingsForm: Equatable {
         case SettingKey.gyroSmoothing.rawValue: if !gyroSourceOn { return false }
         default: break
         }
+        // What this device's GPU cannot fit greys out (StreamSettingsStore.enabled with its GpuVerdict, owner 2026-12-13): Pearl's
+        // switch and neural model in its Pearl mode, the Mode row then stays open for Sharpen only; DELOS Tide without room or fit
+        if let gpu = gpuVerdict {
+            let pearlMode = settings.upscalerSettings.mode == .pearl
+            if !gpu.pearlFits, pearlMode, spec.id == SettingKey.upscaler.rawValue || spec.id == SettingKey.pearlNet.rawValue { return false }
+            if !gpu.pearlFits, spec.id == SettingKey.upscalerMode.rawValue { return true }
+            if spec.id == SettingKey.frameGeneration.rawValue, !gpu.tideFits { return false }
+        }
         var seen: Set<String> = []
         var parent = spec.dependency
         while let id = parent {
@@ -881,11 +893,46 @@ struct StreamSettingsForm: Equatable {
         }
     }
 
+    /// The display the GPU benchmark measures for: this panel (beside a camera cutout, without its band) at its fastest refresh.
+    var gpuDisplay: GpuDisplay {
+        GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond))
+    }
+
+    /// What the next stream runs with, as the GPU benchmark and its rule see it (Android `GpuStream.of`).
+    var gpuStream: GpuStream {
+        let upscaler = settings.upscalerSettings
+        let tide = FrameGenerationSettings(value: settings.text(.frameGeneration))
+        return GpuStream(
+            width: effectiveResolution.width, height: effectiveResolution.height, fps: Double(settings.fps), hdr: settings.hdr,
+            pearl: upscaler.enabled && upscaler.mode == .pearl, supersamplingLevel: upscaler.supersamplingLevel,
+            frameGenerationMultiplier: tide.enabled ? tide.multiplier : 1)
+    }
+
+    /// The sizes the benchmark runs at for the next stream; nil for PyroWave, which runs neither pass.
+    var gpuSize: GpuFit.Size? { settings.codec == .pyroWave ? nil : gpuStream.size(gpuDisplay) }
+
+    /// Whether DELOS Pearl and DELOS Tide fit the next stream on this device (``GpuFitStore``); nil for PyroWave.
+    var gpuVerdict: GpuVerdict? { settings.codec == .pyroWave ? nil : gpuFit.verdict(gpuStream, display: gpuDisplay) }
+
+    /// Why DELOS Pearl's or DELOS Tide's row is greyed out (Android `SettingsHelp.gpuNote`): this device's GPU cannot keep up
+    /// at the stream's resolution, or Tide has no refresh to fill at this frame rate.
+    func gpuNote(_ id: String) -> String? {
+        guard let gpu = gpuVerdict else { return nil }
+        let pearlMode = settings.upscalerSettings.mode == .pearl
+        switch id {
+        case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.pearlNet.rawValue:
+            return pearlMode && !gpu.pearlFits ? L("help_note_gpu_pearl", "\(gpu.lines)p") : nil
+        case SettingKey.frameGeneration.rawValue where !gpu.tideRoom: return L("help_note_tide_no_room", gpu.fps, gpu.refreshHz)
+        case SettingKey.frameGeneration.rawValue where !gpu.tideFits: return L("help_note_gpu_tide", "\(gpu.lines)p")
+        default: return nil
+        }
+    }
+
     private func details(_ spec: CatalogSpec, value: String?, explanation: String?, unavailable: Bool = false) -> String {
         let budget = frameBudget.note(spec.id, settings: settings).map {
             L($0 == .supersampled ? "help_note_frame_budget_supersampling" : "help_note_frame_budget")
         }
-        let note = [contextNote(spec.id), budget].compactMap { $0 }.joined(separator: "\n")
+        let note = [contextNote(spec.id), gpuNote(spec.id), budget].compactMap { $0 }.joined(separator: "\n")
         return Self.details(
             value: value, explanation: explanation, unavailable: unavailable, note: note.isEmpty ? nil : note, about: spec.help)
     }

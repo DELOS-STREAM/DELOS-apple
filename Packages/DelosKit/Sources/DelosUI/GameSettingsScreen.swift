@@ -62,6 +62,8 @@ struct GameSettingsScreen: View {
         let margin = SettingsLayout.margin(stage)
         let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
         // GameSettingsScreen.kt:118-139: the shown tab's rows once, and every tab's custom count for its badge.
+        // A stored GPU measurement redraws the rows (GpuFitRunner)
+        let _ = GpuFitRunner.shared.revision
         let current = tab
         let rows = model.rows(current, compact: compact)
         let focusedRow = rows.first { focus.focused == AnyHashable($0.id) }
@@ -129,6 +131,8 @@ struct GameSettingsScreen: View {
             }
         }
         .coordinateSpace(.named(Self.space))
+        // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of the app's settings are measured in the background
+        .task(id: model.form.gpuSize) { await GpuFitRunner.shared.measure(model.form.gpuSize) }
         .screenModal(popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {

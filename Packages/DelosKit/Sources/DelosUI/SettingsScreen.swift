@@ -119,6 +119,8 @@ struct SettingsScreen: View {
     private func catalogRows(for tab: SettingsTab) -> [SettingRow] {
         // The route is observed: Surround's Auto choice follows the output while Settings is open
         var form = form
+        // A stored GPU measurement redraws the rows (GpuFitRunner)
+        _ = GpuFitRunner.shared.revision
         form.audioRoute = AudioOutputRouteMonitor.shared.route
         return LinkGuidanceRows.apply(
             form.catalogRows(tab), guidance: linkGuidance, host: linkHost, form: form,
@@ -189,6 +191,8 @@ struct SettingsScreen: View {
         .screenModal(searchFocus ?? popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
+        // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
+        .task(id: form.gpuSize) { await GpuFitRunner.shared.measure(form.gpuSize) }
         .onChange(of: appearance) { _, now in appearances.save(now, profile: profileID) }
         // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { form.device = .current }

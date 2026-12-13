@@ -154,6 +154,9 @@ struct StreamScreen: View {
         if playStation != nil {
             options.frameGeneration = FrameGenerationSettings(value: consoleSettings.string(SettingKey.frameGeneration.rawValue))
         }
+        // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore)
+        GpuFitStore().apply(
+            to: &options, display: GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)))
         let made = RendererChoice.current.makeRenderer(
             pacing: settings.framePacing, fps: settings.streamFPS(refreshRate: device.maxFramesPerSecond), options: options)
         // Picture in Picture (`checkbox_enable_pip`) where the device has it: the renderer with the layer it shows

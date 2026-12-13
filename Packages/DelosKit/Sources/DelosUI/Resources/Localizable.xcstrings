@@ -42789,6 +42789,136 @@
         }
       }
     },
+    "help_note_gpu_pearl": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafický čip tohoto zařízení při %1$@ nestíhá DELOS Pearl. Zkus nižší rozlišení nebo menší supersampling, nebo zvol Jen zostření."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Grafikchip dieses Geräts schafft DELOS Pearl bei %1$@ nicht. Wähle eine niedrigere Auflösung oder weniger Supersampling, oder „Nur schärfen“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device's graphics chip can't keep up with DELOS Pearl at %1$@. Try a lower resolution or less supersampling, or choose Sharpen only."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El chip gráfico de este dispositivo no da abasto con DELOS Pearl a %1$@. Prueba una resolución menor o menos supermuestreo, o elige Solo nitidez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La puce graphique de cet appareil ne suit pas DELOS Pearl en %1$@. Essaie une résolution plus basse ou moins de suréchantillonnage, ou choisis Netteté seule."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末のグラフィックチップは %1$@ では DELOS Pearl に追いつけません。解像度やスーパーサンプリングを下げるか、シャープ化のみを選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기의 그래픽 칩은 %1$@에서 DELOS Pearl을 따라가지 못해요. 해상도나 슈퍼샘플링을 낮추거나 선명화 전용을 골라 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O chip gráfico deste dispositivo não acompanha o DELOS Pearl em %1$@. Tente uma resolução menor ou menos superamostragem, ou escolha Somente nitidez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Графічний чип цього пристрою не встигає за DELOS Pearl при %1$@. Спробуй нижчу роздільність або менший суперсемплінг, або обери «Лише різкість»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备的图形芯片在 %1$@ 下跟不上 DELOS Pearl。请尝试更低的分辨率或更少的超采样，或选择“仅锐化”。"
+          }
+        }
+      }
+    },
+    "help_note_gpu_tide": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafický čip tohoto zařízení při %1$@ nestíhá DELOS Tide. Zkus nižší rozlišení nebo snímkovou frekvenci, nebo vypni DELOS Pearl."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Grafikchip dieses Geräts schafft DELOS Tide bei %1$@ nicht. Wähle eine niedrigere Auflösung oder Bildrate, oder schalte DELOS Pearl aus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device's graphics chip can't keep up with DELOS Tide at %1$@. Try a lower resolution or frame rate, or turn DELOS Pearl off."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El chip gráfico de este dispositivo no da abasto con DELOS Tide a %1$@. Prueba una resolución o frecuencia de fotogramas menor, o desactiva DELOS Pearl."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La puce graphique de cet appareil ne suit pas DELOS Tide en %1$@. Essaie une résolution ou une fréquence d'images plus basse, ou désactive DELOS Pearl."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末のグラフィックチップは %1$@ では DELOS Tide に追いつけません。解像度やフレームレートを下げるか、DELOS Pearl をオフにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기의 그래픽 칩은 %1$@에서 DELOS Tide를 따라가지 못해요. 해상도나 프레임 레이트를 낮추거나 DELOS Pearl을 꺼 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O chip gráfico deste dispositivo não acompanha o DELOS Tide em %1$@. Tente uma resolução ou taxa de quadros menor, ou desligue o DELOS Pearl."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Графічний чип цього пристрою не встигає за DELOS Tide при %1$@. Спробуй нижчу роздільність чи частоту кадрів або вимкни DELOS Pearl."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备的图形芯片在 %1$@ 下跟不上 DELOS Tide。请尝试更低的分辨率或帧率，或关闭 DELOS Pearl。"
+          }
+        }
+      }
+    },
     "help_note_hdr_420": {
       "extractionState": "manual",
       "localizations": {
@@ -43175,6 +43305,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "超采样仅适用于与显示屏尺寸相同（%1$@）的串流。"
+          }
+        }
+      }
+    },
+    "help_note_tide_no_room": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Při %1$d fps na obrazovce s %2$d Hz nezbývá místo pro snímky navíc. DELOS Tide potřebuje obrazovku aspoň dvakrát rychlejší než hra, třeba 60 fps na 120 Hz."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei %1$d fps auf einem %2$d-Hz-Bildschirm ist kein Platz für zusätzliche Bilder. DELOS Tide braucht einen Bildschirm, der mindestens doppelt so schnell ist wie das Spiel, etwa 60 fps auf 120 Hz."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No room for extra frames at %1$d fps on a %2$d Hz screen. DELOS Tide needs a screen at least twice as fast as the game, such as 60 fps on 120 Hz."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay hueco para fotogramas extra a %1$d fps en una pantalla de %2$d Hz. DELOS Tide necesita una pantalla al menos el doble de rápida que el juego, como 60 fps a 120 Hz."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de place pour des images en plus à %1$d fps sur un écran %2$d Hz. DELOS Tide a besoin d'un écran au moins deux fois plus rapide que le jeu, comme 60 fps sur 120 Hz."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d fps と %2$d Hz の画面では追加フレームの余地がありません。DELOS Tide にはゲームの2倍以上速い画面が必要です（例：120 Hz で 60 fps）。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$d Hz 화면에서 %1$d fps로는 추가 프레임을 넣을 여유가 없어요. DELOS Tide는 게임보다 두 배 이상 빠른 화면이 필요해요(예: 120 Hz에서 60 fps)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há espaço para quadros extras a %1$d fps numa tela de %2$d Hz. O DELOS Tide precisa de uma tela pelo menos duas vezes mais rápida que o jogo, como 60 fps em 120 Hz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При %1$d fps на екрані %2$d Гц немає місця для додаткових кадрів. DELOS Tide потрібен екран щонайменше вдвічі швидший за гру, наприклад 60 fps на 120 Гц."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %2$d Hz 屏幕上以 %1$d fps 运行时没有插入额外帧的余地。DELOS Tide 需要至少比游戏快一倍的屏幕，例如 120 Hz 上的 60 fps。"
           }
         }
       }
