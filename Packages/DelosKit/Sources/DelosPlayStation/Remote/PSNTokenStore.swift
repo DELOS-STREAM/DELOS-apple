@@ -69,6 +69,14 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var signedInValue: Bool
     private var onValue: Bool
+    /// How deep the lock is held, and a change to announce once it is let go.
+    private var depth = 0
+    private var announce = false
+    /// One refresh at a time (a refresh token is used once), without the store's lock: the screens read the store while PSN
+    /// answers, which may take its whole time-out.
+    private let refreshing = NSLock()
+    /// Counts the sign-ins kept and the sign-outs: a refresh begun before one of them does not undo it.
+    private var generation = 0
 
     init(defaults: UserDefaults, secret: any PSNSecretStore) {
         self.defaults = defaults
@@ -93,17 +101,32 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
     // A sign-in kept by a build before the switch was its own counts as on: that build had it on while it was kept
     private static func switchedOn(_ defaults: UserDefaults) -> Bool { defaults.object(forKey: enabled) as? Bool ?? true }
 
-    private func setSignedIn(_ value: Bool) {
-        let changed = lock.withLock { () -> Bool in
-            let on = value && Self.switchedOn(defaults)
-            defer { signedInValue = value; onValue = on }
-            return signedInValue != value || onValue != on
+    /// Runs [body] under the lock; a change it made is announced after the outermost hold lets go. Observers on the main
+    /// queue read the store, and posting waits for them: posting under the lock from a background switch hangs the app.
+    private func locked<T>(_ body: () throws -> T) rethrows -> T {
+        lock.lock()
+        depth += 1
+        defer {
+            depth -= 1
+            let post = depth == 0 && announce
+            if post { announce = false }
+            lock.unlock()
+            if post { NotificationCenter.default.post(name: Self.changed, object: self) }
         }
-        if changed { NotificationCenter.default.post(name: Self.changed, object: self) }
+        return try body()
+    }
+
+    private func setSignedIn(_ value: Bool) {
+        locked {
+            let on = value && Self.switchedOn(defaults)
+            if signedInValue != value || onValue != on { announce = true }
+            signedInValue = value
+            onValue = on
+        }
     }
 
     private func setEnabled(_ value: Bool) {
-        lock.withLock {
+        locked {
             defaults.set(value, forKey: Self.enabled)
             setSignedIn(signedInValue)
         }
@@ -112,7 +135,7 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
     /// The kept tokens; nil without a sign-in, or when the record cannot be read (then it is forgotten).
     public var tokens: PSNTokens? {
         get {
-            lock.withLock {
+            locked {
                 do {
                     guard let data = try secret.read() else { return nil }
                     return try JSONDecoder().decode(PSNTokens.self, from: data)
@@ -124,7 +147,7 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
             }
         }
         set {
-            lock.withLock {
+            locked {
                 guard let value = newValue else { forget(); return }
                 do { try secret.write(try JSONEncoder().encode(value)) } catch {
                     DiagLog.w("PsRemote", "the PSN sign-in cannot be kept: not kept (\(type(of: error)))")
@@ -146,17 +169,22 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
     }
 
     /// A fresh access token, refreshed first through [refresh] when it is near its end (9.2 step 5); nil without a sign-in.
-    /// A refusal by PSN forgets the tokens; any other failure (no network) keeps them for the next try.
+    /// A refusal by PSN forgets the tokens; any other failure (no network) keeps them for the next try. A sign-in or sign-out
+    /// while PSN answers stands: the refresh's answer is dropped.
     func validTokens(refresh: (PSNTokens) throws -> PSNTokens = { try PSNAuth.refresh($0) }) throws -> PSNTokens? {
-        try lock.withLock {
-            guard let t = tokens else { return nil }
+        try refreshing.withLock {
+            let (kept, started) = locked { (tokens, generation) }
+            guard let t = kept else { return nil }
             if t.fresh() { return t }
             do {
                 let renewed = try refresh(t)
-                tokens = renewed
-                return renewed
+                return locked { () -> PSNTokens? in
+                    guard generation == started else { return tokens }
+                    tokens = renewed
+                    return renewed
+                }
             } catch PSRemoteError.signInNeeded(let message) {
-                tokens = nil
+                locked { if generation == started { tokens = nil } }
                 throw PSRemoteError.signInNeeded(message)
             }
         }
@@ -179,7 +207,8 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
     /// false when they cannot be kept (PsnTokenStore.signIn of DELOS for Android).
     @discardableResult
     public func keepSignIn(_ fresh: PSNTokens) -> Bool {
-        lock.withLock {
+        locked {
+            generation += 1
             tokens = fresh
             guard tokens != nil else { return false }
             setEnabled(true)
@@ -214,7 +243,8 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
     /// Signs this device out of PSN (and so turns internet play off): the tokens, the account, every console match and a
     /// session id not left yet.
     public func signOut() {
-        lock.withLock {
+        locked {
+            generation += 1
             secret.delete()
             for key in defaults.dictionaryRepresentation().keys
             where key == Self.account || key == Self.enabled || key == Self.pending || key.hasPrefix(Self.console) {

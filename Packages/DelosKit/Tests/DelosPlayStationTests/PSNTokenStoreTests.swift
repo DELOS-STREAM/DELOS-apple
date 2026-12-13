@@ -240,6 +240,59 @@ struct PSNTokenStoreTests {
         #expect(store.consoleDUID("aabbccddeeff") == nil)
     }
 
+    /// Records whether another thread could read the store while each change was being announced.
+    final class Readable: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [Bool] = []
+        func add(_ value: Bool) { lock.withLock { list.append(value) } }
+        var all: [Bool] { lock.withLock { list } }
+    }
+
+    @Test func aChangeIsAnnouncedWithTheStoreUnlocked() {
+        // An observer on the main queue (the start screen's) reads the store while a background switch waits for it: the
+        // announcement must not hold the store's lock, or the app hangs (turning internet play off in Settings)
+        let readable = Readable()
+        let store = self.store
+        let observer = NotificationCenter.default.addObserver(forName: PSNTokenStore.changed, object: store, queue: nil) { _ in
+            let read = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async { _ = store.isOn; read.signal() }
+            readable.add(read.wait(timeout: .now() + 2) == .success)
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        store.tokens = tokens("access-1", now - 1000)
+        store.turnOff()
+        #expect(store.turnOn { $0 })
+        store.signOut()
+        store.tokens = tokens("access-1", now - 1000)
+        _ = try? store.validTokens { _ in throw PSRemoteError.signInNeeded("PSN token: HTTP 400") }
+        #expect(readable.all == [true, true, true, true, true, true])
+    }
+
+    @Test func theStoreCanBeReadWhilePsnAnswersARefresh() {
+        // A refresh may wait for PSN's whole time-out; the screens read the store meanwhile (Settings makes its view anew with
+        // every focus step) and must not wait for it. A sign-out meanwhile stands.
+        store.tokens = tokens("access-1", now - 1000)
+        let store = self.store
+        let asked = DispatchSemaphore(value: 0), answer = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+        let renewed = tokens("access-2", now + 3_600_000)
+        DispatchQueue.global().async {
+            _ = try? store.validTokens { _ in asked.signal(); answer.wait(); return renewed }
+            done.signal()
+        }
+        asked.wait()
+        let read = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async { _ = store.isOn; read.signal() }
+        let readable = read.wait(timeout: .now() + 2) == .success
+        #expect(readable)
+        // A store locked for the refresh would make the sign-out below wait for it forever
+        guard readable else { answer.signal(); done.wait(); return }
+        store.signOut()
+        answer.signal()
+        done.wait()
+        #expect(!store.isSignedIn)
+        #expect(store.tokens == nil)
+    }
+
     /// Sony's token endpoints, answered in place (no network): the token answer [tokenBody], then the user id.
     struct Sony: PSNHTTP {
         let tokenBody: String
