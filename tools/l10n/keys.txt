@@ -1240,7 +1240,6 @@ rumble_preset_pulsing
 rumble_problem_no_amplitude
 rumble_problem_single_vibrator
 rumble_problem_failed
-rumble_unavailable_no_amplitude
 
 # Manual-address insertion failure
 devices_address_not_added
@@ -1333,7 +1332,6 @@ debug_mode_translator_off
 debug_preset_label
 debug_preset_description
 debug_preset_details
-debug_preset_problem
 debug_preset_problem_description
 debug_preset_active
 debug_preset_select

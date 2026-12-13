@@ -15159,6 +15159,136 @@
         }
       }
     },
+    "debug_nothing_to_vibrate": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Žádné zařízení k vibraci"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Gerät zum Vibrieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No device to vibrate"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún dispositivo para vibrar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun appareil pour vibrer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "振動できるデバイスがありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진동할 기기가 없음"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum dispositivo para vibrar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає пристрою для вібрації"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可振动的设备"
+          }
+        }
+      }
+    },
+    "debug_nothing_to_vibrate_toast": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Žádné zařízení k vibraci: toto zařízení nemá vibrační motor. Připoj gamepad, který vibruje"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Gerät zum Vibrieren: Dieses Gerät hat keinen Vibrationsmotor. Verbinde einen Controller, der vibriert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No device to vibrate: this device has no vibration motor. Connect a controller that vibrates"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún dispositivo para vibrar: este dispositivo no tiene motor de vibración. Conecta un mando que vibre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun appareil pour vibrer : cet appareil n’a pas de moteur de vibration. Connecte une manette qui vibre"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "振動できるデバイスがありません：このデバイスには振動モーターがありません。振動するコントローラーを接続してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진동할 기기가 없음: 이 기기에는 진동 모터가 없습니다. 진동하는 컨트롤러를 연결하세요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum dispositivo para vibrar: este dispositivo não tem motor de vibração. Conecte um controle que vibre"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає пристрою для вібрації: цей пристрій не має вібромотора. Підключи контролер, що вібрує"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可振动的设备：此设备没有振动马达。请连接可振动的控制器"
+          }
+        }
+      }
+    },
     "debug_osc_description": {
       "extractionState": "manual",
       "localizations": {
@@ -17629,71 +17759,6 @@
         }
       }
     },
-    "debug_preset_problem": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Problém"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Problem"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Problem"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Problema"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Problème"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "問題あり"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "문제"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Problema"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проблема"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有问题"
-          }
-        }
-      }
-    },
     "debug_preset_problem_description": {
       "extractionState": "manual",
       "localizations": {
@@ -19910,61 +19975,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Operační systém tohoto zařízení, jeho verze a sestavení."
+            "value": "Operační systém tohoto počítače a jeho verze."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Betriebssystem dieses Geräts, seine Version und sein Build."
+            "value": "Das Betriebssystem dieses Computers und seine Version."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The operating system of this device, its version and build."
+            "value": "The operating system of this computer and its version."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El sistema operativo de este dispositivo, su versión y compilación."
+            "value": "El sistema operativo de este equipo y su versión."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le système d'exploitation de cet appareil, sa version et son build."
+            "value": "Le système d’exploitation de cet ordinateur et sa version."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この端末のオペレーティングシステム、そのバージョンとビルドです。"
+            "value": "このコンピューターのオペレーティングシステムとそのバージョンです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 기기의 운영 체제와 버전, 빌드예요."
+            "value": "이 컴퓨터의 운영 체제와 버전이에요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O sistema operacional deste dispositivo, sua versão e build."
+            "value": "O sistema operacional deste computador e a versão dele."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Операційна система цього пристрою, її версія та збірка."
+            "value": "Операційна система цього комп’ютера та її версія."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此设备的操作系统及其版本和内部版本号。"
+            "value": "此电脑的操作系统及其版本。"
           }
         }
       }
@@ -80543,71 +80608,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 仅支持单个振动马达；改用普通振幅"
-          }
-        }
-      }
-    },
-    "rumble_unavailable_no_amplitude": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tento vibrační motor nemá řízení amplitudy"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Vibrationsmotor hat keine Amplitudensteuerung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This vibrator has no amplitude control"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este motor de vibración no tiene control de amplitud"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce moteur de vibration n’a pas de contrôle d’amplitude"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この振動モーターは振幅を制御できません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 진동 모터는 진폭을 제어할 수 없어요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este motor de vibração não tem controle de amplitude"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цей вібромотор не має керування амплітудою"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此振动马达不支持振幅控制"
           }
         }
       }

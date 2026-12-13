@@ -22,6 +22,10 @@ final class ControllerHaptics {
             guard configuration != oldValue else { return }
             let saved = last
             stop()
+            // A new feel starts without the old one's failures, as Android's new RumblePlayback per profile
+            // (ControllerHandler.java:315-316)
+            problem = nil
+            engineFailures.removeAll()
             if configuration.enabled {
                 rumble(low: saved.low, high: saved.high)
                 rumbleTriggers(left: saved.left, right: saved.right)
@@ -103,7 +107,25 @@ final class ControllerHaptics {
 
     private func motor(_ locality: GCHapticsLocality, active: Bool) -> Motor? {
         if let motor = motors[locality] { return motor }
-        guard active else { return nil }
+        guard active, let output = makeOutput(locality) else { return nil }
+        let motor = Motor(output: output, remake: { [weak self] in self?.makeOutput(locality) }) { [weak self] error in
+            guard let self else { return }
+            // The first start of a controller engine right after a stream's audio session came up failed with "Couldn't
+            // communicate with a helper application" (the haptic server). The motor stops the failed engine and makes a
+            // new one, a few times, before the failure counts as a problem.
+            let failures = (self.engineFailures[locality] ?? 0) + 1
+            self.engineFailures[locality] = failures
+            let step = (error as? HapticPlaybackError).map { " (\($0.step))" } ?? ""
+            DiagLog.e("Rumble", "Haptic playback failed\(step) (\(locality.rawValue), \(failures)/\(Self.engineAttempts)): "
+                + error.localizedDescription)
+            if failures >= Self.engineAttempts { self.problem = .failed(error.localizedDescription) }
+        }
+        motors[locality] = motor
+        return motor
+    }
+
+    /// A new engine for [locality]: the controller's, or this device's when there is no controller.
+    private func makeOutput(_ locality: GCHapticsLocality) -> (any HapticMotorOutput)? {
         let engine: CHHapticEngine
         if let controller {
             let name = controller.vendorName ?? "controller"
@@ -127,7 +149,8 @@ final class ControllerHaptics {
             created.playsHapticsOnly = true
             created.isAutoShutdownEnabled = false
             engine = created
-            DiagLog.i("Rumble", "\(name): haptic engine for \(locality.rawValue)")
+            let localities = haptics.supportedLocalities.map(\.rawValue).sorted().joined(separator: ", ")
+            DiagLog.i("Rumble", "\(name): haptic engine for \(locality.rawValue) (localities: \(localities))")
         } else {
             guard Self.deviceAvailable else {
                 if problem == nil { DiagLog.w("Rumble", "The device has no haptic engine for rumble") }
@@ -143,19 +166,8 @@ final class ControllerHaptics {
                 return nil
             }
         }
-        let motor = Motor(engine: engine, endless: controller != nil) { [weak self] message in
-            guard let self else { return }
-            // The first start of a controller engine right after a stream's audio session came up failed with "Couldn't
-            // communicate with a helper application" (the haptic server). The engine is dropped and made again at the next
-            // rumble, a few times, before the failure counts as a problem.
-            let failures = (self.engineFailures[locality] ?? 0) + 1
-            self.engineFailures[locality] = failures
-            DiagLog.e("Rumble", "Haptic playback failed (\(locality.rawValue), \(failures)/\(Self.engineAttempts)): \(message)")
-            Task { @MainActor [weak self] in self?.motors[locality] = nil }
-            if failures >= Self.engineAttempts { self.problem = .failed(message) }
-        }
-        motors[locality] = motor
-        return motor
+        let label = controller.map { "\($0.vendorName ?? "controller") \(locality.rawValue)" } ?? "Device"
+        return CoreHapticMotorOutput(engine: engine, endless: controller != nil, label: label)
     }
 
     /// How many times a controller's engine is made again after a failed start before the rumble reports a problem.
@@ -167,11 +179,16 @@ final class ControllerHaptics {
         DiagLog.w("Rumble", reason)
     }
 
+    /// One motor's playback. A failed engine is stopped before it is let go and a new one takes over: on an iPad with a Razer
+    /// Kishi V3 Pro XL (2026-12-13), engines dropped after a failure without a stop were followed by every new engine failing
+    /// with CoreHaptics -4899 (memory error) about 5 s after it started, and the controller stayed still.
     @MainActor
     final class Motor {
-        private let output: any HapticMotorOutput
+        private var output: (any HapticMotorOutput)?
+        /// A new engine after a failure; nil while none can be made.
+        private let remake: @MainActor () -> (any HapticMotorOutput)?
         private let nowMilliseconds: () -> Double
-        private let failed: @MainActor (String) -> Void
+        private let failed: @MainActor (any Error) -> Void
         private var state = RumbleChannel()
         private var profile = RumbleProfile()
         private var low: UInt16 = 0
@@ -183,24 +200,24 @@ final class ControllerHaptics {
         private var tick: Task<Void, Never>?
         private var pulseFailed = false
 
-        init(output: any HapticMotorOutput, nowMilliseconds: @escaping () -> Double = {
-            ProcessInfo.processInfo.systemUptime * 1000
-        }, failed: @escaping @MainActor (String) -> Void) {
-            self.output = output
+        init(output: any HapticMotorOutput, remake: @escaping @MainActor () -> (any HapticMotorOutput)? = { nil },
+             nowMilliseconds: @escaping () -> Double = { ProcessInfo.processInfo.systemUptime * 1000 },
+             failed: @escaping @MainActor (any Error) -> Void) {
+            self.remake = remake
             self.nowMilliseconds = nowMilliseconds
             self.failed = failed
+            attach(output)
         }
 
-        convenience init(engine: CHHapticEngine, endless: Bool, failed: @escaping @MainActor (String) -> Void) {
-            self.init(output: CoreHapticMotorOutput(engine: engine, endless: endless), failed: failed)
-            engine.stoppedHandler = { [weak self] _ in Task { @MainActor in self?.reset() } }
-            engine.resetHandler = { [weak self] in Task { @MainActor in self?.reset() } }
+        private func attach(_ output: (any HapticMotorOutput)?) {
+            output?.interrupted = { [weak self] in self?.interrupted() }
+            self.output = output
         }
 
-        private func reset() {
+        /// The system stopped or reset the engine: its playback is gone, the next level plays again.
+        private func interrupted() {
             tick?.cancel()
             tick = nil
-            output.reset()
             issued = -1
             state.reset()
         }
@@ -233,28 +250,47 @@ final class ControllerHaptics {
             }
         }
 
-        private func issue(_ amplitude: Int) {
+        /// [retry]: a failure makes a new engine and plays the level on it once more, so a held level is not lost until the
+        /// host changes it (a failed pulse plays steady there).
+        private func issue(_ amplitude: Int, retry: Bool = true) {
             guard amplitude != issued else { return }
+            if output == nil {
+                guard amplitude > 0 else { issued = 0; return }
+                attach(remake())
+            }
+            guard let output else { return }
+            let pulsed = !pulseFailed && profile.pulseMilliseconds > 0
             do {
-                try output.set(amplitude: amplitude, pulseMilliseconds: pulseFailed ? 0 : profile.pulseMilliseconds,
+                try output.set(amplitude: amplitude, pulseMilliseconds: pulsed ? profile.pulseMilliseconds : 0,
                                sharpness: profile.haptic ? 1 : nil)
                 issued = amplitude
             } catch {
                 ControllerHaptics.logger.error("Haptic playback failed: \(error.localizedDescription, privacy: .public)")
-                failed(error.localizedDescription)
-                reset()
-                if profile.pulseMilliseconds > 0 && !pulseFailed {
-                    pulseFailed = true
-                    issue(amplitude)
-                }
+                discard()
+                failed(error)
+                if pulsed { pulseFailed = true }
+                if retry { issue(amplitude, retry: false) }
             }
+        }
+
+        /// Stops the failed engine and lets it go; the next level makes a new one.
+        private func discard() {
+            try? output?.stop()
+            output?.interrupted = nil
+            output = nil
+            issued = -1
         }
 
         func stop() {
             tick?.cancel()
-            do { try output.stop() }
-            catch { ControllerHaptics.logger.error("Haptic stop failed: \(error.localizedDescription, privacy: .public)"); failed(error.localizedDescription) }
-            reset()
+            tick = nil
+            do { try output?.stop() } catch {
+                ControllerHaptics.logger.error("Haptic stop failed: \(error.localizedDescription, privacy: .public)")
+                discard()
+                failed(error)
+            }
+            issued = -1
+            state.reset()
         }
     }
 }

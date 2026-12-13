@@ -111,10 +111,11 @@ final class DebugRumbleLab {
         ]
         for preset in RumblePreset.allCases {
             let id = "rumble_preset_\(preset.rawValue)"
-            if let unavailable = unavailableReason(preset) {
+            guard canPlay else {
+                // Neither this device nor a connected controller can vibrate: no preset reads Active, it is still chosen and
+                // saved (the Preset row names it)
                 rows.append(DebugRow(id: id, section: .rumbleLab, icon: Self.icon(preset), label: L(preset.labelKey),
-                    value: .info(L("debug_preset_problem")),
-                    description: L("debug_preset_problem_description", Self.description(preset), unavailable), details: unavailable))
+                    value: .text(L("debug_nothing_to_vibrate")), description: Self.description(preset)))
                 continue
             }
             let active = activePreset == preset
@@ -223,7 +224,7 @@ final class DebugRumbleLab {
                 return true
             }
             if let preset = RumblePreset.allCases.first(where: { "rumble_preset_\($0.rawValue)" == id }) {
-                if unavailableReason(preset) == nil { select(preset) }
+                select(preset)
                 return true
             }
             if let pattern = RumbleTestPattern.allCases.first(where: { $0 != .test && "rumble_pattern_\($0.rawValue)" == id }) {
@@ -371,12 +372,16 @@ final class DebugRumbleLab {
 
     private func playPattern(_ pattern: RumbleTestPattern, _ played: RumbleProfile) {
         stopAll()
-        guard hasMotor else { noMotor(); return }
+        guard canPlay else {
+            toasts.show(L("debug_nothing_to_vibrate_toast"), icon: Symbols.info)
+            return
+        }
         let run = patternRun
         playing = pattern
         problem = nil
+        let pad = patternPad
         patternTask = Task { [weak self, player] in
-            await player.play(pattern, profile: played)
+            await player.play(pattern, profile: played, on: pad)
             self?.finished(run)
         }
         sampler = Task { [weak self] in
@@ -428,10 +433,12 @@ final class DebugRumbleLab {
 
     // MARK: Texts
 
-    /// Why [preset] cannot run here: a pulse needs amplitude control, which only a device with a haptic engine has.
-    private func unavailableReason(_ preset: RumblePreset) -> String? {
-        preset.profile.pulseMilliseconds > 0 && !hasMotor ? L("rumble_unavailable_no_amplitude") : nil
-    }
+    /// The controller the patterns play on: none while this device has its own motor, else the first connected controller
+    /// with rumble motors (an iPad, an Apple TV and a Mac have no motor; Android's lab has the phone's own).
+    private var patternPad: GCController? { hasMotor ? nil : pads.first(where: HapticTestPlayer.vibrates) }
+
+    /// Whether a pattern can be felt anywhere: on this device or on a connected controller.
+    private var canPlay: Bool { hasMotor || patternPad != nil }
 
     private func text(_ problem: RumbleProblem) -> String {
         // The technique names are Android's identities (developer text)

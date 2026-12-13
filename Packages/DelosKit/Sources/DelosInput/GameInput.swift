@@ -365,7 +365,8 @@ public final class GameInput {
             let device = rumbleConfiguration.usesDevice(controllerCanRumble: supports, controllerNumber: number)
             DiagLog.i("Rumble", "First rumble for controller \(number): \(matching.count) pad(s), "
                 + "controller motors \(supports ? "yes" : "no"), device \(device ? "yes" : "no"), "
-                + "enabled \(rumbleConfiguration.enabled ? "yes" : "no")")
+                + "enabled \(rumbleConfiguration.enabled ? "yes" : "no"), feel \(rumbleConfiguration.profile.rawValue)"
+                + "\(rumbleConfiguration.custom == nil ? "" : " (custom)"), controller intensity \(rumbleConfiguration.controllerIntensity) %")
         }
         if matching.isEmpty, number == 0, onScreenRumble {
             // The on-screen controls triggered it: the device vibrates at full strength (Android's rumbleSingleVibrator); a

@@ -1,12 +1,23 @@
 import CoreHaptics
+import DelosCore
+import Foundation
 import GameController
 
 /// Hardware boundary shared by the PC translator and console envelope. A level change must not restart playback.
 @MainActor
 protocol HapticMotorOutput: AnyObject {
     func set(amplitude: Int, pulseMilliseconds: Double, sharpness: Float?) throws
+    /// Ends the playback and stops the engine; a later level starts both again.
     func stop() throws
-    func reset()
+    /// Called after the system stopped or reset the engine: its playback is gone and starts again with the next level.
+    var interrupted: (@MainActor () -> Void)? { get set }
+}
+
+/// A failed haptic call and the step it failed in; the message stays CoreHaptics' own.
+struct HapticPlaybackError: LocalizedError {
+    let step: String
+    let underlying: any Error
+    var errorDescription: String? { underlying.localizedDescription }
 }
 
 /// A plain pattern player, not an advanced one: game controllers' haptics are played by gamecontrollerd, which rejects the
@@ -24,10 +35,32 @@ final class CoreHapticMotorOutput: HapticMotorOutput {
     private var intensity: Float = 0
     /// Starts the pattern again when it has run out while the rumble goes on (``patternSeconds(pulse:endless:)``).
     private var restart: Task<Void, Never>?
+    var interrupted: (@MainActor () -> Void)?
+    /// Names the engine in the diagnostic log ("Razer Kishi V3 Pro XL Left Handle").
+    private let label: String
+    /// What the engine played since the last summary line (``summarize(now:)``).
+    private var starts = 0
+    private var sends = 0
+    private var peak = 0
+    private var summaryAt: TimeInterval?
 
-    init(engine: CHHapticEngine, endless: Bool) {
+    init(engine: CHHapticEngine, endless: Bool, label: String) {
         self.engine = engine
         self.endless = endless
+        self.label = label
+        // Neither handler runs for our own stop(). The next level starts the engine again (player == nil).
+        engine.stoppedHandler = { [weak self] reason in
+            Task { @MainActor in
+                DiagLog.w("Rumble", "\(label): haptic engine stopped by the system (reason \(reason.rawValue))")
+                self?.interrupt()
+            }
+        }
+        engine.resetHandler = { [weak self] in
+            Task { @MainActor in
+                DiagLog.w("Rumble", "\(label): haptic server reset")
+                self?.interrupt()
+            }
+        }
     }
 
     /// How long a pulsed pattern runs before it is started again (the plain player cannot loop).
@@ -38,22 +71,45 @@ final class CoreHapticMotorOutput: HapticMotorOutput {
     func set(amplitude: Int, pulseMilliseconds: Double, sharpness: Float?) throws {
         if amplitude == 0 {
             restart?.cancel()
-            if playing { try player?.stop(atTime: CHHapticTimeImmediate) }
+            if playing { try step("stop the player") { try player?.stop(atTime: CHHapticTimeImmediate) } }
             playing = false
             return
         }
         if player == nil {
-            try engine.start()
-            player = try engine.makePlayer(with: CHHapticPattern(
-                events: Self.events(pulse: pulseMilliseconds / 1000, endless: endless, sharpness: sharpness), parameters: []))
+            try step("start the engine") { try engine.start() }
+            DiagLog.i("Rumble", "\(label): engine started, player made (pulse \(pulseMilliseconds) ms)")
+            player = try step("make the player") {
+                try engine.makePlayer(with: CHHapticPattern(
+                    events: Self.events(pulse: pulseMilliseconds / 1000, endless: endless, sharpness: sharpness), parameters: []))
+            }
         }
         intensity = Float(amplitude) / 255
-        try sendIntensity()
+        try step("send the intensity") { try sendIntensity() }
+        sends += 1
+        peak = max(peak, amplitude)
         if !playing {
-            try player?.start(atTime: CHHapticTimeImmediate)
+            try step("start the player") { try player?.start(atTime: CHHapticTimeImmediate) }
             playing = true
+            starts += 1
             scheduleRestart(after: Self.patternSeconds(pulse: pulseMilliseconds / 1000, endless: endless))
         }
+        summarize(now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// One line per engine at most every ``summarySeconds`` while it plays (the first level at once): what was accepted.
+    private func summarize(now: TimeInterval) {
+        if let summaryAt, now - summaryAt < Self.summarySeconds { return }
+        DiagLog.i("Rumble", "\(label): \(starts) player start(s), \(sends) level(s) accepted, peak \(peak)/255")
+        summaryAt = now
+        starts = 0
+        sends = 0
+        peak = 0
+    }
+
+    static let summarySeconds = 10.0
+
+    private func step<T>(_ name: String, _ body: () throws -> T) throws -> T {
+        do { return try body() } catch { throw HapticPlaybackError(step: name, underlying: error) }
     }
 
     private func sendIntensity() throws {
@@ -97,11 +153,17 @@ final class CoreHapticMotorOutput: HapticMotorOutput {
     }
 
     func stop() throws {
-        defer { engine.stop(); reset() }
-        if playing { try player?.stop(atTime: CHHapticTimeImmediate) }
+        DiagLog.i("Rumble", "\(label): engine stopped")
+        defer { engine.stop(); clear() }
+        if playing { try step("stop the player") { try player?.stop(atTime: CHHapticTimeImmediate) } }
     }
 
-    func reset() {
+    private func interrupt() {
+        clear()
+        interrupted?()
+    }
+
+    private func clear() {
         restart?.cancel()
         restart = nil
         player = nil

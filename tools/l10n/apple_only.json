@@ -502,5 +502,29 @@
     "pt-BR": "Atraso de áudio",
     "uk": "Затримка звуку",
     "zh-Hans": "音频延迟"
+  },
+  "debug_nothing_to_vibrate": {
+    "en": "No device to vibrate",
+    "cs": "Žádné zařízení k vibraci",
+    "de": "Kein Gerät zum Vibrieren",
+    "es": "Ningún dispositivo para vibrar",
+    "fr": "Aucun appareil pour vibrer",
+    "ja": "振動できるデバイスがありません",
+    "ko": "진동할 기기가 없음",
+    "pt-BR": "Nenhum dispositivo para vibrar",
+    "uk": "Немає пристрою для вібрації",
+    "zh-Hans": "没有可振动的设备"
+  },
+  "debug_nothing_to_vibrate_toast": {
+    "en": "No device to vibrate: this device has no vibration motor. Connect a controller that vibrates",
+    "cs": "Žádné zařízení k vibraci: toto zařízení nemá vibrační motor. Připoj gamepad, který vibruje",
+    "de": "Kein Gerät zum Vibrieren: Dieses Gerät hat keinen Vibrationsmotor. Verbinde einen Controller, der vibriert",
+    "es": "Ningún dispositivo para vibrar: este dispositivo no tiene motor de vibración. Conecta un mando que vibre",
+    "fr": "Aucun appareil pour vibrer : cet appareil n’a pas de moteur de vibration. Connecte une manette qui vibre",
+    "ja": "振動できるデバイスがありません：このデバイスには振動モーターがありません。振動するコントローラーを接続してください",
+    "ko": "진동할 기기가 없음: 이 기기에는 진동 모터가 없습니다. 진동하는 컨트롤러를 연결하세요",
+    "pt-BR": "Nenhum dispositivo para vibrar: este dispositivo não tem motor de vibração. Conecte um controle que vibre",
+    "uk": "Немає пристрою для вібрації: цей пристрій не має вібромотора. Підключи контролер, що вібрує",
+    "zh-Hans": "没有可振动的设备：此设备没有振动马达。请连接可振动的控制器"
   }
 }

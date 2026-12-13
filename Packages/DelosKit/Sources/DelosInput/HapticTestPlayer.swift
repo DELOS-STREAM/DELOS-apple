@@ -82,11 +82,12 @@ public final class HapticTestPlayer {
     /// Why the running pattern could not play as its profile asks.
     public var patternProblem: RumbleProblem? { pattern?.problem }
 
-    /// Plays [pattern] through [profile] on this device's engine, replacing any pattern that plays; returns when it ends,
-    /// when its task is cancelled or when another pattern or ``stopPattern()`` replaces it. The caller stops the output.
-    public func play(_ pattern: RumbleTestPattern, profile: RumbleProfile) async {
+    /// Plays [pattern] through [profile] on this device's engine, or on [controller]'s motors when one is given (a device
+    /// without a motor, an iPad, tests the feel on the controller in hand), replacing any pattern that plays; returns when it
+    /// ends, when its task is cancelled or when another pattern or ``stopPattern()`` replaces it. The caller stops the output.
+    public func play(_ pattern: RumbleTestPattern, profile: RumbleProfile, on controller: GCController? = nil) async {
         stopPattern()
-        let output = ControllerHaptics()
+        let output = ControllerHaptics(controller: controller)
         var configuration = RumbleConfiguration()
         configuration.saveCustom(profile, translator: true)
         output.configuration = configuration
