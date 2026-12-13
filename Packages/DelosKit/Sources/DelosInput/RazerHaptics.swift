@@ -177,50 +177,47 @@ public enum RazerHaptics {
 
     /// Frequency index of an interface click: about 131 Hz, where both grips respond strongly (measured, DELOS-android#284).
     public static let clickFrequency = 35
-    /// Frequency index of a firm click's low body: about 59 Hz, the other strong point of both grips.
+    /// Frequency index of a firm click's low body and of a soft click: about 59 Hz, the other strong point of both grips.
     public static let clickBodyFrequency = 10
-    /// How long an interface pulse lasts at least to play a firm click: a confirmation's (CueHaptics' 70 ms). Shorter pulses
-    /// (a move's 50 ms, an error's two 60 ms) play a tick.
-    public static let clickFirmMilliseconds = 70
+    /// Amplitude code of a soft click: softer than a tick's full 63, still well inside the useful 4...40 and above.
+    public static let softClickAmplitude = 44
+    /// A swipe's four keyframes: a gentle rise and fall of strength while the pitch rises from about 88 to 219 Hz.
+    public static let swipeKeyframes = [RazerPair(amplitude: 28, frequency: 20), RazerPair(amplitude: 40, frequency: 35),
+                                        RazerPair(amplitude: 40, frequency: 50), RazerPair(amplitude: 28, frequency: 65)]
 
-    /// An interface cue's pulses as clicks (owner, 2026-12-13: the cues felt like coarse rumble on the Kishi, a click was
-    /// wanted; a first click of one 7.5 ms keyframe was much too weak): each pulse of [timings] (ms) at [amplitudes] (0-255)
-    /// becomes one frame at its start (``clickReport(level:firm:sensa:)``), firm from ``clickFirmMilliseconds``. A move
-    /// ticks, a confirmation clicks firmly and an error ticks twice. The stream sends the silent frame after each
-    /// (``RazerHapticsStream/playOnce(_:)``).
-    public static func clicks(timings: [Int], amplitudes: [Int], sensa: Bool) -> [RazerClick] {
-        var clicks: [RazerClick] = []
-        var at = 0
-        for (index, milliseconds) in timings.enumerated() {
-            let amplitude = index < amplitudes.count ? max(0, min(255, amplitudes[index])) : 0
-            let level = Double(amplitude) / 255
-            if milliseconds > 0,
-               let report = clickReport(level: level, firm: milliseconds >= clickFirmMilliseconds, sensa: sensa) {
-                clicks.append(RazerClick(milliseconds: at, report: report))
-            }
-            at += milliseconds
-        }
-        return clicks
-    }
-
-    /// One click at [level] (0...1) as a 30 ms frame, the same on both grips; nil when it is too weak to move the actuator.
-    /// On a Kishi V3 Pro XL ([sensa]) a tick is the first two keyframes at ``clickFrequency`` (a burst of about 15 ms, as
-    /// strong as half a frame of rumble), and a [firm] click adds a fading third keyframe and a low body of two keyframes at
-    /// ``clickBodyFrequency`` (a second band). The V3 Pro's actuators are not measured: it gets the shortest pulse its
-    /// proven frame shape gives, one frame of rumble at the heavy frequency on both grips.
-    public static func clickReport(level: Double, firm: Bool, sensa: Bool) -> [UInt8]? {
+    /// One interface click of [kind] as a 30 ms frame, the same on both grips (owner, 2026-12-13: the cues felt like coarse
+    /// rumble on the Kishi, a click was wanted; a first click of one 7.5 ms keyframe was much too weak). On a Kishi V3 Pro XL
+    /// ([sensa]): a tick is the first two keyframes at full strength at ``clickFrequency`` (a burst of about 15 ms, as strong
+    /// as half a frame of rumble); a firm click adds a fading third keyframe and a low body of two keyframes at
+    /// ``clickBodyFrequency`` (a second band); a soft click is three fading keyframes at ``clickBodyFrequency`` and
+    /// ``softClickAmplitude``; a swipe sweeps its pitch up through the four keyframes (``swipeKeyframes``). The V3 Pro's
+    /// actuators are not measured: it gets one frame of rumble at the heavy frequency on both grips, softer for a soft
+    /// click and a swipe. The stream sends the silent frame after it (``RazerHapticsStream/playOnce(_:)``).
+    public static func clickReport(_ kind: RazerClickKind, sensa: Bool) -> [UInt8] {
         guard sensa else {
-            let amplitude = Int((max(0, min(1, level)) * 255).rounded())
-            return audible(left: amplitude, right: 0) ? report(left: amplitude, right: 0) : nil
+            let level = switch kind {
+            case .tick, .firm: 255
+            case .soft: 176
+            case .swipe: 128
+            }
+            return report(left: level, right: 0)
         }
-        let code = amplitudeCode(level: level)
-        guard code > 0 else { return nil }
-        let click = RazerPair(amplitude: code, frequency: clickFrequency)
-        guard firm else { return report(left: [click, click], right: [click, click]) }
-        let fade = RazerPair(amplitude: code / 2, frequency: clickFrequency)
-        let body = RazerPair(amplitude: code, frequency: clickBodyFrequency)
-        let bands = [[click, click, fade], [body, body]]
-        return report(leftBands: bands, rightBands: bands)
+        let full = RazerPair(amplitude: maxFrameAmplitude, frequency: clickFrequency)
+        switch kind {
+        case .tick:
+            return report(left: [full, full], right: [full, full])
+        case .firm:
+            let fade = RazerPair(amplitude: maxFrameAmplitude / 2, frequency: clickFrequency)
+            let body = RazerPair(amplitude: maxFrameAmplitude, frequency: clickBodyFrequency)
+            let bands = [[full, full, fade], [body, body]]
+            return report(leftBands: bands, rightBands: bands)
+        case .soft:
+            let soft = RazerPair(amplitude: softClickAmplitude, frequency: clickBodyFrequency)
+            let fade = RazerPair(amplitude: softClickAmplitude / 2, frequency: clickBodyFrequency)
+            return report(left: [soft, soft, fade], right: [soft, soft, fade])
+        case .swipe:
+            return report(left: swipeKeyframes, right: swipeKeyframes)
+        }
     }
 
     /// Whether [length] bytes read from the interface are the pad's answer to a frame (input report 1, command 0x0E).
@@ -252,9 +249,18 @@ public struct RazerPair: Equatable, Sendable {
     }
 }
 
-/// One click of an interface cue (``RazerHaptics/clicks(timings:amplitudes:sensa:)``): its frame and when it plays, in ms
-/// after the cue.
+/// The interface clicks a Kishi plays (``RazerHaptics/clickReport(_:sensa:)``), one per feel of the interface haptics.
+public enum RazerClickKind: Sendable, CaseIterable {
+    case tick, firm, soft, swipe
+}
+
+/// One click of an interface cue: its frame (``RazerHaptics/clickReport(_:sensa:)``) and when it plays, in ms after the cue.
 public struct RazerClick: Equatable, Sendable {
     public var milliseconds: Int
     public var report: [UInt8]
+
+    public init(milliseconds: Int, report: [UInt8]) {
+        self.milliseconds = milliseconds
+        self.report = report
+    }
 }

@@ -1696,18 +1696,23 @@ Preparation and audio-session calls run on a dedicated serial queue, never on th
 the playback category with mixing outside a stream; an existing playback category and the stream's
 moviePlayback mode are preserved. UI cues never deactivate the shared session.
 The media volume controls sound; the ring/silent switch does not select the playback policy.
-Interface sounds and haptics have independent toggles. A cue's haptics go through `CueHaptics` (Android's
-`CueHaptics.kt`): to every connected external controller that can vibrate (`GCController.haptics` with a handles or
-whole-controller locality, not attached to the device; `ControllerCueRumbler`, one haptics-only engine per controller)
+Interface sounds and haptics have independent toggles. Every cue that buzzes has one of five feels (`CueHaptic`,
+Android's `CueHaptic` in `CueHaptics.kt`; owner, 2026-12-13), one vocabulary every output renders as well as it can and
+always the same on both grips: a tick for moves, steps and menus opening or closing (short and crisp), a click for
+selections and everything else that buzzes (fuller), a soft click for going back (softer and deeper), a double for an
+error (two taps 140 ms apart) and a swipe for a tab switch (a short soft sweep). A cue's haptics go through `CueHaptics`:
+to every connected external controller that can vibrate (`GCController.haptics` with a handles or whole-controller
+locality, not attached to the device; `ControllerCueRumbler`, one haptics-only engine per controller playing `CueTaps`:
+transient taps of their own intensity and sharpness, the swipe a 0.1 s continuous tap that swells, fades and sharpens)
 and to a wired Razer Kishi V3 Pro (XL) DELOS can vibrate (on a Mac always, on an iPad while DELOS's driver runs for it, even
-clipped to the iPad, which has no motor; `KishiCueRumbler` plays each pulse as a click on both channels through `KishiCues`,
-Android's `kishiPulses`, the same on both grips: on a V3 Pro XL one frame at about 131 Hz, a move's and an error's pulse
-a tick of two keyframes (about 15 ms), a confirmation's a firm click with a fading third keyframe and a 59 Hz body as a
-second band; on a V3 Pro one frame of rumble at the heavy frequency; the silent frame after each
-(`RazerHaptics.clicks`, `RazerHapticsStream.playOnce`); its GameController motors do nothing and are skipped), and the
-Interface haptics row shows with it,
-as a 50 ms pulse for moves, 70 ms for confirmations and a double pulse for an error, and to the device's own system
-haptics (iPhone) only when no such controller is connected. Undo, toasts, a controller coming or going and the end of a
+clipped to the iPad, which has no motor; `KishiCueRumbler` plays each feel as Kishi clicks through `KishiCues`, Android's
+`kishiPulses`: on a V3 Pro XL one 30 ms frame per click, a tick two full keyframes at about 131 Hz (about 15 ms), a click
+the same with a fading third keyframe and a 59 Hz body as a second band, a soft click three fading keyframes at 59 Hz,
+a swipe four keyframes rising from 88 to 219 Hz; on a V3 Pro one frame of rumble at the heavy frequency; the silent frame
+after each (`RazerHaptics.clickReport`, `RazerHapticsStream.playOnce`); its GameController motors do nothing and are
+skipped), and the Interface haptics row shows with it; and to the device's own Taptic Engine (iPhone; the same `CueTaps`
+on a haptics-only `CHHapticEngine`) only when no such controller is connected. Undo, toasts, a controller coming or going
+and the end of a
 stream never buzz. Limit, as against Android's f6cb0ddf6: a wired DualSense gets interface haptics only where the
 system offers it as a controller with haptics; Android's burst on its voice coils through the controller's USB audio
 interface has no counterpart here, because an iOS app has one audio output route (`AVAudioSession`), so playing on the

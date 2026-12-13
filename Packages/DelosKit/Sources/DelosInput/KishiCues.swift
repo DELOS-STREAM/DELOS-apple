@@ -27,13 +27,12 @@ public enum KishiCues {
         #endif
     }
 
-    /// Plays [timings] (ms) at [amplitudes] (0-255) as clicks (``RazerHaptics/clicks(timings:amplitudes:sensa:)``): one
-    /// short frame at the start of each pulse, the silent frame after it, nothing between them. A new cue replaces the
-    /// clicks of one still playing.
-    public static func click(timings: [Int], amplitudes: [Int]) {
+    /// Plays [clicks], one interface cue's frames each at its time (``RazerClick``), with the silent frame after each and
+    /// nothing between them. A new cue replaces the clicks of one still playing.
+    public static func play(_ clicks: [RazerClick]) {
         generation &+= 1
         let current = generation
-        for click in RazerHaptics.clicks(timings: timings, amplitudes: amplitudes, sensa: RazerHaptics.sensaConnected) {
+        for click in clicks {
             guard click.milliseconds > 0 else {
                 play(click.report)
                 continue

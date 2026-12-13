@@ -75,7 +75,7 @@ public final class RazerHapticsStream: @unchecked Sendable {
         }
     }
 
-    /// Plays [report], a one-frame interface click (``RazerHaptics/clickReport(level:sensa:)``), as the next frame: at once
+    /// Plays [report], a one-frame interface click (``RazerHaptics/clickReport(_:sensa:)``), as the next frame: at once
     /// while the pad is idle, else with the next tick in place of the waveform's or the levels' frame. The frames stop after
     /// it with the silent frame when nothing else vibrates. A newer click replaces one still waiting.
     public func playOnce(_ report: [UInt8]) {

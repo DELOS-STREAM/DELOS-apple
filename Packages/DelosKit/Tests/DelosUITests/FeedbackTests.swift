@@ -101,7 +101,7 @@ import Testing
         for cue in [Cue.undo, .toastInfo, .toastWarning, .toastSuccess, .padConnect, .padDisconnect, .streamEnd] {
             #expect(cue.haptic == .none)
         }
-        #expect(Cue.toggle.haptic == .confirm)
+        #expect(Cue.toggle.haptic == .click)
         #expect(Cue.step.haptic == .tick)
         #expect(Cue.menuClose.haptic == .tick)
     }

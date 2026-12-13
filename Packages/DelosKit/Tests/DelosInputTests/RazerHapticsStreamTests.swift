@@ -146,7 +146,7 @@ struct RazerHapticsStreamTests {
         #expect(transport.sent.isEmpty)
     }
 
-    private let click = RazerHaptics.clickReport(level: 1, firm: true, sensa: true)!
+    private let click = RazerHaptics.clickReport(.firm, sensa: true)
 
     @Test func aClickWhileIdleIsOneFrameAndTheSilentFrame() {
         stream.playOnce(click)

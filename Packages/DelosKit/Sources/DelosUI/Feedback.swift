@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreHaptics
 import DelosCore
 import Foundation
 import OSLog
@@ -14,17 +15,24 @@ public enum Cue: String, CaseIterable, Sendable {
     case streamStart = "stream_start", streamEnd = "stream_end"
     case menuOpen = "menu_open", menuClose = "menu_close"
 
+    /// The cue's feel on every haptic output (`Cue.haptic`, CueHaptics.kt): a move is a tick, going back a soft click,
+    /// switching tabs a swipe, an error a double, everything else that buzzes a click.
     var haptic: CueHaptic {
         switch self {
-        case .move, .back, .step, .tab, .menuOpen, .menuClose: .tick
-        case .error: .reject
+        case .move, .step, .menuOpen, .menuClose: .tick
+        case .back: .soft
+        case .tab: .swipe
+        case .error: .double
         case .undo, .toastInfo, .toastWarning, .toastSuccess, .padConnect, .padDisconnect, .streamEnd: .none
-        default: .confirm
+        default: .click
         }
     }
 }
 
-enum CueHaptic: Equatable { case none, tick, confirm, reject }
+/// The five feels of the interface haptics (owner, 2026-12-13), one vocabulary every haptic output renders in its own
+/// way, the same on both grips (`CueHaptic`, CueHaptics.kt): a tick (short and crisp), a click (fuller), a soft click
+/// (softer and deeper), a double (two taps) and a swipe (a short soft sweep).
+enum CueHaptic: Equatable, CaseIterable { case none, tick, click, soft, double, swipe }
 
 /// Independent random selection per cue. Drawing from the other indices avoids retries and fixed cycles.
 struct CueTakeSelection {
@@ -65,9 +73,10 @@ public final class Feedback {
     private let sounds: any CueSoundPlaying
     private var focusSilenced = true
     #if os(iOS)
-    private let selection = UISelectionFeedbackGenerator()
-    private let impact = UIImpactFeedbackGenerator(style: .medium)
-    private let notification = UINotificationFeedbackGenerator()
+    /// The iPhone's Taptic Engine (an iPad has none: nothing plays).
+    private let taptic = CueTapPlayer(label: "the device") {
+        CHHapticEngine.capabilitiesForHardware().supportsHaptics ? try? CHHapticEngine() : nil
+    }
     #endif
     /// Each cue's haptics: on every connected controller that can vibrate, else on the device (``CueHaptics``).
     private var haptics: CueHaptics!
@@ -113,15 +122,10 @@ public final class Feedback {
         if haptics { self.haptics.play(cue) }
     }
 
-    /// The device's own haptics for [cue] (the system's feedback generators; only iPhone has them).
-    private func deviceHaptic(_ cue: Cue) {
+    /// The device's own haptics for [haptic] (``CueTaps`` on the Taptic Engine; only iPhone has one).
+    private func deviceHaptic(_ haptic: CueHaptic) {
         #if os(iOS)
-        switch cue.haptic {
-        case .tick: selection.selectionChanged()
-        case .confirm: impact.impactOccurred()
-        case .reject: notification.notificationOccurred(.error)
-        case .none: break
-        }
+        taptic.play(haptic)
         #endif
     }
 
