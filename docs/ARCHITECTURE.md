@@ -1045,6 +1045,10 @@ game frame (`TideDecisions.steps`, spread evenly over the refreshes of the game'
 takes shows the first frame between it and the picture before (the anchor), the following steps show the next times
 and the picture itself comes as the last step: each picture is shown (1 − 1/steps) of a game frame interval later
 (17 ms at 30 fps with 2×, 25 ms with 4×), a scheduling property, not a measured input latency.
+The refreshes a game frame spans are its interval over the refresh period rounded down unless within a quarter of the
+next whole count (`TideDecisions.refreshes`, Android 2026-12-13): 60 fps on 90 Hz (1.5) is 1 and generates nothing. The
+motion runs at half the size the picture is shown at when that is smaller than the stream (`MetalTide.shown`; a 1080p
+stream on a 1280 × 800 screen measures a 640 × 360 luma), as Android runs Tide at the display's size.
 
 | Part | What it does |
 |---|---|

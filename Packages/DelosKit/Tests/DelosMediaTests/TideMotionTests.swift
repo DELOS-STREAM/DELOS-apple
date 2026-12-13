@@ -93,11 +93,11 @@ final class TideRig {
 
 /// End-to-end interpolation measurements on synthetic motion, not just successful GPU encoding.
 @Suite(.serialized) struct TideMotionTests {
-    @Test func lumaFollowsVideoInWholeBlocksNotOutputSize() throws {
+    @Test func lumaFollowsVideoInWholeBlocksNotALargerOutput() throws {
         let drawer = try #require(MetalFrameDrawer())
         let tide = MetalTide(cache: drawer.cache)
         var original: TideMotion?
-        for size in [(1920, 1080), (2752, 2064), (1280, 720)] {
+        for size in [(1920, 1080), (2752, 2064)] {
             let target = try #require(drawer.cache.texture(
                 .bgra8Unorm, width: size.0, height: size.1, usage: [.renderTarget, .shaderRead]))
             let geometry = PictureGeometry.make(video: (1920, 1080), target: size, mode: .fit)
@@ -109,6 +109,19 @@ final class TideRig {
             #expect(motion.motionWidth == 120 && motion.motionHeight == 67 && motion.plain[0].width == 120 && motion.plain[0].height == 67)
             if let original { #expect(motion === original) } else { original = motion }
         }
+    }
+
+    /// A stream larger than the screen measures its motion at the size it is shown (Steam Deck, 2026-12-13): 1080p fitted on
+    /// 1280 × 800 is 1280 × 720, a luma of 640 × 360 instead of 960 × 536.
+    @Test func lumaFollowsTheShownSizeOfALargerStream() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let tide = MetalTide(cache: drawer.cache)
+        let target = try #require(drawer.cache.texture(.bgra8Unorm, width: 1280, height: 800, usage: [.renderTarget, .shaderRead]))
+        let geometry = PictureGeometry.make(video: (1920, 1080), target: (1280, 800), mode: .fit)
+        #expect(tide.prepare(like: target, video: (1920, 1080), geometry: geometry))
+        let motion = try #require(tide.motion)
+        #expect(motion.width == 640 && motion.height == 360)
+        #expect(tide.ring.allSatisfy { $0.width == 1280 && $0.height == 800 })
     }
 
     /// The pin of interpolation: a square moving 24 px per picture is drawn halfway between its two places at τ = 0.5, not

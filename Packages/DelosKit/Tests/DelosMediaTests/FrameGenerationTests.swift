@@ -42,6 +42,26 @@ import Testing
         #expect(TideDecisions.refreshes(1, 100) == 1)
     }
 
+    private static let fps60: Int64 = 16_666_667, fps48: Int64 = 20_833_333, fps30: Int64 = 33_333_333, fps24: Int64 = 41_666_667
+    private static let hz90: Int64 = 11_111_111, hz120: Int64 = 8_333_333, hz144: Int64 = 6_944_444
+
+    /// TideDecisionsTest.sixtyFpsOnNinetyHertzPlansNoGeneratedFrames.
+    @Test func sixtyFpsOnNinetyHertzPlansNoGeneratedFrames() {
+        #expect(TideDecisions.refreshes(Self.fps60, Self.hz90) == 1)
+        #expect(TideDecisions.steps(TideDecisions.refreshes(Self.fps60, Self.hz90), 2) == 1)
+    }
+
+    /// TideDecisionsTest.wholeAndNearWholeRatiosKeepTheirRefreshes.
+    @Test func wholeAndNearWholeRatiosKeepTheirRefreshes() {
+        #expect(TideDecisions.refreshes(Self.fps60, Self.hz120) == 2)
+        #expect(TideDecisions.refreshes(Self.fps30, Self.hz90) == 3)
+        #expect(TideDecisions.refreshes(Self.fps30, Self.hz120) == 4)
+        #expect(TideDecisions.refreshes(Self.fps24, Self.hz120) == 5)
+        #expect(TideDecisions.refreshes(Self.fps60, Self.hz144) == 2)
+        #expect(TideDecisions.refreshes(Self.fps48, Self.hz120) == 2)
+        #expect(TideDecisions.refreshes(Self.hz120 * 2 - 1_500_000, Self.hz120) == 2)
+    }
+
     private static let period120Hz: Int64 = 8_333_333
 
     /// The refreshes planned per pair, as `TidePlan.newPicture` plans them, for picture intervals in microseconds.

@@ -54,10 +54,10 @@ final class MetalTide {
         camera?.forget()
     }
 
-    /// Makes the ring at `output`'s size and format and the motion for the `video` size, placed by `geometry` (a new size or
+    /// Makes the ring at `output`'s size and format and the motion for the `video` size as `geometry` shows it (a new size or
     /// placement starts the pair over). False when the textures cannot be made.
     func prepare(like output: any MTLTexture, video: (width: Int, height: Int), geometry: PictureGeometry) -> Bool {
-        let size = TideMotion.lumaSize(video: video)
+        let size = TideMotion.lumaSize(video: Self.shown(video: video, geometry: geometry))
         if motion?.width != size.width || motion?.height != size.height {
             motion = TideMotion(cache: cache, width: size.width, height: size.height)
             camera = nil
@@ -80,6 +80,16 @@ final class MetalTide {
             held = min(held, 1)
         }
         return motion != nil && ring.count == 2
+    }
+
+    /// The picture's size for the motion: the video's, or the size it is shown at when that is smaller (a 1080p stream on a
+    /// 1280 × 800 screen), so Tide's passes cost the pixels shown, not the stream's (Android `DelosOutput.downscaleForGeneration`,
+    /// Steam Deck 2026-12-13). The whole picture's presented size, also where Fill cuts part of it off.
+    static func shown(video: (width: Int, height: Int), geometry: PictureGeometry) -> (width: Int, height: Int) {
+        guard geometry.presentationWidth > 0, geometry.presentationHeight > 0,
+              geometry.presentationWidth * geometry.presentationHeight < video.width * video.height
+        else { return video }
+        return (geometry.presentationWidth, geometry.presentationHeight)
     }
 
     /// The ring texture a picture is drawn into: the slot of a new picture, or the newest one's for a redraw (after a new

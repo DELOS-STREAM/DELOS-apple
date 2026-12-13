@@ -58,9 +58,11 @@ enum TideDecisions {
         interval * 4 > reference * 5 ? 1 : interval * 4 < reference * 3 ? -1 : 0
     }
 
-    /// Tide.java:1144 (`Math.round` of a float).
+    /// Refreshes a game frame spans, rounded down unless within a quarter of the next whole count (Android
+    /// `TideDecisions.refreshes`): 60 fps on a 90 Hz panel (1.5) is 1, no generated frames; 60 fps on 144 Hz and 48 fps on
+    /// 120 Hz are 2.
     static func refreshes(_ interval: Int64, _ period: Int64) -> Int {
-        max(1, Int((Float(interval) / Float(period)).rounded(.toNearestOrAwayFromZero)))
+        max(1, Int((Double(interval) / Double(period) + 0.25).rounded(.down)))
     }
 
     /// Frames per game frame: the multiplier, capped by the refreshes, lowered to the largest count that spreads evenly
