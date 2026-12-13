@@ -9,8 +9,13 @@ import Foundation
 ///    30 ms only, so a sender that stalls or dies stops the motors by itself.
 /// 3. Nothing while idle: idle keep-alive frames kept the pad awake through its 15-minute sleep and it then answered frames
 ///    without vibrating.
-/// 4. The pad echoes every frame. ``RazerHaptics/deadAfterUnanswered`` frames in a row without an echo mean the haptics are
-///    dead: the stream stops for good and says so once (``RazerHapticsTransport/dead()``); a replugged pad gets a new stream.
+/// 4. The pad echoes every frame. ``RazerHaptics/silentAfterUnanswered`` frames in a row without an echo mean it stopped
+///    answering (``RazerHapticsTransport/silent()``). The frames go on, because the pad comes back by itself: a Kishi V3 Pro
+///    XL stopped answering everything, buttons and sticks too, after a few changes of its own vibration strength (Razer
+///    button with L1/R1) and woke when a stick moved (iPad, 2026-12-13). Its next echo says so
+///    (``RazerHapticsTransport/answering(after:)``) and the frames vibrate again. A pad still silent after
+///    ``RazerHaptics/deadAfterUnanswered`` frames is reported once for replugging (``RazerHapticsTransport/dead()``), again
+///    only after it has answered in between.
 ///
 /// The platform supplies the writes and a repeating 30 ms tick (``RazerHapticsTransport``); the stream is pure logic. Its
 /// methods are safe from any thread (Java's `synchronized`: a recursive lock, so a transport may answer from inside a call).
@@ -20,8 +25,8 @@ public final class RazerHapticsStream: @unchecked Sendable {
     private var left = 0
     private var right = 0
     private var streaming = false
-    private var dead = false
     private var closed = false
+    /// Frames written since the pad's last echo.
     private var unanswered = 0
 
     public init(transport: any RazerHapticsTransport) {
@@ -32,14 +37,14 @@ public final class RazerHapticsStream: @unchecked Sendable {
     /// when it becomes audible and sends the silent frame when it stops; a change while streaming goes out with the next tick.
     public func setLevels(left: Int, right: Int) {
         lock.withLock {
-            if closed || dead { return }
+            if closed { return }
             self.left = max(0, min(255, left))
             self.right = max(0, min(255, right))
             let audible = RazerHaptics.audible(left: self.left, right: self.right)
             if audible && !streaming {
                 streaming = true
                 sendFrame()
-                if streaming { transport.startTicks() }
+                transport.startTicks()
             } else if !audible && streaming {
                 stopStreaming()
             }
@@ -56,7 +61,10 @@ public final class RazerHapticsStream: @unchecked Sendable {
 
     /// The pad answered a frame (input report 1 echoing it).
     public func echo() {
-        lock.withLock { unanswered = 0 }
+        lock.withLock {
+            if unanswered > RazerHaptics.silentAfterUnanswered { transport.answering(after: unanswered) }
+            unanswered = 0
+        }
     }
 
     /// The interface goes away (unplugged, released at the end of a stream): a running rumble stops with the silent frame.
@@ -71,26 +79,23 @@ public final class RazerHapticsStream: @unchecked Sendable {
     /// Whether frames are going out right now.
     public var isStreaming: Bool { lock.withLock { streaming } }
 
-    /// Whether the haptics stopped answering (until the pad is replugged).
-    public var isDead: Bool { lock.withLock { dead } }
-
     private func sendFrame() {
-        if unanswered >= RazerHaptics.deadAfterUnanswered {
-            streaming = false
-            dead = true
-            transport.stopTicks()
-            transport.dead()
-            return
-        }
-        unanswered += 1
-        _ = transport.send(RazerHaptics.report(left: left, right: right))
+        write(RazerHaptics.report(left: left, right: right))
     }
 
     private func stopStreaming() {
         streaming = false
         transport.stopTicks()
+        write(RazerHaptics.silentReport())
+    }
+
+    /// Writes one frame. The frames counted before it have had their time to be echoed (the pad answers in about 1 ms, the
+    /// next frame comes 30 ms later), so a silence is reported before the frame that completes it.
+    private func write(_ report: [UInt8]) {
+        if unanswered == RazerHaptics.silentAfterUnanswered { transport.silent() }
+        if unanswered == RazerHaptics.deadAfterUnanswered { transport.dead() }
         unanswered += 1
-        _ = transport.send(RazerHaptics.silentReport())
+        _ = transport.send(report)
     }
 }
 
@@ -102,6 +107,10 @@ public protocol RazerHapticsTransport: AnyObject, Sendable {
     func startTicks()
     /// Stops the ticks; a tick already on its way is ignored by the stream.
     func stopTicks()
-    /// The haptics stopped answering: tell the user once to replug the controller.
+    /// The pad stopped answering (``RazerHaptics/silentAfterUnanswered`` frames in a row without an echo); the frames go on.
+    func silent()
+    /// The pad answers again after ``silent()``: its echo came [unanswered] frames after the one before.
+    func answering(after unanswered: Int)
+    /// The pad stayed silent through ``RazerHaptics/deadAfterUnanswered`` frames: tell the user once to replug it.
     func dead()
 }

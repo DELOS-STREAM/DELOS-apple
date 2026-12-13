@@ -6,10 +6,16 @@ struct RazerHapticsStreamTests {
     private final class FakeTransport: RazerHapticsTransport, @unchecked Sendable {
         var sent: [[UInt8]] = []
         var ticking = false
+        /// False while the writes fail (the iPad's driver refuses a frame while the last one is still pending).
+        var accepting = true
+        var silentCalls = 0
+        var answered: [Int] = []
         var deadCalls = 0
-        func send(_ report: [UInt8]) -> Bool { sent.append(report); return true }
+        func send(_ report: [UInt8]) -> Bool { sent.append(report); return accepting }
         func startTicks() { ticking = true }
         func stopTicks() { ticking = false }
+        func silent() { silentCalls += 1 }
+        func answering(after unanswered: Int) { answered.append(unanswered) }
         func dead() { deadCalls += 1 }
     }
 
@@ -67,23 +73,59 @@ struct RazerHapticsStreamTests {
         #expect(transport.sent.first == RazerHaptics.report(left: 255, right: 0))
     }
 
-    @Test func tenUnansweredFramesStopTheStreamForGood() {
+    @Test func aPadThatStopsAnsweringIsReportedOnceAndKeepsGettingFrames() {
         stream.setLevels(left: 200, right: 200)
-        for _ in 0..<20 where transport.ticking { stream.tick() }
-        #expect(transport.sent.count == RazerHaptics.deadAfterUnanswered)
-        #expect(!transport.ticking)
+        for _ in 0..<20 { stream.tick() }
+        #expect(transport.sent.count == 21)
+        #expect(transport.sent.last == RazerHaptics.report(left: 200, right: 200))
+        #expect(transport.ticking)
+        #expect(transport.silentCalls == 1)
+        #expect(transport.deadCalls == 0)
+    }
+
+    /// A Kishi V3 Pro XL stopped answering everything after a few changes of its own vibration strength and woke when a stick
+    /// moved (iPad, 2026-12-13); the stream had given up after ten frames, so the pad stayed still until it was replugged.
+    @Test func aPadThatPausesRumblesAgainWithItsNextEcho() {
+        stream.setLevels(left: 200, right: 200)
+        for _ in 0..<5 { tickAndEcho() }
+        // A second of rumble without an answer, the writes failing
+        transport.accepting = false
+        for _ in 0..<33 { stream.tick() }
+        transport.accepting = true
+        stream.setLevels(left: 90, right: 40)
+        tickAndEcho()
+        #expect(transport.answered == [34])
+        #expect(transport.sent.last == RazerHaptics.report(left: 90, right: 40))
+        for _ in 0..<50 { tickAndEcho() }
+        #expect(transport.ticking)
+        #expect(transport.silentCalls == 1)
+        #expect(transport.deadCalls == 0)
+        // The next pause is reported again
+        for _ in 0...RazerHaptics.silentAfterUnanswered { stream.tick() }
+        #expect(transport.silentCalls == 2)
+    }
+
+    @Test func aPadSilentThroughTenSecondsOfRumbleIsReportedForRepluggingOncePerSilence() {
+        stream.setLevels(left: 200, right: 200)
+        for _ in 0..<RazerHaptics.deadAfterUnanswered + 100 { stream.tick() }
         #expect(transport.deadCalls == 1)
-        #expect(stream.isDead)
-        // Dead until the pad is replugged (a new stream): nothing more is written, not even on a new rumble
+        #expect(transport.ticking)
+        // A rumble that stops and starts again in the same silence is not reported again
+        stream.setLevels(left: 0, right: 0)
+        stream.setLevels(left: 200, right: 200)
+        #expect(transport.deadCalls == 1)
+        // Once the pad has answered, a new long silence is
         stream.echo()
-        stream.setLevels(left: 255, right: 255)
-        #expect(transport.sent.count == RazerHaptics.deadAfterUnanswered)
+        for _ in 0...RazerHaptics.deadAfterUnanswered { stream.tick() }
+        #expect(transport.deadCalls == 2)
     }
 
     @Test func answeredFramesKeepStreaming() {
         stream.setLevels(left: 200, right: 200)
         for _ in 0..<50 { tickAndEcho() }
         #expect(transport.ticking)
+        #expect(transport.silentCalls == 0)
+        #expect(transport.answered.isEmpty)
         #expect(transport.deadCalls == 0)
     }
 

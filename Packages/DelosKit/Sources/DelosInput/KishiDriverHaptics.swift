@@ -25,7 +25,8 @@ public final class KishiDriverHaptics {
     private var levels = [0, 0]
     private var lastFailedOpen: Double?
     private var observer: NSObjectProtocol?
-    /// Called once when an open pad stops answering frames (it needs to be unplugged and plugged in again).
+    /// Called once per silence when an open pad stays silent through ``RazerHaptics/deadAfterUnanswered`` frames (it may
+    /// need to be unplugged and plugged in again).
     public var onDead: (@MainActor () -> Void)?
 
     /// Starts watching for a Kishi that disconnects. Idempotent.
@@ -37,13 +38,14 @@ public final class KishiDriverHaptics {
         }
     }
 
-    /// Whether a Kishi's haptics are open and answering; opens the driver's connection when it is not open yet.
+    /// Whether a Kishi's haptics are open; opens the driver's connection when it is not open yet. A pad that stopped
+    /// answering stays open: the frames go on until it answers again (``RazerHapticsStream``).
     public func connect() -> Bool {
-        if let output { return !output.isDead }
+        if output != nil { return true }
         let now = ProcessInfo.processInfo.systemUptime
         if let lastFailedOpen, now - lastFailedOpen < Self.retrySeconds { return false }
         guard let opened = KishiDriverOutput.open(onDead: { [weak self] in
-            DiagLog.w("Rumble", "Razer haptics: the Kishi stopped answering frames; it needs to be replugged")
+            DiagLog.w("Rumble", "Razer haptics: the Kishi has not answered through 10 s of rumble; it may need to be replugged")
             Task { @MainActor in self?.onDead?() }
         }) else {
             lastFailedOpen = now

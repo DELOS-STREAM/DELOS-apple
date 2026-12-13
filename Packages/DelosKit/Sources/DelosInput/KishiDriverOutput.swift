@@ -1,4 +1,5 @@
 #if os(iOS)
+import DelosCore
 import Foundation
 
 /// A Razer Kishi's rumble on an iPad: a ``RazerHapticsStream`` whose frames go through DELOS's haptics driver
@@ -9,7 +10,8 @@ public final class KishiDriverOutput: Sendable {
     private let stream: RazerHapticsStream
     private let transport: DriverTransport
 
-    /// [onDead]: the pad stopped answering (it needs replugging); called once, on a background queue.
+    /// [onDead]: the pad stayed silent through ``RazerHaptics/deadAfterUnanswered`` frames (it may need replugging); called
+    /// once per silence, with the stream's lock held, on the thread that sent the frame.
     public init(link: KishiDriverLink, onDead: @escaping @Sendable () -> Void = {}) {
         transport = DriverTransport(link: link, onDead: onDead)
         stream = RazerHapticsStream(transport: transport)
@@ -26,9 +28,6 @@ public final class KishiDriverOutput: Sendable {
     public func setLevels(left: Int, right: Int) {
         stream.setLevels(left: left, right: right)
     }
-
-    /// Whether the pad stopped answering.
-    public var isDead: Bool { stream.isDead }
 
     /// What the driver counted.
     public func counters() -> KishiDriverLink.Counters? { transport.link.counters() }
@@ -106,6 +105,19 @@ private final class DriverTransport: RazerHapticsTransport, @unchecked Sendable 
     func stopTicks() {
         timer?.cancel()
         timer = nil
+    }
+
+    func silent() {
+        DiagLog.w("Rumble", "Razer haptics: the Kishi stopped answering frames; they go on until it answers (\(state))")
+    }
+
+    func answering(after unanswered: Int) {
+        DiagLog.i("Rumble", "Razer haptics: the Kishi answers again after \(unanswered) unanswered frames (\(state))")
+    }
+
+    /// The driver's counters and what this connection's sends returned, for the log.
+    private var state: String {
+        [link.counters()?.summary ?? "no driver counters", sendSummary].joined(separator: "; ")
     }
 
     func dead() {

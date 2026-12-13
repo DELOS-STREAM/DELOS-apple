@@ -61,7 +61,8 @@ public final class GameInput {
         /// A controller that is not a PlayStation one was announced as a generic controller, so the PC emulates one with
         /// motion sensors (Android's `toast_controller_type_changed`).
         case controllerTypeChanged
-        /// A Razer Kishi's haptics stopped answering: unplug and replug it (Android's `razer_haptics_dead_toast`).
+        /// A Razer Kishi's haptics stayed silent through 10 s of rumble: unplug and replug it (Android's
+        /// `razer_haptics_dead_toast`).
         case kishiHapticsDead
         /// A keyboard combination of ``ClientKeyCombos``.
         case keyCombo(ClientKeyCombos.Action)

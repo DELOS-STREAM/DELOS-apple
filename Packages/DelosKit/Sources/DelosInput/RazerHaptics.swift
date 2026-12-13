@@ -43,8 +43,10 @@ public enum RazerHaptics {
     public static let lightFrequency = 35
     /// Highest 6-bit amplitude of a band.
     public static let maxFrameAmplitude = 63
-    /// Frames in a row without an echo after which the haptics count as dead (silent until the pad is replugged).
-    public static let deadAfterUnanswered = 10
+    /// Frames in a row without an echo after which the pad counts as not answering (300 ms of rumble); the frames go on.
+    public static let silentAfterUnanswered = 10
+    /// Frames in a row without an echo after which the user is told to replug the pad (10 s of rumble).
+    public static let deadAfterUnanswered = 10_000 / frameMilliseconds
 
     /// Whether [vendorID]:[productID] is a Kishi whose haptics DELOS drives.
     public static func isKishi(vendorID: Int, productID: Int) -> Bool {

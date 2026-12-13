@@ -20,11 +20,13 @@ public final class KishiHIDHaptics {
     private var manager: IOHIDManager?
     private var opened: Opened?
     private var levels = [0, 0]
-    /// Called once when an open pad stops answering frames (it needs to be unplugged and plugged in again).
+    /// Called once per silence when an open pad stays silent through ``RazerHaptics/deadAfterUnanswered`` frames (it may
+    /// need to be unplugged and plugged in again).
     public var onDead: (@MainActor () -> Void)?
 
-    /// Whether a Kishi's haptics are open and answering.
-    public var available: Bool { opened.map { !$0.stream.isDead } ?? false }
+    /// Whether a Kishi's haptics are open. A pad that stopped answering stays open: the frames go on until it answers again
+    /// (``RazerHapticsStream``).
+    public var available: Bool { opened != nil }
 
     /// Starts watching for a Kishi's haptics interface; opens one that is plugged in. Idempotent.
     func start() {
@@ -68,7 +70,7 @@ public final class KishiHIDHaptics {
             return
         }
         let opened = Opened(device: device) { [weak self] in
-            DiagLog.w("Rumble", "Razer haptics: the Kishi stopped answering frames; it needs to be replugged")
+            DiagLog.w("Rumble", "Razer haptics: the Kishi has not answered through 10 s of rumble; it may need to be replugged")
             Task { @MainActor in self?.onDead?() }
         }
         self.opened = opened
@@ -154,6 +156,14 @@ private final class HIDTransport: RazerHapticsTransport, @unchecked Sendable {
     func stopTicks() {
         timer?.cancel()
         timer = nil
+    }
+
+    func silent() {
+        DiagLog.w("Rumble", "Razer haptics: the Kishi stopped answering frames; they go on until it answers")
+    }
+
+    func answering(after unanswered: Int) {
+        DiagLog.i("Rumble", "Razer haptics: the Kishi answers again after \(unanswered) unanswered frames")
     }
 
     func dead() {
