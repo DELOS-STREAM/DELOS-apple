@@ -67,6 +67,11 @@ public final class KishiHIDHaptics {
         opened?.stream.playWaveform(pcm, sampleRate: sampleRate, strength: strength)
     }
 
+    /// Plays one interface click's frame (``RazerHapticsStream/playOnce(_:)``).
+    func playOnce(_ report: [UInt8]) {
+        opened?.stream.playOnce(report)
+    }
+
     private func attach(_ device: IOHIDDevice) {
         guard opened == nil else { return }
         let result = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))

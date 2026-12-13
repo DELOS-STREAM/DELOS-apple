@@ -92,7 +92,7 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
 - **Razer Kishi V3 Pro / Pro XL vibrate in DELOS**: Plugged in by cable, these controllers rumble in your games on a Mac
   and on an iPad with an M-series chip. On the iPad, turn on the DELOS driver once in Settings; DELOS shows you the way.
   If the controller pauses after you change its own vibration strength, the rumble comes back when it wakes up. With
-  Interface haptics on, the Kishi also gives the menus' short taps, like other controllers.
+  Interface haptics on, the Kishi also answers in the menus with a short, light click.
 - **PS5 haptics on the Razer Kishi V3 Pro XL**: In PS5 games the Kishi V3 Pro XL now plays the DualSense's detailed
   vibration, with its own rhythm and pitch, and a deep rumble underneath it. PC games with DualSense haptics do the same
   when Vibepollo sends them. The controller vibration strength still applies; the rumble feel choices are hidden there, as

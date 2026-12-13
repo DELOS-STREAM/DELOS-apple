@@ -145,4 +145,43 @@ struct RazerHapticsStreamTests {
         stream.close()
         #expect(transport.sent.isEmpty)
     }
+
+    private let click = RazerHaptics.clickReport(level: 1, sensa: true)!
+
+    @Test func aClickWhileIdleIsOneFrameAndTheSilentFrame() {
+        stream.playOnce(click)
+        #expect(transport.sent == [click])
+        #expect(transport.ticking)
+        tickAndEcho()
+        #expect(transport.sent == [click, RazerHaptics.silentReport()])
+        #expect(!transport.ticking)
+        tickAndEcho()
+        #expect(transport.sent.count == 2)
+    }
+
+    @Test func aClickDuringRumbleTakesOneFrameAndTheRumbleGoesOn() {
+        stream.setLevels(left: 128, right: 128)
+        stream.playOnce(click)
+        tickAndEcho()
+        tickAndEcho()
+        let rumble = RazerHaptics.report(left: 128, right: 128)
+        #expect(transport.sent == [rumble, click, rumble])
+        #expect(transport.ticking)
+    }
+
+    @Test func aRumbleStoppingBeforeAWaitingClickStillPlaysIt() {
+        stream.setLevels(left: 128, right: 128)
+        stream.playOnce(click)
+        stream.setLevels(left: 0, right: 0)
+        tickAndEcho()
+        tickAndEcho()
+        #expect(transport.sent == [RazerHaptics.report(left: 128, right: 128), click, RazerHaptics.silentReport()])
+        #expect(!transport.ticking)
+    }
+
+    @Test func aClosedStreamPlaysNoClick() {
+        stream.close()
+        stream.playOnce(click)
+        #expect(transport.sent.isEmpty)
+    }
 }

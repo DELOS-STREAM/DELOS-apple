@@ -119,13 +119,13 @@ final class ControllerCueRumbler: Rumbler {
     }
 }
 
-/// A wired Razer Kishi V3 Pro (XL)'s interface haptics (`kishiPulses`, Feedback.android.kt): each buzz pulses both of its
-/// channels through the Kishi output (``KishiCues``). Counted whenever DELOS can vibrate the Kishi, also on an iPad it is
-/// clipped to: the iPad has no motor of its own to reach the hand.
+/// A wired Razer Kishi V3 Pro (XL)'s interface haptics (`kishiPulses`, Feedback.android.kt): each pulse of a buzz plays as a
+/// short click on both of its channels through the Kishi output (``KishiCues``). Counted whenever DELOS can vibrate the
+/// Kishi, also on an iPad it is clipped to: the iPad has no motor of its own to reach the hand.
 @MainActor
 final class KishiCueRumbler: Rumbler {
     func play(_ buzz: Buzz) {
-        KishiCues.pulse(timings: buzz.timings, amplitudes: buzz.amplitudes)
+        KishiCues.click(timings: buzz.timings, amplitudes: buzz.amplitudes)
     }
 }
 

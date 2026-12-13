@@ -2,7 +2,7 @@ import Foundation
 import GameController
 
 /// A wired Razer Kishi V3 Pro (XL) as a controller of the interface haptics (DELOS for Android's `kishiPulses`,
-/// Feedback.android.kt): GameController lists no working motors on it, so a cue pulses its two channels through the Kishi
+/// Feedback.android.kt): GameController lists no working motors on it, so a cue clicks its two channels through the Kishi
 /// output the stream uses, ``KishiHIDHaptics`` on a Mac and ``KishiDriverHaptics`` on an iPad. Apple TV and iPhone reach
 /// no Kishi haptics.
 @MainActor
@@ -27,41 +27,33 @@ public enum KishiCues {
         #endif
     }
 
-    /// Plays [timings] (ms) at [amplitudes] (0-255) on both channels, then silence. A new pulse replaces one still playing.
-    public static func pulse(timings: [Int], amplitudes: [Int]) {
+    /// Plays [timings] (ms) at [amplitudes] (0-255) as clicks (``RazerHaptics/clicks(timings:amplitudes:sensa:)``): one
+    /// short frame at the start of each pulse, the silent frame after it, nothing between them. A new cue replaces the
+    /// clicks of one still playing.
+    public static func click(timings: [Int], amplitudes: [Int]) {
         generation &+= 1
         let current = generation
-        var at = 0
-        for (index, milliseconds) in timings.enumerated() {
-            let level = index < amplitudes.count ? amplitudes[index] : 0
-            step(at: at, level: level, generation: current)
-            at += milliseconds
-        }
-        step(at: at, level: 0, generation: current)
-    }
-
-    /// Counts the pulses, so the steps of one a newer pulse replaced do nothing.
-    private static var generation = 0
-
-    private static func step(at milliseconds: Int, level: Int, generation current: Int) {
-        guard milliseconds > 0 else {
-            set(level)
-            return
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(milliseconds)) {
-            MainActor.assumeIsolated {
-                if generation == current { set(level) }
+        for click in RazerHaptics.clicks(timings: timings, amplitudes: amplitudes, sensa: RazerHaptics.sensaConnected) {
+            guard click.milliseconds > 0 else {
+                play(click.report)
+                continue
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(click.milliseconds)) {
+                MainActor.assumeIsolated {
+                    if generation == current { play(click.report) }
+                }
             }
         }
     }
 
-    private static func set(_ level: Int) {
+    /// Counts the cues, so the clicks of one a newer cue replaced do nothing.
+    private static var generation = 0
+
+    private static func play(_ report: [UInt8]) {
         #if os(macOS)
-        KishiHIDHaptics.shared.set(channel: 0, amplitude: level)
-        KishiHIDHaptics.shared.set(channel: 1, amplitude: level)
+        KishiHIDHaptics.shared.playOnce(report)
         #elseif os(iOS)
-        KishiDriverHaptics.shared.set(channel: 0, amplitude: level)
-        KishiDriverHaptics.shared.set(channel: 1, amplitude: level)
+        KishiDriverHaptics.shared.playOnce(report)
         #endif
     }
 }
