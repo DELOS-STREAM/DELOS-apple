@@ -141,6 +141,9 @@ struct KishiDriver_IVars {
     bool writing;
     bool aborting;
     bool silentPending;
+    /// The interrupt-out endpoint is halted: a write ended with an error (the pad's STALL handshake, or the abort after the
+    /// timeout) or was refused as stalled. It takes no write until ClearStall.
+    bool outHalted;
     uint64_t writeStartedNs;
     uint64_t framesSent;
     uint64_t echoes;
@@ -156,19 +159,39 @@ struct KishiDriver_IVars {
     size_t infoLength;
 };
 
-// Copies [report] into the out buffer and queues it on the interrupt-out pipe. With the lock held and no write pending.
+// Clears the halted interrupt-out endpoint. With the lock held and no write pending. A halted endpoint refuses every write
+// (kUSBHostReturnPipeStalled, IOUSBHostPipe.h: any error but a timeout halts a bulk or interrupt endpoint): on an iPad a
+// Kishi V3 Pro XL's endpoint stayed halted after the pad paused, and only a replug brought the rumble back (2026-12-13).
+// The request (CLEAR_FEATURE ENDPOINT_HALT) also resets the pad's data toggle to the host's.
+static kern_return_t clearHalt(KishiDriver_IVars *ivars) {
+    kern_return_t ret = ivars->outPipe->ClearStall(true);
+    os_log(OS_LOG_DEFAULT, LOG_PREFIX "cleared the halted interrupt-out endpoint 0x%x", ret);
+    if (ret == kIOReturnSuccess) ivars->outHalted = false;
+    return ret;
+}
+
+// Copies [report] into the out buffer and queues it on the interrupt-out pipe, clearing a halt first. With the lock held
+// and no write pending.
 static kern_return_t queueFrame(KishiDriver_IVars *ivars, const uint8_t *report) {
+    kern_return_t ret = ivars->outHalted ? clearHalt(ivars) : kIOReturnSuccess;
+    if (ret != kIOReturnSuccess) return ret;
     IOAddressSegment range = {};
-    kern_return_t ret = ivars->outBuffer->GetAddressRange(&range);
+    ret = ivars->outBuffer->GetAddressRange(&range);
     if (ret == kIOReturnSuccess && (range.address == 0 || range.length < kReportSize)) ret = kIOReturnNoMemory;
     if (ret != kIOReturnSuccess) return ret;
     memcpy(reinterpret_cast<void *>(range.address), report, kReportSize);
     // Asynchronous: an interrupt pipe takes no timeout (IOUSBHostPipe.h: "Must be 0 for interrupt endpoints"), so a blocking
     // write to a pad that stops taking frames would never return. WriteComplete frees the buffer.
     ret = ivars->outPipe->AsyncIO(ivars->outBuffer, kReportSize, ivars->writeAction, 0);
+    // A halt this driver did not see end (before its first write) is cleared and the frame tried once more
+    if (ret == kUSBHostReturnPipeStalled && clearHalt(ivars) == kIOReturnSuccess) {
+        ret = ivars->outPipe->AsyncIO(ivars->outBuffer, kReportSize, ivars->writeAction, 0);
+    }
     if (ret == kIOReturnSuccess) {
         ivars->writing = true;
         ivars->writeStartedNs = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    } else if (ret == kUSBHostReturnPipeStalled) {
+        ivars->outHalted = true;
     }
     return ret;
 }
@@ -297,7 +320,7 @@ void KishiDriver::Prepare() {
         }
         if (ivars->outPipe != nullptr && CreateActionWriteComplete(0, &ivars->writeAction) != kIOReturnSuccess) ivars->writeAction = nullptr;
         // Frames go only to the interrupt-out endpoint, as on Android: an interface without one is not used
-        if (ivars->outPipe != nullptr && ivars->writeAction != nullptr) text.add("writes via interrupt-out %02x (async)", outAddress);
+        if (ivars->outPipe != nullptr && ivars->writeAction != nullptr) text.add("writes via interrupt-out %02x (async, clears a halt)", outAddress);
         else text.add("no interrupt-out endpoint: not used");
         text.add("; echoes via ");
         if (ivars->inPipe != nullptr && ivars->inPacketSize > 0
@@ -363,8 +386,8 @@ kern_return_t KishiDriver::SendReport(const uint8_t *report, size_t length, bool
         ivars->notOpen++;
     } else if (ivars->writing) {
         // The last frame is still being written (a write takes about 1 ms, frames come every 30 ms). A write pending past
-        // the timeout means the pad stopped taking frames: it is aborted so a later frame can try again (the app's echo
-        // watchdog decides when the haptics are dead).
+        // the timeout means the pad stopped taking frames: it is aborted and the next frame clears the halted endpoint first
+        // (the app's echo watchdog tells the user when the pad stays silent).
         if (!ivars->aborting && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - ivars->writeStartedNs > kWriteTimeoutNs) {
             ivars->aborting = true;
             ivars->outPipe->Abort(0, kIOReturnAborted, nullptr);
@@ -403,6 +426,8 @@ void IMPL(KishiDriver, WriteComplete) {
     } else {
         ivars->failures++;
         ivars->lastError = static_cast<uint32_t>(status);
+        // The endpoint halted with this error; the next frame clears it (queueFrame)
+        ivars->outHalted = true;
     }
     if (ivars->silentPending) {
         ivars->silentPending = false;

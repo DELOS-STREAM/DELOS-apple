@@ -2918,9 +2918,12 @@ same as on Android and the Mac ([Input during a stream](#input-during-a-stream),
   `RazerHaptics.report` builds it), queued with `AsyncIO` on the interrupt-out pipe: an interrupt pipe takes no timeout,
   so a blocking write to a pad that stops taking frames would never return. A rumbling frame that comes while the last
   one is still being written is dropped (`kIOReturnBusy`; the next one comes 30 ms later), a silent frame waits for that
-  write, and a write pending for more than 100 ms (Android's write timeout) is aborted. The interrupt-in pipe's echoes
-  count the answers. When an app connection closes while its own rumble plays, the driver sends the silent frame; it
-  writes nothing else on its own.
+  write, and a write pending for more than 100 ms (Android's write timeout) is aborted. A write that ends with an error
+  (the abort, or the pad's STALL) halts the endpoint, which then refuses every write with `kUSBHostReturnPipeStalled`
+  (0xe0005000); the next frame clears the halt first (`ClearStall` with CLEAR_FEATURE ENDPOINT_HALT) and logs it, so the
+  rumble comes back without a replug (on an iPad the XL's endpoint stayed halted after the pad paused, 2026-12-13). The
+  interrupt-in pipe's echoes count the answers. When an app connection closes while its own rumble plays, the driver
+  sends the silent frame; it writes nothing else on its own.
 - **Connection** (`KishiUserClient`, app side `KishiDriverLink` through the `CDelosIOKit` shim): methods info, send and
   counters. The app needs `com.apple.developer.driverkit.communicates-with-drivers`.
 - **App**: `KishiDriverHaptics` opens the connection when a Kishi's rumble asks for it (the driver starts with the plug,
