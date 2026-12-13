@@ -42,10 +42,11 @@ enum LibraryHiding {
         apps.filter { hidden.contains($0.id) }.count
     }
 
-    /// The side menu's "Show hidden apps" row (`Shell.kt`): there while a game is hidden or the switch is on, with the
-    /// count and the PC under its label.
-    static func sideRow(count: Int, showing: Bool, pcName: String?) -> SideMenu.HiddenRow? {
-        guard count > 0 || showing else { return nil }
+    /// The side menu's "Show hidden apps" row (`showsHiddenRow`, `Shell.kt`): only over an open library ([libraryOpen]),
+    /// there while a game is hidden or the switch is on, with the count and the PC under its label. The start screen shows
+    /// no library, so it has no such row (owner, 2026-12-13).
+    static func sideRow(libraryOpen: Bool, count: Int, showing: Bool, pcName: String?) -> SideMenu.HiddenRow? {
+        guard libraryOpen, count > 0 || showing else { return nil }
         let note = pcName.map { L("shell_side_hidden_on", count, $0) } ?? L("shell_side_hidden_on_this_pc", count)
         return SideMenu.HiddenRow(showing: showing, note: note)
     }

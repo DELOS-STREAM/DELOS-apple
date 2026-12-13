@@ -256,11 +256,12 @@ final class ShellActions {
         if hidden { toasts.show(L("home_hidden_toast", app.title), icon: Symbols.visibilityOff) }
     }
 
-    /// The side menu's "Show hidden apps" row for the open library, nil when it has none.
+    /// The side menu's "Show hidden apps" row for the open library, nil when it has none or no library is loaded.
     func hiddenRow(pcName: String?) -> SideMenu.HiddenRow? {
-        let apps = libraryHostID.flatMap { hosts.apps[$0] } ?? []
+        let loaded = libraryHostID.flatMap { hosts.apps[$0] }
+        let apps = loaded ?? []
         let hidden = libraryHostID.map { hiding.ids(profile: profiles.current?.id, hostID: $0) } ?? []
-        return LibraryHiding.sideRow(count: LibraryHiding.count(apps, hidden: hidden), showing: hiding.showHidden, pcName: pcName)
+        return LibraryHiding.sideRow(libraryOpen: loaded != nil, count: LibraryHiding.count(apps, hidden: hidden), showing: hiding.showHidden, pcName: pcName)
     }
 
     /// Quits [app] on the PC; [then] runs once it has quit (the other game of "Quit X and start Y" starts). A PC DELOS has

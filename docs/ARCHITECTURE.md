@@ -2121,7 +2121,7 @@ SteamGridDB is "Choose what <app> looks like" (`ArtworkNoGame`), as on Android.
 
 Hide app / Show app in the game menu keep the app ids per profile and per PC (`HiddenGames`, UserDefaults,
 Android's `ui_hidden_<pc>`); a hidden app leaves the library. The side menu has "Show hidden apps" with the count while an
-app of the open library is hidden or the switch is on; the switch is not kept. A shown hidden app has an eye-slash pill in
+app of the open, loaded library is hidden or the switch is on, never on the start screen (no library); the switch is not kept. A shown hidden app has an eye-slash pill in
 the cover's corner and "Hidden" in its menu header. A library whose games are all hidden shows the empty message.
 
 ## Game metadata
