@@ -353,6 +353,8 @@ public struct DelosRoot: View {
     @State private var input: MenuInput?
     @State private var feedback: Feedback?
     @State private var introPlayback = IntroPlayback()
+    /// What a stream screen starts with, made once per stream: the root draws its screen again with every change it observes.
+    @State private var streamRoute = StreamRouteCache()
     /// The notice that the controller's Home button stays with the system (iOS, iPadOS and macOS 27).
     @State private var homeNotice: HomeButtonNotice?
     @State private var videoCoversBackdrop = false
@@ -883,11 +885,17 @@ public struct DelosRoot: View {
                 keepSettings: { actions.keepStreamSettings(hostID: hostID, appID: appID, $0) })
             #endif
         case .playStationStream(let consoleID):
-            if let record = playStation.store.consoles.first(where: { $0.id == consoleID }),
-               let target = PlayStationStreamTarget.make(record: record, store: playStation.store,
-                                                         settings: PlayStationSettings(ps5: PlayStationConsoleIcon.isPS5(record))) {
+            // The console's settings store and the stream's target once per stream (a store made with every drawing of the
+            // root took most of the main thread during a stream)
+            if case let (target, settings)? = streamRoute.playStation(for: entry.focus, make: {
+                playStation.store.consoles.first(where: { $0.id == consoleID }).flatMap { record in
+                    PlayStationStreamTarget.make(record: record, store: playStation.store,
+                                                 settings: PlayStationSettings(ps5: PlayStationConsoleIcon.isPS5(record)))
+                }.map { ($0, actions.streamSettings(hostID: "ps-\(consoleID)", appID: 0)) }
+            }) {
                 StreamScreen(
-                    hostID: "ps-\(consoleID)", appID: 0, profileID: nil, settings: actions.streamSettings(hostID: "ps-\(consoleID)", appID: 0),
+                    hostID: "ps-\(consoleID)", appID: 0, profileID: nil,
+                    settings: settings,
                     palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos, playStation: target)
                 .environment(\.delosColors, .playStation)
             }

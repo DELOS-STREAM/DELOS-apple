@@ -30,6 +30,22 @@ struct PlayStationSessionPlan: Sendable {
     }
 }
 
+/// A PlayStation stream's target and settings, made once for its screen entry (the entry's focus model is new with every
+/// stream): the root draws the stream's screen again with every change it observes, and a console settings store made each
+/// time (it registers the console's defaults) took most of the main thread during a stream.
+@MainActor final class StreamRouteCache {
+    private weak var entry: FocusModel?
+    private var value: (PlayStationStreamTarget, StreamSettings)?
+
+    /// The value made for [entry], or [make]'s for a new entry; a new stream makes it again from the settings of then.
+    func playStation(for entry: FocusModel, make: () -> (PlayStationStreamTarget, StreamSettings)?) -> (PlayStationStreamTarget, StreamSettings)? {
+        if self.entry === entry, let value { return value }
+        self.entry = entry
+        value = make()
+        return value
+    }
+}
+
 /// Everything a PlayStation stream starts with: the console's address and keys and the request the PlayStation settings make
 /// (PsConnection.request of DELOS for Android).
 struct PlayStationStreamTarget {
