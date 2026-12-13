@@ -24,9 +24,9 @@ struct RecoveryTests {
 
     @Test func repeatsRequestsThenStopsOnKeyframe() {
         var recovery = PSVideoRecovery(hevc: false)
-        let times: [UInt64] = [0, 249, 250, 500, 750, 1_000, 1_750]
+        let times: [UInt64] = [0, 250, 999, 1_000, 1_999, 2_000]
         let asked = times.map { recovery.shouldRequest(nowMs: $0) }
-        #expect(asked == [true, false, true, true, true, false, true])
+        #expect(asked == [true, false, false, true, false, true])
         _ = recovery.accept(picture(true))
         let afterKeyframe = recovery.shouldRequest(nowMs: 10_000)
         #expect(!afterKeyframe)
@@ -85,11 +85,11 @@ struct RecoveryTests {
         #expect(accepted?.referenceRewritten == true)
         #expect(!recovery.needsKeyframe)
         #expect(recovery.accept(hevcP(4), nowMs: 30) != nil)
-        let repeatedRequest = recovery.shouldRequest(nowMs: 260)
+        let repeatedRequest = recovery.shouldRequest(nowMs: 1_010)
         #expect(repeatedRequest)
-        _ = recovery.accept(hevcIntra(5), nowMs: 270)
+        _ = recovery.accept(hevcIntra(5), nowMs: 1_020)
         #expect(!recovery.isBridging)
-        let requestAfterKeyframe = recovery.shouldRequest(nowMs: 520)
+        let requestAfterKeyframe = recovery.shouldRequest(nowMs: 2_020)
         #expect(!requestAfterKeyframe)
     }
 

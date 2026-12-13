@@ -8,7 +8,7 @@ public protocol VideoPresentationProgress: Sendable {
     func presentationCounters() async -> VideoPresentationCounters?
 }
 
-/// Five seconds of arriving frames without presentation progress. Network silence is not a decoder failure.
+/// Five seconds of arriving frames without renderer progress. Network silence is not a decoder failure.
 public struct DecoderWatchdog: Sendable {
     private let timeout: UInt64
     private var previousArrival: UInt64?
@@ -20,7 +20,16 @@ public struct DecoderWatchdog: Sendable {
     public mutating func reset() {
         previousArrival = nil; previousPresentation = nil; previousTime = nil; stalledSince = nil
     }
-    /// Returns true once per timeout while an observable presentation stall continues.
+    /// The renderer's progress: pictures it accounted for as shown, plus the pictures its decoder put out when it reports
+    /// them. DELOS Tide queues only new pictures, so in a still scene every decoded picture repeats the last one and none
+    /// is shown: the decoder is not stuck, and flushing it then cost a keyframe wait about every seven seconds on a
+    /// PlayStation stream (DELOS-android #276). Nil when the counters are missing or inconsistent.
+    public static func progress(_ counters: VideoPresentationCounters?) -> Int? {
+        guard let counters, counters.totalFrames >= 0, counters.droppedFrames >= 0,
+              counters.totalFrames >= counters.droppedFrames, (counters.decodedFrames ?? 0) >= 0 else { return nil }
+        return counters.totalFrames - counters.droppedFrames + (counters.decodedFrames ?? 0)
+    }
+    /// Returns true once per timeout while an observable stall continues.
     public mutating func observe(arrivedFrames: UInt64, presentedFrames: Int?, now: UInt64) -> Bool {
         defer { previousArrival = arrivedFrames; previousPresentation = presentedFrames; previousTime = now }
         guard let presentedFrames, presentedFrames >= 0,
@@ -102,16 +111,13 @@ public final class WatchdogVideoRenderer: VideoRenderer {
     public var frameBudget: FrameBudgetTally { renderer.frameBudget }
 
     func observe(_ counters: VideoPresentationCounters?, now: UInt64) {
-        let displayed = counters.flatMap { value -> Int? in
-            guard value.totalFrames >= 0, value.droppedFrames >= 0, value.totalFrames >= value.droppedFrames else { return nil }
-            return value.totalFrames - value.droppedFrames
-        }
+        let progress = DecoderWatchdog.progress(counters)
         state.withLock { s in
-            if let displayed, let previous = s.presentedFrames, displayed != previous {
+            if let progress, let previous = s.presentedFrames, progress != previous {
                 s.recoveryPending = false
             }
-            s.presentedFrames = displayed
-            if s.policy.observe(arrivedFrames: s.arrivals, presentedFrames: displayed, now: now) {
+            s.presentedFrames = progress
+            if s.policy.observe(arrivedFrames: s.arrivals, presentedFrames: progress, now: now) {
                 s.recoveryPending = true
             }
         }

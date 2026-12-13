@@ -46,7 +46,7 @@ Evidence abbreviations:
 | 4:4:4 | DelosStreamActivity.java:587–619 and docs/SETTINGS.md:97–100: current Android offer is PyroWave-only, not MediaCodec 4:4:4 | 444v/444f/x444/xf44 and packed 4:4:4 pixel types, `CVPixelBuffer.h:72–84,113–116` | Partial representation only | Pixel type existence does not prove hardware chroma decode. Do not advertise 4:4:4 from codec-level probing; no PyroWave decoder is added here | Not offered |
 | Slices / multithread decoding | H:208–217,431–432,761–768 requests four slices on selected older Qualcomm/software paths, otherwise one | Optional `kVTDecompressionPropertyKey_ThreadCount`, `VTDecompressionProperties.h:214–220` | Partial | Optional VT thread-count hint is not a host slices setting and cannot be applied to the layer. No fabricated slices/thread-count preference | Not offered |
 | Decoder errata | docs/DECODER_ERRATA.md:9–58 and D:2401–2414,2566–2669,2715–2752 handle SPS/profile/ref-count/driver quirks | Public format creation, renderer failure/flush; `AVSampleBufferVideoRenderer.h:84–105` | Partial | Existing format validation and flush/IDR remain; Android vendor errata are not copied onto Apple hardware. Android notes themselves say the inherited device claims were not reverified | No errata selector |
-| Stuck-decoder watchdog and IDR | D:2126–2177 checks input-buffer wait after its polling loop; >=5 s can report a hung decoder. Recovery returns DR_NEED_IDR at D:2153–2156,2383–2398 | Actual displayed progress from performance metrics; renderer flush requires a key frame, `AVSampleBufferVideoRenderer.h:99–105` | Partial Android match, full Apple recovery path | Added five seconds of arriving frames without observed presentation progress: flush on the next video-thread enqueue and return false, which VideoOutput maps to DR_NEED_IDR. Silence, missing metrics, reset and clock rewind do not fabricate a stall | Automatic, no setting |
+| Stuck-decoder watchdog and IDR | D:2126–2177 checks input-buffer wait after its polling loop; >=5 s can report a hung decoder. Recovery returns DR_NEED_IDR at D:2153–2156,2383–2398 | Actual displayed progress from performance metrics, plus the decoder's output where the renderer reports it; renderer flush requires a key frame, `AVSampleBufferVideoRenderer.h:99–105` | Partial Android match, full Apple recovery path | Added five seconds of arriving frames without observed progress: flush on the next video-thread enqueue and return false, which VideoOutput maps to DR_NEED_IDR. Silence, missing metrics, reset, clock rewind and a still scene under frame generation do not fabricate a stall | Automatic, no setting |
 
 The display layer and its `AVSampleBufferVideoRenderer` expose **no public decoder specification/options dictionary**.
 `AVVideoDecompressionPropertiesKey` is an AVVideoSettings key (`AVVideoSettings.h:284–292`), not evidence that such a
@@ -60,9 +60,12 @@ PTS for power optimization; it can cause a later lower-PTS sample to be dropped,
 are used despite historical [SPI] text in some header comments; unavailable legacy member aliases are not used.
 
 The watchdog's `VideoPresentationProgress` contract returns the existing `VideoPresentationCounters`; total minus
-dropped is displayed progress. The display-layer adapter reuses the statistics reader. A Metal renderer can conform
-additively. A renderer without actual progress telemetry is not monitored. The watchdog reuses the existing one-second
-stream statistics sampler and the same metrics reading, with no second timer or query; it stops before session shutdown.
+dropped is displayed progress, and the decoded pictures count as progress too where the renderer reports them (the Metal
+renderer): DELOS Tide queues only new pictures, so a still scene decodes pictures that are never shown, and a flush then
+cost a keyframe wait about every seven seconds (DELOS-android #276). The display-layer adapter reuses the statistics
+reader. A Metal renderer can conform additively. A renderer without actual progress telemetry is not monitored. The
+watchdog reuses the existing one-second stream statistics sampler and the same metrics reading, with no second timer or
+query; it stops before session shutdown.
 Recovery requests no IDR during network silence and never equates submission with display. Repeated stalls have a fresh timeout rather
 than an IDR storm. Android's original input-wait check is not falsely described as this same no-output watchdog.
 

@@ -64,11 +64,11 @@ public struct PSVideoRecovery: Sendable {
         requireKeyframe(nowMs: nowMs)
     }
 
-    /// First repeats are quick (250 ms), then once per second until a keyframe arrives.
+    /// Repeats once a second until a keyframe arrives (PsConnection.kt:884-888, chiaki-ng's VIDEO_IDR_RETRY_INTERVAL_MS): the
+    /// console answers about 1065 ms after the first request however often it is repeated (#276).
     public mutating func shouldRequest(nowMs: UInt64) -> Bool {
         guard needsKeyframe || isBridging else { return false }
-        let delay: UInt64 = requests <= 3 ? 250 : 1_000
-        guard requests == 0 || nowMs - askedAtMs >= delay else { return false }
+        guard requests == 0 || nowMs - askedAtMs >= 1_000 else { return false }
         if waitSinceMs == nil { waitSinceMs = nowMs }
         requests += 1
         askedAtMs = nowMs
