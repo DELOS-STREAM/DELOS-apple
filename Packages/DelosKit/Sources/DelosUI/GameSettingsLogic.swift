@@ -78,10 +78,13 @@ final class GameSettingsModel {
         var form = StreamSettingsForm(settings: overrides.merged(onto: profile), device: device,
                                       audioRoute: AudioOutputRouteMonitor.shared.route)
         form.ownsBitrate = overrides.bitrateKbps != nil
+        form.listsPyroWaveChroma = true
         return form
     }
     private var profileForm: StreamSettingsForm {
-        StreamSettingsForm(settings: profile, device: device, audioRoute: AudioOutputRouteMonitor.shared.route)
+        var form = StreamSettingsForm(settings: profile, device: device, audioRoute: AudioOutputRouteMonitor.shared.route)
+        form.listsPyroWaveChroma = true
+        return form
     }
 
     /// The rows of [tab] of [form] as Settings shows them (`gameSettingRows`, GameSettingsLogic.kt:39-53): its shell and

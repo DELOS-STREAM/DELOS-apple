@@ -25,7 +25,7 @@ extension StreamSettings {
         displayWidth: Int, displayHeight: Int, decodable: VideoFormats, displaySupportsHDR: Bool, largeScreen: Bool = false
     ) -> VideoRenderOptions {
         let size = resolution(displayWidth: displayWidth, displayHeight: displayHeight, large: largeScreen)
-        let formats = codec.formats(decodable: decodable, hdr: hdr && displaySupportsHDR)
+        let formats = codec.formats(decodable: decodable, hdr: hdr && displaySupportsHDR, chroma444: pyroWaveChroma444)
         return VideoRenderOptions(
             scaleMode: VideoScaleMode(value: text(.videoScaleMode)), upscaler: upscalerSettings,
             vrr: VariableRefreshRate(value: text(.vrr)), reduceRefreshRate: bool(.reduceRefreshRate),

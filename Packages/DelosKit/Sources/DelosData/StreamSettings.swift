@@ -51,7 +51,11 @@ public enum VideoCodec: String, CaseIterable, Codable, Sendable {
     ///
     /// With [hdr] the 10-bit profiles are offered too: HEVC Main10 whenever HEVC is allowed (HDR implies HEVC, as on
     /// Android), AV1 Main 10 when AV1 is chosen. H.264 has no HDR: its choice offers none.
-    public func formats(decodable: VideoFormats, hdr: Bool = false) -> VideoFormats {
+    ///
+    /// PyroWave (`PyroWaveFormats.offered` of DELOS for Android) offers 8-bit 4:2:0 always as the fallback the core can
+    /// pick, 10-bit 4:2:0 with [hdr], else 4:4:4 with [chroma444]: never 10-bit 4:4:4. The host picks the richest it
+    /// supports, and the usual codecs stay offered for a host without PyroWave.
+    public func formats(decodable: VideoFormats, hdr: Bool = false, chroma444: Bool = false) -> VideoFormats {
         var formats: VideoFormats = .h264
         guard self != .h264 else { return formats }
         if decodable.contains(.hevc) { formats.insert(.hevc) }
@@ -59,6 +63,14 @@ public enum VideoCodec: String, CaseIterable, Codable, Sendable {
         if hdr {
             if decodable.contains(.hevcMain10) { formats.insert(.hevcMain10) }
             if self == .av1, decodable.contains(.av1Main10) { formats.insert(.av1Main10) }
+        }
+        if self == .pyroWave, decodable.contains(.pyroWave) {
+            formats.insert(.pyroWave)
+            if hdr {
+                formats.insert(.pyroWaveHDR10)
+            } else if chroma444 {
+                formats.insert(.pyroWave444)
+            }
         }
         return formats
     }
@@ -78,21 +90,25 @@ public enum VideoCodec: String, CaseIterable, Codable, Sendable {
 }
 
 /// The bitrate PyroWave needs for good quality (`PyroWaveBitrate` of DELOS for Android, after Vibepollo's client): the
-/// PyroWave author's regression at 35 dB PSNR-HVS-M-H from twice the screen height; HDR10 gets 1.2x. PyroWave is
-/// intra-only, so it needs several times HEVC's bitrate: about 220 Mbps for 1080p60.
+/// PyroWave author's regression at 35 dB PSNR-HVS-M-H from twice the screen height, for 4:2:0 and 4:4:4; HDR10 gets 1.2x.
+/// PyroWave is intra-only, so it needs several times HEVC's bitrate: about 220 Mbps for 1080p60.
 public enum PyroWaveBitrate {
-    private static let coefficients = [
+    private static let coefficients420 = [
         611.9945665176643, 87.22375978784984, -374.2744854882103, 138.525763156332,
         404.3879014230974, -64.04327593791751, -194.8035057145124, -12.904253458542499,
     ]
+    private static let coefficients444 = [
+        719.659360640365, 51.9223145866537, -522.3229212980714, 104.10383129754959,
+        605.6153091742109, 87.26139899802612, -306.13390524230874, -110.39755862218644,
+    ]
 
-    /// The recommended bitrate in kbps for 4:2:0 (the only chroma offered on Apple), rounded up to 5 Mbps and capped at
-    /// the slider's maximum, as `getDefaultBitrate` of DELOS for Android.
-    public static func recommendedKbps(width: Int, height: Int, fps: Int, hdr: Bool) -> Int {
+    /// The recommended bitrate in kbps, rounded up to 5 Mbps and capped at the slider's maximum, as `getDefaultBitrate`
+    /// of DELOS for Android. [chroma444] is the chroma the stream gets: HDR is always 4:2:0.
+    public static func recommendedKbps(width: Int, height: Int, fps: Int, chroma444: Bool = false, hdr: Bool) -> Int {
         let pixels = min(max(Double(width) * Double(height), 1280 * 720), 3840 * 2160)
         let x = (pixels * 1e-6).squareRoot() - 2
         var power = 1.0, estimate = 0.0
-        for coefficient in coefficients {
+        for coefficient in chroma444 && !hdr ? coefficients444 : coefficients420 {
             estimate += power * coefficient
             power *= x
         }
@@ -185,12 +201,15 @@ public struct StreamSettings: Codable, Equatable, Sendable {
 
     // MARK: Codec bitrates
 
+    /// PyroWave's 4:4:4 colour detail is chosen (`list_pyrowave_chroma`); an HDR stream still gets 4:2:0.
+    public var pyroWaveChroma444: Bool { text(.pyroWaveChroma) == "444" }
+
     /// The bitrate PyroWave recommends for these settings (`pyroWaveRecommendedBitrateKbps`), nil when the codec is not
     /// PyroWave. [displayResolution] stands in while the resolution follows the display.
     public func pyroWaveRecommendedKbps(displayResolution: StreamResolution) -> Int? {
         guard codec == .pyroWave else { return nil }
         let r = resolution ?? displayResolution
-        return PyroWaveBitrate.recommendedKbps(width: r.width, height: r.height, fps: fps, hdr: hdr)
+        return PyroWaveBitrate.recommendedKbps(width: r.width, height: r.height, fps: fps, chroma444: pyroWaveChroma444, hdr: hdr)
     }
 
     /// Changes the codec as Android's settings store does (docs/PER_APP_SETTINGS.md "Inheritance and codec bitrates"):
@@ -211,7 +230,7 @@ public struct StreamSettings: Codable, Equatable, Sendable {
         }
     }
 
-    /// With PyroWave, a change of resolution, frame rate or HDR recalculates its recommended bitrate.
+    /// With PyroWave, a change of resolution, frame rate, HDR or colour detail recalculates its recommended bitrate.
     public mutating func followPyroWave(displayResolution: StreamResolution) {
         if let kbps = pyroWaveRecommendedKbps(displayResolution: displayResolution) { bitrateKbps = kbps }
     }

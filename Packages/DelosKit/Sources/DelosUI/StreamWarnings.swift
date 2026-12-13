@@ -28,20 +28,24 @@ struct StreamConnectionNotice: View {
     }
 }
 
-/// The warnings a stream shows as it starts (DelosStreamActivity.java:474-479,515-540,596-609), in Android's order: a metered
-/// network (unless the profile turned warnings off, `checkbox_disable_warnings`), HDR the display or the decoder cannot show,
-/// and a codec chosen that this device cannot decode (PyroWave included: no Apple device decodes it).
+/// The warnings a stream shows as it starts (DelosStreamActivity.java:474-479,515-540,612-619,680-711), in Android's order: a
+/// metered network (unless the profile turned warnings off, `checkbox_disable_warnings`), HDR the display cannot show,
+/// PyroWave chosen on a device that cannot decode it, HDR the decoder cannot show (PyroWave decodes its own), a codec chosen
+/// that this device cannot decode, and PyroWave 4:4:4 with HDR, which streams 4:2:0.
 enum StreamWarnings {
     static func of(settings: StreamSettings, decodable: VideoFormats, displaySupportsHDR: Bool, metered: Bool) -> [String] {
         var warnings: [String] = []
+        let offerPyroWave = settings.codec == .pyroWave && decodable.contains(.pyroWave)
+        let hdr = settings.hdr && displaySupportsHDR
         if metered, !settings.bool(.disableWarnings) { warnings.append(L("conn_metered")) }
         if settings.hdr, !displaySupportsHDR { warnings.append(L("stream_warn_display_no_hdr10")) }
-        if settings.codec == .pyroWave { warnings.append(L("stream_warn_pyrowave_unavailable")) }
-        if settings.hdr, displaySupportsHDR, settings.codec != .pyroWave, decodable.isDisjoint(with: [.hevcMain10, .av1Main10]) {
+        if settings.codec == .pyroWave, !offerPyroWave { warnings.append(L("stream_warn_pyrowave_unavailable")) }
+        if hdr, !offerPyroWave, decodable.isDisjoint(with: [.hevcMain10, .av1Main10]) {
             warnings.append(L("stream_warn_decoder_no_hdr10"))
         }
         if settings.codec == .hevc, !decodable.contains(.hevc) { warnings.append(L("stream_warn_no_hevc_decoder")) }
         if settings.codec == .av1, !decodable.contains(.av1Main8) { warnings.append(L("stream_warn_no_av1_decoder")) }
+        if offerPyroWave, hdr, settings.pyroWaveChroma444 { warnings.append(L("stream_warn_pyrowave_444_hdr")) }
         return warnings
     }
 

@@ -233,6 +233,7 @@ struct StreamDevice: Equatable, Sendable {
         case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.upscalerSharpness.rawValue,
              SettingKey.upscalerSupersampling.rawValue:
             return !upscaler && !pyroWave
+        case SettingKey.pyroWaveChroma.rawValue: return !pyroWave
         case SettingKey.gamepadMotionFallback.rawValue, SettingKey.forceDeviceMotion.rawValue: return !deviceMotion
         case SettingKey.enablePip.rawValue: return !pictureInPicture
         // Camera cutout only on a screen that has one (Android SettingsCapabilities.kt, #166)
@@ -266,6 +267,9 @@ struct StreamSettingsForm: Equatable {
     /// Whether the bitrate is chosen here (an app's bitrate override; nil: it is whenever the settings have one), which
     /// decides if a codec change keeps it for the codec left.
     var ownsBitrate: Bool? = nil
+    /// The PyroWave colour detail row is listed whatever the codec (an app's settings, GameSettingsScreen.kt:126); Settings
+    /// lists it only while PyroWave is chosen (SettingsScreen.kt:220).
+    var listsPyroWaveChroma = false
     /// The audio output now (``AudioOutputRouteMonitor``): Surround's Auto choice shows what it gives there.
     var audioRoute: AudioOutputRoute
     /// The device's frame budget results (``FrameBudgetStore``): the upscaler, supersampling and DELOS Tide rows note a
@@ -339,6 +343,7 @@ struct StreamSettingsForm: Equatable {
 
     private func visible(_ spec: CatalogSpec) -> Bool {
         guard !device.hides(spec) else { return false }
+        if spec.id == SettingKey.pyroWaveChroma.rawValue { return listsPyroWaveChroma || settings.codec == .pyroWave }
         return spec.id != Self.hdr || showsHDRRow
     }
 
@@ -810,6 +815,8 @@ struct StreamSettingsForm: Equatable {
         case SettingKey.frameGeneration.rawValue:
             if !device.upscaler || RendererChoice.current != .metal { return false }
         case SettingKey.asyncDecode.rawValue: if pyro { return false }
+        // 4:4:4 is PyroWave's alone and is never offered with HDR
+        case SettingKey.pyroWaveChroma.rawValue: if !pyro || settings.hdr { return false }
         case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.upscalerSharpness.rawValue:
             if !device.upscaler && !pyro { return false }
         case SettingKey.upscalerSupersampling.rawValue:
@@ -856,6 +863,8 @@ struct StreamSettingsForm: Equatable {
                 .map { L("help_note_pyrowave_recommends", $0 / 1000) }
         case SettingKey.asyncDecode.rawValue:
             return pyro ? L("help_note_not_with_pyrowave") : nil
+        case SettingKey.pyroWaveChroma.rawValue where !pyro: return L("help_note_needs_pyrowave")
+        case SettingKey.pyroWaveChroma.rawValue where settings.hdr: return L("help_note_hdr_420")
         // What the upscaler makes of the next stream on this display
         case Self.resolution, SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue:
             guard settings.bool(.upscaler), device.upscaler || pyro else { return nil }
@@ -970,7 +979,8 @@ struct StreamSettingsForm: Equatable {
     private mutating func settled(after before: StreamSettings) {
         if settings.text(.displayCutout) != before.text(.displayCutout) { followCutout(from: before) }
         if settings.codec == .pyroWave, settings.codec == before.codec,
-           settings.resolution != before.resolution || settings.fps != before.fps || settings.hdr != before.hdr {
+           settings.resolution != before.resolution || settings.fps != before.fps || settings.hdr != before.hdr
+            || settings.text(.pyroWaveChroma) != before.text(.pyroWaveChroma) {
             settings.followPyroWave(displayResolution: device.defaultResolution(settings))
         }
         if settings.bool(.unlockFps) != before.bool(.unlockFps) { settings = Self.normalized(settings, device: device) }

@@ -378,6 +378,12 @@ enum SettingsCatalog {
                 id: "video_format", tab: .stream, category: "category_advanced_settings", section: L("category_advanced_settings"), icon: Symbols.codec,
                 label: L("title_video_format"), help: L("help_video_format"), kind: .typed),
             CatalogSpec(
+                id: "list_pyrowave_chroma", tab: .stream, category: "category_advanced_settings", section: L("category_advanced_settings"), icon: Symbols.chroma,
+                label: L("title_pyrowave_chroma"), help: L("help_list_pyrowave_chroma"), kind: .choice([
+                CatalogChoice(value: "420", label: L("pyrowave_chroma_420"), help: L("help_list_pyrowave_chroma_420")),
+                CatalogChoice(value: "444", label: L("pyrowave_chroma_444"), help: L("help_list_pyrowave_chroma_444")),
+            ])),
+            CatalogSpec(
                 id: "checkbox_unlock_fps", tab: .stream, category: "category_advanced_settings", section: L("category_advanced_settings"), icon: Symbols.unlockFps,
                 label: L("title_unlock_fps"), help: L("help_checkbox_unlock_fps"), kind: .toggle),
             CatalogSpec(

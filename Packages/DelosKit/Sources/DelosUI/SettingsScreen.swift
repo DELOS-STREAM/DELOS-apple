@@ -712,6 +712,7 @@ extension StreamDevice {
         device.pictureInPicture = DeviceHardware.pictureInPicture
         device.dualSenseAudio = DeviceHardware.dualSenseAudio
         device.largeScreen = DeviceHardware.largeScreen
+        device.pyroWave = DecoderSupport.pyroWave
         return device
     }
 }

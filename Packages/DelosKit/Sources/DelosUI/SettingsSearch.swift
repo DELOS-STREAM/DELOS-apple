@@ -176,6 +176,9 @@ enum SettingsSearch {
         // Camera cutout: the words a punch hole, notch or Dynamic Island goes by
         case SettingKey.displayCutout.rawValue:
             "notch punch hole dynamic island display cutout safe area"
+        // PyroWave's colour detail by its earlier name (SettingsSearchAliases.kt)
+        case SettingKey.pyroWaveChroma.rawValue:
+            "pyrowave chroma 4:4:4 444 yuv"
         case AppearanceForm.matchColors, AppearanceForm.heroBackground, AppearanceForm.heroBlur, AppearanceForm.heroOpacity,
              CoversForm.choose:
             "game " + L("settings_search_alias_game")

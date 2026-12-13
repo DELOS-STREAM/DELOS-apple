@@ -30,7 +30,8 @@ public struct StreamPlan: Sendable {
         var iv = [UInt8](repeating: 0, count: RemoteInputKey.length)
         withUnsafeBytes(of: keyID.bigEndian) { for (i, byte) in $0.enumerated() { iv[i] = byte } }
         let audio = Self.audioConfiguration(settings, route: audioRoute)
-        let formats = settings.codec.formats(decodable: decodable, hdr: settings.hdr && displaySupportsHDR)
+        let formats = settings.codec.formats(
+            decodable: decodable, hdr: settings.hdr && displaySupportsHDR, chroma444: settings.pyroWaveChroma444)
         // HDR is asked of the host only with a 10-bit format to carry it
         let hdr = !formats.isDisjoint(with: .tenBit)
         let size = settings.resolution(displayWidth: display.width, displayHeight: display.height, large: largeScreen)

@@ -95,6 +95,9 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case touchSensitivityOpacityY = "seekbar_touch_sensitivity_opacity_y"
     case touchpadSensitivityOpacity = "seekbar_touchpad_sensitivity_opacity"
     case touchpadSensitivityYOpacity = "seekbar_touchpad_sensitivity_y_opacity"
+    /// PyroWave's colour detail: "420" or "444" (`PreferenceConfiguration.pyroWaveChroma444`), only an offer the host
+    /// may decline; never with HDR.
+    case pyroWaveChroma = "list_pyrowave_chroma"
     case unlockFps = "checkbox_unlock_fps"
     case reduceRefreshRate = "checkbox_reduce_refresh_rate"
     case fullRange = "checkbox_full_range"
@@ -131,6 +134,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .enforceDisplayMode: .bool(false)
         case .externalDisplayFullscreen: .bool(false)
         case .audioConfiguration: .text("2")
+        case .pyroWaveChroma: .text("420")
         case .soundOnDevice: .bool(true)
         case .deadzone: .int(5)
         case .controllerRumbleIntensity: .int(100)
@@ -234,6 +238,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .displayCutout: [CameraCutout.whole, CameraCutout.beside]
         case .vrr: ["auto", "on", "off"]
         case .audioConfiguration: ["2", "51", "71", "auto"]
+        case .pyroWaveChroma: ["420", "444"]
         case .analogScrolling: ["none", "right", "left"]
         case .touchMode: ["0", "1", "2", "3", "4", "5"]
         case .onscreenKeyboardAlignMode: ["left", "center", "right"]

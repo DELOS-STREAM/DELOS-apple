@@ -18,7 +18,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
     /// Stream, Display, Audio and Controls tabs in their sections and order, less the app-wide rows (`APP_WIDE`, ported as
     /// `GameSettingsModel.appWide`).
     ///
-    /// Android keys DELOS for Apple has no setting for, so they are not here: `list_pyrowave_chroma`,
+    /// Android keys DELOS for Apple has no setting for, so they are not here:
     /// `pref_low_latency_frame_balance`, `checkbox_ultra_low_latency`, `checkbox_auto_orientation`,
     /// `checkbox_auto_invert_video_resolution`, `checkbox_enable_audiofx`, `checkbox_usb_driver`,
     /// `checkbox_usb_bind_all`, `checkbox_dualsense_usb`, `checkbox_enable_joyconfix`, `checkbox_trackpad_drag_drop_vibration`,
@@ -55,9 +55,11 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         public static let rumbleDevice = Key("checkbox_enable_device_rumble")
         public static let rumbleStrength = Key("seekbar_vibrate_fallback_strength")
 
-        /// `STREAM_KEYS`: Video (the aspect ratio first, then HDR under the codec, SettingsLayout.kt:14-23), Timing, Network.
+        /// `STREAM_KEYS`: Video (the aspect ratio first, then the codec's PyroWave colour detail and HDR under the codec,
+        /// SettingsLayout.kt:14-23), Timing, Network.
         public static let stream: [Key] = [
-            Key(SettingKey.aspectRatio.rawValue), .resolution, .frameRate, .bitrate, .codec, .hdr, Key("edit_diy_w_h"),
+            Key(SettingKey.aspectRatio.rawValue), .resolution, .frameRate, .bitrate, .codec, Key(SettingKey.pyroWaveChroma.rawValue),
+            .hdr, Key("edit_diy_w_h"),
             Key("custom_refresh_rate"), Key("edit_diy_bitrate"),
             Key("seekbar_metered_bitrate_kbps"), Key("checkbox_unlock_fps"),
             .framePacing, Key("checkbox_async_decode"),

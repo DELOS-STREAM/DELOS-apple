@@ -54,15 +54,15 @@ enum StatsMetric: Int, CaseIterable, Sendable {
 
 /// Whether a reading can have a value in this stream (Android `statsApplicable`, StatsMetric.kt:29-46; owner 2026-12-10: a
 /// reading that cannot is hidden, not shown as a dash): the PC's processing time only when it reports it, the output stage's
-/// passes only while they run, the console's figures only in a PlayStation stream, encryption only when known. DELOS for Apple
-/// has no PyroWave decoder yet (docs/PYROWAVE_APPLE.md). Readings that are merely not measured yet stay (a dash), and so do the pins.
+/// passes only while they run, the console's figures only in a PlayStation stream, encryption only when known, PyroWave's
+/// decoding only in a PyroWave stream. Readings that are merely not measured yet stay (a dash), and so do the pins.
 func statsApplicable(_ metric: StatsMetric, _ s: StreamStatistics, encrypted: Bool) -> Bool {
     switch metric {
     case .host: s.hostAverageMilliseconds.map { $0 >= 0 } ?? false
     case .upscale: s.upscale != nil
     case .generation: s.gameFPS != nil || s.measurements?.generationMilliseconds != nil
     case .gameShown: s.gameFPS != nil && s.renderingFPS != nil
-    case .pyrowave: false
+    case .pyrowave: s.codec == "PyroWave"
     case .colour: s.measurements?.colourMilliseconds != nil
     case .sharpen: s.sharpen?.gpuTimed == true
     case .repairs, .keyframeWaits: s.console != nil
@@ -116,8 +116,8 @@ func statsValues(_ s: StreamStatistics, active: String, inactive: String, encryp
         number(m?.judderPerSecond, " /s"), ms(s.totalLatencyMilliseconds), ms(s.hostAverageMilliseconds),
         fine(m?.decodeMilliseconds), fine(m?.queueMilliseconds), fine(m?.frameWaitMilliseconds), fine(m?.handOffMilliseconds),
         fine(m?.renderSyncMilliseconds), fine(s.upscale != nil ? s.upscalingMilliseconds : nil), fine(m?.generationMilliseconds),
-        // DELOS for Apple has no PyroWave decoder yet (docs/PYROWAVE_APPLE.md)
-        "—",
+        // PyroWave's GPU decoding (Android: the PyroWave renderer's decode time)
+        fine(s.codec == "PyroWave" ? s.decodeMilliseconds : nil),
         fine(m?.colourMilliseconds), fine(s.sharpen.flatMap { $0.gpuTimed ? $0.passAverageMilliseconds : nil }),
         ms(s.networkMilliseconds), ms(s.networkVarianceMilliseconds), number(s.lostFramesPercent, " %", decimals: 2, cap: 100),
         bitrate(target, 0), bitrate(s.receiveMbps, 1), number(s.console?.repairedPerSecond, " /s"),

@@ -40,6 +40,8 @@ struct ImpactContext: Equatable {
     var twoTimes = false
     /// PyroWave's recommended bitrate in kbps for these settings, nil without PyroWave.
     var pyroKbps: Int?
+    /// PyroWave's 4:4:4 colour detail is chosen (`list_pyrowave_chroma`).
+    var chroma444 = false
 
     init(height: Int, fps: Double, bitrateMbps: Int, codec: String, hdr: Bool, pacing: String) {
         self.height = max(height, 1)
@@ -111,6 +113,10 @@ func settingImpact(id: String, context c: ImpactContext) -> SettingImpact? {
         }
     case StreamSettingsForm.hdr:
         return c.hdr ? SettingImpact(gpu: .low, latency: .none, network: c.pyro ? .high : .low) : .quiet
+    // 4:4:4 doubles the chroma the GPU decodes; HDR is always 4:2:0 (SettingsImpact.kt `chroma`)
+    case SettingKey.pyroWaveChroma.rawValue:
+        guard c.pyro else { return nil }
+        return SettingImpact(gpu: c.chroma444 && !c.hdr ? .high : .medium, latency: .low, network: .high)
     case StreamSettingsForm.framePacing:
         switch c.pacing {
         case "balanced", "cap-fps": return SettingImpact(gpu: .low, latency: .medium, network: .none)
@@ -159,6 +165,7 @@ extension StreamSettingsForm {
         c.supersampling = sizes.isSupersampling
         c.twoTimes = sizes.isSupersampling && settings.upscalerSettings.supersamplingLevel >= 2
         c.pyroKbps = settings.pyroWaveRecommendedKbps(displayResolution: device.defaultResolution(settings))
+        c.chroma444 = settings.pyroWaveChroma444
         return c
     }
 }
