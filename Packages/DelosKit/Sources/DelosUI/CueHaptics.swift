@@ -1,5 +1,6 @@
 import CoreHaptics
 import DelosCore
+import DelosInput
 import Foundation
 import GameController
 
@@ -69,9 +70,10 @@ final class ControllerCueRumbler: Rumbler {
     init(controller: GCController) { self.controller = controller }
 
     /// Whether [controller] gets interface haptics: an external controller with rumble motors. One attached to the device
-    /// (a phone grip) is left out like Android's built-in controls: the device's own haptics reach the hand.
+    /// (a phone grip) is left out like Android's built-in controls: the device's own haptics reach the hand. A Razer Kishi
+    /// is left out too: its GameController motors do nothing (``KishiCueRumbler`` plays its cues).
     static func vibrates(_ controller: GCController) -> Bool {
-        guard !controller.isAttachedToDevice, let haptics = controller.haptics else { return false }
+        guard !controller.isAttachedToDevice, !KishiCues.isKishi(controller), let haptics = controller.haptics else { return false }
         return locality(haptics) != nil
     }
 
@@ -117,21 +119,40 @@ final class ControllerCueRumbler: Rumbler {
     }
 }
 
-/// The connected controllers that can vibrate, each with its own ``ControllerCueRumbler`` kept while it stays connected.
+/// A wired Razer Kishi V3 Pro (XL)'s interface haptics (`kishiPulses`, Feedback.android.kt): each buzz pulses both of its
+/// channels through the Kishi output (``KishiCues``). Counted whenever DELOS can vibrate the Kishi, also on an iPad it is
+/// clipped to: the iPad has no motor of its own to reach the hand.
+@MainActor
+final class KishiCueRumbler: Rumbler {
+    func play(_ buzz: Buzz) {
+        KishiCues.pulse(timings: buzz.timings, amplitudes: buzz.amplitudes)
+    }
+}
+
+/// The connected controllers that can vibrate, each with its own ``ControllerCueRumbler`` kept while it stays connected,
+/// and a Kishi DELOS can vibrate (one Kishi output for the app, ``KishiCueRumbler``).
 @MainActor
 final class ControllerCueRumblers {
     private var rumblers: [ObjectIdentifier: ControllerCueRumbler] = [:]
+    private let kishi = KishiCueRumbler()
+
+    /// Whether [controller] gets interface haptics (``DeviceHardware/interfaceHaptics``).
+    static func vibrates(_ controller: GCController) -> Bool {
+        ControllerCueRumbler.vibrates(controller) || KishiCues.vibrates(controller)
+    }
 
     func current() -> [any Rumbler] {
-        let pads = GCController.controllers().filter(ControllerCueRumbler.vibrates)
+        let connected = GCController.controllers()
+        let pads = connected.filter(ControllerCueRumbler.vibrates)
         let ids = Set(pads.map(ObjectIdentifier.init))
         rumblers = rumblers.filter { ids.contains($0.key) }
-        return pads.map { pad in
+        let rumbling: [any Rumbler] = pads.map { pad in
             let id = ObjectIdentifier(pad)
             if let rumbler = rumblers[id] { return rumbler }
             let rumbler = ControllerCueRumbler(controller: pad)
             rumblers[id] = rumbler
             return rumbler
         }
+        return rumbling + (connected.contains(where: KishiCues.vibrates) ? [kishi] : [])
     }
 }

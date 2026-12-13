@@ -69,11 +69,12 @@ enum DeviceHardware {
     }
 
     /// Something can play the interface haptics (``AppearanceForm/canVibrate``): this device's motor, or a connected
-    /// controller with rumble motors, which get the cues as on Android (`Feedback.kt:419-449`). Reads the connected
-    /// controllers through ``ControllerGlyphs/controllers``, so a view that asks redraws when one comes or goes.
+    /// controller with rumble motors or a Razer Kishi DELOS can vibrate, which get the cues as on Android
+    /// (``ControllerCueRumblers/vibrates(_:)``, `Feedback.android.kt`). Reads the connected controllers through
+    /// ``ControllerGlyphs/controllers``, so a view that asks redraws when one comes or goes.
     @MainActor static var interfaceHaptics: Bool {
         _ = ControllerGlyphs.shared.controllers
-        return haptics || GCController.controllers().contains(where: ControllerCueRumbler.vibrates)
+        return haptics || GCController.controllers().contains(where: ControllerCueRumblers.vibrates)
     }
 
     /// Picture in Picture for the stream (``PictureInPictureVideo``): iPhone and iPad, where AVKit starts it on its own when
