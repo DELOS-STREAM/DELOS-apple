@@ -24,8 +24,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   internet play too, so you sign in only once.
 - **PlayStation bitrate on mobile data**: On mobile data and hotspots a console stream keeps to a lower bitrate you set,
   and Automatic bitrate on metered networks lets the console adapt it while you keep a fixed bitrate at home.
-- **PlayStation streams that hold on**: When the picture stops for 10 seconds, DELOS reconnects by itself, at 720p if the
-  connection keeps dropping. Leave DELOS for a few seconds and the same stream is still there when you come back.
+- **PlayStation streams that hold on**: When the picture stops for 10 seconds, DELOS reconnects by itself and keeps your
+  resolution. Leave DELOS for a few seconds and the same stream is still there when you come back.
 - **PlayStation voice chat and gyro aiming**: Your microphone can talk in the console's party chat, and gyro aiming adds
   the controller's turn to the right stick. A tap on Select clicks the touchpad and a hold presses Create.
 - **PlayStation 4 and PlayStation 5 settings**: Each console type has its own settings, from resolution and bitrate (up
