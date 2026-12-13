@@ -190,6 +190,24 @@ import Testing
         #expect(all[2].contains(" up=sharpen conv=0.20/0.20 pearl=- sharp=0.50/0.50 present=0.30/0.30 rest=0.00/0.00 "))
     }
 
+    /// DELOS Tide's steps draw no picture: the line keeps the upscaler of the pictures (the iPad's logs of 2026-12-13 read
+    /// `up=off` while DELOS Pearl ran), and counts the drawings by what they drew.
+    @Test func tideStepsKeepThePicturesUpscaler() {
+        let lines = Mutex<[String]>([])
+        let perf = StreamPerf { line in lines.withLock { $0.append(line) } }
+        perf.tick(StreamPerf.Refresh(presentation: 1, selected: true))
+        perf.drawingSubmitted(seconds: 0.001, late: false, kind: .picture, generated: true)
+        perf.gpuFinished(seconds: 0.006, late: false, upscaler: .pearl, kind: .picture, queued: 0.0002)
+        perf.tick(StreamPerf.Refresh(presentation: 2))
+        perf.drawingSubmitted(seconds: 0.0002, late: false, kind: .step)
+        perf.gpuFinished(seconds: 0.0005, late: false, kind: .step, queued: 0.0001)
+        perf.callbackBlocked(seconds: 0.003)
+        perf.flush(seconds: 1, thermal: .nominal, lowPower: false)
+        let line = lines.withLock { $0 }.first ?? ""
+        #expect(line.contains(" up=pearl "))
+        #expect(line.contains(" pic=1 step=1 gen=1 gpupic=6.00/6.00 gpustep=0.50/0.50 qwait=0.10/0.20 block=3.00/3.00/3.00 fast=0 "))
+    }
+
     @Test func presentationFeedbackCanArriveInALaterWindow() throws {
         let lines = Mutex<[String]>([])
         let perf = StreamPerf { line in lines.withLock { $0.append(line) } }

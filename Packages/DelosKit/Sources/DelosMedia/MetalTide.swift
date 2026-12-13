@@ -111,10 +111,10 @@ final class MetalTide {
         if next.startedOver || next.cut { fieldPicture = -1 }
         let anchor = held >= 2 && !failed ? next.anchor : nil
         // The camera's fast flag is the previous pair's (TideCamera.java:158-166); on a fast pair the motion runs in a command
-        // buffer of its own, whose search the CPU fits a camera to before the frame is drawn
+        // buffer of its own, whose search the CPU fits a camera to when it completes; the frame's buffer waits for it on the GPU
         let fast = anchor != nil && (cameraIfUsable()?.takeFast() ?? false)
         let first = fast ? (commandBuffer.commandQueue.makeCommandBuffer() ?? commandBuffer) : commandBuffer
-        guard let encoder = first.makeComputeCommandEncoder() else { return false }
+        guard let encoder = cache.computeEncoder(.tide, commandBuffer: first) else { return false }
         let measured = motion.luma(source: source, range: range, slot: slot, kernels: kernels, encoder: encoder)
         encoder.endEncoding()
         guard measured else {
@@ -199,13 +199,14 @@ final class MetalTide {
     }
 
     /// The motion of the current pair, once per pair (Tide.java:572-620). `first` holds everything before the camera's fit
-    /// and is committed here when it is not `last` (and waited for when the camera searched); the rest goes into `last`.
+    /// and is committed here when it is not `last`; the rest goes into `last`, which waits on the GPU for the fit when the
+    /// camera searched (``MetalTideCamera``): nothing here waits for the GPU.
     private func ensureMotion(first: any MTLCommandBuffer, last: any MTLCommandBuffer) -> Bool {
         if motionReady {
             if first !== last { first.commit() }
             return true
         }
-        guard let motion, let encoder = first.makeComputeCommandEncoder() else {
+        guard let motion, let encoder = cache.computeEncoder(.tide, commandBuffer: first) else {
             if first !== last { first.commit() }
             return false
         }
@@ -255,20 +256,17 @@ final class MetalTide {
             }
         }
         encoder.endEncoding()
+        var fit: MetalTideCamera.Fit?
         if first !== last {
-            if searched { camera?.encodeReadback(commandBuffer: first) }
+            if searched { fit = camera?.encodeFit(commandBuffer: first, sign: Self.sign) }
             first.commit()
-            if searched {
-                // Android reads the search back on its GL thread the same way (TideCamera.java:187-188)
-                first.waitUntilCompleted()
-                searched = first.status == .completed && (camera?.fit() ?? false)
-            }
         }
-        guard let late = last.makeComputeCommandEncoder() else { return false }
-        if searched, let camera {
+        if let fit { camera?.encodeFitWait(fit, commandBuffer: last) }
+        guard let late = cache.computeEncoder(.tide, commandBuffer: last) else { return false }
+        if let fit, let camera {
             let own = warpField(motion)
             fastReady = camera.encodeLadder(
-                own: own, olderLuma: motion.sharp[older], newerLuma: motion.sharp[newest], sign: Self.sign, encoder: late)
+                own: own, olderLuma: motion.sharp[older], newerLuma: motion.sharp[newest], fit: fit, encoder: late)
             if !fastReady {
                 cameraOff = true
                 self.camera = nil
@@ -320,7 +318,7 @@ final class MetalTide {
     private func drawDense(_ motion: TideMotion, tau: Float, commandBuffer: any MTLCommandBuffer) -> Bool {
         guard !denseOff else { return false }
         if tau == denseTau { return true }
-        guard let encoder = commandBuffer.makeComputeCommandEncoder() else { return false }
+        guard let encoder = cache.computeEncoder(.tide, commandBuffer: commandBuffer) else { return false }
         defer { encoder.endEncoding() }
         let uniforms = TideDenseUniforms(
             lumaSize: SIMD2(Float(motion.width), Float(motion.height)),

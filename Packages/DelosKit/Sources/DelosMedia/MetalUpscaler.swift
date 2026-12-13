@@ -7,6 +7,8 @@ enum GPUPass: Int, CaseIterable, Sendable {
     case conversion, pearl, sharpen, present
     /// Ambient mode's passes (``MetalAmbient``), together.
     case ambient
+    /// DELOS Tide's compute passes (``MetalTide``: luma, motion, camera, dense field), together.
+    case tide
 }
 
 /// Sees each pass descriptor before its encoder is made (to attach counter sample buffers, for example).

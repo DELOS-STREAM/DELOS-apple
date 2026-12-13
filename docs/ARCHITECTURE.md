@@ -1051,10 +1051,10 @@ and the picture itself comes as the last step: each picture is shown (1 − 1/st
 | Part | What it does |
 |---|---|
 | `FramePictureCadence` | Android's repeat test on the decoded planes (64 × 36 cells of `PictureChange`, Android's class of the grid, `TideDecisions.refinement`/`repeated`); only new game pictures enter the queue. It also sums the cells' mean difference (Android DIFF's G), which marks a cut |
-| `TidePlan` | Android's plan (`onRealFrame`, `hasStep`, `nextOffset`, `generate`): the smoothed game interval (`TideDecisions.smoothInterval`, an interval more than a quarter off is left out, two agreeing ones are a new rate), refreshes, steps, the anchor's time, and per refresh the step it shows; a step whose refresh passed is skipped. Apple: `anchorDelay` moves the anchor (then step 0) and every step by up to `maximumAnchorDelay` refreshes, so the picture's own step lands at the latest on the next picture's refresh |
+| `TidePlan` | Android's plan (`onRealFrame`, `hasStep`, `nextOffset`, `generate`): the smoothed game interval (`TideDecisions.smoothInterval`, an interval more than a quarter off is left out, two agreeing ones are a new rate), refreshes, steps, the anchor's time, and per refresh the step it shows; a step whose refresh passed is skipped. Apple: `anchorDelay` moves the anchor (then step 0) and every step by up to `maximumAnchorDelay` refreshes, so the picture's own step lands at the latest on the next picture's refresh; none when every refresh shows a step (60 fps at 2×, 30 fps at 4× on 120 Hz) |
 | `TideAnchorPacer` | Apple: how many refreshes the anchor waits (0 to 2), from the 90th percentile of the last 16 pictures' work time (the picture's refresh to the end of its anchor's GPU work); a shorter wait needs 2 ms more room |
 | `MetalTide` | The two newest pictures in a ring at the output's size (after colour conversion, the upscaler and Ambient mode, so generated frames keep them), and per pair: the block field, the pre-shift's second estimate and per-block choice, the 3 × 3 vector median, the best of nine, the camera's ladder on a fast pair and the still mask; per time τ the dense field (best of nine per luma texel by a 3 × 3 window cost on unblurred luma); then the frame (`tideInterpFragment`: the pair's field read where the newer picture's content comes from, both pictures moved there and blended τ : 1 − τ, the sample nearer its own picture where the two disagree by 16 to 48 of 255, both unmoved where the still mask says the content stands still) |
-| `MetalTideCamera` | On a pair whose previous pair's field was fast (mean length 20 luma px or 15 % at the search's edge, read a pair late), a 32 × 32 luma px block search over ±72 × ±56 luma px; `TideCamera.fitCamera` fits a robust homography to its 480 vectors on the CPU and each block keeps the camera's motion, the search's local vector or its own (the ladder) |
+| `MetalTideCamera` | On a pair whose previous pair's field was fast (mean length 20 luma px or 15 % at the search's edge, read a pair late), a 32 × 32 luma px block search over ±72 × ±56 luma px; `TideCamera.fitCamera` fits a robust homography to its 480 vectors on the CPU when the search's command buffer completes, and each block keeps the camera's motion, the search's local vector or its own (the ladder), whose command buffer waits for the fit on the GPU |
 | `TideShaders.metal` | Android's GLES passes as compute kernels with the same arithmetic and constants |
 
 **Technical limits** (the rest is Android's): Android's block vectors come from the Adreno driver's motion estimation
@@ -1062,8 +1062,11 @@ and the picture itself comes as the last step: each picture is shown (1 − 1/st
 gives one vector per 8 × 8 luma px block, the Odin driver's block and grid (120 × 67 for 1920 × 1080), and the
 pre-shift's second estimate is the same flow on the older luma moved by the shift. Its orientation is known, so there
 is no `orient()` pass. The pictures are at the output's size with the scale mode's viewport and crop, so the frame maps
-luma uv through them and blends the bars unmoved. A fast pair's camera search runs in a command buffer of its own that
-the drawing thread waits for before the fit (Android reads it back on its GL thread the same way); slow pairs never wait.
+luma uv through them and blends the bars unmoved. A fast pair's camera search runs in a command buffer of its own; its
+completion handler fits the camera into the ladder's uniforms and signals a shared event, and the drawing's command
+buffer waits for that event on the GPU before the ladder. Android reads the search back on its GL thread; the same wait
+on Apple's drawing thread held the display link's callbacks back (the drawing's encoding took 5-18 ms on fast pairs on
+the iPad, 2026-12-13), so nothing on the drawing thread waits for the GPU. The fit is the same pair's, as on Android.
 A new picture enters Tide when its refresh takes it from the queue, and its anchor is drawn in the same command buffer,
 so Android's "prepare the anchor when the picture arrives" (8421190bf) needs no separate step, as long as that work ends
 before the drawable's presentation, two refreshes after the display link's callback (`preferredFrameLatency` takes only
@@ -1078,7 +1081,13 @@ So when `TideAnchorPacer` says the work will not end in time, the refresh that t
 anchor is shown as step 0 one or two refreshes later and every step follows by as much: the frames stay evenly spaced
 and the picture is shown that much later, only while the GPU is that slow. The refresh before the picture's own step
 leaves a new picture in the queue, and the refresh of that step shows it before it takes the new picture (two command
-buffers, the step's first), so no picture loses its own step. Android's hold of a late
+buffers, the step's first), so no picture loses its own step. A plan that shows a step at every refresh (60 fps at 2× or
+30 fps at 4× on 120 Hz) never waits: the refresh that takes the next picture would have to draw the last step too, so a
+picture a refresh early cut that step and one a refresh late left a refresh with nothing new; on the iPad Pro (M5) at
+60 fps that waiting state also ran every GPU pass at about half speed (Pearl 3.7 → 8-9 ms) and so never ended: shown
+57-82 of 120 against 98-115 without it (AV1 and PyroWave, diagnostic logs of 2026-12-13). `PyroWaveTideBenchmark`
+(below) reproduces the gaps on the Mac by forcing the wait: 87 % of the refreshes showed something new instead of 100 %.
+Android's hold of a late
 picture for the game's grid (f9c284cda) applies only to its HDR presentation without a planned time; every Apple drawing
 targets its refresh, Android's scheduled path, where no picture is held. Android's Sharpen only fix (e95a43ae5) has no
 Apple counterpart: the upscaler request is part of every drawing, so a change applies at once. Not ported: the log's
@@ -1135,6 +1144,17 @@ fast as it takes them, and the GPU drew a picture in 0.07 ms median at 1080p and
 Those are throughput figures of the Mac, far above 120; per-picture times in a burst include waiting behind earlier
 pictures and the first 4K pictures include the session's warm-up, so they are not the latency of a live stream. The
 iPad's decoder and GPU were not measured.
+
+`PyroWaveTideBenchmark` (`DELOS_PYROWAVE_TIDE_BENCH=1`) streams a 1920 × 1200 10-bit HDR PyroWave picture at 60 fps
+(the tests' reference encoder, about 940 KB a frame, a texture moving 8 px a frame, ±2 ms arrival jitter) through
+`PyroWaveStream`'s GPU decoder into `MetalPipeline` with Lowest latency, DELOS Tide 2× and Pearl at supersampling 2, on
+the wall clock, with refreshes at 120 Hz drawing into drawables of its own (2752 × 2064 half float, the iPad Pro 13"
+panel), so the drawings run asynchronously and the anchor pacer runs as on a device. On the Mac M6 (2026-12-13): 99.5 to
+100 % of the refreshes showed a new frame (with Ambient mode and Remove letterboxing too); a picture's drawing took
+4.6-4.8 ms of GPU time (Pearl's pass 1.6, Ambient's 0.27, conversion 0.15), a step 0.3 ms, a PyroWave decode 0.8-1.0 ms,
+and a drawing waited 0.3 ms in the queue. Forcing the anchor to wait a refresh, as the iPad's pacer did, left 87 % of the
+refreshes with something new (164 drawings a second for 60 pictures, 15 two-refresh gaps a second) before
+`maximumAnchorDelay` allowed no wait at 60 fps at 2×, and none after.
 
 `MetalFrameDrawer` is tested against a CPU reference of the conversion with buffers in each range and depth, `FrameQueue`
 with a fake clock (order, tolerance, backlog, capacity, flush, lateness, peak, a stall that catches up, a stream

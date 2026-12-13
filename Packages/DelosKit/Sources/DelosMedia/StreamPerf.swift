@@ -11,7 +11,7 @@ import Synchronization
 /// One-off lines (``note(_:)``) say what the launch asked for and how the display was planned. Nothing is counted in
 /// release builds.
 ///
-///     StreamPerf req=120 link=120 in=119.8 gap=0 host=120.0 mbps=38.2 fecfail=0 oos=0 asm=0.90/2.10 submit=0.08/0.30/0.90 dec=120/120 decfail=0 decq=1 dect=3.10/4.00 queue=120 same=0 selected=120 shown=120 draw=120 drawfail=0 drop=0 full=0 skip=0 gpu-busy=0 repeat=0 wait=0.40 tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=2.40/6.80/31 encode=0.40/0.60 over=0 gpu=0.40/0.60 gpufail=0 late=0 prep=0 up=off conv=- pearl=- sharp=- present=0.30/0.50 rest=0.05/0.10 glass=120 lost=0 off=0.02/0.10 thermal=nominal lpm=0
+///     StreamPerf req=120 link=120 in=119.8 gap=0 host=120.0 mbps=38.2 fecfail=0 oos=0 asm=0.90/2.10 submit=0.08/0.30/0.90 dec=120/120 decfail=0 decq=1 dect=3.10/4.00 queue=120 same=0 selected=120 shown=120 draw=120 drawfail=0 drop=0 full=0 skip=0 gpu-busy=0 repeat=0 wait=0.40 tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=2.40/6.80/31 encode=0.40/0.60 over=0 gpu=0.40/0.60 gpufail=0 late=0 prep=0 up=off conv=- pearl=- sharp=- present=0.30/0.50 rest=0.05/0.10 amb=- tide=- pic=120 step=0 gen=0 gpupic=0.40/0.60 gpustep=- qwait=0.05/0.20 block=0.01/0.10/0.30 fast=0 glass=120 lost=0 off=0.02/0.10 thermal=nominal lpm=0
 ///
 /// - `req`: the frame rate the stream negotiated; `link`: the rate the display link asks for.
 /// - `in`: frames per second from the core; `gap`: frame numbers that never arrived; `host`: the rate the host encoded at
@@ -34,11 +34,17 @@ import Synchronization
 /// - `gpu`: summed command-buffer GPU durations, including intervening contention, not necessarily active shader time;
 ///   `gpufail`: failed command buffers; `late`: GPU completion after the estimated presentation time; `prep`: drawings
 ///   that only prepared DELOS Tide's pair because its anchor waits for a later refresh (``TideAnchorPacer``).
-/// - `up`: the upscaler that drew (`off`, `pearl`, `sharpen`). The drawing's passes
-///   (``GPUPassTimer``): `conv` the conversion to RGB, `pearl` DELOS Pearl's compute pass (deblocking, upscale, sharpen),
-///   `sharp` Sharpen only, `present` the pass into the drawable, `amb` Ambient mode's passes. Render samples cover the
-///   fragment stage, not the entire render pass. `rest` is unclassified residual command-buffer time, not a measurement of
-///   compositor work.
+/// - `up`: the upscaler of the last drawing of a picture (DELOS Tide's steps draw none and leave it as it was: `off`,
+///   `pearl`, `sharpen`). The drawing's passes (``GPUPassTimer``): `conv` the conversion to RGB, `pearl` DELOS Pearl's
+///   compute pass (deblocking, upscale, sharpen), `sharp` Sharpen only, `present` the pass into the drawable, `amb` Ambient
+///   mode's passes, `tide` DELOS Tide's compute (luma, motion, camera, dense field). Render samples cover the fragment
+///   stage, not the entire render pass; passes of one drawing may run side by side, so their sum can exceed `gpu`.
+///   `rest` is unclassified residual command-buffer time, not a measurement of compositor work.
+/// - `pic`, `step`: drawings of a new picture (with DELOS Tide: Pearl, the pair's motion and the anchor) and of DELOS
+///   Tide's steps between two pictures; `gen`: drawings that showed a generated frame; `gpupic`, `gpustep`: their GPU
+///   durations. `qwait`: from a drawing's commit to the start of its GPU work (waiting behind other work); `block`: how
+///   long a display link callback waited for another thread's drawing (median, 99th percentile, longest);
+///   `fast`: DELOS Tide's fast-camera pairs (``MetalTideCamera``).
 /// - `glass`: drawable callbacks with a positive system timestamp, including redraws; `lost`: callbacks reporting no
 ///   presentation; `off`: observed minus estimated presentation time. Simulators expose no presented time.
 ///
@@ -123,7 +129,17 @@ public final class StreamPerf: Sendable {
         var late = 0
         var prepared = 0
         var over = 0
-        /// The passes by ``GPUPass``'s order, then `fx` and `rest`.
+        /// Drawings by what they drew, their GPU durations, and how long their command buffers waited to start.
+        var pictureDrawings = 0
+        var stepDrawings = 0
+        var generatedDrawings = 0
+        var gpuPicture = Samples()
+        var gpuStep = Samples()
+        var queueWait = Samples()
+        /// How long display link callbacks waited for the drawing lock.
+        var blocked = Samples()
+        var fastPairs = 0
+        /// The passes by ``GPUPass``'s order, then `rest`.
         var passes = [Samples](repeating: Samples(), count: GPUPass.allCases.count + 1)
         var onGlass = 0
         var neverShown = 0
@@ -140,11 +156,23 @@ public final class StreamPerf: Sendable {
             next.assemble = assemble; next.submit = submit; next.decode = decode; next.lead = lead; next.budget = budget
             next.gpu = gpu; next.passes = passes; next.offTarget = offTarget; next.encode = encode
             next.lockMargin = lockMargin; next.lockWindow = lockWindow
+            next.gpuPicture = gpuPicture; next.gpuStep = gpuStep; next.queueWait = queueWait; next.blocked = blocked
             next.assemble.reset(); next.submit.reset(); next.decode.reset(); next.lead.reset(); next.budget.reset()
             next.gpu.reset(); next.offTarget.reset(); next.encode.reset(); next.lockMargin.reset(); next.lockWindow.reset()
+            next.gpuPicture.reset(); next.gpuStep.reset(); next.queueWait.reset(); next.blocked.reset()
             for index in next.passes.indices { next.passes[index].reset() }
             self = next
         }
+    }
+
+    /// What a drawing drew, for the per-kind counts.
+    enum DrawingKind {
+        /// A new picture (with DELOS Tide its pair's work and the anchor, or only the preparation of the pair).
+        case picture
+        /// One of DELOS Tide's steps between two pictures.
+        case step
+        /// The last picture again (a resize, the arrival, a changed setting).
+        case redraw
     }
 
     private struct State {
@@ -345,22 +373,43 @@ public final class StreamPerf: Sendable {
         }
     }
 
-    /// CPU encoding/submission, measured separately from the GPU and system presentation.
-    func drawingSubmitted(seconds: Double, late: Bool, prepared: Bool = false) {
+    /// CPU encoding/submission, measured separately from the GPU and system presentation. `kind`: what was drawn;
+    /// `generated`: it showed a frame DELOS Tide generated; `fastPair`: DELOS Tide searched a fast camera for it.
+    func drawingSubmitted(
+        seconds: Double, late: Bool, prepared: Bool = false, kind: DrawingKind = .picture, generated: Bool = false,
+        fastPair: Bool = false
+    ) {
         state.withLock { s in
             s.window.drawings += 1
             s.window.encode.add(max(0, seconds) * 1000)
             if late { s.window.over += 1 }
             if prepared { s.window.prepared += 1 }
+            switch kind {
+            case .picture: s.window.pictureDrawings += 1
+            case .step: s.window.stepDrawings += 1
+            case .redraw: break
+            }
+            if generated { s.window.generatedDrawings += 1 }
+            if fastPair { s.window.fastPairs += 1 }
         }
+    }
+
+    /// A display link callback waited `seconds` for the drawing lock.
+    func callbackBlocked(seconds: Double) {
+        state.withLock { $0.window.blocked.add(max(0, seconds) * 1000) }
     }
 
     func drawingFailed() {
         state.withLock { $0.window.drawingFailures += 1 }
     }
 
-    /// GPU completion. The CPU submission deadline is not a GPU deadline.
-    func gpuFinished(seconds: Double, late: Bool, failed: Bool = false, upscaler: UpscalerMode? = nil, passes: GPUPassTimes? = nil) {
+    /// GPU completion. The CPU submission deadline is not a GPU deadline. `upscaler`: the upscaler a picture's drawing ran
+    /// (nil: drawn directly); a step of DELOS Tide draws no picture and leaves the last one's. `queued`: from the commit to
+    /// the start of the GPU work.
+    func gpuFinished(
+        seconds: Double, late: Bool, failed: Bool = false, upscaler: UpscalerMode? = nil, passes: GPUPassTimes? = nil,
+        kind: DrawingKind = .picture, queued: Double? = nil
+    ) {
         state.withLock { s in
             guard !failed else {
                 s.window.gpuFailures += 1
@@ -368,7 +417,13 @@ public final class StreamPerf: Sendable {
             }
             s.window.gpu.add(seconds * 1000)
             if late { s.window.late += 1 }
-            s.upscaler = upscaler
+            switch kind {
+            case .picture: s.window.gpuPicture.add(seconds * 1000)
+            case .step: s.window.gpuStep.add(seconds * 1000)
+            case .redraw: break
+            }
+            if kind != .step { s.upscaler = upscaler }
+            if let queued { s.window.queueWait.add(max(0, queued) * 1000) }
             guard let passes else { return }
             for pass in GPUPass.allCases {
                 if let time = passes[pass] { s.window.passes[pass.rawValue].add(time * 1000) }
@@ -458,7 +513,9 @@ public final class StreamPerf: Sendable {
             + "encode=\(times(w.encode)) over=\(w.over) gpu=\(times(w.gpu)) gpufail=\(w.gpuFailures) late=\(w.late) prep=\(w.prepared) "
             + "up=\(upscaler.map(name) ?? "off") "
             + "conv=\(pass(.conversion)) pearl=\(pass(.pearl)) sharp=\(pass(.sharpen)) "
-            + "present=\(pass(.present)) rest=\(times(w.passes[extra])) amb=\(pass(.ambient)) "
+            + "present=\(pass(.present)) rest=\(times(w.passes[extra])) amb=\(pass(.ambient)) tide=\(pass(.tide)) "
+            + "pic=\(w.pictureDrawings) step=\(w.stepDrawings) gen=\(w.generatedDrawings) gpupic=\(times(w.gpuPicture)) "
+            + "gpustep=\(times(w.gpuStep)) qwait=\(times(w.queueWait)) block=\(times(w.blocked, max: true)) fast=\(w.fastPairs) "
             + "glass=\(w.onGlass) lost=\(w.neverShown) off=\(times(w.offTarget)) "
             + "thermal=\(name(thermal)) lpm=\(lowPower ? 1 : 0)"
     }

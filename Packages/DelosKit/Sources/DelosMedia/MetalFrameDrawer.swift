@@ -265,6 +265,9 @@ final class MetalFrameDrawer: @unchecked Sendable {
 
     func resetFrameGeneration() { tide?.reset() }
 
+    /// DELOS Tide's fast-camera pairs so far (``MetalTideCamera``), for the throughput line.
+    var tideFastPairs: Int { tide?.camera?.fastPairs ?? 0 }
+
     /// Ambient mode's letterbox trim is still easing: the picture needs drawing again even without a new frame.
     var ambientMoving: Bool { ambient?.moving ?? false }
 

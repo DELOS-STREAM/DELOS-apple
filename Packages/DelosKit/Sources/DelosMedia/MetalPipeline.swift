@@ -722,7 +722,10 @@ final class MetalPipeline: @unchecked Sendable {
     /// once (Android's late-latch presentation shows DELOS Tide's frames as well), and only the refresh the next real
     /// picture is expected at waits for it.
     func tick(_ tick: RefreshTick) {
+        let asked = perf == nil ? 0 : CACurrentMediaTime()
         drawing.lock()
+        // A frame decoded on another thread may be drawing (Phase lock and the late latch): the callback waits for it
+        if let perf { perf.callbackBlocked(seconds: CACurrentMediaTime() - asked) }
         let released = tickLocked(tick)
         // The refresh that ended gives its drawable back after the lock: releasing it may wait for the layer, and a frame
         // decoded meanwhile would find the lock taken
@@ -936,6 +939,7 @@ final class MetalPipeline: @unchecked Sendable {
             drawingFailed(work)
             return
         }
+        let fastBefore = drawer.tideFastPairs
         let drawn = drawer.draw(
             pixelBuffer, conversion: conversion, into: target, commandBuffer: commandBuffer, arrival: work.pose,
             scaleMode: work.scaleMode, topAligned: topAligned, upscale: work.upscale, generation: work.generation,
@@ -983,6 +987,8 @@ final class MetalPipeline: @unchecked Sendable {
         // The generation GPU time is the steps' between two pictures (Android times `generate()`, DelosOutput.java:1026-1031)
         let generated = drawer.tideGenerated && step
         let anchor = tick.drawable == nil ? nil : AnchorTiming(work, taken: now)
+        let kind: StreamPerf.DrawingKind = step ? .step : work.due != nil ? .picture : .redraw
+        let committing = CACurrentMediaTime()
         commandBuffer.addCompletedHandler { [weak self, perf] buffer in
             let succeeded = buffer.status == .completed
             let late = succeeded && onDisplay && timing.gpuFinishedLate(at: buffer.gpuEndTime)
@@ -1011,7 +1017,8 @@ final class MetalPipeline: @unchecked Sendable {
             guard let perf else { return }
             perf.gpuFinished(
                 seconds: total, late: late, failed: !succeeded, upscaler: mode,
-                passes: succeeded ? passes.flatMap { timer?.times(of: $0) } : nil)
+                passes: succeeded ? passes.flatMap { timer?.times(of: $0) } : nil, kind: kind,
+                queued: succeeded ? buffer.gpuStartTime - committing : nil)
         }
         commandBuffer.commit()
         let submitted = clock()
@@ -1022,7 +1029,8 @@ final class MetalPipeline: @unchecked Sendable {
         }
         if parks { state.withLock { $0.encodeTimes.add(submitted - timing.callback) } }
         perf?.drawingSubmitted(
-            seconds: submitted - timing.callback, late: onDisplay && timing.submittedLate(at: submitted), prepared: prepares)
+            seconds: submitted - timing.callback, late: onDisplay && timing.submittedLate(at: submitted), prepared: prepares,
+            kind: kind, generated: onDisplay && drawer.tideGenerated, fastPair: drawer.tideFastPairs > fastBefore)
         if tick.drawable == nil {
             commandBuffer.waitUntilCompleted()
             _ = drawingPresented(

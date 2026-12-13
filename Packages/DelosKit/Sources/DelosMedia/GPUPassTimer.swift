@@ -45,7 +45,7 @@ final class GPUPassTimer: GPUPassObserver, @unchecked Sendable {
     }
 
     /// Passes of one drawing that are timed (two samples each); further ones are not.
-    static let passesPerDrawing = 8
+    static let passesPerDrawing = 12
     /// Drawings whose samples are kept apart: more than are ever in flight.
     static let drawings = 8
 
