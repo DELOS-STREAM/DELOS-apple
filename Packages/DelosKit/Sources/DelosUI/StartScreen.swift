@@ -726,6 +726,7 @@ public struct DelosRoot: View {
                 if await DemoHarness.secondaryClick(step.command, router: router) { continue }
                 if DemoHarness.tap(step.command, navigator: navigator, router: router) { continue }
                 if DemoHarness.hover(step.command) { continue }
+                if await DemoHarness.hold(step.command, router: router) { continue }
                 if let command = DemoHarness.command(step.command) { router.route(command, repeatCount: 0) }
             }
         }

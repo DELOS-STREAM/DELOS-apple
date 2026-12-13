@@ -38,8 +38,8 @@ public final class MenuInput {
     nonisolated static let pressThreshold: Float = 0.5
     nonisolated static let releaseThreshold: Float = 0.3
     /// Android's key repeat (`ViewConfiguration`): the first repeat after the long-press time, then at the repeat delay.
-    nonisolated static let repeatAfter = Duration.milliseconds(500)
-    nonisolated static let repeatEvery = Duration.milliseconds(50)
+    public nonisolated static let repeatAfter = Duration.milliseconds(500)
+    public nonisolated static let repeatEvery = Duration.milliseconds(50)
 
     /// The commands tvOS has no event for: the left menu button, X, Y, L1 and R1. A controller's directions, A and Menu
     /// reach the app as the system's move, select and exit commands.

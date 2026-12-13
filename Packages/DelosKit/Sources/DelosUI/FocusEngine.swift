@@ -328,6 +328,8 @@ public final class FocusModel {
 
     /// The items that are registered and where they are (global points): what the navigation audit's tests walk.
     var registeredFrames: [AnyHashable: CGRect] { frames }
+    /// The scroll viewports the registered items lie in (global points), for the items inside one.
+    var registeredClips: [AnyHashable: CGRect] { clips }
 
     /// The cue of A on the focused item (``FocusItem/init(id:model:moves:clickCue:action:tap:content:)``): SELECT unless
     /// the item names another or none. Whoever routes A plays it with ``Feedback/activate(_:_:)``.

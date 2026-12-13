@@ -15,8 +15,11 @@ struct PlayStationSettingsScreen: View {
     @Environment(Toasts.self) private var toasts: Toasts?
     @Environment(Layers.self) private var layers: Layers?
     /// One store for the screen's life: the controller's commands run in a closure installed once, and a store made anew
-    /// with every view value left them writing to one the screen no longer showed (Left and Right did not seem to work).
-    @State private var settings: PlayStationSettings
+    /// with every view value left them writing to one the screen no longer showed (Left and Right did not seem to work). It
+    /// is made on its first read, not here: the root makes this view value again with every focus step, and a store made
+    /// each time (it registers the console's defaults) took about 50 ms a step, which a held D-pad turned into a stutter.
+    @State private var store: Store
+    private var settings: PlayStationSettings { store.settings }
     @State private var tab = 0
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
@@ -44,7 +47,7 @@ struct PlayStationSettingsScreen: View {
         self.navigator = navigator
         self.ps5 = ps5
         self.supportsHDR = supportsHDR
-        _settings = State(wrappedValue: settings ?? PlayStationSettings(ps5: ps5))
+        _store = State(wrappedValue: Store { settings ?? PlayStationSettings(ps5: ps5) })
         if let back = Self.returnTo {
             Self.returnTo = nil
             _tab = State(wrappedValue: back.tab)
@@ -53,6 +56,13 @@ struct PlayStationSettingsScreen: View {
     }
 
     static let space = "ps-settings"
+
+    /// Holds the screen's ``PlayStationSettings``, made on the first read: cheap to make with every view value.
+    @MainActor final class Store {
+        private let make: () -> PlayStationSettings
+        private(set) lazy var settings = make()
+        init(_ make: @escaping () -> PlayStationSettings) { self.make = make }
+    }
 
     private var tabs: [TabSpec<Int>] {
         // Appearance last, after Controls and Audio, as in Settings on a PC, with its name and icon
@@ -113,7 +123,9 @@ struct PlayStationSettingsScreen: View {
         .onDisappear { navigator.releaseInput(focus) }
     }
     private var list: some View {
-        // Worked out once per body; a heading opens each section (PsSettingsScreen.kt:160-166)
+        // Worked out once per body; a heading opens each section (PsSettingsScreen.kt:160-166). The list is Settings' own
+        // (`SettingRowList` on Android, PsSettingsScreen.kt:160-170): one plate glides between the rows, the same padding, fades
+        // and scroll margins; the rows report their frames in the content, where the scroll reads them
         let rows = self.rows
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
@@ -123,18 +135,40 @@ struct PlayStationSettingsScreen: View {
                     }
                     FocusItem(id: row.id, model: focus, clickCue: row.value.pressCue, action: { activate(row) },
                               tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { on in
-                        SettingRowView(row: row, focused: on, compact: stage.compact, onSlide: { value in
+                        SettingRowView(row: row, focused: on, hostedPlate: true, entrance: min(index, Motion.staggerCap), onSlide: { value in
                             focus.focus(AnyHashable(row.id))
                             slide(row.id, value)
                         }, onStep: { direction in steppedByTouch(row, direction) })
                     }
                     .accessibilityStepper(row.adjustable) { direction in steppedByTouch(row, direction) }
+                    .id(row.id)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { rowFrames[row.id] = $0 }
                     .reportsRowFrame(row.id)
                 }
-            }.padding(stage.px(18))
+            }
+            .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
+                GeometryReader { proxy in
+                    let anchor = (focus.focused as? String).flatMap { anchors[$0] }
+                    SettingsFocusPlate(target: anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }, entrance: anchor?.entrance)
+                        .id(tab)
+                }
+            }
+            // Room for the focused row's scale and glow, which the scroll view would cut
+            .padding(.horizontal, stage.px(18))
+            .padding(.top, stage.px(14))
+            .padding(.bottom, stage.px(140))
+            .focusDrivenScroll()
+            .coordinateSpace(.named(SettingsListScroll.contentSpace))
+            // A tab that is switched starts a new entrance
+            .entranceScope()
+            .id(tab)
         }
-        .settingsListScroll(focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: tab, fadeTop: 14, fadeBottom: 90, compact: stage.compact)
+        .settingsListScroll(
+            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(tab),
+            fadeTop: stage.compact ? SettingsLayout.compactFadeTop : SettingsLayout.fadeTop,
+            fadeBottom: stage.compact ? SettingsLayout.compactFadeBottom : SettingsLayout.fadeBottom,
+            compact: stage.compact)
+        .frame(maxWidth: .infinity)
     }
     private var help: some View {
         VStack(alignment: .leading, spacing: stage.px(10)) {
@@ -393,7 +427,10 @@ struct PlayStationSettingsScreen: View {
     /// Each tab's rows in order.
     static var tabKeys: [[String]] { tabSections.map { $0.flatMap(\.keys) } }
 
-    private var rows: [SettingRow] {
+    private var rows: [SettingRow] { rows(tab: tab) }
+
+    /// The rows of the tab [tab], each in its section.
+    func rows(tab: Int) -> [SettingRow] {
         Self.tabSections[tab].flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
                 guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr), Self.shows(key, ps5: ps5),
@@ -500,10 +537,9 @@ struct PlayStationSettingsScreen: View {
             value = .choice(label: labels[index], options: labels, selected: index)
         } else if case let .slider(range, step, divisor, unit) = spec.kind { value = .slider(value: settings.integer(key), range: range, step: step, divisor: divisor, unit: unit) }
         else { value = .toggle(settings.bool(key)) }
-        let label = key == "list_rumble_feel" ? L("stream_menu_row_rumble_feel") : key == "checkbox_enable_rumble" ? L("title_enable_rumble") : spec.label
         var help = key == "seekbar_bitrate_kbps" ? L("ps_settings_bitrate_zones") : PlayStationSettingsHelp.key(for: key).map { L($0) } ?? spec.help ?? L("ps_settings_note")
         if case .choice(let current, _, _) = value { help = "\(current)\n\n\(help)" }
-        var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: label, value: value, help: help, enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
+        var row = SettingRow(id: key, tab: .stream, section: "", icon: spec.icon, label: spec.label, value: value, help: help, enabled: (key != "seekbar_bitrate_kbps" || !settings.autoBitrate) && (spec.dependency.map { settings.bool($0) } ?? true))
         if key == "seekbar_bitrate_kbps" {
             row.sliderZones = [
                 SliderZone(limit: settings.idealBitrateKbps, color: .onlineGreen),

@@ -76,6 +76,9 @@ simulator takes no scripted touch drag. The input commands change only the kind 
 the pointer through the recognizer the window holds (`InputKindProbe`), `pad` is a controller's button press (`-DelosDemoInput
 controller -DelosDemoCommands "w4 touch"` shows a touch with a pad connected). `sh tools/sim-walkthrough.sh ipad home /tmp/home.png -DelosDemoCommands "w3 menu"` builds, creates a
 fresh simulator, launches the demo on that screen, saves an upright screenshot and deletes the simulator.
+`-DelosScreen pssettings` opens a PS5's settings as the console's menu does. The script's `hold-up` and `hold-down` hold a
+direction for two seconds at the controller's repeat pace; on iOS the frame times of the hold are logged under the category
+`OverviewMotion` (`hitches=` counts frames over 1.5 refreshes), the measure for a held D-pad's smoothness.
 The offline stream dock is `-DelosScreen psdock -DelosPlayStationDemo YES -DelosPlayStationDock YES`.
 Add `-DelosCameraDemo YES` for the PC camera layout over a generated picture; `-DelosCameraFrame 0.03`, `0.2`, or `0.65`
 freezes the capture effect at that fraction of its run. These are visual fixtures, not a claimed capture or Photos save.

@@ -12,7 +12,8 @@ import UniformTypeIdentifiers
 /// router, so every screen can be opened with real-looking content in a simulator. Nothing here touches the network, the
 /// client identity or the real pairing data: the PC has no address, the stores are a separate suite, the artwork a temporary directory.
 ///   -DelosDemo YES                      the fake PC and its library, a profile
-///   -DelosScreen <name>                 (with -DelosDemo) start (default), home, devices, profile, pair, settings:<tab>, artwork, appsettings, osc, stats
+///   -DelosScreen <name>                 (with -DelosDemo) start (default), home, devices, profile, pair, settings:<tab>, artwork, appsettings, osc, stats,
+///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
@@ -25,6 +26,8 @@ import UniformTypeIdentifiers
 ///                                       which has no focus yet: a finger's first tap there);
 ///                                       hover-left, hover-right, hover-up, hover-down (the pointer moves onto the item beside
 ///                                       the focused one that way and focuses it; nothing scrolls)
+///                                       hold-up, hold-down (the direction held 2 s, repeating at ``MenuInput``'s pace; on iOS the
+///                                       frame times of the hold and its settling are logged under the category `OverviewMotion`)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
 ///   -DelosDemoProblem YES               the offer to report a crash of the last run (``ProblemOfferCard``) over the first screen
@@ -127,6 +130,7 @@ enum DemoHarness {
         case "devices": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.devices, focus: actions.devicesFocus())
         case "profile": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.profile, focus: "change-avatar")
         case "pair": navigator.push(.pair, focus: "address")
+        case "pssettings": navigator.push(.playStationSettings(ps5: true))
         case "artwork":
             navigator.openHome(hostID: hostID)
             navigator.push(.artwork(hostID: hostID, appID: 2), focus: ArtworkScreen.firstFocus)
@@ -264,6 +268,31 @@ enum DemoHarness {
     @MainActor static func streamMenu(_ name: String, navigator: Navigator, router: ShellRouter) -> Bool {
         guard name == "streammenu" else { return false }
         if case .stream = navigator.current { router.route(.options, repeatCount: 0, fromRemote: true) }
+        return true
+    }
+
+    /// `hold-<direction>`: the direction held for two seconds and let go, its repeats routed at ``MenuInput``'s pace (the
+    /// press, a repeat after ``MenuInput/repeatAfter``, then every ``MenuInput/repeatEvery``). On iOS the frame times of the
+    /// hold and the second after it (the scroll settling) are logged as `hold-<direction>` (``OverviewFrameLog``). True
+    /// when [name] was one.
+    @MainActor static func hold(_ name: String, router: ShellRouter) async -> Bool {
+        guard name.hasPrefix("hold-"), let command = command(String(name.dropFirst(5))) else { return false }
+        #if canImport(UIKit)
+        OverviewFrameLog.shared.start(name)
+        #endif
+        let end = ContinuousClock.now + .seconds(2)
+        router.route(command, repeatCount: 0)
+        try? await Task.sleep(for: MenuInput.repeatAfter)
+        var count = 1
+        while ContinuousClock.now < end {
+            router.route(command, repeatCount: count)
+            count += 1
+            try? await Task.sleep(for: MenuInput.repeatEvery)
+        }
+        try? await Task.sleep(for: .seconds(1))
+        #if canImport(UIKit)
+        OverviewFrameLog.shared.stop()
+        #endif
         return true
     }
 

@@ -1,0 +1,90 @@
+#if os(macOS)
+import DelosData
+import SwiftUI
+import Testing
+@testable import DelosUI
+
+/// The settings lists as a controller walks them, on an iPad 13" and on iPhones (owner, 2026-12-13): a list opens at its
+/// top with the first row and its heading in view, every focused row stays inside the list, and the last row brings the
+/// list to its very end, so no fade lies over its glow.
+@MainActor @Suite struct SettingsListScrollTests {
+    nonisolated static let devices = TestDevice.all.filter { $0.name == "iPad landscape" || $0.name.hasPrefix("iPhone") }
+
+    /// A few turns of the main loop: the list has laid out and scrolled after a press (reduced motion: at once).
+    private func layout(_ shell: ShellHarness) async {
+        var turns = 0
+        await shell.host.until { turns += 1; return turns > 8 }
+    }
+
+    private func frame(_ shell: ShellHarness) -> (row: CGRect, list: CGRect)? {
+        guard let id = shell.navigator.focus.focused, let row = shell.navigator.focus.registeredFrames[id],
+              let list = shell.navigator.focus.registeredClips[id] else { return nil }
+        return (row, list)
+    }
+
+    /// Walks the tab's rows from its first to its last and back: each focused row lies inside the list, the last one with the
+    /// list scrolled to its end (more room under it than the scroll's margin), the first one where it opened.
+    private func walk(_ shell: ShellHarness, _ name: String) async {
+        let scale = shell.host.stage.scale
+        let after = (shell.host.stage.compact ? SettingsScrollMotion.compactAfter : SettingsScrollMotion.after) * scale
+        guard let first = frame(shell) else { Issue.record("\(name): no focused row"); return }
+        #expect(first.row.minY - first.list.minY >= SettingsLayout.sectionHeading * scale - 1, "\(name): the first row opens under its heading")
+        var last = first
+        while true {
+            let was = shell.focused
+            shell.press(.down)
+            await layout(shell)
+            guard shell.focused != was, let now = frame(shell) else { break }
+            #expect(now.row.minY >= now.list.minY - 1 && now.row.maxY <= now.list.maxY + 1, "\(name): \(shell.focused ?? "") inside the list")
+            last = now
+        }
+        if last.row != first.row {
+            #expect(last.list.maxY - last.row.maxY > after + 1, "\(name): the last row brings the list to its end")
+        }
+        while true {
+            let was = shell.focused
+            shell.press(.up)
+            await layout(shell)
+            guard shell.focused != was, let now = frame(shell) else { break }
+            last = now
+        }
+        #expect(abs(last.row.minY - first.row.minY) < 1, "\(name): back at the first row, the list is at its top")
+    }
+
+    @Test(arguments: devices) func thePlayStationSettingsOpenAtTheTopAndReachEveryRow(_ d: TestDevice) async {
+        let shell = ShellHarness(device: d, root: .playStationSettings(ps5: true))
+        await shell.host.until { shell.focused == "list_resolution" && frame(shell) != nil }
+        shell.letGatesPass()
+        // The scroll has had its time: the first row is still where the list opened it
+        let opened = frame(shell)
+        await layout(shell)
+        #expect(frame(shell)?.row == opened?.row, "\(d.name): the list did not scroll when it opened")
+        for tab in PlayStationSettingsScreen.tabSections.indices {
+            await walk(shell, "\(d.name) PS tab \(tab)")
+            shell.press(.nextTab)
+            await layout(shell)
+        }
+    }
+
+    @Test(arguments: devices) func settingsOnAPCReachEveryRowOfItsStreamTab(_ d: TestDevice) async {
+        let shell = ShellHarness(device: d, root: .settings)
+        await shell.host.until { shell.focused == SettingsScreen.firstRow(.stream) && frame(shell) != nil }
+        shell.letGatesPass()
+        await walk(shell, "\(d.name) Settings")
+    }
+
+    /// Every row of a console's settings has its title and its text, on a PS5 and on a PS4 (Controls → Rumble once showed an
+    /// empty row under Controller rumble intensity).
+    @Test func everyPlayStationRowHasATitle() {
+        for ps5 in [true, false] {
+            let screen = PlayStationSettingsScreen(focus: FocusModel(), navigator: Navigator(root: .start), ps5: ps5, supportsHDR: true)
+            for tab in PlayStationSettingsScreen.tabSections.indices {
+                for row in screen.rows(tab: tab) {
+                    #expect(!row.label.isEmpty && !row.label.contains("_"), "PS\(ps5 ? 5 : 4) \(row.id)")
+                    #expect(!row.help.isEmpty, "PS\(ps5 ? 5 : 4) \(row.id)")
+                }
+            }
+        }
+    }
+}
+#endif
