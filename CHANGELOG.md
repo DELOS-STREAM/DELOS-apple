@@ -51,7 +51,7 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   screens that reach them. Until you pick a resolution, iPad, Apple TV and Mac stream at 1080p and iPhone at a lighter 720p, in your screen's shape.
 - **Camera cutout**: On an iPhone with a notch or the Dynamic Island, the Camera cutout setting under Display → Picture
   can keep the game beside the cutout, or draw it under the cutout with Whole screen. (requested on Discord)
-- **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre, a small neural network we trained ourselves, keeps edges,
+- **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre 2, a small neural network we trained ourselves, keeps edges,
   text and fine detail sharp while calming the blocks and noise of compression. It sharpens edges a little less than before,
   with less halo, and keeps the fine texture of surfaces, on small and big screens alike. Sharpen only and supersampling
   are there too.
