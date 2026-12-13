@@ -2,20 +2,22 @@ import DelosCore
 import DelosData
 import DelosMedia
 import Foundation
+import QuartzCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// The statistics overlay as approved in `build/stats-proto` (DELOS for Android `StatsOverlay`, StatsOverlay.kt:79-150, #162):
-/// Full is the C panel (660 stage px, Android's flat 62 % plate with an accent wash, the frame-time trace, grouped
-/// two-column readings) in the profile's corner (`ui_stats_position`); Compact the F notch (Android's 72 % plate, the sign,
-/// four pins, then every other reading in one endless swipeable row; owner 2026-12-10) hanging from the top edge. Full's
-/// readings have fixed right-aligned JetBrains Mono slots, Compact's their own width; an unavailable one shows "—", and a
-/// reading the stream cannot have is left out (``statsApplicable``).
+/// Full is the C panel (660 stage px, a 62 % plate of Liquid Glass with an accent wash, the frame-time trace, grouped
+/// two-column readings) in the profile's corner (`ui_stats_position`); Compact the F notch (frosted glass, the sign, four
+/// pins, then every other reading in one endless swipeable row; owner 2026-12-10) hanging from the top edge. Full's readings
+/// have fixed right-aligned JetBrains Mono slots, Compact's their own width; an unavailable one shows "—", and a reading the
+/// stream cannot have is left out (``statsApplicable``).
 ///
-/// Cheap over the running stream (2026-12-13): no blur of the video behind either plate. A live backdrop blur or Liquid Glass
-/// is drawn again by the system at every refresh the video changes; in the iPad test with DELOS Tide where the overlay was
-/// read, every GPU pass of the stream took about four times as long and each game picture missed its refresh (the overlay as
-/// the cause is inferred, docs/ARCHITECTURE.md "Stream statistics"). The readings change once a second, Full draws only then
-/// and while it moves, and Compact's row moves at most ``StatsRow/frameRate`` times a second.
+/// Light over the running stream (owner, 2026-12-13: the glass stays, its cost goes): the readings change once a second and
+/// Full draws only then and while it moves; Compact's row moves at most ``StatsRow/frameRate`` times a second, and a move only
+/// shifts the row (``StatsShift``) without building or laying out its readings again.
 ///
 /// [motion] is the panel's appearing and going and Full's roll-up under the open menu (``StatsMotion``); [ticker] is where
 /// Compact's row stands.
@@ -55,6 +57,7 @@ struct StreamStatsOverlay: View {
                 }
             }
         }
+        .environment(\.glassOverMedia, true)
     }
 
     // MARK: Shared
@@ -180,8 +183,7 @@ struct StreamStatsOverlay: View {
         .frame(width: spx(M.statsFullWidth))
         .background {
             ZStack {
-                // Android's flat 62 % plate: no glass over the moving stream (see the type's comment)
-                shape.fill(colors.bg.opacity(0.62).color)
+                GlassShape(shape, tint: colors.bg.opacity(0.62), role: .panel)
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 1)],
                     startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)))
@@ -430,7 +432,9 @@ struct StreamStatsOverlay: View {
         .frame(maxWidth: .infinity, minHeight: px(M.statsCompactHeight), alignment: .leading)
         .background {
             ZStack {
-                // Android's 72 % plate, without a blur of the moving stream behind it (see the type's comment)
+                // Frosted glass as Android's notch window (owner, 2026-12-06: Liquid Glass did not suit the notch; Full keeps it): the
+                // system's blur under Android's 72 % plate
+                shape.fill(.ultraThinMaterial)
                 shape.fill(colors.bg.opacity(0.72).color)
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
@@ -469,24 +473,29 @@ private struct StatsRow<Content: View>: View {
     @State private var unit: CGFloat = 0
     @State private var window: CGFloat = 0
     @State private var dragging = false
+    @State private var clock = StatsRowClock()
 
     /// The most times a second the row moves: a step of about 1.8 stage px at its speed, not every refresh of the display.
     static var frameRate: Double { 30 }
 
     var body: some View {
         let runs = unit > window && window > 0
+        let moving = runs && (speed != 0 || dragging)
+        // The copies are built once per update of the readings; a move of the clock only shifts them (StatsShifted), so it
+        // neither builds nor lays out the readings again
+        let track = StatsTrack {
+            content().fixedSize().coordinateSpace(.named(statsCopySpace))
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unit = $0 }
+            if runs { content().fixedSize().coordinateSpace(.named(statsCopySpace)) }
+        }
         // The row lies over the slot, so its own width never widens the notch; the slot is what the pins leave
         Color.clear
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             .overlay(alignment: .leading) {
-                TimelineView(.animation(minimumInterval: 1 / Self.frameRate, paused: !runs || (speed == 0 && !dragging))) { timeline in
-                    StatsTrack(ticker: ticker, now: timeline.date.timeIntervalSinceReferenceDate, speed: speed, runs: runs) {
-                        content().fixedSize().coordinateSpace(.named(statsCopySpace))
-                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unit = $0 }
-                        if runs { content().fixedSize().coordinateSpace(.named(statsCopySpace)) }
-                    }
-                }
+                StatsShifted(track: track, clock: clock, ticker: ticker, speed: speed, length: runs ? Double(unit) : 0)
             }
+            .onChange(of: moving, initial: true) { _, moving in clock.run(moving, rate: Self.frameRate) }
+            .onDisappear { clock.run(false, rate: Self.frameRate) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { window = $0 }
         .clipped()
         .mask {
@@ -522,15 +531,63 @@ private struct StatsRow<Content: View>: View {
 /// The coordinate space of one copy of Compact's row, where its readings say where they end (``StatsTicker/placed(key:end:)``).
 private let statsCopySpace = "statsRowCopy"
 
-/// Compact's copies of the row end to end, at the ticker's offset. The offset is taken while placing, after the readings are
-/// measured, so a reading that grew in this update moves the row on in the same frame (``StatsTicker/slot(key:width:pinned:scale:)``),
-/// never a frame late. SwiftUI lays out on the main actor, where the ticker lives.
-private struct StatsTrack: Layout {
+/// Compact's row moved to [clock]'s time. Only this view's body runs at a move: [track] is the same view as before, so its
+/// readings are neither built nor laid out again, and its geometry group keeps the move from going down to each reading.
+/// (2026-12-13, StatsOverlayCostBench on the Mac: a timeline anywhere in the row built the whole row again at every tick,
+/// 25-30 ms of the main thread each, about 850 ms a second; with this clock about 50.)
+private struct StatsShifted<Track: View>: View {
+    let track: Track
+    let clock: StatsRowClock
     let ticker: StatsTicker
-    let now: Double
     let speed: Double
-    let runs: Bool
+    let length: Double
 
+    var body: some View {
+        track.geometryGroup().modifier(StatsShift(ticker: ticker, now: clock.now, speed: speed, length: length))
+    }
+}
+
+/// The clock of Compact's row: a display link at most [run]'s rate a second, so each move lands on a frame of the display.
+@MainActor @Observable
+private final class StatsRowClock {
+    private(set) var now = Date().timeIntervalSinceReferenceDate
+    @ObservationIgnored private var link: CADisplayLink?
+    @ObservationIgnored private lazy var target = StatsLinkTarget { [weak self] in
+        self?.now = Date().timeIntervalSinceReferenceDate
+    }
+
+    /// Starts ([on]) or stops the clock.
+    func run(_ on: Bool, rate: Double) {
+        guard on else {
+            link?.invalidate()
+            link = nil
+            return
+        }
+        guard link == nil else { return }
+        #if os(macOS)
+        guard let link = NSScreen.main?.displayLink(target: target, selector: #selector(StatsLinkTarget.tick)) else { return }
+        #else
+        let link = CADisplayLink(target: target, selector: #selector(StatsLinkTarget.tick))
+        #endif
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(rate), maximum: Float(rate), preferred: Float(rate))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+}
+
+/// The display link's target (it keeps its target alive, so not the clock itself).
+private final class StatsLinkTarget: NSObject {
+    private let action: @MainActor () -> Void
+
+    init(_ action: @escaping @MainActor () -> Void) {
+        self.action = action
+    }
+
+    @MainActor @objc func tick() { action() }
+}
+
+/// Compact's copies of the row end to end; ``StatsShift`` moves them.
+private struct StatsTrack: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         subviews.reduce(.zero) { size, view in
             let own = view.sizeThatFits(.unspecified)
@@ -539,13 +596,35 @@ private struct StatsTrack: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let unit = Double(subviews.first?.sizeThatFits(.unspecified).width ?? 0)
-        let (ticker, now, speed) = (ticker, now, speed)
-        var x = bounds.minX - (runs ? CGFloat(MainActor.assumeIsolated { ticker.advance(now: now, speed: speed, length: unit) }) : 0)
+        var x = bounds.minX
         for view in subviews {
             view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: .unspecified)
             x += view.sizeThatFits(.unspecified).width
         }
+    }
+}
+
+/// Compact's row at the ticker's offset at [now], within one copy of [length] points (0: the row stands, everything fits). A
+/// geometry effect: a move of the clock changes only the row's transform, the readings are neither built nor laid out again.
+/// The offset is taken once the readings are measured, so a reading that grew in this update moves the row on in the same
+/// frame (``StatsTicker/slot(key:width:pinned:scale:)``), never a frame late. SwiftUI applies it on the main actor, where the
+/// ticker lives.
+private struct StatsShift: GeometryEffect {
+    let ticker: StatsTicker
+    var now: Double
+    let speed: Double
+    let length: Double
+
+    var animatableData: EmptyAnimatableData {
+        get { EmptyAnimatableData() }
+        set {}
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        guard length > 0 else { return ProjectionTransform() }
+        let (ticker, now, speed, length) = (ticker, now, speed, length)
+        let offset = MainActor.assumeIsolated { ticker.advance(now: now, speed: speed, length: length) }
+        return ProjectionTransform(CGAffineTransform(translationX: -CGFloat(offset), y: 0))
     }
 }
 

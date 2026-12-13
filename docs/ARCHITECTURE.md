@@ -1315,27 +1315,29 @@ then off again; its pill says Off, On or Compact. `StreamStatsOverlay` is DELOS 
 (`StatsOverlay.kt`), ported 1:1:
 
 - **Full** is the C panel in the profile's corner (`ui_stats_position`), 46 px plus the safe area from the edges: 660 stage
-  px wide (grown with the interface scale), Android's flat 62 % plate with an accent wash, the header (title, the
+  px wide (grown with the interface scale), a 62 % plate of panel Liquid Glass with an accent wash, the header (title, the
   total latency and the drawn FPS), the trace of the last 42 real presentation intervals around the target, and the readings in groups
   (Frame cadence, Latency · client path, Link, Format & output).
-- **Compact** is the F notch hanging from the top edge, a fixed 64 px of Android's 72 % plate with labels 16, readings 22 and the
+- **Compact** is the F notch hanging from the top edge, a fixed 64 px of frosted glass with labels 16, readings 22 and the
   four pinned readings (Drawn, or "FPS 60 / 120" with DELOS Tide; Ping; Total latency; Frame loss) 24 px. Every other
   reading runs in one endless row to the left at 55 stage px a second (`StatsRow`, `statsRow`), moved at most 30 times a
-  second (`StatsRow.frameRate`, Android `STATS_ROW_FRAME_NS`), faded over 64 px at both ends,
+  second on the display's frames (`StatsRow.frameRate`, a display link, `StatsRowClock`; Android `STATS_ROW_FRAME_NS`), faded
+  over 64 px at both ends,
   with its group tags; a swipe moves it either way and it runs on 5 s later (`StatsTicker`, Android `StatsTicker`); with
   reduced motion it stays still and only a swipe moves it. Only the row takes touches.
-- **Cheap over the stream** (2026-12-13): neither plate blurs the video behind it. Liquid Glass (Full) and the frosted
-  material (Compact, Android's window blur) are drawn again by the system at every refresh the video changes. On the
-  iPad Pro M5 with DELOS Tide 2× and DELOS Pearl, in most seconds of the owner's test (he read the total latency from the
-  overlay) every GPU pass of the stream took about four times as long as in the others (Pearl 13-14 ms instead of 3.5,
-  Tide's copy step 9 ms) and every game picture missed its refresh (one refresh late: uneven 1-3 steps and 8-17 ms more
-  latency); the same drawings take 3.7 ms on the Mac. That the overlay caused it is an inference, not measured on the
-  iPad. The readings change once a second; Full draws only then and while it moves.
+- **Light over the stream** (owner, 2026-12-13: the glass stays, its cost goes). The readings change once a second; Full
+  draws only then and while it moves. A move of Compact's row changes only its transform: the clock is a display link
+  outside the view tree (`StatsRowClock`) read by one small view (`StatsShifted`, a geometry group under the `StatsShift`
+  effect), so the readings are neither built nor laid out again. A `TimelineView` anywhere in the row built the whole row
+  again at every tick: `StatsOverlayCostBench` on the Mac (debug build, 1280 × 720) measured about 920 ms of the main
+  thread a second for the running row (25-30 ms a tick, 17 G instructions a second) before and about 50 ms (0.12 G) with
+  the display link; Full about 15 ms, the still notch about 10. The GPU's share of the glass over the moving picture was
+  not measured (the machine's other work hid it).
 - Full's readings have fixed right-aligned JetBrains Mono slots (`StatsMetric.slots`), Compact's their own width (8 px after
   the label, 32 px between readings), which each keeps at the widest it has been, right-aligned in it (`StatsSlot`,
   `StatsTicker.slot`, Android `StatsTicker.slot`): a value that changes length never moves the readings after it, and one
   that grows before the part of the row in view (or a pinned one) moves the row on by as much in the same frame
-  (`StatsTrack` takes the offset while placing), so nothing in view jumps. One that was not measured shows "—", never 0,
+  (`StatsShift` takes the offset once the row is measured), so nothing in view jumps. One that was not measured shows "—", never 0,
   and one the stream cannot have is left out (`statsApplicable`). The drawn FPS, the 1 % low, the round trip and the loss take the status colours (`StatisticsHealth`).
 
 `StatsMotion` is Android's `StatsPresence` and `StatsRoll` on one clock: the overlay appears once the launch scene has
