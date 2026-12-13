@@ -235,12 +235,20 @@ private final class MemoryStorage: SecretStorage {
         #expect(StreamPlan.defaultBitrateKbps(width: width, height: height, fps: fps) == kbps)
     }
 
-    @Test func theDisplayResolutionIsCappedAt1080p() {
-        // iPhone 14 Pro Max: 2796 × 1290 pixels
-        let settings = StreamResolution.forDisplay(pixelWidth: 1290, pixelHeight: 2796)
-        #expect(settings.height <= 1080 && settings.width <= 1920)
-        #expect(settings.width % 2 == 0 && settings.height % 2 == 0)
-        #expect(abs(Double(settings.width) / Double(settings.height) - 2796.0 / 1290.0) < 0.01)
+    /// The default when no resolution is chosen is the same on every platform (owner 2026-12-13; Android
+    /// `PickDefaultResolutionTest`): the HD class in the screen's own shape, whichever way the screen is held.
+    @Test(arguments: [
+        (1920, 1080, 1280, 720),   // AYN Odin 2, Mac 1080p
+        (2400, 1080, 1600, 720),   // 20:9 phone
+        (2064, 2752, 1280, 960),   // iPad Pro 13", portrait
+        (1320, 2868, 1564, 720),   // iPhone 17 Pro Max
+        (3840, 2160, 1280, 720),   // Apple TV 4K, 4K TV
+        (2560, 1440, 1280, 720),   // Mac 1440p
+        (5120, 2880, 1280, 720),   // Mac 5K
+        (1280, 800, 1280, 800),    // Steam Deck
+    ])
+    func theDefaultResolutionIsTheHDClassInTheScreensShape(width: Int, height: Int, streamWidth: Int, streamHeight: Int) {
+        #expect(StreamResolution.forDisplay(pixelWidth: width, pixelHeight: height) == StreamResolution(width: streamWidth, height: streamHeight))
     }
 
     @Test func theLaunchRequestAndTheStreamShareTheInputKey() {

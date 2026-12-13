@@ -83,8 +83,8 @@ filled in every pose. Every size comes from the window, never from the device:
   simulator). `AppScene` (DelosMedia) is the app's own foreground window scene; the stream's display size
   (`StreamDevice.current`, the stream view's `DisplayInfo`) is the window in pixels (`WindowPixels`), and the refresh
   rate, HDR headroom, brightness, diagnostics and keyboard frames come from the screen the window is on.
-- **Automatic resolution** is the window's shape at the stream's start, capped at 1080p: 1570 × 1080 folded, 1534 ×
-  1080 unfolded. Settings and an app's settings show the value for the display the app is on now and follow a fold.
+- **Automatic resolution** is the HD class in the window's shape at the stream's start: 1280 × 880 folded, 1280 × 900
+  unfolded. Settings and an app's settings show the value for the display the app is on now and follow a fold.
 - **A fold during a stream** keeps the stream's resolution and codec (the PC is not asked again). The stream view lays
   out again: `MetalRenderer.resize` sets the new drawable size, and every pass sizes itself from the drawable each
   frame, so DELOS Pearl's textures, DELOS Tide's ring and the upscaler's textures are made again at the new output
@@ -1778,7 +1778,7 @@ keeps one per profile the same way (key `stream.<profile id>`), lenient and clam
 
 | Field | Android key | Default | Values |
 |---|---|---|---|
-| `resolution` | `list_resolution` | nil: the display's resolution capped at 1080p (`StreamResolution.forDisplay`) | the four steps of the chosen aspect ratio and the display's own, portrait too on a squarish display (`StreamChoices.resolutions`) |
+| `resolution` | `list_resolution` | nil: the HD class in the display's shape, the Device native size closest to 1280 × 720, as Android's unset default (`StreamResolution.forDisplay`, owner 2026-12-13: 1280 × 720 on 16:9, 1600 × 720 on 20:9, 1280 × 960 on 4:3, 1280 × 800 on 16:10) | the four steps of the chosen aspect ratio and the display's own, portrait too on a squarish display (`StreamChoices.resolutions`) |
 | `fps` | `list_fps` | 60 | 30, 60, 90, 120 up to the display's highest rate (`maximumFramesPerSecond`, at least 60, 2 Hz to spare), and that rate when it is none of them (`StreamChoices.frameRates`) |
 | `bitrateKbps` | `seekbar_bitrate_kbps` | nil: `StreamPlan.defaultBitrateKbps` of the resolution and frame rate, so it follows them until the slider moves | 1 to 1000 Mbps in steps of 1 Mbps |
 | `codec` | `video_format` (same stored values) | Automatic | Automatic (H.264, HEVC), AV1, HEVC, H.264, each only when the device decodes it (`VideoCodec.choices`); `formats(decodable:)` is what the stream offers, Android's decoder choice |
@@ -1804,7 +1804,7 @@ Switching it moves a resolution of the native list to the new list's of nearest 
 stream keeps its fixed sizes and only places the picture. A stored value the device does not offer is replaced when Settings opens
 (`StreamChoices.normalized`, Android's `normalize`, checked against every ratio's sizes so the filter alone never drops one):
 the last preset, 60 fps, Automatic. Android has no "Automatic" resolution: here it is the first choice and reads
-"Automatic · 1920 × 884" (`videoformat_auto` and the display's resolution, joined by `settings_screen_dot_join`).
+"Automatic · 1564 × 720" (`videoformat_auto` and the display's resolution, joined by `settings_screen_dot_join`).
 Optimize game settings (GeForce Experience's `sops`) is no setting: DELOS for Android always sends it off, and so does
 `StreamPlan`.
 

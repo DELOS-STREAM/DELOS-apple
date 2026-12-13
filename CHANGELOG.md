@@ -48,7 +48,7 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   and a search. Dark and light themes, eight palettes and eleven animated backgrounds set the look.
 - **Aspect ratio and resolutions**: Pick the stream's shape first (your screen's own, 16:9, 16:10, 21:9, 32:9, 4:3 or
   3:2), and the resolution list shows sizes of that shape by their exact numbers. Frame rates up to 240 FPS appear on
-  screens that reach them.
+  screens that reach them. Until you pick a resolution, streams use a light HD size in your screen's shape.
 - **Camera cutout**: On an iPhone with a notch or the Dynamic Island, the Camera cutout setting under Display → Picture
   can keep the game beside the cutout, or draw it under the cutout with Whole screen. (requested on Discord)
 - **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre, a small neural network we trained ourselves, keeps edges,

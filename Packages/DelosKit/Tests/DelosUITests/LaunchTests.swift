@@ -259,7 +259,7 @@ private func advance(_ queue: inout LaunchStageQueue, _ now: Int64) -> Bool { qu
 
     @Test func theParametersLineNamesResolutionCodecAndFrameRate() {
         var settings = StreamSettings()
-        #expect(LaunchText.parameters(settings: settings, display: display) == "1920 × 884 · \(L("stream_loader_codec_auto")) · 60 FPS · SDR")
+        #expect(LaunchText.parameters(settings: settings, display: display) == "1560 × 720 · \(L("stream_loader_codec_auto")) · 60 FPS · SDR")
         settings.resolution = StreamResolution(width: 2560, height: 1440)
         settings.codec = .hevc
         settings.fps = 120

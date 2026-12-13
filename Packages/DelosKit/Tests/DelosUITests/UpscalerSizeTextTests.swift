@@ -29,9 +29,9 @@ import Testing
 
     @Test func theIPadOffersFourByThreeStreams() {
         let labels = StreamSettingsForm(settings: StreamSettings(), device: iPad13).resolutionOptions.map(\.label)
-        // Automatic is the display scaled into 1920 × 1080; then Device native's steps by their numbers (4:3's 3840 × 2880 is
+        // Automatic is the HD class in the display's shape; then Device native's steps by their numbers (4:3's 3840 × 2880 is
         // above the decoder's limit) with the display's own size named Native
-        #expect(labels == [L("settings_screen_dot_join", L("videoformat_auto"), "1440 × 1080"), "1280 × 960", "1920 × 1440",
+        #expect(labels == [L("settings_screen_dot_join", L("videoformat_auto"), "1280 × 960"), "1280 × 960", "1920 × 1440",
                            "2560 × 1920", L("settings_resolution_native", "2752 × 2064")])
         #expect(StreamSettingsForm(settings: StreamSettings(), device: tv).resolutionOptions.map(\.label).dropFirst()
             == ["1280 × 720", L("settings_resolution_native", "1920 × 1080"), "2560 × 1440", "3840 × 2160"])
@@ -60,7 +60,7 @@ import Testing
     // MARK: Settings
 
     @Test func theResolutionHelpSaysWhatTheUpscalerMakesOfTheStream() {
-        let note = L("help_note_upscaler_upscales", "1440 × 1080", "2752 × 2064")
+        let note = L("help_note_upscaler_upscales", "1280 × 960", "2752 × 2064")
         #expect(help("list_resolution", upscaled(), on: iPad13).contains(note))
         #expect(help("checkbox_sgsr", upscaled(), on: iPad13).contains(note))
         #expect(help("list_sgsr_quality", upscaled(), on: iPad13).contains(note))

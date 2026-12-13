@@ -252,9 +252,9 @@ import Testing
         let plan = StreamPlan(
             app: HostApp(id: 7, title: "Desktop"), settings: s, display: StreamResolution(width: 1290, height: 2796),
             decodable: [.h264, .hevc], refreshRate: 120, displaySupportsHDR: true)
-        // No resolution chosen: the display's, capped at 1080p
+        // No resolution chosen: the HD class in the display's shape
         let display = StreamResolution.forDisplay(pixelWidth: 1290, pixelHeight: 2796)
-        #expect(display.width <= 1920 && display.height <= 1080 && display.width > 1900)
+        #expect(display == StreamResolution(width: 1560, height: 720))
         #expect(plan.request.width == display.width && plan.request.height == display.height)
         #expect(plan.configuration.width == display.width && plan.configuration.height == display.height)
         #expect(plan.request.frameRate == 120 && plan.configuration.fps == 120)

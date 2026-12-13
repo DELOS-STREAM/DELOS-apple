@@ -23,12 +23,13 @@ public struct StreamResolution: Codable, Hashable, Sendable {
     /// How Android writes it in a label: `2796x1290`.
     public var text: String { "\(width)x\(height)" }
 
-    /// The resolution of a display of `pixelWidth` × `pixelHeight` (landscape), scaled down to fit in 1920 × 1080 with
-    /// even dimensions: the stream's resolution while the profile has not chosen one.
+    /// The stream's resolution while the profile has not chosen one, for a display of `pixelWidth` × `pixelHeight`: the HD
+    /// class in the display's own shape (1280 × 720 on 16:9, 1600 × 720 on 20:9, 1280 × 800 on 16:10, 1280 × 960 on 4:3), the
+    /// size of the Device native list closest to 1280 × 720 (owner 2026-12-13: one rule on every platform, Android
+    /// `StreamSettingsStore.pickDefaultResolution` → `normalizeResolution`, `AspectRatios.closest`).
     public static func forDisplay(pixelWidth: Int, pixelHeight: Int) -> StreamResolution {
-        let w = max(pixelWidth, pixelHeight), h = min(pixelWidth, pixelHeight)
-        let scale = min(1, 1920 / Double(w), 1080 / Double(h))
-        return StreamResolution(width: Int(Double(w) * scale) & ~1, height: Int(Double(h) * scale) & ~1)
+        let hd = StreamResolution(width: 1280, height: 720)
+        return AspectRatios.closest(hd, in: AspectRatios.resolutions(aspect: AspectRatios.native, width: pixelWidth, height: pixelHeight)) ?? hd
     }
 
     var isValid: Bool { (1...32768).contains(width) && (1...32768).contains(height) }
@@ -104,7 +105,7 @@ public enum PyroWaveBitrate {
 
 /// What a profile chose in Settings → Stream and Settings → Audio for its streams.
 public struct StreamSettings: Codable, Equatable, Sendable {
-    /// Nil: the display's resolution capped at 1080p (``StreamResolution/forDisplay(pixelWidth:pixelHeight:)``).
+    /// Nil: the HD class in the display's shape (``StreamResolution/forDisplay(pixelWidth:pixelHeight:)``).
     public var resolution: StreamResolution?
     /// Frames per second, 60 by default as on Android.
     public var fps = 60 { didSet { fps = Self.clampFPS(fps) } }

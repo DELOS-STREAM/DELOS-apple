@@ -36,13 +36,13 @@ import Testing
         #expect(proMax.shape == .wide)
     }
 
-    /// Automatic resolution is the window's own shape, capped at 1080p, read when the stream starts: a stream started
+    /// Automatic resolution is the HD class in the window's own shape, read when the stream starts: a stream started
     /// folded is the outer display's 13:9, one started unfolded the inner display's.
     @Test func automaticResolutionIsTheShapeOfTheDisplayTheStreamStartsOn() {
         let folded = WindowPixels.of(Self.outer, scale: 3), unfolded = WindowPixels.of(Self.inner, scale: 3)
         let settings = StreamSettings()
-        #expect(settings.resolution(displayWidth: Int(folded.width), displayHeight: Int(folded.height)) == StreamResolution(width: 1570, height: 1080))
-        #expect(settings.resolution(displayWidth: Int(unfolded.width), displayHeight: Int(unfolded.height)) == StreamResolution(width: 1534, height: 1080))
+        #expect(settings.resolution(displayWidth: Int(folded.width), displayHeight: Int(folded.height)) == StreamResolution(width: 1280, height: 880))
+        #expect(settings.resolution(displayWidth: Int(unfolded.width), displayHeight: Int(unfolded.height)) == StreamResolution(width: 1280, height: 900))
     }
 }
 
