@@ -3,8 +3,9 @@ import Foundation
 /// When frames go to a Kishi's haptics interface (``RazerHaptics``), ported 1:1 from DELOS for Android's
 /// `RazerHapticsStream.java` (binding/input/razer). The device rules, from rumblebridge and the tests on the XL, live here so
 /// every platform keeps them:
-/// 1. Only stream frames (``RazerHaptics/report(left:right:)``) are ever written; anything else (a query, a setting, another
-///    report) leaves the pad silent until it is unplugged.
+/// 1. Only stream frames (``RazerHaptics/report(leftBands:rightBands:)``: one band per channel, or two for DualSense
+///    haptics' detail and deep body) are ever written; anything else (a query, a setting, another report) leaves the pad
+///    silent until it is unplugged.
 /// 2. While the rumble is audible, one 30 ms frame every 30 ms; when it stops, one silent frame at once. A frame plays for
 ///    30 ms only, so a sender that stalls or dies stops the motors by itself.
 /// 3. Nothing while idle: idle keep-alive frames kept the pad awake through its 15-minute sleep and it then answered frames
@@ -108,7 +109,7 @@ public final class RazerHapticsStream: @unchecked Sendable {
     /// Writes the next frame: the waveform's while it vibrates, else the levels'. False, writing nothing, when neither does.
     private func sendFrame() -> Bool {
         if let frame = sensa?.nextFrame(), frame.audible {
-            write(RazerHaptics.report(left: frame.left, right: frame.right))
+            write(frame.twoBandReport)
             return true
         }
         guard RazerHaptics.audible(left: left, right: right) else { return false }

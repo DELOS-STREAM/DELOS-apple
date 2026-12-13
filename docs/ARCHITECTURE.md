@@ -2918,7 +2918,8 @@ same as on Android and the Mac ([Input during a stream](#input-during-a-stream),
   the gamepad interfaces stay with Apple's HID driver and GameController.
 - **Driver** (`KishiDriver`): Start claims the interface and registers the service; the app's first connection opens the
   interrupt pipes. It writes only what passes `isStreamFrame` (the 64-byte report 2 with a 30 ms frame exactly as
-  `RazerHaptics.report` builds it), queued with `AsyncIO` on the interrupt-out pipe: an interrupt pipe takes no timeout,
+  `RazerHaptics.report` builds it, one or two bands per channel, the length byte counting the frame's bytes; its
+  connection info says "two bands"), queued with `AsyncIO` on the interrupt-out pipe: an interrupt pipe takes no timeout,
   so a blocking write to a pad that stops taking frames would never return. A rumbling frame that comes while the last
   one is still being written is dropped (`kIOReturnBusy`; the next one comes 30 ms later), a silent frame waits for that
   write, and a write pending for more than 100 ms (Android's write timeout) is aborted. A write that ends with an error
@@ -2955,7 +2956,10 @@ waveform message 0x5601 on Apple yet).
 Pro XL whose haptics are open, rumble on) gets the units and skips the levels; every other pad plays the levels as before.
 Classic motor commands stay plain rumble. The Mac (`KishiHIDHaptics`) and the iPad (`KishiDriverHaptics` →
 `KishiDriverOutput`) hand the units to their `RazerHapticsStream` (`playWaveform`), which owns a `SensaAnalyser` and
-asks it for each 30 ms frame on its tick, under its lock.
+asks it for each 30 ms frame on its tick, under its lock. On a console stream with a Kishi V3 Pro XL connected, the Rumble
+feel row is left out of the PlayStation settings (`PlayStationSettingsScreen.shows(_:sensa:)`) and of the stream menu,
+since the presets do not shape the waveform; the controller rumble strength stays, and so does the pad's own strength
+(Razer button with L1/R1). PC streams keep the presets: their rumble is two levels on every pad.
 
 **What the frame fields do** (measured on the XL with a microphone, Mac, 2026-12-13):
 
@@ -2965,6 +2969,7 @@ asks it for each 30 ms frame on its tick, under its lock.
 | Frequency index (7 bits) | linear: Hz = 29.49 + 2.912 × index (0 = 29.5 Hz, 127 = 399.3 Hz), both channels, 0.33 Hz rms over 118 points |
 | Amplitude (6 bits) | follows the code from about 4 to 32; above about 40 only 1–4 dB more; below 4 nothing measurable |
 | Channels | first = left grip, second = right grip, both wideband (no crosstalk felt) |
+| More bands | a band followed by a 1 bit carries another band of four pairs, closed by a 0 bit: two bands of one channel play **at the same time** (303 + 59 Hz together, each within about 1–3 dB of its level alone, in either order, both channels; every frame echoed) |
 
 **Analyser, per channel and 30 ms frame** (`SensaAnalyser`):
 
@@ -2977,6 +2982,7 @@ asks it for each 30 ms frame on its tick, under its lock.
 | Response correction | × the per-frequency gain of `SensaResponse` (below) |
 | Curve | level^0.6 (faint effects are felt), then 0 < level ≤ 0.85 → codes 4–40 and the top 15 % → 40–63 (`RazerHaptics.amplitudeCode`) |
 | Late units | quarters without samples hold the last level, × 0.7 each, for at most 60 ms; more than 45 ms of waiting units is dropped, oldest first |
+| Deep body (second band) | a level from the content below 90 Hz (4th-order low-pass, × 1.4), at least half the detail's level, falling by at most × 0.8 per quarter; at the low content's own pitch (35–95 Hz Goertzel bank) when it holds at least 10 % of the frame's energy, else at the channel's strongest point within 40–90 Hz (left 50 Hz, right 65 Hz); it fades and ends with the held detail when units stop. The owner found v1's detail right and missed the deep vibrations: the body adds them under the detail without replacing it |
 
 **Response table** (`SensaResponse.microphone`, dB relative to each channel's strongest point, interpolated in dB over log
 frequency, held beyond the ends). A smoothed first guess from the microphone sweep: sound overstates the high end, so only
@@ -2990,17 +2996,21 @@ of frequencies) replaces it whole with weight 1; the analyser takes it as data.
 
 35 Hz was at the room's noise and is a guess.
 
-**Device rules** stay those of `RazerHapticsStream`: only stream frames of the shape the iPad's driver accepts (duration
-30, one band of four pairs per channel, no more bands, no transients; no driver change), one frame every 30 ms while the
-waveform's frame or the levels vibrate, the silent frame when both stop, nothing while idle (silent units send nothing),
-and the echo watchdog. A waveform plays instead of the levels while its frame vibrates.
+**Device rules** stay those of `RazerHapticsStream`: only stream frames (duration 30, per channel the detail band and the
+body band, no transients), one frame every 30 ms while the waveform's frame or the levels vibrate, the silent frame when
+both stop, nothing while idle (silent units send nothing), and the echo watchdog. A waveform plays instead of the levels
+while its frame vibrates; level frames and the silent frame keep one band. The iPad's driver accepts exactly one or two
+bands per channel.
 
 Verification: `SensaAnalyserTests` (sines at known Hz give their index, the envelope per keyframe, pulses, onsets,
 silence and faint noise gated, the fade after the last unit, strength scaling, every frame passing the driver's
 `isStreamFrame` rules, the stream starting and stopping with one silent frame). On the Mac with the XL and a microphone
 at the pad (2026-12-13): synthetic units through the analyser played at 59.7, 131.1, 300.0 and 200.9 Hz for 60, 130, 300
 and 200 Hz input, a 50 → 350 Hz sweep followed, a 4 Hz pulsed tone kept its envelope, 50 % strength was 4.5 dB quieter,
-and all 220 frames were echoed. Not verified yet: the feel in a real PS5 game, and on the iPad.
+and all 220 frames were echoed. With the body as a second band (same day): the detail kept 131, 200 and 300 Hz while the
+body played under it at 50 Hz (left) and 63 Hz (right), a 300 + 50 Hz mix played both, 271 of 271 frames were echoed.
+The owner played v1 on the iPad in PS5 games (detail right, deep vibrations missing). Not verified yet: the body's feel
+in a game, and two-band frames through the iPad's driver.
 
 ## Pairing and profile chip
 

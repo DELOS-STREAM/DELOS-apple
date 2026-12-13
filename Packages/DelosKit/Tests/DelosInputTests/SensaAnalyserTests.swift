@@ -161,6 +161,7 @@ struct SensaAnalyserTests {
         }
         for frame in Self.play(analyser, units) {
             #expect(Self.isStreamFrame(RazerHaptics.report(left: frame.left, right: frame.right)))
+            #expect(Self.decode(frame.twoBandReport)?.allSatisfy { $0.count == 2 } == true)
         }
         // Out-of-range keyframes are clamped, missing ones silent
         #expect(Self.isStreamFrame(RazerHaptics.report(left: [RazerPair(amplitude: 99, frequency: 300)],
@@ -182,6 +183,46 @@ struct SensaAnalyserTests {
             }
             #expect(reader.read(2) == 0)
         }
+    }
+
+    @Test func theDeepBodyPlaysUnderTheDetailAsASecondBand() {
+        // A 300 Hz tone has no low content: the detail keeps 300 Hz, the body plays at the channel's strongest low point
+        let analyser = SensaAnalyser()
+        var signal = Signal()
+        let frame = Self.play(analyser, signal.units(8) { t in (Self.sine(300, 8000)(t), Self.sine(300, 8000)(t)) }).last!
+        let bands = Self.decode(frame.twoBandReport)!
+        let detail = RazerHaptics.frequencyIndex(hertz: 300)
+        let low = RazerHaptics.frequencyIndex(hertz: 95)
+        for channel in bands {
+            #expect(channel[0].allSatisfy { abs($0.frequency - detail) <= 1 && $0.amplitude > 0 })
+            #expect(channel[1].allSatisfy { $0.frequency <= low && $0.amplitude > 0 })
+            // Under the detail, not over it
+            #expect(zip(channel[0], channel[1]).allSatisfy { $0.amplitude >= $1.amplitude })
+        }
+    }
+
+    @Test func lowContentGivesTheBodyItsOwnPitch() {
+        let analyser = SensaAnalyser()
+        var signal = Signal()
+        let frame = Self.play(analyser, signal.units(8) { t in
+            (6000 * sin(2 * Double.pi * 300 * t) + 5000 * sin(2 * Double.pi * 70 * t), 0)
+        }).last!
+        #expect(frame.leftBody.allSatisfy { abs($0.frequency - RazerHaptics.frequencyIndex(hertz: 70)) <= 2 && $0.amplitude > 0 })
+        #expect(frame.left.allSatisfy { abs($0.frequency - RazerHaptics.frequencyIndex(hertz: 300)) <= 1 })
+        #expect(frame.rightBody.allSatisfy { $0.amplitude == 0 })
+    }
+
+    @Test func theDriverTakesOneOrTwoBandsAndNothingElse() {
+        let pairs = [RazerPair](repeating: RazerPair(amplitude: 20, frequency: 40), count: 4)
+        #expect(Self.isStreamFrame(RazerHaptics.report(leftBands: [pairs, pairs], rightBands: [pairs])))
+        #expect(Self.isStreamFrame(RazerHaptics.report(leftBands: [pairs, pairs], rightBands: [pairs, pairs])))
+        #expect(!Self.isStreamFrame(RazerHaptics.report(leftBands: [pairs, pairs, pairs], rightBands: [pairs])))
+        var wrongLength = RazerHaptics.report(leftBands: [pairs, pairs], rightBands: [pairs, pairs])
+        wrongLength[1] = 0x13
+        #expect(!Self.isStreamFrame(wrongLength))
+        var transient = RazerHaptics.report(left: pairs, right: pairs)
+        transient[19] |= 0x08 // the right channel's transients bit: bit 116 of the frame (7 + 2 × 55 - 1)
+        #expect(!Self.isStreamFrame(transient))
     }
 
     // MARK: The stream
@@ -266,18 +307,29 @@ struct SensaAnalyserTests {
         }
     }
 
-    /// `isStreamFrame` of the iPad's driver (Driver/KishiDriver.cpp): 64 bytes, the stream header, duration 30, one band of
-    /// four pairs per channel, no more bands, no transients, zeros after.
-    private static func isStreamFrame(_ report: [UInt8]) -> Bool {
-        guard report.count == 64, Array(report[0..<5]) == [0x02, 0x13, 0x00, 0x01, 0x0E],
-              report[20...].allSatisfy({ $0 == 0 }) else { return false }
-        var reader = BitReader(bytes: Array(report[5..<20]))
-        guard reader.read(7) == 30 else { return false }
+    /// `isStreamFrame` of the iPad's driver (Driver/KishiDriver.cpp): 64 bytes, the stream header with a length byte that
+    /// counts the frame's bytes, duration 30, per channel one or two bands of four pairs, no transients, zeros after.
+    private static func isStreamFrame(_ report: [UInt8]) -> Bool { decode(report) != nil }
+
+    /// The bands of each channel of a frame the driver accepts, nil when it refuses it.
+    private static func decode(_ report: [UInt8]) -> [[[RazerPair]]]? {
+        guard report.count == 64, report[0] == 0x02, Array(report[2..<5]) == [0x00, 0x01, 0x0E] else { return nil }
+        var reader = BitReader(bytes: Array(report[5...]))
+        guard reader.read(7) == 30 else { return nil }
+        var channels: [[[RazerPair]]] = []
         for _ in 0..<2 {
-            guard reader.read(1) == 1 else { return false }
-            for _ in 0..<4 { _ = reader.read(13) }
-            guard reader.read(1) == 0, reader.read(1) == 0 else { return false }
+            guard reader.read(1) == 1 else { return nil }
+            var bands: [[RazerPair]] = []
+            repeat {
+                guard bands.count < 2 else { return nil }
+                bands.append((0..<4).map { _ in RazerPair(amplitude: reader.read(6), frequency: reader.read(7)) })
+            } while reader.read(1) == 1
+            guard reader.read(1) == 0 else { return nil }
+            channels.append(bands)
         }
-        return reader.read(15 * 8 - reader.bit) == 0
+        let bytes = (reader.bit + 7) / 8
+        guard Int(report[1]) == 4 + bytes, reader.read(bytes * 8 - reader.bit) == 0,
+              report[(5 + bytes)...].allSatisfy({ $0 == 0 }) else { return nil }
+        return channels
     }
 }

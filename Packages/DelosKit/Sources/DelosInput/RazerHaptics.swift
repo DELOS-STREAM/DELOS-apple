@@ -142,24 +142,33 @@ public enum RazerHaptics {
     /// last at 22.5 ms). Amplitudes are clamped to 0...63 and frequencies to 0...127; a missing keyframe is silent. The
     /// shape is the one the iPad's driver accepts: duration 30, one band per channel, no transients.
     public static func report(left: [RazerPair], right: [RazerPair]) -> [UInt8] {
+        report(leftBands: [left], rightBands: [right])
+    }
+
+    /// The full 64-byte output report of one 30 ms frame with one or more bands per channel, each four keyframes: a band
+    /// is followed by a 1 bit when another band of the channel follows, else a 0 bit, then the channel's 0 bit (no
+    /// transients). The length byte counts the frame's bytes.
+    public static func report(leftBands: [[RazerPair]], rightBands: [[RazerPair]]) -> [UInt8] {
         var report = [UInt8](repeating: 0, count: reportSize)
         report[0] = outputReportID
-        report[1] = UInt8(4 + frameBytes)
         report[2] = 0x00
         report[3] = 0x01
         report[4] = commandFrame
         var bit = 5 * 8
         bit = putBits(&report, bit, frameMilliseconds, 7)
-        for pairs in [left, right] {
+        for bands in [leftBands, rightBands] {
             bit = putBits(&report, bit, 1, 1)
-            for k in 0..<pairsPerChannel {
-                let pair = k < pairs.count ? pairs[k] : RazerPair(amplitude: 0, frequency: 0)
-                bit = putBits(&report, bit, max(0, min(maxFrameAmplitude, pair.amplitude)), 6)
-                bit = putBits(&report, bit, max(0, min(maxFrequencyIndex, pair.frequency)), 7)
+            for (index, pairs) in bands.enumerated() {
+                for k in 0..<pairsPerChannel {
+                    let pair = k < pairs.count ? pairs[k] : RazerPair(amplitude: 0, frequency: 0)
+                    bit = putBits(&report, bit, max(0, min(maxFrameAmplitude, pair.amplitude)), 6)
+                    bit = putBits(&report, bit, max(0, min(maxFrequencyIndex, pair.frequency)), 7)
+                }
+                bit = putBits(&report, bit, index < bands.count - 1 ? 1 : 0, 1)
             }
             bit = putBits(&report, bit, 0, 1)
-            bit = putBits(&report, bit, 0, 1)
         }
+        report[1] = UInt8(4 + (bit - 5 * 8 + 7) / 8)
         return report
     }
 

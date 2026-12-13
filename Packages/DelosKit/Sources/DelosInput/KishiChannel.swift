@@ -10,6 +10,10 @@ extension RazerHaptics {
     static func hasSensa(_ controller: GCController) -> Bool {
         hasSensa(productCategory: controller.productCategory, vendorName: controller.vendorName)
     }
+
+    /// Whether a connected controller is a Kishi V3 Pro XL: a console's DualSense haptics play on it as Sensa HD frames, which
+    /// the rumble feel presets do not shape.
+    public static var sensaConnected: Bool { GCController.controllers().contains { hasSensa($0) } }
 }
 
 #if os(macOS) || os(iOS)

@@ -104,6 +104,9 @@ public final class GameInput {
     public var rumbleProblem: RumbleProblem? {
         deviceHaptics.problem ?? pads.values.lazy.compactMap { $0.haptics.problem }.first
     }
+    /// Whether a connected pad has Sensa HD actuators (a Kishi V3 Pro XL): a console's DualSense haptics play on it as their
+    /// waveform, which the rumble feel presets do not shape.
+    public var hasSensaPad: Bool { pads.values.contains { $0.haptics.hasSensa } }
     public var adaptiveTriggerUnsupported: Bool { pads.values.contains { $0.haptics.adaptiveTriggerUnsupported } }
     /// The gyro smoothing in use, 0…100 (``GyroSmoother``); the stream menu changes it while the stream runs.
     public var gyroSmoothing: Int

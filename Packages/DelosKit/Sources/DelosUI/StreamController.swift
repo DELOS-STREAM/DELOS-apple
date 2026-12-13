@@ -915,10 +915,13 @@ final class StreamController {
                 id: MenuRowID.touchSensitivity.rawValue, icon: Symbols.touchSensitivity, label: L("stream_menu_row_touch_sensitivity"),
                 value: .toggle(touchSensitivityOn), help: L("stream_help_touch_sensitivity"), activate: { [self] in toggleTouchSensitivity() }))
         }
-        rows.append(StreamMenuRow(
-            id: MenuRowID.rumble.rawValue, icon: Symbols.vibration, label: L("stream_menu_row_rumble_feel"),
-            value: .text(L(rumbleConfiguration.profile.labelKey)), help: L("stream_help_rumble_feel", "B"),
-            activate: { [self] in openMenuPage(.rumble) }))
+        // On a console stream a Kishi V3 Pro XL plays the DualSense haptics as Sensa HD frames, which the presets do not shape
+        if !(menuVariant == .playStation && input?.hasSensaPad == true) {
+            rows.append(StreamMenuRow(
+                id: MenuRowID.rumble.rawValue, icon: Symbols.vibration, label: L("stream_menu_row_rumble_feel"),
+                value: .text(L(rumbleConfiguration.profile.labelKey)), help: L("stream_help_rumble_feel", "B"),
+                activate: { [self] in openMenuPage(.rumble) }))
+        }
         rows.append(StreamMenuRow(
             id: "controller_rumble_intensity", icon: Symbols.strength, label: L("title_controller_rumble_intensity"),
             value: .slider(value: rumbleConfiguration.controllerIntensity, range: RumbleConfiguration.intensityRange, step: 5, unit: "%"),

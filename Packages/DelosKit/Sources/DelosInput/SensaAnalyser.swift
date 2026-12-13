@@ -1,8 +1,9 @@
 import Foundation
 
 /// DualSense haptics as Razer Sensa HD frames (DELOS-android#284): turns a console's haptics waveform into the keyframes of a
-/// Kishi V3 Pro XL's frames (``RazerHaptics/report(left:right:)-([RazerPair],[RazerPair])``). Built for DELOS for Apple
-/// first, by the owner's decision, as pure logic with no platform types so it ports 1:1 to Android.
+/// Kishi V3 Pro XL's frames, two bands per channel that play together: the detail and a deep body under it
+/// (``SensaFrame/twoBandReport``). Built for DELOS for Apple first, by the owner's decision, as pure logic with no platform
+/// types so it ports 1:1 to Android.
 ///
 /// Input: units of signed 16-bit little-endian stereo PCM at 6 kHz (a PS5 sends 90 frames every 15 ms; left = left
 /// actuator). Each call to ``nextFrame()`` takes the next 30 ms (180 frames) and, per channel:
@@ -16,6 +17,8 @@ import Foundation
 /// 4. Level × the user's controller rumble strength; below ``floor`` it is silence. Then the response correction
 ///    (``SensaResponse``), a soft curve (level^0.6, so faint effects are felt) and the pad's amplitude curve
 ///    (``RazerHaptics/amplitudeCode(level:)``).
+/// 5. The deep body, the second band: from the content below ``deepHz``, at least ``bodyShare`` of the detail, with a slower
+///    release, at that content's pitch or the channel's strongest low point (the owner missed deep vibrations in v1).
 ///
 /// Units that come late leave keyframes without samples: they hold the last level, fading, for at most 60 ms; after that
 /// the frame is silent and ``RazerHapticsStream`` stops the frames. Up to 45 ms of units waits; more is dropped, oldest first.
@@ -56,6 +59,19 @@ public final class SensaAnalyser {
     static let onsetBoost = 2.0
     /// A frame whose low-passed energy is below this share of its whole energy is texture above 400 Hz.
     static let lowShare = 0.25
+    /// The deep body under the detail: a level from the signal's own content below ``deepHz`` (4th-order low-pass,
+    /// × ``deepGain``), at least ``bodyShare`` of the detail's level, falling by ``bodyRelease`` per keyframe at most (a
+    /// heavier tail), played at the low content's own frequency (35-95 Hz) or, when there is little, at the channel's
+    /// strongest point within 40-90 Hz.
+    static let deepHz = 90.0
+    static let deepGain = 1.4
+    static let bodyShare = 0.5
+    static let bodyRelease = 0.8
+    /// A frame whose content below ``deepHz`` has at least this share of its energy plays the body at that content's pitch.
+    static let deepShare = 0.1
+    static let bodyBankLowHz = 35.0
+    static let bodyBankHighHz = 95.0
+    static let bodyBankSize = 7
 
     /// The actuators' response; a feel calibration may replace it.
     public var response: SensaResponse {
@@ -67,15 +83,21 @@ public final class SensaAnalyser {
     private var queue = Queue(capacity: 1024)
     private var channels = [Channel(), Channel()]
     private var decimationPhase = 0
-    private var landmarks: [(kick: Double, texture: Double)]
+    private var landmarks: [(kick: Double, texture: Double, body: Double)]
 
     private static let bank: [(hertz: Double, coefficient: Double)] = (0..<bankSize).map {
         let hertz = bankLowHz + (bankHighHz - bankLowHz) * Double($0) / Double(bankSize - 1)
         return (hertz, coefficient(hertz))
     }
     private static let bankSpacing = (bankHighHz - bankLowHz) / Double(bankSize - 1)
+    private static let bodyBank: [(hertz: Double, coefficient: Double)] = (0..<bodyBankSize).map {
+        let hertz = bodyBankLowHz + (bodyBankHighHz - bodyBankLowHz) * Double($0) / Double(bodyBankSize - 1)
+        return (hertz, coefficient(hertz))
+    }
+    private static let bodyBankSpacing = (bodyBankHighHz - bodyBankLowHz) / Double(bodyBankSize - 1)
     private static let hann: [Double] = (0..<windowSamples).map { 0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(windowSamples - 1)) }
     private static let lowPass = Biquad.lowPass(hertz: 450, rate: inputRate)
+    private static let deepPass = Biquad.lowPass(hertz: deepHz, rate: inputRate)
 
     public init(response: SensaResponse = .microphone) {
         self.response = response
@@ -105,7 +127,10 @@ public final class SensaAnalyser {
 
     /// Whether nothing waits and no level is held: the next frame is silent.
     public var isIdle: Bool {
-        queue.count == 0 && channels.allSatisfy { $0.holds >= Self.holdSteps || $0.lastLevel * Double(strength) / 100 < Self.floor }
+        queue.count == 0 && channels.allSatisfy {
+            ($0.holds >= Self.holdSteps || $0.lastLevel * Double(strength) / 100 < Self.floor)
+                && $0.body * Self.bodyRelease * Double(strength) / 100 < Self.floor
+        }
     }
 
     /// Drops the samples still waiting (stale when the frames were stopped).
@@ -118,6 +143,7 @@ public final class SensaAnalyser {
         if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.frameSamples) }
         let steps = RazerHaptics.pairsPerChannel
         var stepSquares = [[Double]](repeating: [Double](repeating: 0, count: steps), count: 2)
+        var deepSquares = [[Double]](repeating: [Double](repeating: 0, count: steps), count: 2)
         var stepCounts = [Int](repeating: 0, count: steps)
         var lowSquares = (0.0, 0.0)
         var rawSquares = (0.0, 0.0)
@@ -132,6 +158,9 @@ public final class SensaAnalyser {
                 rawSquares.1 += sample.right * sample.right
                 lowSquares.0 += sample.lowLeft * sample.lowLeft
                 lowSquares.1 += sample.lowRight * sample.lowRight
+                let deepLeft = channels[0].deepen(sample.lowLeft), deepRight = channels[1].deepen(sample.lowRight)
+                deepSquares[0][step] += deepLeft * deepLeft
+                deepSquares[1][step] += deepRight * deepRight
                 if decimationPhase == 0 {
                     channels[0].push(sample.lowLeft)
                     channels[1].push(sample.lowRight)
@@ -140,21 +169,60 @@ public final class SensaAnalyser {
             }
         }
         var pairs = [[RazerPair]](repeating: [], count: 2)
+        var bodies = [[RazerPair]](repeating: [], count: 2)
         for c in 0..<2 {
             let raw = c == 0 ? rawSquares.0 : rawSquares.1
             let low = c == 0 ? lowSquares.0 : lowSquares.1
             if raw > 0 { track(c) }
             let texture = raw > 0 && low < Self.lowShare * raw
             let hertz = texture ? landmarks[c].texture : (channels[c].hertz ?? landmarks[c].kick)
-            pairs[c] = (0..<steps).map { step in
-                keyframe(c, squares: stepSquares[c][step], count: stepCounts[step], hertz: hertz)
+            let deep = deepSquares[c].reduce(0, +)
+            let bodyHertz = raw > 0 && deep >= Self.deepShare * raw ? lowPeak(c) : landmarks[c].body
+            for step in 0..<steps {
+                let (pair, level) = keyframe(c, squares: stepSquares[c][step], count: stepCounts[step], hertz: hertz)
+                pairs[c].append(pair)
+                let deepLevel = stepCounts[step] > 0 ? sqrt(deepSquares[c][step] / Double(stepCounts[step])) / Self.fullScale : 0
+                bodies[c].append(body(c, target: max(deepLevel * Self.deepGain, level * Self.bodyShare), samples: stepCounts[step] > 0,
+                                      hertz: bodyHertz))
             }
         }
-        return SensaFrame(left: pairs[0], right: pairs[1])
+        return SensaFrame(left: pairs[0], right: pairs[1], leftBody: bodies[0], rightBody: bodies[1])
     }
 
-    /// One keyframe of channel [c] from its samples' [squares] over [count] samples.
-    private func keyframe(_ c: Int, squares: Double, count: Int, hertz: Double) -> RazerPair {
+    /// One keyframe of channel [c]'s deep body heading for [target] (0...1, before the strength): it rises at once and falls
+    /// by ``bodyRelease`` per keyframe at most. Without [samples] (units late or ended) it fades as the held detail does and
+    /// ends with it.
+    private func body(_ c: Int, target: Double, samples: Bool, hertz: Double) -> RazerPair {
+        let level = samples ? max(target, channels[c].body * Self.bodyRelease)
+            : channels[c].holds < Self.holdSteps ? channels[c].body * Self.holdDecay : 0
+        channels[c].body = level
+        return pair(c, level: level * Double(strength) / 100, hertz: hertz)
+    }
+
+    /// The pair for [level] (0...1, after the strength) at [hertz]: silent below ``floor``, else corrected, curved and coded.
+    private func pair(_ c: Int, level: Double, hertz: Double) -> RazerPair {
+        guard level >= Self.floor else { return RazerPair(amplitude: 0, frequency: RazerHaptics.frequencyIndex(hertz: hertz)) }
+        let corrected = min(1, level * response.gain(channel: c, hertz: hertz))
+        return RazerPair(amplitude: RazerHaptics.amplitudeCode(level: pow(corrected, Self.curve)),
+                         frequency: RazerHaptics.frequencyIndex(hertz: hertz))
+    }
+
+    /// The strongest frequency of channel [c]'s window between 35 and 95 Hz.
+    private func lowPeak(_ c: Int) -> Double {
+        let powers = Self.bodyBank.map { goertzel(c, coefficient: $0.coefficient) }
+        let best = powers.indices.max { powers[$0] < powers[$1] }!
+        var peak = Self.bodyBank[best].hertz
+        if best > 0, best < powers.count - 1, powers[best] > 0 {
+            let a = log(max(powers[best - 1], .leastNormalMagnitude)), b = log(powers[best])
+            let g = log(max(powers[best + 1], .leastNormalMagnitude))
+            let denominator = a - 2 * b + g
+            if denominator < 0 { peak += 0.5 * (a - g) / denominator * Self.bodyBankSpacing }
+        }
+        return min(Self.bodyBankHighHz, max(Self.bodyBankLowHz, peak))
+    }
+
+    /// One keyframe of channel [c] from its samples' [squares] over [count] samples, and its level (0...1, before the strength).
+    private func keyframe(_ c: Int, squares: Double, count: Int, hertz: Double) -> (RazerPair, Double) {
         var level: Double
         var onset = false
         if count > 0 {
@@ -172,14 +240,11 @@ public final class SensaAnalyser {
         channels[c].remember(level)
         var hertz = hertz
         var scaled = level * Double(strength) / 100
-        guard scaled >= Self.floor else { return RazerPair(amplitude: 0, frequency: RazerHaptics.frequencyIndex(hertz: hertz)) }
-        if onset {
+        if onset, scaled >= Self.floor {
             scaled = min(1, scaled * Self.onsetBoost)
             hertz = landmarks[c].kick
         }
-        let corrected = min(1, scaled * response.gain(channel: c, hertz: hertz))
-        return RazerPair(amplitude: RazerHaptics.amplitudeCode(level: pow(corrected, Self.curve)),
-                         frequency: RazerHaptics.frequencyIndex(hertz: hertz))
+        return (pair(c, level: scaled, hertz: hertz), level)
     }
 
     /// Updates channel [c]'s dominant frequency from its window.
@@ -228,13 +293,22 @@ public final class SensaAnalyser {
         2 * cos(2 * Double.pi * hertz / (inputRate / Double(decimation)))
     }
 
-    private static func landmarks(_ response: SensaResponse) -> [(kick: Double, texture: Double)] {
-        (0..<2).map { (response.strongest(channel: $0, from: 40, to: 160), response.strongest(channel: $0, from: 250, to: 400)) }
+    private static func landmarks(_ response: SensaResponse) -> [(kick: Double, texture: Double, body: Double)] {
+        (0..<2).map {
+            (response.strongest(channel: $0, from: 40, to: 160), response.strongest(channel: $0, from: 250, to: 400),
+             response.strongest(channel: $0, from: 40, to: 90))
+        }
     }
 
     /// One channel's state.
     private struct Channel {
         var filter = SensaAnalyser.lowPass
+        var deep = (SensaAnalyser.deepPass, SensaAnalyser.deepPass)
+
+        /// The next sample below ``deepHz``: two low-passes in a row.
+        mutating func deepen(_ sample: Double) -> Double { deep.1.next(deep.0.next(sample)) }
+        /// The deep body's level (0...1, before the strength).
+        var body = 0.0
         /// The last 60 ms at 1.5 kHz, a ring; ``windowNext`` is the oldest.
         var window = [Double](repeating: 0, count: SensaAnalyser.windowSamples)
         var windowNext = 0
@@ -311,12 +385,35 @@ public final class SensaAnalyser {
     }
 }
 
-/// One frame's keyframes: four (amplitude, frequency index) pairs per channel.
+/// One frame's keyframes per channel: four (amplitude, frequency index) pairs of detail and four of the deep body under it.
 public struct SensaFrame: Equatable, Sendable {
     public let left: [RazerPair]
     public let right: [RazerPair]
+    public let leftBody: [RazerPair]
+    public let rightBody: [RazerPair]
+
+    public init(left: [RazerPair], right: [RazerPair], leftBody: [RazerPair] = [], rightBody: [RazerPair] = []) {
+        self.left = left
+        self.right = right
+        self.leftBody = leftBody
+        self.rightBody = rightBody
+    }
+
     /// Whether any keyframe vibrates.
-    public var audible: Bool { (left + right).contains { $0.amplitude > 0 } }
+    public var audible: Bool { [left, right, leftBody, rightBody].contains { $0.contains { $0.amplitude > 0 } } }
+
+    /// The frame as two bands per channel: the detail and the deep body play together.
+    public var twoBandReport: [UInt8] {
+        RazerHaptics.report(leftBands: [left, leftBody], rightBands: [right, rightBody])
+    }
+
+    /// The frame as one band per channel: each keyframe plays the detail, or the deep body where that is stronger.
+    public var mergedReport: [UInt8] {
+        func merge(_ detail: [RazerPair], _ body: [RazerPair]) -> [RazerPair] {
+            detail.indices.map { body.indices.contains($0) && body[$0].amplitude > detail[$0].amplitude ? body[$0] : detail[$0] }
+        }
+        return RazerHaptics.report(left: merge(left, leftBody), right: merge(right, rightBody))
+    }
 }
 
 /// How strongly a Kishi V3 Pro XL's actuators answer per frequency, per channel: anchor frequencies with the relative level

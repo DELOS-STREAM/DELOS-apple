@@ -435,15 +435,22 @@ struct PlayStationSettingsScreen: View {
 
     /// The rows of the tab [tab], each in its section.
     func rows(tab: Int) -> [SettingRow] {
-        Self.tabSections[tab].flatMap { section in
+        let sensa = RazerHaptics.sensaConnected
+        return Self.tabSections[tab].flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
-                guard device.map({ Self.shows(key, device: $0) }) ?? true else { return nil }
+                guard device.map({ Self.shows(key, device: $0) }) ?? true, Self.shows(key, sensa: sensa) else { return nil }
                 guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr), Self.shows(key, ps5: ps5),
                       ps5 || !PlayStationSettings.ps5Only.contains(key), var row = row(key) else { return nil }
                 row.section = L(section.titleKey)
                 return row
             }
         }
+    }
+
+    /// Whether `key` has a row while a Kishi V3 Pro XL is connected ([sensa]): it plays the DualSense haptics as Sensa HD
+    /// frames, which the Rumble feel presets do not shape, so that row is left out; the strength stays.
+    static func shows(_ key: String, sensa: Bool) -> Bool {
+        !(sensa && key == "list_rumble_feel")
     }
 
     /// The internet play switch's row id: not a stored setting (``PSNTokenStore``).

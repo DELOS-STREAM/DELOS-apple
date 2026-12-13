@@ -65,6 +65,15 @@ final class ControllerHaptics {
     private var routesToKishi: Bool { false }
     #endif
 
+    /// Whether this controller has Sensa HD actuators (a Kishi V3 Pro XL).
+    var hasSensa: Bool {
+        #if os(macOS) || os(iOS)
+        sensa
+        #else
+        false
+        #endif
+    }
+
     /// Whether a console's DualSense haptics play here as their waveform (``waveform(_:)``) instead of as rumble levels: a
     /// Kishi V3 Pro XL whose haptics are open, with rumble on.
     var playsWaveform: Bool {

@@ -51,27 +51,38 @@ struct BitReader {
     }
 };
 
+// The most bands a channel may carry: the detail and the deep body of DualSense haptics (SensaAnalyser), the shape tested
+// on the Kishi V3 Pro XL on a Mac (both play at the same time, every frame echoed).
+constexpr int kMaxBands = 2;
+
 // Whether [report] is exactly a 30 ms stream frame as RazerHaptics.report builds it: the header, the 7-bit duration, per
-// channel one band of four amplitude/frequency pairs closed by the "no more bands" and "no transients" bits, and zeros
-// after it. [audible] is set when any amplitude is above zero.
+// channel one or two bands of four amplitude/frequency pairs, each followed by its "more bands" bit, then the "no
+// transients" bit, the length byte counting the frame's bytes, and zeros after it. [audible] is set when any amplitude is
+// above zero.
 bool isStreamFrame(const uint8_t *report, size_t length, bool *audible) {
-    if (length != kReportSize || memcmp(report, kHeader, kFrameStart) != 0) return false;
-    for (size_t i = kFrameStart + kFrameBytes; i < kReportSize; i++) {
-        if (report[i] != 0) return false;
-    }
+    if (length != kReportSize || report[0] != kHeader[0] || memcmp(report + 2, kHeader + 2, kFrameStart - 2) != 0) return false;
     BitReader reader{report + kFrameStart, 0};
     if (reader.read(7) != kFrameMilliseconds) return false;
     bool loud = false;
     for (int channel = 0; channel < 2; channel++) {
         if (reader.read(1) != 1) return false;
-        for (int band = 0; band < 4; band++) {
-            if (reader.read(6) != 0) loud = true;
-            reader.read(7);
+        for (int band = 0;; band++) {
+            for (int pair = 0; pair < 4; pair++) {
+                if (reader.read(6) != 0) loud = true;
+                reader.read(7);
+            }
+            if (reader.read(1) == 0) break;
+            if (band + 1 == kMaxBands) return false;
         }
-        if (reader.read(1) != 0 || reader.read(1) != 0) return false;
+        if (reader.read(1) != 0) return false;
     }
-    // The bits after the last channel up to the end of the 15 bytes stay zero
-    if (reader.read(static_cast<uint32_t>(kFrameBytes * 8 - reader.bit)) != 0) return false;
+    // The length byte counts the frame's bytes; the bits after the last channel up to the end of the report stay zero
+    size_t frameBytes = (reader.bit + 7) / 8;
+    if (report[1] != 4 + frameBytes) return false;
+    if (reader.read(static_cast<uint32_t>(frameBytes * 8 - reader.bit)) != 0) return false;
+    for (size_t i = kFrameStart + frameBytes; i < kReportSize; i++) {
+        if (report[i] != 0) return false;
+    }
     *audible = loud;
     return true;
 }
@@ -320,7 +331,7 @@ void KishiDriver::Prepare() {
         }
         if (ivars->outPipe != nullptr && CreateActionWriteComplete(0, &ivars->writeAction) != kIOReturnSuccess) ivars->writeAction = nullptr;
         // Frames go only to the interrupt-out endpoint, as on Android: an interface without one is not used
-        if (ivars->outPipe != nullptr && ivars->writeAction != nullptr) text.add("writes via interrupt-out %02x (async, clears a halt)", outAddress);
+        if (ivars->outPipe != nullptr && ivars->writeAction != nullptr) text.add("writes via interrupt-out %02x (async, clears a halt, two bands)", outAddress);
         else text.add("no interrupt-out endpoint: not used");
         text.add("; echoes via ");
         if (ivars->inPipe != nullptr && ivars->inPacketSize > 0
