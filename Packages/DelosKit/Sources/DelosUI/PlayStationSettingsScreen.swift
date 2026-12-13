@@ -124,6 +124,8 @@ struct PlayStationSettingsScreen: View {
             internetPlay = PSNTokenStore.shared.isOn
             psnSignedIn = PSNTokenStore.shared.isSignedIn
         }
+        // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
+        .task(id: gpuForm.gpuSize) { await GpuFitRunner.shared.measure(gpuForm.gpuSize) }
         .onDisappear { navigator.releaseInput(focus) }
     }
     private var list: some View {
@@ -434,15 +436,34 @@ struct PlayStationSettingsScreen: View {
 
     private var rows: [SettingRow] { rows(tab: tab) }
 
+    /// The rows the GPU verdict decides on (StreamSettingsStore.kt:64-70).
+    private static let gpuRows: Set<String> = [
+        SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.pearlNet.rawValue, SettingKey.frameGeneration.rawValue,
+    ]
+
+    /// The console's settings as Settings sees them, for this device's GPU verdict (``StreamSettingsForm/gpuVerdict``).
+    private var gpuForm: StreamSettingsForm {
+        var form = StreamSettingsForm(settings: settings.streamSettings, device: device ?? .current)
+        form.gpuTesting = GpuFitRunner.shared.testing(form.gpuSize)
+        return form
+    }
+
     /// The rows of the tab [tab], each in its section.
     func rows(tab: Int) -> [SettingRow] {
         let sensa = RazerHaptics.sensaConnected
+        let gpu = gpuForm
         return Self.tabSections[tab].flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
                 guard device.map({ Self.shows(key, device: $0) }) ?? true, Self.shows(key, sensa: sensa) else { return nil }
                 guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr), Self.shows(key, ps5: ps5),
                       ps5 || !PlayStationSettings.ps5Only.contains(key), var row = row(key) else { return nil }
                 row.section = L(section.titleKey)
+                // DELOS Pearl and DELOS Tide follow the one GPU verdict of Settings (PsSettingsScreen.kt:265-268): greyed out
+                // when they do not fit, the benchmark's result on the row and in its help
+                if Self.gpuRows.contains(key), let spec = SettingsCatalog.spec(key) {
+                    row.enabled = row.enabled && gpu.isEnabled(spec)
+                    row.gpuFit = gpu.gpuFit(key)
+                }
                 return row
             }
         }

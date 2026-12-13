@@ -1031,6 +1031,22 @@ final class StreamController {
         return rows
     }
 
+    /// What the stream would run with on this display, for this device's GPU verdict (set by the stream screen); nil for
+    /// PyroWave, which runs neither pass.
+    @ObservationIgnored var gpuBase: (stream: GpuStream, display: GpuDisplay)?
+
+    /// This device's GPU verdict for the stream as the menu would now run it (StreamMenuHost.kt:154-158 `gpuVerdict`, the same
+    /// ``GpuFitStore`` Settings greys DELOS Pearl and DELOS Tide out by): its size and rate, the upscaler's live state and Tide's
+    /// live or next multiplier. Nil: PyroWave.
+    var gpuVerdict: GpuVerdict? {
+        guard let base = gpuBase else { return nil }
+        var stream = base.stream
+        stream.pearl = upscaler.requested && upscaler.mode == .pearl
+        stream.supersamplingLevel = upscaler.supersamplingLevel
+        stream.frameGenerationMultiplier = frameGeneration.settings.multiplier
+        return GpuFitStore().verdict(stream, display: base.display)
+    }
+
     /// The Upscaler page (StreamMenuRoot.kt:601-631): its rows can be used only where the upscaler can run; every change
     /// applies at once and is kept where its value comes from (MenuSaveRule). The Enabled row says what the upscaler makes of
     /// the stream on this display, and the supersampling levels name the size each renders at (``UpscalerSizeText``).
@@ -1043,13 +1059,19 @@ final class StreamController {
             upscaler.requested ? UpscalerSizeText.note(
                 stream: plan.stream, sizes: plan.sizes(mode: upscaler.mode, level: upscaler.supersamplingLevel)) : nil
         }
+        // A DELOS Pearl that does not fit this device's GPU is not turned on here either (Settings greys it out); on, it can go
+        // off (StreamMenuRoot.kt:801-806)
+        let gpu = gpuVerdict
+        let pearlBlocked = upscaler.mode == .pearl && gpu?.pearlFits == false && !upscaler.requested
+        let gpuNote = StreamSettingsForm.gpuFit(SettingKey.upscaler.rawValue, pearlMode: upscaler.mode == .pearl, gpu: gpu)
         var rows = [
             StreamMenuRow(
                 id: MenuRowID.upscalerEnabled.rawValue, icon: Symbols.upscaler, label: L("stream_menu_row_enabled"),
-                value: .toggle(upscaler.requested), enabled: available && !status.isChanging,
+                value: .toggle(upscaler.requested), enabled: available && !status.isChanging && !pearlBlocked,
                 help: StreamMenuText.helpLine(
                     ([status.text] + (sizes.map { [$0] } ?? [])).joined(separator: "\n") + "\n\n"
-                        + L(supersampling ? "stream_help_supersampling_on" : "stream_help_upscaling")),
+                        + L(supersampling ? "stream_help_supersampling_on" : "stream_help_upscaling")
+                        + (gpuNote.map { "\n\n" + $0.text } ?? "")),
                 activate: { [self] in upscaler.setEnabled(!upscaler.requested); upscalerChanged() })
         ]
         if supersampling, upscaler.mode.scales {

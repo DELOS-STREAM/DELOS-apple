@@ -120,7 +120,7 @@ struct SettingsScreen: View {
         // The route is observed: Surround's Auto choice follows the output while Settings is open
         var form = form
         // A stored GPU measurement redraws the rows (GpuFitRunner)
-        _ = GpuFitRunner.shared.revision
+        form.gpuTesting = GpuFitRunner.shared.testing(form.gpuSize)
         form.audioRoute = AudioOutputRouteMonitor.shared.route
         return LinkGuidanceRows.apply(
             form.catalogRows(tab), guidance: linkGuidance, host: linkHost, form: form,
@@ -796,6 +796,7 @@ struct SettingRowView: View {
         HStack(spacing: stage.cpx(22)) {
             SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2 : colors.accent2.opacity(0.62), filled: focused)
                 .frame(width: stage.cpx(compact ? 44 : 52), alignment: .leading)
+                .modifier(Greyed(on: !row.enabled))
             VStack(alignment: .leading, spacing: stage.px(4)) {
                 // Cost-bearing rows: the chips on their own line above the title, on the same left edge
                 if let impact = row.impact { ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2)) }
@@ -827,15 +828,16 @@ struct SettingRowView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(Greyed(on: !row.enabled))
+            // The benchmark's verdict on DELOS Pearl's switch and DELOS Tide's row (Rows.kt:360 `status`): it keeps its colour
+            if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone) }
             if row.customLine != nil, let onReset {
                 RowResetButton(focused: focused && row.enabled, onReset: onReset)
             }
-            value
+            value.modifier(Greyed(on: !row.enabled))
         }
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
-        // An unavailable row is dimmed (Android's 45 %); the focus plate keeps its look
-        .opacity(row.enabled ? 1 : 0.45)
         .padding(.horizontal, stage.cpx(26))
         .padding(.vertical, stage.cpx(14))
         .frame(minHeight: stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92))
@@ -1244,6 +1246,7 @@ internal struct CompactHelpDock: View {
             }
             AutoScrollingHelp(identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? tab.help)", edgeFade: HelpDockLayout.fade) {
                 VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
+                    if let note = row?.gpuFit { GpuFitHelp(note: note) }
                     Text(row?.help ?? tab.help)
                         .font(DelosFonts.figtree(stage.tpx(21)))
                         .lineSpacing(stage.tpx(21 * 0.45))
@@ -1297,6 +1300,8 @@ internal struct DescriptionPanel: View {
                 SymbolView(symbol: row?.icon ?? tab.icon, size: 64, color: colors.onAccent, filled: true)
             }
             .frame(width: stage.px(120), height: stage.px(120))
+            // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
+            if let note = row?.gpuFit { GpuFitHelp(note: note).padding(.top, stage.px(GpuFitHelp.gap)) }
             Text(row?.label ?? tab.label)
                 .font(DelosFonts.unbounded(stage.tpx(30)))
                 .foregroundStyle(colors.text.color)
@@ -1460,5 +1465,13 @@ struct AttachedConnector: Shape {
         path.addQuadCurve(to: CGPoint(x: x + r, y: mid), control: CGPoint(x: x, y: mid))
         path.addLine(to: CGPoint(x: rect.width - 10 * u, y: mid))
         return path
+    }
+}
+
+/// A row that cannot be changed: faded AND without colour (owner, 2026-12-13; Rows.kt:321-322), its status dot excepted.
+struct Greyed: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        content.saturation(on ? 0 : 1).opacity(on ? 0.45 : 1)
     }
 }

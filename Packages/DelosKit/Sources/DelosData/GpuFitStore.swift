@@ -37,17 +37,24 @@ public struct GpuStream: Equatable, Sendable {
 }
 
 /// Whether DELOS Pearl and DELOS Tide fit this stream on this device (``GpuFit``; Android `GpuVerdict`). `pearlFits` and
-/// `tideFits` are true while nothing was measured for these sizes yet: only a measurement greys an option out.
+/// `tideFits` are true while nothing was measured for these sizes yet (`measured` false): only a measurement greys an option out.
 public struct GpuVerdict: Equatable, Sendable {
     public var pearlFits: Bool, tideRoom: Bool, tideFits: Bool, fps: Int, refreshHz: Int, lines: Int
+    /// A benchmark measured these sizes (GpuFitStore.kt:48).
+    public var measured: Bool
+    /// Not measured yet and the benchmark for these sizes is running or waiting its turn (GpuFitStore.kt:49-50).
+    public var testing: Bool
 
-    public init(pearlFits: Bool, tideRoom: Bool, tideFits: Bool, fps: Int, refreshHz: Int, lines: Int) {
+    public init(pearlFits: Bool, tideRoom: Bool, tideFits: Bool, fps: Int, refreshHz: Int, lines: Int, measured: Bool = true,
+                testing: Bool = false) {
         self.pearlFits = pearlFits
         self.tideRoom = tideRoom
         self.tideFits = tideFits
         self.fps = fps
         self.refreshHz = refreshHz
         self.lines = lines
+        self.measured = measured
+        self.testing = testing
     }
 
     /// The verdict of `stream` on `display` with the benchmark's `cost` (nil: not measured yet) and the measured `baseMs`.
@@ -59,7 +66,23 @@ public struct GpuVerdict: Equatable, Sendable {
                             multiplier: stream.frameGenerationMultiplier, pearl: stream.pearl && pearl)
         } ?? true
         return GpuVerdict(pearlFits: pearl, tideRoom: room, tideFits: room && tide, fps: Int(stream.fps.rounded()),
-                          refreshHz: Int(display.refreshHz.rounded()), lines: stream.height)
+                          refreshHz: Int(display.refreshHz.rounded()), lines: stream.height, measured: cost != nil)
+    }
+}
+
+/// The benchmark's result for a row: it fits, it does not, or the benchmark is still running (Android `GpuFitState`).
+public enum GpuFitState: Sendable {
+    case fits, tooSlow, testing
+}
+
+/// The benchmark's result as a row and its help show it: its `state` and the sentence that says so (Android `GpuFitNote`).
+public struct GpuFitNote: Equatable, Sendable {
+    public var state: GpuFitState
+    public var text: String
+
+    public init(state: GpuFitState, text: String) {
+        self.state = state
+        self.text = text
     }
 }
 

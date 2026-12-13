@@ -950,8 +950,16 @@ at the panel's size, and one copy to the panel, each the median GPU time of its 
 90 % of a game frame (Pearl: the presentation plus one picture; Tide: the presentation on every refresh, Pearl's picture
 when it runs, the first frame and every further step), and Tide has no room when a game frame spans fewer than two
 refreshes. `StreamSettingsForm.isEnabled` greys out Pearl's switch and neural model (the Mode row stays open for Sharpen
-only) and the Tide row, and `gpuNote` says why (`help_note_gpu_pearl`, `help_note_gpu_tide`, `help_note_tide_no_room`).
-`StreamScreen.begin` starts the stream without what is greyed out (`GpuFitStore.apply`). PyroWave streams are not affected.
+only) and the Tide row while their feature is off (one that is on stays open so it can be turned off). `gpuFit` gives
+the result (`GpuFitNote`: fits, too slow or testing, with its sentence), shown as a `ToneDot` before the value of Pearl's
+switch and the Tide row and as `GpuFitHelp` (a `StatusPill` and the sentence in the tone colour) between the help panel's
+icon disc and title, or at the top of the compact help dock, in Settings, the PlayStation settings and a game's settings.
+Greyed-out rows are faded to 45 % and desaturated (`Greyed`), their dot keeps its colour. `GpuFitRunner.prewarm` measures
+the current profile's, the PS5's and (once it has settings) the PS4's sizes 4 s after start, one at a time (not on Apple
+TV). The stream menu reads the same verdict (`StreamController.gpuVerdict`) and does not turn on a Pearl or Tide that does
+not fit; the switches' help ends with the result. `StreamScreen.begin` starts the stream without what is greyed out
+(`GpuFitStore.apply`). PyroWave streams are not affected. Older upscaler modes are already read as DELOS Pearl
+(`SettingKey.migrated`).
 
 The scale mode (`list_video_scale_mode`) places the picture in both renderers: the display layer's `videoGravity`
 (`resizeAspect`, `resizeAspectFill`, `resize`) and the Metal drawer's `PictureGeometry`.

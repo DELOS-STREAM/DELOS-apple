@@ -41,10 +41,16 @@ extension StreamController {
             tide.set(multiplier: multiplier)
             frameGenerationChanged()
         }
+        // DELOS Tide without room or that does not fit this device's GPU is not turned on here either (Settings greys it out;
+        // StreamMenuRoot.kt:845-850); on, it can go off. Its help ends with the benchmark's result (StreamMenuLayout.kt:893-904)
+        let gpu = gpuVerdict
+        let tideBlocked = gpu?.tideFits == false && !tide.settings.enabled
+        let gpuNote = StreamSettingsForm.gpuFit(SettingKey.frameGeneration.rawValue, pearlMode: upscaler.mode == .pearl, gpu: gpu)
         return [
             StreamMenuRow(
                 id: MenuRowID.frameGenerationEnabled.rawValue, icon: Symbols.frameGeneration, label: L("stream_menu_row_enabled"),
-                value: .toggle(tide.settings.enabled), enabled: tide.available, help: tide.help,
+                value: .toggle(tide.settings.enabled), enabled: tide.available && !tideBlocked,
+                help: tide.help + (gpuNote.map { "\n\n" + $0.text } ?? ""),
                 activate: { tide.set(enabled: !tide.settings.enabled); self.frameGenerationChanged() }),
             StreamMenuRow(
                 id: MenuRowID.frameGenerationMultiplier.rawValue, icon: Symbols.highQuality, label: L("stream_menu_row_multiplier"),

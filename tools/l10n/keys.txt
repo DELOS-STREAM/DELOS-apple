@@ -1057,6 +1057,11 @@ help_note_frame_budget_supersampling
 help_note_gpu_pearl
 help_note_gpu_tide
 help_note_tide_no_room
+help_note_gpu_pearl_fits
+help_note_gpu_tide_fits
+help_note_gpu_testing
+settings_gpu_fit_tested
+settings_gpu_fit_testing
 help_onscreen_keyboard_autofit
 help_option_help_custom_keys
 help_option_reset_osc_preference

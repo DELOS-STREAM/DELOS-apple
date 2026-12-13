@@ -717,6 +717,15 @@ public struct DelosRoot: View {
         .onMoveCommand { router.routeMove($0) }
         #endif
         .onAppear(perform: startInput)
+        #if !os(tvOS)
+        // DELOS Pearl's and DELOS Tide's GPU benchmark runs in the background once the start has settled (owner, 2026-12-13;
+        // Shell.kt:356-362), so Settings shows their result at once. Apple TV offers neither, so it measures nothing
+        .task {
+            try? await Task.sleep(for: GpuFitRunner.prewarmDelay)
+            guard !Task.isCancelled else { return }
+            await GpuFitRunner.shared.prewarm()
+        }
+        #endif
         #if DEBUG
         .task {
             for step in DemoHarness.script {

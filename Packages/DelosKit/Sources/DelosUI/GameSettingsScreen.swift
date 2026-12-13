@@ -528,6 +528,7 @@ private struct GameSettingsPanel: View {
             .frame(height: stage.px(HelpDockLayout.disc))
             AutoScrollingHelp(identity: "\(row?.row.id ?? "game"):\(row?.row.help ?? "")", edgeFade: HelpDockLayout.fade) {
                 VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
+                    if let note = row?.row.gpuFit { GpuFitHelp(note: note) }
                     sourceBox
                     Text(helpText)
                         .font(DelosFonts.figtree(stage.tpx(21)))
@@ -569,6 +570,8 @@ private struct GameSettingsPanel: View {
                 SymbolView(symbol: row?.row.icon ?? Symbols.tune, size: 64, color: colors.onAccent, filled: true)
             }
             .frame(width: stage.px(120), height: stage.px(120))
+            // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
+            if let note = row?.row.gpuFit { GpuFitHelp(note: note).padding(.top, stage.px(GpuFitHelp.gap)) }
             Text(row?.row.label ?? L("settings_game_panel_title"))
                 .font(DelosFonts.unbounded(stage.tpx(30)))
                 .foregroundStyle(colors.text.color)

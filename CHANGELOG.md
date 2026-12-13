@@ -67,7 +67,10 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   later but evenly, instead of stuttering; a 60 fps game on a 120 Hz screen keeps all its frames even and on time.
 - **DELOS Pearl and DELOS Tide only where they fit**: Settings quickly tests your device's graphics chip and greys out
   DELOS Pearl or DELOS Tide when it can't keep up at your resolution and frame rate, and tells you why. DELOS Tide is also
-  greyed out when the screen is too slow for extra frames, such as 60 fps on a 90 Hz screen.
+  greyed out when the screen is too slow for extra frames, such as 60 fps on a 90 Hz screen. The test runs in the
+  background soon after start, and a green, red or pulsing yellow dot with a "Tested on this device" note shows the result
+  in Settings, the PlayStation settings and a game's settings. The stream menu follows the same result, and one that is
+  on can always be turned off.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 - **Remove letterboxing**: With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture,

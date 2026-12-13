@@ -79,6 +79,7 @@ final class GameSettingsModel {
                                       audioRoute: AudioOutputRouteMonitor.shared.route)
         form.ownsBitrate = overrides.bitrateKbps != nil
         form.listsPyroWaveChroma = true
+        form.gpuTesting = GpuFitRunner.shared.testing(form.gpuSize)
         return form
     }
     private var profileForm: StreamSettingsForm {

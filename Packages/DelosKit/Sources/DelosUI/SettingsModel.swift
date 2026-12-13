@@ -139,6 +139,9 @@ struct SettingRow: Identifiable, Equatable {
     /// A second way to do the row above (`SettingsItem.attached`): indented under its icon, joined to it by a rounded
     /// connector, compact.
     var attached = false
+    /// DELOS Pearl's and DELOS Tide's rows: the background benchmark's result (the row's dot and its help's badge;
+    /// NativeSettings.kt:75-76 `SettingsItem.gpuFit`).
+    var gpuFit: GpuFitNote? = nil
 }
 
 /// A slider segment ends at this value; the next segment starts there.
@@ -279,6 +282,9 @@ struct StreamSettingsForm: Equatable {
     var frameBudget = FrameBudgetStore()
     /// This device's GPU benchmark results (``GpuFitStore``): DELOS Pearl and DELOS Tide grey out when they do not fit.
     var gpuFit = GpuFitStore()
+    /// The benchmark for ``gpuSize`` has not finished yet (``GpuFitRunner/testing(_:)``; NativeSettings.kt:103-104): the rows
+    /// say the graphics chip is being tested.
+    var gpuTesting = false
 
     init(settings: StreamSettings, device: StreamDevice, audioRoute: AudioOutputRoute = .stereo) {
         // Choices the device does not offer are replaced when the screen opens, as on Android
@@ -631,6 +637,7 @@ struct StreamSettingsForm: Equatable {
         }
         guard var row else { return nil }
         row.enabled = row.enabled && enabled
+        row.gpuFit = gpuFit(spec.id)
         return row
     }
 
@@ -833,13 +840,16 @@ struct StreamSettingsForm: Equatable {
         case SettingKey.gyroSmoothing.rawValue: if !gyroSourceOn { return false }
         default: break
         }
-        // What this device's GPU cannot fit greys out (StreamSettingsStore.enabled with its GpuVerdict, owner 2026-12-13): Pearl's
-        // switch and neural model in its Pearl mode, the Mode row then stays open for Sharpen only; DELOS Tide without room or fit
+        // What this device's GPU cannot fit greys out (StreamSettingsStore.kt:64-70 enabled with its GpuVerdict, owner 2026-12-13):
+        // Pearl's switch and neural model in its Pearl mode, the Mode row then stays open for Sharpen only; DELOS Tide without room
+        // or fit. A row whose feature is on stays open, so it can be turned off (a stream starts without it anyway, GpuFitStore.apply)
         if let gpu = gpuVerdict {
             let pearlMode = settings.upscalerSettings.mode == .pearl
-            if !gpu.pearlFits, pearlMode, spec.id == SettingKey.upscaler.rawValue || spec.id == SettingKey.pearlNet.rawValue { return false }
+            let pearlOn = settings.bool(.upscaler)
+            if !gpu.pearlFits, pearlMode, !pearlOn, spec.id == SettingKey.upscaler.rawValue || spec.id == SettingKey.pearlNet.rawValue { return false }
             if !gpu.pearlFits, spec.id == SettingKey.upscalerMode.rawValue { return true }
-            if spec.id == SettingKey.frameGeneration.rawValue, !gpu.tideFits { return false }
+            let tideOn = FrameGenerationSettings(value: settings.text(.frameGeneration)).enabled
+            if spec.id == SettingKey.frameGeneration.rawValue, !gpu.tideFits, !tideOn { return false }
         }
         var seen: Set<String> = []
         var parent = spec.dependency
@@ -912,27 +922,52 @@ struct StreamSettingsForm: Equatable {
     var gpuSize: GpuFit.Size? { settings.codec == .pyroWave ? nil : gpuStream.size(gpuDisplay) }
 
     /// Whether DELOS Pearl and DELOS Tide fit the next stream on this device (``GpuFitStore``); nil for PyroWave.
-    var gpuVerdict: GpuVerdict? { settings.codec == .pyroWave ? nil : gpuFit.verdict(gpuStream, display: gpuDisplay) }
-
-    /// Why DELOS Pearl's or DELOS Tide's row is greyed out (Android `SettingsHelp.gpuNote`): this device's GPU cannot keep up
-    /// at the stream's resolution, or Tide has no refresh to fill at this frame rate.
-    func gpuNote(_ id: String) -> String? {
-        guard let gpu = gpuVerdict else { return nil }
-        let pearlMode = settings.upscalerSettings.mode == .pearl
-        switch id {
-        case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.pearlNet.rawValue:
-            return pearlMode && !gpu.pearlFits ? L("help_note_gpu_pearl", "\(gpu.lines)p") : nil
-        case SettingKey.frameGeneration.rawValue where !gpu.tideRoom: return L("help_note_tide_no_room", gpu.fps, gpu.refreshHz)
-        case SettingKey.frameGeneration.rawValue where !gpu.tideFits: return L("help_note_gpu_tide", "\(gpu.lines)p")
-        default: return nil
-        }
+    var gpuVerdict: GpuVerdict? {
+        guard settings.codec != .pyroWave else { return nil }
+        var verdict = gpuFit.verdict(gpuStream, display: gpuDisplay)
+        verdict.testing = gpuTesting && !verdict.measured
+        return verdict
     }
+
+    /// The background benchmark's result for row [id] (``gpuFit(_:pearlMode:gpu:)`` with ``gpuVerdict``).
+    func gpuFit(_ id: String) -> GpuFitNote? {
+        Self.gpuFit(id, pearlMode: settings.upscalerSettings.mode == .pearl, gpu: gpuVerdict)
+    }
+
+    /// The background benchmark's result for DELOS Pearl's rows (in its Pearl mode) and DELOS Tide's row (SettingsHelp.kt:61-90
+    /// `gpuFit`; [gpu], the same verdict ``isEnabled(_:)`` greys them out by): whether it fits and the sentence that says so, or
+    /// why not (no room for Tide's frames at this frame rate, or the GPU cannot keep up). Nil for other rows, PyroWave (a nil
+    /// [gpu]) and sizes not measured yet.
+    static func gpuFit(_ id: String, pearlMode: Bool, gpu: GpuVerdict?) -> GpuFitNote? {
+        guard let gpu else { return nil }
+        let size = "\(gpu.lines)p"
+        let testing = GpuFitNote(state: .testing, text: L("help_note_gpu_testing", size))
+        if pearlRows.contains(id) && pearlMode {
+            if gpu.measured {
+                return gpu.pearlFits ? GpuFitNote(state: .fits, text: L("help_note_gpu_pearl_fits", size))
+                    : GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", size))
+            }
+            return gpu.testing ? testing : nil
+        }
+        guard id == SettingKey.frameGeneration.rawValue else { return nil }
+        if !gpu.tideRoom { return GpuFitNote(state: .tooSlow, text: L("help_note_tide_no_room", gpu.fps, gpu.refreshHz)) }
+        if !gpu.measured { return gpu.testing ? testing : nil }
+        return gpu.tideFits ? GpuFitNote(state: .fits, text: L("help_note_gpu_tide_fits", size))
+            : GpuFitNote(state: .tooSlow, text: L("help_note_gpu_tide", size))
+    }
+
+    private static let pearlRows: Set<String> = [SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.pearlNet.rawValue]
+
+    /// The rows that show the benchmark's dot: DELOS Pearl's switch and DELOS Tide's row; their other rows only say it in the
+    /// help (SettingsHelp.kt:89-90 `showsGpuFitDot`).
+    static func showsGpuFitDot(_ id: String) -> Bool { id == SettingKey.upscaler.rawValue || id == SettingKey.frameGeneration.rawValue }
 
     private func details(_ spec: CatalogSpec, value: String?, explanation: String?, unavailable: Bool = false) -> String {
         let budget = frameBudget.note(spec.id, settings: settings).map {
             L($0 == .supersampled ? "help_note_frame_budget_supersampling" : "help_note_frame_budget")
         }
-        let note = [contextNote(spec.id), gpuNote(spec.id), budget].compactMap { $0 }.joined(separator: "\n")
+        // DELOS Pearl's and DELOS Tide's benchmark result is not part of it: the help shows it as its own badge (``gpuFit(_:)``)
+        let note = [contextNote(spec.id), budget].compactMap { $0 }.joined(separator: "\n")
         return Self.details(
             value: value, explanation: explanation, unavailable: unavailable, note: note.isEmpty ? nil : note, about: spec.help)
     }

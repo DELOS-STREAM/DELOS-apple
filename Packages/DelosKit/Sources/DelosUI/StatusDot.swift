@@ -1,12 +1,16 @@
+import DelosData
 import SwiftUI
 
-/// The dot of an on / off state (Android `ui/StatusDot.kt · StatusDot`): on, online green with its soft glow (the side menu's PC
+/// The dot of an on / off state (Android `ui/StatusDot.kt · StatusDot`): on, `color` (online green unless a state colour of
+/// ``StatusColors`` says otherwise) with its soft glow (the side menu's PC
 /// dot draws the same); off, the muted text colour sunk into the background with a shadow under it and no glow. A change
 /// cross-fades in `Motion.fade`.
 struct StatusDot: View {
     let on: Bool
     /// The diameter in stage pixels (Android `STATUS_DOT`).
     var diameter: Double = 14
+    /// The lit colour (StatusDot.kt:43 `color`).
+    var color: RGBA = .onlineGreen
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -21,8 +25,8 @@ struct StatusDot: View {
                 }
                 .opacity(on ? 0 : 1)
             // On: green with its glow (Android `dotGlow`, reaching 5/6 of the radius beyond the dot)
-            Circle().fill(RGBA.onlineGreen.color)
-                .shadow(color: RGBA.onlineGreen.color.opacity(0.8), radius: size * 5 / 12)
+            Circle().fill(color.color)
+                .shadow(color: color.color.opacity(0.8), radius: size * 5 / 12)
                 .opacity(on ? 1 : 0)
         }
         .frame(width: size, height: size)
@@ -65,4 +69,93 @@ struct StatusLine: View {
         guard let note else { return head }
         return Text("\(head)\(Text("  ·  \(note)").foregroundStyle(colors.text3.color))")
     }
+}
+
+/// The state a check shows: fine, a problem, or still being checked (``StatusColors`` ok / bad / warn; StatusDot.kt:105).
+enum StatusTone {
+    case ok, bad, busy
+
+    /// The tone's text colour (a result sentence beside its ``ToneDot``; StatusDot.kt:141-146).
+    var color: RGBA {
+        switch self {
+        case .ok: StatusColors.ok
+        case .bad: StatusColors.bad
+        case .busy: StatusColors.warn
+        }
+    }
+}
+
+/// A lit ``StatusDot`` in [tone]'s state colour (StatusDot.kt:107-120 `ToneDot`); while ``StatusTone/busy`` it pulses 0.3 to 1
+/// over 700 ms (a loader that something is being checked), steady with reduced motion.
+struct ToneDot: View {
+    let tone: StatusTone
+    @Environment(\.reducedMotion) private var reduceMotion
+    @State private var dim = false
+
+    var body: some View {
+        let pulses = tone == .busy && !reduceMotion
+        StatusDot(on: true, color: tone.color)
+            .opacity(pulses && dim ? 0.3 : 1)
+            .animation(pulses ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.7).repeatForever(autoreverses: true) : nil, value: dim)
+            .onAppear { dim = true }
+    }
+}
+
+/// A result in a help box as a pill (StatusDot.kt:122-139 `StatusPill`): the ``ToneDot`` of [tone] and [label]. Display only,
+/// read as one text.
+struct StatusPill: View {
+    let tone: StatusTone
+    let label: String
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        HStack(spacing: stage.px(10)) {
+            ToneDot(tone: tone)
+            Text(label)
+                .font(DelosFonts.figtree(stage.tpx(17), .semibold))
+                .foregroundStyle(colors.text.color)
+        }
+        .padding(.horizontal, stage.px(16))
+        .padding(.vertical, stage.px(8))
+        .background {
+            GlassShape(Capsule(), tint: colors.surface2, role: .control)
+                .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+}
+
+extension GpuFitState {
+    /// The row dot's and help pill's state of a benchmark result (NativeSettings.kt:389-393 `tone`).
+    var tone: StatusTone {
+        switch self {
+        case .fits: .ok
+        case .tooSlow: .bad
+        case .testing: .busy
+        }
+    }
+}
+
+/// The background benchmark's result in a help box (NativeSettings.kt `GpuFitHelp`, owner 2026-12-13): a pill that says the
+/// device was tested (or is being tested, its dot pulsing), then the result in the same state colour.
+struct GpuFitHelp: View {
+    let note: GpuFitNote
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: stage.px(10)) {
+            StatusPill(tone: note.state.tone, label: L(note.state == .testing ? "settings_gpu_fit_testing" : "settings_gpu_fit_tested"))
+            Text(note.text)
+                .font(DelosFonts.figtree(stage.tpx(20)))
+                .lineSpacing(stage.tpx(20 * (1.4 - 1.2)))
+                .foregroundStyle(note.state.tone.color.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The extra gap above the result where it sits between the icon disc and the title of a wide help panel (GPU_FIT_HELP_GAP).
+    static let gap = 14.0
 }
