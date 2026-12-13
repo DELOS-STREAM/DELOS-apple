@@ -18,6 +18,7 @@ for binaries, checksum (rule of [ENGINEERING_RULES.md](ENGINEERING_RULES.md)).
 | Code | Derived from | License |
 |---|---|---|
 | `tools/bench/pyrowave-idwt` (`IDWTShaders.swift`): the inverse wavelet transform kernel of the benchmark, ported from GLSL to Metal Shading Language | `shaders/idwt.comp` and `dwt_common.h` of [Themaister/pyrowave](https://github.com/Themaister/pyrowave) `186f0393b77f7755953b5ecde994bb1cec2e4155`, Copyright (c) 2025 Hans-Kristian Arntzen, as vendored by DELOS for Android | MIT; the notice is kept in the file |
+| `RazerHaptics.swift`, `RazerHapticsStream.swift` (DelosInput): the Razer Kishi haptics frame layout, bit packer and device rules, ported 1:1 from DELOS for Android's `binding/input/razer/` | [Mokomis/rumblebridge](https://github.com/Mokomis/rumblebridge) `ee612c47cc88427c7e1931466b4f458371142d84` (`daemon/rumblebridged.c`, `frames.py`), Copyright (c) 2026 Mokomis | MIT; the notice is bundled as `Packages/DelosKit/Sources/DelosUI/Resources/Licenses/rumblebridge-MIT.txt` |
 
 `tools/bench/moltenvk-probe/run.sh` downloads MoltenVK 1.4.2 (Apache-2.0) into a temporary directory, checks its SHA-256 and
 deletes it; nothing of MoltenVK or of PyroWave's SPIR-V is stored in this repository.
