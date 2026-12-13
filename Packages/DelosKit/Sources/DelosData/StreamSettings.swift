@@ -23,13 +23,11 @@ public struct StreamResolution: Codable, Hashable, Sendable {
     /// How Android writes it in a label: `2796x1290`.
     public var text: String { "\(width)x\(height)" }
 
-    /// The stream's resolution while the profile has not chosen one, for a display of `pixelWidth` × `pixelHeight`: the HD
-    /// class in the display's own shape (1280 × 720 on 16:9, 1600 × 720 on 20:9, 1280 × 800 on 16:10, 1280 × 960 on 4:3), the
-    /// size of the Device native list closest to 1280 × 720 (owner 2026-12-13: one rule on every platform, Android
-    /// `StreamSettingsStore.pickDefaultResolution` → `normalizeResolution`, `AspectRatios.closest`).
-    public static func forDisplay(pixelWidth: Int, pixelHeight: Int) -> StreamResolution {
-        let hd = StreamResolution(width: 1280, height: 720)
-        return AspectRatios.closest(hd, in: AspectRatios.resolutions(aspect: AspectRatios.native, width: pixelWidth, height: pixelHeight)) ?? hd
+    /// The stream's resolution while the profile has not chosen one, for a display of `pixelWidth` × `pixelHeight`
+    /// (``AspectRatios/defaultResolution(width:height:large:)``): its shape at 1080 lines on a [large] screen (iPad, Apple TV,
+    /// Mac), else the HD class in its shape.
+    public static func forDisplay(pixelWidth: Int, pixelHeight: Int, large: Bool = false) -> StreamResolution {
+        AspectRatios.defaultResolution(width: pixelWidth, height: pixelHeight, large: large)
     }
 
     var isValid: Bool { (1...32768).contains(width) && (1...32768).contains(height) }
@@ -105,7 +103,7 @@ public enum PyroWaveBitrate {
 
 /// What a profile chose in Settings → Stream and Settings → Audio for its streams.
 public struct StreamSettings: Codable, Equatable, Sendable {
-    /// Nil: the HD class in the display's shape (``StreamResolution/forDisplay(pixelWidth:pixelHeight:)``).
+    /// Nil: the display's default (``StreamResolution/forDisplay(pixelWidth:pixelHeight:large:)``).
     public var resolution: StreamResolution?
     /// Frames per second, 60 by default as on Android.
     public var fps = 60 { didSet { fps = Self.clampFPS(fps) } }
@@ -225,9 +223,9 @@ public struct StreamSettings: Codable, Equatable, Sendable {
         return chosen > 0 ? chosen : max(Self.bitrateRange.lowerBound, normal / 4)
     }
 
-    /// The resolution the stream asks for on a display of `pixelWidth` × `pixelHeight`.
-    public func resolution(displayWidth: Int, displayHeight: Int) -> StreamResolution {
-        resolution ?? .forDisplay(pixelWidth: displayWidth, pixelHeight: displayHeight)
+    /// The resolution the stream asks for on a display of `pixelWidth` × `pixelHeight`; [large]: an iPad, Apple TV or Mac.
+    public func resolution(displayWidth: Int, displayHeight: Int, large: Bool = false) -> StreamResolution {
+        resolution ?? .forDisplay(pixelWidth: displayWidth, pixelHeight: displayHeight, large: large)
     }
 
     /// The bitrate the stream asks for at [resolution]: the chosen one, else the default.

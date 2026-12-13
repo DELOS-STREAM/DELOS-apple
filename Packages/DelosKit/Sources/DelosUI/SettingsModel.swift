@@ -205,6 +205,8 @@ struct StreamDevice: Equatable, Sendable {
     var upscaler = true
     /// A PyroWave decoder.
     var pyroWave = false
+    /// An iPad, Apple TV or Mac (``DeviceHardware/largeScreen``): the default resolution is its shape at 1080 lines.
+    var largeScreen = false
 
     /// HDR streaming needs a hardware HEVC Main10 decoder and an HDR display, both as on Android
     /// (`SettingsCapabilities`: no HDR10 display or no Main10 hides the row).
@@ -219,7 +221,7 @@ struct StreamDevice: Equatable, Sendable {
     /// The screen's resolution while the profile has not chosen one.
     func defaultResolution(_ settings: StreamSettings) -> StreamResolution {
         let own = screen(settings)
-        return .forDisplay(pixelWidth: own.width, pixelHeight: own.height)
+        return .forDisplay(pixelWidth: own.width, pixelHeight: own.height, large: largeScreen)
     }
 
     /// The catalog rows this device does not have (`SettingsCapabilities.hidden` plus the touchscreen-only categories and

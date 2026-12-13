@@ -3,6 +3,7 @@ import Foundation
 import GameController
 #if os(iOS)
 import AVKit
+import UIKit
 import CoreHaptics
 import CoreMotion
 #endif
@@ -11,6 +12,16 @@ import CoreMotion
 /// Android: touchscreen, motion sensors, a vibration motor, Picture in Picture).
 @MainActor
 enum DeviceHardware {
+    /// A tablet, TV or computer screen (owner 2026-12-13): an iPad, Apple TV or Mac, not an iPhone. Its default resolution is its
+    /// shape at 1080 lines (Android `AspectRatios.largeScreen`: TV or 600 dp and more).
+    static var largeScreen: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom != .phone
+        #else
+        true
+        #endif
+    }
+
     /// A touchscreen (iPhone and iPad).
     static var touchscreen: Bool {
         #if os(iOS)

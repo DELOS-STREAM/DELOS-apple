@@ -711,6 +711,7 @@ extension StreamDevice {
         device.haptics = DeviceHardware.haptics
         device.pictureInPicture = DeviceHardware.pictureInPicture
         device.dualSenseAudio = DeviceHardware.dualSenseAudio
+        device.largeScreen = DeviceHardware.largeScreen
         return device
     }
 }

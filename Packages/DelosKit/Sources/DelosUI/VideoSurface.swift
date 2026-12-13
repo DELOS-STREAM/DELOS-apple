@@ -358,7 +358,7 @@ final class VideoHostView: UIView {
         // keeps the stream's resolution; the picture is fitted into the new size (``layoutSubviews()``)
         let size = WindowPixels.of(window?.bounds.size ?? screen.bounds.size, scale: screen.nativeScale)
         // The stream is told the refresh rate the display is expected to run (Cap FPS and the host use it)
-        let info = DisplayInfo(pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: Int(plan.displayRefreshRate.rounded()))
+        let info = DisplayInfo(pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: Int(plan.displayRefreshRate.rounded()), largeScreen: DeviceHardware.largeScreen)
         // Not inside the view update that added this view
         Task { @MainActor [onDisplay] in onDisplay(info) }
     }
@@ -659,7 +659,7 @@ final class VideoHostView: NSView {
         needsLayout = true
 
         let size = screen.convertRectToBacking(screen.frame).size
-        let info = DisplayInfo(pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: Int(plan.displayRefreshRate.rounded()))
+        let info = DisplayInfo(pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: Int(plan.displayRefreshRate.rounded()), largeScreen: DeviceHardware.largeScreen)
         // Not inside the view update that added this view
         Task { @MainActor [onDisplay] in onDisplay(info) }
     }

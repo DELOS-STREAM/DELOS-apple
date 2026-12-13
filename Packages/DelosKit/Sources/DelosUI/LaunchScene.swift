@@ -97,7 +97,7 @@ enum LaunchText {
     /// ([negotiated]); the line ends with HDR or SDR.
     static func parameters(settings: StreamSettings, display: DisplayInfo?, negotiated: NegotiatedVideo? = nil) -> String {
         guard let display else { return "" }
-        var size = settings.resolution(displayWidth: display.pixelWidth, displayHeight: display.pixelHeight)
+        var size = settings.resolution(displayWidth: display.pixelWidth, displayHeight: display.pixelHeight, large: display.largeScreen)
         if let negotiated, negotiated.width > 0, negotiated.height > 0 {
             size = StreamResolution(width: negotiated.width, height: negotiated.height)
         }

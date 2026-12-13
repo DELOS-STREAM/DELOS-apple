@@ -58,7 +58,28 @@ public enum AspectRatios {
         let classes = wide
             ? classHeights.map { line in r(even(Double(line) * Double(w) / Double(h)), line) }
             : classWidths.map { column in r(column, even(Double(column) * Double(h) / Double(w))) }
-        return unique(classes + [r(w, h)]).sorted { pixels($0) < pixels($1) }
+        // A tall screen above 1080 lines also offers its shape at 1080 lines: the default of a large screen (``defaultResolution``)
+        let tall1080 = !wide && h > largeLines ? [large(w, h)] : []
+        return unique(classes + tall1080 + [r(w, h)]).sorted { pixels($0) < pixels($1) }
+    }
+
+    /// The lines of a large screen's default and the classic default every other screen starts from.
+    static let largeLines = 1080
+    static let smallDefault = StreamResolution(width: 1280, height: 720)
+
+    /// A large screen's default: its shape at 1080 lines (1440 × 1080 on 4:3), or the screen itself when it has no more lines.
+    private static func large(_ w: Int, _ h: Int) -> StreamResolution {
+        h <= largeLines ? r(w, h) : r(even(Double(largeLines) * Double(w) / Double(h)), largeLines)
+    }
+
+    /// The resolution of a profile that never chose one (owner 2026-12-13; the same rule on Android, Apple and Linux, Android
+    /// `AspectRatios.defaultResolution`): on a [large] screen (iPad, Apple TV, Mac) its shape at 1080 lines, else the Device
+    /// native size closest to 1280 × 720 (the HD class in the screen's shape: 1600 × 720 on 20:9, 1280 × 800 on 16:10).
+    /// [width] × [height] is the screen in either orientation.
+    public static func defaultResolution(width: Int, height: Int, large: Bool) -> StreamResolution {
+        let w = max(width, height), h = min(width, height)
+        let target = large && w > 0 && h > 0 ? Self.large(w, h) : smallDefault
+        return closest(target, in: values(aspect: native, width: w, height: h)) ?? target
     }
 
     /// The ratio of a screen for the native choice's label: a preset's name within 3 % (a 3440 × 1440 "21:9" monitor is

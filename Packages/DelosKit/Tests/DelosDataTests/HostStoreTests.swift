@@ -236,19 +236,24 @@ private final class MemoryStorage: SecretStorage {
     }
 
     /// The default when no resolution is chosen is the same on every platform (owner 2026-12-13; Android
-    /// `PickDefaultResolutionTest`): the HD class in the screen's own shape, whichever way the screen is held.
+    /// `ShellSettingsTest.theDefaultResolutionFollowsTheScreensShapeAndClassOnEveryDevice`): the HD class in the screen's shape
+    /// on a phone or handheld, its shape at 1080 lines on an iPad, Apple TV or Mac, whichever way the screen is held.
     @Test(arguments: [
-        (1920, 1080, 1280, 720),   // AYN Odin 2, Mac 1080p
-        (2400, 1080, 1600, 720),   // 20:9 phone
-        (2064, 2752, 1280, 960),   // iPad Pro 13", portrait
-        (1320, 2868, 1564, 720),   // iPhone 17 Pro Max
-        (3840, 2160, 1280, 720),   // Apple TV 4K, 4K TV
-        (2560, 1440, 1280, 720),   // Mac 1440p
-        (5120, 2880, 1280, 720),   // Mac 5K
-        (1280, 800, 1280, 800),    // Steam Deck
+        (1920, 1080, false, 1280, 720),   // AYN Odin 2
+        (2400, 1080, false, 1600, 720),   // 20:9 phone
+        (1320, 2868, false, 1564, 720),   // iPhone 17 Pro Max
+        (1280, 800, false, 1280, 800),    // Steam Deck
+        (2064, 2752, true, 1440, 1080),   // iPad Pro 13", portrait
+        (2560, 1600, true, 1728, 1080),   // 16:10 tablet
+        (3840, 2160, true, 1920, 1080),   // Apple TV 4K, 4K TV
+        (1920, 1080, true, 1920, 1080),   // Mac with a 1080p display
+        (2560, 1440, true, 1920, 1080),   // Mac with a 1440p display
+        (5120, 2880, true, 1920, 1080),   // Mac with a 5K display
+        (3440, 1440, true, 2580, 1080),   // 21:9 monitor
+        (1280, 800, true, 1280, 800),     // a large screen with fewer lines keeps its own size
     ])
-    func theDefaultResolutionIsTheHDClassInTheScreensShape(width: Int, height: Int, streamWidth: Int, streamHeight: Int) {
-        #expect(StreamResolution.forDisplay(pixelWidth: width, pixelHeight: height) == StreamResolution(width: streamWidth, height: streamHeight))
+    func theDefaultResolutionFollowsTheScreensShapeAndClass(width: Int, height: Int, large: Bool, streamWidth: Int, streamHeight: Int) {
+        #expect(StreamResolution.forDisplay(pixelWidth: width, pixelHeight: height, large: large) == StreamResolution(width: streamWidth, height: streamHeight))
     }
 
     @Test func theLaunchRequestAndTheStreamShareTheInputKey() {

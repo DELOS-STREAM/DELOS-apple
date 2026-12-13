@@ -147,7 +147,7 @@ struct StreamScreen: View {
         let screen = device.screen(settings)
         var options = settings.videoRenderOptions(
             displayWidth: screen.width, displayHeight: screen.height, decodable: device.decodable,
-            displaySupportsHDR: device.hdrDisplay)
+            displaySupportsHDR: device.hdrDisplay, largeScreen: device.largeScreen)
         // This console model's PlayStation settings (#180): a PS4 and a PS5 keep their own
         let consoleSettings = PlayStationSettings(ps5: playStation?.console.target.isPS5 ?? true)
         if playStation != nil {
@@ -232,7 +232,7 @@ struct StreamScreen: View {
         controller.bitrateRecommendation = { [hostID, settings] in
             let device = StreamDevice.current
             guard let guidance = LinkGuidance.forStream(
-                hostID: hostID, settings: settings, resolution: settings.resolution(displayWidth: device.screen(settings).width, displayHeight: device.screen(settings).height))
+                hostID: hostID, settings: settings, resolution: settings.resolution(displayWidth: device.screen(settings).width, displayHeight: device.screen(settings).height, large: device.largeScreen))
             else { return nil }
             return BitrateRecommendation(line: guidance.line, kbps: guidance.recommendation.kbps, help: guidance.streamHelp())
         }
@@ -490,7 +490,7 @@ struct StreamContent: View {
                         renderer: renderer,
                         onDisplay: { info in
                             display = info
-                            let size = settings.resolution(displayWidth: info.pixelWidth, displayHeight: info.pixelHeight)
+                            let size = settings.resolution(displayWidth: info.pixelWidth, displayHeight: info.pixelHeight, large: info.largeScreen)
                             controller.touchPicture = TouchPicture(
                                 width: size.width, height: size.height, fit: PictureFit(controller.videoScaleMode),
                                 topAligned: settings.bool(.enableViewTopCenter))

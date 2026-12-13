@@ -133,10 +133,10 @@ import Testing
         // Device native: the classes in the screen's shape plus the screen itself, in either orientation
         #expect(AspectRatios.resolutions(aspect: "native", width: 1920, height: 1080) == sizes([(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)]))
         #expect(AspectRatios.resolutions(aspect: "native", width: 2400, height: 1080) == sizes([(1600, 720), (2400, 1080), (3200, 1440), (4800, 2160)]))
-        #expect(AspectRatios.resolutions(aspect: "native", width: 1600, height: 2560) == sizes([(1280, 800), (1920, 1200), (2560, 1600), (3840, 2400)]))
-        // 13" iPad Pro, 4:3: its own 2752 × 2064 between the classes
+        #expect(AspectRatios.resolutions(aspect: "native", width: 1600, height: 2560) == sizes([(1280, 800), (1728, 1080), (1920, 1200), (2560, 1600), (3840, 2400)]))
+        // 13" iPad Pro, 4:3: its own 2752 × 2064 between the classes, and its shape at 1080 lines (a large screen's default)
         #expect(AspectRatios.resolutions(aspect: "native", width: 2064, height: 2752)
-            == sizes([(1280, 960), (1920, 1440), (2560, 1920), (2752, 2064), (3840, 2880)]))
+            == sizes([(1280, 960), (1440, 1080), (1920, 1440), (2560, 1920), (2752, 2064), (3840, 2880)]))
         let all = AspectRatios.resolutions(aspect: AspectRatios.all, width: 2400, height: 1080)
         #expect(sizes([(854, 480), (1920, 1080), (2560, 1080), (1920, 1200), (1920, 1440), (2400, 1080)]).allSatisfy(all.contains))
     }

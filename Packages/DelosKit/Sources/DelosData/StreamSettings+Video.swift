@@ -22,9 +22,9 @@ extension StreamSettings {
     /// `displayHeight` pixels (where the stream's resolution follows the display). HDR is asked for as ``StreamPlan`` asks
     /// the host: with an HDR display and a 10-bit format to carry it.
     public func videoRenderOptions(
-        displayWidth: Int, displayHeight: Int, decodable: VideoFormats, displaySupportsHDR: Bool
+        displayWidth: Int, displayHeight: Int, decodable: VideoFormats, displaySupportsHDR: Bool, largeScreen: Bool = false
     ) -> VideoRenderOptions {
-        let size = resolution(displayWidth: displayWidth, displayHeight: displayHeight)
+        let size = resolution(displayWidth: displayWidth, displayHeight: displayHeight, large: largeScreen)
         let formats = codec.formats(decodable: decodable, hdr: hdr && displaySupportsHDR)
         return VideoRenderOptions(
             scaleMode: VideoScaleMode(value: text(.videoScaleMode)), upscaler: upscalerSettings,

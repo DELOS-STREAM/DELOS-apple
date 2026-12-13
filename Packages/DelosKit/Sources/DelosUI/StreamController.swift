@@ -13,6 +13,8 @@ struct DisplayInfo: Equatable, Sendable {
     var pixelHeight: Int
     /// The highest refresh rate (120 on ProMotion iPhones and iPads).
     var maxFramesPerSecond: Int
+    /// An iPad, Apple TV or Mac (``DeviceHardware/largeScreen``): the default resolution is its shape at 1080 lines.
+    var largeScreen = false
 }
 
 /// The steps of one stream that talk to the PC and the streaming core. ``LiveStream`` is the real one; tests drive

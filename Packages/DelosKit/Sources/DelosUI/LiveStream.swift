@@ -87,7 +87,7 @@ final class LiveStream: StreamSteps {
             decodable: formats, refreshRate: display.maxFramesPerSecond,
             displaySupportsHDR: HDRDisplay.isSupported,
             virtualDisplayReady: record.virtualDisplay?.capable == true && record.virtualDisplay?.driverReady == true,
-            metered: metered, audioRoute: .current)
+            metered: metered, audioRoute: .current, largeScreen: display.largeScreen)
         let nvidia = record.isNvidiaServer
         // What goes out (GeForce Experience gets 0 above 60 fps in the launch query): the throughput lines start from it.
         // The upscaler and Picture in Picture are what the stream starts with (the app's own settings over the profile's)

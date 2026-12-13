@@ -9,7 +9,11 @@ import Testing
 /// `StreamSettingsTests`).
 @MainActor
 @Suite struct UpscalerSizeTextTests {
-    private let iPad13 = StreamDevice(pixelWidth: 2064, pixelHeight: 2752, maxFramesPerSecond: 120, decodable: [.h264, .hevc])
+    private let iPad13 = {
+        var device = StreamDevice(pixelWidth: 2064, pixelHeight: 2752, maxFramesPerSecond: 120, decodable: [.h264, .hevc])
+        device.largeScreen = true
+        return device
+    }()
     private let iPad11 = StreamDevice(pixelWidth: 1668, pixelHeight: 2420, maxFramesPerSecond: 120, decodable: [.h264, .hevc])
     private let tv = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 60, decodable: [.h264, .hevc])
 
@@ -29,9 +33,9 @@ import Testing
 
     @Test func theIPadOffersFourByThreeStreams() {
         let labels = StreamSettingsForm(settings: StreamSettings(), device: iPad13).resolutionOptions.map(\.label)
-        // Automatic is the HD class in the display's shape; then Device native's steps by their numbers (4:3's 3840 × 2880 is
+        // Automatic is the display's shape at 1080 lines (an iPad is a large screen); then Device native's steps by their numbers (4:3's 3840 × 2880 is
         // above the decoder's limit) with the display's own size named Native
-        #expect(labels == [L("settings_screen_dot_join", L("videoformat_auto"), "1280 × 960"), "1280 × 960", "1920 × 1440",
+        #expect(labels == [L("settings_screen_dot_join", L("videoformat_auto"), "1440 × 1080"), "1280 × 960", "1440 × 1080", "1920 × 1440",
                            "2560 × 1920", L("settings_resolution_native", "2752 × 2064")])
         #expect(StreamSettingsForm(settings: StreamSettings(), device: tv).resolutionOptions.map(\.label).dropFirst()
             == ["1280 × 720", L("settings_resolution_native", "1920 × 1080"), "2560 × 1440", "3840 × 2160"])
@@ -60,7 +64,7 @@ import Testing
     // MARK: Settings
 
     @Test func theResolutionHelpSaysWhatTheUpscalerMakesOfTheStream() {
-        let note = L("help_note_upscaler_upscales", "1280 × 960", "2752 × 2064")
+        let note = L("help_note_upscaler_upscales", "1440 × 1080", "2752 × 2064")
         #expect(help("list_resolution", upscaled(), on: iPad13).contains(note))
         #expect(help("checkbox_sgsr", upscaled(), on: iPad13).contains(note))
         #expect(help("list_sgsr_quality", upscaled(), on: iPad13).contains(note))

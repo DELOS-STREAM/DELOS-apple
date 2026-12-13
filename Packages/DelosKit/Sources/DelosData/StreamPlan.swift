@@ -17,10 +17,11 @@ public struct StreamPlan: Sendable {
     ///     vDisplayDriverReady`); only then does `checkbox_use_virtual_display` ask for one (GameLauncher.kt:100-103).
     ///   - metered: the network is metered (expensive or Low Data Mode); the stream then asks for the metered bitrate
     ///     (`seekbar_metered_bitrate_kbps`), as DELOS for Android does when `isActiveNetworkMetered`.
+    ///   - largeScreen: an iPad, Apple TV or Mac, whose default resolution is its shape at 1080 lines (``AspectRatios/defaultResolution(width:height:large:)``).
     ///   - audioRoute: the audio output at the start, which Surround's Auto choice asks for (``audioConfiguration(_:route:)``).
     public init(
         app: HostApp, settings: StreamSettings, display: StreamResolution, decodable: VideoFormats, refreshRate: Int, displaySupportsHDR: Bool,
-        virtualDisplayReady: Bool = false, metered: Bool = false, audioRoute: AudioOutputRoute = .stereo,
+        virtualDisplayReady: Bool = false, metered: Bool = false, audioRoute: AudioOutputRoute = .stereo, largeScreen: Bool = false,
         randomBytes: (Int) -> [UInt8] = StreamPlan.secureRandom
     ) {
         let key = randomBytes(RemoteInputKey.length)
@@ -32,7 +33,7 @@ public struct StreamPlan: Sendable {
         let formats = settings.codec.formats(decodable: decodable, hdr: settings.hdr && displaySupportsHDR)
         // HDR is asked of the host only with a 10-bit format to carry it
         let hdr = !formats.isDisjoint(with: .tenBit)
-        let size = settings.resolution(displayWidth: display.width, displayHeight: display.height)
+        let size = settings.resolution(displayWidth: display.width, displayHeight: display.height, large: largeScreen)
         let fps = settings.streamFPS(refreshRate: refreshRate)
         request = LaunchRequest(
             appID: app.id, appUUID: app.uuid, width: size.width, height: size.height,
