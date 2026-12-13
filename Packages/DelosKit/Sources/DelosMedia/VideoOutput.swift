@@ -5,6 +5,7 @@ import Synchronization
 /// Receives the core's video frames and shows them with a ``VideoRenderer``. The core calls it on its video thread,
 /// one call at a time, so its state needs no lock. It runs on the core's receive thread (direct submit), so a frame
 /// costs one copy out of the core's buffers into storage kept from frame to frame, and one into the sample's block.
+/// A PyroWave stream's frames go to its own decoder (``PyroWaveStream``) instead of VideoToolbox.
 public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     public let renderer: any VideoRenderer
     /// The formats this device can decode, for the stream configuration.
@@ -26,6 +27,15 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     private let configuredBitrateKbps = Atomic(0)
     /// DELOS Pearl's bit-rate input (#116), measured from the frames' sizes; made per stream in ``setup(format:width:height:frameRate:)``.
     private var pearlQuality: PearlQuality?
+    /// A PyroWave stream's decoder; nil for the other codecs.
+    private var pyroWave: PyroWaveStream?
+    /// The RTP packets of the PyroWave frame being submitted: where each starts in ``frame``, whether it was lost and
+    /// whether it starts a record.
+    private var segments: [PyroWaveFraming.Segment] = []
+    /// The host's HDR metadata while a PyroWave stream is in HDR mode, read when the mode changes and at key frames.
+    private var pyroWaveMetadata: HDRMetadata?
+    /// The colours the stream asked the host for: a PyroWave picture is in them (VideoToolbox reads them from the stream).
+    private let colours = Mutex((space: ColorSpace.rec709, range: ColorRange.limited))
 
     public convenience init(
         renderer: any VideoRenderer, supportedFormats: VideoFormats,
@@ -63,28 +73,52 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         return nil
     }
 
-    /// The bitrate the next stream is configured with, before it starts (Android `prefs.bitrate`).
-    public func configure(bitrateKbps: Int) { configuredBitrateKbps.store(bitrateKbps, ordering: .relaxed) }
+    /// The bitrate the next stream is configured with, before it starts (Android `prefs.bitrate`), and the colour space and
+    /// range it asks the host for.
+    public func configure(bitrateKbps: Int, colorSpace: ColorSpace = .rec709, colorRange: ColorRange = .limited) {
+        configuredBitrateKbps.store(bitrateKbps, ordering: .relaxed)
+        colours.withLock { $0 = (colorSpace, colorRange) }
+    }
 
     public func setup(format: VideoFormats, width: Int, height: Int, frameRate: Int) -> Bool {
-        guard let codec = Self.codec(for: format) else { return false }
-        let quality = PearlQuality(
-            width: width, height: height, bitrateKbps: configuredBitrateKbps.load(ordering: .relaxed), fps: frameRate,
-            codec: codec)
-        pearlQuality = quality
-        renderer.setPearlQuality(quality)
-        samples = VideoSamples(codec: codec)
+        let tenBit = !format.isDisjoint(with: .tenBit)
+        let name: String
+        if !format.isDisjoint(with: .allPyroWave) {
+            // PyroWave frames go from the core straight to the GPU decoder (Android: the native PyroWave renderer)
+            let colours = colours.withLock { $0 }
+            guard let stream = PyroWaveStream(
+                width: width, height: height, chroma444: !format.isDisjoint(with: .yuv444), tenBit: tenBit,
+                fullRange: colours.range == .full, colorSpace: colours.space, renderer: renderer)
+            else {
+                DiagLog.w("PyroWave", "Unable to create the PyroWave decoder for \(width)x\(height)")
+                return false
+            }
+            pyroWave = stream
+            samples = nil
+            // DELOS Pearl's bit-rate input reads H.264, HEVC and AV1 streams; a PyroWave picture is upscaled without it
+            pearlQuality = nil
+            renderer.setPearlQuality(nil)
+            name = "PyroWave"
+        } else {
+            guard let codec = Self.codec(for: format) else { return false }
+            let quality = PearlQuality(
+                width: width, height: height, bitrateKbps: configuredBitrateKbps.load(ordering: .relaxed), fps: frameRate,
+                codec: codec)
+            pearlQuality = quality
+            renderer.setPearlQuality(quality)
+            samples = VideoSamples(codec: codec)
+            pyroWave = nil
+            switch codec {
+            case .h264: name = "H.264"
+            case .hevc: name = "HEVC"
+            case .av1: name = "AV1"
+            }
+        }
         threadRaised = false
         consoleIndex = nil
-        let name: String
-        switch codec {
-        case .h264: name = "H.264"
-        case .hevc: name = "HEVC"
-        case .av1: name = "AV1"
-        }
         statistics.configure(width: width, height: height, codec: name, renderer: renderer.name)
         renderer.flush()
-        renderer.setHDR(!format.isDisjoint(with: .tenBit))
+        renderer.setHDR(tenBit)
         // The frame rate the core negotiated with the host: the one the stream asked for
         perf?.begin(requestedFPS: frameRate)
         return true
@@ -100,16 +134,21 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     public func stop() {}
 
     public func cleanup() {
+        // The frames still on the GPU reach the renderer before it is flushed
+        pyroWave?.finish()
+        pyroWave = nil
+        pyroWaveMetadata = nil
         renderer.setHDR(false)
         hdrActive = false
         samples = nil
         frame = []
+        segments = []
         renderer.flush()
         perf?.end()
     }
 
     public func submit(_ unit: borrowing DecodeUnit) -> DecodeResult {
-        guard samples != nil else { return .ok }
+        guard samples != nil || pyroWave != nil else { return .ok }
         if !threadRaised {
             Self.raiseCurrentThread()
             threadRaised = true
@@ -124,11 +163,32 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         pearlQuality?.add(frameNumber: unit.frameNumber, bytes: unit.fullLength)
         frame.removeAll(keepingCapacity: true)
         frame.reserveCapacity(unit.fullLength)
-        unit.forEachBuffer { _, bytes in
+        let pyroWave = pyroWave
+        segments.removeAll(keepingCapacity: true)
+        unit.forEachBuffer { type, bytes in
+            if pyroWave != nil {
+                segments.append(PyroWaveFraming.Segment(
+                    offset: frame.count, size: bytes.count, lost: type == .lost, recordStart: type == .recordStart))
+            }
             frame.append(contentsOf: UnsafeBufferPointer(
                 start: bytes.baseAddress?.assumingMemoryBound(to: UInt8.self), count: bytes.count))
         }
         let hostTimeUs = unit.presentationTimeUs
+        if let pyroWave {
+            let hdr = unit.hdrActive
+            if hdr != hdrActive || (hdr && unit.isIDRFrame) {
+                hdrActive = hdr
+                pyroWaveMetadata = hdr ? hdrMetadata() : nil
+            }
+            _ = frame.withUnsafeBytes {
+                pyroWave.submit(
+                    $0, segments: segments, criticalPackets: Int(unit.pyroWaveCriticalPackets), hdr: hdr,
+                    metadata: pyroWaveMetadata, sourceTime: Double(hostTimeUs) / 1_000_000)
+            }
+            if let perf { perf.submitted(seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000) }
+            // Every PyroWave frame is independent: never ask the host for a key frame
+            return .ok
+        }
         readQp(frame, ptsUs: hostTimeUs)
         let keyFrame = unit.isIDRFrame
         // Each key frame is where the picture's description may change: the host's HDR mode and metadata are read then

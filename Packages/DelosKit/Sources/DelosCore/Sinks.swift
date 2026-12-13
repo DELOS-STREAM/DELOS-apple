@@ -48,6 +48,10 @@ public enum DecodeBufferType: Sendable, Hashable {
     case sps
     case pps
     case vps
+    /// PyroWave: an RTP packet that was lost; its bytes are zero-filled.
+    case lost
+    /// PyroWave: a received RTP packet the host flagged as starting with a record.
+    case recordStart
     /// A type a newer core added.
     case other(Int32)
 
@@ -57,6 +61,8 @@ public enum DecodeBufferType: Sendable, Hashable {
         case BUFFER_TYPE_SPS: self = .sps
         case BUFFER_TYPE_PPS: self = .pps
         case BUFFER_TYPE_VPS: self = .vps
+        case BUFFER_TYPE_LOST: self = .lost
+        case BUFFER_TYPE_RECORD_START: self = .recordStart
         default: self = .other(value)
         }
     }

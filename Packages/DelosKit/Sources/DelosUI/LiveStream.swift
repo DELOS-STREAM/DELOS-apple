@@ -147,7 +147,9 @@ final class LiveStream: StreamSteps {
         guard let plan else { throw .cancelled }
         // The session is set up before the core sets up the audio output, as a console stream's (PlayStationLiveStream)
         try? audioSession?.prepare(microphone: false)
-        video.configure(bitrateKbps: plan.configuration.bitrateKbps)
+        video.configure(
+            bitrateKbps: plan.configuration.bitrateKbps, colorSpace: plan.configuration.colorSpace,
+            colorRange: plan.configuration.colorRange)
         do {
             try await session.start(server: plan.server, configuration: plan.configuration)
         } catch {

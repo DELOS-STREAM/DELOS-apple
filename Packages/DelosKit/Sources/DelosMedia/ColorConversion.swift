@@ -54,10 +54,13 @@ public struct ColorConversion: Sendable, Equatable {
         self.bitDepth = bitDepth
     }
 
-    /// The two-plane 4:2:0 formats the renderer draws; anything else is converted by VideoToolbox.
+    /// The two-plane formats the renderer draws: 4:2:0 as VideoToolbox decodes it, and 4:4:4 as PyroWave's decoder writes
+    /// it (``PyroWaveStream``); anything else is converted by VideoToolbox.
     public static let pixelFormats: [OSType] = [
         kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
         kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr10BiPlanarFullRange,
+        kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_444YpCbCr8BiPlanarFullRange,
+        kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_444YpCbCr10BiPlanarFullRange,
     ]
 
     /// The conversion of a decoded picture; nil for a pixel format the renderer does not draw.
@@ -73,10 +76,14 @@ public struct ColorConversion: Sendable, Equatable {
     /// attachments; a missing name is BT.709 and SDR (what hosts send without a description of the colours).
     public init?(pixelFormat: OSType, matrix: String?, transfer: String?) {
         switch pixelFormat {
-        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange: (range, bitDepth) = (.limited, 8)
-        case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange: (range, bitDepth) = (.full, 8)
-        case kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange: (range, bitDepth) = (.limited, 10)
-        case kCVPixelFormatType_420YpCbCr10BiPlanarFullRange: (range, bitDepth) = (.full, 10)
+        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange:
+            (range, bitDepth) = (.limited, 8)
+        case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_444YpCbCr8BiPlanarFullRange:
+            (range, bitDepth) = (.full, 8)
+        case kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange:
+            (range, bitDepth) = (.limited, 10)
+        case kCVPixelFormatType_420YpCbCr10BiPlanarFullRange, kCVPixelFormatType_444YpCbCr10BiPlanarFullRange:
+            (range, bitDepth) = (.full, 10)
         default: return nil
         }
         func named(_ name: String?, _ constant: CFString) -> Bool { name == constant as String }

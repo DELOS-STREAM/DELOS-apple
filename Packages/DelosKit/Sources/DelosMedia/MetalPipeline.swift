@@ -521,6 +521,20 @@ final class MetalPipeline: @unchecked Sendable {
         return submitted
     }
 
+    /// A picture decoded outside VideoToolbox (PyroWave's, ``PyroWaveStream``), on that decoder's thread: it joins the queue
+    /// as VideoToolbox's pictures do. Every such picture stands alone, like a key frame.
+    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+        let accepted = state.withLock { s in
+            guard s.accepting else { return false }
+            s.awaitingKeyFrame = false
+            return true
+        }
+        guard accepted else { return false }
+        perf?.decodeSubmitted()
+        decoded(DecodedFrame(pixelBuffer: pixelBuffer, decodeSeconds: decodeSeconds, sourceTime: sourceTime, handedSeconds: decodeSeconds))
+        return true
+    }
+
     static func isKeyFrame(_ sample: CMSampleBuffer) -> Bool {
         guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false),
               CFArrayGetCount(attachments) > 0 else { return true }

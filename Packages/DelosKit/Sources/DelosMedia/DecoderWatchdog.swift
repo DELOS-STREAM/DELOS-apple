@@ -81,6 +81,19 @@ public final class WatchdogVideoRenderer: VideoRenderer {
         }
         return renderer.enqueue(sample)
     }
+    /// A picture another decoder made (PyroWave's): an arrival like a sample. A stall flushes the renderer, and the picture
+    /// is still shown: a PyroWave frame stands alone, there is no reference chain to ask for.
+    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+        let recover = state.withLock { s in
+            s.arrivals &+= 1
+            guard s.recoveryPending else { return false }
+            s.recoveryPending = false
+            s.policy.reset()
+            return true
+        }
+        if recover { renderer.flush() }
+        return renderer.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds)
+    }
     public func setHDR(_ active: Bool) { renderer.setHDR(active) }
     public func flush() {
         state.withLock { $0 = State() }

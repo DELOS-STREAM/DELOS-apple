@@ -61,6 +61,10 @@ public final class MetalRenderer: VideoRenderer {
         pipeline.enqueue(sample)
     }
 
+    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+        pipeline.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds)
+    }
+
     public func screenshotBuffer() -> CVPixelBuffer? { pipeline.screenshotBuffer() }
 
     public func flush() {

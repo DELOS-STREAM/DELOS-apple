@@ -11,6 +11,9 @@ public protocol VideoRenderer: Sendable {
     var name: String { get }
     /// Shows a frame; returns false when the renderer failed and needs a key frame to start over.
     func enqueue(_ sample: CMSampleBuffer) -> Bool
+    /// Shows a picture another decoder made (PyroWave's, ``PyroWaveStream``), on that decoder's thread. [sourceTime] is the
+    /// frame's host time in seconds, [decodeSeconds] how long its decoding took. False when the renderer did not take it.
+    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool
     /// The stream carries (or no longer carries) 10-bit HDR video: the display layer asks for extended dynamic range.
     /// Called from the core's video thread before the first frame.
     func setHDR(_ active: Bool)
@@ -68,6 +71,7 @@ public protocol VideoRenderer: Sendable {
 }
 
 extension VideoRenderer {
+    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool { false }
     public func setHDR(_ active: Bool) {}
     public func screenshotBuffer() -> CVPixelBuffer? { nil }
     @MainActor public func attached(to display: VideoDisplay) -> DisplayRefreshPlanner.Plan {
@@ -242,6 +246,13 @@ public final class DisplayLayerRenderer: VideoRenderer {
     public func flushKeepingPicture() {
         renderer.flush(removingDisplayedImage: false, completionHandler: nil)
         pacer.withLock { $0.reset() }
+    }
+
+    /// A picture decoded outside the system's decoder (PyroWave's) is shown at once.
+    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+        frameTimes.withLock { $0.add(CMClockGetTime(CMClockGetHostTimeClock()).seconds) }
+        show(decoded: pixelBuffer)
+        return true
     }
 
     /// Shows a picture another renderer decoded (VideoToolbox's, from ``MetalRenderer``) at once, without decoding it again.

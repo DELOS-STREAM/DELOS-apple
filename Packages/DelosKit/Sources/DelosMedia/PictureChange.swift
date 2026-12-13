@@ -36,8 +36,7 @@ struct PictureChange {
     mutating func sample(_ buffer: CVPixelBuffer) -> Bool {
         let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
         let format = CVPixelBufferGetPixelFormatType(buffer)
-        let wide = format == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-            || format == kCVPixelFormatType_420YpCbCr10BiPlanarFullRange
+        let wide = ColorConversion(pixelFormat: format, matrix: nil, transfer: nil).map { $0.bitDepth > 8 } ?? false
         guard CVPixelBufferGetPlaneCount(buffer) == 2, width > 0, height > 0,
               CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { forget(); return false }
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
@@ -59,11 +58,11 @@ struct PictureChange {
                 for sy in 0..<4 {
                     let y = min(height - 1, (cy * 4 + sy) * height / (Self.rows * 4))
                     let yRow = luma + y * yStride
-                    let uvRow = chroma + min(chromaHeight - 1, y / 2) * uvStride
+                    let uvRow = chroma + min(chromaHeight - 1, y * chromaHeight / height) * uvStride
                     for cx in 0..<Self.columns {
                         for sx in 0..<4 {
                             let x = min(width - 1, (cx * 4 + sx) * width / (Self.columns * 4))
-                            let uv = min(chromaWidth - 1, x / 2) * 2
+                            let uv = min(chromaWidth - 1, x * chromaWidth / width) * 2
                             let offset = ((cy * Self.columns + cx) * 16 + sy * 4 + sx) * 3
                             out[offset] = code(yRow, x)
                             out[offset + 1] = code(uvRow, uv)
