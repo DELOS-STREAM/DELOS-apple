@@ -128,7 +128,8 @@ struct TidePlan {
     /// A new picture of the game (source time `timestamp`, seconds) taken by the refresh at `presentation`, a display
     /// refresh of `period` seconds; `error` is its summed difference to the picture before (``FramePictureCadence``).
     /// `delay`: refreshes its anchor should wait (``TideAnchorPacer``), at most until the picture's own step falls on the
-    /// refresh the next picture is due at (``maximumAnchorDelay``); without interpolation there is no anchor to wait.
+    /// refresh the next picture is due at, and not at all when every refresh shows a step (``maximumAnchorDelay``); without
+    /// interpolation there is no anchor to wait.
     /// Returns whether the pair started over (the field before it says nothing about it) and whether it is a cut.
     mutating func newPicture(
         timestamp: Double, period: Double, multiplier: Int, error: Int?, presentation: Double, delay: Int = 0
@@ -169,8 +170,16 @@ struct TidePlan {
     }
 
     /// The most refreshes an anchor may wait: the picture's own step then falls on the refresh the next picture is due at
-    /// (a 30 fps game at 2× on 120 Hz: 2; at 4×: 1).
-    var maximumAnchorDelay: Int { max(0, refreshes - TideDecisions.offset(steps - 1, refreshes, steps)) }
+    /// (a 30 fps game at 2× on 120 Hz: 2). None when every refresh shows a step (60 fps at 2× or 30 fps at 4× on 120 Hz):
+    /// the refresh that takes a picture would then have to draw the last step before it, so a new picture that came a
+    /// refresh early cut that step and one that came after its refresh left a refresh with nothing new. On the iPad (M5) at
+    /// 60 fps that waiting state also ran every GPU pass at about half speed and so never ended: shown 57-82 of 120 against
+    /// 98-115 without it (diagnostic logs of 2026-12-13, AV1 and PyroWave); the Mac's harness reproduces the gaps on a fast
+    /// GPU (the tests' `PyroWaveTideBenchmark`).
+    var maximumAnchorDelay: Int {
+        guard refreshes > steps else { return 0 }
+        return max(0, refreshes - TideDecisions.offset(steps - 1, refreshes, steps))
+    }
 
     /// With a waiting anchor: the refresh at `time` comes right before the one that shows the newest picture itself, its
     /// pair's last step. A new picture then waits a refresh, so the one before is still shown (``MetalPipeline``).

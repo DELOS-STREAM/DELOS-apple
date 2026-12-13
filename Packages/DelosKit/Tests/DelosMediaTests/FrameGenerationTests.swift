@@ -198,7 +198,8 @@ import Testing
         #expect(!plan.hasStep && plan.late == 0)
     }
 
-    /// The anchor may wait only until the picture's own step falls on the next picture's refresh; at 4× one refresh.
+    /// The anchor may wait only until the picture's own step falls on the next picture's refresh, and not at all when every
+    /// refresh shows a step (30 fps at 4×, 60 fps at 2× on 120 Hz): the steps stay where they are.
     @Test func theAnchorWaitsAtMostUntilTheNextPicturesRefresh() {
         var plan = TidePlan()
         let refresh = 1.0 / 120
@@ -207,12 +208,14 @@ import Testing
         #expect(plan.anchorDelay == 2)
         #expect(plan.step(at: 2 + 2 * refresh, refresh: refresh) == .interpolated(0.5))
         #expect(plan.step(at: 2 + 4 * refresh, refresh: refresh) == .picture)
-        plan.reset()
-        _ = plan.newPicture(timestamp: 0, period: refresh, multiplier: 4, error: nil, presentation: 1)
-        _ = plan.newPicture(timestamp: 1.0 / 30, period: refresh, multiplier: 4, error: nil, presentation: 2, delay: 2)
-        #expect(plan.anchorDelay == 1)
-        #expect(plan.step(at: 2 + refresh, refresh: refresh) == .interpolated(0.25))
-        #expect(plan.step(at: 2 + 4 * refresh, refresh: refresh) == .picture)
+        for (fps, multiplier) in [(30.0, 4), (60.0, 2)] {
+            plan.reset()
+            _ = plan.newPicture(timestamp: 0, period: refresh, multiplier: multiplier, error: nil, presentation: 1)
+            _ = plan.newPicture(timestamp: 1 / fps, period: refresh, multiplier: multiplier, error: nil, presentation: 2, delay: 2)
+            #expect(plan.anchorDelay == 0 && plan.maximumAnchorDelay == 0)
+            #expect(!plan.holdsNewPicture(at: 2 + refresh, refresh: refresh))
+            #expect(plan.step(at: 2 + refresh, refresh: refresh) == (multiplier == 2 ? .picture : .interpolated(0.5)))
+        }
     }
 
     /// A waiting anchor whose refresh passed is skipped like any step; the picture still shows on its own refresh.

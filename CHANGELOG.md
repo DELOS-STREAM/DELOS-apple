@@ -62,7 +62,7 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu. Turning
   DELOS Tide or DELOS Pearl on and off during a stream no longer stops the picture for a moment, and neither does a still
   scene every few seconds. When the iPad slows its graphics chip down during play, DELOS Tide shows its frames a moment
-  later but evenly, instead of stuttering.
+  later but evenly, instead of stuttering; a 60 fps game on a 120 Hz screen keeps all its frames even and on time.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 - **Remove letterboxing**: With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture,
