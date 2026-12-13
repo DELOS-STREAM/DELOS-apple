@@ -11,7 +11,7 @@ import Synchronization
 /// One-off lines (``note(_:)``) say what the launch asked for and how the display was planned. Nothing is counted in
 /// release builds.
 ///
-///     StreamPerf req=120 link=120 in=119.8 gap=0 host=120.0 mbps=38.2 fecfail=0 oos=0 asm=0.90/2.10 submit=0.08/0.30/0.90 dec=120/120 decfail=0 decq=1 dect=3.10/4.00 queue=120 same=0 selected=120 shown=120 draw=120 drawfail=0 drop=0 full=0 skip=0 gpu-busy=0 repeat=0 wait=0.40 tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=2.40/6.80/31 encode=0.40/0.60 over=0 gpu=0.40/0.60 gpufail=0 late=0 up=off conv=- pearl=- sharp=- present=0.30/0.50 rest=0.05/0.10 glass=120 lost=0 off=0.02/0.10 thermal=nominal lpm=0
+///     StreamPerf req=120 link=120 in=119.8 gap=0 host=120.0 mbps=38.2 fecfail=0 oos=0 asm=0.90/2.10 submit=0.08/0.30/0.90 dec=120/120 decfail=0 decq=1 dect=3.10/4.00 queue=120 same=0 selected=120 shown=120 draw=120 drawfail=0 drop=0 full=0 skip=0 gpu-busy=0 repeat=0 wait=0.40 tick=120 tickhz=120.0 lead=16.60 budget=8.30 lock=2.40/6.80/31 encode=0.40/0.60 over=0 gpu=0.40/0.60 gpufail=0 late=0 prep=0 up=off conv=- pearl=- sharp=- present=0.30/0.50 rest=0.05/0.10 glass=120 lost=0 off=0.02/0.10 thermal=nominal lpm=0
 ///
 /// - `req`: the frame rate the stream negotiated; `link`: the rate the display link asks for.
 /// - `in`: frames per second from the core; `gap`: frame numbers that never arrived; `host`: the rate the host encoded at
@@ -32,7 +32,8 @@ import Synchronization
 /// - `encode`: callback to command-buffer submission; `over`: submissions after `targetTimestamp`. The GPU may
 ///   continue after that deadline; crossing it is not itself a GPU deadline miss.
 /// - `gpu`: summed command-buffer GPU durations, including intervening contention, not necessarily active shader time;
-///   `gpufail`: failed command buffers; `late`: GPU completion after the estimated presentation time.
+///   `gpufail`: failed command buffers; `late`: GPU completion after the estimated presentation time; `prep`: drawings
+///   that only prepared DELOS Tide's pair because its anchor waits for a later refresh (``TideAnchorPacer``).
 /// - `up`: the upscaler that drew (`off`, `pearl`, `sharpen`). The drawing's passes
 ///   (``GPUPassTimer``): `conv` the conversion to RGB, `pearl` DELOS Pearl's compute pass (deblocking, upscale, sharpen),
 ///   `sharp` Sharpen only, `present` the pass into the drawable, `amb` Ambient mode's passes. Render samples cover the
@@ -120,6 +121,7 @@ public final class StreamPerf: Sendable {
         var gpu = Samples()
         var gpuFailures = 0
         var late = 0
+        var prepared = 0
         var over = 0
         /// The passes by ``GPUPass``'s order, then `fx` and `rest`.
         var passes = [Samples](repeating: Samples(), count: GPUPass.allCases.count + 1)
@@ -344,11 +346,12 @@ public final class StreamPerf: Sendable {
     }
 
     /// CPU encoding/submission, measured separately from the GPU and system presentation.
-    func drawingSubmitted(seconds: Double, late: Bool) {
+    func drawingSubmitted(seconds: Double, late: Bool, prepared: Bool = false) {
         state.withLock { s in
             s.window.drawings += 1
             s.window.encode.add(max(0, seconds) * 1000)
             if late { s.window.over += 1 }
+            if prepared { s.window.prepared += 1 }
         }
     }
 
@@ -452,7 +455,7 @@ public final class StreamPerf: Sendable {
             + "gpu-busy=\(w.busyRefreshes) repeat=\(w.repeated) wait=\(waiting) "
             + "tick=\(w.ticks) tickhz=\(tickRate) lead=\(median(w.lead)) budget=\(median(w.budget)) "
             + "lock=\(w.lockWindow.values.isEmpty ? "-" : "\(median(w.lockMargin))/\(median(w.lockWindow))/\(w.caught)") "
-            + "encode=\(times(w.encode)) over=\(w.over) gpu=\(times(w.gpu)) gpufail=\(w.gpuFailures) late=\(w.late) "
+            + "encode=\(times(w.encode)) over=\(w.over) gpu=\(times(w.gpu)) gpufail=\(w.gpuFailures) late=\(w.late) prep=\(w.prepared) "
             + "up=\(upscaler.map(name) ?? "off") "
             + "conv=\(pass(.conversion)) pearl=\(pass(.pearl)) sharp=\(pass(.sharpen)) "
             + "present=\(pass(.present)) rest=\(times(w.passes[extra])) amb=\(pass(.ambient)) "

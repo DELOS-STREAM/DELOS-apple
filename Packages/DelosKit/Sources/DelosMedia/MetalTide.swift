@@ -95,7 +95,8 @@ final class MetalTide {
 
     /// A new picture was drawn into ``slot(newPicture:)``: it becomes the newest of the pair, its luma (the decoded plane
     /// `luma`, normalised by `range`) is measured, and `output` shows the anchor (the first frame between the pair) when the
-    /// plan asks for it, else the picture itself.
+    /// plan asks for it, else the picture itself. A picture whose anchor waits (``TidePicture/deferred``) gets the pair's
+    /// motion and nothing is drawn into `output`: a later refresh shows the anchor as a step.
     func real(
         luma source: any MTLTexture, range: SIMD2<Float>, picture next: TidePicture, into output: any MTLTexture,
         commandBuffer: any MTLCommandBuffer
@@ -119,13 +120,16 @@ final class MetalTide {
         guard measured else {
             if first !== commandBuffer { first.commit() }
             failed = true
-            return showNewest(into: output, commandBuffer: commandBuffer)
+            return next.deferred || showNewest(into: output, commandBuffer: commandBuffer)
         }
         guard let anchor else {
             if first !== commandBuffer { first.commit() }
-            return showNewest(into: output, commandBuffer: commandBuffer)
+            return next.deferred || showNewest(into: output, commandBuffer: commandBuffer)
         }
-        guard ensureMotion(first: first, last: commandBuffer) else { return showNewest(into: output, commandBuffer: commandBuffer) }
+        guard ensureMotion(first: first, last: commandBuffer) else {
+            return next.deferred || showNewest(into: output, commandBuffer: commandBuffer)
+        }
+        if next.deferred { return true }
         return drawInterp(anchor, into: output, commandBuffer: commandBuffer)
     }
 
@@ -352,13 +356,15 @@ final class MetalTide {
     }
 }
 
-/// A new picture for DELOS Tide: its number (``TidePlan/pictures``), the anchor's time when the pair interpolates, and
-/// whether the plan started over or saw a cut (no pre-shift from the field before).
+/// A new picture for DELOS Tide: its number (``TidePlan/pictures``), the anchor's time when the pair interpolates,
+/// whether the plan started over or saw a cut (no pre-shift from the field before), and whether its anchor waits for a
+/// later refresh (``TidePlan/anchorDelay``): the drawing then only prepares the pair and shows nothing.
 struct TidePicture: Equatable {
     var number: Int
     var anchor: Float?
     var startedOver = false
     var cut = false
+    var deferred = false
 }
 
 /// What a drawing does with DELOS Tide (``MetalFrameDrawer``).

@@ -61,7 +61,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
 - **DELOS Tide frame generation**: DELOS Tide makes extra frames between two real pictures, so motion looks much
   smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu. Turning
   DELOS Tide or DELOS Pearl on and off during a stream no longer stops the picture for a moment, and neither does a still
-  scene every few seconds.
+  scene every few seconds. When the iPad slows its graphics chip down during play, DELOS Tide shows its frames a moment
+  later but evenly, instead of stuttering.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 - **HDR**: Screens that show HDR10 can play HDR streams from a PC or a PlayStation.

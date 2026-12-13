@@ -106,8 +106,12 @@ struct TidePlan {
     /// Steps whose refresh had passed (DelosOutput `frameGenLate`).
     private(set) var late = 0
     private var pairError = 0, previousPairError = 0
-    /// The refresh the newest picture took.
+    /// The refresh the plan counts from: the one the newest picture took, or the anchor's when it waits
+    /// (``anchorDelay``).
     private var pictureRefresh: Double?
+    /// Refreshes the newest picture's anchor waits after the refresh that took the picture (Apple, ``TideAnchorPacer``):
+    /// that refresh only prepares the pair, and every step moves as far, so the frames stay evenly spaced.
+    private(set) var anchorDelay = 0
 
     /// Forgets the pair (Tide.java:555): the next picture starts over.
     mutating func reset() {
@@ -118,13 +122,16 @@ struct TidePlan {
         refreshes = 1
         nextStep = 1
         pictureRefresh = nil
+        anchorDelay = 0
     }
 
     /// A new picture of the game (source time `timestamp`, seconds) taken by the refresh at `presentation`, a display
     /// refresh of `period` seconds; `error` is its summed difference to the picture before (``FramePictureCadence``).
+    /// `delay`: refreshes its anchor should wait (``TideAnchorPacer``), at most until the picture's own step falls on the
+    /// refresh the next picture is due at (``maximumAnchorDelay``); without interpolation there is no anchor to wait.
     /// Returns whether the pair started over (the field before it says nothing about it) and whether it is a cut.
     mutating func newPicture(
-        timestamp: Double, period: Double, multiplier: Int, error: Int?, presentation: Double
+        timestamp: Double, period: Double, multiplier: Int, error: Int?, presentation: Double, delay: Int = 0
     ) -> (startedOver: Bool, cut: Bool) {
         let timestampNs = Int64((timestamp * 1e9).rounded()), periodNs = Int64((period * 1e9).rounded())
         var cut = false
@@ -136,7 +143,6 @@ struct TidePlan {
         }
         let interval = frames > 0 ? timestampNs - newestTimestamp : 0
         newestTimestamp = timestampNs
-        pictureRefresh = presentation
         steps = 1
         refreshes = 1
         nextStep = 1
@@ -155,7 +161,23 @@ struct TidePlan {
             startedOver = true
         }
         pictures += 1
+        // The anchor that waits is the pair's step 0: it shows the anchor's time on the refresh the plan counts from
+        anchorDelay = interpolates ? min(max(delay, 0), maximumAnchorDelay) : 0
+        if anchorDelay > 0 { nextStep = 0 }
+        pictureRefresh = presentation + Double(anchorDelay) * period
         return (startedOver, cut)
+    }
+
+    /// The most refreshes an anchor may wait: the picture's own step then falls on the refresh the next picture is due at
+    /// (a 30 fps game at 2× on 120 Hz: 2; at 4×: 1).
+    var maximumAnchorDelay: Int { max(0, refreshes - TideDecisions.offset(steps - 1, refreshes, steps)) }
+
+    /// With a waiting anchor: the refresh at `time` comes right before the one that shows the newest picture itself, its
+    /// pair's last step. A new picture then waits a refresh, so the one before is still shown (``MetalPipeline``).
+    func holdsNewPicture(at time: Double, refresh: Double) -> Bool {
+        guard anchorDelay > 0, frames >= 2, nextStep == steps - 1, let index = refreshIndex(at: time, refresh: refresh)
+        else { return false }
+        return index == nextOffset - 1
     }
 
     /// Tide.java:295.
@@ -187,7 +209,7 @@ struct TidePlan {
 
     /// The step the refresh at `time` shows, taken; steps whose refresh has passed are skipped (DelosOutput.java:1000) and
     /// a later step waits for its refresh. Each step shows the content of the next step's time, the last one the newest
-    /// picture itself (Tide.java:417-425).
+    /// picture itself (Tide.java:417-425); a waiting anchor (step 0) shows the anchor's time.
     mutating func step(at time: Double, refresh: Double) -> TideStep? {
         guard hasStep, let index = refreshIndex(at: time, refresh: refresh) else { return nil }
         while hasStep, nextOffset < index {
@@ -198,6 +220,87 @@ struct TidePlan {
         nextStep += 1
         if nextStep >= steps { return .picture }
         return .interpolated(Float(TideDecisions.offset(nextStep, refreshes, steps)) / Float(refreshes))
+    }
+}
+
+/// How long DELOS Tide's anchor waits (Apple). The anchor needs all of a new picture's GPU work (DELOS Pearl, Tide's luma,
+/// the pair's motion, the frame itself), and the display link's drawable is due two refreshes after its callback. Apple's
+/// GPU runs at its lowest clock once the stream's load looks light: on the iPad Pro (M5), 120 Hz, a 30 fps game with
+/// Tide 2× and Pearl, Pearl's pass went from 3.5 to 13.5 ms after 13-20 s of every stream, the picture's work to about
+/// 24 ms, and every anchor showed a refresh late while the picture's own step was on time: 1-3-1-3 refreshes instead of
+/// 2-2 (diagnostic logs of 2026-12-12 and 2026-12-13). The system offers no way to keep the clock up. So the refresh that
+/// takes a picture prepares the pair without showing anything when that work would not end in time, and the anchor and
+/// every step follow as many refreshes later (``TidePlan/anchorDelay``): the frames stay evenly spaced, the picture a
+/// little later, and only while the GPU is that slow.
+///
+/// The work's time is measured per picture from the moment its refresh took it to the end of the anchor's GPU work, less
+/// the GPU's wait for the anchor's own refresh when it waited; the 90th percentile of the last 16 pictures plans the next
+/// one. A shorter wait needs 2 ms more room than a longer one, so a time near the edge does not switch back and forth.
+struct TideAnchorPacer {
+    static let window = 16, fraction = 0.9
+    /// Room kept between the end of the work and the presentation, and the more a shorter wait needs, seconds.
+    static let margin = 0.001, lowering = 0.002
+    /// The longest wait asked for (``TidePlan/maximumAnchorDelay`` may allow less).
+    static let maximumDelay = 2
+
+    private var needed = RunningPercentile(capacity: window, fraction: fraction)
+    private(set) var delay = 0
+    /// The picture prepared without its anchor: its number, when its refresh took it and when its GPU work ended.
+    private var prepared: (picture: Int, taken: Double, end: Double?)?
+    /// That picture's anchor, drawn on a later refresh, if its GPU work ended before the preparation's was reported.
+    private var anchor: (picture: Int, start: Double, end: Double)?
+
+    /// The work's time of the pictures so far (90th percentile, seconds); nil before the first one.
+    var neededSeconds: Double? { needed.value }
+
+    /// The refreshes the anchor of a picture taken now waits: the fewest after which the anchor's presentation, `lead`
+    /// seconds away at no wait, leaves ``margin`` after the work's time.
+    mutating func delay(lead: Double, refresh: Double) -> Int {
+        guard let time = needed.value, refresh > 0, lead.isFinite else {
+            delay = 0
+            return 0
+        }
+        func fewest(room: Double) -> Int {
+            var wait = 0
+            while wait < Self.maximumDelay, lead + Double(wait) * refresh < time + room { wait += 1 }
+            return wait
+        }
+        let wanted = fewest(room: Self.margin)
+        delay = wanted >= delay ? wanted : max(wanted, min(delay, fewest(room: Self.margin + Self.lowering)))
+        return delay
+    }
+
+    /// A picture's refresh drew its anchor itself: taken at `taken`, its GPU work ended at `end`.
+    mutating func anchorDrawn(taken: Double, end: Double) {
+        needed.add(end - taken)
+    }
+
+    /// A picture's refresh at `taken` prepared it without its anchor (``TidePlan/anchorDelay``).
+    mutating func preparing(picture: Int, taken: Double) {
+        prepared = (picture, taken, nil)
+        anchor = nil
+    }
+
+    /// The preparation's GPU work ended at `end`.
+    mutating func prepared(picture: Int, end: Double) {
+        guard prepared?.picture == picture else { return }
+        prepared?.end = end
+        finish()
+    }
+
+    /// The waiting anchor's GPU work ran from `start` to `end`.
+    mutating func anchorDrawn(picture: Int, start: Double, end: Double) {
+        guard prepared?.picture == picture else { return }
+        anchor = (picture, start, end)
+        finish()
+    }
+
+    private mutating func finish() {
+        guard let prepared, let preparedEnd = prepared.end, let anchor else { return }
+        // The GPU waited for the anchor's refresh after the preparation: that wait is not part of the work
+        needed.add(anchor.end - max(0, anchor.start - preparedEnd) - prepared.taken)
+        self.prepared = nil
+        self.anchor = nil
     }
 }
 

@@ -161,7 +161,12 @@ struct StreamThroughputBenchmark {
     ])
     func tideThirtyInSixty(_ variant: (tide: Bool, pearl: Bool)) async throws {
         let environment = ProcessInfo.processInfo.environment
-        let units = try await Self.clipUnits(URL(fileURLWithPath: try #require(environment["DELOS_TIDE_CLIP"])))
+        // `DELOS_TIDE_ONLY=both`: only Tide with Pearl
+        if environment["DELOS_TIDE_ONLY"] == "both", !(variant.tide && variant.pearl) { return }
+        // `DELOS_TIDE_LOOPS`: the clip played that many times in a row (default 1), for the GPU's clock over a minute or more
+        let loops = max(1, Int(environment["DELOS_TIDE_LOOPS"] ?? "") ?? 1)
+        let units = Array(repeating: try await Self.clipUnits(URL(fileURLWithPath: try #require(environment["DELOS_TIDE_CLIP"]))),
+                          count: loops).flatMap { $0 }
         let jitter = (Double(environment["DELOS_TIDE_JITTER_MS"] ?? "") ?? 3) / 1000
         let skips = environment["DELOS_TIDE_SKIP"] != nil
         let streamFPS = 60, refreshHz = 120

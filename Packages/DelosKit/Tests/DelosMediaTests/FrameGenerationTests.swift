@@ -174,6 +174,94 @@ import Testing
         #expect(plan.newPicture(timestamp: 2 + 2.0 / 30, period: refresh, multiplier: 4, error: 400, presentation: 5).cut)
     }
 
+    // MARK: The waiting anchor (Apple, the iPad's lowest GPU clock)
+
+    /// A 30 fps game at 2× on 120 Hz whose anchor waits a refresh: the refresh that took the picture shows nothing of the
+    /// pair, the next one the anchor, and the picture itself two refreshes after it, so the frames stay two refreshes
+    /// apart. The refresh right before the picture's own step keeps a new picture in the queue.
+    @Test func aWaitingAnchorMovesEveryStepByItsDelay() {
+        var plan = TidePlan()
+        let refresh = 1.0 / 120
+        _ = plan.newPicture(timestamp: 0, period: refresh, multiplier: 2, error: nil, presentation: 1, delay: 1)
+        // No pair yet: nothing to wait for
+        #expect(plan.anchorDelay == 0)
+        _ = plan.newPicture(timestamp: 1.0 / 30, period: refresh, multiplier: 2, error: nil, presentation: 2, delay: 1)
+        #expect(plan.anchorDelay == 1 && plan.maximumAnchorDelay == 2)
+        #expect(!plan.stepDue(at: 2, refresh: refresh))
+        #expect(plan.step(at: 2, refresh: refresh) == nil)
+        #expect(plan.stepDue(at: 2 + refresh, refresh: refresh))
+        #expect(plan.step(at: 2 + refresh, refresh: refresh) == .interpolated(0.5))
+        #expect(plan.step(at: 2 + 2 * refresh, refresh: refresh) == nil)
+        #expect(plan.holdsNewPicture(at: 2 + 2 * refresh, refresh: refresh))
+        #expect(!plan.holdsNewPicture(at: 2 + 3 * refresh, refresh: refresh))
+        #expect(plan.step(at: 2 + 3 * refresh, refresh: refresh) == .picture)
+        #expect(!plan.hasStep && plan.late == 0)
+    }
+
+    /// The anchor may wait only until the picture's own step falls on the next picture's refresh; at 4× one refresh.
+    @Test func theAnchorWaitsAtMostUntilTheNextPicturesRefresh() {
+        var plan = TidePlan()
+        let refresh = 1.0 / 120
+        _ = plan.newPicture(timestamp: 0, period: refresh, multiplier: 2, error: nil, presentation: 1)
+        _ = plan.newPicture(timestamp: 1.0 / 30, period: refresh, multiplier: 2, error: nil, presentation: 2, delay: 5)
+        #expect(plan.anchorDelay == 2)
+        #expect(plan.step(at: 2 + 2 * refresh, refresh: refresh) == .interpolated(0.5))
+        #expect(plan.step(at: 2 + 4 * refresh, refresh: refresh) == .picture)
+        plan.reset()
+        _ = plan.newPicture(timestamp: 0, period: refresh, multiplier: 4, error: nil, presentation: 1)
+        _ = plan.newPicture(timestamp: 1.0 / 30, period: refresh, multiplier: 4, error: nil, presentation: 2, delay: 2)
+        #expect(plan.anchorDelay == 1)
+        #expect(plan.step(at: 2 + refresh, refresh: refresh) == .interpolated(0.25))
+        #expect(plan.step(at: 2 + 4 * refresh, refresh: refresh) == .picture)
+    }
+
+    /// A waiting anchor whose refresh passed is skipped like any step; the picture still shows on its own refresh.
+    @Test func aWaitingAnchorWhoseRefreshPassedIsSkipped() {
+        var plan = TidePlan()
+        let refresh = 1.0 / 120
+        _ = plan.newPicture(timestamp: 0, period: refresh, multiplier: 2, error: nil, presentation: 1)
+        _ = plan.newPicture(timestamp: 1.0 / 30, period: refresh, multiplier: 2, error: nil, presentation: 2, delay: 1)
+        #expect(plan.step(at: 2 + 2 * refresh, refresh: refresh) == nil)
+        #expect(plan.late == 1)
+        #expect(plan.step(at: 2 + 3 * refresh, refresh: refresh) == .picture)
+    }
+
+    /// The iPad at its lowest clock: about 24 ms of work against a 16.7 ms lead waits two refreshes (one would leave too
+    /// little room); a fast GPU waits none; coming back from a wait needs 2 ms more room.
+    @Test func theAnchorWaitsForTheWorkTimeOfThePicturesBefore() {
+        var pacer = TideAnchorPacer()
+        let refresh = 1.0 / 120, lead = 2 * refresh
+        #expect(pacer.delay(lead: lead, refresh: refresh) == 0)
+        for _ in 0..<TideAnchorPacer.window { pacer.anchorDrawn(taken: 0, end: 0.0245) }
+        #expect(pacer.delay(lead: lead, refresh: refresh) == 2)
+        for _ in 0..<TideAnchorPacer.window { pacer.anchorDrawn(taken: 0, end: 0.020) }
+        #expect(pacer.delay(lead: lead, refresh: refresh) == 1)
+        // 15 ms leaves 1.7 ms: enough to wait no longer from nothing, not to come back from a wait
+        for _ in 0..<TideAnchorPacer.window { pacer.anchorDrawn(taken: 0, end: 0.015) }
+        #expect(pacer.delay(lead: lead, refresh: refresh) == 1)
+        for _ in 0..<TideAnchorPacer.window { pacer.anchorDrawn(taken: 0, end: 0.008) }
+        #expect(pacer.delay(lead: lead, refresh: refresh) == 0)
+        for _ in 0..<TideAnchorPacer.window { pacer.anchorDrawn(taken: 0, end: 0.015) }
+        #expect(pacer.delay(lead: lead, refresh: refresh) == 0)
+    }
+
+    /// A prepared picture's work ends with its anchor, less the GPU's wait for the anchor's refresh, in either order of
+    /// the two reports; another picture's report does not count.
+    @Test func aPreparedPicturesWorkEndsWithItsAnchorLessTheWaitForItsRefresh() {
+        var pacer = TideAnchorPacer()
+        pacer.preparing(picture: 5, taken: 1)
+        pacer.anchorDrawn(picture: 4, start: 1.020, end: 1.030)
+        pacer.anchorDrawn(picture: 5, start: 1.020, end: 1.022)
+        #expect(pacer.neededSeconds == nil)
+        pacer.prepared(picture: 5, end: 1.018)
+        #expect(abs((pacer.neededSeconds ?? 0) - 0.020) < 1e-9)
+        pacer.preparing(picture: 6, taken: 2)
+        pacer.prepared(picture: 6, end: 2.025)
+        pacer.anchorDrawn(picture: 6, start: 2.010, end: 2.027)
+        // The anchor ran behind the preparation: no wait to take off
+        #expect(abs((pacer.neededSeconds ?? 0) - 0.027) < 1e-9)
+    }
+
     // MARK: The repeat test
 
     @Test(arguments: [false, true]) func encoderRepeatsDoNotCountAsGamePictures(_ hdr: Bool) throws {

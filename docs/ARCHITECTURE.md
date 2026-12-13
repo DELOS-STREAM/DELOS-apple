@@ -1022,7 +1022,8 @@ and the picture itself comes as the last step: each picture is shown (1 − 1/st
 | Part | What it does |
 |---|---|
 | `FramePictureCadence` | Android's repeat test on the decoded planes (64 × 36 cells of `PictureChange`, Android's class of the grid, `TideDecisions.refinement`/`repeated`); only new game pictures enter the queue. It also sums the cells' mean difference (Android DIFF's G), which marks a cut |
-| `TidePlan` | Android's plan (`onRealFrame`, `hasStep`, `nextOffset`, `generate`): the smoothed game interval (`TideDecisions.smoothInterval`, an interval more than a quarter off is left out, two agreeing ones are a new rate), refreshes, steps, the anchor's time, and per refresh the step it shows; a step whose refresh passed is skipped |
+| `TidePlan` | Android's plan (`onRealFrame`, `hasStep`, `nextOffset`, `generate`): the smoothed game interval (`TideDecisions.smoothInterval`, an interval more than a quarter off is left out, two agreeing ones are a new rate), refreshes, steps, the anchor's time, and per refresh the step it shows; a step whose refresh passed is skipped. Apple: `anchorDelay` moves the anchor (then step 0) and every step by up to `maximumAnchorDelay` refreshes, so the picture's own step lands at the latest on the next picture's refresh |
+| `TideAnchorPacer` | Apple: how many refreshes the anchor waits (0 to 2), from the 90th percentile of the last 16 pictures' work time (the picture's refresh to the end of its anchor's GPU work); a shorter wait needs 2 ms more room |
 | `MetalTide` | The two newest pictures in a ring at the output's size (after colour conversion, the upscaler and Ambient mode, so generated frames keep them), and per pair: the block field, the pre-shift's second estimate and per-block choice, the 3 × 3 vector median, the best of nine, the camera's ladder on a fast pair and the still mask; per time τ the dense field (best of nine per luma texel by a 3 × 3 window cost on unblurred luma); then the frame (`tideInterpFragment`: the pair's field read where the newer picture's content comes from, both pictures moved there and blended τ : 1 − τ, the sample nearer its own picture where the two disagree by 16 to 48 of 255, both unmoved where the still mask says the content stands still) |
 | `MetalTideCamera` | On a pair whose previous pair's field was fast (mean length 20 luma px or 15 % at the search's edge, read a pair late), a 32 × 32 luma px block search over ±72 × ±56 luma px; `TideCamera.fitCamera` fits a robust homography to its 480 vectors on the CPU and each block keeps the camera's motion, the search's local vector or its own (the ladder) |
 | `TideShaders.metal` | Android's GLES passes as compute kernels with the same arithmetic and constants |
@@ -1035,7 +1036,20 @@ is no `orient()` pass. The pictures are at the output's size with the scale mode
 luma uv through them and blends the bars unmoved. A fast pair's camera search runs in a command buffer of its own that
 the drawing thread waits for before the fit (Android reads it back on its GL thread the same way); slow pairs never wait.
 A new picture enters Tide when its refresh takes it from the queue, and its anchor is drawn in the same command buffer,
-so Android's "prepare the anchor when the picture arrives" (8421190bf) needs no separate step. Android's hold of a late
+so Android's "prepare the anchor when the picture arrives" (8421190bf) needs no separate step, as long as that work ends
+before the drawable's presentation, two refreshes after the display link's callback (`preferredFrameLatency` takes only
+1 or 2). Apple's GPU does not always run that fast: on the iPad Pro 13" (M5) at 120 Hz with a 30 fps PlayStation game,
+Tide 2× and Pearl at supersampling 2, every stream's first 13-20 s after a pause had Pearl's pass at 3.5 ms, and then
+it stayed at 12-15 ms (3.9×, the same jump for every pass, thermal state nominal, Low Power Mode off): the GPU's clock at
+its floor once the load looked light (diagnostic logs of 2026-12-12 and 2026-12-13; macOS does the same, and no API
+keeps the clock up). The picture's work then took about 24 ms against 16.7, every anchor appeared a refresh late while
+the picture's own step was on time, and the frames were shown for 1, 3, 1, 3 refreshes (`late=30` a second, `tick=90`).
+So when `TideAnchorPacer` says the work will not end in time, the refresh that takes a picture only prepares the pair
+(the picture into the ring, its luma, the pair's motion; nothing is presented, `prep` in the throughput line), the
+anchor is shown as step 0 one or two refreshes later and every step follows by as much: the frames stay evenly spaced
+and the picture is shown that much later, only while the GPU is that slow. The refresh before the picture's own step
+leaves a new picture in the queue, and the refresh of that step shows it before it takes the new picture (two command
+buffers, the step's first), so no picture loses its own step. Android's hold of a late
 picture for the game's grid (f9c284cda) applies only to its HDR presentation without a planned time; every Apple drawing
 targets its refresh, Android's scheduled path, where no picture is held. Android's Sharpen only fix (e95a43ae5) has no
 Apple counterpart: the upscaler request is part of every drawing, so a change applies at once. Not ported: the log's
@@ -1050,8 +1064,9 @@ mapping, a fast turn through the camera search), `TideCameraTests` (the fit), `M
 (`frameGenerationFillsTheRefreshBetweenTwoPictures`). `TideBenchHarness` runs the Tide bench's cases on this Mac's GPU when
 `DELOS_TIDE_BENCH` names the cases' folder: on the 59 Returnal 30 → 60 cases at the skipped frame's true time (Apple M6,
 2026-12-10) gain over holding 0.627, PSNR 33.32 dB, still pixels damaged 4.72 %, against the Odin's own output 0.640,
-33.56 dB, 4.56 %; a step took 0.12 ms of GPU time at 1920 × 1080 there. Not verified: Tide on an iPad or iPhone, its
-look in a game and its GPU time there.
+33.56 dB, 4.56 %; a step took 0.12 ms of GPU time at 1920 × 1080 there. Not verified: Tide's look in a game on an iPad
+or iPhone, and the waiting anchor on a device (the pacer only measures drawings for the display; the Mac's GPU, 5 minutes
+of the bench's 30-in-60 at 120 Hz, never dropped its clock).
 
 ### What was measured without a stream
 
@@ -1132,7 +1147,8 @@ refresh plan, the display link's rate). What the fields separate: `in` below `re
 `fecfail`); `in` below `req` with no gap and `host` below `req` is the PC encoding fewer frames; `submit` near 8 ms is
 the receive thread; `decq` growing or `dect` near 8 ms is the decoder; `skip` and `repeat` with `in` at 120 are frames
 arriving in bunches (Wi-Fi); `tickhz` below 120 is the display (`lpm=1`, `thermal`, Limit Frame Rate); `late` is the
-GPU. In a debug build the core's FEC check recovers one synthetic packet per frame, so FEC recoveries are not shown.
+GPU; `prep` counts the pictures whose Tide anchor waited. In a debug build the core's FEC check recovers one synthetic
+packet per frame, so FEC recoveries are not shown.
 
 ## Stream output
 

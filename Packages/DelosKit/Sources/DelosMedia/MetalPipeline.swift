@@ -146,6 +146,8 @@ final class MetalPipeline: @unchecked Sendable {
         var frameGeneration = FrameGenerationSettings()
         /// DELOS Tide's plan: which refresh shows which frame between the two newest pictures.
         var tide = TidePlan()
+        /// How many refreshes DELOS Tide's anchor waits, from the GPU time of the pictures before.
+        var anchorPacer = TideAnchorPacer()
         var generationRedraw = false
         /// DELOS Tide was set while the stream runs: the drawer's own frames are forgotten before the first drawing
         /// planned with the new settings (``MetalPipeline/setFrameGeneration(_:)``).
@@ -267,6 +269,33 @@ final class MetalPipeline: @unchecked Sendable {
         var ambient: AmbientRequest? = nil
         /// The drawer forgets its DELOS Tide frames before drawing this (``State/generationReset``).
         var resetsGeneration = false
+        /// The waiting anchor of this picture (``TidePlan/anchorDelay``): its GPU time is measured (``TideAnchorPacer``).
+        var anchorOf: Int? = nil
+
+        /// The picture's anchor waits: the drawing only prepares DELOS Tide's pair and shows nothing.
+        var prepares: Bool {
+            if case .picture(let picture) = generation { return picture.deferred }
+            return false
+        }
+    }
+
+    /// What a drawing tells ``TideAnchorPacer`` once its GPU work ends: a picture's refresh that drew its anchor (taken
+    /// at that time), one that only prepared the pair, or the waiting anchor itself. Only drawings for the display count:
+    /// the GPU's times share the display link's clock, which offscreen replays model.
+    private enum AnchorTiming {
+        case drawn(taken: Double)
+        case prepared(picture: Int)
+        case shown(picture: Int)
+
+        init?(_ work: Work, taken: Double) {
+            if case .picture(let picture) = work.generation, picture.anchor != nil {
+                self = picture.deferred ? .prepared(picture: picture.number) : .drawn(taken: taken)
+            } else if let picture = work.anchorOf {
+                self = .shown(picture: picture)
+            } else {
+                return nil
+            }
+        }
     }
 
     /// Phase lock: a refresh whose drawing waits for a frame due before `latest`. The drawable stays with it; a refresh
@@ -719,11 +748,16 @@ final class MetalPipeline: @unchecked Sendable {
 
     /// Takes this refresh's frame from the queue (or redraws the last one) and draws it. `latest`: phase lock's latest
     /// drawing time; `waited`: the refresh waited for the frame (``resumeParked(decodedAt:)``).
+    ///
+    /// DELOS Tide's anchor may wait (``TideAnchorPacer``): the refresh that takes a picture then prepares the pair without
+    /// showing anything, and a later refresh shows the anchor as the pair's step 0. The refresh just before the pair's
+    /// last step leaves a new picture in the queue, and the refresh of that step shows it and then takes the new picture,
+    /// so every picture is still shown on its own.
     private func select(_ tick: RefreshTick, now: Double, latest: Double?, refresh: StreamPerf.Refresh, waited: Bool) {
         let size = tick.drawable.map { (width: $0.texture.width, height: $0.texture.height) }
         var refresh = refresh
         var skipped = 0
-        let work = state.withLock { s -> Work? in
+        let (step, work) = state.withLock { s -> (Work?, Work?) in
             let pose = s.arrivalPose(at: tick.presentation)
             let upscaling = s.upscalerActive
             s.closeBudgetWindow(at: now)
@@ -742,9 +776,10 @@ final class MetalPipeline: @unchecked Sendable {
                     refresh.gpuBusy = true
                     s.gpuBusySkipped += 1
                 }
-                return nil
+                return (nil, nil)
             }
-            let taken = s.queue.take(at: tick.presentation, refresh: tick.refresh, latest: latest)
+            let holds = s.frameGeneration.enabled && s.tide.holdsNewPicture(at: tick.presentation, refresh: tick.refresh)
+            let taken = holds ? nil : s.queue.take(at: tick.presentation, refresh: tick.refresh, latest: latest)
             func upscale(_ frame: NumberedFrame) -> UpscaleRequest? {
                 guard upscaling else { return nil }
                 return UpscaleRequest(
@@ -754,33 +789,13 @@ final class MetalPipeline: @unchecked Sendable {
             func ambient(_ frame: NumberedFrame) -> AmbientRequest? {
                 s.ambient.enabled ? AmbientRequest(settings: s.ambient, sequence: frame.sequence) : nil
             }
-            if let taken {
-                var generation: TideDrawing?
-                if s.frameGeneration.enabled {
-                    // The arrival poses the pictures: no frame between a posed one and another
-                    if pose != nil || s.posedOnScreen { s.tide.reset() }
-                    // The plan and the frames share the source clock: decode-arrival jitter is not a source gap
-                    let started = s.tide.newPicture(
-                        timestamp: taken.frame.frame.sourceTime ?? taken.frame.arrival, period: tick.refresh,
-                        multiplier: s.frameGeneration.multiplier, error: taken.frame.pairError, presentation: tick.presentation)
-                    generation = .picture(TidePicture(
-                        number: s.tide.pictures, anchor: s.tide.interpolates ? s.tide.anchorTau : nil,
-                        startedOver: started.startedOver, cut: started.cut))
-                }
-                s.lastFrame = taken.frame
-                s.lastDrawnSize = size ?? (0, 0)
-                s.posedOnScreen = pose != nil
-                s.scaleModeRedraw = false
-                s.ambientRedraw = false
-                return Work(
-                    frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
-                    generation: generation, ambient: ambient(taken.frame), resetsGeneration: s.takeGenerationReset())
-            }
-            // No new picture: the layer keeps the last one, unless the layer's size changed, the arrival moves it, or the
-            // upscaler or scale mode changed
-            guard let last = s.lastFrame else { return nil }
-            if s.frameGeneration.enabled, !s.generationRedraw, !s.scaleModeRedraw, !s.ambientRedraw, pose == nil, !s.posedOnScreen,
-               let step = s.tide.step(at: tick.presentation, refresh: tick.refresh) {
+            /// The step of DELOS Tide's plan this refresh shows, taken; nil when it shows none.
+            func tideStep(_ last: NumberedFrame) -> Work? {
+                guard s.frameGeneration.enabled, !s.generationRedraw, !s.scaleModeRedraw, !s.ambientRedraw, pose == nil,
+                      !s.posedOnScreen
+                else { return nil }
+                let anchoring = s.tide.nextStep == 0
+                guard let step = s.tide.step(at: tick.presentation, refresh: tick.refresh) else { return nil }
                 // The newest picture's own step is its display (Android #191): due now, decoded when it was
                 let drawing: TideDrawing
                 switch step {
@@ -790,28 +805,65 @@ final class MetalPipeline: @unchecked Sendable {
                 s.budget.due(at: now)
                 return Work(
                     frame: last, due: tick.presentation, pose: nil, scaleMode: s.scaleMode, upscale: nil, generation: drawing,
-                    resetsGeneration: s.takeGenerationReset())
+                    resetsGeneration: s.takeGenerationReset(),
+                    anchorOf: anchoring && s.tide.nextStep == 1 ? s.tide.pictures : nil)
             }
+            if let taken {
+                var generation: TideDrawing?
+                var step: Work?
+                if s.frameGeneration.enabled {
+                    // A waiting anchor's pair shows the step of this refresh before the new picture replaces it
+                    if s.tide.anchorDelay > 0, !s.generationReset, let last = s.lastFrame,
+                       s.tide.stepDue(at: tick.presentation, refresh: tick.refresh) {
+                        step = tideStep(last)
+                    }
+                    // The arrival poses the pictures: no frame between a posed one and another
+                    if pose != nil || s.posedOnScreen { s.tide.reset() }
+                    // The plan and the frames share the source clock: decode-arrival jitter is not a source gap
+                    let started = s.tide.newPicture(
+                        timestamp: taken.frame.frame.sourceTime ?? taken.frame.arrival, period: tick.refresh,
+                        multiplier: s.frameGeneration.multiplier, error: taken.frame.pairError, presentation: tick.presentation,
+                        delay: s.anchorPacer.delay(lead: tick.presentation - now, refresh: tick.refresh))
+                    let deferred = s.tide.anchorDelay > 0
+                    if deferred { s.anchorPacer.preparing(picture: s.tide.pictures, taken: now) }
+                    generation = .picture(TidePicture(
+                        number: s.tide.pictures, anchor: s.tide.interpolates ? s.tide.anchorTau : nil,
+                        startedOver: started.startedOver, cut: started.cut, deferred: deferred))
+                }
+                s.lastFrame = taken.frame
+                s.lastDrawnSize = size ?? (0, 0)
+                s.posedOnScreen = pose != nil
+                s.scaleModeRedraw = false
+                s.ambientRedraw = false
+                return (step, Work(
+                    frame: taken.frame, due: taken.due, pose: pose, scaleMode: s.scaleMode, upscale: upscale(taken.frame),
+                    generation: generation, ambient: ambient(taken.frame), resetsGeneration: s.takeGenerationReset()))
+            }
+            // No new picture: the layer keeps the last one, unless the layer's size changed, the arrival moves it, or the
+            // upscaler or scale mode changed
+            guard let last = s.lastFrame else { return (nil, nil) }
+            if let step = tideStep(last) { return (nil, step) }
             let resized = size.map { $0 != s.lastDrawnSize } ?? false
             let upscalerChanged = upscaling != (s.upscaledOnScreen != nil)
             guard resized || pose != nil || s.posedOnScreen || upscalerChanged || s.generationRedraw || s.scaleModeRedraw
                     || s.ambientRedraw
-            else { return nil }
+            else { return (nil, nil) }
             s.generationRedraw = false
             s.scaleModeRedraw = false
             s.ambientRedraw = false
             if let size { s.lastDrawnSize = size }
             s.posedOnScreen = pose != nil
-            return Work(
+            return (nil, Work(
                 frame: last, due: nil, pose: pose, scaleMode: s.scaleMode, upscale: upscale(last),
                 generation: s.frameGeneration.enabled ? .redraw : nil, ambient: ambient(last),
-                resetsGeneration: s.takeGenerationReset())
+                resetsGeneration: s.takeGenerationReset()))
         }
         abFrames.onSkipped(skipped)
         if let perf {
             perf.tick(refresh)
             perf.dropped(.skipped, count: skipped)
         }
+        if let step { draw(step, tick: tick, now: now) }
         guard let work else { return }
         draw(work, tick: tick, now: now)
     }
@@ -876,18 +928,20 @@ final class MetalPipeline: @unchecked Sendable {
         }
         let timing = FrameDrawingTiming(
             callback: now, presentation: tick.presentation, submissionDeadline: tick.deadline)
-        let onDisplay = tick.drawable != nil
+        // A drawing that only prepares DELOS Tide's pair leaves the drawable unshown
+        let prepares = work.prepares
+        let onDisplay = tick.drawable != nil && !prepares
         #if targetEnvironment(simulator)
         // Simulator drawables expose no presentedTime. Only offscreen tests have an explicitly modeled presentation.
-        let due = onDisplay ? nil : work.due
+        let due = onDisplay || prepares ? nil : work.due
         #else
-        let due = work.due
+        let due = prepares ? nil : work.due
         #endif
         let ticket = state.withLock {
             $0.presentation.submitted(
                 sequence: numbered.sequence, due: due, decodedAt: numbered.arrival, generated: drawer.tideGenerated)
         }
-        if let drawable = tick.drawable {
+        if let drawable = tick.drawable, !prepares {
             #if !targetEnvironment(simulator)
             drawable.addPresentedHandler { [weak self, perf] shown in
                 let time = shown.presentedTime
@@ -903,6 +957,7 @@ final class MetalPipeline: @unchecked Sendable {
         let passes = drawer.lastPasses, timer = drawer.passTimer, parks = parks
         // The generation GPU time is the steps' between two pictures (Android times `generate()`, DelosOutput.java:1026-1031)
         let generated = drawer.tideGenerated && step
+        let anchor = tick.drawable == nil ? nil : AnchorTiming(work, taken: now)
         commandBuffer.addCompletedHandler { [weak self, perf] buffer in
             let succeeded = buffer.status == .completed
             let late = succeeded && onDisplay && timing.gpuFinishedLate(at: buffer.gpuEndTime)
@@ -918,6 +973,14 @@ final class MetalPipeline: @unchecked Sendable {
                     if s.budgetMeasured { s.budget.miss() }
                 }
                 if parks, succeeded { s.gpuTimes.add(total) }
+                if succeeded, let anchor {
+                    switch anchor {
+                    case .drawn(let taken): s.anchorPacer.anchorDrawn(taken: taken, end: buffer.gpuEndTime)
+                    case .prepared(let picture): s.anchorPacer.prepared(picture: picture, end: buffer.gpuEndTime)
+                    case .shown(let picture):
+                        s.anchorPacer.anchorDrawn(picture: picture, start: buffer.gpuStartTime, end: buffer.gpuEndTime)
+                    }
+                }
                 if generated, succeeded { s.generation = (s.generation.seconds + total, s.generation.count + 1) }
             }
             guard let perf else { return }
@@ -934,8 +997,8 @@ final class MetalPipeline: @unchecked Sendable {
         }
         if parks { state.withLock { $0.encodeTimes.add(submitted - timing.callback) } }
         perf?.drawingSubmitted(
-            seconds: submitted - timing.callback, late: onDisplay && timing.submittedLate(at: submitted))
-        if !onDisplay {
+            seconds: submitted - timing.callback, late: onDisplay && timing.submittedLate(at: submitted), prepared: prepares)
+        if tick.drawable == nil {
             commandBuffer.waitUntilCompleted()
             _ = drawingPresented(
                 ticket: ticket, at: commandBuffer.status == .completed ? tick.presentation : 0, onDisplay: false)
