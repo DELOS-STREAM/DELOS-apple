@@ -267,8 +267,6 @@ struct StreamScreen: View {
             // DelosToast.SHORT and LONG of a stream (`ToastTiming.STREAM_SHORT_MS`, `STREAM_LONG_MS`)
             case .mouseEmulation(let on):
                 toasts?.show(on ? L("stream_mouse_emulation_on") : L("stream_mouse_emulation_off"), icon: Symbols.info, durationMs: ToastTiming.streamShortMs)
-            case .controllerTypeChanged:
-                toasts?.show(L("toast_controller_type_changed"), icon: Symbols.info, durationMs: ToastTiming.streamLongMs)
             case .kishiHapticsDead:
                 toasts?.show(L("razer_haptics_dead_toast"), durationMs: ToastTiming.streamLongMs, kind: .warning)
             case .keyCombo:

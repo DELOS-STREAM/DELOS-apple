@@ -58,9 +58,6 @@ public final class GameInput {
     public enum Event: Equatable, Sendable {
         /// The mouse emulation of a controller went on or off (Android's `stream_mouse_emulation_on`/`_off` toast).
         case mouseEmulation(on: Bool)
-        /// A controller that is not a PlayStation one was announced as a generic controller, so the PC emulates one with
-        /// motion sensors (Android's `toast_controller_type_changed`).
-        case controllerTypeChanged
         /// A Razer Kishi's haptics stayed silent through 10 s of rumble: unplug and replug it (Android's
         /// `razer_haptics_dead_toast`).
         case kishiHapticsDead
@@ -665,16 +662,14 @@ public final class GameInput {
             break
         }
         // The PC emulates a controller with motion sensors (a PlayStation one) only for a type it does not know
-        // (`sendControllerArrival`, `PadArrival.kt:35`); the player hears of it whenever such a controller has motion
+        // (`sendControllerArrival`, `PadArrival.kt:35`)
         let motion = pad.motionSource != nil
         let reported = PadArrival.reportedType(type, motion: motion)
-        let typeChanged = motion && type != .playStation
         let wasAnnounced = pad.announced
         pad.announced = (try? sink.sendControllerArrival(
             number: pad.number, activeGamepadMask: activeMask, type: reported,
             supportedButtons: Self.supportedButtons(pad.controller), capabilities: capabilities)) != nil
         guard pad.announced, !wasAnnounced else { return }
-        if typeChanged { onEvent?(.controllerTypeChanged) }
         startBatteryReports(pad)
     }
 

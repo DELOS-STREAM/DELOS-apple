@@ -380,12 +380,12 @@ private final class Record {
         guard let (type, capabilities, events) = arrival(ControllerOptions()) else { Issue.record("no arrival"); return }
         #expect(type == .unknown && !capabilities.contains(.accelerometer) && !capabilities.contains(.gyroscope))
         #expect(events.isEmpty)
-        // With Gyroscope on other gamepads it is announced generic with its sensors, and the player is told
+        // With Gyroscope on other gamepads it is announced generic with its sensors, without a notice
         var other = ControllerOptions()
         other.motionOtherPads = true
         guard let (otherType, otherCapabilities, otherEvents) = arrival(other) else { Issue.record("no arrival"); return }
         #expect(otherType == .unknown && otherCapabilities.contains(.accelerometer))
-        #expect(otherEvents == [.controllerTypeChanged])
+        #expect(otherEvents.isEmpty)
         // Without the controllers' sensors (Settings) the other pads' switch sends nothing either
         other.motionSensors = false
         guard let (_, plainCapabilities, plainEvents) = arrival(other) else { Issue.record("no arrival"); return }
