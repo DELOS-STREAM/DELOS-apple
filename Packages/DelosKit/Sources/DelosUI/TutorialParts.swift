@@ -1,3 +1,4 @@
+import CoreText
 import DelosInput
 import SwiftUI
 
@@ -334,25 +335,32 @@ struct TutorialChapterCard: View {
 }
 
 /// A big choice card of "How do you play?" (`TutorialChoiceCard`): a large icon, the title and one line; the usual focus.
+/// [scale] shrinks the card, its corner, padding and icon to fit a short stage (``TutorialInputFit``); its text keeps its size.
 struct TutorialChoiceCard: View {
     let title: String
     let note: String
     let icon: String
     let badge: String?
     let focused: Bool
+    var scale = 1.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    /// The card's title and line as Core Text fonts, for the page's fit (Android `choiceTitleStyle` / `choiceNoteStyle`).
+    static func titleFont(_ stage: Stage) -> CTFont { DelosFonts.unboundedFont(stage.tpx(48), weight: 700) }
+    static func noteFont(_ stage: Stage) -> CTFont { DelosFonts.figtreeFont(stage.tpx(27)) }
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: stage.px(40), style: .continuous)
+        let padding = stage.px(TutorialInputFit.cardPadding * scale)
+        let shape = RoundedRectangle(cornerRadius: stage.px(TutorialInputFit.cardCorner * scale), style: .continuous)
         ZStack(alignment: .topLeading) {
             GlassShape(shape, tint: colors.surface)
             if focused {
                 RadialGradient(colors: [colors.accent.opacity(0.16).color, .clear], center: UnitPoint(x: 0.25, y: 0.3),
-                               startRadius: 0, endRadius: stage.px(stage.compact ? 540 : 400))
+                               startRadius: 0, endRadius: stage.px(stage.compact ? 540 : 400 * scale))
             }
-            SymbolView(symbol: icon, size: stage.compact ? 110 : 150, color: focused ? colors.accent : colors.text2, filled: focused)
-                .padding(stage.px(48))
+            SymbolView(symbol: icon, size: stage.compact ? 110 : TutorialInputFit.cardIcon * scale, color: focused ? colors.accent : colors.text2, filled: focused)
+                .padding(padding)
             if let badge {
                 HStack(spacing: stage.px(8)) {
                     Circle().fill(tutorialGreen.color).frame(width: stage.px(10), height: stage.px(10))
@@ -361,7 +369,7 @@ struct TutorialChoiceCard: View {
                 .padding(.horizontal, stage.px(16))
                 .padding(.vertical, stage.px(8))
                 .background(Capsule().fill(tutorialGreen.opacity(0.14).color))
-                .padding(stage.px(44))
+                .padding(stage.px(44 * scale))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
             VStack(alignment: .leading, spacing: stage.px(12)) {
@@ -371,11 +379,11 @@ struct TutorialChoiceCard: View {
                     .foregroundStyle(colors.text2.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(stage.px(48))
+            .padding(padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
-        // A short stage (a phone on its side) keeps the cards above the hint bar
-        .frame(width: stage.px(stage.compact ? 760 : 560), height: stage.px(stage.compact ? 300 : min(440, max(300, stage.height - 560))))
+        .frame(width: stage.px(stage.compact ? 760 : TutorialInputFit.cardWidth * scale),
+               height: stage.px(stage.compact ? 300 : TutorialInputFit.cardHeight * scale))
         .clipShape(shape)
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         .overlay(shape.inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))

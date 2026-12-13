@@ -43,6 +43,9 @@ public enum DelosFonts {
     /// Figtree as a Core Text font at a weight of its variable axis, for measuring.
     static func figtreeFont(_ size: CGFloat, weight: Double = 400) -> CTFont { variable("Figtree", size, weight: weight) }
 
+    /// Unbounded as a Core Text font at a weight of its variable axis, for measuring.
+    static func unboundedFont(_ size: CGFloat, weight: Double = 600) -> CTFont { variable("Unbounded", size, weight: weight) }
+
     private static func variable(_ family: String, _ size: CGFloat, weight: Double) -> CTFont {
         let attributes: [CFString: Any] = [
             kCTFontFamilyNameAttribute: family,
@@ -55,6 +58,14 @@ public enum DelosFonts {
     static func width(_ text: String, _ font: CTFont) -> CGFloat {
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+    }
+
+    /// The height of [text] in [font] wrapped to [width], points.
+    static func height(_ text: String, _ font: CTFont, width: CGFloat) -> CGFloat {
+        let framesetter = CTFramesetterCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        let size = CTFramesetterSuggestFrameSizeWithConstraints(framesetter, CFRange(location: 0, length: 0), nil,
+                                                                CGSize(width: width, height: .greatestFiniteMagnitude), nil)
+        return ceil(size.height)
     }
 
     static func symbol(_ size: CGFloat, filled: Bool) -> Font {

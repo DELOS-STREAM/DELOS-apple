@@ -1958,7 +1958,11 @@ Replay the welcome (then with the welcome film first), "How do you play?" picks 
 each chapter's card and its lessons, one per page, each showing a real element on a lit stage and waiting for the real input, and the
 end. `Tutorial.pages` (TutorialModel) chooses the lessons. Someone with profiles who never saw it gets it at the next plain start
 (`TutorialStore`, kept per device); a start that opens a stream link skips it for that session. Y skips a lesson ("How do you play?":
-the whole tutorial); B goes one page back.
+the whole tutorial); B goes one page back. "How do you play?" stays inside its content area (Android's `TutorialInputFit`, owner rule
+2026-12-13, DELOS for Android `docs/DESIGN_SYSTEM.md`, "Content area"): centred 48 stage pixels clear of the top edge and of the hint bar;
+on a short stage (an iPhone on its side) only the cards and their icons shrink, by one factor, while text and gaps keep their size, and
+the whole block scales only when a card's title would come within 24 pixels of its icon (`TutorialInputFit`, text measured with Core
+Text). A compact stage keeps its stacked cards.
 
 The commands come through the navigator's capture; Guide (Home) and the stream menu's own buttons, which the shell's commands do not
 carry, come from `TutorialButtons` (DelosInput), which reads the gamepads as `MenuButtonCapture` does and asks the system to leave

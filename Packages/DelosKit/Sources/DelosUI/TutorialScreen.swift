@@ -1,3 +1,4 @@
+import CoreText
 import DelosData
 import DelosInput
 import GameController
@@ -443,6 +444,8 @@ extension RemoteKeys {
     var deviceIcon: String { Symbols.remoteTv }
 }
 
+/// On a compact stage the cards stack; otherwise the block is centred in the content area and fits it by
+/// ``TutorialInputFit`` (the cards and their icons scale, text and gaps stay; Android `TutorialScreen.kt · InputPage`).
 private struct InputPage: View {
     let focus: FocusModel
     let showsTouch: Bool
@@ -451,44 +454,89 @@ private struct InputPage: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    /// The note's width: 1100 at most, inside the page's side padding of 48.
+    private var noteWidth: Double { min(1100, stage.width - 2 * 48) }
+
     var body: some View {
+        let fit = stage.compact ? nil : fitted()
         VStack(spacing: 0) {
             TutorialKicker(text: L("tutorial_input_kicker")).tutorialStagger(entrance, 0)
             Text(L("tutorial_input"))
                 .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 60 : 82), .bold))
                 .foregroundStyle(colors.text.color)
-                .padding(.top, stage.px(18))
+                .padding(.top, stage.px(TutorialInputFit.gapTitle))
                 .tutorialStagger(entrance, 80, rise: 40)
             Text(L("tutorial_input_note"))
                 .font(DelosFonts.figtree(stage.tpx(30)))
                 .foregroundStyle(colors.text2.color)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: stage.px(1100))
-                .padding(.top, stage.px(18))
+                .padding(.top, stage.px(TutorialInputFit.gapNote))
                 .tutorialStagger(entrance, 160)
             let layout = stage.compact ? AnyLayout(VStackLayout(spacing: stage.px(48))) : AnyLayout(HStackLayout(spacing: stage.px(64)))
             layout {
                 FocusItem(id: "input-pad", model: focus, action: { onPick(false) }) { focused in
                     TutorialChoiceCard(title: L("tutorial_controller"), note: L("tutorial_controller_note"), icon: ControllerGlyphs.shared.remote?.deviceIcon ?? Symbols.sportsEsports,
                                        badge: ControllerGlyphs.shared.kind == .controller ? L("tutorial_controller_connected") : nil,
-                                       focused: focused)
+                                       focused: focused, scale: fit?.card ?? 1)
                 }
                 .tutorialStagger(entrance, 260, rise: 60)
                 if showsTouch {
                     FocusItem(id: "input-touch", model: focus, action: { onPick(true) }) { focused in
                         TutorialChoiceCard(title: L("tutorial_touch"), note: L("tutorial_touch_note"), icon: Symbols.touchApp, badge: nil,
-                                           focused: focused)
+                                           focused: focused, scale: fit?.card ?? 1)
                     }
                     .tutorialStagger(entrance, 360, rise: 60)
                 }
             }
-            .padding(.top, stage.px(stage.compact ? 50 : 70))
+            .padding(.top, stage.px(stage.compact ? 50 : TutorialInputFit.gapCards))
         }
-        .padding(.top, stage.px(40))
-        // Clear of the hint bar
-        .padding(.bottom, stage.px(130))
-        .padding(.horizontal, stage.px(48))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(InputPagePlacement(fit: fit, stage: stage))
         .modifier(TutorialEntrance(value: $entrance))
+    }
+
+    /// The fit of the content area (Android `InputPage`'s SubcomposeLayout): no status bar here, the hint bar (24 + 92 + the
+    /// safe area) below, ``CenterColumnLayout/margin`` clear of both. Text is measured with Core Text at its drawn size.
+    private func fitted() -> TutorialInputFit.Fit {
+        let unit = stage.scale
+        func height(_ text: String, _ font: CTFont, width: Double) -> Double {
+            Double(DelosFonts.height(text, font, width: CGFloat(width * unit))) / unit
+        }
+        let open = Double(Int32.max)
+        let text = height(L("tutorial_input_kicker").uppercased(), DelosFonts.figtreeFont(stage.tpx(22), weight: 600), width: open)
+            + height(L("tutorial_input"), DelosFonts.unboundedFont(stage.tpx(82), weight: 700), width: open)
+            + height(L("tutorial_input_note"), DelosFonts.figtreeFont(stage.tpx(30)), width: noteWidth)
+        let cards = [(L("tutorial_controller"), L("tutorial_controller_note"))] + (showsTouch ? [(L("tutorial_touch"), L("tutorial_touch_note"))] : [])
+        let titleFont = TutorialChoiceCard.titleFont(stage), noteFont = TutorialChoiceCard.noteFont(stage)
+        let top = stage.safe.top + CenterColumnLayout.margin
+        let bottom = 24 + 92 + stage.safe.bottom + CenterColumnLayout.margin
+        return TutorialInputFit.fit(areaTop: top, areaHeight: stage.height - top - bottom, text: text) { width in
+            cards.map { height($0.0, titleFont, width: width) + 12 + height($0.1, noteFont, width: width) }.max() ?? 0
+        }
+    }
+}
+
+/// Where "How do you play?" sits: a compact stage keeps its column between the bars; otherwise the block starts at the fit's
+/// top and the whole block scales from its top edge when even the smallest cards do not fit.
+private struct InputPagePlacement: ViewModifier {
+    let fit: TutorialInputFit.Fit?
+    let stage: Stage
+
+    func body(content: Content) -> some View {
+        if let fit {
+            content
+                .scaleEffect(fit.block, anchor: .top)
+                .padding(.horizontal, stage.px(48))
+                .frame(maxWidth: .infinity)
+                .padding(.top, stage.px(fit.top))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else {
+            content
+                .padding(.top, stage.px(40))
+                // Clear of the hint bar
+                .padding(.bottom, stage.px(130))
+                .padding(.horizontal, stage.px(48))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
