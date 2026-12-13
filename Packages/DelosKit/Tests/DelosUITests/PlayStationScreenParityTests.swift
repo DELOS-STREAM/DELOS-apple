@@ -123,4 +123,13 @@ import Testing
         #expect(PlayStationPairInternet.saved(saved, offered: true, ticked: true) == nil)
         #expect(PlayStationPairInternet.saved(saved, offered: false, ticked: true) == saved)
     }
+
+    @Test func pairInternetBoxStartsUntickedForTheNextConsole() {
+        // Back to the search and on to a console again: the box is not still ticked, the saved account shows and is focused
+        let model = PlayStationPairing(step: .account)
+        model.internetTicked = true
+        #expect(model.back())
+        #expect(model.step == .find)
+        #expect(!model.internetTicked)
+    }
 }

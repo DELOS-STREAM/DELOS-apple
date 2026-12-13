@@ -38,7 +38,8 @@ import SwiftUI
         if showSignIn { showSignIn = false; return true }
         switch step {
         case .find, .done, .internetSignIn: return false
-        case .account: step = .find
+        // Another console is picked next: its sign-in starts unticked (Android's sign-in step is a new screen each time)
+        case .account: step = .find; internetTicked = false
         case .pin: step = .account; pin = ""
         }
         return true
@@ -129,7 +130,9 @@ struct PlayStationPairingScreen: View {
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
-        VStack(spacing: stage.px(40)) {
+        // Android's CenterColumn (PsScreens.kt): on a short compact stage (an iPhone) what is too tall scrolls instead of
+        // squeezing the note to one cut line, as the sign-in step with its internet option did
+        CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) {
             if model.step == .find || model.step == .account { stepper }
             switch model.step {
             case .find: find
@@ -157,7 +160,8 @@ struct PlayStationPairingScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, stage.px(model.step == .pin && !stage.compact ? 120 : 72)).padding(.vertical, stage.px(120))
+        // A compact stage's column keeps clear of the bars itself
+        .padding(.horizontal, stage.compact ? 0 : stage.px(model.step == .pin ? 120 : 72)).padding(.vertical, stage.compact ? 0 : stage.px(120))
         // Sony's page fades in and out over the shell like the rest of DELOS (Motion.fade, Theme.Delos.PsSignIn of DELOS for
         // Android), never a sheet sliding up; the same for every PSN sign-in
         .overlay {
@@ -215,15 +219,17 @@ struct PlayStationPairingScreen: View {
         switch model.step {
         case .find: PlayStationPairingFocus.find(address: model.hosts.first?.address)
         case .account:
-            #if canImport(WebKit) && !os(tvOS)
-            PlayStationPairingFocus.account(saved: world.store.accountID, webSignIn: true)
-            #else
-            PlayStationPairingFocus.account(saved: world.store.accountID, webSignIn: false)
-            #endif
+            // The saved account is first unless the ticked box hides it (PsScreens.kt SignInPrompt's first focus)
+            PlayStationPairingFocus.account(saved: PlayStationPairInternet.saved(world.store.accountID, offered: pairInternetOffered,
+                                                                                 ticked: model.internetTicked), webSignIn: Self.webSignIn)
         case .pin: "ps-digit-1"
         case .internetSignIn: "ps-sign-in"
         case .done: model.pairedConsole == nil ? "ps-done" : "ps-play"
         }
+    }
+    /// Pairing's "Also play over the internet" is offered for the picked console.
+    private var pairInternetOffered: Bool {
+        PlayStationPairInternet.offered(platform: Self.webSignIn, ps5: model.selected?.ps5 == true, internetOn: PSNTokenStore.shared.isOn)
     }
     private var stepper: some View {
         let current = model.step == .find ? 1 : model.step == .account ? 2 : 3
@@ -289,8 +295,9 @@ struct PlayStationPairingScreen: View {
             // With internet play on, the sign-in keeps its PSN tokens again (the account may change); while it is off, a PS5
             // offers "Also play over the internet", whose ticked box makes this sign-in internet play's (PsScreens.kt · SignInStep)
             let internetOn = PSNTokenStore.shared.isOn
-            let offered = PlayStationPairInternet.offered(platform: Self.webSignIn, ps5: model.selected?.ps5 == true, internetOn: internetOn)
-            if let id = PlayStationPairInternet.saved(world.store.accountID, offered: offered, ticked: model.internetTicked), PSAccountID.fromBase64(id) != nil {
+            let offered = pairInternetOffered
+            let saved = PlayStationPairInternet.saved(world.store.accountID, offered: offered, ticked: model.internetTicked).flatMap { PSAccountID.fromBase64($0) != nil ? $0 : nil }
+            if let id = saved {
                 VStack(spacing: stage.px(40)) {
                     button("ps-account-keep", L("ps_sign_in_keep"), icon: Symbols.checkCircle, primary: true) { model.step = .pin }
                     Group {
@@ -305,7 +312,8 @@ struct PlayStationPairingScreen: View {
                 .transition(.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000)))
             }
             #if canImport(WebKit) && !os(tvOS)
-            button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark) {
+            // The first choice while no saved account is offered (PsScreens.kt SignInPrompt: primary = saved == null)
+            button("ps-sign-in", L("ps_sign_in_button"), icon: Symbols.playstationMark, primary: saved == nil) {
                 model.openSignIn(internet: PlayStationPairInternet.keepsTokens(internetOn: internetOn, offered: offered, ticked: model.internetTicked))
             }
             #endif
