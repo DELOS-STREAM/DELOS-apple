@@ -55,7 +55,7 @@ import Testing
         PearlFilter.upscale(PearlFilter.deblock(input), width, height)
     }
 
-    static let net = try! NacreNet.shipped()
+    static let net = try! NacreNet.load()
 
     /// The net's bit-rate input of a usual stream: 0.16 bits per pixel, 20 Mbps at 1080p60.
     static let usualQN = PearlQuality.normalised(0.16)

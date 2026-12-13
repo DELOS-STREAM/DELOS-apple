@@ -99,8 +99,6 @@ final class StreamController {
     }
     /// "Calling up <PC>" and the line of the current stage.
     private(set) var greeting = ""
-    /// The DELOS Pearl page's net comparison (debug builds only, ``PearlNetSwitch``), kept here so the row redraws.
-    private var pearlNet = PearlNetSwitch.net
     /// The game's name (the launch scene's title).
     var appName: String { steps.appName }
     /// The leaving that runs is Quit app (the exit scene's icon and text).
@@ -1079,18 +1077,16 @@ final class StreamController {
             id: MenuRowID.sharpness.rawValue, icon: Symbols.sharpness, label: L("stream_menu_row_sharpness"),
             value: .slider(value: upscaler.sharpness, range: 0...100, step: 5, unit: " %"), enabled: available,
             help: String(format: L("stream_help_sharpness")), activate: {}, set: { [self] in upscaler.setSharpness($0); upscalerChanged() }))
-        #if DEBUG
-        // Debug builds only: Nacre 2 against its faithful variant and the previous net, live (Android's PearlNetSwitch,
-        // docs/PEARL.md "Nacre" there)
-        let nets = ["Nacre 2", "Nacre 2 faithful", "gq1 (old)"]
-        let net = pearlNet
+        // DELOS Pearl's neural model (Android StreamMenuRoot.kt, `MenuKey.NEURAL_MODEL`), live and kept like the other rows
+        let net = upscaler.net
+        let nets = PearlNet.allCases.map(\.label)
         rows.append(StreamMenuRow(
-            id: MenuRowID.pearlNet.rawValue, icon: Symbols.debug, label: "Pearl net",
-            value: .choice(label: nets[net], options: nets, selected: net), enabled: available && mode == .pearl,
-            help: "", activate: { [self] in setPearlNet((pearlNet + 1) % nets.count) },
-            set: { [self] in setPearlNet($0) },
-            step: { [self] in setPearlNet(((pearlNet + $0) % nets.count + nets.count) % nets.count) }))
-        #endif
+            id: MenuRowID.neuralModel.rawValue, icon: Symbols.neuralModel, label: L("stream_menu_row_neural_model"),
+            value: .choice(label: net.label, options: nets, selected: net.index), enabled: available && mode == .pearl,
+            help: StreamMenuText.helpLine(L("help_list_pearl_net")),
+            activate: { [self] in setPearlNet(PearlNet(index: (upscaler.net.index + 1) % nets.count)) },
+            set: { [self] in setPearlNet(PearlNet(index: $0)) },
+            step: { [self] in setPearlNet(PearlNet(index: ((upscaler.net.index + $0) % nets.count + nets.count) % nets.count)) }))
         return rows
     }
 
@@ -1367,10 +1363,10 @@ final class StreamController {
         menuSettingChanged(.upscaler)
     }
 
-    /// Picks DELOS Pearl's net (debug builds only, ``PearlNetSwitch``); the renderer starts Pearl again with it.
-    private func setPearlNet(_ net: Int) {
-        pearlNet = net
-        PearlNetSwitch.setNet(net)
+    /// Picks DELOS Pearl's neural model; the renderer starts Pearl again with it, and it is kept like the other upscaler rows.
+    private func setPearlNet(_ net: PearlNet) {
+        upscaler.setNet(net)
+        upscalerChanged()
     }
 
     func setUpscalerMode(_ mode: UpscalerMode) {

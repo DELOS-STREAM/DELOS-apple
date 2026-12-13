@@ -1,4 +1,5 @@
 import Foundation
+import enum DelosMedia.PearlNet
 import enum DelosMedia.UpscalerMode
 
 // Generated from DELOS for Android's res/xml/preferences.xml (1.2.0): every stored setting of the catalog that is not one of
@@ -25,6 +26,8 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case frameGeneration = "list_frame_generation"
     case upscaler = "checkbox_sgsr"
     case upscalerMode = "list_sgsr_quality"
+    /// DELOS Pearl's neural model (``PearlNet``, Android `list_pearl_net`).
+    case pearlNet = "list_pearl_net"
     case upscalerSharpness = "seekbar_sgsr_sharpness"
     case upscalerSupersampling = "list_sgsr_supersampling_level"
     case useVirtualDisplay = "checkbox_use_virtual_display"
@@ -121,6 +124,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .asyncDecode: .bool(false)
         case .upscaler: .bool(false)
         case .upscalerMode: .text("pearl")
+        case .pearlNet: .text(PearlNet.default.rawValue)
         case .upscalerSharpness: .int(0)
         case .upscalerSupersampling: .text("1")
         case .useVirtualDisplay: .bool(false)
@@ -235,6 +239,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .aspectRatio: AspectRatios.choices
         case .frameGeneration: ["0", "2", "3", "4"]
         case .upscalerMode: ["pearl", "sharpen"]
+        case .pearlNet: PearlNet.allCases.map(\.rawValue)
         case .upscalerSupersampling: ["1", "2"]
         case .videoScaleMode: ["fit", "fill", "stretch"]
         case .displayCutout: [CameraCutout.whole, CameraCutout.beside]
@@ -264,9 +269,14 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     }
 
     /// Retired upscaler modes (MetalFX Spatial's `standard` and the MetalFX modes before it) and unknown ones read as DELOS Pearl;
-    /// `pearl` and `sharpen` stay (``UpscalerMode/init(value:)``).
+    /// `pearl` and `sharpen` stay (``UpscalerMode/init(value:)``). A neural model this build no longer has reads as the
+    /// default (``PearlNet/init(value:)``).
     public func migrated(_ value: StoredSetting) -> StoredSetting {
-        guard self == .upscalerMode, case .text(let text) = value else { return value }
-        return .text(UpscalerMode(value: text).rawValue)
+        guard case .text(let text) = value else { return value }
+        switch self {
+        case .upscalerMode: return .text(UpscalerMode(value: text).rawValue)
+        case .pearlNet: return .text(PearlNet(value: text).rawValue)
+        default: return value
+        }
     }
 }

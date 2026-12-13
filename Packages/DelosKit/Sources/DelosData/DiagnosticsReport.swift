@@ -82,7 +82,7 @@ public struct DeviceInfo: Sendable, Equatable {
 public enum StreamSettingsSnapshot {
     public static func read(_ settings: StreamSettings) -> [(String, String)] {
         let upscaler = settings.bool(.upscaler)
-            ? "on, mode \(settings.text(.upscalerMode)), sharpness \(settings.int(.upscalerSharpness)), supersampling \(settings.text(.upscalerSupersampling))"
+            ? "on, mode \(settings.text(.upscalerMode)), neural model \(settings.text(.pearlNet)), sharpness \(settings.int(.upscalerSharpness)), supersampling \(settings.text(.upscalerSupersampling))"
             : "off"
         return [
             ("Codec", settings.codec.rawValue),

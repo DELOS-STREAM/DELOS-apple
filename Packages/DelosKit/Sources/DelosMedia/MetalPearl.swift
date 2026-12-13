@@ -129,14 +129,13 @@ final class MetalPearl {
     /// Pearl's picture number: the grain's offset.
     private var picture = 0
 
-    /// The net this Pearl runs (``PearlNetSwitch``: Nacre 2, or in a debug build its faithful variant or gq1).
-    let netChoice: Int
+    /// The neural model this Pearl runs (the Neural model setting).
+    let model: PearlNet
 
-    /// Without the net's weights (a missing or malformed resource) nothing is encoded. `netChoice`: the net to run
-    /// (``PearlNetSwitch/nacre``; the faithful variant and gq1 in debug builds only).
-    init(cache: MetalPipelineCache, tuning: PearlSteps.Tuning = PearlSteps.Tuning(), netChoice: Int = PearlNetSwitch.nacre) {
-        self.netChoice = netChoice
-        let net = try? NacreNet.choice(netChoice)
+    /// Without the net's weights (a missing or malformed resource) nothing is encoded. `model`: the neural model to run.
+    init(cache: MetalPipelineCache, tuning: PearlSteps.Tuning = PearlSteps.Tuning(), model: PearlNet = .default) {
+        self.model = model
+        let net = try? NacreNet.load(model)
         self.net = net
         self.tuning = tuning
         kernels = net.map { Self.kernels(cache: cache, net: $0, tuning: tuning) } ?? MetalComputeKernels(cache: cache)

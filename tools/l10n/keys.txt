@@ -1023,6 +1023,8 @@ help_checkbox_sgsr
 help_list_sgsr_quality
 help_list_sgsr_quality_sharpen
 help_list_sgsr_quality_pearl
+help_list_pearl_net
+help_list_pearl_net_nacre_1_2
 help_list_sgsr_supersampling_level
 help_list_sgsr_supersampling_level_1
 help_list_sgsr_supersampling_level_2
@@ -1188,6 +1190,8 @@ title_seekbar_deadzone
 title_seekbar_gyro_smoothing
 title_seekbar_metered_bitrate
 title_sgsr_quality
+title_pearl_net
+summary_pearl_net
 title_sgsr_sharpness
 title_sgsr_supersampling_level
 title_show_guide_button
@@ -1578,6 +1582,7 @@ stream_menu_row_mode
 stream_menu_row_mouse_mode
 stream_menu_row_send_clipboard
 stream_menu_row_sharpness
+stream_menu_row_neural_model
 stream_menu_row_supersampling_quality
 stream_menu_row_touch_sensitivity
 stream_menu_row_touchscreen_mode

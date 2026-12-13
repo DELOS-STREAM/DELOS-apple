@@ -2,11 +2,10 @@ import Foundation
 import Testing
 @testable import DelosMedia
 
-/// Nacre 2, DELOS Pearl's net (``NacreNet``), and the whole CPU reference against the PyTorch Pearl the net was trained
+/// Nacre 1.2, DELOS Pearl's net (``NacreNet``), and the whole CPU reference against the PyTorch Pearl the net was trained
 /// through: the golden pictures DELOS for Android's `tools/pearl/export_weights.py` ran through `tools/pearl/pearlnet.py`
 /// with the shipped weights (`Fixtures/nacre_golden.json`, Android's `nacre_golden.json`), each at its bit rate, scale and
-/// output height; Nacre 2's faithful variant and gq1, the debug comparison switch's other nets, against their own
-/// (`nacre_faithful_golden.json`, `pearl_gq1_golden.json`). Ported from Android's NacreNetTest.
+/// output height. Ported from Android's NacreNetTest.
 @Suite struct NacreNetTests {
     /// The CPU reference keeps to the PyTorch Pearl within this (a twentieth of a code value).
     static let golden: Float = 2e-4
@@ -25,7 +24,7 @@ import Testing
         let hdr: Bool
         let sharpness: Float
         let bpp: Float
-        /// Nacre's output-height input the PyTorch Pearl ran at (absent for gq1).
+        /// Nacre's output-height input the PyTorch Pearl ran at.
         let outHeight_on: Float?
         let input: [Int]
         let heads: [[Float]]
@@ -48,15 +47,8 @@ import Testing
 
     /// The weights resource as a JSON object.
     private static func weightsObject() throws -> [String: Any] {
-        let url = try #require(NacreNet.weightsURL)
+        let url = try #require(NacreNet.weightsURL())
         return try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    }
-
-    /// gq1's weights: a resource of the app's debug build (App/Shared), not of the package.
-    static func old() throws -> NacreNet {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../App/Shared/\(NacreNet.oldWeights).json")
-        return try NacreNet.parse(Data(contentsOf: url))
     }
 
     private static func golden(_ name: String) throws -> Golden {
@@ -64,26 +56,7 @@ import Testing
     }
 
     @Test func theCPUReferenceIsThePyTorchPearl() throws {
-        try Self.check(NacreNet.shipped(), Self.golden("nacre_golden.json"))
-    }
-
-    @Test func theOldNetStillRunsAsItWasTrained() throws {
-        let gq1 = try Self.old()
-        #expect(!gq1.hasOut)
-        try Self.check(gq1, Self.golden("pearl_gq1_golden.json"))
-    }
-
-    /// Nacre 2's faithful variant: a resource of the app's debug build (App/Shared), not of the package.
-    static func faithful() throws -> NacreNet {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../App/Shared/\(NacreNet.faithfulWeights).json")
-        return try NacreNet.parse(Data(contentsOf: url))
-    }
-
-    @Test func theFaithfulVariantRunsAsItWasTrained() throws {
-        let net = try Self.faithful()
-        #expect(net.hasOut)
-        try Self.check(net, Self.golden("nacre_faithful_golden.json"))
+        try Self.check(NacreNet.load(), Self.golden("nacre_golden.json"))
     }
 
     private static func check(_ net: NacreNet, _ golden: Golden) throws {
@@ -107,15 +80,12 @@ import Testing
     }
 
     @Test func theOutputHeightFoldsIntoLayerOnesBias() throws {
-        let net = try NacreNet.shipped()
+        let net = try NacreNet.load()
         let at1080 = net.l1Bias(0.2, 0.5, NacreNet.on(1080)), at2160 = net.l1Bias(0.2, 0.5, NacreNet.on(2160))
         for c in 0..<net.channels {
             let expected = net.l1.weight[c][NacreNet.outInput] * (NacreNet.on(2160) - NacreNet.on(1080))
             #expect(abs(at2160[c] - at1080[c] - expected) <= 1e-5)
         }
-        // gq1 has no such input: its bias ignores the output height
-        let gq1 = try Self.old()
-        #expect(gq1.l1Bias(0.2, 0.5, -2) == gq1.l1Bias(0.2, 0.5, 2))
     }
 
     @Test func theOutputHeightIsNormalisedAsTheNetWasTrained() {
@@ -158,7 +128,7 @@ import Testing
     @Test func aChangingBitRateMovesTheMapsGradually() throws {
         // A still picture while the measured bit rate drifts in 10 % steps over the whole trained range: no step in the look,
         // each map moves by less than 0.05 per step
-        let net = try NacreNet.shipped()
+        let net = try NacreNet.load()
         let c = try Self.golden("nacre_golden.json").cases[0]
         let features = NacreNet.features(PearlFilter.deblock(Self.picture(c)), false)
         let hw = NacreNet.half(c.width), hh = NacreNet.half(c.height)
@@ -176,7 +146,7 @@ import Testing
     }
 
     @Test func theShippedNetIsTheResidualNetOfSixChannels() throws {
-        let net = try NacreNet.shipped()
+        let net = try NacreNet.load()
         #expect(net.channels == 6)
         #expect(net.residual)
         #expect(net.headCount == NacreNet.parameterCount + NacreNet.residualCount)
@@ -212,12 +182,10 @@ import Testing
                 $0["inputs"] = names
             }
         }
-        // Nacre's 13 columns under gq1's format number
-        #expect(throws: NacreNet.Malformed.self) { try parse { $0["format"] = NacreNet.oldFormat } }
     }
 
     @Test func theKernelGetsTheWeightsUnchanged() throws {
-        let net = try NacreNet.shipped()
+        let net = try NacreNet.load()
         let constants = net.constants
         // 285 weights: the layers one after the other, each its weights row by row and then its biases; layer 1 without the
         // bit-rate, scale and output-height columns and without its bias (the features kernel's per-frame l1Bias)

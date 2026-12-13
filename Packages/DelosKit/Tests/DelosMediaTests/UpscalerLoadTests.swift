@@ -77,6 +77,13 @@ import Testing
         #expect(UpscalerSettings().mode == .pearl)
     }
 
+    @Test func aNeuralModelThisBuildNoLongerHasRunsTheDefault() {
+        for stored in ["", "nacre-2", "gq1", "Nacre 1.2"] { #expect(PearlNet(value: stored) == .default) }
+        for net in PearlNet.allCases { #expect(PearlNet(value: net.rawValue) == net && PearlNet(index: net.index) == net) }
+        #expect(PearlNet(index: -1) == PearlNet.allCases.first && PearlNet(index: PearlNet.allCases.count) == PearlNet.allCases.last)
+        #expect(NacreNet.weightsURL(.default) != nil)
+    }
+
     @Test func theSharpnessSettingIsExtraSharpening() {
         // DELOS Pearl sharpens on its own; the setting adds the presentation's pass. Sharpen only starts from 50 %.
         #expect(UpscalerSettings().sharpness == 0)

@@ -43,7 +43,7 @@ import Testing
         return 10 * log10(1 / (squares / Double(a.pixels.count * 3)))
     }
 
-    static let net = try! NacreNet.shipped()
+    static let net = try! NacreNet.load()
 
     @Test(arguments: [(122, 90), (92, 68), (61, 45), (40, 30)])
     func theKernelsMatchTheReferenceWithFloatIntermediates(width: Int, height: Int) throws {

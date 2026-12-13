@@ -19,28 +19,14 @@ import Foundation
 /// then the 1 × 1 heads. The constant inputs fold into layer 1's bias once per frame (``l1Bias(_:_:_:)``), so the
 /// per-pixel work is that of the ten features. Every 3 × 3 repeats the edge pixel outside the picture, as a texture read
 /// clamped to its edge.
-///
-/// Debug builds also carry Nacre 2's faithful variant (``faithfulWeights``, format 3) and the previous net, gq1
-/// (``oldWeights``, format 2: no output-height input), resources of the app's debug build only, for the stream menu's
-/// comparison switch (``PearlNetSwitch``). Android keeps gq1's small-output
-/// strength rule for the switch; DELOS for Apple never had that rule, so its gq1 runs as it shipped here (full strength).
 struct NacreNet: Decodable, Sendable {
-    /// The weights resource's name (Android `WEIGHTS`, `delos/nacre.json`).
-    static let weights = "nacre"
-    /// gq1's weights, a resource of the app's debug build only (Android `OLD_WEIGHTS`, `delos/pearl_net_gq1.json`).
-    static let oldWeights = "pearl_net_gq1"
-    /// Nacre 2's faithful variant, a resource of the app's debug build only (Android `FAITHFUL_WEIGHTS`,
-    /// `delos/nacre_faithful.json`): trained to the perceptual optimum against the original.
-    static let faithfulWeights = "nacre_faithful"
     /// The weights file's layout version, `export_weights.py`'s FORMAT.
     static let format = 3
-    /// gq1's layout: the inputs without the output height (Android `OLD_FORMAT`).
-    static let oldFormat = 2
     /// Features per half-size pixel (Android `FEATURES`): the 2 × 2 luma block minus its mean (4), the mean, range, detail,
     /// grid x, grid y, HDR.
     static let featureCount = 10
     /// Layer 1's inputs (Android `INPUTS`): the features, then the bit rate, the scale and the output height (columns
-    /// ``qInput``, ``scaleInput``, ``outInput``); gq1 has no output height.
+    /// ``qInput``, ``scaleInput``, ``outInput``).
     static let inputCount = featureCount + 3
     static let qInput = featureCount, scaleInput = featureCount + 1, outInput = featureCount + 2
     /// The names the weights file gives the last three inputs (Android `Q_NAME`, `SCALE_NAME`, `OUT_NAME`).
@@ -81,7 +67,7 @@ struct NacreNet: Decodable, Sendable {
     /// ... and this much clarity, on top of the net's maps: the increments of the fixed Pearl it replaced.
     static let sharpnessClarity: Float = 0.15
 
-    /// A weights file that is not of ``format`` (or gq1's ``oldFormat``) or of the layout's shapes.
+    /// A weights file that is not of ``format`` or of the layout's shapes.
     struct Malformed: Error, CustomStringConvertible {
         let description: String
     }
@@ -104,7 +90,7 @@ struct NacreNet: Decodable, Sendable {
     let dw3: Layer
     let head: Layer
 
-    /// Reads and checks a weights file: Nacre's format, or gq1's (the debug comparison switch).
+    /// Reads and checks a weights file.
     static func parse(_ json: Data) throws -> NacreNet {
         let net: NacreNet
         do {
@@ -112,18 +98,17 @@ struct NacreNet: Decodable, Sendable {
         } catch {
             throw Malformed(description: "Pearl net: \(error)")
         }
-        guard net.format == format || net.format == oldFormat else { throw Malformed(description: "Pearl net: unknown format") }
-        let count = net.hasOut ? inputCount : inputCount - 1
-        guard net.features == count, (1...maxChannels).contains(net.channels) else {
+        guard net.format == format else { throw Malformed(description: "Pearl net: unknown format") }
+        guard net.features == inputCount, (1...maxChannels).contains(net.channels) else {
             throw Malformed(description: "Pearl net: \(net.features) inputs, \(net.channels) channels")
         }
-        guard let inputs = net.inputs, inputs.count == count, inputs[qInput] == qName, inputs[scaleInput] == scaleName,
-              !net.hasOut || inputs[outInput] == outName
+        guard let inputs = net.inputs, inputs.count == inputCount, inputs[qInput] == qName, inputs[scaleInput] == scaleName,
+              inputs[outInput] == outName
         else {
-            throw Malformed(description: "Pearl net: the last inputs are not \(qName), \(scaleName)\(net.hasOut ? ", \(outName)" : "")")
+            throw Malformed(description: "Pearl net: the last inputs are not \(qName), \(scaleName), \(outName)")
         }
         let c = net.channels
-        try check(net.l1, c, count, "l1")
+        try check(net.l1, c, inputCount, "l1")
         try check(net.dw2, c, 9, "dw2")
         try check(net.pw2, c, c, "pw2")
         try check(net.dw3, c, 9, "dw3")
@@ -131,44 +116,14 @@ struct NacreNet: Decodable, Sendable {
         return net
     }
 
-    /// The weights resource.
-    static var weightsURL: URL? { Bundle.module.url(forResource: weights, withExtension: "json") }
+    /// The weights resource of `model` (DelosMedia's resources, byte for byte Android's).
+    static func weightsURL(_ model: PearlNet = .default) -> URL? { Bundle.module.url(forResource: model.weights, withExtension: "json") }
 
-    /// gq1's weights, in the app's debug build only (nil elsewhere).
-    static var oldWeightsURL: URL? { Bundle.main.url(forResource: oldWeights, withExtension: "json") }
-
-    /// The net Pearl ships with: the weights resource.
-    static func shipped() throws -> NacreNet {
-        guard let url = weightsURL else { throw Malformed(description: "Pearl net: no \(weights).json") }
+    /// The net of the neural model `model`.
+    static func load(_ model: PearlNet = .default) throws -> NacreNet {
+        guard let url = weightsURL(model) else { throw Malformed(description: "Pearl net: no \(model.weights).json") }
         return try parse(Data(contentsOf: url))
     }
-
-    /// gq1, the debug comparison switch's old net; throws where the build has no gq1 (release builds, the tests).
-    static func old() throws -> NacreNet {
-        guard let url = oldWeightsURL else { throw Malformed(description: "Pearl net: no \(oldWeights).json") }
-        return try parse(Data(contentsOf: url))
-    }
-
-    /// Nacre 2's faithful variant, the debug comparison switch's; throws where the build has none (release builds, the
-    /// tests).
-    static func faithful() throws -> NacreNet {
-        guard let url = Bundle.main.url(forResource: faithfulWeights, withExtension: "json") else {
-            throw Malformed(description: "Pearl net: no \(faithfulWeights).json")
-        }
-        return try parse(Data(contentsOf: url))
-    }
-
-    /// The net ``PearlNetSwitch`` names (``PearlNetSwitch/nacre`` the shipped one).
-    static func choice(_ net: Int) throws -> NacreNet {
-        switch net {
-        case PearlNetSwitch.faithful: try faithful()
-        case PearlNetSwitch.old: try old()
-        default: try shipped()
-        }
-    }
-
-    /// Whether layer 1 has the output-height input (Nacre; gq1 has not).
-    var hasOut: Bool { format == Self.format }
 
     private static func check(_ layer: Layer, _ out: Int, _ input: Int, _ name: String) throws {
         guard layer.weight.count == out, layer.bias.count == out, layer.weight.allSatisfy({ $0.count == input }) else {
@@ -201,13 +156,11 @@ struct NacreNet: Decodable, Sendable {
         return max(-2, min(2, o))
     }
 
-    /// Layer 1's bias with the constant inputs folded in: `bias[c] + W[c][q] qn + W[c][scale] sn + W[c][out] on` (gq1:
-    /// without the last term).
+    /// Layer 1's bias with the constant inputs folded in: `bias[c] + W[c][q] qn + W[c][scale] sn + W[c][out] on`.
     func l1Bias(_ qn: Float, _ sn: Float, _ on: Float) -> [Float] {
-        let withOut = hasOut
         return (0..<channels).map { c in
             let w = l1.weight[c]
-            return l1.bias[c] + w[Self.qInput] * qn + w[Self.scaleInput] * sn + (withOut ? w[Self.outInput] * on : 0)
+            return l1.bias[c] + w[Self.qInput] * qn + w[Self.scaleInput] * sn + w[Self.outInput] * on
         }
     }
 

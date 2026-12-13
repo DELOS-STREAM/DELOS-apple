@@ -71,10 +71,13 @@ protocol UpscalerControl: AnyObject {
     /// What the upscaler works with on this display, for the sizes the page shows; nil where nothing is upscaled.
     var sizePlan: UpscalerSizePlan? { get }
     var mode: UpscalerMode { get }
+    /// The neural model DELOS Pearl runs (the Neural model row).
+    var net: PearlNet { get }
     /// The final sharpening, 0 … 100.
     var sharpness: Int { get }
     func setEnabled(_ on: Bool)
     func setMode(_ mode: UpscalerMode)
+    func setNet(_ net: PearlNet)
     func setSharpness(_ percent: Int)
     func setSupersamplingLevel(_ level: Int)
 }
@@ -106,10 +109,12 @@ final class RendererUpscaler: UpscalerControl {
     var requested: Bool { settings.enabled }
     var supersamplingLevel: Int { settings.supersamplingLevel }
     var mode: UpscalerMode { settings.mode }
+    var net: PearlNet { settings.net }
     var sharpness: Int { settings.sharpness }
 
     func setEnabled(_ on: Bool) { change { $0.enabled = on } }
     func setMode(_ mode: UpscalerMode) { change { $0.mode = mode } }
+    func setNet(_ net: PearlNet) { change { $0.net = net } }
     func setSharpness(_ percent: Int) { change { $0.sharpness = percent } }
     func setSupersamplingLevel(_ level: Int) { change { $0.supersamplingLevel = level } }
 
@@ -147,9 +152,11 @@ final class NoUpscaler: UpscalerControl {
     var supersamplingLevel: Int { 1 }
     var sizePlan: UpscalerSizePlan? { nil }
     var mode: UpscalerMode { .pearl }
+    var net: PearlNet { .default }
     var sharpness: Int { 0 }
     func setEnabled(_ on: Bool) {}
     func setMode(_ mode: UpscalerMode) {}
+    func setNet(_ net: PearlNet) {}
     func setSharpness(_ percent: Int) {}
     func setSupersamplingLevel(_ level: Int) {}
 }
@@ -161,6 +168,7 @@ enum UpscalerSave {
         [
             .upscaler: .bool(upscaler.requested),
             .upscalerMode: .text(upscaler.mode.rawValue),
+            .pearlNet: .text(upscaler.net.rawValue),
             .upscalerSharpness: .int(min(max(upscaler.sharpness, 0), 100)),
             .upscalerSupersampling: .text(upscaler.supersamplingLevel >= 2 ? "2" : "1"),
         ]

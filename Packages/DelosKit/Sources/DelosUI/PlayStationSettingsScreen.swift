@@ -396,7 +396,7 @@ struct PlayStationSettingsScreen: View {
         [
             Section(titleKey: "settings_section_picture", keys: ["list_video_scale_mode", "list_display_cutout"]),
             Section(titleKey: "settings_section_enhancement", keys: [
-                "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
+                "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
             ]),
             Section(titleKey: "settings_native_section_displays", keys: ["checkbox_enable_pip"]),
             Section(titleKey: "settings_native_section_statistics", keys: ["checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"]),

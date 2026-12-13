@@ -27,7 +27,7 @@ enum SettingsSections {
             "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center", "checkbox_full_range",
         ]),
         Section(titleKey: "settings_section_enhancement", keys: [
-            "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
+            "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
         ]),
         Section(titleKey: "settings_section_refresh", keys: [
             "list_vrr", "checkbox_reduce_refresh_rate", "checkbox_enforce_display_mode",

@@ -43,19 +43,63 @@ public enum UpscalerMode: String, CaseIterable, Sendable {
     public var scales: Bool { self != .sharpen }
 }
 
-/// What the stream asks of the upscaler: the four rows of Settings → Display (`checkbox_sgsr`, `list_sgsr_quality`,
-/// `seekbar_sgsr_sharpness`, `list_sgsr_supersampling_level`) and of the stream menu's Upscaler page.
+/// DELOS Pearl's neural models (`list_pearl_net`, the Neural model row in Settings and on the stream menu's Upscaler page;
+/// DELOS for Android's `PearlNet.java`). Declaration order is the rows' order; a new model (a beta, say) is one more case
+/// with its own weights resource.
+public enum PearlNet: String, CaseIterable, Sendable {
+    /// Nacre 1.2 (owner, 2026-12-13): the net since 2026-12-13.
+    case nacre12 = "nacre-1.2"
+
+    /// The model a stream runs when nothing (or a model this build no longer has) is stored.
+    public static let `default`: PearlNet = .nacre12
+
+    /// The stored value's model; anything else is ``default``.
+    public init(value: String) {
+        self = Self(rawValue: value) ?? .default
+    }
+
+    /// The model at a row position, clamped into the list.
+    public init(index: Int) {
+        let all = Self.allCases
+        self = all[max(0, min(all.count - 1, index))]
+    }
+
+    /// The position in the Neural model rows.
+    public var index: Int { Self.allCases.firstIndex(of: self)! }
+
+    /// The model's name, a product name, the same in every language.
+    public var label: String {
+        switch self {
+        case .nacre12: "Nacre 1.2"
+        }
+    }
+
+    /// The weights resource of DelosMedia (Android `PearlNet.weights`, `delos/nacre.json`).
+    var weights: String {
+        switch self {
+        case .nacre12: "nacre"
+        }
+    }
+}
+
+/// What the stream asks of the upscaler: the rows of Settings → Display (`checkbox_sgsr`, `list_sgsr_quality`,
+/// `list_pearl_net`, `seekbar_sgsr_sharpness`, `list_sgsr_supersampling_level`) and of the stream menu's Upscaler page.
 public struct UpscalerSettings: Sendable, Equatable {
     public var enabled: Bool
     public var mode: UpscalerMode
+    /// The neural model DELOS Pearl runs.
+    public var net: PearlNet
     /// 0–100, extra sharpening on top of what the mode does itself (``effectiveSharpness``); the shaders take it as 0–1.
     public var sharpness: Int { didSet { sharpness = Self.clampSharpness(sharpness) } }
     /// 1 (4/3 of the view, the "1.33×" choice) or 2 (twice the view).
     public var supersamplingLevel: Int { didSet { supersamplingLevel = Self.clampLevel(supersamplingLevel) } }
 
-    public init(enabled: Bool = false, mode: UpscalerMode = .pearl, sharpness: Int = 0, supersamplingLevel: Int = 1) {
+    public init(
+        enabled: Bool = false, mode: UpscalerMode = .pearl, net: PearlNet = .default, sharpness: Int = 0, supersamplingLevel: Int = 1
+    ) {
         self.enabled = enabled
         self.mode = mode
+        self.net = net
         self.sharpness = Self.clampSharpness(sharpness)
         self.supersamplingLevel = Self.clampLevel(supersamplingLevel)
     }

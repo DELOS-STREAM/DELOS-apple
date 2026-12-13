@@ -35,8 +35,8 @@ from verified sources; the licence files are next to them in `Packages/DelosKit/
 | `figtree.ttf` | google/fonts `ofl/figtree` | same commit | OFL-1.1 | `723c2843a782299a5473cbbe9ad44b685fe0994d17a4b7dc75e4644ae695e962` |
 | `unbounded.woff2`, `figtree.woff2` (phone key page) | DELOS for Android `app/src/main/assets/phone-key/`: the two fonts above, subset with fontTools (Latin, Latin Extended, Cyrillic; Unbounded instanced at weight 600) | same commit | OFL-1.1 | `9ebcc345c4bb853b06ace2953db0bf66d53b6dc77ae66ac1263420438f2ad11b`, `977a9a86c27e5d88b5bb1e24eb55ff4e4fcab25b4a0aecc27150a178f84f16ea` |
 | `jetbrains_mono.ttf` (the statistics overlay's readings) | [google/fonts](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) `ofl/jetbrainsmono`, unmodified variable font, as in DELOS for Android | DELOS for Android `63ec36fb7` | OFL-1.1 (`JetBrainsMono-OFL.txt`) | `48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda` |
-| `phosphor_regular.ttf` (subset with input glyphs) | [phosphor-icons/web](https://github.com/phosphor-icons/web), original input artwork | `v2.1.2` plus approved local SVGs | MIT base, OFL-1.1 lettering, CC0-1.0 brand paths | `28178bbaff0e907f19e1bff96c9ab91f7a870e6e033825e5320f792dc34b9ce9` |
-| `phosphor_fill.ttf` (subset with input glyphs) | same sources | same versions | same component licences | `4a7643a09822a54faff893cbe32ecdfe780bbeb3e1e0ae343d406cc7f8611e44` |
+| `phosphor_regular.ttf` (subset with input glyphs) | [phosphor-icons/web](https://github.com/phosphor-icons/web), original input artwork | `v2.1.2` plus approved local SVGs | MIT base, OFL-1.1 lettering, CC0-1.0 brand paths | `45fa35be41190030cb4983b8eb492d823d2ea79f7db9a213676ad24d75b8d7db` |
+| `phosphor_fill.ttf` (subset with input glyphs) | same sources | same versions | same component licences | `bb9f10750487c0a6873923868ecf87934f431f2749a50d1176f25b3f5956f2f0` |
 
 The icon subsets add the approved Xbox, DualSense, DualShock 4, Joy-Con and Mac input controls
 from Android's `tools/fonts/controller/` and `tools/fonts/mac/`. Figtree-derived lettering retains

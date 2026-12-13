@@ -281,7 +281,7 @@ import Testing
 
     // MARK: The whole picture
 
-    static let net = try! NacreNet.shipped()
+    static let net = try! NacreNet.load()
 
     @Test func withoutTheQuantiserPearlIsAsBefore() {
         let input = Self.synthetic(7, 32, 24)

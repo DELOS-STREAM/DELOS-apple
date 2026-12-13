@@ -231,7 +231,7 @@ struct StreamDevice: Equatable, Sendable {
         if !touchscreen, ["category_onscreen_controls", "category_special_key_layout", "category_virtual_trackpad_settings"].contains(spec.category) { return true }
         switch spec.id {
         case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.upscalerSharpness.rawValue,
-             SettingKey.upscalerSupersampling.rawValue:
+             SettingKey.upscalerSupersampling.rawValue, SettingKey.pearlNet.rawValue:
             return !upscaler && !pyroWave
         case SettingKey.pyroWaveChroma.rawValue: return !pyroWave
         case SettingKey.gamepadMotionFallback.rawValue, SettingKey.forceDeviceMotion.rawValue: return !deviceMotion
@@ -823,6 +823,9 @@ struct StreamSettingsForm: Equatable {
             if !device.upscaler && !pyro { return false }
             // Sharpen only never scales, so there is no supersampling quality to choose
             if settings.text(.upscalerMode) == "sharpen" { return false }
+        // The neural model guides DELOS Pearl only: Sharpen only and PyroWave's own upscale do not run it (Android StreamSettingsStore)
+        case SettingKey.pearlNet.rawValue:
+            if !device.upscaler || pyro || settings.text(.upscalerMode) == "sharpen" { return false }
         case SettingKey.gyroSmoothing.rawValue: if !gyroSourceOn { return false }
         default: break
         }
@@ -870,6 +873,8 @@ struct StreamSettingsForm: Equatable {
             guard settings.bool(.upscaler), device.upscaler || pyro else { return nil }
             return UpscalerSizeText.note(stream: effectiveResolution, sizes: upscalerSizes)
         case SettingKey.upscalerSupersampling.rawValue where settings.text(.upscalerMode) == "sharpen": return L("help_note_sharpen_only")
+        case SettingKey.pearlNet.rawValue where pyro: return L("help_note_not_with_pyrowave")
+        case SettingKey.pearlNet.rawValue where settings.text(.upscalerMode) == "sharpen": return L("help_note_sharpen_only")
         case SettingKey.upscalerSupersampling.rawValue where upscalerSizes.mode != .sharpen && !upscalerSizePlan.isNativeInput:
             return L("help_note_supersampling_needs_native", UpscalerSizeText.size(upscalerSizePlan.display))
         default: return nil

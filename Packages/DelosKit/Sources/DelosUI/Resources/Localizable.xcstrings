@@ -40514,6 +40514,136 @@
         }
       }
     },
+    "help_list_pearl_net": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuronová síť, která řídí DELOS Pearl. Nacre 1.2 je ta současná; nové modely se tu objeví na výběr. Platí jen v režimu DELOS Pearl."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das neuronale Netz, das DELOS Pearl steuert. Nacre 1.2 ist das aktuelle; neue Modelle erscheinen hier zur Auswahl. Gilt nur im Modus DELOS Pearl."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The neural network that guides DELOS Pearl. Nacre 1.2 is the current one; new models will appear here to choose from. Used only in DELOS Pearl mode."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La red neuronal que guía DELOS Pearl. Nacre 1.2 es la actual; los nuevos modelos aparecerán aquí para elegir. Solo se usa en el modo DELOS Pearl."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le réseau neuronal qui guide DELOS Pearl. Nacre 1.2 est le modèle actuel ; les nouveaux modèles apparaîtront ici au choix. Utilisé uniquement en mode DELOS Pearl."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl を導くニューラルネットワークです。現在は Nacre 1.2 です。新しいモデルはここで選べるようになります。DELOS Pearl モードでのみ使われます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl을 이끄는 신경망이에요. 지금은 Nacre 1.2예요. 새 모델이 나오면 여기서 고를 수 있어요. DELOS Pearl 모드에서만 쓰여요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A rede neural que guia o DELOS Pearl. O Nacre 1.2 é o atual; novos modelos aparecerão aqui para escolher. Usado só no modo DELOS Pearl."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нейронна мережа, яка керує DELOS Pearl. Nacre 1.2 — поточна; нові моделі з’являться тут на вибір. Діє лише в режимі DELOS Pearl."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引导 DELOS Pearl 的神经网络。当前为 Nacre 1.2；新模型会出现在这里供选择。仅在 DELOS Pearl 模式下使用。"
+          }
+        }
+      }
+    },
+    "help_list_pearl_net_nacre_1_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naše současná síť. Hrany zůstanou ostré s malým halem a jemná textura povrchů se zachová."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unser aktuelles Netz. Kanten bleiben scharf mit wenig Halo, feine Oberflächentextur bleibt erhalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our current network. Edges stay sharp with little halo, and fine surface texture is kept."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuestra red actual. Los bordes quedan nítidos con poco halo y se conserva la textura fina de las superficies."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notre réseau actuel. Les contours restent nets avec peu de halo et la texture fine des surfaces est conservée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在のネットワークです。輪郭はハローが少なくシャープなまま、表面の細かな質感も保ちます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 쓰는 신경망이에요. 윤곽은 헤일로 없이 선명하게, 표면의 섬세한 질감은 그대로 지켜요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nossa rede atual. As bordas ficam nítidas com pouco halo e a textura fina das superfícies é mantida."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наша поточна мережа. Краї лишаються чіткими з малим ореолом, а дрібна текстура поверхонь зберігається."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我们当前的网络。边缘保持锐利、光晕少，并保留表面的细腻纹理。"
+          }
+        }
+      }
+    },
     "help_list_pyrowave_chroma": {
       "extractionState": "manual",
       "localizations": {
@@ -117927,6 +118057,71 @@
         }
       }
     },
+    "stream_menu_row_neural_model": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuronový model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuronales Modell"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neural model"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo neuronal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle neuronal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ニューラルモデル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "신경망 모델"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo neural"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нейронна модель"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "神经模型"
+          }
+        }
+      }
+    },
     "stream_menu_row_onscreen_controls": {
       "extractionState": "manual",
       "localizations": {
@@ -124813,6 +125008,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "调整屏幕按键的透明程度"
+          }
+        }
+      }
+    },
+    "summary_pearl_net": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuronová síť, která řídí DELOS Pearl."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das neuronale Netz, das DELOS Pearl steuert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The neural network that guides DELOS Pearl."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La red neuronal que guía DELOS Pearl."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le réseau neuronal qui guide DELOS Pearl."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl を導くニューラルネットワークです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Pearl을 이끄는 신경망이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A rede neural que guia o DELOS Pearl."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нейронна мережа, яка керує DELOS Pearl."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引导 DELOS Pearl 的神经网络。"
           }
         }
       }
@@ -132223,6 +132483,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "键盘宽度"
+          }
+        }
+      }
+    },
+    "title_pearl_net": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuronový model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuronales Modell"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neural model"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo neuronal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle neuronal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ニューラルモデル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "신경망 모델"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo neural"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нейронна модель"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "神经模型"
           }
         }
       }

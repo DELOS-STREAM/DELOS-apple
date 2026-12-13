@@ -145,8 +145,8 @@ enum MenuRowID: String, Sendable {
     case supersamplingQuality = "upscaler-quality"
     case upscalerMode = "upscaler-mode"
     case sharpness = "upscaler-sharpness"
-    /// Debug builds only: DELOS Pearl's net, Nacre or gq1 (Android `PEARL_NET_ROW`).
-    case pearlNet = "upscaler-pearl-net"
+    /// DELOS Pearl's neural model (Android `MenuKey.NEURAL_MODEL`).
+    case neuralModel = "upscaler-neural-model"
     case frameGenerationEnabled = "frame-generation-enabled"
     case frameGenerationMultiplier = "frame-generation-multiplier"
     case touchscreenMode = "mouse-touchscreen-mode"

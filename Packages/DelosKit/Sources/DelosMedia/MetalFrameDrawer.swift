@@ -368,7 +368,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
             }
             guard var made = upscaler.upscale(
                 source: source, mode: mode, presentation: (geometry.presentationWidth, geometry.presentationHeight),
-                supersamplingLevel: settings.supersamplingLevel, sharpness: sharpness, hdr: conversion.isHDR,
+                supersamplingLevel: settings.supersamplingLevel, net: settings.net, sharpness: sharpness, hdr: conversion.isHDR,
                 qn: request.qn, frame: frame, commandBuffer: commandBuffer)
             else { return false }
             report = UpscaleReport(mode: mode, dimensions: made.dimensions, fresh: true)

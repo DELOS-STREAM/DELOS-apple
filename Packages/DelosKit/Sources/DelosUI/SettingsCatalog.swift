@@ -1,4 +1,5 @@
 import DelosData
+import enum DelosMedia.PearlNet
 import Foundation
 
 // Generated from DELOS for Android's res/xml/preferences.xml (1.2.0) and `SettingsCatalog.tabFor` / `settingIcon`: every
@@ -84,6 +85,11 @@ enum SettingsCatalog {
                 CatalogChoice(value: "pearl", label: L("sgsr_quality_pearl"), help: L("help_list_sgsr_quality_pearl")),
                 CatalogChoice(value: "sharpen", label: L("sgsr_quality_sharpen"), help: L("help_list_sgsr_quality_sharpen")),
             ]), dependency: "checkbox_sgsr"),
+            CatalogSpec(
+                id: "list_pearl_net", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.neuralModel,
+                label: L("title_pearl_net"), help: L("help_list_pearl_net"), kind: .choice(PearlNet.allCases.map { net in
+                CatalogChoice(value: net.rawValue, label: net.label, help: L("help_list_pearl_net_\(net.rawValue.replacingOccurrences(of: "-", with: "_").replacingOccurrences(of: ".", with: "_"))"))
+            }), dependency: "checkbox_sgsr"),
             CatalogSpec(
                 id: "seekbar_sgsr_sharpness", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.sharpness,
                 label: L("title_sgsr_sharpness"), help: String(format: L("help_seekbar_sgsr_sharpness")), kind: .slider(range: 0...100, step: 5, divisor: 1, unit: " %"), dependency: "checkbox_sgsr"),

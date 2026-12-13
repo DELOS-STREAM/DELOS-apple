@@ -70,7 +70,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         public static let display: [Key] = [
             Key("list_video_scale_mode"), Key(SettingKey.displayCutout.rawValue), Key("seekbar_resolution_scale_factor"), Key("checkbox_enable_view_top_center"),
             Key("checkbox_full_range"),
-            Key("checkbox_sgsr"), Key("list_sgsr_quality"), Key("seekbar_sgsr_sharpness"), Key("list_sgsr_supersampling_level"),
+            Key("checkbox_sgsr"), Key("list_sgsr_quality"), Key("list_pearl_net"), Key("seekbar_sgsr_sharpness"), Key("list_sgsr_supersampling_level"),
             Key("list_frame_generation"),
             Key("list_vrr"), Key("checkbox_reduce_refresh_rate"), Key("checkbox_enforce_display_mode"),
             Key("checkbox_use_virtual_display"), Key("checkbox_enable_pip"),

@@ -3,11 +3,11 @@ import DelosMedia
 import Foundation
 
 extension StreamSettings {
-    /// The upscaler rows of Settings → Display (`checkbox_sgsr`, `list_sgsr_quality`, `seekbar_sgsr_sharpness`,
+    /// The upscaler rows of Settings → Display (`checkbox_sgsr`, `list_sgsr_quality`, `list_pearl_net`, `seekbar_sgsr_sharpness`,
     /// `list_sgsr_supersampling_level`).
     public var upscalerSettings: UpscalerSettings {
         UpscalerSettings(
-            enabled: bool(.upscaler), mode: UpscalerMode(value: text(.upscalerMode)), sharpness: int(.upscalerSharpness),
+            enabled: bool(.upscaler), mode: UpscalerMode(value: text(.upscalerMode)), net: PearlNet(value: text(.pearlNet)), sharpness: int(.upscalerSharpness),
             supersamplingLevel: Int(text(.upscalerSupersampling)) ?? 1)
     }
 
