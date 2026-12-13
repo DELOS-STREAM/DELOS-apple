@@ -178,13 +178,19 @@ enum SettingsScrollMotion {
     }
 
     /// The scroll offset that brings a row spanning [rowTop]…[rowBottom] (content points) into the safe area, or nil when
-    /// it is inside already. [current] is the offset the list is scrolling to (or rests at).
+    /// it is inside already. [current] is the offset the list is scrolling to (or rests at). A scroll that would stop
+    /// less than its margin short of the list's end goes to the end, and one that would stop less than [before] short of
+    /// the start goes to the start, as long as the row keeps its margins there: the list then has nothing left behind that
+    /// edge, so its fade is gone and the row's plate and glow show whole (owner, 2026-12-13: the last row's glow sat in the
+    /// bottom fade, the list stopping 30 px short of its end; `MarginBringIntoView.toEnds` of DELOS for Android).
     static func target(rowTop: Double, rowBottom: Double, current: Double, viewport: Double, maxOffset: Double, before: Double, after: Double) -> Double? {
         var next = current
         if rowTop - before < current {
             next = rowTop - before
+            if next < before, rowBottom + after <= viewport { next = 0 }
         } else if rowBottom + after > current + viewport {
             next = rowBottom + after - viewport
+            if maxOffset - next < after, rowTop - before >= maxOffset { next = maxOffset }
         }
         next = min(max(next, 0), maxOffset)
         return abs(next - current) < 0.5 ? nil : next

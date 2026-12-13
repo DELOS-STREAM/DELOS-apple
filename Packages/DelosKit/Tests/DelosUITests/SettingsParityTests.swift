@@ -16,6 +16,12 @@ import Testing
         // Never beyond the content
         #expect(SettingsScrollMotion.target(rowTop: 1500, rowBottom: 1592, current: 0, viewport: 700, maxOffset: 900, before: 72, after: 110) == 900)
         #expect(SettingsScrollMotion.target(rowTop: 20, rowBottom: 100, current: 0, viewport: 700, maxOffset: 900, before: 72, after: 110) == nil)
+        // The last row (the list's 140 of padding under it) goes to the very end, not 30 short of it, where the bottom fade
+        // would still lie over its glow; and back up, a row close to the start goes to the start
+        #expect(SettingsScrollMotion.target(rowTop: 1300, rowBottom: 1392, current: 0, viewport: 700, maxOffset: 832, before: 72, after: 110) == 832)
+        #expect(SettingsScrollMotion.target(rowTop: 100, rowBottom: 192, current: 300, viewport: 700, maxOffset: 900, before: 72, after: 110) == 0)
+        // Only toward the edge it travels to: a row brought down from above never pushes the list to its end past the margin
+        #expect(SettingsScrollMotion.target(rowTop: 800, rowBottom: 892, current: 850, viewport: 700, maxOffset: 832, before: 72, after: 110) == 728)
     }
 
     @Test func theScrollSettlesInSixHundredToNineHundredFiftyMilliseconds() {
