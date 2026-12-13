@@ -29,6 +29,9 @@ struct PlayStationSettingsScreen: View {
     @State private var psnSignedIn = PSNTokenStore.shared.isSignedIn
     /// One switch at a time: turning on may wait for PSN's refresh.
     @State private var switching = false
+    /// The device the rows are for, read once the screen appears (not with every view value): it hides the rows a device has
+    /// no use for, as Settings on a PC (PsSettingsScreen.kt:230, caps.hidden).
+    @State private var device: StreamDevice?
     /// The row focused first: the internet play switch after its sign-in screen, else the tab's first.
     @State private var startRow: String?
 
@@ -111,6 +114,7 @@ struct PlayStationSettingsScreen: View {
             navigator.setHints(ScreenHints(adjustable: ShellHints.adjustable(focused), rowPopup: popup?.kind), from: focus)
         }
         .task {
+            if device == nil { device = .current }
             try? await Task.sleep(for: .milliseconds(150))
             if let row = startRow, rows.contains(where: { $0.id == row }) { focus.focus(row) }
             else if let first = rows.first { focus.focus(first.id) }
@@ -433,6 +437,7 @@ struct PlayStationSettingsScreen: View {
     func rows(tab: Int) -> [SettingRow] {
         Self.tabSections[tab].flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
+                guard device.map({ Self.shows(key, device: $0) }) ?? true else { return nil }
                 guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr), Self.shows(key, ps5: ps5),
                       ps5 || !PlayStationSettings.ps5Only.contains(key), var row = row(key) else { return nil }
                 row.section = L(section.titleKey)
@@ -455,6 +460,14 @@ struct PlayStationSettingsScreen: View {
         #else
         return ps5
         #endif
+    }
+
+    /// Whether `key` has a row on `device`: a catalog row the device hides on a PC (``StreamDevice/hides(_:)``, Android's
+    /// `SettingsCapabilities.hidden`: Camera cutout without a cutout, the device's motion and vibration without them, Picture in
+    /// Picture where there is none) is left out here too.
+    static func shows(_ key: String, device: StreamDevice) -> Bool {
+        guard let spec = SettingsCatalog.all.first(where: { $0.id == key }) else { return true }
+        return !device.hides(spec)
     }
 
     /// Whether `key` has a row on this device. HDR only where the device shows and decodes it, as Android leaves out the rows

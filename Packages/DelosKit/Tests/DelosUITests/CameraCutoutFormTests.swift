@@ -16,6 +16,17 @@ import Testing
         #expect(!StreamSettingsForm(settings: StreamSettings(), device: iPad).rows(.display).contains { $0.id == "list_display_cutout" })
     }
 
+    @MainActor @Test func playStationSettingsShowTheRowOnlyWithACutoutToo() {
+        // The console's Picture tab lists the row; a screen without a cutout has no use for it (PsSettingsScreen.kt caps.hidden)
+        #expect(PlayStationSettingsScreen.tabKeys[1].contains("list_display_cutout"))
+        #expect(PlayStationSettingsScreen.shows("list_display_cutout", device: phone))
+        #expect(!PlayStationSettingsScreen.shows("list_display_cutout", device: iPad))
+        // The device's own motion rows go with its motion sensors, as on a PC
+        #expect(!PlayStationSettingsScreen.shows("checkbox_force_device_motion", device: iPad))
+        // The console's own rows are not the catalog's
+        #expect(PlayStationSettingsScreen.shows("ps_gyro_aim", device: iPad))
+    }
+
     @Test func besideTheCutoutNativeIsThePanelWithoutItsBand() {
         var form = StreamSettingsForm(settings: StreamSettings(), device: phone)
         #expect(form.resolutionOptions.contains { $0.value == StreamResolution(width: 2796, height: 1290) })
