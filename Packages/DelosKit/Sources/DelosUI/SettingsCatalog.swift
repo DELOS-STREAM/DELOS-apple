@@ -201,23 +201,23 @@ enum SettingsCatalog {
                 label: L("title_checkbox_gamepad_enable_battery_report"), help: L("help_checkbox_gamepad_enable_battery_report"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_enable_rumble", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.vibration,
-                label: "", help: nil, kind: .typed),
+                label: L("title_enable_rumble"), help: L("help_checkbox_enable_rumble"), kind: .typed),
             CatalogSpec(
                 id: "list_rumble_feel", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.preset,
-                label: "", help: nil, kind: .typed, dependency: "checkbox_enable_rumble"),
+                label: L("stream_menu_row_rumble_feel"), help: L("help_list_rumble_feel"), kind: .typed, dependency: "checkbox_enable_rumble"),
             CatalogSpec(
                 id: "controller_rumble_intensity", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.strength,
                 label: L("title_controller_rumble_intensity"), help: L("help_controller_rumble_intensity"),
                 kind: .slider(range: 0...100, step: 5, divisor: 1, unit: "%"), dependency: "checkbox_enable_rumble"),
             CatalogSpec(
                 id: "checkbox_vibrate_fallback", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceVibration,
-                label: "", help: nil, kind: .typed, dependency: "checkbox_enable_rumble"),
+                label: L("title_checkbox_vibrate_fallback"), help: L("help_checkbox_vibrate_fallback"), kind: .typed, dependency: "checkbox_enable_rumble"),
             CatalogSpec(
                 id: "checkbox_enable_device_rumble", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.deviceForce,
-                label: "", help: nil, kind: .typed, dependency: "checkbox_vibrate_fallback"),
+                label: L("title_device_rumble"), help: L("help_checkbox_enable_device_rumble"), kind: .typed, dependency: "checkbox_vibrate_fallback"),
             CatalogSpec(
                 id: "seekbar_vibrate_fallback_strength", tab: .controls, category: "category_gamepad_settings", section: L("category_gamepad_settings"), icon: Symbols.strength,
-                label: "", help: nil, kind: .typed, dependency: "checkbox_vibrate_fallback"),
+                label: L("title_seekbar_vibrate_fallback_strength"), help: L("help_seekbar_vibrate_fallback_strength"), kind: .typed, dependency: "checkbox_vibrate_fallback"),
             CatalogSpec(
                 id: "mouse_mode_list", tab: .controls, category: "category_input_settings", section: L("category_input_settings"), icon: Symbols.touchApp,
                 label: L("title_touchscreen_mode"), help: L("help_mouse_mode_list"), kind: .choice([

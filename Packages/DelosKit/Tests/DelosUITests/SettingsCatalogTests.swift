@@ -111,16 +111,16 @@ import Testing
         ])
     }
 
+    /// Every entry has its title and text, the rumble rows too: a console's settings read their titles here
+    /// (Controls → Rumble showed an empty row under Controller rumble intensity).
     @Test func everyRowHasATitleAndATextThatExists() {
-        let rumble: Set = ["checkbox_enable_rumble", "list_rumble_feel", "checkbox_vibrate_fallback", "checkbox_enable_device_rumble",
-                           "seekbar_vibrate_fallback_strength"]
-        for spec in SettingsCatalog.all where !rumble.contains(spec.id) {
+        for spec in SettingsCatalog.all {
             #expect(!spec.label.isEmpty && !spec.label.hasPrefix("title_"), "\(spec.id)")
             #expect(!spec.section.hasPrefix("category_"), "\(spec.id)")
             #expect(spec.help.map { !$0.hasPrefix("help_") && !$0.contains("Android") } ?? true, "\(spec.id)")
         }
         // The rows whose Android help and summary both name Android have none
-        #expect(SettingsCatalog.all.filter { $0.help == nil && !rumble.contains($0.id) }.map(\.id).sorted()
+        #expect(SettingsCatalog.all.filter { $0.help == nil }.map(\.id).sorted()
             == ["checkbox_gamepad_motion_fallback", "checkbox_gamepad_motion_sensors", "checkbox_mouse_local_cursor"])
     }
 
