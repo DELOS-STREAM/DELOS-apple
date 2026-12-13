@@ -85,23 +85,24 @@ struct RazerHapticsTests {
         #expect(!RazerHaptics.isEcho(echo, length: 4))
     }
 
-    private static func click(_ code: Int) -> [UInt8] {
-        RazerHaptics.report(left: [RazerPair(amplitude: code, frequency: 52)], right: [RazerPair(amplitude: code, frequency: 94)])
-    }
+    private static let tick = RazerHaptics.report(left: [RazerPair(amplitude: 63, frequency: 35), RazerPair(amplitude: 63, frequency: 35)],
+                                                  right: [RazerPair(amplitude: 63, frequency: 35), RazerPair(amplitude: 63, frequency: 35)])
 
-    @Test func aMoveIsOneSofterClickThanAConfirmation() {
-        // CueHaptics' move (50 ms) and confirmation (70 ms) at full strength: one frame each, only the first keyframe set,
-        // ~181 Hz on the left grip and ~303 Hz on the right
+    @Test func aMoveTicksAndAConfirmationClicksFirmlyTheSameOnBothGrips() {
+        // CueHaptics' move (50 ms) and confirmation (70 ms) at full strength: one frame each, both grips alike at ~131 Hz;
+        // the tick fills the first two keyframes, the firm click adds a fading third and a ~59 Hz body as a second band
         #expect(RazerHaptics.clicks(timings: [0, 50], amplitudes: [0, 255], sensa: true)
-            == [RazerClick(milliseconds: 0, report: Self.click(34))])
+            == [RazerClick(milliseconds: 0, report: Self.tick)])
+        let click = RazerPair(amplitude: 63, frequency: 35)
+        let body = RazerPair(amplitude: 63, frequency: 10)
+        let firm = [[click, click, RazerPair(amplitude: 31, frequency: 35)], [body, body]]
         #expect(RazerHaptics.clicks(timings: [0, 70], amplitudes: [0, 255], sensa: true)
-            == [RazerClick(milliseconds: 0, report: Self.click(63))])
+            == [RazerClick(milliseconds: 0, report: RazerHaptics.report(leftBands: firm, rightBands: firm))])
     }
 
-    @Test func anErrorClicksTwiceAtTheStartOfEachPulse() {
+    @Test func anErrorTicksTwiceAtTheStartOfEachPulse() {
         let clicks = RazerHaptics.clicks(timings: [0, 60, 80, 60], amplitudes: [0, 255, 0, 255], sensa: true)
-        #expect(clicks.map(\.milliseconds) == [0, 140])
-        #expect(clicks.map(\.report) == [Self.click(41), Self.click(41)])
+        #expect(clicks == [RazerClick(milliseconds: 0, report: Self.tick), RazerClick(milliseconds: 140, report: Self.tick)])
     }
 
     @Test func aPulseTooWeakToMoveTheActuatorDoesNotClick() {
@@ -109,9 +110,9 @@ struct RazerHapticsTests {
         #expect(RazerHaptics.clicks(timings: [0, 50], amplitudes: [0, 2], sensa: false).isEmpty)
     }
 
-    @Test func aKishiWithoutSensaGetsOneFrameOfRumble() {
-        // The V3 Pro's actuators are not measured: the shortest pulse of the proven frame shape
+    @Test func aKishiWithoutSensaGetsOneFrameOfRumbleOnBothGrips() {
+        // The V3 Pro's actuators are not measured: the shortest pulse of the proven frame shape, the heavy frequency on both
         #expect(RazerHaptics.clicks(timings: [0, 70], amplitudes: [0, 255], sensa: false)
-            == [RazerClick(milliseconds: 0, report: RazerHaptics.report(left: 255, right: 255))])
+            == [RazerClick(milliseconds: 0, report: RazerHaptics.report(left: 255, right: 0))])
     }
 }

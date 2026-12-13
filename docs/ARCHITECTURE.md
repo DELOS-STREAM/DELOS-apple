@@ -1701,8 +1701,9 @@ Interface sounds and haptics have independent toggles. A cue's haptics go throug
 whole-controller locality, not attached to the device; `ControllerCueRumbler`, one haptics-only engine per controller)
 and to a wired Razer Kishi V3 Pro (XL) DELOS can vibrate (on a Mac always, on an iPad while DELOS's driver runs for it, even
 clipped to the iPad, which has no motor; `KishiCueRumbler` plays each pulse as a click on both channels through `KishiCues`,
-Android's `kishiPulses`: on a V3 Pro XL one frame with only its first keyframe set, about 181 Hz on the left grip and 303 Hz
-on the right, a burst of about 13 ms; on a V3 Pro one frame of two-level rumble; the silent frame after each
+Android's `kishiPulses`, the same on both grips: on a V3 Pro XL one frame at about 131 Hz, a move's and an error's pulse
+a tick of two keyframes (about 15 ms), a confirmation's a firm click with a fading third keyframe and a 59 Hz body as a
+second band; on a V3 Pro one frame of rumble at the heavy frequency; the silent frame after each
 (`RazerHaptics.clicks`, `RazerHapticsStream.playOnce`); its GameController motors do nothing and are skipped), and the
 Interface haptics row shows with it,
 as a 50 ms pulse for moves, 70 ms for confirmations and a double pulse for an error, and to the device's own system

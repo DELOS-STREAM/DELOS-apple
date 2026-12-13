@@ -175,25 +175,27 @@ public enum RazerHaptics {
     /// The silent frame: sent once when the rumble stops.
     public static func silentReport() -> [UInt8] { report(left: 0, right: 0) }
 
-    /// Frequency index of an interface click on the left channel: about 181 Hz, the left grip's strongest high peak.
-    public static let clickLeftFrequency = 52
-    /// Frequency index of an interface click on the right channel: about 303 Hz, the right grip's strongest high peak.
-    public static let clickRightFrequency = 94
-    /// How long an interface pulse lasts for a full-strength click: a confirmation's (CueHaptics' 70 ms); a shorter pulse
-    /// (a move's 50 ms) clicks softer in proportion.
-    public static let clickFullMilliseconds = 70
+    /// Frequency index of an interface click: about 131 Hz, where both grips respond strongly (measured, DELOS-android#284).
+    public static let clickFrequency = 35
+    /// Frequency index of a firm click's low body: about 59 Hz, the other strong point of both grips.
+    public static let clickBodyFrequency = 10
+    /// How long an interface pulse lasts at least to play a firm click: a confirmation's (CueHaptics' 70 ms). Shorter pulses
+    /// (a move's 50 ms, an error's two 60 ms) play a tick.
+    public static let clickFirmMilliseconds = 70
 
     /// An interface cue's pulses as clicks (owner, 2026-12-13: the cues felt like coarse rumble on the Kishi, a click was
-    /// wanted): each pulse of [timings] (ms) at [amplitudes] (0-255) becomes one frame at its start
-    /// (``clickReport(level:sensa:)``) at the level its strength and length give (``clickFullMilliseconds``). The stream
-    /// sends the silent frame after each (``RazerHapticsStream/playOnce(_:)``).
+    /// wanted; a first click of one 7.5 ms keyframe was much too weak): each pulse of [timings] (ms) at [amplitudes] (0-255)
+    /// becomes one frame at its start (``clickReport(level:firm:sensa:)``), firm from ``clickFirmMilliseconds``. A move
+    /// ticks, a confirmation clicks firmly and an error ticks twice. The stream sends the silent frame after each
+    /// (``RazerHapticsStream/playOnce(_:)``).
     public static func clicks(timings: [Int], amplitudes: [Int], sensa: Bool) -> [RazerClick] {
         var clicks: [RazerClick] = []
         var at = 0
         for (index, milliseconds) in timings.enumerated() {
             let amplitude = index < amplitudes.count ? max(0, min(255, amplitudes[index])) : 0
-            let level = Double(amplitude) / 255 * min(1, Double(milliseconds) / Double(clickFullMilliseconds))
-            if milliseconds > 0, let report = clickReport(level: level, sensa: sensa) {
+            let level = Double(amplitude) / 255
+            if milliseconds > 0,
+               let report = clickReport(level: level, firm: milliseconds >= clickFirmMilliseconds, sensa: sensa) {
                 clicks.append(RazerClick(milliseconds: at, report: report))
             }
             at += milliseconds
@@ -201,20 +203,24 @@ public enum RazerHaptics {
         return clicks
     }
 
-    /// One click at [level] (0...1) as a 30 ms frame, nil when it is too weak to move the actuator. On a Kishi V3 Pro XL
-    /// ([sensa]) only the first keyframe is set, at a high pitch on each grip (``clickLeftFrequency``,
-    /// ``clickRightFrequency``): the pad plays it as a burst of about 13 ms that starts at once and has died away by the
-    /// second keyframe (measured, DELOS-android#284). The V3 Pro's actuators are not measured: it gets the shortest pulse
-    /// its proven frame shape gives, one frame of two-level rumble.
-    public static func clickReport(level: Double, sensa: Bool) -> [UInt8]? {
+    /// One click at [level] (0...1) as a 30 ms frame, the same on both grips; nil when it is too weak to move the actuator.
+    /// On a Kishi V3 Pro XL ([sensa]) a tick is the first two keyframes at ``clickFrequency`` (a burst of about 15 ms, as
+    /// strong as half a frame of rumble), and a [firm] click adds a fading third keyframe and a low body of two keyframes at
+    /// ``clickBodyFrequency`` (a second band). The V3 Pro's actuators are not measured: it gets the shortest pulse its
+    /// proven frame shape gives, one frame of rumble at the heavy frequency on both grips.
+    public static func clickReport(level: Double, firm: Bool, sensa: Bool) -> [UInt8]? {
         guard sensa else {
             let amplitude = Int((max(0, min(1, level)) * 255).rounded())
-            return audible(left: amplitude, right: amplitude) ? report(left: amplitude, right: amplitude) : nil
+            return audible(left: amplitude, right: 0) ? report(left: amplitude, right: 0) : nil
         }
         let code = amplitudeCode(level: level)
         guard code > 0 else { return nil }
-        return report(left: [RazerPair(amplitude: code, frequency: clickLeftFrequency)],
-                      right: [RazerPair(amplitude: code, frequency: clickRightFrequency)])
+        let click = RazerPair(amplitude: code, frequency: clickFrequency)
+        guard firm else { return report(left: [click, click], right: [click, click]) }
+        let fade = RazerPair(amplitude: code / 2, frequency: clickFrequency)
+        let body = RazerPair(amplitude: code, frequency: clickBodyFrequency)
+        let bands = [[click, click, fade], [body, body]]
+        return report(leftBands: bands, rightBands: bands)
     }
 
     /// Whether [length] bytes read from the interface are the pad's answer to a frame (input report 1, command 0x0E).
