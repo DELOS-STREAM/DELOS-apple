@@ -339,11 +339,24 @@ public final class FocusModel {
     /// focused item was removed): the registered item nearest to [rect], else the first in reading order. Never an arbitrary
     /// one: the same screen gives the same answer every time.
     func fallback(near rect: CGRect?) -> AnyHashable? {
-        FocusGeometry.fallback(near: rect, candidates: frames).map { AnyHashable($0) }
+        FocusGeometry.fallback(near: rect, candidates: reachableFrames).map { AnyHashable($0) }
     }
 
     /// The items that are registered and where they are (global points): what the navigation audit's tests walk.
     var registeredFrames: [AnyHashable: CGRect] { frames }
+
+    /// Registered items a list no longer shows (``setUnreachable(_:)``): the rows of a settings tab switched away from stay
+    /// registered while they fade out, and a drawing may not report its leaving at all, but the controller never lands on them.
+    @ObservationIgnored private var unreachable: (@MainActor (AnyHashable) -> Bool)?
+
+    /// The list on screen names the items that are not its current ones ([test]; nil: none).
+    func setUnreachable(_ test: (@MainActor (AnyHashable) -> Bool)?) { unreachable = test }
+
+    /// The registered items the focus may move to.
+    var reachableFrames: [AnyHashable: CGRect] {
+        guard let unreachable else { return frames }
+        return frames.filter { !unreachable($0.key) }
+    }
     /// The scroll viewports the registered items lie in (global points), for the items inside one.
     var registeredClips: [AnyHashable: CGRect] { clips }
 
@@ -369,7 +382,7 @@ public final class FocusModel {
 
     /// The item under the pointer at [point] (global points) and its frame; nil over none (``FocusGeometry/item(at:candidates:)``).
     func item(at point: CGPoint) -> (id: AnyHashable, frame: CGRect)? {
-        guard let id = FocusGeometry.item(at: point, candidates: frames), let frame = frames[id] else { return nil }
+        guard let id = FocusGeometry.item(at: point, candidates: reachableFrames), let frame = frames[id] else { return nil }
         return (id, frame)
     }
 
@@ -410,7 +423,7 @@ public final class FocusModel {
             move(to: fallback(near: nil))
             return self.focused != nil
         }
-        if let target = moves[focused]?[direction], frames[target] != nil {
+        if let target = moves[focused]?[direction], frames[target] != nil, unreachable?(target) != true {
             move(to: target)
             if direction == .up || direction == .down {
                 remembered = (focused, direction == .up ? .down : .up)
@@ -419,7 +432,7 @@ public final class FocusModel {
         }
         let memo = remembered.flatMap { $0.direction == direction ? $0.id : nil }
         guard let next = FocusGeometry.next(
-            from: current, direction: direction, candidates: frames, clips: clips, remembered: memo, grids: gridItems
+            from: current, direction: direction, candidates: reachableFrames, clips: clips, remembered: memo, grids: gridItems
         ) else { return false }
         move(to: restored(next, from: focused))
         if direction == .up || direction == .down {

@@ -61,6 +61,12 @@ struct SettingsListScroll: ViewModifier {
     @Environment(\.reducedMotion) private var reduced
 
     func body(content: Content) -> some View {
+        // A row this list drew but no longer shows (another tab's, fading out or never reporting its leaving) is out of the
+        // controller's reach: Down from the last row must not land on the tab before
+        let _ = focus.setUnreachable { [frames, contains] id in
+            guard let row = id as? String else { return false }
+            return frames.frames[row] != nil && !contains(row)
+        }
         content
             .scrollGlide(glide, axis: .vertical, position: $position)
             .onScrollGeometryChange(for: SettingsScrollMetrics.self) { geometry in
@@ -75,6 +81,7 @@ struct SettingsListScroll: ViewModifier {
             // never dimmed; the mask reaches to the sides for the plate's glow
             .scrollEdgeFade(.vertical, FadeEdges(start: FadeEdge(solid: fadeTop), end: FadeEdge(solid: fadeBottom)))
             .environment(\.settingsRowFrames, frames)
+            .onDisappear { focus.setUnreachable(nil) }
             .onChange(of: focus.focused) { _, now in
                 // The pointer's move leaves the list where it is (``FocusModel/pointerMoved``)
                 guard let id = now as? String, contains(id), !focus.pointerMoved else { return }
