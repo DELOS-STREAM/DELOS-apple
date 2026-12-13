@@ -41,37 +41,55 @@ final class CueHaptics {
     /// controller coming or going, the end of a stream): a vibration there would feel like a press that did not happen.
     static let noHaptics: Set<Cue> = Set(Cue.allCases.filter { $0.haptic == .none })
 
-    /// The time between the two taps of a double (an error), on every output (`DOUBLE_GAP_MS`).
-    nonisolated static let doubleGapMilliseconds = 140
+    /// The time from the start of one half of a double (an error) to the start of the other, on every output
+    /// (`DOUBLE_GAP_MS`): long enough that the two buzzes feel clearly apart.
+    nonisolated static let doubleGapMilliseconds = 200
 }
 
 /// One tap of a cue's feel on Core Haptics (GameController pads, the iPhone's Taptic Engine): a transient tap, or with a
-/// [duration] a continuous one whose strength rises and falls and whose sharpness rises (a swipe).
+/// [duration] a continuous one shaped by its [envelope].
 struct CueTap: Equatable {
     var time: Double
     var intensity: Float
     var sharpness: Float
     var duration: Double = 0
+    var envelope: Envelope = .flat
+
+    /// How a continuous tap's strength (and a sweep's sharpness) moves over its duration.
+    enum Envelope: Equatable {
+        /// Held as it is.
+        case flat
+        /// Full at the start, fading out: the ringing body of a click.
+        case decay
+        /// Fading in slowly to the top late in the tap, then out: a soft swell.
+        case swell
+        /// Ramping up to full while the sharpness rises from dull to crisp: a sweep.
+        case sweep
+    }
 }
 
-/// The feels as Core Haptics taps, the same on both grips (``ControllerCueRumbler``, the iPhone's own haptics): a tick is
-/// short and sharp, a click full, a soft click weak and dull, a double two full taps, a swipe a brief continuous sweep.
+/// The feels as Core Haptics taps, the same on both grips (``ControllerCueRumbler``, the iPhone's own haptics). They differ
+/// in length, rhythm, sharpness and envelope at once (owner, 2026-12-13: a bit stronger, and clearly different): a tick is
+/// one short, full, sharpest tap; a click a firm tap over a dull body that rings and fades (a two-stage thunk, 70 ms); a
+/// soft click a dull, gentle swell (180 ms, the longest and weakest); a double two buzzes (a sharp tap over a 50 ms
+/// continuous buzz) ``CueHaptics/doubleGapMilliseconds`` apart; a swipe a 140 ms sweep that ramps up while it sharpens.
 enum CueTaps {
     static func taps(for haptic: CueHaptic) -> [CueTap] {
         switch haptic {
-        case .tick: [CueTap(time: 0, intensity: 0.8, sharpness: 0.9)]
-        case .click: [CueTap(time: 0, intensity: 1, sharpness: 0.6)]
-        case .soft: [CueTap(time: 0, intensity: 0.6, sharpness: 0.1)]
+        case .tick: [CueTap(time: 0, intensity: 1, sharpness: 1)]
+        case .click:
+            [CueTap(time: 0, intensity: 1, sharpness: 0.5),
+             CueTap(time: 0, intensity: 0.9, sharpness: 0.15, duration: 0.07, envelope: .decay)]
+        case .soft: [CueTap(time: 0, intensity: 0.75, sharpness: 0, duration: 0.18, envelope: .swell)]
         case .double:
-            [CueTap(time: 0, intensity: 1, sharpness: 0.7),
-             CueTap(time: Double(CueHaptics.doubleGapMilliseconds) / 1000, intensity: 1, sharpness: 0.7)]
-        case .swipe: [CueTap(time: 0, intensity: 0.6, sharpness: 0.3, duration: swipeSeconds)]
+            [0, Double(CueHaptics.doubleGapMilliseconds) / 1000].flatMap { time in
+                [CueTap(time: time, intensity: 1, sharpness: 0.8),
+                 CueTap(time: time, intensity: 1, sharpness: 0.6, duration: 0.05)]
+            }
+        case .swipe: [CueTap(time: 0, intensity: 0.9, sharpness: 0.4, duration: 0.14, envelope: .sweep)]
         case .none: []
         }
     }
-
-    /// How long a swipe lasts.
-    static let swipeSeconds = 0.1
 
     /// [haptic] as a pattern; nil for no feel.
     static func pattern(for haptic: CueHaptic) throws -> CHHapticPattern? {
@@ -84,17 +102,25 @@ enum CueTaps {
                 ? CHHapticEvent(eventType: .hapticContinuous, parameters: parameters, relativeTime: tap.time, duration: tap.duration)
                 : CHHapticEvent(eventType: .hapticTransient, parameters: parameters, relativeTime: tap.time)
         }
-        // A swipe swells and fades while its sharpness rises: a short soft sweep
-        let curves = taps.filter { $0.duration > 0 }.flatMap { tap in
-            [CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
-                .init(relativeTime: tap.time, value: 0.3),
-                .init(relativeTime: tap.time + tap.duration * 0.6, value: 1),
-                .init(relativeTime: tap.time + tap.duration, value: 0)], relativeTime: 0),
-             CHHapticParameterCurve(parameterID: .hapticSharpnessControl, controlPoints: [
-                .init(relativeTime: tap.time, value: -0.3),
-                .init(relativeTime: tap.time + tap.duration, value: 0.5)], relativeTime: 0)]
+        return try CHHapticPattern(events: events, parameterCurves: taps.flatMap(curves))
+    }
+
+    /// The control curves that shape a continuous [tap] (``CueTap/Envelope``); a curve scales the strength (and shifts the
+    /// sharpness) of everything playing while it runs, so a feel shapes one continuous tap at most.
+    private static func curves(_ tap: CueTap) -> [CHHapticParameterCurve] {
+        func curve(_ parameter: CHHapticDynamicParameter.ID, _ points: [(Double, Float)]) -> CHHapticParameterCurve {
+            CHHapticParameterCurve(parameterID: parameter, controlPoints: points.map {
+                .init(relativeTime: tap.time + tap.duration * $0.0, value: $0.1)
+            }, relativeTime: 0)
         }
-        return try CHHapticPattern(events: events, parameterCurves: curves)
+        switch tap.envelope {
+        case .flat: return []
+        case .decay: return [curve(.hapticIntensityControl, [(0, 1), (1, 0.15)])]
+        case .swell: return [curve(.hapticIntensityControl, [(0, 0.15), (0.7, 1), (1, 0)])]
+        case .sweep:
+            return [curve(.hapticIntensityControl, [(0, 0.4), (0.8, 1), (1, 0.6)]),
+                    curve(.hapticSharpnessControl, [(0, -0.6), (1, 0.6)])]
+        }
     }
 }
 
@@ -175,17 +201,17 @@ final class KishiCueRumbler: Rumbler {
         KishiCues.play(Self.clicks(for: haptic, sensa: RazerHaptics.sensaConnected))
     }
 
-    /// [haptic] as Kishi clicks (``RazerHaptics/clickReport(_:sensa:)``, `kishiClicks`): a tick, a firm click, a soft click,
-    /// two ticks ``CueHaptics/doubleGapMilliseconds`` apart, or a swipe.
+    /// [haptic] as Kishi clicks (``RazerHaptics/clickFrames(_:sensa:)``, `kishiClicks`): a tick, a firm click, a soft click,
+    /// two buzzes ``CueHaptics/doubleGapMilliseconds`` apart, or a swipe.
     static func clicks(for haptic: CueHaptic, sensa: Bool) -> [RazerClick] {
         func click(_ kind: RazerClickKind, at milliseconds: Int = 0) -> RazerClick {
-            RazerClick(milliseconds: milliseconds, report: RazerHaptics.clickReport(kind, sensa: sensa))
+            RazerClick(milliseconds: milliseconds, frames: RazerHaptics.clickFrames(kind, sensa: sensa))
         }
         return switch haptic {
         case .tick: [click(.tick)]
         case .click: [click(.firm)]
         case .soft: [click(.soft)]
-        case .double: [click(.tick), click(.tick, at: CueHaptics.doubleGapMilliseconds)]
+        case .double: [click(.buzz), click(.buzz, at: CueHaptics.doubleGapMilliseconds)]
         case .swipe: [click(.swipe)]
         case .none: []
         }

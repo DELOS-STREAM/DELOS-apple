@@ -1698,19 +1698,25 @@ moviePlayback mode are preserved. UI cues never deactivate the shared session.
 The media volume controls sound; the ring/silent switch does not select the playback policy.
 Interface sounds and haptics have independent toggles. Every cue that buzzes has one of five feels (`CueHaptic`,
 Android's `CueHaptic` in `CueHaptics.kt`; owner, 2026-12-13), one vocabulary every output renders as well as it can and
-always the same on both grips: a tick for moves, steps and menus opening or closing (short and crisp), a click for
-selections and everything else that buzzes (fuller), a soft click for going back (softer and deeper), a double for an
-error (two taps 140 ms apart) and a swipe for a tab switch (a short soft sweep). A cue's haptics go through `CueHaptics`:
-to every connected external controller that can vibrate (`GCController.haptics` with a handles or whole-controller
-locality, not attached to the device; `ControllerCueRumbler`, one haptics-only engine per controller playing `CueTaps`:
-transient taps of their own intensity and sharpness, the swipe a 0.1 s continuous tap that swells, fades and sharpens)
-and to a wired Razer Kishi V3 Pro (XL) DELOS can vibrate (on a Mac always, on an iPad while DELOS's driver runs for it, even
-clipped to the iPad, which has no motor; `KishiCueRumbler` plays each feel as Kishi clicks through `KishiCues`, Android's
-`kishiPulses`: on a V3 Pro XL one 30 ms frame per click, a tick two full keyframes at about 131 Hz (about 15 ms), a click
-the same with a fading third keyframe and a 59 Hz body as a second band, a soft click three fading keyframes at 59 Hz,
-a swipe four keyframes rising from 88 to 219 Hz; on a V3 Pro one frame of rumble at the heavy frequency; the silent frame
-after each (`RazerHaptics.clickReport`, `RazerHapticsStream.playOnce`); its GameController motors do nothing and are
-skipped), and the Interface haptics row shows with it; and to the device's own Taptic Engine (iPhone; the same `CueTaps`
+always the same on both grips, and differing in length, rhythm, pitch and envelope at once (owner, 2026-12-13: a bit
+stronger, and clearly different): a tick for moves, steps and menus opening or closing (very short, sharp and high), a
+click for selections and everything else that buzzes (a firm two-stage thunk with a deep body), a soft click for going
+back (a long, gentle, low swell), a double for an error (two strong buzzes 200 ms apart, start to start) and a swipe for
+a tab switch (a longer sweep ramping up). A cue's haptics go through `CueHaptics`: to every connected external
+controller that can vibrate (`GCController.haptics` with a handles or whole-controller locality, not attached to the
+device; `ControllerCueRumbler`, one haptics-only engine per controller playing `CueTaps`: a tick one full transient at
+the highest sharpness; a click a full transient over a 70 ms dull continuous body that fades; a soft click a 0.18 s dull
+continuous swell, the weakest; a double a sharp transient over a 50 ms continuous buzz, twice; a swipe a 0.14 s continuous
+tap ramping up while its sharpness rises; at most one shaped continuous tap per feel, because control curves act on
+everything playing) and to a wired Razer Kishi V3 Pro (XL) DELOS can vibrate (on a Mac always, on an iPad while DELOS's
+driver runs for it, even clipped to the iPad, which has no motor; `KishiCueRumbler` plays each feel as Kishi clicks
+through `KishiCues`, Android's `kishiClicks`, each click one or more 30 ms frames back to back (`RazerHaptics.clickFrames`)
+and the silent frame after the last (`RazerHapticsStream.playOnce`): on a V3 Pro XL a tick two full keyframes in two bands
+at about 187 and 303 Hz (about 15 ms); a click two frames, a full 131 Hz attack fading over a full 59 Hz body that rings
+into the second frame and fades; a soft click three frames at 47 Hz swelling up to code 48 and back; an error's buzz one
+full frame of 76 and 131 Hz, twice; a swipe two frames rising from 76 to 303 Hz while the strength ramps up; on a V3 Pro
+as many frames of rumble at the heavy frequency (`RazerHaptics.clickLevels`); its GameController motors do nothing and
+are skipped), and the Interface haptics row shows with it; and to the device's own Taptic Engine (iPhone; the same `CueTaps`
 on a haptics-only `CHHapticEngine`) only when no such controller is connected. Undo, toasts, a controller coming or going
 and the end of a
 stream never buzz. Limit, as against Android's f6cb0ddf6: a wired DualSense gets interface haptics only where the

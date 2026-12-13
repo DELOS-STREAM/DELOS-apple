@@ -67,9 +67,9 @@ public final class KishiHIDHaptics {
         opened?.stream.playWaveform(pcm, sampleRate: sampleRate, strength: strength)
     }
 
-    /// Plays one interface click's frame (``RazerHapticsStream/playOnce(_:)``).
-    func playOnce(_ report: [UInt8]) {
-        opened?.stream.playOnce(report)
+    /// Plays one interface click's frames (``RazerHapticsStream/playOnce(_:)``).
+    func playOnce(_ frames: [[UInt8]]) {
+        opened?.stream.playOnce(frames)
     }
 
     private func attach(_ device: IOHIDDevice) {

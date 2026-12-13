@@ -34,9 +34,9 @@ public final class KishiDriverOutput: Sendable {
         stream.playWaveform(pcm, sampleRate: sampleRate, strength: strength)
     }
 
-    /// One interface click's frame (``RazerHapticsStream/playOnce(_:)``).
-    public func playOnce(_ report: [UInt8]) {
-        stream.playOnce(report)
+    /// One interface click's frames (``RazerHapticsStream/playOnce(_:)``).
+    public func playOnce(_ frames: [[UInt8]]) {
+        stream.playOnce(frames)
     }
 
     /// What the driver counted.

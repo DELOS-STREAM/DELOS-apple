@@ -336,7 +336,7 @@ struct SensaAnalyserTests {
     private static func isStreamFrame(_ report: [UInt8]) -> Bool { decode(report) != nil }
 
     /// The bands of each channel of a frame the driver accepts, nil when it refuses it.
-    private static func decode(_ report: [UInt8]) -> [[[RazerPair]]]? {
+    static func decode(_ report: [UInt8]) -> [[[RazerPair]]]? {
         guard report.count == 64, report[0] == 0x02, Array(report[2..<5]) == [0x00, 0x01, 0x0E] else { return nil }
         var reader = BitReader(bytes: Array(report[5...]))
         guard reader.read(7) == 30 else { return nil }

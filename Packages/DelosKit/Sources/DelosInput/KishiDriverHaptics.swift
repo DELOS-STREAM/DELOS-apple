@@ -69,9 +69,9 @@ public final class KishiDriverHaptics {
         output?.playWaveform(pcm, sampleRate: sampleRate, strength: strength)
     }
 
-    /// Plays one interface click's frame (``RazerHapticsStream/playOnce(_:)``).
-    public func playOnce(_ report: [UInt8]) {
-        output?.playOnce(report)
+    /// Plays one interface click's frames (``RazerHapticsStream/playOnce(_:)``).
+    public func playOnce(_ frames: [[UInt8]]) {
+        output?.playOnce(frames)
     }
 
     /// The open connection's driver counters and what its sends returned, for Debug info; nil when none is open.

@@ -120,6 +120,6 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   addresses, names, keys and your PSN account; a report after a freeze shows where DELOS got stuck. Nothing is sent
   without you.
 - **Sounds and haptics**: Every action has its own interface sound, and the iPhone or your controller answers with its
-  own feel: a light tick when you move, a fuller click when you select, a soft one when you go back, a double tap on an
-  error and a short sweep when you switch tabs.
+  own clearly different feel: a short sharp tick when you move, a firm thunk when you select, a gentle low swell when you
+  go back, a double buzz on an error and a rising sweep when you switch tabs.
 - **VoiceOver**: Buttons, settings and menus are read out with their names and values.

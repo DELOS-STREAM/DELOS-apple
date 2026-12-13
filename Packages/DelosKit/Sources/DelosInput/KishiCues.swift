@@ -27,19 +27,19 @@ public enum KishiCues {
         #endif
     }
 
-    /// Plays [clicks], one interface cue's frames each at its time (``RazerClick``), with the silent frame after each and
-    /// nothing between them. A new cue replaces the clicks of one still playing.
+    /// Plays [clicks], one interface cue's clicks each at its time (``RazerClick``), the frames of each back to back and the
+    /// silent frame after each, nothing between them. A new cue replaces the clicks of one still playing.
     public static func play(_ clicks: [RazerClick]) {
         generation &+= 1
         let current = generation
         for click in clicks {
             guard click.milliseconds > 0 else {
-                play(click.report)
+                play(click.frames)
                 continue
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(click.milliseconds)) {
                 MainActor.assumeIsolated {
-                    if generation == current { play(click.report) }
+                    if generation == current { play(click.frames) }
                 }
             }
         }
@@ -48,11 +48,11 @@ public enum KishiCues {
     /// Counts the cues, so the clicks of one a newer cue replaced do nothing.
     private static var generation = 0
 
-    private static func play(_ report: [UInt8]) {
+    private static func play(_ frames: [[UInt8]]) {
         #if os(macOS)
-        KishiHIDHaptics.shared.playOnce(report)
+        KishiHIDHaptics.shared.playOnce(frames)
         #elseif os(iOS)
-        KishiDriverHaptics.shared.playOnce(report)
+        KishiDriverHaptics.shared.playOnce(frames)
         #endif
     }
 }

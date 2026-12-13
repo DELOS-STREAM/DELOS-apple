@@ -85,32 +85,46 @@ struct RazerHapticsTests {
         #expect(!RazerHaptics.isEcho(echo, length: 4))
     }
 
-    @Test func everyClickIsOneFrameTheSameOnBothGrips() {
-        // A tick: the first two keyframes at full strength, ~131 Hz, both grips alike
-        let full = RazerPair(amplitude: 63, frequency: 35)
-        #expect(RazerHaptics.clickReport(.tick, sensa: true) == RazerHaptics.report(left: [full, full], right: [full, full]))
-        // A firm click: a fading third keyframe and a ~59 Hz body as a second band
-        let body = RazerPair(amplitude: 63, frequency: 10)
-        let firm = [[full, full, RazerPair(amplitude: 31, frequency: 35)], [body, body]]
-        #expect(RazerHaptics.clickReport(.firm, sensa: true) == RazerHaptics.report(leftBands: firm, rightBands: firm))
-        // A soft click: weaker and deeper, three fading keyframes at ~59 Hz
-        let soft = [RazerPair(amplitude: 44, frequency: 10), RazerPair(amplitude: 44, frequency: 10), RazerPair(amplitude: 22, frequency: 10)]
-        #expect(RazerHaptics.clickReport(.soft, sensa: true) == RazerHaptics.report(left: soft, right: soft))
+    @Test func everyClickFrameIsOneTheDriverAcceptsTheSameOnBothGrips() throws {
+        for kind in RazerClickKind.allCases {
+            for sensa in [true, false] {
+                let frames = RazerHaptics.clickFrames(kind, sensa: sensa)
+                #expect(!frames.isEmpty, "\(kind)")
+                for frame in frames {
+                    let channels = try #require(SensaAnalyserTests.decode(frame), "\(kind) sensa \(sensa)")
+                    #expect(channels[0] == channels[1], "\(kind) sensa \(sensa)")
+                }
+            }
+            // A V3 Pro's click lasts as long as the XL's
+            #expect(RazerHaptics.clickFrames(kind, sensa: false).count == RazerHaptics.clickKeyframes(kind).count, "\(kind)")
+        }
     }
 
-    @Test func aSwipeSweepsItsPitchUpGently() {
-        let keys = RazerHaptics.swipeKeyframes
-        #expect(keys.count == RazerHaptics.pairsPerChannel)
-        #expect(zip(keys, keys.dropFirst()).allSatisfy { $0.frequency < $1.frequency })
-        #expect(keys.allSatisfy { $0.amplitude > 0 && $0.amplitude < RazerHaptics.maxFrameAmplitude })
-        #expect(RazerHaptics.clickReport(.swipe, sensa: true) == RazerHaptics.report(left: keys, right: keys))
-    }
-
-    @Test func aKishiWithoutSensaGetsOneFrameOfRumbleOnBothGrips() {
-        // The V3 Pro's actuators are not measured: one frame of the proven shape, the heavy frequency on both grips
-        #expect(RazerHaptics.clickReport(.tick, sensa: false) == RazerHaptics.report(left: 255, right: 0))
-        #expect(RazerHaptics.clickReport(.firm, sensa: false) == RazerHaptics.report(left: 255, right: 0))
-        #expect(RazerHaptics.clickReport(.soft, sensa: false) == RazerHaptics.report(left: 176, right: 0))
-        #expect(RazerHaptics.clickReport(.swipe, sensa: false) == RazerHaptics.report(left: 128, right: 0))
+    @Test func theClicksDifferInLengthPitchAndEnvelope() {
+        func keys(_ kind: RazerClickKind) -> [RazerPair] { RazerHaptics.clickKeyframes(kind).flatMap { $0.flatMap { $0 } } }
+        func sounding(_ kind: RazerClickKind) -> [RazerPair] { keys(kind).filter { $0.amplitude > 0 } }
+        let frames = Dictionary(uniqueKeysWithValues: RazerClickKind.allCases.map { ($0, RazerHaptics.clickKeyframes($0).count) })
+        // A tick and a buzz take one frame, a click and a swipe two, a soft click three
+        #expect(frames == [.tick: 1, .buzz: 1, .firm: 2, .swipe: 2, .soft: 3])
+        // A tick: only the first two keyframes, at full strength, higher than any click, buzz or soft click
+        let tick = RazerHaptics.clickKeyframes(.tick)[0]
+        #expect(tick.allSatisfy { $0.count == 2 && $0.allSatisfy { $0.amplitude == RazerHaptics.maxFrameAmplitude } })
+        let tickLowest = sounding(.tick).map(\.frequency).min()!
+        for kind in [RazerClickKind.firm, .buzz, .soft] {
+            #expect(sounding(kind).allSatisfy { $0.frequency < tickLowest }, "\(kind)")
+        }
+        // A buzz is full through the whole frame
+        #expect(keys(.buzz).allSatisfy { $0.amplitude == RazerHaptics.maxFrameAmplitude })
+        // A click's body is lower than its attack and rings on into the second frame
+        let firm = RazerHaptics.clickKeyframes(.firm)
+        #expect(firm[0][1][0].frequency < firm[0][0][0].frequency && firm[1][0][0].amplitude == RazerHaptics.maxFrameAmplitude)
+        // A soft click is the lowest and gentlest, swelling up and back down
+        let soft = keys(.soft).map(\.amplitude)
+        #expect(sounding(.soft).allSatisfy { $0.frequency < firm[0][1][0].frequency && $0.amplitude < 50 })
+        let peak = soft.firstIndex(of: soft.max()!)!
+        #expect(peak > 0 && peak < soft.count - 1 && soft.first! < soft.max()! / 2 && soft.last! < soft.max()! / 2)
+        // A swipe's pitch rises keyframe by keyframe across both frames
+        let swipe = keys(.swipe)
+        #expect(zip(swipe, swipe.dropFirst()).allSatisfy { $0.frequency < $1.frequency })
     }
 }
