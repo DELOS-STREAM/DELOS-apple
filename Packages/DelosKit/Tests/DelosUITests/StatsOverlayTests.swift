@@ -33,6 +33,10 @@ import Testing
         for metric in [StatsMetric.host, .generation, .gameShown, .repairs, .keyframeWaits] {
             #expect(statsApplicable(metric, ps, encrypted: true), "\(metric)")
         }
+        // PyroWave's decoding shows in a PyroWave stream
+        var pyro = pc
+        pyro.codec = "PyroWave"
+        #expect(statsApplicable(.pyrowave, pyro, encrypted: false))
     }
 
     @Test func nilAndInvalidValuesAreNotAMeasuredZero() {

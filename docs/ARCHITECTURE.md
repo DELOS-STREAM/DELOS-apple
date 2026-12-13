@@ -1371,7 +1371,7 @@ the main actor. Leaving, failure, termination and background suspension cancel s
 | Display, VRR, Game / shown, Encryption | The display link's refresh rate, variable refresh rate, Tide's game and shown frame rates, what the connection encrypts |
 
 The display layer (`AVSampleBufferDisplayLayer`) reports no presented times and no decoding, so its present, decode and
-cadence readings show "—". DELOS for Apple has no PyroWave decoder, so that reading always shows "—". Current common-c RTP
+cadence readings show "—". The PyroWave reading is PyroWave's own GPU decode time and shows only in a PyroWave stream. Current common-c RTP
 video loss counters are not populated; its packet totals are sampled but are not used to manufacture a packet-loss
 percentage. `StatsOverlayTests` covers the slots, pages, formats, motions and the menu geometry;
 `StreamStatisticsWindowsTests` the receive rate, jitter, presentation stages, trace and judder.
@@ -1857,7 +1857,7 @@ blank line, `help_<key>`). Where Android's help names something not ported (Warp
 menu's bitrate), the summary of the catalog or no value line is used instead.
 
 Every row does something on Apple. Rows Android has with no meaning here are removed, not hidden: auto orientation and
-its resolution swap (the app is landscape only), PyroWave 4:4:4 chroma (PyroWave is not offered), the trackpad's
+its resolution swap (the app is landscape only), the trackpad's
 drag-and-drop haptics and threshold, Force QWERTY (HID usages do not depend on the layout), LFR and Ultra low latency
 (MediaCodec options; VideoToolbox's `RealTime` is always on), and the on-screen virtual keys with their layout files
 (not ported yet; the Send keys page's custom keys stay). The others have their Apple equivalent:
@@ -2398,7 +2398,7 @@ buttons, swipe and Back game bar, Use external display (it describes the device,
 custom keys, the custom keys help, Reset on-screen controls and DELOS for Apple's own Preview on-screen controls). The
 per-game keys are `GameSettingsOverride.Key` (`stream`, `display`,
 `audio`, `controls`), stored per profile, PC and app (`GameSettingsStore`, UserDefaults, only what the app overrides). Android
-keys with no setting here are left out: `list_pyrowave_chroma`, `pref_low_latency_frame_balance`,
+keys with no setting here are left out: `pref_low_latency_frame_balance`,
 `checkbox_ultra_low_latency`, `checkbox_auto_orientation`, `checkbox_auto_invert_video_resolution`, `checkbox_enable_audiofx`,
 `checkbox_usb_driver`, `checkbox_usb_bind_all`, `checkbox_dualsense_usb`,
 `checkbox_enable_joyconfix`, `checkbox_trackpad_drag_drop_vibration`, `seekbar_trackpad_drag_drop_threshold`,

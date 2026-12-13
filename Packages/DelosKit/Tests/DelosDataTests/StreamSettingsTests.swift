@@ -223,6 +223,13 @@ import Testing
         let all: VideoFormats = [.h264, .hevc, .av1Main8]
         // Automatic offers H.264 and HEVC; AV1 only when chosen (DELOS for Android's decoder choice)
         #expect(VideoCodec.automatic.formats(decodable: all) == [.h264, .hevc])
+        // PyroWave (PyroWaveFormatsTest.java): 4:2:0 always as the fallback, 4:4:4 only without HDR, HDR10 4:2:0 with it,
+        // never 10-bit 4:4:4; the usual codecs stay offered for a host without PyroWave
+        let pyro: VideoFormats = [.h264, .hevc, .hevcMain10, .pyroWave, .pyroWave444, .pyroWaveHDR10, .pyroWaveHDR10_444]
+        #expect(VideoCodec.pyroWave.formats(decodable: pyro) == [.h264, .hevc, .pyroWave])
+        #expect(VideoCodec.pyroWave.formats(decodable: pyro, chroma444: true) == [.h264, .hevc, .pyroWave, .pyroWave444])
+        #expect(VideoCodec.pyroWave.formats(decodable: pyro, hdr: true, chroma444: true) == [.h264, .hevc, .hevcMain10, .pyroWave, .pyroWaveHDR10])
+        #expect(VideoCodec.pyroWave.formats(decodable: all, chroma444: true) == [.h264, .hevc])
         #expect(VideoCodec.av1.formats(decodable: all) == all)
         #expect(VideoCodec.hevc.formats(decodable: all) == [.h264, .hevc])
         #expect(VideoCodec.h264.formats(decodable: all) == .h264)

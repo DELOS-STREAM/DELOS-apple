@@ -175,6 +175,16 @@ private let display = DisplayInfo(pixelWidth: 2000, pixelHeight: 1000, maxFrames
         #expect(warnings == [L("conn_metered"), L("stream_warn_decoder_no_hdr10"), L("stream_warn_no_av1_decoder")])
         #expect(StreamWarnings.of(settings: settings, decodable: [.h264, .hevc, .hevcMain10, .av1Main8], displaySupportsHDR: false, metered: false)
             == [L("stream_warn_display_no_hdr10")])
+        // PyroWave warns only where it cannot be decoded; with HDR its own decoder shows it, and 4:4:4 streams 4:2:0
+        var pyro = StreamSettings()
+        pyro.codec = .pyroWave
+        #expect(StreamWarnings.of(settings: pyro, decodable: [.h264], displaySupportsHDR: true, metered: false)
+            == [L("stream_warn_pyrowave_unavailable")])
+        #expect(StreamWarnings.of(settings: pyro, decodable: [.h264, .pyroWave], displaySupportsHDR: true, metered: false).isEmpty)
+        pyro.hdr = true
+        pyro.set(.pyroWaveChroma, .text("444"))
+        #expect(StreamWarnings.of(settings: pyro, decodable: [.h264, .pyroWave], displaySupportsHDR: true, metered: false)
+            == [L("stream_warn_pyrowave_444_hdr")])
     }
 
     @Test func theExitSceneSaysQuittingTheAppWithoutAName() {

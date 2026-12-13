@@ -51,12 +51,12 @@ import Testing
         "checkbox_ignore_synth_events", "pref_debug_info",
     ]
 
-    /// Android rows DELOS for Apple removed: no meaning on Apple (landscape only, no PyroWave 4:4:4, layout-independent
+    /// Android rows DELOS for Apple removed: no meaning on Apple (landscape only, layout-independent
     /// HID keys, no drag-and-drop haptics, MediaCodec-only decoder options), or the on-screen virtual keys that are not
     /// ported yet.
     static let removedOnApple: Set<String> = [
         "pref_low_latency_frame_balance", "checkbox_ultra_low_latency",
-        "checkbox_auto_orientation", "checkbox_auto_invert_video_resolution", "list_pyrowave_chroma",
+        "checkbox_auto_orientation", "checkbox_auto_invert_video_resolution",
         "checkbox_trackpad_drag_drop_vibration", "seekbar_trackpad_drag_drop_threshold", "checkbox_force_qwerty",
         "checkbox_enable_keyboard", "keyboard_axi_list", "checkbox_enable_keyboard_square", "option_reset_osc",
         "import_keyboard_file", "export_keyboard_file",
@@ -95,7 +95,7 @@ import Testing
     @Test func tabsAreAndroidsAndTheStreamTabHasHDRUnderTheCodec() {
         #expect(SettingsTab.allCases == [.stream, .display, .audio, .controls, .appearance, .covers, .devices, .about])
         // HDR is part of the stream's format (ShellSettingsTest.kt:68-74): Stream → Video, right under the codec and
-        // PyroWave's colour detail (which DELOS for Apple does not have)
+        // PyroWave's colour detail
         #expect(SettingsCatalog.all.first { $0.id == "checkbox_enable_hdr" }?.tab == .stream)
         #expect(SettingsSections.place("checkbox_enable_hdr")?.order == SettingsSections.place("list_pyrowave_chroma").map { $0.order + 1 })
         #expect(SettingsSections.place("list_pyrowave_chroma")?.order == SettingsSections.place("video_format").map { $0.order + 1 })
@@ -142,6 +142,14 @@ import Testing
         #expect(PyroWaveBitrate.recommendedKbps(width: 1920, height: 1080, fps: 60, hdr: false) == 225_000)
         #expect(PyroWaveBitrate.recommendedKbps(width: 1280, height: 720, fps: 60, hdr: false) == 140_000)
         #expect(PyroWaveBitrate.recommendedKbps(width: 1920, height: 1080, fps: 60, hdr: true) == 265_000)
+        // 4:4:4 has its own regression and needs more; HDR is always 4:2:0 (PyroWaveBitrateHintTest.kt)
+        let full = PyroWaveBitrate.recommendedKbps(width: 1920, height: 1080, fps: 60, chroma444: true, hdr: false)
+        #expect(full > 225_000 && full % 5_000 == 0)
+        #expect(PyroWaveBitrate.recommendedKbps(width: 1920, height: 1080, fps: 60, chroma444: true, hdr: true) == 265_000)
+        var s = StreamSettings(resolution: StreamResolution(width: 1920, height: 1080), fps: 60)
+        s.codec = .pyroWave
+        s.set(.pyroWaveChroma, .text("444"))
+        #expect(s.pyroWaveRecommendedKbps(displayResolution: StreamResolution(width: 1920, height: 1080)) == full)
     }
 
     @Test func eachCodecKeepsItsBitrate() {
@@ -173,6 +181,37 @@ import Testing
             "custom_refresh_rate", "video_format", "checkbox_unlock_fps", "checkbox_prevent_packet_loss",
         ])
         #expect(form.rows(.stream).first { $0.id == "edit_diy_w_h" }?.value == .text("1920x1080"))
+    }
+
+    /// PyroWave's colour detail (SettingsScreen.kt:220, SettingsHelp): listed while PyroWave is chosen, never with HDR, and
+    /// its choice recalculates the recommended bitrate.
+    @Test func pyroWavesColourDetailFollowsAndroid() throws {
+        var device = phone
+        device.pyroWave = true
+        var form = StreamSettingsForm(settings: StreamSettings(), device: device)
+        #expect(form.catalogRow("list_pyrowave_chroma") == nil)
+        var settings = StreamSettings(resolution: StreamResolution(width: 1920, height: 1080), fps: 60)
+        settings.codec = .pyroWave
+        settings.bitrateKbps = 225_000
+        form = StreamSettingsForm(settings: settings, device: device)
+        let ids = form.rows(.stream).map(\.id)
+        #expect(ids.firstIndex(of: "list_pyrowave_chroma") == ids.firstIndex(of: "video_format").map { $0 + 1 })
+        #expect(form.catalogRow("list_pyrowave_chroma")?.enabled == true)
+        form.pick("list_pyrowave_chroma", option: 1)
+        #expect(form.settings.pyroWaveChroma444)
+        #expect(form.settings.bitrateKbps == PyroWaveBitrate.recommendedKbps(width: 1920, height: 1080, fps: 60, chroma444: true, hdr: false))
+        // With HDR the stream is 4:2:0: the row is disabled and says so
+        form.settings.hdr = true
+        let hdr = try #require(form.catalogRow("list_pyrowave_chroma"))
+        #expect(!hdr.enabled && hdr.help.contains(L("help_note_hdr_420")))
+        // An app's settings list it whatever the codec, with the note that it needs PyroWave
+        var app = StreamSettingsForm(settings: StreamSettings(), device: device)
+        app.listsPyroWaveChroma = true
+        let other = try #require(app.catalogRow("list_pyrowave_chroma"))
+        #expect(!other.enabled && other.help.contains(L("help_note_needs_pyrowave")))
+        // Without a PyroWave decoder the row is hidden
+        app.device.pyroWave = false
+        #expect(app.catalogRow("list_pyrowave_chroma") == nil)
     }
 
     @Test func hardwareHidesItsRows() {

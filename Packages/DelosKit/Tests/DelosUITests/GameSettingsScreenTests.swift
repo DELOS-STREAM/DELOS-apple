@@ -61,7 +61,9 @@ import Testing
         let suite = "delos.tests.\(UUID().uuidString)"
         let model = GameSettingsModel(hostID: "pc", app: app, profileID: "p", device: full, store: GameSettingsStore(suiteName: suite),
                                       streams: StreamSettingsStore(suiteName: suite))
-        let form = StreamSettingsForm(settings: StreamSettings(), device: full)
+        // An app's settings list PyroWave's colour detail whatever the codec (GameSettingsScreen.kt:126)
+        var form = StreamSettingsForm(settings: StreamSettings(), device: full)
+        form.listsPyroWaveChroma = true
         for tab in GameSettingsModel.tabs {
             let settings = (form.nativeRows(tab) + form.catalogRows(tab)).groupedBySection().map(\.id)
                 .filter { !GameSettingsModel.appWide.contains($0) }

@@ -68,7 +68,7 @@ public struct VideoFormats: OptionSet, Sendable, Hashable {
     public static let av1Main10 = VideoFormats(rawValue: VIDEO_FORMAT_AV1_MAIN10)
     public static let av1High444 = VideoFormats(rawValue: VIDEO_FORMAT_AV1_HIGH8_444)
     public static let av1High10_444 = VideoFormats(rawValue: VIDEO_FORMAT_AV1_HIGH10_444)
-    /// PyroWave formats are carried for protocol parity with DELOS for Android; the Apple app does not offer them yet.
+    /// PyroWave formats (8-bit 4:2:0 and 4:4:4, HDR10 4:2:0 offered on Apple GPU family 7 or newer, as on DELOS for Android).
     public static let pyroWave = VideoFormats(rawValue: VIDEO_FORMAT_PYROWAVE)
     public static let pyroWave444 = VideoFormats(rawValue: VIDEO_FORMAT_PYROWAVE_444)
     public static let pyroWaveHDR10 = VideoFormats(rawValue: VIDEO_FORMAT_PYROWAVE_HDR10)

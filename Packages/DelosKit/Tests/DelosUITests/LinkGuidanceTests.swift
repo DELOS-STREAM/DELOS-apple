@@ -64,6 +64,9 @@ import Testing
         #expect(pyro.label == "1080p60 PyroWave 4:2:0")
         #expect(pyro.defaultKbps == 225_000)
         #expect(LinkFormat.of(codec: .pyroWave, width: 1920, height: 1080, fps: 60, hdr: true)!.label == "1080p60 HDR PyroWave 4:2:0")
+        let full = LinkFormat.of(codec: .pyroWave, width: 1920, height: 1080, fps: 60, hdr: false, chroma444: true)!
+        #expect(full.label == "1080p60 PyroWave 4:4:4" && full.defaultKbps > pyro.defaultKbps)
+        #expect(LinkFormat.of(codec: .pyroWave, width: 1920, height: 1080, fps: 60, hdr: true, chroma444: true)!.label == "1080p60 HDR PyroWave 4:2:0")
         let hevc = LinkFormat.of(codec: .hevc, width: 1920, height: 1080, fps: 60, hdr: false)!
         #expect(hevc.codec == .hevc && hevc.label == "1080p60 HEVC" && hevc.defaultKbps == 20_000)
         #expect(LinkFormat.of(codec: .av1, width: 3840, height: 2160, fps: 60, hdr: false)!.defaultKbps == 80_000)

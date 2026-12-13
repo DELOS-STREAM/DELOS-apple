@@ -5,9 +5,8 @@
 Issue #13: can DELOS for Apple decode PyroWave, and how. PyroWave is the intra-only wavelet codec of the Vibepollo host
 that DELOS for Android decodes with Vulkan compute shaders. This document is the result of a research spike: it reads
 the Android decoder, compares the two ways to run it on Apple GPUs (MoltenVK over the existing Vulkan decoder, or a port
-of its compute shaders to Metal), measures what can be measured on a Mac without a host, and recommends one. Nothing of
-PyroWave is in the app yet: the core carries the fields (`VideoFormats.pyroWave`, `PyroWaveSettings`,
-`DecodeUnit.pyroWaveCriticalPackets`), `VideoOutput.codec(for: .pyroWave)` is `nil`, and the app never offers it.
+of its compute shaders to Metal), measures what can be measured on a Mac without a host, and recommends one. The recommendation (the Metal port) is
+now shipped; "The shipped decoder" below describes it and its limits. The research sections keep their original findings.
 
 Paths of the Android repository are relative to its checkout (`app/src/main/jni/pyrowave/`, the vendored tree).
 Evidence marked `[INFERENCE]` was not measured or read in a source.
@@ -151,6 +150,31 @@ Steps, in order:
 4. Measure on a real iPhone and an Apple TV with the owner, with a host on the LAN; this is where the estimate above is
    replaced by a number.
 
+## The shipped decoder
+
+DELOS for Apple decodes PyroWave with Metal (`Packages/DelosKit/Sources/DelosMedia/PyroWave*.swift`,
+`PyroWaveShaders.metal`), ported from DELOS for Android's decoder:
+
+- `PyroWaveFraming` ports `pyrowaveframing.cpp` (records, `BUFFER_TYPE_LOST`, `BUFFER_TYPE_RECORD_START`, critical
+  packets, partial frames); `PyroWavePackets` ports the packet index of `pyrowave_decoder.cpp`; the kernels port
+  `wavelet_dequant.comp` and `idwt.comp` with Android's default arithmetic (`PYROWAVE_PRECISION=1`).
+- The decoder writes IOSurface-backed two-plane pixel buffers (4:2:0 or 4:4:4, 8 or 10 bits; BT.2020 PQ while the host
+  streams HDR), which the Metal renderer queues like VideoToolbox's pictures: pacing, upscaling, DELOS Tide and
+  screenshots are unchanged. Every frame stands alone; a frame that cannot be decoded is skipped and no key frame is asked.
+- The offer follows Android's `PyroWaveFormats.offered`: 8-bit 4:2:0 always, HDR10 4:2:0 with HDR, else 4:4:4 when the
+  colour detail setting (`list_pyrowave_chroma`) asks for it; never 10-bit 4:4:4. The setting, its notes, the 4:4:4
+  bitrate regression, the link guidance, the stream warnings and the statistics' PyroWave reading are Android's.
+
+Recorded technical limits:
+
+- **Hardware floor: Apple GPU family 7 (A14, M1) or newer.** The dequantiser needs SIMD-group reductions
+  (`DecoderSupport.pyroWave`, `PyroWaveDecoder.isSupported`). Older devices (A12, A13, Apple TV 4K 2nd generation) do
+  not offer PyroWave; Settings hides the codec and its colour detail there, and a stored choice falls back to Automatic.
+- **Picture in Picture on iPhone and iPad freezes a PyroWave picture.** iOS and iPadOS run no GPU work for an app in the
+  background, and the PiP window is the app in the background: the Metal decoder cannot run, so the window keeps the last
+  decoded frame until the app comes back to the foreground. VideoToolbox codecs are decoded by the system and keep
+  playing. Android has no such limit (its PiP keeps the GPU). The Mac is not affected.
+
 ## Verification
 
 | What | How | Result |
@@ -164,11 +188,12 @@ Steps, in order:
 
 ### Not verified
 
-- Decoding of a real PyroWave bit stream: no host was used, no `pyrowave-encode` frame was decoded, and the Metal
-  dequantiser does not exist. The kernel was tested on coefficients made by the CPU reference.
+- Decoding of a real PyroWave bit stream from Vibepollo: the shipped decoder is tested (`swift test --filter PyroWave`)
+  against frames that a CPU reference, written from the bit stream specification, encodes (4:2:0, 4:4:4, odd sizes,
+  10 bits, lost packets); no host stream was decoded yet.
 - Any run on an iPhone, iPad, Apple TV or on the M5 or A16 themselves. The estimate for them is arithmetic on core
   counts. The iOS and tvOS simulators were not used: they would run on this Mac's GPU and say nothing about the devices.
-- The speed of the dequantiser, and therefore of a whole decode, on any hardware.
+- The speed of a whole decode on a real device.
 - Pipeline creation from a precompiled metallib (the cold start of the Metal route), thermals, power and the 120 fps
   behaviour of a full stream with a real host.
 - MoltenVK on iOS and tvOS (only the macOS build was run), `VK_EXT_metal_objects` hand-over, building Granite with

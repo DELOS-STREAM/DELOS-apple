@@ -66,6 +66,9 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 - **HDR**: Screens that show HDR10 can play HDR streams from a PC or a PlayStation.
+- **PyroWave**: Choose PyroWave as the codec for a sharp, low-latency picture from a Vibepollo PC on a fast network, with
+  sharper colour (4:4:4) as an option. Needs an iPhone 12, iPad Air 4, Apple TV 4K (3rd generation), an M1 Mac or newer.
+  In Picture in Picture on iPhone and iPad the PyroWave picture pauses until you return.
 - **Surround and spatial audio**: 5.1 and 7.1 streams keep every channel: spatial audio on AirPods, virtual surround on
   the built-in speakers and real channels on HDMI or AirPlay. Auto picks 7.1, 5.1 or stereo for your output and shows
   what you get.

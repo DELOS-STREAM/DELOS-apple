@@ -40449,6 +40449,201 @@
         }
       }
     },
+    "help_list_pyrowave_chroma": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Určuje, kolik barevných detailů PyroWave posílá. Plné rozlišení 4:4:4 může zlepšit čitelnost barevného textu; 4:2:0 potřebuje méně přenosové kapacity a práce GPU. HDR používá 4:2:0."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legt fest, wie viel Farbdetail PyroWave überträgt. Volle Auflösung mit 4:4:4 kann farbigen Text klarer machen; 4:2:0 braucht weniger Bandbreite und GPU-Leistung. HDR nutzt 4:2:0."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chooses how much color detail PyroWave sends. Full-resolution 4:4:4 can make colored text clearer; 4:2:0 needs less bandwidth and GPU work. HDR uses 4:2:0."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige cuánto detalle de color envía PyroWave. La resolución completa 4:4:4 puede hacer más legible el texto en color; 4:2:0 necesita menos ancho de banda y trabajo de GPU. HDR usa 4:2:0."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisit la quantité de détails de couleur envoyée par PyroWave. Le 4:4:4 en pleine résolution peut rendre le texte coloré plus net ; le 4:2:0 demande moins de bande passante et de travail GPU. Le HDR utilise le 4:2:0."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave が送る色情報の量を選びます。フル解像度の4:4:4では色付きの文字がより鮮明になることがあり、4:2:0は帯域とGPU負荷が少なくて済みます。HDRでは4:2:0を使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave가 전송하는 색상 디테일의 양을 선택해요. 전체 해상도 4:4:4는 컬러 텍스트를 더 선명하게 보여 줄 수 있고, 4:2:0은 대역폭과 GPU 부담이 적어요. HDR은 4:2:0을 사용해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Define quanto detalhe de cor o PyroWave envia. O 4:4:4 em resolução total pode deixar textos coloridos mais nítidos; o 4:2:0 exige menos largura de banda e trabalho da GPU. O HDR usa 4:2:0."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Визначає, скільки інформації про колір надсилає PyroWave. Повна роздільність 4:4:4 може зробити кольоровий текст чіткішим; 4:2:0 потребує меншої пропускної здатності та навантаження на GPU. HDR використовує 4:2:0."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择PyroWave发送的色彩细节量。全分辨率4:4:4可让彩色文字更清晰；4:2:0所需带宽和GPU负载更低。HDR使用4:2:0。"
+          }
+        }
+      }
+    },
+    "help_list_pyrowave_chroma_420": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posílá barvy PyroWave v polovičním rozlišení v každém směru. Vyber pro nižší šířku pásma a zátěž GPU oproti 4:4:4, nebo pro HDR."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überträgt die PyroWave-Farbinformation in jeder Richtung mit halber Auflösung. Wähle es, um Bandbreite und GPU-Last gegenüber 4:4:4 zu senken, oder für HDR."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sends PyroWave color at half resolution in each direction. Pick it to reduce bandwidth and GPU load compared with 4:4:4, or for HDR."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía el color de PyroWave a la mitad de resolución en cada dirección. Elígelo para reducir el ancho de banda y la carga de la GPU frente a 4:4:4, o para HDR."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoie la couleur PyroWave à demi-résolution dans chaque direction. Choisis-le pour réduire la bande passante et la charge GPU par rapport au 4:4:4, ou pour le HDR."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWaveの色情報を縦横それぞれ半分の解像度で送ります。4:4:4より帯域とGPU負荷を減らしたい場合や、HDRの場合に選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 색상을 가로세로 각각 절반 해상도로 보내요. 4:4:4보다 대역폭과 GPU 부하를 줄이거나 HDR을 사용할 때 선택하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envia a cor do PyroWave com metade da resolução em cada direção. Escolha para reduzir a largura de banda e a carga da GPU em relação ao 4:4:4, ou para HDR."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передає колір PyroWave з половинною роздільністю в кожному напрямку. Обирай, щоб зменшити навантаження на мережу й GPU порівняно з 4:4:4, або для HDR."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以横纵各一半的分辨率发送 PyroWave 色彩。与 4:4:4 相比可降低带宽和 GPU 负载，也适用于 HDR。"
+          }
+        }
+      }
+    },
+    "help_list_pyrowave_chroma_444": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posílá barvy PyroWave v plném rozlišení pro ostřejší barevný text a jemné detaily. Stojí víc šířky pásma i času GPU. Přepne na 4:2:0, pokud to PC neumí nebo je zapnuté HDR."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überträgt die PyroWave-Farbinformation in voller Auflösung für klareren farbigen Text und feine Details. Kostet mehr Bandbreite und GPU-Zeit. Wechselt zu 4:2:0, wenn der PC es nicht liefern kann oder HDR aktiv ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sends PyroWave color at full resolution for clearer colored text and fine detail. Costs more bandwidth and GPU time. Falls back to 4:2:0 if the host cannot provide it or HDR is on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía el color de PyroWave a resolución completa para un texto en color más claro y más detalle fino. Consume más ancho de banda y tiempo de GPU. Vuelve a 4:2:0 si el host no puede ofrecerlo o si el HDR está activado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoie la couleur PyroWave en pleine résolution pour un texte coloré et des détails fins plus nets. Demande plus de bande passante et de temps GPU. Repasse en 4:2:0 si l’hôte ne peut pas le fournir ou si le HDR est activé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWaveの色情報をフル解像度で送り、色付きの文字や細部をくっきり表示します。帯域とGPU時間が多く必要です。ホストが対応していない場合やHDRがオンの場合は4:2:0に切り替わります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 색상을 전체 해상도로 보내 컬러 텍스트와 세밀한 부분이 더 선명해요. 대역폭과 GPU 시간이 더 들어요. PC가 지원하지 않거나 HDR이 켜져 있으면 4:2:0으로 전환돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envia a cor do PyroWave em resolução total, para textos coloridos e detalhes finos mais nítidos. Usa mais largura de banda e tempo de GPU. Volta para 4:2:0 se o PC não puder fornecê-la ou se o HDR estiver ativado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передає колір PyroWave з повною роздільністю для чіткішого кольорового тексту й дрібних деталей. Потребує більшої пропускної здатності й часу GPU. Перемикається на 4:2:0, якщо ПК не підтримує цей режим або ввімкнено HDR."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以完整分辨率发送 PyroWave 色彩，彩色文字和细节更清晰。会占用更多带宽和 GPU 时间。若电脑无法提供或已开启 HDR，将回退到 4:2:0。"
+          }
+        }
+      }
+    },
     "help_list_resolution": {
       "extractionState": "manual",
       "localizations": {
@@ -42395,6 +42590,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次使用这些设置时，此设备出现了丢帧。请尝试降低超采样（1.33×），或关闭 DELOS Pearl 或 DELOS Tide。"
+          }
+        }
+      }
+    },
+    "help_note_hdr_420": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDR je zapnuté, proto PyroWave používá barvy 4:2:0 místo 4:4:4."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDR ist aktiv, daher nutzt PyroWave 4:2:0-Farbe statt 4:4:4."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDR is enabled, so PyroWave uses 4:2:0 color instead of 4:4:4."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDR está activado, así que PyroWave usa color 4:2:0 en lugar de 4:4:4."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le HDR est activé, PyroWave utilise donc les couleurs 4:2:0 au lieu de 4:4:4."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDRが有効なため、PyroWaveは4:4:4ではなく4:2:0カラーを使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDR이 켜져 있어 PyroWave는 4:4:4 대신 4:2:0 색상을 사용해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O HDR está ativado, então o PyroWave usa cor 4:2:0 em vez de 4:4:4."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDR увімкнено, тому PyroWave використовує колір 4:2:0 замість 4:4:4."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已启用HDR，因此PyroWave使用4:2:0色彩而非4:4:4。"
+          }
+        }
+      }
+    },
+    "help_note_needs_pyrowave": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tato volba platí jen při vybraném kodeku PyroWave."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Option gilt nur, wenn der PyroWave-Codec gewählt ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This option applies only when the PyroWave codec is selected."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta opción solo se aplica cuando el códec PyroWave está seleccionado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette option s'applique uniquement quand le codec PyroWave est sélectionné."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このオプションはPyroWaveコーデックが選択されている場合にのみ適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 옵션은 PyroWave 코덱을 선택했을 때만 적용돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta opção só se aplica quando o codec PyroWave está selecionado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей параметр діє лише тоді, коли вибрано кодек PyroWave."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此选项仅在选择PyroWave编解码器时生效。"
           }
         }
       }
@@ -79438,6 +79763,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "PlayStation 串流尚未准备就绪。"
+          }
+        }
+      }
+    },
+    "pyrowave_chroma_420": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0 (výchozí)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0 (Standard)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0 (default)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0 (predeterminado)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0 (par défaut)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0（初期値）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0 (기본)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0 (padrão)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0 (типово)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:2:0（默认）"
+          }
+        }
+      }
+    },
+    "pyrowave_chroma_444": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:4:4"
           }
         }
       }
@@ -123322,6 +123777,71 @@
         }
       }
     },
+    "stream_warn_pyrowave_444_hdr": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4 se s HDR nenabízí · použije se 4:2:0"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4 wird mit HDR nicht angeboten · 4:2:0 wird verwendet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4 is not offered with HDR · using 4:2:0"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4 no se ofrece con HDR · se usa 4:2:0"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4 n’est pas proposé avec le HDR · 4:2:0 utilisé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4はHDRでは使用できません · 4:2:0を使用します"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4는 HDR과 함께 제공되지 않아요 · 4:2:0 사용"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4 não é oferecido com HDR · usando 4:2:0"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4 не пропонується з HDR · використовується 4:2:0"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 4:4:4 不支持 HDR · 改用 4:2:0"
+          }
+        }
+      }
+    },
     "stream_warn_pyrowave_unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -131638,6 +132158,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wi-Fi 保活"
+          }
+        }
+      }
+    },
+    "title_pyrowave_chroma": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detail barev PyroWave"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave-Farbdetail"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave color detail"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalle de color de PyroWave"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détail des couleurs PyroWave"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWaveの色ディテール"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 색 디테일"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalhe de cor do PyroWave"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деталізація кольору PyroWave"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PyroWave 色彩细节"
           }
         }
       }
