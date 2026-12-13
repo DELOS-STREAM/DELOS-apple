@@ -1073,10 +1073,6 @@ final class StreamController {
             help: StreamMenuText.helpLine(mode.help + "\n\n" + L("stream_help_mode")),
             activate: { [self] in setUpscalerMode(upscaler.mode.next(1)) },
             set: { [self] in setUpscalerMode(UpscalerMode(index: $0)) }, step: { [self] in setUpscalerMode(upscaler.mode.next($0)) }))
-        rows.append(StreamMenuRow(
-            id: MenuRowID.sharpness.rawValue, icon: Symbols.sharpness, label: L("stream_menu_row_sharpness"),
-            value: .slider(value: upscaler.sharpness, range: 0...100, step: 5, unit: " %"), enabled: available,
-            help: String(format: L("stream_help_sharpness")), activate: {}, set: { [self] in upscaler.setSharpness($0); upscalerChanged() }))
         // DELOS Pearl's neural model (Android StreamMenuRoot.kt, `MenuKey.NEURAL_MODEL`), live and kept like the other rows
         let net = upscaler.net
         let nets = PearlNet.allCases.map(\.label)
@@ -1087,6 +1083,10 @@ final class StreamController {
             activate: { [self] in setPearlNet(PearlNet(index: (upscaler.net.index + 1) % nets.count)) },
             set: { [self] in setPearlNet(PearlNet(index: $0)) },
             step: { [self] in setPearlNet(PearlNet(index: ((upscaler.net.index + $0) % nets.count + nets.count) % nets.count)) }))
+        rows.append(StreamMenuRow(
+            id: MenuRowID.sharpness.rawValue, icon: Symbols.sharpness, label: L("stream_menu_row_sharpness"),
+            value: .slider(value: upscaler.sharpness, range: 0...100, step: 5, unit: " %"), enabled: available,
+            help: String(format: L("stream_help_sharpness")), activate: {}, set: { [self] in upscaler.setSharpness($0); upscalerChanged() }))
         return rows
     }
 

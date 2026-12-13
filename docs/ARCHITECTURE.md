@@ -745,7 +745,7 @@ bit-rate step; `PearlFilterTests` runs black, flat, halo and letterbox at qn −
 at the smallest output, 1440 and 2160); `PearlTests` compares the kernels with the reference at several qn.
 
 The net Pearl runs is the **Neural model** setting (`list_pearl_net`, `PearlNet` in `VideoOptions.swift`, Android's
-`PearlNet.java`): Settings → Display and the stream menu's Upscaler page (after Sharpness) list the models this build
+`PearlNet.java`): Settings → Display and the stream menu's Upscaler page (before Sharpness) list the models this build
 ships, today only Nacre 1.2 (owner, 2026-12-13, after comparing it live with its faithful variant and with gq1, which were
 then removed, DELOS-android #274). `UpscalerSettings.net` carries it to the renderer; `MetalUpscaler` starts Pearl again
 with a new model at its next picture; a stored model this build no longer has reads as the default. A new model is one
