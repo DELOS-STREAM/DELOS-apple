@@ -143,7 +143,8 @@ final class MetalPearl {
     }
 
     /// Pearl's kernels for `net`: its channel and head counts are the function constants `CHANNELS` and `HEADS`, whether
-    /// deband and grain are compiled in (`tuning`'s strengths above 0) `DEBAND` and `GRAIN`.
+    /// deband and grain are compiled in (`tuning`'s strengths above 0) `DEBAND` and `GRAIN`. Pearls with the same constants
+    /// share their compiled pipelines (``MetalComputeKernels``).
     static func kernels(
         cache: MetalPipelineCache, net: NacreNet, tuning: PearlSteps.Tuning = PearlSteps.Tuning()
     ) -> MetalComputeKernels {
@@ -154,7 +155,7 @@ final class MetalPearl {
         constants.setConstantValue(&heads, type: .int, index: 1)
         constants.setConstantValue(&deband, type: .bool, index: 2)
         constants.setConstantValue(&grain, type: .bool, index: 3)
-        return MetalComputeKernels(cache: cache, constants: constants)
+        return MetalComputeKernels(cache: cache, constants: (constants, "pearl-c\(channels)-h\(heads)-d\(deband)-g\(grain)"))
     }
 
     /// `net`'s weights as the net kernels' constant buffer (``NacreNet/constants``).

@@ -5,11 +5,17 @@ import Foundation
 import SwiftUI
 
 /// The statistics overlay as approved in `build/stats-proto` (DELOS for Android `StatsOverlay`, StatsOverlay.kt:79-150, #162):
-/// Full is the C panel (660 stage px, a 62 % plate of Liquid Glass with an accent wash, the frame-time trace, grouped
-/// two-column readings) in the profile's corner (`ui_stats_position`); Compact the F notch (frosted glass, the sign, four
-/// pins, then every other reading in one endless swipeable row; owner 2026-12-10) hanging from the top edge. Full's readings
-/// have fixed right-aligned JetBrains Mono slots, Compact's their own width; an unavailable one shows "—", and a reading the
-/// stream cannot have is left out (``statsApplicable``).
+/// Full is the C panel (660 stage px, Android's flat 62 % plate with an accent wash, the frame-time trace, grouped
+/// two-column readings) in the profile's corner (`ui_stats_position`); Compact the F notch (Android's 72 % plate, the sign,
+/// four pins, then every other reading in one endless swipeable row; owner 2026-12-10) hanging from the top edge. Full's
+/// readings have fixed right-aligned JetBrains Mono slots, Compact's their own width; an unavailable one shows "—", and a
+/// reading the stream cannot have is left out (``statsApplicable``).
+///
+/// Cheap over the running stream (2026-12-13): no blur of the video behind either plate. A live backdrop blur or Liquid Glass
+/// is drawn again by the system at every refresh the video changes; in the iPad test with DELOS Tide where the overlay was
+/// read, every GPU pass of the stream took about four times as long and each game picture missed its refresh (the overlay as
+/// the cause is inferred, docs/ARCHITECTURE.md "Stream statistics"). The readings change once a second, Full draws only then
+/// and while it moves, and Compact's row moves at most ``StatsRow/frameRate`` times a second.
 ///
 /// [motion] is the panel's appearing and going and Full's roll-up under the open menu (``StatsMotion``); [ticker] is where
 /// Compact's row stands.
@@ -49,7 +55,6 @@ struct StreamStatsOverlay: View {
                 }
             }
         }
-        .environment(\.glassOverMedia, true)
     }
 
     // MARK: Shared
@@ -175,7 +180,8 @@ struct StreamStatsOverlay: View {
         .frame(width: spx(M.statsFullWidth))
         .background {
             ZStack {
-                GlassShape(shape, tint: colors.bg.opacity(0.62), role: .panel)
+                // Android's flat 62 % plate: no glass over the moving stream (see the type's comment)
+                shape.fill(colors.bg.opacity(0.62).color)
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 1)],
                     startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)))
@@ -424,9 +430,7 @@ struct StreamStatsOverlay: View {
         .frame(maxWidth: .infinity, minHeight: px(M.statsCompactHeight), alignment: .leading)
         .background {
             ZStack {
-                // Frosted glass as Android's notch window (owner, 2026-12-06: Liquid Glass did not suit the notch; Full keeps it): the
-                // system's blur under Android's 72 % plate
-                shape.fill(.ultraThinMaterial)
+                // Android's 72 % plate, without a blur of the moving stream behind it (see the type's comment)
                 shape.fill(colors.bg.opacity(0.72).color)
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 0.42)],
@@ -466,13 +470,16 @@ private struct StatsRow<Content: View>: View {
     @State private var window: CGFloat = 0
     @State private var dragging = false
 
+    /// The most times a second the row moves: a step of about 1.8 stage px at its speed, not every refresh of the display.
+    static var frameRate: Double { 30 }
+
     var body: some View {
         let runs = unit > window && window > 0
         // The row lies over the slot, so its own width never widens the notch; the slot is what the pins leave
         Color.clear
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             .overlay(alignment: .leading) {
-                TimelineView(.animation(paused: !runs || (speed == 0 && !dragging))) { timeline in
+                TimelineView(.animation(minimumInterval: 1 / Self.frameRate, paused: !runs || (speed == 0 && !dragging))) { timeline in
                     StatsTrack(ticker: ticker, now: timeline.date.timeIntervalSinceReferenceDate, speed: speed, runs: runs) {
                         content().fixedSize().coordinateSpace(.named(statsCopySpace))
                             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unit = $0 }

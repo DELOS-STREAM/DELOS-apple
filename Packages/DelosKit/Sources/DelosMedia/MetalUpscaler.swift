@@ -21,6 +21,8 @@ final class MetalPipelineCache {
     let device: any MTLDevice
     let library: any MTLLibrary
     private var renders: [Key: any MTLRenderPipelineState] = [:]
+    /// Compute pipelines by kernel and function constants' key (``MetalComputeKernels``).
+    private var computes: [String: any MTLComputePipelineState] = [:]
     /// Sees the descriptors of the passes encoded through this cache; nil changes nothing.
     weak var passObserver: (any GPUPassObserver)?
 
@@ -32,6 +34,23 @@ final class MetalPipelineCache {
     init(device: any MTLDevice, library: any MTLLibrary) {
         self.device = device
         self.library = library
+    }
+
+    /// The compute pipeline of `kernel` with the function constants `constants`, whose `key` names them (the same key, the
+    /// same constants), made once for the cache's lifetime.
+    func compute(
+        _ kernel: String, constants: (values: MTLFunctionConstantValues, key: String)?
+    ) -> (any MTLComputePipelineState)? {
+        let name = constants.map { kernel + "#" + $0.key } ?? kernel
+        if let pipeline = computes[name] { return pipeline }
+        let function = if let constants {
+            try? library.makeFunction(name: kernel, constantValues: constants.values)
+        } else {
+            library.makeFunction(name: kernel)
+        }
+        guard let function, let made = try? device.makeComputePipelineState(function: function) else { return nil }
+        computes[name] = made
+        return made
     }
 
     func render(_ fragment: String, for format: MTLPixelFormat) -> (any MTLRenderPipelineState)? {
@@ -113,13 +132,16 @@ final class MetalPipelineCache {
 }
 
 /// The compute pipelines of one Metal library's kernels (DELOS Tide's in TideShaders.metal, DELOS Pearl's in
-/// PearlShaders.metal), made once per kernel, with the function constants `constants` (DELOS Pearl's net) if any.
+/// PearlShaders.metal), with the function constants `constants` (DELOS Pearl's net) if any, whose key names them. The
+/// pipelines are the cache's (``MetalPipelineCache/compute(_:constants:)``), made once per kernel and key, so a new
+/// ``MetalPearl`` with the same constants (the debug net switch, the upscaler off and on) compiles nothing again: a compile
+/// on the drawing thread took the stream's refreshes away for up to a second on the iPad (2026-12-13).
 final class MetalComputeKernels {
     let cache: MetalPipelineCache
-    private let constants: MTLFunctionConstantValues?
+    private let constants: (values: MTLFunctionConstantValues, key: String)?
     private var pipelines: [String: any MTLComputePipelineState] = [:]
 
-    init(cache: MetalPipelineCache, constants: MTLFunctionConstantValues? = nil) {
+    init(cache: MetalPipelineCache, constants: (values: MTLFunctionConstantValues, key: String)? = nil) {
         self.cache = cache
         self.constants = constants
     }
@@ -153,12 +175,7 @@ final class MetalComputeKernels {
 
     private func pipeline(_ kernel: String) -> (any MTLComputePipelineState)? {
         if let existing = pipelines[kernel] { return existing }
-        let function = if let constants {
-            try? cache.library.makeFunction(name: kernel, constantValues: constants)
-        } else {
-            cache.library.makeFunction(name: kernel)
-        }
-        guard let function, let made = try? cache.device.makeComputePipelineState(function: function) else { return nil }
+        guard let made = cache.compute(kernel, constants: constants) else { return nil }
         pipelines[kernel] = made
         return made
     }

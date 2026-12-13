@@ -58,7 +58,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   of the picture steady from frame to frame, and with DELOS Tide on keeps fine detail across frames. A repeated frame
   shows the last picture again instead of being worked on twice.
 - **DELOS Tide frame generation**: DELOS Tide makes extra frames between two real pictures, so motion looks much
-  smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu.
+  smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu. Turning
+  DELOS Tide or DELOS Pearl on and off during a stream no longer stops the picture for a moment.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 - **HDR**: Screens that show HDR10 can play HDR streams from a PC or a PlayStation.
@@ -67,9 +68,10 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   what you get.
 - **Frame pacing**: Choose how frames reach the screen: Lowest latency (the default), Balanced, Balanced with FPS limit,
   Smoothest video, Fast V-Sync, or Phase lock for PC streams.
-- **Stream statistics**: The Overlay tile shows a full glass panel with every step from the network to the screen and a
+- **Stream statistics**: The Overlay tile shows a full panel with every step from the network to the screen and a
   frame-time chart, or a slim notch at the top with frame rate, ping, total latency and frame loss. Readings that need
-  attention change colour.
+  attention change colour. The statistics stay light and do not blur the game behind them, so DELOS Tide and DELOS Pearl
+  keep their pace while you watch them.
 - **Launch and exit scenes**: A tunnel with the game's logo shows each step while the stream connects, with the codec
   and whether it is SDR or HDR, and a short scene plays when you leave.
 - **Stream menu**: A glass dock holds Resume, Disconnect, Quit, bitrate, the upscaler, frame generation and the
