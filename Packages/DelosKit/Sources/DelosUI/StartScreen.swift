@@ -357,6 +357,10 @@ public struct DelosRoot: View {
     @State private var streamRoute = StreamRouteCache()
     /// The notice that the controller's Home button stays with the system (iOS, iPadOS and macOS 27).
     @State private var homeNotice: HomeButtonNotice?
+    #if os(iOS)
+    /// The notice that a Razer Kishi vibrates only with DELOS's driver turned on (iPad).
+    @State private var kishiNotice: KishiDriverNotice?
+    #endif
     @State private var videoCoversBackdrop = false
     /// The PlayStation background's opacity: it fades in over the user's background (kept whole underneath) and out again,
     /// Android's `psAlpha` (Backdrop.kt:136, 700 ms); two half-transparent layers over each other would show the dark base.
@@ -795,6 +799,12 @@ public struct DelosRoot: View {
         }
         homeNotice.start()
         self.homeNotice = homeNotice
+        #if os(iOS)
+        // A Razer Kishi on an iPad whose driver is off: the notice, once per launch, on the interface or over a stream
+        let kishiNotice = KishiDriverNotice(toasts: toasts)
+        kishiNotice.start()
+        self.kishiNotice = kishiNotice
+        #endif
         navigator.cancelRepeats = { [weak input] in input?.cancelRepeats() }
     }
 

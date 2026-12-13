@@ -13030,6 +13030,526 @@
         }
       }
     },
+    "debug_kishi_driver_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovladač pro Razer Kishi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer-Kishi-Treiber"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi driver"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlador del Razer Kishi"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilote du Razer Kishi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi ドライバー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi 드라이버"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Driver do Razer Kishi"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Драйвер Razer Kishi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi 驱动程序"
+          }
+        }
+      }
+    },
+    "debug_kishi_driver_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neběží"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft nicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not running"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detenido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inactif"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실행 안 됨"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parado"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не працює"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未运行"
+          }
+        }
+      }
+    },
+    "debug_kishi_driver_off_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapni ovladač v sekci Ovladače na stránce DELOS v Nastavení iPadu a pak Razer Kishi znovu připoj. Ovladače běží jen na iPadech s čipem řady M. Tímto řádkem tu stránku otevřeš."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schalte den Treiber unter „Treiber“ auf der DELOS-Seite der iPad-Einstellungen ein und stecke den Razer Kishi dann neu ein. Nur iPads mit einem Chip der M-Serie führen Treiber aus. Wähle diese Zeile, um die Seite zu öffnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on the driver under Drivers on the DELOS page of the iPad's Settings, then plug the Razer Kishi in again. Only iPads with an M-series chip run drivers. Select this row to open that page."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa el controlador en Controladores, en la página de DELOS de los Ajustes del iPad, y vuelve a conectar el Razer Kishi. Solo los iPad con chip de la serie M ejecutan controladores. Selecciona esta fila para abrir esa página."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active le pilote sous Pilotes, sur la page DELOS des Réglages de l’iPad, puis rebranche le Razer Kishi. Seuls les iPad dotés d’une puce de la série M exécutent des pilotes. Sélectionne cette ligne pour ouvrir cette page."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPad の設定の DELOS のページにある「ドライバ」でドライバーをオンにしてから、Razer Kishi を接続し直してください。ドライバーは M シリーズチップ搭載の iPad でのみ動作します。この行を選ぶとそのページが開きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPad 설정의 DELOS 페이지에 있는 드라이버에서 드라이버를 켠 다음 Razer Kishi를 다시 연결하세요. 드라이버는 M 시리즈 칩이 있는 iPad에서만 실행돼요. 이 행을 선택하면 해당 페이지가 열려요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ative o driver em Drivers, na página do DELOS nos Ajustes do iPad, e conecte o Razer Kishi de novo. Só iPads com chip da série M executam drivers. Selecione esta linha para abrir essa página."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкни драйвер у розділі «Драйвери» на сторінці DELOS у Параметрах iPad, а потім знову під’єднай Razer Kishi. Драйвери працюють лише на iPad із чипом серії M. Вибери цей рядок, щоб відкрити цю сторінку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iPad 设置的 DELOS 页面中的“驱动程序”里打开驱动程序，然后重新连接 Razer Kishi。只有搭载 M 系列芯片的 iPad 才能运行驱动程序。选择此行可打开该页面。"
+          }
+        }
+      }
+    },
+    "debug_kishi_driver_refused_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovladač běží, ale odmítl spojení s aplikací DELOS (chyba %1$@)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Treiber läuft, hat die Verbindung von DELOS aber abgelehnt (Fehler %1$@)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The driver is running but refused the connection from DELOS (error %1$@)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El controlador está en marcha, pero rechazó la conexión de DELOS (error %1$@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le pilote est actif mais a refusé la connexion de DELOS (erreur %1$@)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドライバーは実行中ですが、DELOS からの接続を拒否しました（エラー %1$@）。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드라이버가 실행 중이지만 DELOS 앱 연결을 거부했어요(오류 %1$@)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O driver está em execução, mas recusou a conexão com o app DELOS (erro %1$@)."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Драйвер працює, але відхилив з’єднання з DELOS (помилка %1$@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驱动程序正在运行，但拒绝了来自 DELOS 的连接（错误 %1$@）。"
+          }
+        }
+      }
+    },
+    "debug_kishi_driver_running": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Běží"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En marcha"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actif"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실행 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em execução"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Працює"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行中"
+          }
+        }
+      }
+    },
+    "debug_kishi_driver_running_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovladač DELOS řídí vibrace Razer Kishi. Podrobnosti ukazují, co na gamepadu našel."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der DELOS-Treiber steuert die Vibration des Razer Kishi. Die Details zeigen, was er am Controller gefunden hat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The DELOS driver controls the Razer Kishi's vibration. The details show what it found on the controller."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El controlador DELOS maneja la vibración del Razer Kishi. Los detalles muestran lo que encontró en el mando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le pilote DELOS gère la vibration du Razer Kishi. Les détails montrent ce qu’il a trouvé sur la manette."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS ドライバーが Razer Kishi の振動を制御しています。詳細には、コントローラーで見つかった内容が表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 드라이버가 Razer Kishi 진동을 제어해요. 세부 정보에 컨트롤러에서 찾은 내용이 표시돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O driver DELOS controla a vibração do Razer Kishi. Os detalhes mostram o que ele encontrou no controle."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Драйвер DELOS керує вібрацією Razer Kishi. У деталях видно, що він знайшов на контролері."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 驱动程序控制 Razer Kishi 的振动。详细信息显示它在手柄上找到的内容。"
+          }
+        }
+      }
+    },
+    "debug_kishi_test_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přehraje na Razer Kishi jednu sekundu vibrací přes ovladač DELOS."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielt über den DELOS-Treiber eine Sekunde Vibration auf dem Razer Kishi ab."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plays one second of rumble on the Razer Kishi through the DELOS driver."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduce un segundo de vibración en el Razer Kishi mediante el controlador DELOS."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joue une seconde de vibration sur le Razer Kishi via le pilote DELOS."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS ドライバーを通じて Razer Kishi を 1 秒間振動させます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 드라이버로 Razer Kishi를 1초 동안 진동시켜요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faz o Razer Kishi vibrar por um segundo pelo driver DELOS."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вмикає вібрацію Razer Kishi на одну секунду через драйвер DELOS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 DELOS 驱动程序让 Razer Kishi 振动一秒。"
+          }
+        }
+      }
+    },
+    "debug_kishi_test_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zavibrovat Razer Kishi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi vibrieren lassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrate the Razer Kishi"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer vibrar el Razer Kishi"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faire vibrer le Razer Kishi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi を振動させる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi 진동"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrar o Razer Kishi"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкнути вібрацію Razer Kishi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 Razer Kishi 振动"
+          }
+        }
+      }
+    },
     "debug_last_problem_description": {
       "extractionState": "manual",
       "localizations": {
@@ -48115,6 +48635,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "屏幕键盘"
+          }
+        }
+      }
+    },
+    "kishi_driver_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi vibruje s ovladačem DELOS. Na iPadu s čipem řady M ho zapni v Nastavení → DELOS → Ovladače a pak gamepad znovu připoj."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Razer Kishi vibriert mit dem DELOS-Treiber. Schalte ihn auf einem iPad mit Chip der M-Serie unter Einstellungen → DELOS → Treiber ein und stecke den Controller dann neu ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Razer Kishi vibrates with the DELOS driver. On an iPad with an M-series chip, turn it on in Settings → DELOS → Drivers, then plug the controller in again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Razer Kishi vibra con el controlador DELOS. En un iPad con chip de la serie M, actívalo en Ajustes → DELOS → Controladores y vuelve a conectar el mando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le Razer Kishi vibre avec le pilote DELOS. Sur un iPad doté d’une puce de la série M, active-le dans Réglages → DELOS → Pilotes, puis rebranche la manette."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi は DELOS ドライバーで振動します。M シリーズチップ搭載の iPad では、設定 → DELOS → ドライバでオンにしてから、コントローラーを接続し直してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi는 DELOS 드라이버로 진동해요. M 시리즈 칩이 있는 iPad에서는 설정 → DELOS → 드라이버에서 켠 다음 컨트롤러를 다시 연결하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Razer Kishi vibra com o driver DELOS. Em um iPad com chip da série M, ative-o em Ajustes → DELOS → Drivers e conecte o controle de novo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi вібрує з драйвером DELOS. На iPad із чипом серії M увімкни його в Параметрах → DELOS → Драйвери, а потім знову під’єднай контролер."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razer Kishi 需要 DELOS 驱动程序才能震动。在搭载 M 系列芯片的 iPad 上，前往“设置”→ DELOS →“驱动程序”打开它，然后重新连接手柄。"
+          }
+        }
+      }
+    },
+    "kishi_driver_hint_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otevřít Nastavení"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir Réglages"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定を開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 열기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити Параметри"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开设置"
           }
         }
       }

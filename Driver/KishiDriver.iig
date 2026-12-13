@@ -1,0 +1,48 @@
+// The Razer Kishi haptics driver of DELOS for iPad (docs/ARCHITECTURE.md, "Kishi haptics driver"). iPadOS gives an app no
+// way to write to a USB HID interface, so this DriverKit extension claims only the Kishi's "Razer HD Haptics
+// Specifications" interface (the gamepad interface stays with Apple's GameController driver) and writes the frames DELOS
+// builds (RazerHaptics.swift). It writes nothing on its own except the silent frame when DELOS goes away mid-rumble, and
+// it refuses every report that is not a 30 ms stream frame (command 0x0E): anything else silences the pad until replug.
+
+#ifndef KishiDriver_h
+#define KishiDriver_h
+
+#include <Availability.h>
+#include <DriverKit/IOService.iig>
+#include <USBDriverKit/IOUSBHostPipe.iig>
+
+/// How many counters CopyCounters fills (KishiUserClient.iig lists them).
+#define kCounterCount 9
+
+class KishiDriver : public IOService
+{
+public:
+    virtual bool init() override;
+    virtual void free() override;
+
+    virtual kern_return_t Start(IOService *provider) override;
+    virtual kern_return_t Stop(IOService *provider) override;
+    virtual kern_return_t NewUserClient(uint32_t type, IOUserClient **userClient) override;
+
+    /// Reads the descriptors and opens the haptics pipes, once, on the app's first connection.
+    virtual void Prepare() LOCALONLY;
+    /// What the driver found: the device, every interface of its configuration and the endpoints it uses (UTF-8 text).
+    virtual size_t CopyInfo(char *buffer, size_t capacity) LOCALONLY;
+    /// Queues one 64-byte output report on the interrupt-out pipe after checking it is a stream frame:
+    /// kIOReturnBadArgument for anything else, kIOReturnBusy for a rumbling frame while the last one is still being written
+    /// (a silent frame then waits for that write). [audible] (may be null) tells whether a queued frame has any amplitude.
+    virtual kern_return_t SendReport(const uint8_t *report, size_t length, bool *audible) LOCALONLY;
+    /// Counters for the app (KishiUserClient.iig, method 2).
+    virtual void CopyCounters(uint64_t counters[kCounterCount]) LOCALONLY;
+    /// Sends the silent frame: an app connection closed (DELOS quit, crashed or was suspended) while its rumble played.
+    virtual void Silence() LOCALONLY;
+
+    /// The answer read from the interrupt-in pipe: an echo of a frame (input report 1) counts, the read is re-armed.
+    virtual void ReadComplete(OSAction *action, IOReturn status, uint32_t actualByteCount, uint64_t completionTimestamp)
+        TYPE(IOUSBHostPipe::CompleteAsyncIO);
+    /// A frame write finished (or was aborted): the out buffer is free again; success counts the frame as written.
+    virtual void WriteComplete(OSAction *action, IOReturn status, uint32_t actualByteCount, uint64_t completionTimestamp)
+        TYPE(IOUSBHostPipe::CompleteAsyncIO);
+};
+
+#endif /* KishiDriver_h */

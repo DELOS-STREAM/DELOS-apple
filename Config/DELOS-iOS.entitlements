@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+Entitlements of the iPhone and iPad build (Config/Shared.xcconfig, CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]).
+- Communicates with drivers: DELOS opens the connection of its own Razer Kishi haptics driver (KishiDriverLink), which an
+  iPad with an M-series chip runs once the user turns it on in Settings.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.driverkit.communicates-with-drivers</key>
+	<true/>
+</dict>
+</plist>

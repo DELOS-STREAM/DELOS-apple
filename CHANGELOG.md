@@ -84,8 +84,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   strength from 0 to 100 %; both halves of a Joy-Con pair rumble. A gamepad that is not a PlayStation controller stays an
   Xbox pad on the PC unless you turn on Gyroscope on other gamepads. Rumble comes back by itself when a controller's
   vibration fails for a moment, and on an iPad the rumble tests in Debug info play on your controller.
-- **Razer Kishi V3 Pro / Pro XL vibrate in DELOS on a Mac**: Plugged in by cable, these controllers rumble in your games.
-  On iPhone and iPad they cannot vibrate yet.
+- **Razer Kishi V3 Pro / Pro XL vibrate in DELOS**: Plugged in by cable, these controllers rumble in your games on a Mac
+  and on an iPad with an M-series chip. On the iPad, turn on the DELOS driver once in Settings; DELOS shows you the way.
 - **Touch, keyboard and mouse**: iPhone and iPad offer touch modes, on-screen game controls and Apple Pencil, and every
   device has a full on-screen keyboard. A hardware keyboard, mouse and trackpad work in the app and in the stream.
 - **Volume dial**: On iPhone and iPad the volume buttons show a round glass dial with the level and the output, in the

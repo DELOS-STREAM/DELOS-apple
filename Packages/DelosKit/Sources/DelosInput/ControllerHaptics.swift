@@ -35,20 +35,29 @@ final class ControllerHaptics {
 
     init(controller: GCController? = nil) {
         self.controller = controller
+        #if os(macOS) || os(iOS)
+        // A Razer Kishi's motors are behind its own haptics interface (the Mac's KishiHIDHaptics, the iPad's
+        // KishiDriverHaptics), not GameController's handles
+        kishi = controller.map { RazerHaptics.isKishi($0) } ?? false
+        #endif
         #if os(macOS)
-        // A Razer Kishi's motors are behind its own haptics interface (KishiHIDHaptics), not GameController's handles
-        kishi = controller.map(KishiHIDHaptics.isKishi) ?? false
         if kishi { KishiHIDHaptics.shared.start() }
+        #elseif os(iOS)
+        if kishi { KishiDriverHaptics.shared.start() }
         #endif
     }
 
-    #if os(macOS)
+    #if os(macOS) || os(iOS)
     private let kishi: Bool
     /// The Kishi's two channels as motors, keyed apart from GameController's localities (`rumbleTransport`,
     /// ControllerHandler.java of DELOS for Android).
     private static let kishiLeft = GCHapticsLocality(rawValue: "DELOS Kishi left")
     private static let kishiRight = GCHapticsLocality(rawValue: "DELOS Kishi right")
+    #endif
+    #if os(macOS)
     private var routesToKishi: Bool { kishi && KishiHIDHaptics.shared.available }
+    #elseif os(iOS)
+    private var routesToKishi: Bool { kishi && KishiDriverHaptics.shared.connect() }
     #else
     private var routesToKishi: Bool { false }
     #endif
@@ -75,7 +84,7 @@ final class ControllerHaptics {
             motor(.all, active: low != 0 || high != 0)?.set(
                 low: low, high: high, profile: profile, strength: strength ?? configuration.deviceStrength)
         } else if routesToKishi {
-            #if os(macOS)
+            #if os(macOS) || os(iOS)
             motor(Self.kishiLeft, active: low != 0)?.set(low: low, profile: profile, strength: configuration.controllerIntensity)
             motor(Self.kishiRight, active: high != 0)?.set(low: high, profile: profile, strength: configuration.controllerIntensity)
             #endif
@@ -149,9 +158,9 @@ final class ControllerHaptics {
 
     /// A new engine for [locality]: the controller's, or this device's when there is no controller.
     private func makeOutput(_ locality: GCHapticsLocality) -> (any HapticMotorOutput)? {
-        #if os(macOS)
+        #if os(macOS) || os(iOS)
         if locality == Self.kishiLeft || locality == Self.kishiRight {
-            return KishiHIDChannel(channel: locality == Self.kishiLeft ? 0 : 1)
+            return KishiChannel(channel: locality == Self.kishiLeft ? 0 : 1)
         }
         #endif
         let engine: CHHapticEngine

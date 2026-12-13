@@ -101,13 +101,16 @@ The app target is thin: `App/` holds the entry point and is a folder-synchronize
 change of `DELOS.xcodeproj`. Everything else lives in the Swift package `Packages/DelosKit`; see
 [ARCHITECTURE.md](ARCHITECTURE.md). Build settings are in `Config/*.xcconfig`, not in the project file. The second target,
 `DELOSTopShelf` (`TopShelf/`, also folder-synchronized), is the Apple TV Top Shelf extension; the app embeds it only when it
-is built for tvOS (`Config/TopShelf.xcconfig`, [ARCHITECTURE.md](ARCHITECTURE.md#top-shelf)).
+is built for tvOS (`Config/TopShelf.xcconfig`, [ARCHITECTURE.md](ARCHITECTURE.md#top-shelf)). The third,
+`DELOSKishiDriver` (`Driver/`), is the Razer Kishi haptics driver, a DriverKit extension the app embeds only when it is
+built for iPhone and iPad (`Config/KishiDriver.xcconfig`, [ARCHITECTURE.md](ARCHITECTURE.md#kishi-haptics-driver)).
 
 ## A real device
 
-A free Apple ID is enough: sign in to Xcode (Settings → Accounts), turn on Developer Mode on the device, put the team
-id into `Config/Local.xcconfig` and run the `DELOS` scheme on the device. An app signed this way stops starting after
-seven days and has to be installed again.
+A free Apple ID is enough for Apple TV and the Mac: sign in to Xcode (Settings → Accounts), turn on Developer Mode on the
+device, put the team id into `Config/Local.xcconfig` and run the `DELOS` scheme on the device. An app signed this way stops
+starting after seven days and has to be installed again. An iPhone or iPad build embeds the Kishi driver, whose DriverKit
+entitlements need a team in the Apple Developer Program; Xcode then makes the driver's profile itself (automatic signing).
 
 ## A Mac
 

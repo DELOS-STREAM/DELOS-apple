@@ -52,6 +52,12 @@ public enum RazerHaptics {
             && (productID == productKishiV3Pro || productID == productKishiV3ProXL || productID == productKishiV3ProXLApple)
     }
 
+    /// Whether a controller GameController names [productCategory] / [vendorName] is a Kishi V3 Pro or V3 Pro XL, the pads
+    /// whose haptics DELOS drives (GameController exposes no USB ids; an Apple host names them "Razer Kishi V3 Pro XL").
+    public static func isKishi(productCategory: String, vendorName: String?) -> Bool {
+        [productCategory, vendorName ?? ""].contains { $0.lowercased().contains("kishi v3 pro") }
+    }
+
     /// The interface number of the haptics on [productID], or -1 for a pad that is not a Kishi.
     public static func hapticsInterface(productID: Int) -> Int {
         switch productID {

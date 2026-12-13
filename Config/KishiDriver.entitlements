@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+Entitlements of the Razer Kishi haptics driver (Config/KishiDriver.xcconfig).
+- DriverKit: it is a driver extension.
+- USB transport: it may claim a USB interface. The value is the self-serve development entitlement's, a vendor id of "*" as
+  a string (the development provisioning profile grants exactly that; a number such as Razer's 5426 does not match it and
+  the system then refuses to start the driver). App Store and TestFlight builds need Apple to grant the entitlement for
+  Razer's vendor id 0x1532 and this value set to 5426 (docs/ARCHITECTURE.md, "Kishi haptics driver").
+- Any user client: DELOS opens the driver's connection (KishiUserClient).
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.driverkit</key>
+	<true/>
+	<key>com.apple.developer.driverkit.transport.usb</key>
+	<array>
+		<dict>
+			<key>idVendor</key>
+			<string>*</string>
+		</dict>
+	</array>
+	<key>com.apple.developer.driverkit.allow-any-userclient-access</key>
+	<true/>
+</dict>
+</plist>

@@ -16,7 +16,7 @@ The app target (`App/`) only starts the interface. All code is in the Swift pack
 | `DelosHost` | Discovery, pairing, the HTTP(S) client of the host, the client identity, Wake-on-LAN | No |
 | `DelosCore` | The C streaming core `delos-common-c` (C target `CDelosCommon`) and its Swift wrapper | No |
 | `DelosMedia` | Video decoding and rendering, audio; Opus decoding (C target `COpus`) | No |
-| `DelosInput` | Controllers, keyboard, touch, rumble, motion | No |
+| `DelosInput` | Controllers, keyboard, touch, rumble, motion; on iPhone and iPad IOKit's calls through the C target `CDelosIOKit` (the connection to the [Kishi haptics driver](#kishi-haptics-driver)) | No |
 | `DelosShelf` | The recent games of the Apple TV Top Shelf, shared with the Top Shelf extension (Foundation only) | No |
 
 Modules that are still empty contain one file that names their phase.
@@ -35,6 +35,7 @@ graph LR
   DelosCore --> CDelosCommon
   CDelosCommon --> OpenSSL
   DelosInput --> DelosCore
+  DelosInput --> CDelosIOKit
   DelosUI --> DelosShelf
   TopShelf --> DelosShelf
 ```
@@ -1535,7 +1536,7 @@ client id is no help). tvOS has no system clipboard; its closest equivalent is a
 | Mouse emulation | Start held for 750 ms toggles it (Settings → Controls, on by default; a toast says so): the PC's controller gets a neutral state, A and B click left and right, the D-pad scrolls a notch, the sticks move the pointer and scroll every 50 ms (Analog stick for scrolling: right, left or none), X held moves a fixed step that each Y doubles (`MouseEmulation`, Android's `mouseEmulationRunnable`) |
 | Motion | The host's `motionEventState` request (capped at 200 Hz, as Android's sensors) turns on the controller's `GCMotion` (`sensorsActive` when it needs it; a controller that is not PlayStation only with *Gyroscope on other gamepads*, `PadArrival.ownMotion`) or, for player 1 with the motion fallback when the controller has none or the fallback is forced, this device's accelerometer and gyroscope (Core Motion; iPhone and iPad only, the Mac and Apple TV have none). Readings go through the rate, the duplicate check and the gyro smoothing (`GyroSmoother`, Android's One Euro filter, live from the stream menu) to `LiSendControllerMotionEvent` on SDL's axes (`MotionAxes`: the controller's z up out of its face is SDL's y; the device as a gamepad held screen up, with Android's display-rotation correction); a `MotionSend` line per second is logged while sensors are on. A controller that leaves gets a still gyro reading |
 | Battery, light, touchpad | The battery (`GCDeviceBattery`) is sent at the arrival and every 120 s when it changed (`BatteryReport`, Android's `sendControllerBatteryPacket`), when Battery report is on. The host's LED colour goes to `GCController.light` of every controller of that number. A PlayStation touchpad's two fingers go to `LiSendControllerTouchEvent` (down, move, up; SDL's mapping to 0…1); with Touchpad as mouse, or when the host refuses controller touches, the first finger moves the PC's mouse (1920 × 943 touchpad points, one pixel each) |
-| Rumble | `ControllerHaptics`: a CoreHaptics engine of the controller per motor (low frequency → left handle, high → right handle, trigger motors → triggers) playing an endless continuous event whose intensity follows the PC's amplitude, as Moonlight for iOS does; every controller of the number rumbles. A Joy-Con pair (a left and a right half on one number, or the system's combined "Joy-Con (L/R)") gives each half the stronger of the low and high values (`JoyConRumble`, Android's JoyConRumble.java), so both hands feel a game that drives mostly one motor; the halves are told by their product category or name, as GameController exposes no USB ids. Not verified with real Joy-Cons. A failed engine is stopped before it is let go and a new one takes the held level (a few failures before the feel reports a problem; choosing a feel clears it, as Android's new `RumblePlayback`); each engine logs its start, stop, system stops and resets and a summary of the levels it accepted every 10 s. Known limitation: some controllers list haptic localities to iOS and their engines start and accept every level, yet nothing vibrates; the Razer Kishi V3 Pro XL does this on an iPad Pro (2026-12-13; its rumble and Razer Sensa HD haptics work on Android only). The app cannot tell, so the engine log (`haptic engine for … (localities: …)`) is where to look A Razer Kishi V3 Pro / Pro XL on a Mac (its name says Kishi) rumbles through its own haptics HID interface instead, as on Android (`KishiHIDHaptics`, IOKit, non-exclusive, sandbox entitlement `com.apple.security.device.usb`): the low and high motors are two translated motors whose amplitudes become `RazerHapticsStream` frames (`RazerHaptics`, 1:1 from Android); trigger rumble is ignored and a pulsed feel plays steady. A pad that stops answering frames shows `razer_haptics_dead_toast`. iPadOS cannot open that interface without a DriverKit driver. |
+| Rumble | `ControllerHaptics`: a CoreHaptics engine of the controller per motor (low frequency → left handle, high → right handle, trigger motors → triggers) playing an endless continuous event whose intensity follows the PC's amplitude, as Moonlight for iOS does; every controller of the number rumbles. A Joy-Con pair (a left and a right half on one number, or the system's combined "Joy-Con (L/R)") gives each half the stronger of the low and high values (`JoyConRumble`, Android's JoyConRumble.java), so both hands feel a game that drives mostly one motor; the halves are told by their product category or name, as GameController exposes no USB ids. Not verified with real Joy-Cons. A failed engine is stopped before it is let go and a new one takes the held level (a few failures before the feel reports a problem; choosing a feel clears it, as Android's new `RumblePlayback`); each engine logs its start, stop, system stops and resets and a summary of the levels it accepted every 10 s. Known limitation: some controllers list haptic localities to iOS and their engines start and accept every level, yet nothing vibrates; the Razer Kishi V3 Pro XL does this through GameController on an iPad Pro (2026-12-13). The app cannot tell, so the engine log (`haptic engine for … (localities: …)`) is where to look. A Razer Kishi V3 Pro / Pro XL (its name says Kishi V3 Pro, `RazerHaptics.isKishi`) rumbles through its own haptics HID interface instead, as on Android: on a Mac through IOKit (`KishiHIDHaptics`, non-exclusive, sandbox entitlement `com.apple.security.device.usb`), on an iPad through DELOS's own driver (`KishiDriverHaptics`, [Kishi haptics driver](#kishi-haptics-driver)). The low and high motors are two translated motors (`KishiChannel`) whose amplitudes become `RazerHapticsStream` frames (`RazerHaptics`, 1:1 from Android), so the rumble feel, the controller strength and a console's haptics apply; trigger rumble is ignored and a pulsed feel plays steady. A pad that stops answering frames shows `razer_haptics_dead_toast`. |
 | Hardware keyboard (`GCKeyboard`) | Per-key handlers; HID usage → Windows virtual-key code (`KeyboardMapping`, Moonlight's table) with the `0x8000` prefix; the modifiers from the held Shift, Control, Alt (Option) and Command keys; with Right Alt as Meta the right Option key is the Windows key. Control + Alt + Shift with Z releases or grabs the keyboard and mouse (250 ms later; released, the pointer is free and keys stay with the system), with Q disconnects, with C shows or hides the local pointer (`ClientKeyCombos`, Android's `handleSpecialKeys`: the letter never reaches the PC, the action runs once every modifier is up; Command may stand for Control, since Control + Option is VoiceOver's). When the window loses the keyboard (another app or window, the iOS app switcher) every key down at the PC is released there, the last pressed first |
 | Mouse (`GCMouse`) | Relative motion (divided by 1.25, as Moonlight), left, right and middle buttons, the back and forward buttons as X1 and X2 only with Mouse navigation buttons on (Android's `mouseNavButtons`), scroll in 1/120 notches (20 per unit) |
 | Touch | Android's default trackpad mode (`TouchTrackpad`): one finger moves the pointer by its motion in screen pixels, a tap shorter than 230 ms and 30 pixels clicks left, a two-finger tap clicks right, two fingers moving scroll (3 wheel units per pixel). Pointer touches are ignored while a mouse is connected |
@@ -2895,6 +2896,43 @@ affected trigger, set `adaptiveTriggerUnsupported`, and emit a diagnostic. CoreH
 Verification: `RumbleProfilesTests` covers shaping, mixing, timed settling, cancellation, device routing and packet
 validation. `RumbleSettingsTests` covers persisted settings, legacy decoding and disabled dependencies.
 Real controller motors, Taptic playback, adaptive-trigger feel and effects on media playback are not verified.
+
+### Kishi haptics driver
+
+iPadOS gives an app no way to write to a USB HID interface, so the iPad reaches the Razer Kishi V3 Pro / Pro XL's haptics
+interface ("Razer HD Haptics Specifications") through DELOS's own DriverKit driver. The frames and device rules are the
+same as on Android and the Mac ([Input during a stream](#input-during-a-stream), Rumble).
+
+- **Target** `DELOSKishiDriver` (`Driver/`, `Config/KishiDriver.xcconfig`, `Config/KishiDriver-Info.plist`,
+  `Config/KishiDriver.entitlements`): a DriverKit extension embedded only in the iPhone and iPad app
+  (`DELOS.app/SystemExtensions`, bundle id `<app id>.kishidriver`). It runs on an iPad with an M-series chip, after the
+  user turned it on in Settings → DELOS → Drivers, while a Kishi is plugged in; an iPhone runs no drivers.
+- **Version**: a driver's `CFBundleVersion` is read as a kext version (first field at most four digits), so it is the
+  marketing version (1.7.0), never the app's build number: 10700.x made driverkitd refuse the bundle ("Could not insert
+  bundle", [Apple DTS](https://developer.apple.com/forums/thread/780345)).
+- **Matching**: `IOUSBHostInterface` personalities for 1532:0728 interface 2 (the XL on an Apple host) and 1532:0724 /
+  0729 interface 4, configuration 1, probe score 10000, so the driver takes that interface from Apple's generic HID driver;
+  the gamepad interfaces stay with Apple's HID driver and GameController.
+- **Driver** (`KishiDriver`): Start claims the interface and registers the service; the app's first connection opens the
+  interrupt pipes. It writes only what passes `isStreamFrame` (the 64-byte report 2 with a 30 ms frame exactly as
+  `RazerHaptics.report` builds it), queued with `AsyncIO` on the interrupt-out pipe: an interrupt pipe takes no timeout,
+  so a blocking write to a pad that stops taking frames would never return. A rumbling frame that comes while the last
+  one is still being written is dropped (`kIOReturnBusy`; the next one comes 30 ms later), a silent frame waits for that
+  write, and a write pending for more than 100 ms (Android's write timeout) is aborted. The interrupt-in pipe's echoes
+  count the answers. When an app connection closes while its own rumble plays, the driver sends the silent frame; it
+  writes nothing else on its own.
+- **Connection** (`KishiUserClient`, app side `KishiDriverLink` through the `CDelosIOKit` shim): methods info, send and
+  counters. The app needs `com.apple.developer.driverkit.communicates-with-drivers`.
+- **App**: `KishiDriverHaptics` opens the connection when a Kishi's rumble asks for it (the driver starts with the plug,
+  which can come after GameController announces the pad; a failed open is tried again at most once a second) and closes
+  it when the Kishi disconnects. `KishiDriverOutput` runs the `RazerHapticsStream` with a 30 ms dispatch timer.
+  `KishiDriverHint` asks for the notice (`kishi_driver_hint`, a toast whose action opens DELOS's page in Settings) once
+  per launch when a Kishi connects and the driver is not running 3 seconds later (`KishiDriverNotice`, iPad only).
+  Debug info → Controllers shows the driver's state, what it found on the pad, its counters, and a one-second test.
+
+Verification: `RazerHapticsTests` covers the Kishi names, `KishiDriverHintTests` the notice. On an iPad Pro 13" (M5,
+iPadOS 27.2.1) with a Kishi V3 Pro XL (2026-12-13): the driver loads, takes the haptics interface and passes frames, the
+pad echoes each one and vibrates, also right after it is plugged in.
 
 ## Pairing and profile chip
 

@@ -66,6 +66,17 @@ struct RazerHapticsTests {
         #expect(RazerHaptics.hapticsInterface(productID: 0x0728) == 2)
     }
 
+    /// Which controllers the Mac and the iPad route to the Kishi's haptics (GameController names them, without USB ids).
+    @Test func aKishiWithHapticsIsKnownByItsName() {
+        #expect(RazerHaptics.isKishi(productCategory: "Razer Kishi V3 Pro XL", vendorName: nil))
+        #expect(RazerHaptics.isKishi(productCategory: "Controller", vendorName: "Razer Kishi V3 Pro"))
+        // Other Kishis are not the pads whose haptics DELOS drives: no driver notice, no frames
+        #expect(!RazerHaptics.isKishi(productCategory: "Razer Kishi V2", vendorName: "Razer Kishi V2"))
+        #expect(!RazerHaptics.isKishi(productCategory: "Controller", vendorName: "Razer Kishi V3"))
+        #expect(!RazerHaptics.isKishi(productCategory: "DualSense Wireless Controller", vendorName: "DualSense"))
+        #expect(!RazerHaptics.isKishi(productCategory: "Xbox One", vendorName: "Razer Wolverine V2"))
+    }
+
     @Test func echoIsInputReportOneWithTheFrameCommand() {
         var echo = on
         echo[0] = 0x01

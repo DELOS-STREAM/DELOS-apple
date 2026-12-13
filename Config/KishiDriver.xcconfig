@@ -1,0 +1,40 @@
+// Build settings of the Razer Kishi haptics driver (Driver/, target DELOSKishiDriver), for Debug and Release. A DriverKit
+// extension embedded only in the iPhone and iPad app (an iPad with an M-series chip runs it); the Mac drives the Kishi
+// through IOHID without a driver, Apple TV has no USB controllers. docs/ARCHITECTURE.md, "Kishi haptics driver".
+
+#include "Version.xcconfig"
+
+// A dext's CFBundleVersion is parsed as a kext version, <1-4 digits>.<1-4>.<1-4>[d|a|b|f<1-3>]; a longer first field
+// (such as the app's 10700 build number) makes driverkitd refuse the driver with "Could not insert bundle ... into
+// manager" (Apple DTS, https://developer.apple.com/forums/thread/780345). Rule: the driver's CFBundleVersion is always
+// the marketing version (1.7.0 style, Version.xcconfig), never CURRENT_PROJECT_VERSION of the app.
+CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)
+
+// The app's bundle id as Debug.xcconfig and Shared.xcconfig set it; a driver's id starts with its app's
+DELOS_APP_BUNDLE_IDENTIFIER = io.github.meitoncz.delos
+DELOS_APP_BUNDLE_IDENTIFIER[config=Debug] = io.github.meitoncz.delos.debug
+PRODUCT_BUNDLE_IDENTIFIER = $(DELOS_APP_BUNDLE_IDENTIFIER).kishidriver
+// The bundle and its executable carry the bundle id as their name, as in Apple's DriverKit templates and samples: on
+// iPadOS 27.2 driverkitd refused to insert the same driver named DELOSKishiDriver.dext ("Could not insert bundle")
+PRODUCT_NAME = $(PRODUCT_BUNDLE_IDENTIFIER)
+
+SDKROOT = driverkit
+SUPPORTED_PLATFORMS = driverkit
+// DriverKit 24 is iPadOS 18, the app's deployment target
+DRIVERKIT_DEPLOYMENT_TARGET = 24.0
+ALWAYS_SEARCH_USER_PATHS = NO
+SKIP_INSTALL = YES
+CLANG_CXX_LANGUAGE_STANDARD = c++17
+GCC_TREAT_WARNINGS_AS_ERRORS = YES
+OTHER_LDFLAGS = $(inherited) -framework USBDriverKit
+GCC_OPTIMIZATION_LEVEL[config=Debug] = 0
+ONLY_ACTIVE_ARCH[config=Debug] = YES
+DEBUG_INFORMATION_FORMAT[config=Release] = dwarf-with-dsym
+
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_ENTITLEMENTS = Config/KishiDriver.entitlements
+INFOPLIST_FILE = Config/KishiDriver-Info.plist
+GENERATE_INFOPLIST_FILE = NO
+
+// The signing team, as for the app
+#include? "Local.xcconfig"

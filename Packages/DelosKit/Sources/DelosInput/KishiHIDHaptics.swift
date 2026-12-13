@@ -1,7 +1,6 @@
 #if os(macOS)
 import DelosCore
 import Foundation
-import GameController
 import IOKit.hid
 
 /// The rumble of a wired Razer Kishi V3 Pro / V3 Pro XL on a Mac, ported from DELOS for Android's `RazerHapticsOutput.kt`
@@ -12,7 +11,7 @@ import IOKit.hid
 /// rumbles, a silent frame on stop, nothing while idle, the echo watchdog).
 ///
 /// One output for the app: the ``ControllerHaptics`` of a Kishi set its two channels (left = heavy, right = light) through
-/// ``KishiHIDChannel``. Matching starts with the first Kishi controller; unplugging (also the pad's own sleep) drops the
+/// ``KishiChannel``. Matching starts with the first Kishi controller; unplugging (also the pad's own sleep) drops the
 /// device and plugging it back opens it again. The sandbox needs `com.apple.security.device.usb`.
 @MainActor
 public final class KishiHIDHaptics {
@@ -26,15 +25,6 @@ public final class KishiHIDHaptics {
 
     /// Whether a Kishi's haptics are open and answering.
     public var available: Bool { opened.map { !$0.stream.isDead } ?? false }
-
-    /// Whether [controller] is a Razer Kishi (its name says so; GameController does not expose USB ids).
-    static func isKishi(_ controller: GCController) -> Bool {
-        isKishi(productCategory: controller.productCategory, vendorName: controller.vendorName)
-    }
-
-    nonisolated static func isKishi(productCategory: String, vendorName: String?) -> Bool {
-        [productCategory, vendorName ?? ""].contains { $0.lowercased().contains("kishi") }
-    }
 
     /// Starts watching for a Kishi's haptics interface; opens one that is plugged in. Idempotent.
     func start() {
@@ -168,24 +158,6 @@ private final class HIDTransport: RazerHapticsTransport, @unchecked Sendable {
 
     func dead() {
         onDead()
-    }
-}
-
-/// One channel of the Kishi as a ``ControllerHaptics`` motor: the motor's translated amplitude goes to ``KishiHIDHaptics``.
-/// Steady only: a pulsed feel plays as its steady level (the frames carry no on/off pattern of their own).
-@MainActor
-final class KishiHIDChannel: HapticMotorOutput {
-    private let channel: Int
-    var interrupted: (@MainActor () -> Void)?
-
-    init(channel: Int) { self.channel = channel }
-
-    func set(amplitude: Int, pulseMilliseconds: Double, sharpness: Float?) throws {
-        KishiHIDHaptics.shared.set(channel: channel, amplitude: amplitude)
-    }
-
-    func stop() throws {
-        KishiHIDHaptics.shared.set(channel: channel, amplitude: 0)
     }
 }
 #endif

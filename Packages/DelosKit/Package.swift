@@ -129,7 +129,9 @@ let package = Package(
             name: "DelosMedia", dependencies: ["DelosCore", "COpus"], resources: [.copy("Resources/nacre.json")],
             swiftSettings: strict + [.unsafeFlags(["-O"])]
         ),
-        .target(name: "DelosInput", dependencies: ["DelosCore"], swiftSettings: strict),
+        .target(name: "DelosInput", dependencies: ["DelosCore", "CDelosIOKit"], swiftSettings: strict),
+        // IOKitLib.h for Swift on iPhone and iPad (the iOS SDK has no IOKit module): DELOS's Kishi haptics driver connection
+        .target(name: "CDelosIOKit", linkerSettings: [.linkedFramework("IOKit", .when(platforms: [.iOS]))]),
         .target(name: "DelosShelf", swiftSettings: strict),
         .target(name: "DelosData", dependencies: ["DelosHost", "DelosMedia", "DelosInput", "DelosPlayStation"], swiftSettings: strict),
         .target(

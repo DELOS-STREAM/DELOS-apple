@@ -323,6 +323,8 @@ public final class GameInput {
         attachAll()
         #if os(macOS)
         KishiHIDHaptics.shared.onDead = { [weak self] in self?.onEvent?(.kishiHapticsDead) }
+        #elseif os(iOS)
+        KishiDriverHaptics.shared.onDead = { [weak self] in self?.onEvent?(.kishiHapticsDead) }
         #endif
     }
 
@@ -335,6 +337,8 @@ public final class GameInput {
         deviceHaptics.stop()
         #if os(macOS)
         KishiHIDHaptics.shared.onDead = nil
+        #elseif os(iOS)
+        KishiDriverHaptics.shared.onDead = nil
         #endif
         running = false
         observers.forEach(NotificationCenter.default.removeObserver)

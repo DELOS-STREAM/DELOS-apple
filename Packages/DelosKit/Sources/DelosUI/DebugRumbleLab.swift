@@ -2,6 +2,9 @@ import DelosData
 import DelosInput
 import Foundation
 import GameController
+#if os(iOS)
+import UIKit
+#endif
 
 /// The haptics, vibration test, rumble laboratory and controllers sections of Debug info (rows `cap_vibrators` through
 /// `pads_continuous` of DELOS for Android's DebugInfoScreen.kt). The device motor is this device's haptic engine (iPhone;
@@ -33,6 +36,17 @@ final class DebugRumbleLab {
     @ObservationIgnored private var patternTask: Task<Void, Never>?
     @ObservationIgnored private var sampler: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    #if os(iOS)
+    /// The Razer Kishi haptics driver (iPad): what it found, its counters, or why it cannot be reached.
+    private var kishiInfo: String?
+    private var kishiCounters: KishiDriverLink.Counters?
+    private var kishiFailure: KishiDriverLink.Failure?
+    private var kishiRegistry = ""
+    /// What the last test's sends returned (or why it could not start).
+    private var kishiSends: String?
+    /// The running test's end (one second after it started).
+    @ObservationIgnored private var kishiTask: Task<Void, Never>?
+    #endif
 
     /// A slider row's range, step and unit.
     private struct Slider {
@@ -73,6 +87,9 @@ final class DebugRumbleLab {
                 MainActor.assumeIsolated { self?.refreshPads(without: gone) }
             },
         ]
+        #if os(iOS)
+        refreshKishi()
+        #endif
     }
 
     isolated deinit {
@@ -156,6 +173,9 @@ final class DebugRumbleLab {
             ]
         }
         rows += padRows()
+        #if os(iOS)
+        rows += kishiRows()
+        #endif
         return rows
     }
 
@@ -231,6 +251,9 @@ final class DebugRumbleLab {
                 playPattern(pattern, playedProfile)
                 return true
             }
+            #if os(iOS)
+            if activateKishi(id) { return true }
+            #endif
             guard let pad = controller(id) else { return false }
             stopAll()
             if HapticTestPlayer.vibrates(pad) { player.vibrateOnce(pad) }
@@ -266,6 +289,9 @@ final class DebugRumbleLab {
         padsContinuous = false
         player.stopDevice()
         player.stopControllers()
+        #if os(iOS)
+        stopKishi()
+        #endif
     }
 
     // MARK: Changes
@@ -424,7 +450,98 @@ final class DebugRumbleLab {
     private func refreshPads(without gone: ObjectIdentifier?) {
         pads = GCController.controllers().filter { ObjectIdentifier($0) != gone }
         if padsContinuous { player.vibrate(pads, strength: strength) }
+        #if os(iOS)
+        // The driver starts when the Kishi is plugged in and stops when it is unplugged
+        refreshKishi()
+        #endif
     }
+
+    #if os(iOS)
+    // MARK: Razer Kishi driver (iPad)
+
+    /// The driver's rows, on an iPad only (an iPhone runs no drivers).
+    private func kishiRows() -> [DebugRow] {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return [] }
+        let running = kishiFailure == nil && kishiInfo != nil
+        let description: String
+        switch kishiFailure {
+        case let .refused(code): description = L("debug_kishi_driver_refused_description", String(format: "0x%08x", code))
+        case .notRunning, nil: description = running ? L("debug_kishi_driver_running_description") : L("debug_kishi_driver_off_description")
+        }
+        var details = kishiInfo ?? ""
+        if let counters = kishiCounters {
+            details += counters.summary + "\n"
+        }
+        if let kishiSends { details += kishiSends + "\n" }
+        // What the system shows of the Razer USB device and who owns each interface, running or not
+        details += kishiRegistry
+        var rows = [
+            DebugRow(id: "kishi_driver", section: .controllers, icon: Symbols.memory, label: L("debug_kishi_driver_label"),
+                value: .text(running ? L("debug_kishi_driver_running") : L("debug_kishi_driver_off")), description: description,
+                details: details.isEmpty ? nil : details),
+        ]
+        if running {
+            rows.append(DebugRow(id: "kishi_test", section: .controllers, icon: Symbols.vibration, label: L("debug_kishi_test_label"),
+                value: .action(label: nil), description: L("debug_kishi_test_description")))
+        }
+        return rows
+    }
+
+    /// A on a driver row; false when [id] is not one.
+    private func activateKishi(_ id: String) -> Bool {
+        switch id {
+        case "kishi_driver":
+            refreshKishi()
+            if kishiFailure == .notRunning, let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+            return true
+        case "kishi_test":
+            stopAll()
+            let haptics = KishiDriverHaptics.shared
+            guard haptics.connect() else {
+                kishiSends = "test: driver connection failed"
+                refreshKishi()
+                return true
+            }
+            // One second at the frame that vibrated the XL on the Mac (128 on both motors), through the stream's own output
+            haptics.set(channel: 0, amplitude: 128)
+            haptics.set(channel: 1, amplitude: 128)
+            kishiTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                self?.stopKishi()
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func stopKishi() {
+        guard let task = kishiTask else { return }
+        task.cancel()
+        kishiTask = nil
+        let haptics = KishiDriverHaptics.shared
+        haptics.set(channel: 0, amplitude: 0)
+        haptics.set(channel: 1, amplitude: 0)
+        kishiSends = haptics.summary
+    }
+
+    /// Reads the driver's state; the connection is opened only for the reading.
+    private func refreshKishi() {
+        kishiRegistry = KishiDriverLink.registryReport()
+        switch KishiDriverLink.open() {
+        case let .success(link):
+            kishiFailure = nil
+            kishiInfo = link.info() ?? ""
+            kishiCounters = link.counters()
+        case let .failure(failure):
+            kishiFailure = failure
+            kishiInfo = nil
+            kishiCounters = nil
+        }
+    }
+    #endif
 
     private func controller(_ id: String) -> GCController? {
         guard id.hasPrefix("pad_"), let index = Int(id.dropFirst(4)), pads.indices.contains(index) else { return nil }

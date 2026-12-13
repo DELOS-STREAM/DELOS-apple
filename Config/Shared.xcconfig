@@ -71,6 +71,10 @@ INFOPLIST_KEY_NSHumanReadableCopyright[sdk=macosx*] = © DELOS team. DELOS for A
 DELOS_APP_GROUP = group.$(PRODUCT_BUNDLE_IDENTIFIER)
 CODE_SIGN_ENTITLEMENTS[sdk=appletv*] = Config/DELOS-tvOS.entitlements
 
+// iPhone and iPad: DELOS talks to its own Razer Kishi haptics driver (Config/DELOS-iOS.entitlements, Config/KishiDriver.xcconfig),
+// embedded in the iOS app only. The simulator runs no drivers and needs no entitlement.
+CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*] = Config/DELOS-iOS.entitlements
+
 // Empty disables all game metadata requests. The optional local file overrides this value.
 DELOS_METADATA_URL =
 
