@@ -361,7 +361,7 @@ struct DebugInfoScreen: View {
             .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
                 GeometryReader { proxy in
                     let anchor = (focus.focused as? String).flatMap { anchors[$0] }
-                    SettingsFocusPlate(target: anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }, entrance: anchor?.entrance)
+                    SettingsFocusPlate(anchor: anchor, in: proxy)
                 }
             }
             // Room for the focused row's scale and glow, which the scroll view would cut

@@ -327,7 +327,7 @@ struct SettingsScreen: View {
             .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
                 GeometryReader { proxy in
                     let anchor = (focus.focused as? String).flatMap { anchors[$0] }
-                    SettingsFocusPlate(target: anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }, entrance: anchor?.entrance)
+                    SettingsFocusPlate(anchor: anchor, in: proxy)
                         .id(tab)
                 }
             }
@@ -835,7 +835,7 @@ struct SettingRowView: View {
         .padding(.vertical, stage.cpx(14))
         .frame(minHeight: stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92))
         .background { SettingsRowPlate(focused: focused, hosted: hostedPlate) }
-        .focusLift(focused, scale: 1.02)
+        .focusLift(focused, scale: SettingsPlateGeometry.focusScale)
         .zIndex(focused ? 1 : 0)
         // The scale of a focused row: the prototype's spring over Motion.ROW_FOCUS
         .animation(reduceMotion ? nil : Motion.spring(Motion.rowFocus), value: focused)

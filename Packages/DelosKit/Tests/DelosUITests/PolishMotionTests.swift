@@ -15,6 +15,17 @@ import Testing
         #expect(SettingsPlateGeometry.duration == 0.520)
     }
 
+    @Test func thePlatePressesToWhereItsRowStands() {
+        let row = CGRect(x: 18, y: 54, width: 1000, height: 92)
+        let plate = SettingsPlateGeometry.target(row)
+        // At rest the plate is the row's focus lift around it; pressed, it stands where the row does (Motion.pressScale of its
+        // size at rest), so no gap opens between the plate and the row
+        #expect(abs(plate.width - row.width * SettingsPlateGeometry.focusScale) < 0.001)
+        #expect(SettingsPlateGeometry.pressScale(pressed: false) == 1)
+        #expect(abs(plate.width * SettingsPlateGeometry.pressScale(pressed: true) - row.width * Motion.pressScale) < 0.001)
+        #expect(abs(plate.height * SettingsPlateGeometry.pressScale(pressed: true) - row.height * Motion.pressScale) < 0.001)
+    }
+
     @Test func screenTimingKeepsTheOldScreenLeavingFasterThanTheNewOneSettles() {
         #expect(ScreenMotion.enter == 0.560)
         #expect(ScreenMotion.fade == 0.280)

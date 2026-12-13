@@ -1921,7 +1921,12 @@ changing the app's language on physical devices are not verified.
 after relaunch. A debug launch tab overrides that session choice. The list draws one `SettingsFocusPlate` behind its
 rows, resolving row anchors in the scrolling content's coordinate space so scrolling carries the plate with the row.
 `SettingsPlateGeometry` grows the target around its center by 1.02; focus changes glide over 520 ms with Android's
-Glide curve, while reduced motion snaps. Rows using the shared plate do not draw independent plates.
+Glide curve, while reduced motion snaps. Rows using the shared plate do not draw independent plates. A press of the
+focused row squeezes the plate with it (`RowGlideMotion.pressedScale` of Android): the row's anchor is taken at rest
+(`SettingsRowTarget` undoes the item's `pressLook`, otherwise the squeezed row would move the target and the plate would
+glide after it, 520 ms behind the 120 ms squeeze), and the plate scales itself from 1.02 to the row's 0.96 on the
+press's own spring (`SettingsPlateGeometry.pressScale(pressed:)`), so plate, ring and row press as one on touch, pointer,
+keys and controllers alike.
 
 Overflowing single-line texts use `MarqueeLabel` (any one-line view: `MarqueeContent`) wherever Android uses
 `MarqueeText`: rows and values scroll while focused, the context menu's title and facts, the stream dock's and

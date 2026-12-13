@@ -16,16 +16,28 @@ final class SettingsSession {
 
 enum SettingsPlateGeometry {
     static let duration = 0.520
+    /// The focus lift of a settings row with the shared plate (``SettingRowView``, `ROW_FOCUS_SCALE` of DELOS for Android); the
+    /// plate around it is this much bigger than the row ([target]: 1 % on every side).
+    static let focusScale = 1.02
 
     static func target(_ row: CGRect) -> CGRect {
         guard row.width > 0, row.height > 0 else { return .zero }
         return row.insetBy(dx: -row.width * 0.01, dy: -row.height * 0.01)
+    }
+
+    /// The plate's own scale while its row is [pressed] (`RowGlideMotion.pressedScale` of DELOS for Android): the row drops its
+    /// lift and squeezes to ``Motion/pressScale``, the plate around it shrinks from [focusScale] to the same size, so plate, ring
+    /// and row press as one.
+    static func pressScale(pressed: Bool) -> Double {
+        pressed ? Motion.pressScale / focusScale : 1
     }
 }
 
 struct SettingsRowAnchor {
     let bounds: Anchor<CGRect>
     let entrance: EntrancePresentation?
+    /// The row is pressed (``EnvironmentValues/pressed``): the plate presses with it.
+    let pressed: Bool
 }
 
 struct SettingsRowAnchors: PreferenceKey {
@@ -35,14 +47,24 @@ struct SettingsRowAnchors: PreferenceKey {
     }
 }
 
-/// Kept inside the entrance modifier so the shared plate receives the target's actual entrance lifetime.
+/// Kept inside the entrance modifier so the shared plate receives the target's actual entrance lifetime. The bounds are the
+/// row's at rest: the focus item's press (``View/pressLook(_:)``) squeezes the row around them, which would move the plate's
+/// target and send the plate gliding after it (520 ms, behind the row's 120 ms squeeze), so the press is undone here on the
+/// same spring and the plate presses itself with the row (``SettingsPlateGeometry/pressScale(pressed:)``).
 struct SettingsRowTarget: ViewModifier {
     let id: String
     @Environment(\.entrancePresentation) private var entrance
+    @Environment(\.pressed) private var pressed
+    @Environment(\.reducedMotion) private var reduced
 
     func body(content: Content) -> some View {
-        content.anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
-            [id: SettingsRowAnchor(bounds: $0, entrance: entrance)]
+        content.background {
+            Color.clear
+                .anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
+                    [id: SettingsRowAnchor(bounds: $0, entrance: entrance, pressed: pressed)]
+                }
+                .scaleEffect(pressed ? 1 / Motion.pressScale : 1)
+                .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
         }
     }
 }
@@ -67,11 +89,19 @@ struct SettingsRowPlate: View {
 /// Lives in the scrolling content's coordinate system: scrolling carries the plate with its target row.
 struct SettingsFocusPlate: View {
     let target: CGRect?
-    var entrance: EntrancePresentation?
+    let entrance: EntrancePresentation?
+    let pressed: Bool
     @State private var previous: CGRect?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+
+    /// The plate on the focused row of [anchor] (nil: no row has the focus), in the scrolling content's [proxy].
+    init(anchor: SettingsRowAnchor?, in proxy: GeometryProxy) {
+        target = anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }
+        entrance = anchor?.entrance
+        pressed = anchor?.pressed == true
+    }
 
     var body: some View {
         Group {
@@ -80,6 +110,9 @@ struct SettingsFocusPlate: View {
                     .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder(colors.accent.color, lineWidth: stage.px(3)))
                     .background { PlateGlow(size: frame.size) }
                     .frame(width: frame.width, height: frame.height)
+                    // The row's press, on the row's own spring (``View/pressLook(_:)``): plate, ring and row squeeze as one
+                    .scaleEffect(SettingsPlateGeometry.pressScale(pressed: pressed))
+                    .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
                     .position(x: frame.midX, y: frame.midY)
                     // RowGlide.kt and Motion.kt: ROW_FOCUS / Glide, not the per-item focus spring.
                     .animation(reduced ? nil : .timingCurve(0.3, 1.22, 0.42, 1, duration: SettingsPlateGeometry.duration), value: target)
