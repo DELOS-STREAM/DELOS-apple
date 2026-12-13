@@ -157,6 +157,10 @@ public final class FocusModel {
     @ObservationIgnored private var remembered: (id: AnyHashable, direction: FocusDirection)?
     @ObservationIgnored private var clips: [AnyHashable: CGRect] = [:]
     @ObservationIgnored private var gridItems: Set<AnyHashable> = []
+    /// The drawings of each item that are on screen, with the frame each reported (``FocusItem``'s ``FocusOwner``). Two can
+    /// be there at once under one id: a rebuilt list's new row appears before the old one goes, and a column that may scroll
+    /// (``CenterColumn``) lays its content out twice. The item stays registered until its last drawing goes.
+    @ObservationIgnored private var owners: [AnyHashable: [ObjectIdentifier: CGRect]] = [:]
     /// Whether the pointer made the last move of the focus (``point(to:)``). The item is under the pointer, where it is: no
     /// scroll view follows that move (docs/ARCHITECTURE.md, "Pointer"), so the trackpad's or the wheel's own scroll is the
     /// only one and a hover never runs a row away under the pointer. Every scroll that follows the focus asks it first.
@@ -271,8 +275,9 @@ public final class FocusModel {
     ///   - menu: the item's context menu, built when it opens.
     func register(
         _ id: AnyHashable, frame: CGRect, moves: [FocusDirection: AnyHashable] = [:], menu: (@MainActor () -> ContextMenu?)? = nil,
-        cue: Cue? = .select, clip: CGRect? = nil, action: @escaping @MainActor () -> Void
+        cue: Cue? = .select, clip: CGRect? = nil, owner: ObjectIdentifier? = nil, action: @escaping @MainActor () -> Void
     ) {
+        if let owner { owners[id, default: [:]][owner] = frame }
         frames[id] = frame
         actions[id] = action
         cues[id] = cue
@@ -300,7 +305,18 @@ public final class FocusModel {
         menus[id] = menu
     }
 
-    func unregister(_ id: AnyHashable) {
+    /// The drawing [owner] of [id] went away (nil: the item itself). Another drawing of it still on screen keeps it registered
+    /// at that drawing's frame: an old row leaving after its rebuilt one had come must not take the new one out of reach.
+    func unregister(_ id: AnyHashable, owner: ObjectIdentifier? = nil) {
+        if let owner, var drawings = owners[id] {
+            drawings[owner] = nil
+            if let other = drawings.first?.value {
+                owners[id] = drawings
+                frames[id] = other
+                return
+            }
+        }
+        owners[id] = nil
         let last = frames[id]
         frames[id] = nil
         actions[id] = nil
@@ -546,6 +562,9 @@ private struct PreferredFocus: ViewModifier {
     }
 }
 
+/// One drawing of a ``FocusItem``: its identity tells the model's registry which drawing reported or left (``FocusModel``).
+final class FocusOwner {}
+
 /// Makes a view a focusable item: on tvOS through the system focus engine, elsewhere through a ``FocusModel``.
 /// The content gets whether it is focused.
 public struct FocusItem<ID: Hashable, Content: View>: View {
@@ -567,6 +586,8 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     @State private var release: Task<Void, Never>?
     @Environment(\.modalFocus) private var modalFocus
     @State private var activation = PendingFocusActivation()
+    /// This drawing of the item in the model's registry (``FocusModel/unregister(_:owner:)``).
+    @State private var owner = FocusOwner()
 
     /// A layer or the side menu is open and it is not this item's: the item cannot take the focus (tvOS: the system
     /// focus; elsewhere the pointer's hover).
@@ -699,9 +720,10 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // The frames and actions are registered as on the other platforms: a context menu is placed beside its
             // item, and the root's commands (Play/Pause, a controller's X) open the focused item's menu
             .onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { geometry in
-                model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip, action: pressAction)
+                model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip,
+                               owner: ObjectIdentifier(owner), action: pressAction)
             }
-            .onDisappear { activation.cancel(); model.unregister(AnyHashable(id)) }
+            .onDisappear { activation.cancel(); model.unregister(AnyHashable(id), owner: ObjectIdentifier(owner)) }
             .focusable(!blocked)
             .focusEffectDisabled()
             .focused($systemFocused)
@@ -750,9 +772,10 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // Every item's press, the same squeeze whatever its own focus look (docs/ARCHITECTURE.md, "Press and hover")
             .pressLook(pressed)
             .onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { geometry in
-                model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip, action: pressAction)
+                model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip,
+                               owner: ObjectIdentifier(owner), action: pressAction)
             }
-            .onDisappear { activation.cancel(); model.unregister(AnyHashable(id)) }
+            .onDisappear { activation.cancel(); model.unregister(AnyHashable(id), owner: ObjectIdentifier(owner)) }
             .contentShape(Rectangle())
             .onChange(of: focused) { _, now in if now { revealed(AnyHashable(id)) } }
             .onAppear { revealed(model.focused, animated: false) }

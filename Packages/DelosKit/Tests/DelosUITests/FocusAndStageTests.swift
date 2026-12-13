@@ -49,6 +49,23 @@ import Testing
         #expect(model.focused == AnyHashable("a"))
     }
 
+    @Test func anOldDrawingLeavingAfterItsRebuiltOneKeepsTheItemInReach() async {
+        // A rebuilt list (Settings' rows after their store changed) draws each row anew before the old drawing goes: the
+        // old one's leaving must not take the new one out of the controller's reach
+        let model = FocusModel(initial: AnyHashable("top"))
+        let old = FocusOwner(), new = FocusOwner()
+        model.register("top", frame: CGRect(x: 0, y: 0, width: 10, height: 10)) {}
+        model.register("row", frame: CGRect(x: 0, y: 40, width: 10, height: 10), owner: ObjectIdentifier(old)) {}
+        model.register("row", frame: CGRect(x: 0, y: 50, width: 10, height: 10), owner: ObjectIdentifier(new)) {}
+        model.unregister("row", owner: ObjectIdentifier(old))
+        #expect(model.registeredFrames[AnyHashable("row")] == CGRect(x: 0, y: 50, width: 10, height: 10))
+        #expect(model.handle(.down))
+        #expect(model.focused == AnyHashable("row"))
+        // Its last drawing gone, the row is gone
+        model.unregister("row", owner: ObjectIdentifier(new))
+        #expect(model.registeredFrames[AnyHashable("row")] == nil)
+    }
+
     @Test func aScreenThatLeavesKeepsItsFocusForTheWayBack() async {
         let model = FocusModel(initial: AnyHashable("b"))
         model.register("a", frame: CGRect(x: 0, y: 0, width: 10, height: 10)) {}
