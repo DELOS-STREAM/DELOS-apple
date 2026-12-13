@@ -51,8 +51,9 @@ struct PSNKeychain: PSNSecretStore {
 /// What internet play keeps (opt-in; PsnTokenStore of DELOS for Android): the PSN tokens in the Keychain (a Keychain that
 /// cannot be used counts as signed out, never plain text), and in the `ps_psn` preferences whether internet play is switched
 /// on, which PSN console (duid) each paired console is, and a PSN session not yet left. The sign-in stays while internet
-/// play is off (owner, 2026-12-12: sign in once), until the player signs out, PSN refuses it, the last PlayStation is
-/// removed or the app is deleted. The Keychain outlives a deleted app, the preferences do not: a Keychain record without
+/// play is off (owner, 2026-12-12: sign in once), until the player signs out, PSN refuses it, a console is paired with
+/// another PSN account, the last PlayStation is removed or the app is deleted. The Keychain outlives a deleted app, the
+/// preferences do not: a Keychain record without
 /// the account in the preferences was left by an earlier installation and goes at the first start.
 public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
     /// Posted when internet play turns on or off, or its sign-in is kept, refused or signed out.
@@ -203,11 +204,21 @@ public final class PSNTokenStore: PSNSessionRecord, @unchecked Sendable {
         set { if let newValue { defaults.set(newValue, forKey: Self.pending) } else { defaults.removeObject(forKey: Self.pending) } }
     }
 
-    /// Keeps the tokens of internet play's sign-in (also pairing's, which asks for them only while it is on) and turns it on;
-    /// false when they cannot be kept (PsnTokenStore.signIn of DELOS for Android).
+    /// Takes Sony's sign-in for the account [accountID]: the tokens of internet play's sign-in (also pairing's, which asks for
+    /// them only while it is on) are kept and turn it on; false when there are none or they cannot be kept. A sign-in with
+    /// another PSN account whose tokens are not kept (internet play not asked for, or PSN gave none to keep) signs the old
+    /// account out (``signOut()``): internet play must never come back on with the sign-in of an account this device no
+    /// longer pairs with (PsnTokenStore.signIn of DELOS for Android).
     @discardableResult
-    public func keepSignIn(_ fresh: PSNTokens) -> Bool {
+    public func signedIn(_ fresh: PSNTokens?, accountID: [UInt8]) -> Bool {
         locked {
+            guard let fresh else {
+                if let kept = defaults.string(forKey: Self.account).flatMap({ try? PSAccountID.fromUserID($0) }), kept != accountID {
+                    DiagLog.i("PsRemote", "a console was paired with another PSN account: the kept sign-in of the old one goes")
+                    signOut()
+                }
+                return false
+            }
             generation += 1
             tokens = fresh
             guard tokens != nil else { return false }

@@ -208,7 +208,9 @@ Opt-in: PlayStation settings → Network → Play over the internet signs in to 
 (owner, 2026-12-12, as Android): turning it off only switches it off (`ps_psn` `enabled`) and keeps the sign-in; turning it on
 again reuses it (`PSNTokenStore.turnOn`, refreshed silently near the end of the access token) and opens the sign-in screen only
 when none is kept or PSN refuses the refresh (`PlayStationSettingsHelp.switchInternetPlay`). **Sign out of PSN** under the
-switch (shown while a sign-in is kept, after a confirmation) deletes it. The Keychain outlives a deleted app: a record whose
+switch (shown while a sign-in is kept, after a confirmation) deletes it, and so does a sign-in with another PSN account
+whose tokens are not kept (pairing while internet play is off, or no refresh token; `PSNTokenStore.signedIn`), so internet
+play never comes back on with another account's sign-in. The Keychain outlives a deleted app: a record whose
 account is missing from the `ps_psn` preferences was left by an earlier installation and is deleted at the first start. The
 start screen's line follows the switch (`isOn`), not the kept sign-in (`isSignedIn`). Only a PS5 uses
 it. `PSRoutes.plan` picks the routes of a start: a console found on this network takes the LAN alone; otherwise, with

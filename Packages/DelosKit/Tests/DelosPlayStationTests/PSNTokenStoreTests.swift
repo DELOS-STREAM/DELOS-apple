@@ -97,13 +97,39 @@ struct PSNTokenStoreTests {
         #expect(store.tokens == old)
     }
 
+    private func account(_ userID: String) -> [UInt8] { try! PSAccountID.fromUserID(userID) }
+
     @Test func pairingsSignInKeepsTheTokensAndTurnsInternetPlayOn() {
         store.tokens = tokens("access-1", now + 3_600_000)
         store.turnOff()
-        #expect(store.keepSignIn(tokens("access-2", now + 3_600_000)))
+        #expect(store.signedIn(tokens("access-2", now + 3_600_000), accountID: account("111")))
         #expect(store.isOn)
         keychain.broken = true
-        #expect(!store.keepSignIn(tokens("access-3", now + 3_600_000)))
+        #expect(!store.signedIn(tokens("access-3", now + 3_600_000), accountID: account("111")))
+        #expect(!store.isOn)
+    }
+
+    @Test func pairingWithAnotherAccountSignsTheOldOneOutAndTheSameAccountKeepsIt() {
+        store.tokens = tokens("access-1", now + 3_600_000, account: "111")
+        store.setConsoleDUID("aabbccddeeff", "duid-console")
+        store.turnOff()
+        // Pairing again with the kept sign-in's account (internet play off) keeps it for turning internet play on
+        #expect(!store.signedIn(nil, accountID: account("111")))
+        #expect(store.isSignedIn)
+        #expect(store.consoleDUID("aabbccddeeff") == "duid-console")
+        // Another account: the old account's sign-in and console matches go, so internet play cannot come back on with them
+        #expect(!store.signedIn(nil, accountID: account("222")))
+        #expect(!store.isSignedIn)
+        #expect(store.tokens == nil)
+        #expect(store.consoleDUID("aabbccddeeff") == nil)
+        #expect(!store.turnOn { Issue.record("refreshed the old account's sign-in"); return $0 })
+    }
+
+    @Test func anotherAccountWhoseTokensCannotBeKeptAlsoSignsTheOldOneOut() {
+        store.tokens = tokens("access-1", now + 3_600_000, account: "111")
+        // Internet play asked for, but PSN gave no refresh token for the new account: the console still pairs with it
+        #expect(!store.signedIn(nil, accountID: account("222")))
+        #expect(!store.isSignedIn)
         #expect(!store.isOn)
     }
 

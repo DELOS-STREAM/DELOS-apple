@@ -80,16 +80,14 @@ import SwiftUI
         let ticked = step == .account && internetTicked
         work = Task {
             do {
-                let id: [UInt8]
-                var kept = false
-                if let duid {
-                    // Pairing never fails for internet play: an answer that cannot keep a sign-in still gives the account id
-                    let (tokens, account) = try await PSNAuth.signIn(code: code, duid: duid)
-                    if let tokens { kept = PSNTokenStore.shared.keepSignIn(tokens) }
-                    id = account
+                // Pairing never fails for internet play: an answer that cannot keep a sign-in still gives the account id
+                let (tokens, id): (PSNTokens?, [UInt8]) = if let duid {
+                    try await PSNAuth.signIn(code: code, duid: duid)
                 } else {
-                    id = try await PSAccount().accountID(code: code)
+                    try await (nil, PSAccount().accountID(code: code))
                 }
+                // Kept tokens turn internet play on; another account without them signs the old one out
+                let kept = PSNTokenStore.shared.signedIn(tokens, accountID: id)
                 guard !Task.isCancelled else { return }
                 store.accountID = PSAccountID.toBase64(id)
                 if step == .internetSignIn { busy = false; internetKept?(kept); return }
