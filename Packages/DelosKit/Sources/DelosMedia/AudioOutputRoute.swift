@@ -24,6 +24,9 @@ public struct AudioOutputRoute: Sendable, Equatable {
     /// A plain stereo output (nothing known yet, or a Mac without an output device).
     public static let stereo = AudioOutputRoute(ports: [], channels: 2, spatialAudio: false)
 
+    /// The built-in speakers' port (`AVAudioSession.Port.builtInSpeaker`).
+    public static let builtInSpeaker = "Speaker"
+
     /// The route now. On the Mac: the default output device's channels and transport (``MacAudioDevice``); it never reads as
     /// spatial there, because no public macOS API tells (the system still spatializes a surround stream on AirPods).
     public static var current: AudioOutputRoute {
@@ -40,10 +43,11 @@ public struct AudioOutputRoute: Sendable, Equatable {
         #endif
     }
 
-    /// The system can spatialize a stream of [channels] here: it goes to the system renderer
-    /// (``AudioRendererPath/choose(channels:systemRendererAvailable:)``) and the route spatializes multichannel content.
+    /// A stream of [channels] is spatialized here: the route spatializes multichannel content and the stream's renderer
+    /// (``AudioRendererPath/choose(channels:route:isMac:systemRendererAvailable:)``) hands it the channels.
     public func spatializes(channels: Int, systemRendererAvailable: Bool = AudioRendererPath.systemRendererAvailable) -> Bool {
-        spatialAudio && AudioRendererPath.choose(channels: channels, systemRendererAvailable: systemRendererAvailable) == .system
+        spatialAudio
+            && AudioRendererPath.choose(channels: channels, route: self, systemRendererAvailable: systemRendererAvailable) != .engine
     }
 
     /// What Surround's Auto choice gives on this route (Android `SurroundAuto.decide`).

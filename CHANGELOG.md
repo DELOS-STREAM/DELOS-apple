@@ -71,9 +71,9 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
 - **PyroWave**: Choose PyroWave as the codec for a sharp, low-latency picture from a Vibepollo PC on a fast network, with
   sharper colour (4:4:4) as an option. Needs an iPhone 12, iPad Air 4, Apple TV 4K (3rd generation), an M1 Mac or newer.
   In Picture in Picture on iPhone and iPad the PyroWave picture pauses until you return.
-- **Surround and spatial audio**: 5.1 and 7.1 streams keep every channel: spatial audio on AirPods, virtual surround on
-  the built-in speakers and real channels on HDMI or AirPlay. Auto picks 7.1, 5.1 or stereo for your output and shows
-  what you get.
+- **Surround and spatial audio**: 5.1 and 7.1 streams keep every channel: spatial audio on AirPods, clean virtual
+  surround with little delay on the built-in speakers and real channels on HDMI or AirPlay. Auto picks 7.1, 5.1 or
+  stereo for your output and shows what you get.
 - **Frame pacing**: Choose how frames reach the screen: Lowest latency (the default), Balanced, Balanced with FPS limit,
   Smoothest video, Fast V-Sync, or Phase lock for PC streams.
 - **Stream statistics**: The Overlay tile shows a full glass panel with every step from the network to the screen and a

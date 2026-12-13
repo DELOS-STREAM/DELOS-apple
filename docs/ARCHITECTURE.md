@@ -1209,8 +1209,8 @@ Android reads it, anything unknown is stereo) is asked of the host by `StreamPla
 (`surroundAudioInfo`) and the core's configuration. Auto (`"auto"`, Android `SurroundAuto.decide`) is resolved when the
 stream starts from `AudioOutputRoute.current`: 7.1 when the route plays eight channels
 (`maximumOutputNumberOfChannels`) or the system spatializes 7.1 there, 5.1 for six channels or spatialized 5.1, otherwise
-stereo. The system spatializes a surround stream where it goes to the system renderer (below) and a port of the route has
-`isSpatialAudioEnabled` (AirPods, Beats, the built-in speakers of recent iPhones and iPads). On the Mac the route is the
+stereo. The stream is spatialized where a port of the route has `isSpatialAudioEnabled` (AirPods, Beats, the built-in
+speakers of recent iPhones and iPads) and its path (below) hands the spatializer every channel. On the Mac the route is the
 default output device's channels (Core Audio, `MacAudioDevice`); it never reads as spatial there, because no public macOS
 API tells whether the device spatializes (technical limit). The
 Auto choice names what the current output gives ("Auto (7.1 · spatial audio)", "Auto (stereo)"):
@@ -1218,24 +1218,42 @@ Auto choice names what the current output gives ("Auto (7.1 · spatial audio)", 
 notifications (on the Mac the default output device's changes), and Settings and the per-game settings read it while they are open. The host's Opus multistream (four
 streams for 5.1, five for 7.1) decodes in Windows' order, which the formats name with the WAVE 5.1 and 7.1 layouts.
 
-A stereo stream (every PlayStation stream) and the fallback play through the engine: on iOS and
+A surround stream takes the path its route needs (`AudioRendererPath.choose`), chosen at the start and again whenever
+the route or its spatial audio changes (a route that wants another path reads as stopped to the restarter, which moves
+the stream; the log says `Audio renderer now: ...`). Stereo (every PlayStation stream) always keeps the engine. On iOS,
+iPadOS and tvOS a surround stream plays every channel through the engine on an output with that many channels (HDMI,
+AirPlay receivers), goes through the engine's spatial mixer on built-in speakers that spatialize, to the system renderer
+on spatial headphones, and is mixed down by the engine elsewhere (wired headphones, spatial audio off). The Mac keeps the
+system renderer for every surround stream.
+
+The engine: on iOS and
 tvOS the audio session is asked for up to that many output channels (`setPreferredOutputNumberOfChannels`; HDMI and
 AirPlay receivers give more than two only when asked), and when the route's output does not name its speakers itself,
 the main mixer feeds it in a format whose labels are the route's (`AVAudioSessionChannelDescription.channelLabel`), so
 each channel reaches the speaker of its name whatever order the route has. On fewer speakers the mixer mixes the layout
-down (built-in speakers, headphones), as Android's audio framework does with a 5.1 `AudioTrack`. The route is applied
+down, as Android's audio framework does with a 5.1 `AudioTrack`. The route is applied
 again whenever the engine restarts after a route change.
 
-A 5.1 or 7.1 stream on every platform plays through the system renderer instead (`AudioRendererPath.choose`,
-`SystemAudioRenderer`): an `AVSampleBufferAudioRenderer` on an `AVSampleBufferRenderSynchronizer`, fed interleaved float
+The spatial mixer (`AudioRendererPath.spatialMixer`, `AudioOutput.connectSource`) is Apple's AUSpatialMixer as
+`AVAudioEnvironmentNode` between the source node and the main mixer (Apple sample "Generating spatial audio from a
+multichannel audio stream"): the stream is an ambience bed (`AVAudio3DMixingSourceMode.ambienceBed`) whose channels are
+far-field sources placed by its WAVE layout, rendered with the automatic algorithm for the automatic output type (the
+built-in speakers' virtual surround) to two channels at the stream's rate. It keeps the engine's latency (the 60 ms ring
+and the 5 ms I/O buffer). Checked on this Mac with a 7.1 tone per channel captured from BlackHole: each channel lands
+on its side, and a steady tone through it has no dropouts.
+
+The system renderer (`SystemAudioRenderer`) plays spatial headphones and the Mac: an `AVSampleBufferAudioRenderer` on
+an `AVSampleBufferRenderSynchronizer`, fed interleaved float
 with the WAVE layout, and on iOS, iPadOS and tvOS the session marked `setSupportsMultichannelContent(true)` for the
 stream. macOS has no such session flag; since macOS 12 the renderer spatializes multichannel content by default
 (`allowedAudioSpatializationFormats`, Apple WWDC21 "Immerse your app in Spatial Audio"), with the user's choice on
 AirPods. Technical limit
-(Apple): the system spatializes only multichannel content handed to this renderer (or `AVPlayer`); an engine's output
-reaches it already mixed down to the route's two channels. So with the system renderer the device renders every
-channel itself: spatial audio with the Control Center choice (Off, Fixed, Head Tracked) on AirPods, virtual surround on
-the built-in speakers, every channel on HDMI and AirPlay receivers. Android's spatializer takes the same decision there
+(Apple): the system's own spatial audio (head tracking and the Control Center choice: Off, Fixed, Head Tracked) takes
+only multichannel content handed to this renderer (or `AVPlayer`); an engine's output reaches it already mixed down to
+the route's two channels, and the spatial mixer's head tracking would need the head-pose entitlement and
+`AVGameBypassSystemSpatialAudio`, which removes that Control Center choice for every stream. So on AirPods the
+renderer keeps the system's spatial audio, where most of the delay is Bluetooth's own. Android's spatializer takes the
+same decision there
 from its `AudioTrack`. Each decoded block is enqueued at once as one sample buffer; `AudioTimeline` places it on the
 synchronizer's clock. That clock is the audible time (it follows the output device: on the Mac it stays at zero for
 about 115 ms after `setRate` while the device starts), and the renderer drops a block that reaches it later than the
@@ -1256,8 +1274,18 @@ average lead over its audible clock: how long after the video the sound is heard
 delay can be compared with the engine's. The log has the route, `isSpatialAudioEnabled`, the output latency and the
 lead (`System renderer started: ...`), and every five seconds while playing `System audio 5 s: ...` with the blocks,
 underruns, stale and full drops, the lead, the average lead and the output latency. Not verified on a device: whether
-the renderer needs more than the session's output latency on AirPods (the adaptive raise covers it), and the extra
-gain other apps needed after the spatializer.
+the renderer needs more than the session's output latency on AirPods (the adaptive raise covers it; the owner heard no
+crackling there), and the extra gain other apps needed after the spatializer.
+
+Why the built-in speakers left the system renderer (owner's iPad Pro, 2026-12-13, 7.1 with spatial audio on the
+speakers: constant crackling, though the log showed no underrun or drop). Technical limit (Apple): the renderer takes
+each block well before its time and cuts a block that reaches it later; how early is its own business. On the speakers
+the route reports 16 ms, DELOS kept blocks about 104 ms ahead, and it still crackled; 250 ms ahead was clean. Nothing
+tells DELOS how early is enough: on the device the renderer copies every block the moment it is enqueued (so the block's
+release says nothing), its clock runs on when it starves (checked on this Mac), and
+`hasSufficientMediaDataForReliablePlaybackStart` turns true only after a fixed 505 ms queued (this Mac and the iOS 27
+simulator alike), a start-up reserve for AirPlay, not the minimum; syncing the picture to that clock would add the same
+to the input lag. So the built-in speakers take the spatial mixer in the engine, which has no hidden pipeline.
 
 `WatchdogVideoRenderer` decorates the renderer without changing its files. Actual cumulative presentation counters
 come through `VideoPresentationProgress` (the existing display-layer metrics adapter or a conforming Metal renderer).

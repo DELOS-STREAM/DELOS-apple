@@ -5,13 +5,27 @@ import Testing
 
 /// The system renderer for surround streams (``SystemAudioRenderer``) and the choices around it.
 @Suite struct SystemAudioRendererTests {
-    /// Only a surround stream leaves the engine, on every platform, the Mac too (macOS 12 spatializes the renderer's
-    /// multichannel content); stereo (every PlayStation stream) keeps it.
-    @Test func onlySurroundGoesToTheSystemRenderer() {
-        #expect(AudioRendererPath.choose(channels: 8) == .system)
-        #expect(AudioRendererPath.choose(channels: 6) == .system)
-        #expect(AudioRendererPath.choose(channels: 2) == .engine)
-        #expect(AudioRendererPath.choose(channels: 8, systemRendererAvailable: false) == .engine)
+    /// Stereo keeps the engine. On iOS, iPadOS and tvOS surround plays every channel through the engine where the output
+    /// has them, goes through the spatial mixer on built-in speakers that spatialize (the system renderer crackled there),
+    /// to the system renderer on spatial headphones, and is mixed down elsewhere. The Mac keeps the system renderer.
+    @Test func surroundTakesThePathItsRouteNeeds() {
+        let speakers = AudioOutputRoute(ports: ["Speaker"], channels: 2, spatialAudio: true)
+        let airPods = AudioOutputRoute(ports: ["BluetoothA2DPOutput"], channels: 2, spatialAudio: true)
+        let hdmi = AudioOutputRoute(ports: ["HDMIOutput"], channels: 8, spatialAudio: false)
+        let wired = AudioOutputRoute(ports: ["Headphones"], channels: 2, spatialAudio: false)
+        func path(_ channels: Int, _ route: AudioOutputRoute, mac: Bool = false) -> AudioRendererPath {
+            AudioRendererPath.choose(channels: channels, route: route, isMac: mac)
+        }
+        #expect(path(2, speakers) == .engine)
+        #expect(path(8, speakers) == .spatialMixer)
+        #expect(path(6, speakers) == .spatialMixer)
+        #expect(path(8, airPods) == .system)
+        #expect(path(8, hdmi) == .engine)
+        #expect(path(8, AudioOutputRoute(ports: ["HDMIOutput"], channels: 6, spatialAudio: false)) == .engine)
+        #expect(path(8, wired) == .engine)
+        #expect(path(8, speakers, mac: true) == .system)
+        #expect(path(2, airPods, mac: true) == .engine)
+        #expect(AudioRendererPath.choose(channels: 8, route: airPods, isMac: false, systemRendererAvailable: false) == .engine)
     }
 
     /// The renderer gets interleaved float with the host's WAVE layout, so the system knows which speaker each channel is.

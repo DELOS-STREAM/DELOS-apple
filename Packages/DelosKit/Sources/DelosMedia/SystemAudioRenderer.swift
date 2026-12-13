@@ -5,25 +5,49 @@ import Foundation
 
 /// Which renderer plays a stream's sound.
 public enum AudioRendererPath: String, Sendable, Equatable {
-    /// `AVAudioEngine` with a source node pulling from ``AudioRing``: stereo streams, PlayStation, the Mac, and the fallback.
+    /// `AVAudioEngine` with a source node pulling from ``AudioRing``: stereo streams, PlayStation, surround on an output
+    /// with every channel (HDMI, AirPlay receivers, a multichannel interface) or mixed down where nothing spatializes, and
+    /// the fallback.
     case engine
-    /// ``SystemAudioRenderer``: the system's own renderer, which keeps every channel of a surround stream.
+    /// The engine with Apple's spatial mixer (`AVAudioEnvironmentNode`, which wraps AUSpatialMixer, the stream as an
+    /// ambience bed with the automatic rendering algorithm): surround spatialized for the built-in speakers, with the
+    /// engine's latency.
+    case spatialMixer
+    /// ``SystemAudioRenderer``: the system's own renderer, which keeps every channel so the system spatializes it.
     case system
 
-    /// The renderer for a stream of [channels]. Technical limit (Apple): the system renders spatial audio (AirPods head
-    /// tracking, virtual surround on the built-in speakers, the Control Center Off / Fixed / Head Tracked choice) only for
-    /// multichannel content an `AVSampleBufferAudioRenderer` hands it; an engine's output reaches it already mixed down to
-    /// the route's two channels. So a surround stream goes to the system renderer on every platform (iOS, iPadOS and tvOS
-    /// announce it with `setSupportsMultichannelContent`; macOS 12 and later spatialize the renderer's multichannel content
-    /// by default), and everything else keeps the engine. A PlayStation stream is stereo (the console sends no more), so it
-    /// always keeps the engine.
-    public static func choose(channels: Int, systemRendererAvailable: Bool = AudioRendererPath.systemRendererAvailable) -> Self {
-        channels > 2 && systemRendererAvailable ? .system : .engine
+    /// The renderer for a stream of [channels] on [route]. Stereo (every PlayStation stream) keeps the engine. Surround
+    /// on an output with that many channels plays every channel through the engine. Where the route spatializes
+    /// (`AVAudioSessionPortDescription.isSpatialAudioEnabled`), the built-in speakers get the spatial mixer and
+    /// headphones (AirPods, Beats) the system renderer, so the system's spatial audio with head tracking and the Control
+    /// Center choice (Off, Fixed, Head Tracked) stays theirs; most of their delay is Bluetooth's own. Elsewhere the engine
+    /// mixes the stream down. The Mac keeps the system renderer for every surround stream (macOS spatializes its
+    /// multichannel content on AirPods by itself).
+    ///
+    /// Technical limit (Apple): the system renderer does not suit the built-in speakers. It takes each block well before
+    /// its time (with spatial audio on the iPad's speakers more than the 104 ms DELOS gave it, though the route reports
+    /// 16 ms) and cuts a block that comes later, heard as constant crackling; on the device it copies every block the
+    /// moment it is enqueued and its clock runs on when it starves, so nothing shows a cut block, and its own measure
+    /// (`hasSufficientMediaDataForReliablePlaybackStart`) asks for a fixed 505 ms before it starts. The spatial mixer in
+    /// the engine has no such pipeline.
+    public static func choose(channels: Int, route: AudioOutputRoute, isMac: Bool = AudioRendererPath.isMac,
+                              systemRendererAvailable: Bool = AudioRendererPath.systemRendererAvailable) -> Self {
+        guard channels > 2 else { return .engine }
+        if isMac { return systemRendererAvailable ? .system : .engine }
+        if route.channels >= channels || !route.spatialAudio { return .engine }
+        if route.ports.contains(AudioOutputRoute.builtInSpeaker) { return .spatialMixer }
+        return systemRendererAvailable ? .system : .engine
     }
 
     /// Whether this platform can hand multichannel content to the system's spatial renderer: every platform DELOS for Apple
     /// runs on (`AVSampleBufferAudioRenderer.allowedAudioSpatializationFormats`: iOS and tvOS 15, macOS 12).
     public static let systemRendererAvailable = true
+
+    #if os(macOS)
+    public static let isMac = true
+    #else
+    public static let isMac = false
+    #endif
 }
 
 /// What the stream's sound does now, for the statistics overlay's audio readings and the log.
@@ -31,8 +55,8 @@ public struct AudioPlaybackState: Sendable, Equatable {
     /// The stream's channels: 2, 6 (5.1) or 8 (7.1).
     public var channels: Int
     public var path: AudioRendererPath
-    /// The system renders this stream as spatial audio: the system renderer plays it and the route can spatialize
-    /// multichannel content with the user's permission (`AVAudioSessionPortDescription.isSpatialAudioEnabled`).
+    /// The stream is heard as spatial audio: the spatial mixer renders it, or the system renderer plays it on a route
+    /// that spatializes multichannel content with the user's permission (`isSpatialAudioEnabled`).
     public var spatial: Bool
     /// The sound queued in DELOS and in the renderer ahead of the output, milliseconds (the engine's ring and I/O buffer,
     /// or how far ahead of the system renderer's audible clock each block is enqueued: how long after the video it is

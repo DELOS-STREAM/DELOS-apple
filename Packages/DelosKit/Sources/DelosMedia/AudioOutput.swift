@@ -8,9 +8,10 @@ import UIKit
 
 /// Plays the stream's audio: the core's Opus packets are decoded on the core's audio thread into an ``AudioRing``,
 /// and an `AVAudioEngine` source node pulls them on its render thread. The ring holds at most 60 ms, so a burst from
-/// the network cannot build up delay. A surround stream on iOS, iPadOS and tvOS goes to the system's renderer instead
-/// (``SystemAudioRenderer``, ``AudioRendererPath``), which keeps every channel so the system can spatialize it; the engine
-/// takes over if that renderer keeps failing.
+/// the network cannot build up delay. A surround stream takes the path its route needs (``AudioRendererPath``): every
+/// channel through the engine, the engine's spatial mixer on the built-in speakers, or the system's renderer on
+/// spatial headphones and on the Mac, which keeps every channel so the system can spatialize it; the path follows the
+/// route, and the engine takes over if the system renderer keeps failing.
 ///
 /// The core calls `setup`, `start`, `decodeAndPlay`, `stop` and `cleanup` one after another, never at the same time
 /// (its audio thread, after the start on another thread has finished `setup`); the state they share is therefore
@@ -36,6 +37,8 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     /// engine, which ``usesSystem`` marks for the decoder thread.
     private var system: SystemAudioRenderer?
     private let usesSystem = Atomic<Bool>(false)
+    /// The engine renders through the spatial mixer (``AudioRendererPath/spatialMixer``).
+    private let spatialMixer = Atomic<Bool>(false)
     /// Rebuilds of the system renderer this stream; after ``systemRebuildLimit`` the engine plays instead.
     private var systemRebuilds = 0
     static let systemRebuildLimit = 3
@@ -94,15 +97,17 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         // The ring stays interleaved, as the decoder writes it; the render block splits it into the channels.
         guard let format = Self.format(sampleRate: Double(opus.sampleRate), channels: channels) else { return false }
         outputGate?.updateFromCurrentRoute()
-        if AudioRendererPath.choose(channels: channels) == .system,
-           let system = SystemAudioRenderer(sampleRate: opus.sampleRate, channels: channels) {
+        let path = AudioRendererPath.choose(channels: channels, route: .current)
+        if path == .system, let system = SystemAudioRenderer(sampleRate: opus.sampleRate, channels: channels) {
             self.system = system
             usesSystem.store(true, ordering: .releasing)
             Self.announceMultichannel(true)
             DiagLog.i("Audio", "Audio renderer: system, channels=\(channels) \(SystemAudioRenderer.routeText())")
         } else {
-            self.engine = Self.makeEngine(format: format, ring: ring, gate: outputGate)
-            DiagLog.i("Audio", "Audio renderer: engine, channels=\(channels)")
+            let spatial = path == .spatialMixer
+            self.engine = Self.makeEngine(format: format, ring: ring, gate: outputGate, spatial: spatial)
+            spatialMixer.store(spatial, ordering: .releasing)
+            DiagLog.i("Audio", "Audio renderer: engine, channels=\(channels) spatial=\(spatial ? 1 : 0) \(SystemAudioRenderer.routeText())")
         }
         observe(ring: ring, format: format)
         return true
@@ -122,12 +127,11 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         #endif
     }
 
-    private static func makeEngine(format: AVAudioFormat, ring: AudioRing, gate: AudioOutputGate?) -> AVAudioEngine {
+    private static func makeEngine(format: AVAudioFormat, ring: AudioRing, gate: AudioOutputGate?, spatial: Bool) -> AVAudioEngine {
         let engine = AVAudioEngine()
         let source = AVAudioSourceNode(format: format, renderBlock: renderBlock(ring: ring, gate: gate))
         engine.attach(source)
-        engine.connect(source, to: engine.mainMixerNode, format: format)
-        routeOutput(of: engine, channels: ring.channels)
+        routeOutput(of: engine, channels: ring.channels, spatial: spatial)
         return engine
     }
 
@@ -135,9 +139,10 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     /// `CHANNEL_OUT_7POINT1_SURROUND`, AndroidAudioRenderer.java:72-92): the route is asked for up to [channels]
     /// channels (HDMI and AirPlay receivers have more than two only when asked), and the main mixer feeds the output in
     /// a format that names the route's speakers. The mixer then places each channel of the stream by its label; on a
-    /// route with fewer speakers (built-in speakers, headphones) it mixes the layout down to them, as Android's audio
-    /// framework mixes a 5.1 track down to stereo. Called again when the route changes.
-    static func routeOutput(of engine: AVAudioEngine, channels: Int) {
+    /// route with fewer speakers (headphones) it mixes the layout down to them, as Android's audio framework mixes a
+    /// 5.1 track down to stereo. With [spatial] the stream goes through the spatial mixer first
+    /// (``connectSource(_:in:spatial:)``). Called again when the route changes.
+    static func routeOutput(of engine: AVAudioEngine, channels: Int, spatial: Bool) {
         var speakers: [AudioChannelLabel] = []
         #if !os(macOS)
         let session = AVAudioSession.sharedInstance()
@@ -146,9 +151,34 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         }
         speakers = session.currentRoute.outputs.flatMap { $0.channels ?? [] }.map(\.channelLabel)
         #endif
+        if let source = engine.attachedNodes.lazy.compactMap({ $0 as? AVAudioSourceNode }).first {
+            connectSource(source, in: engine, spatial: spatial && channels > 2)
+        }
         if let output = outputFormat(hardware: engine.outputNode.outputFormat(forBus: 0), speakers: speakers) {
             engine.connect(engine.mainMixerNode, to: engine.outputNode, format: output)
         }
+    }
+
+    /// Connects the stream's source to the main mixer, or with [spatial] through Apple's spatial mixer
+    /// (`AVAudioEnvironmentNode`, AUSpatialMixer; Apple sample "Generating spatial audio from a multichannel audio stream"):
+    /// every channel is a far-field source of an ambience bed placed by the stream's layout, and the automatic rendering
+    /// algorithm with the automatic output type renders it for the output (the built-in speakers' virtual surround,
+    /// binaural on headphones). Its two channels then go to the main mixer at the stream's rate.
+    static func connectSource(_ source: AVAudioSourceNode, in engine: AVAudioEngine, spatial: Bool) {
+        let format = source.outputFormat(forBus: 0)
+        let attached = engine.attachedNodes.lazy.compactMap { $0 as? AVAudioEnvironmentNode }.first
+        guard spatial, let stereo = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 2) else {
+            if let attached { engine.detach(attached) }
+            engine.connect(source, to: engine.mainMixerNode, format: format)
+            return
+        }
+        let environment = attached ?? AVAudioEnvironmentNode()
+        if attached == nil { engine.attach(environment) }
+        engine.connect(source, to: environment, format: format)
+        source.sourceMode = .ambienceBed
+        source.renderingAlgorithm = .auto
+        environment.outputType = .auto
+        engine.connect(environment, to: engine.mainMixerNode, format: stereo)
     }
 
     /// The format between the main mixer and an output of more than two channels that does not name its speakers (no
@@ -181,10 +211,19 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         return kind != kAudioChannelLayoutTag_DiscreteInOrder && kind != kAudioChannelLayoutTag_Unknown
     }
 
+    /// The path a stream of [channels] wants on the current route (``AudioRendererPath/choose``); the system renderer
+    /// is given up after ``systemRebuildLimit`` rebuilds.
+    private func wantedPath(channels: Int) -> AudioRendererPath {
+        guard channels > 2 else { return .engine }
+        let path = AudioRendererPath.choose(channels: channels, route: .current)
+        return path == .system && systemRebuilds > Self.systemRebuildLimit ? .engine : path
+    }
+
     /// Starts the engine again when the system stopped it (route or device change, interruption); the new route gets
-    /// the stream's speakers first (``routeOutput(of:channels:)``). The system renderer follows the route itself; it is
-    /// rebuilt when it failed, its clock stalled or media services were reset, and after ``systemRebuildLimit`` rebuilds
-    /// the engine plays instead.
+    /// the stream's speakers first (``routeOutput(of:channels:spatial:)``). A route that wants another path (the speakers
+    /// after AirPods, or back) reads as stopped, so the restart moves the stream there. The system renderer follows the
+    /// route itself; it is rebuilt when it failed, its clock stalled or media services were reset, and after
+    /// ``systemRebuildLimit`` rebuilds the engine plays instead.
     private func observe(ring: AudioRing, format: AVAudioFormat) {
         let outputGate = outputGate
         #if !os(macOS)
@@ -196,7 +235,11 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         #endif
         let restarter = AudioRestarter(isRunning: { [weak self] in
             guard let self else { return false }
-            if self.usesSystem.load(ordering: .acquiring) { return self.system?.isRunning == true }
+            let path = self.wantedPath(channels: ring.channels)
+            let usesSystem = self.usesSystem.load(ordering: .acquiring)
+            if (path == .system) != usesSystem { return false }
+            if usesSystem { return self.system?.isRunning == true }
+            if (path == .spatialMixer) != self.spatialMixer.load(ordering: .acquiring) { return false }
             return self.engine?.isRunning == true
         }, activate: {
             #if !os(macOS)
@@ -210,13 +253,35 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             #endif
             return true
         }, restart: { [weak self] in
-            if let self, self.usesSystem.load(ordering: .acquiring), let system = self.system {
+            guard let self else { return false }
+            let path = self.wantedPath(channels: ring.channels)
+            if path == .system,
+               let system = self.system ?? SystemAudioRenderer(sampleRate: self.sampleRate, channels: ring.channels) {
+                if !self.usesSystem.load(ordering: .acquiring) {
+                    self.engine?.stop()
+                    self.system = system
+                    self.usesSystem.store(true, ordering: .releasing)
+                    Self.announceMultichannel(true)
+                    DiagLog.i("Audio", "Audio renderer now: system \(SystemAudioRenderer.routeText())")
+                }
                 system.start()
                 return system.isRunning
             }
-            guard let engine = self?.engine else { return false }
+            if self.usesSystem.load(ordering: .acquiring) {
+                self.system?.stop()
+                self.usesSystem.store(false, ordering: .releasing)
+                Self.announceMultichannel(false)
+            }
+            let spatial = path == .spatialMixer
+            let engine = self.engine ?? Self.makeEngine(format: format, ring: ring, gate: outputGate, spatial: spatial)
+            self.engine = engine
+            if self.spatialMixer.exchange(spatial, ordering: .acquiringAndReleasing) != spatial {
+                DiagLog.i("Audio", "Audio renderer now: engine spatial=\(spatial ? 1 : 0) \(SystemAudioRenderer.routeText())")
+            }
             outputGate?.updateFromCurrentRoute()
-            Self.routeOutput(of: engine, channels: ring.channels)
+            // A route change can leave the engine running in the old graph
+            if engine.isRunning { engine.stop() }
+            Self.routeOutput(of: engine, channels: ring.channels, spatial: spatial)
             do {
                 try engine.start()
                 return engine.isRunning
@@ -255,7 +320,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                     self.usesSystem.store(false, ordering: .releasing)
                     Self.announceMultichannel(false)
                 }
-                let engine = Self.makeEngine(format: format, ring: ring, gate: outputGate)
+                let spatial = self.wantedPath(channels: ring.channels) == .spatialMixer
+                let engine = Self.makeEngine(format: format, ring: ring, gate: outputGate, spatial: spatial)
+                self.spatialMixer.store(spatial, ordering: .releasing)
                 self.engine = engine
                 try engine.start()
                 DiagLog.i("Audio", "Rebuilt audio engine and source node")
@@ -322,7 +389,8 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         }
         watch(AVAudioSession.spatialPlaybackCapabilitiesChangedNotification, object: session) { _ in
             DiagLog.i("Audio", "Spatial playback capabilities changed: \(SystemAudioRenderer.routeText())")
-            return nil
+            // Spatial audio turned on or off can move a surround stream to another path
+            return .routeChange
         }
         #endif
         #if os(iOS) || os(tvOS)
@@ -420,6 +488,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         system?.stop()
         if usesSystem.load(ordering: .acquiring) { Self.announceMultichannel(false) }
         usesSystem.store(false, ordering: .releasing)
+        spatialMixer.store(false, ordering: .releasing)
         #if !os(macOS)
         // Give the sound back to what played before the stream
         if managesAudioSession {
@@ -455,7 +524,8 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         #if !os(macOS)
         delay += AVAudioSession.sharedInstance().ioBufferDuration * 1000
         #endif
-        return AudioPlaybackState(channels: ring.channels, path: .engine, spatial: false,
+        let spatial = spatialMixer.load(ordering: .acquiring)
+        return AudioPlaybackState(channels: ring.channels, path: spatial ? .spatialMixer : .engine, spatial: spatial,
                                   delayMilliseconds: ring.activity.callbacks > 0 ? delay : nil)
     }
 
