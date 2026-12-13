@@ -256,10 +256,10 @@ final class MetalUpscaler {
         }
         guard let output, let encoder = cache.computeEncoder(.pearl, commandBuffer: commandBuffer) else { return nil }
         // The debug comparison switch (PearlNetSwitch) changes the net live: Pearl starts again with it
-        let oldNet = PearlNetSwitch.oldNet
-        if pearl.oldNet != oldNet {
+        let netChoice = PearlNetSwitch.net
+        if pearl.netChoice != netChoice {
             pearl.releaseResources()
-            pearl = MetalPearl(cache: cache, oldNet: oldNet)
+            pearl = MetalPearl(cache: cache, netChoice: netChoice)
         }
         let encoded = pearl.encode(
             source: source, into: output, sharpness: sharpness, hdr: hdr, qn: qn, frame: frame, encoder: encoder)

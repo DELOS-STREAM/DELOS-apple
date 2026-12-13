@@ -268,9 +268,9 @@ import Testing
         let s100 = Self.largestStepAcross(Self.pearl(soft, 48, 32, 1))
         #expect(s0 > upscaled * 1.3, "Sharpness 0: \(s0 / upscaled)")
         #expect(s100 > s0 * 1.05, "Sharpness 100: \(s100 / s0)")
-        // On the smallest screen Nacre sharpens less on its own, but still sharpens
+        // Nacre 2 picks its sharpening by the same perceptual measure on every screen: the smallest one still gets it
         let small = Self.largestStepAcross(Self.pearl(soft, 48, 32, 0, display: Self.displayHeights[0]))
-        #expect(small > upscaled * 1.1 && small < s0, "small screen: \(small / upscaled)")
+        #expect(small > upscaled * 1.1, "small screen: \(small / upscaled)")
     }
 
     @Test func anImpulseGainsContrastWithAShallowRing() {

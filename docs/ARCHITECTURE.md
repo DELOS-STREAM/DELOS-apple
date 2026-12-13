@@ -713,7 +713,7 @@ output size, so Pearl also runs for a stream as large as the picture or larger, 
 steps on their PQ or HLG code values; the net gets the HDR flag from the drawing's colour conversion
 (`ColorConversion.isHDR`; Android: the DELOS output's HDR state).
 
-The net, **Nacre** since 2026-12-13 (the name is never translated), has its weights in `nacre.json`, a DelosMedia resource
+The net, **Nacre** since 2026-12-13 (the name is never translated; its second version Nacre 2 since the same day), has its weights in `nacre.json`, a DelosMedia resource
 that is byte for byte Android's `assets/delos/nacre.json` (written there by `tools/pearl/export_weights.py`;
 `NacreNet.parse` refuses another format or shape). A retrained net of the same layout swaps in by replacing it and
 `Fixtures/nacre_golden.json` with Android's. A gap against Android: Android
@@ -724,13 +724,13 @@ head; layer 1 with its ten feature columns only and no bias) and the channel and
 loops as fixed as Android's constants do. Without the weights Pearl draws nothing (the drawing fails; sixty in a row switch
 the upscaler off).
 
-The shipped net is Nacre (weights format 3: thirteen inputs, the last three named `q`, `scale` and `out`). Its three
+The shipped net is Nacre 2 (weights format 3: thirteen inputs, the last three named `q`, `scale` and `out`). Its three
 inputs that are constant over a frame fold into layer 1's bias on the CPU once per frame (`NacreNet.l1Bias`: b[c] +
 W[c][q] qn + W[c][scale] sn + W[c][out] on), which `MetalPearl` hands `pearlNetFeatures` as bytes (buffer 2, one float per channel; Android: the
 features pass's `l1Bias` uniform), so the kernels' per-pixel work is unchanged. The scale input is sn =
 clamp((output height / stream height − 1.5) × 2, −1, 3) (0 at 1.5 ×, 1 at 2 ×; 1:1 and downscales as 1 ×), from the size of
 Pearl's output; the output-height input on = clamp(2 log₂(output height / 1440), −2, 2) (`NacreNet.on`) from the same
-height, so Nacre backs off on small screens by itself. The bit-rate input is qn = clamp((log₂ bpp + 3) / 3, −1.5, 1.5) (0 at 0.125 bits per pixel, 1 at 1), of
+height (Nacre 2 was trained to pick about the same crispness on every screen size; Android's docs/PEARL.md "Nacre"). The bit-rate input is qn = clamp((log₂ bpp + 3) / 3, −1.5, 1.5) (0 at 0.125 bits per pixel, 1 at 1), of
 the bits per stream pixel `PearlQuality` measures as the net was trained: the sizes of the last 30 frames (I-frames
 included; the decode units of one frame add up to that frame), bits over frames × stream pixels, kept within 0.01–0.3 bpp
 (`NacreNet.qMinBpp`, `qMaxBpp`; near-clean PC streams run as at 37 Mbps at 1080p60). Before the first frame the configured
@@ -743,11 +743,13 @@ drawing thread reads its `qn` (an atomic float) for each upscale. `PearlQualityT
 bit-rate step; `PearlFilterTests` runs black, flat, halo and letterbox at qn −1.5, 0 and 1.5 (black, white and flat also
 at the smallest output, 1440 and 2160); `PearlTests` compares the kernels with the reference at several qn.
 
-Debug builds keep the previous net, gq1 (format 2, without `out`), for a comparison switch: the DELOS Pearl page of the
-stream menu has a **Pearl net: Nacre / gq1 (old)** row (`PearlNetSwitch`, off at every start), and `MetalUpscaler` starts
-Pearl again with the chosen net at its next picture. gq1's weights are `App/Shared/pearl_net_gq1.json`, a resource of the
-app that `Config/Release.xcconfig` excludes (`EXCLUDED_SOURCE_FILE_NAMES`), so release builds have neither the file nor
-the row; `NacreNetTests` checks gq1 against `Fixtures/pearl_gq1_golden.json`. A difference from Android: Android keeps
+Debug builds keep Nacre 2's faithful variant (format 3, edges about as sharp as the original) and the previous net, gq1
+(format 2, without `out`), for a comparison switch: the DELOS Pearl page of the stream menu has a **Pearl net: Nacre 2 /
+Nacre 2 faithful / gq1 (old)** row (`PearlNetSwitch`, Nacre 2 at every start), and `MetalUpscaler` starts Pearl again
+with the chosen net at its next picture. Their weights are `App/Shared/nacre_faithful.json` and
+`App/Shared/pearl_net_gq1.json`, resources of the app that `Config/Release.xcconfig` excludes
+(`EXCLUDED_SOURCE_FILE_NAMES`), so release builds have neither the files nor the row; `NacreNetTests` checks them against
+`Fixtures/nacre_faithful_golden.json` and `Fixtures/pearl_gq1_golden.json`. A difference from Android: Android keeps
 gq1's small-output strength rule for the switch; DELOS for Apple never had that rule, so its gq1 runs as it shipped here.
 The switch goes away with DELOS-android #274.
 

@@ -98,7 +98,7 @@ final class StreamController {
     /// "Calling up <PC>" and the line of the current stage.
     private(set) var greeting = ""
     /// The DELOS Pearl page's net comparison (debug builds only, ``PearlNetSwitch``), kept here so the row redraws.
-    private var pearlNetOld = PearlNetSwitch.oldNet
+    private var pearlNet = PearlNetSwitch.net
     /// The game's name (the launch scene's title).
     var appName: String { steps.appName }
     /// The leaving that runs is Quit app (the exit scene's icon and text).
@@ -1066,14 +1066,16 @@ final class StreamController {
             value: .slider(value: upscaler.sharpness, range: 0...100, step: 5, unit: " %"), enabled: available,
             help: String(format: L("stream_help_sharpness")), activate: {}, set: { [self] in upscaler.setSharpness($0); upscalerChanged() }))
         #if DEBUG
-        // Debug builds only: Nacre against the previous net, live (Android's PearlNetSwitch, docs/PEARL.md "Nacre" there)
-        let nets = ["Nacre", "gq1 (old)"]
-        let old = pearlNetOld
+        // Debug builds only: Nacre 2 against its faithful variant and the previous net, live (Android's PearlNetSwitch,
+        // docs/PEARL.md "Nacre" there)
+        let nets = ["Nacre 2", "Nacre 2 faithful", "gq1 (old)"]
+        let net = pearlNet
         rows.append(StreamMenuRow(
             id: MenuRowID.pearlNet.rawValue, icon: Symbols.debug, label: "Pearl net",
-            value: .choice(label: nets[old ? 1 : 0], options: nets, selected: old ? 1 : 0), enabled: available && mode == .pearl,
-            help: "", activate: { [self] in setPearlNetOld(!pearlNetOld) },
-            set: { [self] in setPearlNetOld($0 == 1) }, step: { [self] _ in setPearlNetOld(!pearlNetOld) }))
+            value: .choice(label: nets[net], options: nets, selected: net), enabled: available && mode == .pearl,
+            help: "", activate: { [self] in setPearlNet((pearlNet + 1) % nets.count) },
+            set: { [self] in setPearlNet($0) },
+            step: { [self] in setPearlNet(((pearlNet + $0) % nets.count + nets.count) % nets.count) }))
         #endif
         return rows
     }
@@ -1351,10 +1353,10 @@ final class StreamController {
         menuSettingChanged(.upscaler)
     }
 
-    /// Picks gq1 or Nacre for DELOS Pearl (debug builds only); the renderer starts Pearl again with it.
-    private func setPearlNetOld(_ old: Bool) {
-        pearlNetOld = old
-        PearlNetSwitch.setOldNet(old)
+    /// Picks DELOS Pearl's net (debug builds only, ``PearlNetSwitch``); the renderer starts Pearl again with it.
+    private func setPearlNet(_ net: Int) {
+        pearlNet = net
+        PearlNetSwitch.setNet(net)
     }
 
     func setUpscalerMode(_ mode: UpscalerMode) {

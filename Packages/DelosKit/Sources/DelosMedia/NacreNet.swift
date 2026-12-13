@@ -20,14 +20,18 @@ import Foundation
 /// per-pixel work is that of the ten features. Every 3 × 3 repeats the edge pixel outside the picture, as a texture read
 /// clamped to its edge.
 ///
-/// Debug builds also carry the previous net, gq1 (``oldWeights``, format 2: no output-height input, a resource of the
-/// app's debug build only), for the stream menu's comparison switch (``PearlNetSwitch``). Android keeps gq1's small-output
+/// Debug builds also carry Nacre 2's faithful variant (``faithfulWeights``, format 3) and the previous net, gq1
+/// (``oldWeights``, format 2: no output-height input), resources of the app's debug build only, for the stream menu's
+/// comparison switch (``PearlNetSwitch``). Android keeps gq1's small-output
 /// strength rule for the switch; DELOS for Apple never had that rule, so its gq1 runs as it shipped here (full strength).
 struct NacreNet: Decodable, Sendable {
     /// The weights resource's name (Android `WEIGHTS`, `delos/nacre.json`).
     static let weights = "nacre"
     /// gq1's weights, a resource of the app's debug build only (Android `OLD_WEIGHTS`, `delos/pearl_net_gq1.json`).
     static let oldWeights = "pearl_net_gq1"
+    /// Nacre 2's faithful variant, a resource of the app's debug build only (Android `FAITHFUL_WEIGHTS`,
+    /// `delos/nacre_faithful.json`): trained to the perceptual optimum against the original.
+    static let faithfulWeights = "nacre_faithful"
     /// The weights file's layout version, `export_weights.py`'s FORMAT.
     static let format = 3
     /// gq1's layout: the inputs without the output height (Android `OLD_FORMAT`).
@@ -143,6 +147,24 @@ struct NacreNet: Decodable, Sendable {
     static func old() throws -> NacreNet {
         guard let url = oldWeightsURL else { throw Malformed(description: "Pearl net: no \(oldWeights).json") }
         return try parse(Data(contentsOf: url))
+    }
+
+    /// Nacre 2's faithful variant, the debug comparison switch's; throws where the build has none (release builds, the
+    /// tests).
+    static func faithful() throws -> NacreNet {
+        guard let url = Bundle.main.url(forResource: faithfulWeights, withExtension: "json") else {
+            throw Malformed(description: "Pearl net: no \(faithfulWeights).json")
+        }
+        return try parse(Data(contentsOf: url))
+    }
+
+    /// The net ``PearlNetSwitch`` names (``PearlNetSwitch/nacre`` the shipped one).
+    static func choice(_ net: Int) throws -> NacreNet {
+        switch net {
+        case PearlNetSwitch.faithful: try faithful()
+        case PearlNetSwitch.old: try old()
+        default: try shipped()
+        }
     }
 
     /// Whether layer 1 has the output-height input (Nacre; gq1 has not).

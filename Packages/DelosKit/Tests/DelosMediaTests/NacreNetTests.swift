@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import DelosMedia
 
-/// Nacre, DELOS Pearl's net (``NacreNet``), and the whole CPU reference against the PyTorch Pearl the net was trained
+/// Nacre 2, DELOS Pearl's net (``NacreNet``), and the whole CPU reference against the PyTorch Pearl the net was trained
 /// through: the golden pictures DELOS for Android's `tools/pearl/export_weights.py` ran through `tools/pearl/pearlnet.py`
 /// with the shipped weights (`Fixtures/nacre_golden.json`, Android's `nacre_golden.json`), each at its bit rate, scale and
-/// output height; gq1, the debug comparison switch's old net, against its own (`pearl_gq1_golden.json`). Ported from
-/// Android's NacreNetTest.
+/// output height; Nacre 2's faithful variant and gq1, the debug comparison switch's other nets, against their own
+/// (`nacre_faithful_golden.json`, `pearl_gq1_golden.json`). Ported from Android's NacreNetTest.
 @Suite struct NacreNetTests {
     /// The CPU reference keeps to the PyTorch Pearl within this (a twentieth of a code value).
     static let golden: Float = 2e-4
@@ -71,6 +71,19 @@ import Testing
         let gq1 = try Self.old()
         #expect(!gq1.hasOut)
         try Self.check(gq1, Self.golden("pearl_gq1_golden.json"))
+    }
+
+    /// Nacre 2's faithful variant: a resource of the app's debug build (App/Shared), not of the package.
+    static func faithful() throws -> NacreNet {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App/Shared/\(NacreNet.faithfulWeights).json")
+        return try NacreNet.parse(Data(contentsOf: url))
+    }
+
+    @Test func theFaithfulVariantRunsAsItWasTrained() throws {
+        let net = try Self.faithful()
+        #expect(net.hasOut)
+        try Self.check(net, Self.golden("nacre_faithful_golden.json"))
     }
 
     private static func check(_ net: NacreNet, _ golden: Golden) throws {

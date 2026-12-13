@@ -129,13 +129,14 @@ final class MetalPearl {
     /// Pearl's picture number: the grain's offset.
     private var picture = 0
 
-    /// This Pearl runs gq1, the debug comparison switch's old net (``PearlNetSwitch``).
-    let oldNet: Bool
+    /// The net this Pearl runs (``PearlNetSwitch``: Nacre 2, or in a debug build its faithful variant or gq1).
+    let netChoice: Int
 
-    /// Without the net's weights (a missing or malformed resource) nothing is encoded. `oldNet`: run gq1 instead of Nacre.
-    init(cache: MetalPipelineCache, tuning: PearlSteps.Tuning = PearlSteps.Tuning(), oldNet: Bool = false) {
-        self.oldNet = oldNet
-        let net = try? (oldNet ? NacreNet.old() : NacreNet.shipped())
+    /// Without the net's weights (a missing or malformed resource) nothing is encoded. `netChoice`: the net to run
+    /// (``PearlNetSwitch/nacre``; the faithful variant and gq1 in debug builds only).
+    init(cache: MetalPipelineCache, tuning: PearlSteps.Tuning = PearlSteps.Tuning(), netChoice: Int = PearlNetSwitch.nacre) {
+        self.netChoice = netChoice
+        let net = try? NacreNet.choice(netChoice)
         self.net = net
         self.tuning = tuning
         kernels = net.map { Self.kernels(cache: cache, net: $0, tuning: tuning) } ?? MetalComputeKernels(cache: cache)
