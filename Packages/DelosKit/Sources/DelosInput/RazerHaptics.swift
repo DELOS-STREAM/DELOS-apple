@@ -5,12 +5,17 @@
 ///
 /// Every write is the 64-byte output report 2: `02 | 13 | 00 | 01 | 0E | 15-byte frame | 44 x 00` (report id, length of
 /// what follows the length byte, a zero, fragment 1, command 0x0E = stream frame). The frame is bit-packed, most significant
-/// bit first: 7 bits duration in ms, then for each of the two channels (left = heavy motor, right = light motor) a 1 bit (a
-/// band follows), four times a 6-bit amplitude and a 7-bit frequency index, a 0 bit (no more bands) and a 0 bit (no
-/// transients). The pad answers every frame with input report 1 echoing it.
+/// bit first: 7 bits duration in ms, then for each of the two channels (the left grip, then the right grip) a 1 bit (a band
+/// follows), four times a 6-bit amplitude and a 7-bit frequency index, a 0 bit (no more bands) and a 0 bit (no transients).
+/// The pad answers every frame with input report 1 echoing it.
+///
+/// What the fields do, measured on the XL with a microphone (Mac, 2026-12-13, DELOS-android#284): the four pairs are four
+/// keyframes 7.5 ms apart within the 30 ms frame (an envelope and a pitch, not four simultaneous tones); the frequency index
+/// is linear, ``hertz(index:)``; the amplitude follows the code from about 4 to 32 and hardly grows above 40. Both channels
+/// are wideband actuators, one per hand.
 ///
 /// No platform types: every DELOS for Apple output to the Kishi (the Mac's IOHID output, the iPad's haptics driver) writes
-/// what ``report(left:right:)`` builds. Only ``report(left:right:)`` may build what is written to the interface; see
+/// what the two `report(left:right:)` builders make. Only they may build what is written to the interface; see
 /// ``RazerHapticsStream`` for the device rules.
 public enum RazerHaptics {
     /// Razer's USB vendor id.
@@ -37,10 +42,17 @@ public enum RazerHaptics {
     public static let frameBytes = 15
     /// How long one frame plays, and how often a frame is sent while the pad rumbles.
     public static let frameMilliseconds = 30
-    /// Frequency index of the left (heavy) channel: about 59 Hz, the strongest point on the V3 Pro.
+    /// Frequency index of the left channel for two-level rumble: about 59 Hz, the strongest point on the V3 Pro.
     public static let heavyFrequency = 10
-    /// Frequency index of the right (light) channel: about 132 Hz, the second peak.
+    /// Frequency index of the right channel for two-level rumble: about 132 Hz, the second peak.
     public static let lightFrequency = 35
+    /// Highest 7-bit frequency index of a band.
+    public static let maxFrequencyIndex = 127
+    /// Keyframes (amplitude/frequency pairs) per channel and frame, played 7.5 ms apart.
+    public static let pairsPerChannel = 4
+    /// Hz of frequency index 0 and Hz per index step, fitted on 118 measurements of both channels of the XL (0.33 Hz rms).
+    public static let frequencyBaseHz = 29.49
+    public static let frequencyStepHz = 2.912
     /// Highest 6-bit amplitude of a band.
     public static let maxFrameAmplitude = 63
     /// Frames in a row without an echo after which the pad counts as not answering (300 ms of rumble); the frames go on.
@@ -60,6 +72,34 @@ public enum RazerHaptics {
         [productCategory, vendorName ?? ""].contains { $0.lowercased().contains("kishi v3 pro") }
     }
 
+    /// Whether a controller GameController names [productCategory] / [vendorName] is a Kishi V3 Pro XL, whose Sensa HD
+    /// actuators play DualSense haptics as their waveform (``SensaAnalyser``). The V3 Pro keeps two-level rumble until its
+    /// own actuators are measured.
+    public static func hasSensa(productCategory: String, vendorName: String?) -> Bool {
+        [productCategory, vendorName ?? ""].contains { $0.lowercased().contains("kishi v3 pro xl") }
+    }
+
+    /// The Hz a frequency index plays.
+    public static func hertz(index: Int) -> Double { frequencyBaseHz + frequencyStepHz * Double(index) }
+
+    /// The frequency index closest to [hertz], within 0...127 (about 29.5 to 399.3 Hz).
+    public static func frequencyIndex(hertz: Double) -> Int {
+        max(0, min(maxFrequencyIndex, Int(((hertz - frequencyBaseHz) / frequencyStepHz).rounded())))
+    }
+
+    /// The amplitude code for a level [level] in 0...1, after the pad's measured curve: codes below 4 do not move the
+    /// actuator and codes above about 40 add only 1-4 dB, so 0 < level ≤ 0.85 spreads over the useful 4...40 and the top 15 %
+    /// over the saturated 40...63. 0 (or less) is 0.
+    public static func amplitudeCode(level: Double) -> Int {
+        guard level > 0 else { return 0 }
+        let level = min(1, level)
+        let code = level <= usefulLevel ? 4 + 36 * level / usefulLevel : 40 + 23 * (level - usefulLevel) / (1 - usefulLevel)
+        return min(maxFrameAmplitude, Int(code.rounded()))
+    }
+
+    /// The share of the level range that drives the useful amplitude codes 4...40.
+    static let usefulLevel = 0.85
+
     /// The interface number of the haptics on [productID], or -1 for a pad that is not a Kishi.
     public static func hapticsInterface(productID: Int) -> Int {
         switch productID {
@@ -78,33 +118,44 @@ public enum RazerHaptics {
     /// Whether a frame for [left] and [right] (0-255) makes the pad vibrate at all.
     public static func audible(left: Int, right: Int) -> Bool { frameAmplitude(left) > 0 || frameAmplitude(right) > 0 }
 
-    /// The full 64-byte output report of one 30 ms frame: [left] on the heavy channel, [right] on the light channel, both
-    /// 0-255. When only one motor is set both channels play it (left at the heavy frequency, right at the light one), so a
-    /// game with one motor still shakes both hands (rumblebridge's rule). [left] = [right] = 0 is the silent frame.
+    /// The full 64-byte output report of one 30 ms frame: [left] on the left channel, [right] on the right channel, both
+    /// 0-255, each held over the four keyframes. When only one motor is set both channels play it (left at the heavy
+    /// frequency, right at the light one), so a game with one motor still shakes both hands (rumblebridge's rule).
+    /// [left] = [right] = 0 is the silent frame.
     public static func report(left: Int, right: Int) -> [UInt8] {
+        var amplitudes = (left, right)
+        var frequencies = (heavyFrequency, lightFrequency)
+        if right == 0 {
+            amplitudes.1 = left
+            frequencies.1 = heavyFrequency
+        }
+        if left == 0 {
+            amplitudes.0 = right
+            frequencies.0 = lightFrequency
+        }
+        let first = RazerPair(amplitude: frameAmplitude(amplitudes.0), frequency: frequencies.0)
+        let second = RazerPair(amplitude: frameAmplitude(amplitudes.1), frequency: frequencies.1)
+        return report(left: [first, first, first, first], right: [second, second, second, second])
+    }
+
+    /// The full 64-byte output report of one 30 ms frame from four keyframes per channel (the first plays at 0 ms, the
+    /// last at 22.5 ms). Amplitudes are clamped to 0...63 and frequencies to 0...127; a missing keyframe is silent. The
+    /// shape is the one the iPad's driver accepts: duration 30, one band per channel, no transients.
+    public static func report(left: [RazerPair], right: [RazerPair]) -> [UInt8] {
         var report = [UInt8](repeating: 0, count: reportSize)
         report[0] = outputReportID
         report[1] = UInt8(4 + frameBytes)
         report[2] = 0x00
         report[3] = 0x01
         report[4] = commandFrame
-        var amplitudes = [left, right]
-        var frequencies = [heavyFrequency, lightFrequency]
-        if right == 0 {
-            amplitudes[1] = left
-            frequencies[1] = heavyFrequency
-        }
-        if left == 0 {
-            amplitudes[0] = right
-            frequencies[0] = lightFrequency
-        }
         var bit = 5 * 8
         bit = putBits(&report, bit, frameMilliseconds, 7)
-        for channel in 0..<2 {
+        for pairs in [left, right] {
             bit = putBits(&report, bit, 1, 1)
-            for _ in 0..<4 {
-                bit = putBits(&report, bit, frameAmplitude(amplitudes[channel]), 6)
-                bit = putBits(&report, bit, frequencies[channel], 7)
+            for k in 0..<pairsPerChannel {
+                let pair = k < pairs.count ? pairs[k] : RazerPair(amplitude: 0, frequency: 0)
+                bit = putBits(&report, bit, max(0, min(maxFrameAmplitude, pair.amplitude)), 6)
+                bit = putBits(&report, bit, max(0, min(maxFrequencyIndex, pair.frequency)), 7)
             }
             bit = putBits(&report, bit, 0, 1)
             bit = putBits(&report, bit, 0, 1)
@@ -130,5 +181,16 @@ public enum RazerHaptics {
             bit += 1
         }
         return bit
+    }
+}
+
+/// One keyframe of a Kishi haptics frame: a 6-bit amplitude code and a 7-bit frequency index (``RazerHaptics/hertz(index:)``).
+public struct RazerPair: Equatable, Sendable {
+    public var amplitude: Int
+    public var frequency: Int
+
+    public init(amplitude: Int, frequency: Int) {
+        self.amplitude = amplitude
+        self.frequency = frequency
     }
 }

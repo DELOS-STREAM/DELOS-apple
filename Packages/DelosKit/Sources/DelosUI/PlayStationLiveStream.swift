@@ -607,6 +607,14 @@ final class Receiver: PSStreamListener, @unchecked Sendable {
         events.yield(.rumble(controller: 0, lowFrequency: UInt16(left) << 8 | UInt16(left), highFrequency: UInt16(right) << 8 | UInt16(right)))
     }
 
+    func psStreamHapticsRumble(left: Int, right: Int) {
+        events.yield(.hapticsRumble(controller: 0, lowFrequency: UInt16(left) << 8 | UInt16(left), highFrequency: UInt16(right) << 8 | UInt16(right)))
+    }
+
+    func psStreamHapticsWaveform(_ pcm: [UInt8]) {
+        events.yield(.hapticsWaveform(controller: 0, pcm: pcm))
+    }
+
     func psStreamTriggerEffects(leftMode: Int, rightMode: Int, left: [UInt8], right: [UInt8]) {
         events.yield(.adaptiveTriggers(controller: 0, eventFlags: 0x0C, typeLeft: UInt8(clamping: leftMode),
                                        typeRight: UInt8(clamping: rightMode), left: left, right: right))

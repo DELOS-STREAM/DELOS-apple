@@ -129,6 +129,7 @@ public final class GameInput {
     public var onScreenRumble = false
     /// The first rumble with a strength is logged with where it goes (once per input session).
     private var loggedRumbleRoute = false
+    private var loggedWaveformRoute = false
     /// Counts down while Escape is held (``MenuKeyShortcut``).
     private var escapeHold: Task<Void, Never>?
     private let escapeHoldDuration: Duration
@@ -357,7 +358,9 @@ public final class GameInput {
 
     // MARK: Rumble
 
-    public func rumble(controller number: UInt16, low: UInt16, high: UInt16) {
+    /// [fromWaveform]: the levels a console's DualSense haptics were reduced to; a pad that plays the waveform itself
+    /// (``hapticsWaveform(controller:pcm:)``) skips them.
+    public func rumble(controller number: UInt16, low: UInt16, high: UInt16, fromWaveform: Bool = false) {
         guard running, !paused else { return }
         let matching = pads(number)
         // A Joy-Con pair (two halves on this number, or the combined pair): each half gets the stronger value on both motors
@@ -365,6 +368,7 @@ public final class GameInput {
         let halves = matching.map { JoyConRumble.half(of: $0.controller) }
         let joyConPair = JoyConRumble.isPair(halves)
         for (pad, half) in zip(matching, halves) {
+            if fromWaveform, pad.haptics.playsWaveform { continue }
             if joyConPair, half != nil {
                 let both = JoyConRumble.stronger(low, high)
                 pad.haptics.rumble(low: both, high: both)
@@ -387,6 +391,21 @@ public final class GameInput {
             if ControllerHaptics.deviceAvailable { deviceHaptics.rumble(low: low, high: high, strength: 100) }
         } else if rumbleConfiguration.usesDevice(controllerCanRumble: supports, controllerNumber: number) {
             deviceHaptics.rumble(low: low, high: high)
+        }
+    }
+
+    /// One unit of a console's DualSense haptics PCM (signed 16-bit little-endian stereo, 6 kHz): the pads of [number] that
+    /// play it as their waveform (a Kishi V3 Pro XL's Sensa HD frames) get it; the others play its levels
+    /// (``rumble(controller:low:high:fromWaveform:)``).
+    public func hapticsWaveform(controller number: UInt16, pcm: [UInt8]) {
+        guard running, !paused else { return }
+        for pad in pads(number) where pad.haptics.playsWaveform {
+            if !loggedWaveformRoute {
+                loggedWaveformRoute = true
+                DiagLog.i("Rumble", "DualSense haptics for controller \(number) play as Kishi Sensa HD frames, "
+                    + "controller intensity \(rumbleConfiguration.controllerIntensity) %")
+            }
+            pad.haptics.waveform(pcm)
         }
     }
 

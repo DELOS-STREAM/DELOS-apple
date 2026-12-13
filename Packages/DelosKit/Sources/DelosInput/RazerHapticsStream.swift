@@ -17,6 +17,10 @@ import Foundation
 ///    ``RazerHaptics/deadAfterUnanswered`` frames is reported once for replugging (``RazerHapticsTransport/dead()``), again
 ///    only after it has answered in between.
 ///
+/// Two sources fill the frames: two-level rumble (``setLevels(left:right:)``) and a DualSense haptics waveform
+/// (``playWaveform(_:strength:)``, turned into keyframes by a ``SensaAnalyser``). While the waveform's frame vibrates it plays
+/// instead of the levels; "audible" is either one. The analyser runs on the tick, under the stream's lock.
+///
 /// The platform supplies the writes and a repeating 30 ms tick (``RazerHapticsTransport``); the stream is pure logic. Its
 /// methods are safe from any thread (Java's `synchronized`: a recursive lock, so a transport may answer from inside a call).
 public final class RazerHapticsStream: @unchecked Sendable {
@@ -28,13 +32,16 @@ public final class RazerHapticsStream: @unchecked Sendable {
     private var closed = false
     /// Frames written since the pad's last echo.
     private var unanswered = 0
+    /// The waveform's analyser, made with the first unit.
+    private var sensa: SensaAnalyser?
 
     public init(transport: any RazerHapticsTransport) {
         self.transport = transport
     }
 
     /// The rumble to play from now on, each channel 0-255 (left = heavy motor, right = light motor). Starts the 30 ms frames
-    /// when it becomes audible and sends the silent frame when it stops; a change while streaming goes out with the next tick.
+    /// when it becomes audible and sends the silent frame when it stops (once a waveform playing too has ended); a change
+    /// while streaming goes out with the next tick.
     public func setLevels(left: Int, right: Int) {
         lock.withLock {
             if closed { return }
@@ -42,20 +49,34 @@ public final class RazerHapticsStream: @unchecked Sendable {
             self.right = max(0, min(255, right))
             let audible = RazerHaptics.audible(left: self.left, right: self.right)
             if audible && !streaming {
-                streaming = true
-                sendFrame()
-                transport.startTicks()
-            } else if !audible && streaming {
+                start()
+            } else if !audible && streaming && sensa?.isIdle ?? true {
                 stopStreaming()
             }
         }
     }
 
-    /// One tick of the 30 ms clock: the next frame with the levels in effect.
+    /// One unit of DualSense haptics PCM (signed 16-bit little-endian stereo at 6 kHz) to play as its waveform, at the user's
+    /// controller rumble [strength] (0-100 %). Starts the frames on the first unit above the silence floor; the frames stop
+    /// by themselves, with the silent frame, once the waveform's frame is silent.
+    public func playWaveform(_ pcm: [UInt8], strength: Int) {
+        lock.withLock {
+            if closed { return }
+            let sensa = self.sensa ?? SensaAnalyser()
+            self.sensa = sensa
+            sensa.strength = max(0, min(100, strength))
+            // Units that came while the pad was still are stale: the frames start at the unit that made them start
+            if !streaming { sensa.discardQueued() }
+            if sensa.feed(pcm) && !streaming { start() }
+        }
+    }
+
+    /// One tick of the 30 ms clock: the next frame with the waveform or the levels in effect, or the silent frame and the end
+    /// of the ticks when neither vibrates any more.
     public func tick() {
         lock.withLock {
             if !streaming { return }
-            sendFrame()
+            if !sendFrame() { stopStreaming() }
         }
     }
 
@@ -79,8 +100,20 @@ public final class RazerHapticsStream: @unchecked Sendable {
     /// Whether frames are going out right now.
     public var isStreaming: Bool { lock.withLock { streaming } }
 
-    private func sendFrame() {
+    private func start() {
+        streaming = true
+        if sendFrame() { transport.startTicks() } else { streaming = false }
+    }
+
+    /// Writes the next frame: the waveform's while it vibrates, else the levels'. False, writing nothing, when neither does.
+    private func sendFrame() -> Bool {
+        if let frame = sensa?.nextFrame(), frame.audible {
+            write(RazerHaptics.report(left: frame.left, right: frame.right))
+            return true
+        }
+        guard RazerHaptics.audible(left: left, right: right) else { return false }
         write(RazerHaptics.report(left: left, right: right))
+        return true
     }
 
     private func stopStreaming() {

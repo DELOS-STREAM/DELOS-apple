@@ -478,6 +478,10 @@ final class StreamController {
             connectionNotice = StreamWarnings.connection(status, bitrateKbps: currentBitrateKbps, disabled: warningsDisabled)
         case let .rumble(controller, low, high):
             input?.rumble(controller: controller, low: low, high: high)
+        case let .hapticsRumble(controller, low, high):
+            input?.rumble(controller: controller, low: low, high: high, fromWaveform: true)
+        case let .hapticsWaveform(controller, pcm):
+            input?.hapticsWaveform(controller: controller, pcm: pcm)
         case let .triggerRumble(controller, left, right):
             input?.rumbleTriggers(controller: controller, left: left, right: right)
         case let .adaptiveTriggers(controller, flags, typeLeft, typeRight, left, right):

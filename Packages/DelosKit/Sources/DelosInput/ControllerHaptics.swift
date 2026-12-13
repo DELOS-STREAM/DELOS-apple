@@ -39,6 +39,7 @@ final class ControllerHaptics {
         // A Razer Kishi's motors are behind its own haptics interface (the Mac's KishiHIDHaptics, the iPad's
         // KishiDriverHaptics), not GameController's handles
         kishi = controller.map { RazerHaptics.isKishi($0) } ?? false
+        sensa = controller.map { RazerHaptics.hasSensa($0) } ?? false
         #endif
         #if os(macOS)
         if kishi { KishiHIDHaptics.shared.start() }
@@ -49,6 +50,8 @@ final class ControllerHaptics {
 
     #if os(macOS) || os(iOS)
     private let kishi: Bool
+    /// A Kishi V3 Pro XL: its Sensa HD actuators play DualSense haptics as their waveform.
+    private let sensa: Bool
     /// The Kishi's two channels as motors, keyed apart from GameController's localities (`rumbleTransport`,
     /// ControllerHandler.java of DELOS for Android).
     private static let kishiLeft = GCHapticsLocality(rawValue: "DELOS Kishi left")
@@ -61,6 +64,26 @@ final class ControllerHaptics {
     #else
     private var routesToKishi: Bool { false }
     #endif
+
+    /// Whether a console's DualSense haptics play here as their waveform (``waveform(_:)``) instead of as rumble levels: a
+    /// Kishi V3 Pro XL whose haptics are open, with rumble on.
+    var playsWaveform: Bool {
+        #if os(macOS) || os(iOS)
+        sensa && configuration.enabled && routesToKishi
+        #else
+        false
+        #endif
+    }
+
+    /// One unit of a console's DualSense haptics PCM for a pad that ``playsWaveform``, at the controller rumble strength.
+    func waveform(_ pcm: [UInt8]) {
+        guard playsWaveform else { return }
+        #if os(macOS)
+        KishiHIDHaptics.shared.waveform(pcm, strength: configuration.controllerIntensity)
+        #elseif os(iOS)
+        KishiDriverHaptics.shared.waveform(pcm, strength: configuration.controllerIntensity)
+        #endif
+    }
 
     static var deviceAvailable: Bool { CHHapticEngine.capabilitiesForHardware().supportsHaptics }
 

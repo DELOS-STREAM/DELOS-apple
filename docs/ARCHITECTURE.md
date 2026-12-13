@@ -2935,6 +2935,67 @@ Verification: `RazerHapticsTests` covers the Kishi names, `KishiDriverHintTests`
 iPadOS 27.2.1) with a Kishi V3 Pro XL (2026-12-13): the driver loads, takes the haptics interface and passes frames, the
 pad echoes each one and vibrates, also right after it is plugged in.
 
+### Kishi Sensa HD haptics
+
+A PS5's DualSense haptics play on a Razer Kishi V3 Pro XL as their waveform, not as two rumble levels
+([DELOS-android#284](https://github.com/DELOS-STREAM/DELOS-android/issues/284)); built on Apple first by the owner's decision, as pure
+logic (`SensaAnalyser`, `RazerHaptics`) that ports 1:1 to Android. The Kishi V3 Pro keeps two-level rumble until its own
+actuators are measured (`RazerHaptics.hasSensa`), and PC streams keep two-level rumble (no handler for Vibepollo's
+waveform message 0x5601 on Apple yet).
+
+**Route.** `PSStream` reports every haptics unit as it came (`psStreamHapticsWaveform`: signed 16-bit stereo PCM, 6 kHz,
+90 frames per 15 ms) next to the levels `PSHaptics` reduces it to (`psStreamHapticsRumble`); the stream events
+`hapticsWaveform` and `hapticsRumble` carry them to `GameInput`. A pad whose `ControllerHaptics.playsWaveform` (a Kishi V3
+Pro XL whose haptics are open, rumble on) gets the units and skips the levels; every other pad plays the levels as before.
+Classic motor commands stay plain rumble. The Mac (`KishiHIDHaptics`) and the iPad (`KishiDriverHaptics` →
+`KishiDriverOutput`) hand the units to their `RazerHapticsStream` (`playWaveform`), which owns a `SensaAnalyser` and
+asks it for each 30 ms frame on its tick, under its lock.
+
+**What the frame fields do** (measured on the XL with a microphone, Mac, 2026-12-13):
+
+| Field | Meaning |
+|---|---|
+| Four amplitude/frequency pairs per channel | four keyframes 7.5 ms apart within the 30 ms frame: an envelope and a pitch, not four simultaneous tones |
+| Frequency index (7 bits) | linear: Hz = 29.49 + 2.912 × index (0 = 29.5 Hz, 127 = 399.3 Hz), both channels, 0.33 Hz rms over 118 points |
+| Amplitude (6 bits) | follows the code from about 4 to 32; above about 40 only 1–4 dB more; below 4 nothing measurable |
+| Channels | first = left grip, second = right grip, both wideband (no crosstalk felt) |
+
+**Analyser, per channel and 30 ms frame** (`SensaAnalyser`):
+
+| Step | What |
+|---|---|
+| Envelope | RMS of each 7.5 ms quarter (45 samples at 6 kHz) of the full-band signal; full level = RMS 9 000 |
+| Frequency | the last 60 ms, low-passed at 450 Hz and kept at 1.5 kHz (every 4th sample), through 32 Goertzel filters from 35 to 400 Hz on a Hann window, refined between neighbours; another frequency replaces the current one only when 1.5 × as strong; a frame whose energy is mostly above 400 Hz plays at the channel's strongest high point (about 300 Hz) |
+| Onset | a quarter 3 × louder than the last 120 ms and than the quarter before (and at least 3 % of full level) plays twice as strong at the channel's strongest low point (left 50 Hz, right 100 Hz): a 7.5 ms kick |
+| Strength and gate | × the controller rumble strength (Settings, 0–100 %); under 1 % of full level is silence |
+| Response correction | × the per-frequency gain of `SensaResponse` (below) |
+| Curve | level^0.6 (faint effects are felt), then 0 < level ≤ 0.85 → codes 4–40 and the top 15 % → 40–63 (`RazerHaptics.amplitudeCode`) |
+| Late units | quarters without samples hold the last level, × 0.7 each, for at most 60 ms; more than 45 ms of waiting units is dropped, oldest first |
+
+**Response table** (`SensaResponse.microphone`, dB relative to each channel's strongest point, interpolated in dB over log
+frequency, held beyond the ends). A smoothed first guess from the microphone sweep: sound overstates the high end, so only
+half of each difference is corrected (weight 0.5) and at most × 2. A table measured by feel (the owner comparing pairs
+of frequencies) replaces it whole with weight 1; the analyser takes it as data.
+
+| Hz | 35 | 50 | 65 | 80 | 100 | 130 | 170 | 220 | 300 | 400 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Left dB | −10 | −1.5 | −4.5 | −2 | −5 | −3.5 | −14 | −21 | −9.5 | −20 |
+| Right dB | −10 | −5 | −3 | −4 | −1 | −4 | −16 | −12 | −1.5 | −16.5 |
+
+35 Hz was at the room's noise and is a guess.
+
+**Device rules** stay those of `RazerHapticsStream`: only stream frames of the shape the iPad's driver accepts (duration
+30, one band of four pairs per channel, no more bands, no transients; no driver change), one frame every 30 ms while the
+waveform's frame or the levels vibrate, the silent frame when both stop, nothing while idle (silent units send nothing),
+and the echo watchdog. A waveform plays instead of the levels while its frame vibrates.
+
+Verification: `SensaAnalyserTests` (sines at known Hz give their index, the envelope per keyframe, pulses, onsets,
+silence and faint noise gated, the fade after the last unit, strength scaling, every frame passing the driver's
+`isStreamFrame` rules, the stream starting and stopping with one silent frame). On the Mac with the XL and a microphone
+at the pad (2026-12-13): synthetic units through the analyser played at 59.7, 131.1, 300.0 and 200.9 Hz for 60, 130, 300
+and 200 Hz input, a 50 → 350 Hz sweep followed, a 4 Hz pulsed tone kept its envelope, 50 % strength was 4.5 dB quieter,
+and all 220 frames were echoed. Not verified yet: the feel in a real PS5 game, and on the iPad.
+
 ## Pairing and profile chip
 
 `PairStateWait` bounds publication waits with a monotonic clock and cancellation: 5 seconds for an added host,

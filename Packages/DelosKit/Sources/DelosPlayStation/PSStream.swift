@@ -12,7 +12,13 @@ public protocol PSStreamListener: AnyObject, Sendable {
     /// A frame could not be rebuilt; a keyframe was requested.
     func psStreamVideoLost()
     func psStreamAudio(opus: [UInt8], frameIndex: Int)
+    /// Classic motor commands (data type 7 or 8).
     func psStreamRumble(left: Int, right: Int)
+    /// The motor levels the DualSense haptics were reduced to (``PSHaptics``).
+    func psStreamHapticsRumble(left: Int, right: Int)
+    /// One unit of DualSense haptics as it came (signed 16-bit little-endian stereo PCM, 6 kHz), for a pad that plays the
+    /// waveform itself.
+    func psStreamHapticsWaveform(_ pcm: [UInt8])
     /// DualSense trigger effects (data type 11): mode and 10 parameter bytes per trigger.
     func psStreamTriggerEffects(leftMode: Int, rightMode: Int, left: [UInt8], right: [UInt8])
     func psStreamPadInfo(red: Int, green: Int, blue: Int, motionReset: Bool)
@@ -30,6 +36,8 @@ public extension PSStreamListener {
     func psStreamConnectionStatus(poor: Bool) {}
     func psStreamConnectionQuality(rtt: Double, targetKbps: Int) {}
     func psStreamSilent() { psStreamEnded(reason: "No packets from the console for \(PSReconnect.silenceMs / 1000) seconds") }
+    func psStreamHapticsRumble(left: Int, right: Int) { psStreamRumble(left: left, right: right) }
+    func psStreamHapticsWaveform(_ pcm: [UInt8]) {}
 }
 
 public struct PSStreamError: Error, Sendable, CustomStringConvertible {
@@ -615,8 +623,9 @@ public final class PSStream: @unchecked Sendable {
         guard let update = haptics.receive(pcm, nowMilliseconds: now) else { return }
         // PsStream.kt:165 logs the first valid unit, including silent units, independently of changed strengths.
         if update.first { DiagLog.i("PlayStation", "First DualSense haptics unit: \(pcm.count) bytes") }
+        listener?.psStreamHapticsWaveform(pcm)
         if let strength = update.strength {
-            listener?.psStreamRumble(left: strength.left, right: strength.right)
+            listener?.psStreamHapticsRumble(left: strength.left, right: strength.right)
         }
         logHapticsPeak(now: now)
     }
@@ -625,7 +634,7 @@ public final class PSStream: @unchecked Sendable {
     private func stopIdleHaptics() {
         let now = ProcessInfo.processInfo.systemUptime * 1000
         if let strength = haptics.stopIfIdle(nowMilliseconds: now) {
-            listener?.psStreamRumble(left: strength.left, right: strength.right)
+            listener?.psStreamHapticsRumble(left: strength.left, right: strength.right)
         }
         logHapticsPeak(now: now)
     }

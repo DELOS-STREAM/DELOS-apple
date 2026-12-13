@@ -5,6 +5,11 @@ extension RazerHaptics {
     static func isKishi(_ controller: GCController) -> Bool {
         isKishi(productCategory: controller.productCategory, vendorName: controller.vendorName)
     }
+
+    /// Whether [controller] is a Razer Kishi V3 Pro XL (``hasSensa(productCategory:vendorName:)``).
+    static func hasSensa(_ controller: GCController) -> Bool {
+        hasSensa(productCategory: controller.productCategory, vendorName: controller.vendorName)
+    }
 }
 
 #if os(macOS) || os(iOS)
