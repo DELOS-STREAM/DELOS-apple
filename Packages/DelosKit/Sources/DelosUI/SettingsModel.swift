@@ -931,6 +931,26 @@ struct StreamSettingsForm: Equatable {
         return verdict
     }
 
+    /// Turns off a DELOS Pearl (in its Pearl mode) or DELOS Tide that is on but that [gpu] finds too slow for these settings
+    /// (StreamSettingsStore.kt:84-97 `turnOffWhatDoesNotFit`; owner, 2026-12-14: a higher resolution or frame rate chosen after
+    /// turning them on must not leave them on); its row is then greyed out. Only a measurement decides, and Tide without room;
+    /// turning back to settings that fit leaves them off. True when something was turned off.
+    @discardableResult
+    mutating func turnOffWhatDoesNotFit(_ gpu: GpuVerdict) -> Bool {
+        var changed = false
+        if gpu.measured && !gpu.pearlFits && settings.upscalerSettings.mode == .pearl && settings.bool(.upscaler) {
+            settings.set(.upscaler, .bool(false))
+            changed = true
+        }
+        var tide = FrameGenerationSettings(value: settings.text(.frameGeneration))
+        if tide.enabled && !gpu.tideFits && (gpu.measured || !gpu.tideRoom) {
+            tide.enabled = false
+            settings.set(.frameGeneration, .text(tide.storedValue))
+            changed = true
+        }
+        return changed
+    }
+
     /// The background benchmark's result for row [id] (``gpuFit(_:pearlMode:gpu:)`` with ``gpuVerdict``).
     func gpuFit(_ id: String) -> GpuFitNote? {
         Self.gpuFit(id, pearlMode: settings.upscalerSettings.mode == .pearl, gpu: gpuVerdict)
@@ -942,7 +962,7 @@ struct StreamSettingsForm: Equatable {
     /// [gpu]) and sizes not measured yet.
     static func gpuFit(_ id: String, pearlMode: Bool, gpu: GpuVerdict?) -> GpuFitNote? {
         guard let gpu else { return nil }
-        let size = "\(gpu.lines)p"
+        let size = L("help_gpu_stream_size", gpu.lines, gpu.fps)
         let testing = GpuFitNote(state: .testing, text: L("help_note_gpu_testing", size))
         // The Mode row tells Pearl's result in Sharpen only too: it is the choice Pearl's verdict closes (SettingsHelp.kt:72-73)
         if pearlRows.contains(id) && (pearlMode || id == SettingKey.upscalerMode.rawValue) {

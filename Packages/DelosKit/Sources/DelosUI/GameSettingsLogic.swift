@@ -160,6 +160,10 @@ final class GameSettingsModel {
     @discardableResult
     func step(_ id: String, by direction: Int) -> Bool { edit { $0.step(id, by: direction) } }
 
+    /// Turns off a DELOS Pearl or DELOS Tide the app's settings have on but that [gpu] finds too slow
+    /// (``StreamSettingsForm/turnOffWhatDoesNotFit(_:)``), kept for the app like its other changes.
+    func turnOffWhatDoesNotFit(_ gpu: GpuVerdict) { edit { $0.turnOffWhatDoesNotFit(gpu) } }
+
     /// A value picked from a choice row's list.
     func pick(_ id: String, option index: Int) { edit { $0.pick(id, option: index) } }
 

@@ -40,7 +40,7 @@ import Testing
     @Test func aRunningBenchmarkSaysItIsTesting() {
         var testing = form(settings(fps: 60))
         testing.gpuTesting = true
-        #expect(testing.gpuFit(SettingKey.upscaler.rawValue) == GpuFitNote(state: .testing, text: L("help_note_gpu_testing", "1080p")))
+        #expect(testing.gpuFit(SettingKey.upscaler.rawValue) == GpuFitNote(state: .testing, text: L("help_note_gpu_testing", L("help_gpu_stream_size", 1080, 60))))
         #expect(testing.gpuFit(SettingKey.frameGeneration.rawValue)?.state == .testing)
     }
 
@@ -48,8 +48,8 @@ import Testing
         let sixty = settings(fps: 60)
         measure(sixty, GpuFit.Cost(pearlMs: 0.5, tideFirstMs: 1, tideStepMs: 0.5, presentMs: 0.2))
         let fits = form(sixty)
-        #expect(fits.gpuFit(SettingKey.upscaler.rawValue) == GpuFitNote(state: .fits, text: L("help_note_gpu_pearl_fits", "1080p")))
-        #expect(fits.gpuFit(SettingKey.frameGeneration.rawValue) == GpuFitNote(state: .fits, text: L("help_note_gpu_tide_fits", "1080p")))
+        #expect(fits.gpuFit(SettingKey.upscaler.rawValue) == GpuFitNote(state: .fits, text: L("help_note_gpu_pearl_fits", L("help_gpu_stream_size", 1080, 60))))
+        #expect(fits.gpuFit(SettingKey.frameGeneration.rawValue) == GpuFitNote(state: .fits, text: L("help_note_gpu_tide_fits", L("help_gpu_stream_size", 1080, 60))))
         #expect(StreamSettingsForm.showsGpuFitDot(SettingKey.upscaler.rawValue))
         #expect(!StreamSettingsForm.showsGpuFitDot(SettingKey.pearlNet.rawValue))
     }
@@ -61,7 +61,7 @@ import Testing
         #expect(slow.catalogRow(SettingKey.pearlNet.rawValue)?.enabled == false)
         #expect(slow.catalogRow(SettingKey.upscalerMode.rawValue)?.enabled == true)
         #expect(slow.catalogRow(SettingKey.frameGeneration.rawValue)?.enabled == false)
-        let note = GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", "1080p"))
+        let note = GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", L("help_gpu_stream_size", 1080, 120)))
         #expect(slow.gpuFit(SettingKey.upscaler.rawValue) == note)
         #expect(slow.catalogRow(SettingKey.upscaler.rawValue)?.gpuFit == note)
         #expect(slow.catalogRow(SettingKey.upscaler.rawValue)?.help.contains(note.text) == false)
@@ -71,6 +71,21 @@ import Testing
         #expect(on.catalogRow(SettingKey.frameGeneration.rawValue)?.enabled == true)
         let sharpen = form(settings(mode: "sharpen"))
         #expect(sharpen.gpuFit(SettingKey.upscaler.rawValue) == nil)
+    }
+
+    @Test func settingsTurnOffAPearlAndTideThatNoLongerFit() {
+        var form = form(settings(fps: 60))
+        let fits = form.turnOffWhatDoesNotFit(GpuVerdict(pearlFits: true, tideRoom: true, tideFits: true, fps: 60, refreshHz: 120, lines: 1080))
+        #expect(!fits)
+        // Not measured yet: nothing changes, except Tide without room
+        let unmeasured = form.turnOffWhatDoesNotFit(
+            GpuVerdict(pearlFits: true, tideRoom: true, tideFits: true, fps: 60, refreshHz: 120, lines: 1080, measured: false))
+        #expect(!unmeasured)
+        #expect(form.settings.bool(.upscaler))
+        let slow = form.turnOffWhatDoesNotFit(GpuVerdict(pearlFits: false, tideRoom: true, tideFits: false, fps: 60, refreshHz: 120, lines: 1440))
+        #expect(slow)
+        #expect(!form.settings.bool(.upscaler))
+        #expect(!FrameGenerationSettings(value: form.settings.text(.frameGeneration)).enabled)
     }
 
     @Test func tideWithoutRoomSaysSoWhateverTheGPU() {
@@ -122,7 +137,7 @@ import Testing
         measure(settings(), GpuFit.Cost(pearlMs: 7.92, tideFirstMs: 10, tideStepMs: 2.6, presentMs: 1))
         let on = form(settings(mode: "sharpen"))
         #expect(on.catalogRow(SettingKey.upscalerMode.rawValue)?.enabled == false)
-        #expect(on.gpuFit(SettingKey.upscalerMode.rawValue) == GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", "1080p")))
+        #expect(on.gpuFit(SettingKey.upscalerMode.rawValue) == GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", L("help_gpu_stream_size", 1080, 120))))
         #expect(on.gpuFit(SettingKey.upscaler.rawValue) == nil)
         let off = form(settings(mode: "sharpen", on: false))
         #expect(off.catalogRow(SettingKey.upscalerMode.rawValue)?.enabled == true)

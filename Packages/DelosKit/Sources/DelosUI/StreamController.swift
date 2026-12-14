@@ -1367,9 +1367,25 @@ final class StreamController {
     func frameGenerationChanged() {
         if menuVariant == .playStation {
             playStationSettings.set(SettingKey.frameGeneration.rawValue, frameGeneration.settings.storedValue)
-            return
+        } else {
+            menuSettingChanged(.frameGeneration)
         }
-        menuSettingChanged(.frameGeneration)
+        turnOffWhatDoesNotFit()
+    }
+
+    /// A DELOS Pearl or DELOS Tide that is on but too slow for the stream as it now runs (a higher supersampling, say) is turned
+    /// off, as in Settings (StreamMenuRoot.kt:326-341, ``StreamSettingsForm/turnOffWhatDoesNotFit(_:)``; owner, 2026-12-14). The
+    /// verdict changes only with the menu's own changes during a stream, so it is checked after each of them.
+    private func turnOffWhatDoesNotFit() {
+        guard let gpu = gpuVerdict else { return }
+        if gpu.measured && !gpu.pearlFits && upscaler.requested && upscaler.mode == .pearl {
+            upscaler.setEnabled(false)
+            upscalerChanged()
+        }
+        if frameGeneration.settings.enabled && !gpu.tideFits && (gpu.measured || !gpu.tideRoom) {
+            frameGeneration.set(enabled: false)
+            frameGenerationChanged()
+        }
     }
 
     // MARK: Upscaler, gyro smoothing and rumble feel of the menu
@@ -1384,9 +1400,10 @@ final class StreamController {
                 case .text(let value): playStationSettings.set(key.rawValue, value)
                 }
             }
-            return
+        } else {
+            menuSettingChanged(.upscaler)
         }
-        menuSettingChanged(.upscaler)
+        turnOffWhatDoesNotFit()
     }
 
     /// Picks DELOS Pearl's neural model; the renderer starts Pearl again with it, and it is kept like the other upscaler rows.

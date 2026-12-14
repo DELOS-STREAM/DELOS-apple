@@ -1059,6 +1059,7 @@ help_note_gpu_tide
 help_note_tide_no_room
 help_note_gpu_pearl_fits
 help_note_gpu_tide_fits
+help_gpu_stream_size
 help_note_gpu_testing
 settings_gpu_fit_tested
 settings_gpu_fit_testing

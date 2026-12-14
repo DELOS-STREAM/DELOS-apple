@@ -71,7 +71,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   background soon after start, and a green, red or pulsing yellow dot with a "Tested on this device" note shows the result
   in Settings, the PlayStation settings and a game's settings. The stream menu follows the same result, and one that is
   on can always be turned off. Sharpen only can't switch back to a DELOS Pearl that doesn't fit while the upscaler is on,
-  and PyroWave streams are checked the same way.
+  and PyroWave streams are checked the same way. Choosing a higher resolution or frame rate that DELOS Pearl or DELOS
+  Tide can't keep up with turns them off, and the result names both ("1080p, 60 fps").
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 - **Remove letterboxing**: With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture,

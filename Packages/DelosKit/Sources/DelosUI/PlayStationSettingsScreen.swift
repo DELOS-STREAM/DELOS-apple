@@ -126,6 +126,14 @@ struct PlayStationSettingsScreen: View {
         }
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
         .task(id: gpuForm.gpuSize) { await GpuFitRunner.shared.measure(gpuForm.gpuSize) }
+        // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; PsSettingsScreen.kt:233-234)
+        .onChange(of: gpuForm.gpuVerdict, initial: true) { _, verdict in
+            guard let verdict else { return }
+            var form = gpuForm
+            guard form.turnOffWhatDoesNotFit(verdict) else { return }
+            settings.set(SettingKey.upscaler.rawValue, form.settings.bool(.upscaler))
+            settings.set(SettingKey.frameGeneration.rawValue, form.settings.text(.frameGeneration))
+        }
         .onDisappear { navigator.releaseInput(focus) }
     }
     private var list: some View {

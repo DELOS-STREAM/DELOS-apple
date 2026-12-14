@@ -960,7 +960,10 @@ TV). The stream menu reads the same verdict (`StreamController.gpuVerdict`) and 
 not fit; the switches' help ends with the result. `StreamScreen.begin` starts the stream without what is greyed out
 (`GpuFitStore.apply`). PyroWave streams run the same Metal passes and get the same verdict. With the upscaler on in
 Sharpen only and a Pearl that does not fit, the Mode row (Settings, PlayStation settings, a game's settings, the stream menu)
-is locked until the upscaler is off, and its help shows Pearl's result in either mode. Older upscaler modes are already read as DELOS Pearl
+is locked until the upscaler is off, and its help shows Pearl's result in either mode. A Pearl or Tide that is on but stops fitting
+(measured too slow, or Tide without room) is turned off: `StreamSettingsForm.turnOffWhatDoesNotFit` whenever a settings
+screen's verdict changes, and `StreamController.turnOffWhatDoesNotFit` after each upscaler or Tide change in the stream menu.
+The result sentences name the stream as `help_gpu_stream_size` ("1080p, 60 fps"). Older upscaler modes are already read as DELOS Pearl
 (`SettingKey.migrated`).
 
 The scale mode (`list_video_scale_mode`) places the picture in both renderers: the display layer's `videoGravity`

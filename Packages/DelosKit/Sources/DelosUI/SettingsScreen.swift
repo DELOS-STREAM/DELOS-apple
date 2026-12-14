@@ -115,6 +115,13 @@ struct SettingsScreen: View {
             + AboutSetting.rows(tab, diagnosticLogs: diagnosticLogs) + GameDataSetting.rows(tab)
     }
 
+    /// The verdict the rows show: this device's GPU for these settings, testing while their benchmark runs.
+    private var gpuVerdict: GpuVerdict? {
+        var form = form
+        form.gpuTesting = GpuFitRunner.shared.testing(form.gpuSize)
+        return form.gpuVerdict
+    }
+
     /// The stream settings' rows of [tab] (the catalog), with the link guidance's rows after the bitrate row.
     private func catalogRows(for tab: SettingsTab) -> [SettingRow] {
         // The route is observed: Surround's Auto choice follows the output while Settings is open
@@ -193,6 +200,8 @@ struct SettingsScreen: View {
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
         .task(id: form.gpuSize) { await GpuFitRunner.shared.measure(form.gpuSize) }
+        // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; SettingsScreen.kt:216-217)
+        .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict { form.turnOffWhatDoesNotFit(verdict) } }
         .onChange(of: appearance) { _, now in appearances.save(now, profile: profileID) }
         // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { form.device = .current }
