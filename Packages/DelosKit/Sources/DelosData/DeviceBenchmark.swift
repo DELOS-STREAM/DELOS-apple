@@ -15,16 +15,17 @@ public enum DeviceBenchmark {
     public static let heatHolds = 1.05
 
     /// What a device benchmark measures: `sizes` in the order they run, `table` (the SDR sizes the result shows, smallest first),
-    /// `own` (the current profile's stream size, marked in the table when it is one of them) and `hdr` (Full HD in HDR, when the
-    /// display shows HDR; DeviceBenchmark.kt:23 `Plan`).
+    /// `own` (the current profile's stream size, marked in the table when it is one of them) and `hdrTable` (the same sizes in HDR
+    /// when the display shows HDR, else empty; DeviceBenchmark.kt:19-24 `Plan`).
     public struct Plan: Equatable, Sendable {
-        public var sizes: [GpuFit.Size], table: [GpuFit.Size], own: GpuFit.Size?, hdr: GpuFit.Size?
+        public var sizes: [GpuFit.Size], table: [GpuFit.Size], own: GpuFit.Size?, hdrTable: [GpuFit.Size]
     }
 
     /// The plan on `display` for the current profile's stream `own` and the consoles' `others`: those streams' sizes first (the
     /// first is the warm-up and the heat check), then the resolution classes of `aspect` from HD up to the display's lines (at
-    /// least Full HD, at most 4K) in SDR at `own`'s supersampling, then Full HD in HDR when the display shows HDR. No size twice
-    /// (DeviceBenchmark.kt:30-42 `plan`).
+    /// least Full HD, at most 4K) in SDR at `own`'s supersampling, then the same classes in HDR when the display shows HDR (owner,
+    /// 2026-12-14: a first start measures SDR and HDR at once, so the result never waits for a later measurement). No size twice
+    /// (DeviceBenchmark.kt:26-44 `plan`).
     public static func plan(display: GpuDisplay, own: GpuStream?, others: [GpuStream], aspect: String) -> Plan {
         let streams = [own].compactMap { $0 } + others
         let supersampling = own?.supersamplingLevel ?? 1
@@ -35,11 +36,11 @@ public enum DeviceBenchmark {
         let table = unique(classes.map {
             GpuFit.Size.of(stream: ($0.width, $0.height), output: output, supersamplingLevel: supersampling, tenBit: false)
         })
-        let hdr = display.hdr ? classes.first { (1080...1200).contains($0.height) }.map {
+        let hdrTable = display.hdr ? unique(classes.map {
             GpuFit.Size.of(stream: ($0.width, $0.height), output: output, supersamplingLevel: supersampling, tenBit: true)
-        } : nil
-        return Plan(sizes: unique(streams.map { $0.size(display) } + table + [hdr].compactMap { $0 }), table: table,
-                    own: own?.size(display), hdr: hdr)
+        }) : []
+        return Plan(sizes: unique(streams.map { $0.size(display) } + table + hdrTable), table: table, own: own?.size(display),
+                    hdrTable: hdrTable)
     }
 
     private static func unique(_ sizes: [GpuFit.Size]) -> [GpuFit.Size] {
@@ -87,9 +88,24 @@ public enum DeviceBenchmark {
         public var fit: GpuFit.Fit, ms: Double?, maxFps: Int? = nil
     }
 
-    /// One size of the result: DELOS Pearl, DELOS Tide alone and both together (DeviceBenchmark.kt:61 `Row`).
+    /// One size of the result: DELOS Pearl, DELOS Tide alone and both together, in SDR, and the same in `hdr` when it was measured
+    /// (DeviceBenchmark.kt:85-86 `Row`).
     public struct Row: Equatable, Sendable {
         public var size: GpuFit.Size, own: Bool, pearl: Cell, tide: Cell, both: Cell
+        public var hdr: HDRRow? = nil
+    }
+
+    /// A size's HDR result (``Row/hdr``; a struct cannot hold itself, Android's `Row.hdr: Row?`).
+    public struct HDRRow: Equatable, Sendable {
+        public var size: GpuFit.Size, own: Bool, pearl: Cell, tide: Cell, both: Cell
+
+        init(_ row: Row) {
+            size = row.size
+            own = row.own
+            pearl = row.pearl
+            tide = row.tide
+            both = row.both
+        }
     }
 
     /// The result's rows for the `plan`'s table sizes measured in `costs` (by key), as a stream at `fps` with DELOS Tide at
@@ -100,8 +116,17 @@ public enum DeviceBenchmark {
         plan.table.compactMap { size in
             guard let cost = costs[size.key] else { return nil }
             let own = plan.own.map { $0.streamWidth == size.streamWidth && $0.streamHeight == size.streamHeight } ?? false
-            return row(size, cost: cost, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs(size.tenBit), own: own,
-                       choices: choices)
+            // Each row carries its size's HDR result when the plan measured it (DeviceBenchmark.kt:99-101)
+            let hdr = plan.hdrTable.first { $0.streamWidth == size.streamWidth && $0.streamHeight == size.streamHeight }.flatMap { high in
+                costs[high.key].map {
+                    HDRRow(row(high, cost: $0, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs(true), own: own,
+                               choices: choices))
+                }
+            }
+            var result = row(size, cost: cost, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs(size.tenBit),
+                             own: own, choices: choices)
+            result.hdr = hdr
+            return result
         }
     }
 

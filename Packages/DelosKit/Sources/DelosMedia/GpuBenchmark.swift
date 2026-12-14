@@ -63,6 +63,14 @@ public enum GpuBenchmark {
                     let ratio = again / firstPearl
                     if ratio > heatNoise { heat = ratio }
                     log.info("GPU benchmark heat check: Pearl \(firstPearl) ms at the start, \(again) ms warm")
+                    if ratio * heatNoise < 1, let cost = try? measure(cache, queue, sizes[0], warmUp: false, index: sizes.count - 1,
+                                                                      count: sizes.count, progress: nil) {
+                        // The start was slower than the warm chip: something else loaded the GPU then (owner, 2026-12-14: one
+                        // disturbed measurement turned Pearl and Tide red together), so the first size is measured again and the
+                        // second result kept (GpuBenchmark.java:137-145)
+                        costs[sizes[0].key] = cost
+                        log.info("GPU benchmark \(sizes[0].key, privacy: .public) measured again (disturbed start): \(cost.encoded, privacy: .public)")
+                    }
                 }
             }
             if heat > 1 { costs = costs.mapValues { GpuFit.slower($0, heat) } }

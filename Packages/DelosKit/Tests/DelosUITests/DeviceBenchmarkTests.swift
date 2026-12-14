@@ -14,14 +14,15 @@ import Testing
 
     private func names(_ sizes: [GpuFit.Size]) -> [String] { sizes.map { "\($0.streamWidth)x\($0.streamHeight)" } }
 
-    @Test func thePlayersOwnStreamRunsFirstThenTheScreenShapedClassesUpToTheDisplayThenFullHDInHDR() throws {
+    @Test func thePlayersOwnStreamRunsFirstThenTheScreenShapedClassesUpToTheDisplayThenTheSameInHDR() throws {
         let plan = DeviceBenchmark.plan(display: ipad, own: stream(1920, 1200), others: [], aspect: "16:10")
         #expect(names([plan.sizes[0]]) == ["1920x1200"])
         #expect(names(plan.table) == ["1280x800", "1920x1200", "2560x1600"])
         #expect(plan.table.allSatisfy { !$0.tenBit })
-        let hdr = try #require(plan.hdr)
-        #expect(names([hdr]) == ["1920x1200"])
-        #expect(hdr.tenBit)
+        #expect(names(plan.hdrTable) == names(plan.table))
+        #expect(plan.hdrTable.allSatisfy { $0.tenBit })
+        // HDR comes after every SDR size, so a first start has both before the result shows
+        #expect(plan.sizes.suffix(plan.hdrTable.count).map(\.key) == plan.hdrTable.map(\.key))
         // The own size is not measured twice
         #expect(Set(plan.sizes.map(\.key)).count == plan.sizes.count)
         #expect(plan.own?.key == plan.sizes[0].key)
@@ -31,7 +32,7 @@ import Testing
         let plan = DeviceBenchmark.plan(display: GpuDisplay(width: 1280, height: 720, refreshHz: 60), own: nil, others: [stream(2560, 1440)],
                                         aspect: "16:9")
         #expect(names(plan.table) == ["1280x720", "1920x1080"])
-        #expect(plan.hdr == nil)
+        #expect(plan.hdrTable.isEmpty)
         #expect(plan.own == nil)
         #expect(names([plan.sizes[0]]) == ["2560x1440"])
     }
@@ -51,6 +52,24 @@ import Testing
         let edge = DeviceBenchmark.row(plan.table[1], cost: GpuFit.Cost(pearlMs: 9, tideFirstMs: 6, tideStepMs: 1, presentMs: 0.5), fps: 60,
                                        refreshHz: 120, multiplier: 2, baseMs: 0, own: false)
         #expect(edge.both.fit == .edge)
+    }
+
+    @Test func eachRowCarriesItsSizesHDRResultWithHDRsOwnCostsAndShownFrame() throws {
+        let plan = DeviceBenchmark.plan(display: ipad, own: GpuStream(width: 1920, height: 1200, fps: 60, hdr: true, pearl: true,
+                                                                      supersamplingLevel: 1, frameGenerationMultiplier: 2),
+                                        others: [], aspect: "16:10")
+        var costs = Dictionary(uniqueKeysWithValues: plan.table.map { ($0.key, GpuFit.Cost(pearlMs: 5, tideFirstMs: 4, tideStepMs: 1, presentMs: 0.5)) })
+        for size in plan.hdrTable.dropFirst() { costs[size.key] = GpuFit.Cost(pearlMs: 7, tideFirstMs: 6, tideStepMs: 1, presentMs: 0.5) }
+        let rows = DeviceBenchmark.rows(plan, costs: costs, fps: 60, refreshHz: 120, multiplier: 2) { $0 ? 1 : 0 }
+        // The smallest size's HDR was not measured: no HDR result for it
+        #expect(rows[0].hdr == nil)
+        let hdr = try #require(rows[1].hdr)
+        #expect(hdr.size.tenBit)
+        #expect(hdr.own)
+        // HDR reads its own costs and shown frame: 8 ms against SDR's 5.5 ms
+        let hdrMs = try #require(hdr.pearl.ms), sdrMs = try #require(rows[1].pearl.ms)
+        #expect(abs(hdrMs - 8) < 0.01)
+        #expect(abs(sdrMs - 5.5) < 0.01)
     }
 
     @Test func aScreenNoFasterThanTheGameHasNoRoomForTideSizesWithoutAResultAreLeftOut() throws {

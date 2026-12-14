@@ -2169,7 +2169,6 @@ device_benchmark_fits
 device_benchmark_edge
 device_benchmark_too_slow
 device_benchmark_no_room
-device_benchmark_hdr_line
 device_benchmark_heat_holds
 device_benchmark_heat_slower
 device_benchmark_cannot

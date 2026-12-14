@@ -104,4 +104,4 @@ CheckOption.swift | .fill(colors.glow.color.opacity(1 - burst)) | the tick's glo
 
 # DeviceBenchmarkScreen (Android TranslucentSurfaceTest allows the same two)
 DeviceBenchmarkScreen.swift | Capsule().fill(colors.surface3.color) | the progress bar's 6 px track
-DeviceBenchmarkScreen.swift | .background(Capsule().fill(colors.surface3.color)) | the "Your setting" tag nested in the result's glass card
+DeviceBenchmarkScreen.swift | .background(Capsule().fill(colors.surface3.color)) | the "Your setting" and SDR / HDR tags nested in the result's glass card

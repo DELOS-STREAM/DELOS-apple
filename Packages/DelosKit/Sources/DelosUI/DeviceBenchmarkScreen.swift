@@ -438,17 +438,16 @@ private struct DeviceBenchmarkDone: View {
         let rows = DeviceBenchmark.rows(outcome.plan, costs: outcome.result.costs, fps: fps, refreshHz: refresh, multiplier: multiplier,
                                         choices: rates) { store.base(tenBit: $0) }
         let note = L("device_benchmark_done_note", shown, Int(refresh.rounded()), String(format: "%.1f", locale: .current, 1000 / fps))
-        let hdr = outcome.plan.hdr.flatMap { size in
-            outcome.result.costs[size.key].map {
-                DeviceBenchmark.row(size, cost: $0, fps: fps, refreshHz: refresh, multiplier: multiplier, baseMs: store.base(tenBit: true), own: false)
-            }
-        }
-        // The table keeps the prototype's columns, narrower on a compact stage
-        let first = 380.0
-        let column = min(290, (stage.width - 2 * HomeCompact.side - 80 - first) / 3)
+        // Every size in SDR and, when measured, HDR (owner, 2026-12-14, prototype E1: SDR above HDR in each cell)
+        let twoRanges = rows.contains { $0.hdr != nil }
+        // Wider than the prototype's 300 + 3 × 270 (room for the size and its "Your setting" tag); two ranges per cell take a tag
+        // each: wider result columns, the size column as narrow as its tag allows; narrower result columns on a compact stage
+        // (DeviceBenchmarkScreen.kt:310-316)
+        let first = twoRanges ? 300.0 : 380.0
+        let column = min(twoRanges ? 320 : 290, (stage.width - 2 * HomeCompact.side - 80 - first) / 3)
         let step = DeviceBenchmarkLook.entranceStep
         VStack(spacing: 0) {
-            LogoMark(size: 120)
+            LogoMark(size: twoRanges ? 96 : 120)
             Text(L("device_benchmark_done"))
                 .font(DelosFonts.unbounded(stage.tpx(56)))
                 .tracking(-stage.tpx(56) * 0.01)
@@ -468,14 +467,10 @@ private struct DeviceBenchmarkDone: View {
                    focusID: { "bench-fps-\($0)" }, left: 0, right: stage.width) { onFrameRate($0) }
                 .padding(.top, stage.px(22))
                 .staggerEntrance(index: 2, base: 0, step: step)
-            table(rows, first: first, column: column)
+            table(rows, first: first, column: column, twoRanges: twoRanges)
                 .padding(.top, stage.px(22))
                 .staggerEntrance(index: 2, base: 0, step: step)
             HStack(spacing: stage.px(40)) {
-                if let hdr {
-                    let cell = GpuFit.tideRoom(fps: fps, refreshHz: refresh) ? hdr.both : hdr.pearl
-                    extra(cell.fit.tone, L("device_benchmark_hdr_line", "\(hdr.size.streamWidth) × \(hdr.size.streamHeight)", word(cell))) // l10n-ignore: a resolution's numbers
-                }
                 let heat = outcome.result.heat
                 if heat <= DeviceBenchmark.heatHolds {
                     extra(.ok, L("device_benchmark_heat_holds"))
@@ -499,7 +494,7 @@ private struct DeviceBenchmarkDone: View {
         }
     }
 
-    private func table(_ rows: [DeviceBenchmark.Row], first: Double, column: Double) -> some View {
+    private func table(_ rows: [DeviceBenchmark.Row], first: Double, column: Double, twoRanges: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
         let head = DelosFonts.figtree(stage.tpx(22), .semibold)
         return VStack(alignment: .leading, spacing: 0) {
@@ -519,30 +514,40 @@ private struct DeviceBenchmarkDone: View {
             ForEach(rows, id: \.size.key) { row in
                 Rectangle().fill(colors.line.color).frame(width: stage.px(first + 3 * column), height: stage.px(1))
                 HStack(spacing: 0) {
-                    HStack(spacing: stage.px(14)) {
+                    // The own tag under the size (owner, 2026-12-14: beside it, it was squeezed against the first result)
+                    VStack(alignment: .leading, spacing: stage.px(6)) {
                         Text(verbatim: "\(row.size.streamWidth) × \(row.size.streamHeight)")
                             .font(DelosFonts.figtree(stage.tpx(26), .semibold))
                             .foregroundStyle(colors.text.color)
                             .lineLimit(1)
                             .fixedSize()
                         if row.own {
-                            // A tag nested in the glass card: a flat fill, not glass in glass
-                            Text(L("device_benchmark_your_setting"))
-                                .font(DelosFonts.figtree(stage.tpx(16), .semibold))
-                                .foregroundStyle(colors.text2.color)
-                                .lineLimit(1)
-                                .fixedSize()
-                                .padding(.horizontal, stage.px(12))
-                                .padding(.vertical, stage.px(3))
-                                .background(Capsule().fill(colors.surface3.color))
+                            let own = L("device_benchmark_your_setting")
+                            // The own row names its range when the table shows both
+                            tag(twoRanges && outcome.plan.own?.tenBit == true ? own + " · " + L("device_benchmark_hdr_short") : own) // l10n-ignore: a separator
                         }
                     }
                     .frame(width: stage.px(first), alignment: .leading)
-                    ForEach([row.pearl, row.tide, row.both].indices, id: \.self) { index in
-                        cell([row.pearl, row.tide, row.both][index], width: column)
+                    if let hdr = row.hdr {
+                        ForEach(0..<3, id: \.self) { index in
+                            let (sdr, high) = [(row.pearl, hdr.pearl), (row.tide, hdr.tide), (row.both, hdr.both)][index]
+                            VStack(alignment: .leading, spacing: stage.px(8)) {
+                                ForEach([("device_benchmark_sdr_short", sdr), ("device_benchmark_hdr_short", high)], id: \.0) { range, value in
+                                    HStack(spacing: stage.px(10)) {
+                                        tag(L(range), small: true)
+                                        cell(value, width: column - Self.rangeTag - 10, small: true)
+                                    }
+                                }
+                            }
+                            .frame(width: stage.px(column), alignment: .leading)
+                        }
+                    } else {
+                        ForEach([row.pearl, row.tide, row.both].indices, id: \.self) { index in
+                            cell([row.pearl, row.tide, row.both][index], width: column)
+                        }
                     }
                 }
-                .frame(height: stage.px(80))
+                .frame(height: stage.px(twoRanges ? 104 : 80))
             }
         }
         .padding(.horizontal, stage.px(40))
@@ -553,22 +558,42 @@ private struct DeviceBenchmarkDone: View {
         }
     }
 
-    /// One result: its dot, its word in the dot's colour and the milliseconds (DeviceBenchmarkScreen.kt:292-302 `ResultCell`).
-    private func cell(_ cell: DeviceBenchmark.Cell, width: Double) -> some View {
+    /// The SDR / HDR tag's least width in a two-range cell (it grows to fit its text; DeviceBenchmarkScreen.kt:392 `RANGE_TAG`).
+    private static let rangeTag = 52.0
+
+    /// A small pill tag (the own size's "Your setting", a cell's SDR / HDR; DeviceBenchmarkScreen.kt:395-401 `Tag`): nested in the
+    /// glass card, a flat fill, not glass in glass.
+    private func tag(_ text: String, small: Bool = false) -> some View {
+        Text(text)
+            .font(DelosFonts.figtree(stage.tpx(16), .semibold))
+            .foregroundStyle(colors.text2.color)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, stage.px(small ? 8 : 12))
+            .padding(.vertical, stage.px(3))
+            .frame(minWidth: small ? stage.px(Self.rangeTag) : nil)
+            .background(Capsule().fill(colors.surface3.color))
+    }
+
+    /// One result: its dot, its word in the dot's colour and the milliseconds, smaller in a two-range cell
+    /// (DeviceBenchmarkScreen.kt:403-420 `ResultCell`).
+    private func cell(_ cell: DeviceBenchmark.Cell, width: Double, small: Bool = false) -> some View {
         let tone = cell.fit.tone
-        return HStack(spacing: stage.px(14)) {
+        return HStack(spacing: stage.px(small ? 10 : 14)) {
             ToneDot(tone: tone)
-            Text(word(cell)).font(DelosFonts.figtree(stage.tpx(24), .medium)).foregroundStyle(tone.color.color).lineLimit(1)
+            Text(word(cell)).font(DelosFonts.figtree(stage.tpx(small ? 21 : 24), .medium)).foregroundStyle(tone.color.color).lineLimit(1)
+                .fixedSize()
             if let ms = cell.ms, cell.fit != .tooSlow || cell.maxFps == nil {
                 Text(L("device_benchmark_ms", String(format: "%.1f", locale: .current, ms)))
-                    .font(DelosFonts.figtree(stage.tpx(19)))
+                    .font(DelosFonts.figtree(stage.tpx(small ? 17 : 19)))
                     .foregroundStyle(colors.text3.color)
                     .lineLimit(1)
+                    .fixedSize()
             }
             // What helps: the highest frame rate offered where it fits
             if let max = cell.maxFps {
                 Text(L("device_benchmark_max_fps", max))
-                    .font(DelosFonts.figtree(stage.tpx(19), .semibold))
+                    .font(DelosFonts.figtree(stage.tpx(small ? 17 : 19), .semibold))
                     .foregroundStyle(colors.text2.color)
                     .lineLimit(1)
                     .fixedSize()

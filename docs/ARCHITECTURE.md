@@ -952,7 +952,7 @@ the wall time from the first commit to the last completion over the passes (at l
 pass clocks down between them (iPad Pro 13" M5: Tide's first frame read 9.1 to 14.5 ms at one size, and Pearl plus Tide
 at 1920 × 1200, 60 fps was refused though it ran fine). `GpuBenchmark.runAll` measures several sizes in one go; with more
 than one it measures Pearl at the first size again at the end and, when the warm chip is more than 5 % slower, scales
-every cost by that (the heat). `GpuFitStore` (UserDefaults, `gpuFit.cost.<sizes>`, kept until `GpuFit.revision` changes,
+every cost by that (the heat); when the start was more than 5 % slower than the warm chip, the start was disturbed and the first size is measured again, the second result kept. `GpuFitStore` (UserDefaults, `gpuFit.cost.<sizes>`, kept until `GpuFit.revision` changes,
 not on app updates) keeps the costs, the heat (a later single size is slowed by it) and whether the device benchmark ran
 or was skipped; `GpuFit` decides by load, the work's share of a game frame: up to 0.8 it fits (green), up to 1.0 it is on
 the edge (yellow, allowed), above it is too slow (red) (Pearl: the presentation plus one picture; Tide: the presentation on
@@ -968,7 +968,7 @@ Greyed-out rows are faded to 45 % and desaturated (`Greyed`), their dot keeps it
 the current profile's, the PS5's and (once it has settings) the PS4's sizes 4 s after start, one at a time (not on Apple
 TV). The device benchmark (`DeviceBenchmark`, `DeviceBenchmarkScreen`, Android `DeviceBenchmarkScreen.kt`, prototype variant A)
 measures those sizes and the resolution classes of the profile's aspect ratio from HD up to the panel (at least Full HD, at
-most 4K), plus Full HD in HDR on an HDR display, in one `runAll`, and replaces every earlier cost. It shows after the
+most 4K), then the same sizes in HDR on an HDR display, in one `runAll`, and replaces every earlier cost. Each result cell shows SDR above HDR, each with its tag; the own row reads "Your setting · HDR" under its size when the profile streams HDR. It shows after the
 first run's tutorial (whose end page then says so and starts it), at once at a start when this revision has not run or been
 skipped (the app opens on it, over the start screen), and from Settings → Display → Run the device benchmark again; B skips
 and stops it. Its ring moves only when a whole size is measured (`DeviceBenchmark.span`, time-weighted: warm-up 3 s, 3.5 s a
