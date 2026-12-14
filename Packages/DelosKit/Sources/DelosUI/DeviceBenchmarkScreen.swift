@@ -30,6 +30,7 @@ struct DeviceBenchmarkScreen: View {
     /// The result's slide: 0 the result, 1 the device it ran on (F2).
     @State private var slide = 0
     @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reducedMotion
 
     private final class InputOwner {}
 
@@ -56,20 +57,29 @@ struct DeviceBenchmarkScreen: View {
                         place(Self.continueID)
                     }
                 case .done(let outcome):
-                    if slide == 1 {
-                        VStack(spacing: 0) {
-                            DeviceBenchmarkSlideDots(slide: 1, onSlide: show)
-                            DeviceDetailsPage(
-                                title: L("device_details_your_device"), note: L("device_details_benchmark_note"), details: DeviceDetails.read(),
-                                focus: focus, onOk: leave)
-                                .padding(.top, stage.px(22))
+                    // The dots stay; the slides glide between them like the tutorial's pages (owner, 2026-12-14: no plain switch,
+                    // either way; DeviceBenchmarkScreen.kt `DonePage`)
+                    VStack(spacing: 0) {
+                        DeviceBenchmarkSlideDots(slide: slide, onSlide: show)
+                        ZStack(alignment: .top) {
+                            Group {
+                                if slide == 1 {
+                                    DeviceDetailsPage(
+                                        title: L("device_details_your_device"), note: L("device_details_benchmark_note"),
+                                        details: DeviceDetails.read(), focus: focus, onOk: leave)
+                                        .padding(.top, stage.px(22))
+                                } else {
+                                    DeviceBenchmarkDone(outcome: outcome, shown: shownFps, focus: focus, onFrameRate: { rate in
+                                        guard rate != shownFps else { return }
+                                        shownFps = rate
+                                        actions.feedback?.play(.tab)
+                                    }, onNext: { show(1) }, onAgain: { runKey += 1 })
+                                }
+                            }
+                            .id(slide)
+                            // Two slides: the device slide is always reached forward, the result always back
+                            .transition(.pageSlide(forward: { slide == 1 }, reduced: reducedMotion))
                         }
-                    } else {
-                        DeviceBenchmarkDone(outcome: outcome, shown: shownFps, focus: focus, onFrameRate: { rate in
-                            guard rate != shownFps else { return }
-                            shownFps = rate
-                            actions.feedback?.play(.tab)
-                        }, onSlide: show, onAgain: { runKey += 1 })
                     }
                 case .cannot: DeviceBenchmarkCannot(focus: focus, onContinue: leave)
                 }
@@ -440,15 +450,16 @@ private struct DeviceBenchmarkRunning: View {
     }
 }
 
-/// The result's first slide: its page dots (F2, in place of the mark), "Benchmark done", the stream it was measured for, a glass
-/// table per size, HDR and heat, Continue (to the device slide) and Run again (DeviceBenchmarkScreen.kt `DonePage`).
+/// The result's first slide, under the page dots (F2, in place of the mark): "Benchmark done", the stream it was measured for, a
+/// glass table per size, HDR and heat, Continue ([onNext], to the device slide) and Run again (DeviceBenchmarkScreen.kt
+/// `ResultSlide`).
 private struct DeviceBenchmarkDone: View {
     let outcome: DeviceBenchmarkOutcome
     /// The frame rate the result is shown for (one of ``frameRates(_:)``).
     let shown: Int
     let focus: FocusModel
     let onFrameRate: (Int) -> Void
-    let onSlide: (Int) -> Void
+    let onNext: () -> Void
     let onAgain: () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -481,7 +492,6 @@ private struct DeviceBenchmarkDone: View {
         let column = min(twoRanges ? 320 : 290, (stage.width - 2 * HomeCompact.side - 80 - first) / 3)
         let step = DeviceBenchmarkLook.entranceStep
         VStack(spacing: 0) {
-            DeviceBenchmarkSlideDots(slide: 0, onSlide: onSlide)
             Text(L("device_benchmark_done"))
                 .font(DelosFonts.unbounded(stage.tpx(56)))
                 .tracking(-stage.tpx(56) * 0.01)
@@ -516,7 +526,7 @@ private struct DeviceBenchmarkDone: View {
             .staggerEntrance(index: 3, base: 0, step: step)
             HStack(spacing: stage.px(24)) {
                 // No button glyph in the pills (owner, 2026-12-14): the hint bar names A and B
-                FocusItem(id: DeviceBenchmarkScreen.continueID, model: focus, action: { onSlide(1) }) { focused in
+                FocusItem(id: DeviceBenchmarkScreen.continueID, model: focus, action: onNext) { focused in
                     PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: focused)
                 }
                 FocusItem(id: DeviceBenchmarkScreen.againID, model: focus, action: onAgain) { focused in

@@ -987,7 +987,10 @@ and stops it. Its ring moves only when a whole size is measured (`DeviceBenchmar
 size, heat check 1 s), each move on the step spring (`Motion.stepStiffness` 25, `stepDamping` .65, `StepSpring`), run to its
 end within 0.0001 of the ring and rested 400 ms before the next (`RingSteps`); a finished run fills the ring before the
 result shows. The result is two slides under glass page dots (prototype `f.html`, variant F2): the table with Continue and Run
-again (L1 / R1 move the frame rate there only), then "Your device" with OK; B on the second slide returns to the first, Run
+again (L1 / R1 move the frame rate there only), then "Your device" with OK; the dots stay while the slides glide between
+them like the tutorial's pages, both ways (`AnyTransition.pageSlide`, PageSlide.swift, Android's `pageSlide`: the new page
+fades in 520 ms after 120 ms and glides a sixth of its width in on `Motion.easeOut` over 720 ms, the old one fades out in
+260 ms and glides an eighth the other way on `Motion.easeIn` over 420 ms; reduced motion only fades); B on the second slide returns to the first, Run
 again starts on the first; the pills carry no button glyph, the hint bar names A and B. The second slide is the same page as
 Settings → About → Device details (`about_device`, no value: a full name does not fit beside the title; `DeviceDetailsScreen`, OK and B back to the
 row): `DeviceDetails.read()` gives the device's name (a Mac's device-tree `product-name`, else the model identifier's sold name

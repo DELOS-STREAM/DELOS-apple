@@ -128,9 +128,7 @@ struct TutorialScreen: View {
         ZStack {
             page(flow.index)
                 .id(flow.index)
-                .transition(reduced ? .opacity : .asymmetric(
-                    insertion: .offset(x: stage.px(stage.width / 6) * (flow.forward ? 1 : -1)).combined(with: .opacity),
-                    removal: .offset(x: -stage.px(stage.width / 8) * (flow.forward ? 1 : -1)).combined(with: .opacity)))
+                .transition(.pageSlide(forward: { [flow] in flow.forward }, reduced: reduced))
             if flow.side || flow.sideDrag > 0 { sidePanel }
             hints
         }
