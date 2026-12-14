@@ -177,6 +177,7 @@ enum ShellHints {
         case .phoneKey: return [select, back]
         case .tutorial: return [] // Each page draws its own input-aware hints
         case .deviceBenchmark: return [] // The page owns its hints and its note
+        case .deviceDetails: return [hint(.south, L("device_details_ok")), back]
         case .artwork:
             if c.screenHints.artworkBuiltIn { return [hint(.south, L("shell_hint_back")), back] }
             if c.screenHints.sheetOpen {

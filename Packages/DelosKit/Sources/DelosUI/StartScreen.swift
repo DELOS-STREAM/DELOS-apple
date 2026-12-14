@@ -971,6 +971,8 @@ public struct DelosRoot: View {
             TutorialScreen(replay: replay, focus: entry.focus, actions: actions, appearance: appearance, playback: introPlayback)
         case .deviceBenchmark:
             DeviceBenchmarkScreen(focus: entry.focus, navigator: navigator, actions: actions)
+        case .deviceDetails:
+            DeviceDetailsScreen(focus: entry.focus, onOk: { feedback?.play(.back); go { navigator.back() } })
         }
     }
 

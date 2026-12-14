@@ -977,7 +977,15 @@ skipped (the app opens on it, over the start screen), and from Settings → Disp
 and stops it. Its ring moves only when a whole size is measured (`DeviceBenchmark.span`, time-weighted: warm-up 3 s, 3.5 s a
 size, heat check 1 s), each move on the step spring (`Motion.stepStiffness` 25, `stepDamping` .65, `StepSpring`), run to its
 end within 0.0001 of the ring and rested 400 ms before the next (`RingSteps`); a finished run fills the ring before the
-result shows. Unlike Android's TV, Apple TV offers
+result shows. The result is two slides under glass page dots (prototype `f.html`, variant F2): the table with Continue and Run
+again (L1 / R1 move the frame rate there only), then "Your device" with OK; B on the second slide returns to the first, Run
+again starts on the first; the pills carry no button glyph, the hint bar names A and B. The second slide is the same page as
+Settings → About → Device details (`about_device`, its value the device's name; `DeviceDetailsScreen`, OK and B back to the
+row): `DeviceDetails.read()` gives the device's name (a Mac's device-tree `product-name`, else the model identifier's sold name
+from `DeviceDetails.knownModels`, else the kind and the identifier), the system and its version, the chip
+(`machdep.cpu.brand_string`, else the Metal GPU's name without "GPU") with its cores, the Metal GPU's name, the Metal version
+and GPU family ("Metal 4 · Apple9"), the display (`StreamDevice.current`: pixels, highest refresh rate, HDR) and the memory as
+sold (the smallest sold size at least what the system reports); a fact without a value leaves its row out. Unlike Android's TV, Apple TV offers
 Pearl and Tide, so it gets the page too (shown still, as with reduced motion: no motes, no breath). The stream menu reads the same verdict (`StreamController.gpuVerdict`) and does not turn on a Pearl or Tide that does
 not fit; the switches' help ends with the result. `StreamScreen.begin` starts the stream without what is greyed out
 (`GpuFitStore.apply`). PyroWave streams run the same Metal passes and get the same verdict. With the upscaler on in

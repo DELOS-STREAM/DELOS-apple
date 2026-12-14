@@ -143,6 +143,8 @@ struct HarnessRoot: View {
             DebugInfoScreen(profileID: fx.profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: nil, actions: fx.actions)
         case .deviceBenchmark:
             DeviceBenchmarkScreen(focus: entry.focus, navigator: navigator, actions: fx.actions)
+        case .deviceDetails:
+            DeviceDetailsScreen(focus: entry.focus) { navigator.back() }
         case .playStationSettings:
             PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, settings: fx.playStationSettings, supportsHDR: true)
         case .playStationInternetSignIn: EmptyView() // needs a PlayStationWorld; no harness test opens it

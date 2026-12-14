@@ -50,6 +50,9 @@ public enum Screen: Hashable, Sendable {
     /// The device benchmark (owner, 2026-12-14; Android `Screen.DeviceBenchmark`, ShellState.kt:72-76): after the tutorial, at a
     /// start when this benchmark revision has not run yet, or from Settings. Continue and B go back.
     case deviceBenchmark
+    /// What DELOS found on this device (Settings → About → Device details; Android `Screen.DeviceDetails`), the device benchmark's
+    /// second slide as a page. OK and B go back to its row.
+    case deviceDetails
 
     /// The start and the library offer the device benchmark at a start (Shell.kt:363 `Screen.Start || Screen.Home`).
     var offersDeviceBenchmark: Bool {

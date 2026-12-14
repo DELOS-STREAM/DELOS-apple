@@ -60,7 +60,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   Pearl and DELOS Tide switch on and off during a stream without a pause, and frames stay even when the device slows down.
 - **DELOS Pearl and DELOS Tide only where they fit**: A device benchmark after the tutorial measures your graphics chip
   under full load, as a stream loads it, and shows per stream size whether DELOS Pearl, DELOS Tide and both together fit;
-  skip it with B and run it again in Settings → Display. A green, yellow (on the edge: it runs, some frames may drop) or
+  skip it with B and run it again in Settings → Display. Its result goes on to the device it ran on (name, system, chip,
+  graphics, display and memory), which Settings → About → Device details also shows. A green, yellow (on the edge: it runs, some frames may drop) or
   red dot and a "Based on the device benchmark" note show the result for your resolution and frame rate in Settings, the
   PlayStation settings, a game's settings and the stream menu; what is red is greyed out or turned off, also on PyroWave,
   unless you turn on Ignore benchmark limits. DELOS Tide is also greyed out when the screen is too slow for extra frames.

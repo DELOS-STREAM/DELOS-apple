@@ -1252,12 +1252,13 @@ enum DevicesSetting {
     }
 }
 
-/// About → Delos rows: version, attribution and replaying the welcome film without changing profiles or paired PCs,
-/// then About → Diagnostics: Keep diagnostic logs (device-wide, docs/DIAGNOSTICS.md).
+/// About → Delos rows: version, attribution, the device's details (``DeviceDetailsScreen``) and replaying the welcome film without
+/// changing profiles or paired PCs, then About → Diagnostics: Keep diagnostic logs (device-wide, docs/DIAGNOSTICS.md).
 /// Android's update rows are left out: an App Store app does not update itself (App Review guideline 2.5.2).
 enum AboutSetting {
     static let versionID = "about_version"
     static let basedID = "about_based"
+    static let deviceID = "about_device"
     static let welcomeID = "about_welcome"
     static let diagLogsID = "about_diag_logs"
 
@@ -1266,7 +1267,9 @@ enum AboutSetting {
     /// The app's version as the App Store shows it (`CFBundleShortVersionString`).
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
-    static func rows(_ tab: SettingsTab, version: String = version, diagnosticLogs: Bool = DiagLog.isEnabled) -> [SettingRow] {
+    /// `deviceName`: the Device details row's value (``DeviceDetails/name``).
+    static func rows(_ tab: SettingsTab, version: String = version, deviceName: String = "", diagnosticLogs: Bool = DiagLog.isEnabled)
+        -> [SettingRow] {
         guard tab == .about else { return [] }
         // A product name: Android does not translate the section either
         let section = "Delos"
@@ -1278,6 +1281,10 @@ enum AboutSetting {
             SettingRow(
                 id: basedID, tab: .about, section: section, icon: Symbols.accountTree, label: L("settings_native_based_title"),
                 value: .info("Artemis · Moonlight"), help: L("settings_native_based_description")),
+            // What DELOS found on this device (owner, 2026-12-14; NativeSettings.kt:475-481): its name here, the device page on A
+            SettingRow(
+                id: deviceID, tab: .about, section: section, icon: Symbols.deviceModel, label: L("device_details_title"),
+                value: .action(label: deviceName.isEmpty ? nil : deviceName), help: L("device_details_description")),
             SettingRow(
                 id: welcomeID, tab: .about, section: section, icon: Symbols.replay, label: L("settings_native_welcome_title"),
                 value: .action(label: nil), help: L("settings_native_welcome_description")),

@@ -2177,5 +2177,24 @@ device_benchmark_frame_rate
 device_benchmark_fps
 device_benchmark_max_fps
 device_benchmark_your_fps
+
+# Device details: Settings → About and the device benchmark's second slide (DeviceDetailsScreen.swift)
+device_details_title
+device_details_note
+device_details_description
+device_details_device
+device_details_platform
+device_details_processor
+device_details_graphics_chip
+device_details_graphics_driver
+device_details_display
+device_details_memory
+device_details_gigabytes
+device_details_hertz
+device_details_ok
+device_details_your_device
+device_details_benchmark_note
+device_details_benchmark_footer
+device_details_cores
 settings_device_benchmark_title
 settings_device_benchmark_description
