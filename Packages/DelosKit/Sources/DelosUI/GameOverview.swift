@@ -574,20 +574,16 @@ struct GameOverview: View {
     private func about(_ content: OverviewContent) -> some View {
         HStack(alignment: .top, spacing: stage.px(56)) {
             VStack(alignment: .leading, spacing: 0) {
-                if let summary = content.details.summary {
+                // The summary and the opened storyline are one text: the focus ring takes both in (owner, 2026-12-14: it framed
+                // the summary alone; GameOverview.kt AboutSection)
+                if content.details.summary != nil {
                     OverviewFocusable(id: OverviewNavigation.summary, focus: session.focus, corner: 18, pad: OverviewSpacing.summaryPad, scale: 1) {
-                        Text(summary).font(DelosFonts.figtree(stage.tpx(28))).lineSpacing(stage.px(28 * 0.5) - stage.px(6))
-                            .foregroundStyle(colors.text.color)
-                            .fixedSize(horizontal: false, vertical: true)
+                        aboutText(content)
                     } action: {}
+                } else {
+                    aboutText(content)
                 }
-                if let story = content.details.storyline {
-                    Text(story).font(DelosFonts.figtree(stage.tpx(25))).lineSpacing(stage.px(25 * 0.5) - stage.px(6))
-                        .foregroundStyle(colors.text2.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, stage.px(22))
-                        .modifier(StoryReveal(open: session.storyOpen ? 1 : 0, fade: stage.px(StoryReveal.fade)))
-                        .opacity(session.storyOpen ? 1 : 0)
+                if content.details.storyline != nil {
                     OverviewFocusable(id: OverviewNavigation.story, focus: session.focus, corner: 26, pad: 0, scale: OverviewSpacing.storyScale) {
                         HStack(spacing: stage.px(10)) {
                             SymbolView(symbol: Symbols.expandMore, size: 24, color: colors.text)
@@ -623,6 +619,29 @@ struct GameOverview: View {
                     .frame(width: stage.px(560), alignment: .leading)
                     .background(OverviewCard())
                 } action: {}
+            }
+        }
+    }
+
+    /// The summary and, opened, the storyline under it.
+    private func aboutText(_ content: OverviewContent) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let summary = content.details.summary {
+                Text(summary).font(DelosFonts.figtree(stage.tpx(28))).lineSpacing(stage.px(28 * 0.5) - stage.px(6))
+                    .foregroundStyle(colors.text.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let story = content.details.storyline {
+                Text(story).font(DelosFonts.figtree(stage.tpx(25))).lineSpacing(stage.px(25 * 0.5) - stage.px(6))
+                    .foregroundStyle(colors.text2.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, stage.px(22))
+                    .modifier(StoryReveal(open: session.storyOpen ? 1 : 0, fade: stage.px(StoryReveal.fade)))
+                    // The text fades in as it opens, and out faster as it closes (owner, 2026-12-14: the cut edge's fade alone
+                    // ended in a jump to full opacity)
+                    .animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(session.storyOpen ? 600 : 420)) {
+                        $0.opacity(session.storyOpen ? 1 : 0)
+                    }
             }
         }
     }
