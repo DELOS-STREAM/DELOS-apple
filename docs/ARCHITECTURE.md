@@ -749,7 +749,9 @@ The net Pearl runs is the **Neural model** setting (`list_pearl_net`, `PearlNet`
 ships, today only Nacre 1.2 (owner, 2026-12-13, after comparing it live with its faithful variant and with gq1, which were
 then removed, DELOS-android #274). `UpscalerSettings.net` carries it to the renderer; `MetalUpscaler` starts Pearl again
 with a new model at its next picture; a stored model this build no longer has reads as the default. A new model is one
-more `PearlNet` case with its own weights resource. The row is disabled in Sharpen only and with PyroWave. Its glyph is
+more `PearlNet` case with its own weights resource. The row, like the supersampling quality, shows only in DELOS Pearl mode
+(owner, 2026-12-14; `StreamSettingsForm.shown`, Android's `rowShownFor`: Settings, an app's settings, the PlayStation
+settings and the stream menu leave it out in Sharpen only rather than greying it out). Its glyph is
 Android's local `NEURAL_MODEL` (U+F159, `Symbols.neuralModel`), copied with the fonts by `tools/fonts/sync_symbols.py`.
 
 **Stream QP** (DELOS-android #116, Android's docs/PEARL.md "Stream QP"; the input of Pearl's steps, below): `PearlQuality.qp`
@@ -838,7 +840,14 @@ kernels run in 16 × 16 threadgroups too.
 The Sharpness setting (default 0) is extra sharpening (`UpscalerSettings.effectiveSharpness`, Android's
 `effectiveSharpness`): with Pearl it adds to the net's maps, 0.3 × setting to the detail strength (capped at 1.4) and 0.15
 × setting to the clarity (`NacreNet.sharpnessDetail`, `sharpnessClarity`), and the presentation only resamples
-(Android's `supersample_present.frag`); Sharpen only starts from 50 % (`50 + setting / 2`).
+(Android's `supersample_present.frag`); Sharpen only starts from 50 % (`50 + setting / 2`). Each mode keeps its own
+Sharpness (owner, 2026-12-14): `seekbar_sgsr_sharpness` always holds the current mode's, the other one waits in
+`ui_sharpness_<mode>` (`UpscalerMode.parkedSharpnessKey`), and a change of the mode parks the current value as the old mode's
+and brings back the new one's (`UpscalerMode.sharpnessSwap`; a mode never left keeps the current value). Settings writes it
+in `StreamSettingsForm.settled`, the PlayStation settings in `PlayStationSettings.choose`, the stream menu's Mode row in
+`UpscalerSettings.switchMode` (the parked values come with the stream's `upscalerSettings` and are kept with the menu's
+other upscaler values, `UpscalerSave`); an app's Sharpness row stores the parked values with its own
+(`GameSettingsOverride.Key.storedKeys`).
 
 `UpscalerDimensions` gives the presentation size (the picture's rectangle, even) and the internal size: a stream that
 already has the presentation size (within 2 pixels) is supersampled at 4/3 of it at level 1 ("1.33×") and twice it at

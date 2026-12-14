@@ -106,10 +106,24 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
             Key("checkbox_smart_clipboard_sync"), Key("checkbox_smart_clipboard_sync_toast"), Key("checkbox_hide_clipboard_content"),
         ]
 
-        /// Every per-game key (`KEYS`), Stream, Display, Audio and Controls in turn.
+        /// Every per-game row (`ROW_KEYS`), Stream, Display, Audio and Controls in turn.
         public static let allCases: [Key] = stream + display + audio + controls
 
-        private static let names = Set(allCases.map(\.rawValue))
+        /// The Sharpness row: it keeps each upscaler mode's own value as well (``UpscalerMode/parkedSharpnessKey``).
+        public static let sharpness = Key(SettingKey.upscalerSharpness.rawValue)
+        private static let parkedSharpness = UpscalerMode.allCases.map { Key($0.parkedSharpnessKey.rawValue) }
+
+        /// Every stored per-game key (`KEYS`): the rows' keys with the ones behind them (``storedKeys``), in the rows' order.
+        public static let stored: [Key] = allCases.flatMap(\.storedKeys)
+
+        private static let names = Set(stored.map(\.rawValue))
+
+        /// The stored keys behind this row (`GameSettingsStore.storedKeys`): Sharpness keeps each upscaler mode's own value too
+        /// (owner, 2026-12-14), so they are the app's own or the profile's together.
+        public var storedKeys: [Key] { self == .sharpness ? [self] + Self.parkedSharpness : [self] }
+
+        /// The row this stored key belongs to (`GameSettingsStore.rowOf`).
+        public var row: Key { Self.parkedSharpness.contains(self) ? .sharpness : self }
 
         /// The catalog setting behind the key, nil for the ones with a field of their own.
         public var setting: SettingKey? { SettingKey(rawValue: rawValue) }
@@ -118,6 +132,8 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         /// own in the override (resolution, frame rate, bitrate, codec, frame pacing, HDR, host audio) and for a Custom
         /// rumble feel (the Debug laboratory's edit, which is no preset).
         public func stored(in settings: StreamSettings) -> StoredSetting? {
+            // A mode's parked Sharpness is there only once the mode was left; a parked 0 is a value of its own
+            if Self.parkedSharpness.contains(self) { return setting.flatMap { settings.isSet($0) ? settings.value($0) : nil } }
             if let setting { return settings.value(setting) }
             let rumble = settings.rumble
             switch self {
@@ -204,7 +220,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         if hdr != nil { keys.insert(.hdr) }
         if framePacing != nil { keys.insert(.framePacing) }
         if playAudioOnHost != nil { keys.insert(.hostAudio) }
-        for name in values.keys { if let key = Key(rawValue: name) { keys.insert(key) } }
+        for name in values.keys { if let key = Key(rawValue: name) { keys.insert(key.row) } }
         return keys
     }
 
@@ -233,7 +249,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         if let framePacing { settings.framePacing = framePacing }
         if let playAudioOnHost { settings.playAudioOnHost = playAudioOnHost }
         // In the order of the keys: the overlay is shown before it is made compact
-        for key in Key.allCases { if let value = values[key.rawValue] { key.apply(value, to: &settings) } }
+        for key in Key.stored { if let value = values[key.rawValue] { key.apply(value, to: &settings) } }
         settings.codecBitrates = codecBitrates
         return settings
     }
@@ -251,7 +267,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         if after.hdr != before.hdr { hdr = after.hdr }
         if after.framePacing != before.framePacing { framePacing = after.framePacing }
         if after.playAudioOnHost != before.playAudioOnHost { playAudioOnHost = after.playAudioOnHost }
-        for key in Key.allCases {
+        for key in Key.stored {
             guard let value = key.stored(in: after), value != key.stored(in: before) else { continue }
             // Turning the overlay off leaves the compact choice alone (`toggleHUD` writes only `checkbox_enable_perf_overlay`)
             if key == .perfOverlayLite, !after.statisticsOverlay.isShown { continue }
@@ -283,7 +299,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
         case .hdr: hdr = nil
         case .framePacing: framePacing = nil
         case .hostAudio: playAudioOnHost = nil
-        default: values[key.rawValue] = nil
+        default: for stored in key.storedKeys { values[stored.rawValue] = nil }
         }
     }
 
@@ -415,7 +431,7 @@ public enum MenuSaveRule {
         var settings = streams.load(profile: profile)
         var own = false, rest = false
         // In the order of the keys: the overlay is shown before it is made compact
-        for key in GameSettingsOverride.Key.allCases {
+        for key in GameSettingsOverride.Key.stored {
             guard let value = values[key.rawValue] else { continue }
             if game != nil {
                 game?.set(key, value)

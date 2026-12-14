@@ -1,8 +1,22 @@
+import DelosCore
 import DelosData
+import DelosInput
 import DelosMedia
 import Foundation
 import Testing
 @testable import DelosUI
+
+@MainActor
+private final class PagesSteps: StreamSteps {
+    let pcName = "PC"
+    let appName = "Game"
+    let events = AsyncStream<StreamEvent> { $0.finish() }
+    var input: (any StreamInputSink)? { nil }
+    func launch(display: DisplayInfo) async throws(LaunchFailure) {}
+    func connect() async throws(StreamError) {}
+    func stop() async {}
+    func quitApp() async -> Bool { true }
+}
 
 @MainActor
 @Suite struct StreamMenuPagesTests {
@@ -83,6 +97,30 @@ import Testing
             help: "", activate: {}, set: { _ in })
         #expect(bitrate.sliderSpec?.label(20_000) == "20 Mbps")
         #expect(bitrate.stepped(1, steps: 5) == 25_000)
+    }
+
+    @Test func theLiveModeSwitchKeepsEachModesSharpnessAndPearlsRowsOnlyInPearl() {
+        var settings = StreamSettings()
+        settings.set(.upscaler, .bool(true))
+        settings.set(.upscalerSharpness, .int(30))
+        var options = VideoRenderOptions()
+        options.upscaler = settings.upscalerSettings
+        let upscaler = RendererUpscaler(renderer: RendererChoice.layer.makeRenderer(pacing: .phaseLock, fps: 60, options: options))
+        let controller = StreamController(upscaler: upscaler) { PagesSteps() }
+        func rows() -> [String] {
+            guard case .rows(let rows) = controller.menuContent(.upscaler) else { return [] }
+            return rows.map(\.id)
+        }
+        #expect(rows().contains(MenuRowID.neuralModel.rawValue))
+        controller.setUpscalerMode(.sharpen)
+        #expect(upscaler.sharpness == 30)
+        #expect(!rows().contains(MenuRowID.neuralModel.rawValue) && rows().contains(MenuRowID.sharpness.rawValue))
+        upscaler.setSharpness(80)
+        controller.setUpscalerMode(.pearl)
+        #expect(upscaler.sharpness == 30)
+        // Kept with the other mode's parked value, as Settings stores it
+        #expect(UpscalerSave.values(upscaler)[.upscalerSharpness] == .int(30))
+        #expect(UpscalerSave.values(upscaler)[.sharpenSharpness] == .int(80) && UpscalerSave.values(upscaler)[.pearlSharpness] == nil)
     }
 
     @Test func anOutsideTapDoesNothingWhileTheMenuCloses() {

@@ -56,6 +56,22 @@ struct PlayStationSettingsTests {
         #expect(!snapshot.rumble.enabled)
         #expect(snapshot.text(.videoScaleMode) == "fill")
     }
+    @Test func eachUpscalerModeKeepsItsOwnSharpnessOnTheConsole() {
+        let suite = "ps-settings-test-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = PlayStationSettings(defaults: defaults)
+        settings.set("seekbar_sgsr_sharpness", 30)
+        #expect(settings.streamSettings.upscalerSettings.parkedSharpness.isEmpty)
+        settings.choose("list_sgsr_quality", "sharpen")
+        #expect(settings.integer("seekbar_sgsr_sharpness") == 30)
+        settings.set("seekbar_sgsr_sharpness", 80)
+        settings.choose("list_sgsr_quality", "pearl")
+        #expect(settings.integer("seekbar_sgsr_sharpness") == 30)
+        let upscaler = PlayStationSettings(defaults: defaults).streamSettings.upscalerSettings
+        #expect(upscaler.mode == .pearl && upscaler.sharpness == 30 && upscaler.parkedSharpness == [.pearl: 30, .sharpen: 80])
+    }
+
     @Test func defaultsAndPersistence() {
         let suite = "ps-settings-test-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!

@@ -73,8 +73,10 @@ protocol UpscalerControl: AnyObject {
     var mode: UpscalerMode { get }
     /// The neural model DELOS Pearl runs (the Neural model row).
     var net: PearlNet { get }
-    /// The final sharpening, 0 … 100.
+    /// The final sharpening, 0 … 100: the current mode's, each mode keeps its own.
     var sharpness: Int { get }
+    /// The Sharpness each other mode had when it was left (``UpscalerSettings/parkedSharpness``).
+    var parkedSharpness: [UpscalerMode: Int] { get }
     func setEnabled(_ on: Bool)
     func setMode(_ mode: UpscalerMode)
     func setNet(_ net: PearlNet)
@@ -111,9 +113,11 @@ final class RendererUpscaler: UpscalerControl {
     var mode: UpscalerMode { settings.mode }
     var net: PearlNet { settings.net }
     var sharpness: Int { settings.sharpness }
+    var parkedSharpness: [UpscalerMode: Int] { settings.parkedSharpness }
 
     func setEnabled(_ on: Bool) { change { $0.enabled = on } }
-    func setMode(_ mode: UpscalerMode) { change { $0.mode = mode } }
+    /// A new mode brings back its own Sharpness and parks the old one's (MediaCodecDecoderRenderer.setUpscalingMode).
+    func setMode(_ mode: UpscalerMode) { change { $0.switchMode(to: mode) } }
     func setNet(_ net: PearlNet) { change { $0.net = net } }
     func setSharpness(_ percent: Int) { change { $0.sharpness = percent } }
     func setSupersamplingLevel(_ level: Int) { change { $0.supersamplingLevel = level } }
@@ -154,6 +158,7 @@ final class NoUpscaler: UpscalerControl {
     var mode: UpscalerMode { .pearl }
     var net: PearlNet { .default }
     var sharpness: Int { 0 }
+    var parkedSharpness: [UpscalerMode: Int] { [:] }
     func setEnabled(_ on: Bool) {}
     func setMode(_ mode: UpscalerMode) {}
     func setNet(_ net: PearlNet) {}
@@ -162,15 +167,19 @@ final class NoUpscaler: UpscalerControl {
 }
 
 /// The upscaler's settings as the stream menu keeps them for the running game (`upscalerSaveValues`, settings/UpscalerSave.kt):
-/// clamped, so what is stored reads back unchanged.
+/// clamped, so what is stored reads back unchanged, with the Sharpness each other mode had when it was left.
 enum UpscalerSave {
     @MainActor static func values(_ upscaler: any UpscalerControl) -> [SettingKey: StoredSetting] {
-        [
+        var values: [SettingKey: StoredSetting] = [
             .upscaler: .bool(upscaler.requested),
             .upscalerMode: .text(upscaler.mode.rawValue),
             .pearlNet: .text(upscaler.net.rawValue),
             .upscalerSharpness: .int(min(max(upscaler.sharpness, 0), 100)),
             .upscalerSupersampling: .text(upscaler.supersamplingLevel >= 2 ? "2" : "1"),
         ]
+        for (mode, sharpness) in upscaler.parkedSharpness where mode != upscaler.mode {
+            values[mode.parkedSharpnessKey] = .int(min(max(sharpness, 0), 100))
+        }
+        return values
     }
 }

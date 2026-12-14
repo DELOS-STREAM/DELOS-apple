@@ -48529,61 +48529,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přidá zostření navíc k vlastnímu zostření DELOS Pearl, které je vždy zapnuté. 0 nepřidá nic; příliš mnoho může udělat hrany ostré nebo zrnité. U režimu Jen zostření se přičte k jeho vlastním 50 %%."
+            "value": "Přidá zostření navíc k vlastnímu zostření DELOS Pearl, které je vždy zapnuté. 0 nepřidá nic; příliš mnoho může udělat hrany ostré nebo zrnité. U režimu Jen zostření se přičte k jeho vlastním 50 %%. Každý režim si pamatuje vlastní hodnotu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fügt zusätzliche Schärfe zur eigenen, immer aktiven Schärfe von DELOS Pearl hinzu. 0 fügt nichts hinzu; zu viel kann Kanten hart oder verrauscht wirken lassen. Bei „Nur schärfen“ kommt sie zu den 50 %% des Modus hinzu."
+            "value": "Fügt zusätzliche Schärfe zur eigenen, immer aktiven Schärfe von DELOS Pearl hinzu. 0 fügt nichts hinzu; zu viel kann Kanten hart oder verrauscht wirken lassen. Bei „Nur schärfen“ kommt sie zu den 50 %% des Modus hinzu. Jeder Modus behält seinen eigenen Wert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adds extra sharpening on top of DELOS Pearl's own, which is always on. 0 adds nothing; too much can make edges look harsh or noisy. In Sharpen only it adds to the mode's own 50%%."
+            "value": "Adds extra sharpening on top of DELOS Pearl's own, which is always on. 0 adds nothing; too much can make edges look harsh or noisy. In Sharpen only it adds to the mode's own 50%%. Each mode keeps its own value."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade nitidez extra a la propia de DELOS Pearl, que siempre está activa. 0 no añade nada; demasiada puede endurecer los bordes o añadir ruido. En Solo nitidez se suma al 50 %% propio del modo."
+            "value": "Añade nitidez extra a la propia de DELOS Pearl, que siempre está activa. 0 no añade nada; demasiada puede endurecer los bordes o añadir ruido. En Solo nitidez se suma al 50 %% propio del modo. Cada modo guarda su propio valor."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute de la netteté en plus de celle de DELOS Pearl, toujours active. 0 n’ajoute rien ; trop peut durcir les contours ou ajouter du bruit. En Netteté seule, elle s’ajoute aux 50 %% du mode."
+            "value": "Ajoute de la netteté en plus de celle de DELOS Pearl, toujours active. 0 n’ajoute rien ; trop peut durcir les contours ou ajouter du bruit. En Netteté seule, elle s’ajoute aux 50 %% du mode. Chaque mode garde sa propre valeur."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "常にオンの DELOS Pearl 自身のシャープに、さらにシャープを追加します。0 では何も追加しません。強すぎると輪郭が硬く、ノイズっぽく見えることがあります。 シャープのみでは、モード自体の 50%% に加算されます。"
+            "value": "常にオンの DELOS Pearl 自身のシャープに、さらにシャープを追加します。0 では何も追加しません。強すぎると輪郭が硬く、ノイズっぽく見えることがあります。 シャープのみでは、モード自体の 50%% に加算されます。 モードごとに値が保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "항상 켜져 있는 DELOS Pearl 자체 선명도에 추가 선명도를 더해요. 0이면 더하지 않아요. 너무 높으면 가장자리가 거칠거나 노이즈가 생길 수 있어요. 선명화만에서는 모드 자체의 50%%에 더해져요."
+            "value": "항상 켜져 있는 DELOS Pearl 자체 선명도에 추가 선명도를 더해요. 0이면 더하지 않아요. 너무 높으면 가장자리가 거칠거나 노이즈가 생길 수 있어요. 선명화만에서는 모드 자체의 50%%에 더해져요. 모드마다 값이 따로 저장돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adiciona nitidez extra à própria do DELOS Pearl, que está sempre ativa. 0 não adiciona nada; demais pode deixar as bordas duras ou com ruído. Em Apenas nitidez, soma-se aos 50 %% do próprio modo."
+            "value": "Adiciona nitidez extra à própria do DELOS Pearl, que está sempre ativa. 0 não adiciona nada; demais pode deixar as bordas duras ou com ruído. Em Apenas nitidez, soma-se aos 50 %% do próprio modo. Cada modo guarda o próprio valor."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Додає різкість понад власну різкість DELOS Pearl, яка завжди ввімкнена. 0 нічого не додає; забагато може зробити краї різкими або шумними. У режимі «Лише різкість» додається до власних 50 %% режиму."
+            "value": "Додає різкість понад власну різкість DELOS Pearl, яка завжди ввімкнена. 0 нічого не додає; забагато може зробити краї різкими або шумними. У режимі «Лише різкість» додається до власних 50 %% режиму. Кожен режим зберігає власне значення."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在始终开启的 DELOS Pearl 自带锐化之上再添加锐化。0 不添加；过多会使边缘生硬或产生噪点。在仅锐化模式下，叠加在该模式自带的 50%% 之上。"
+            "value": "在始终开启的 DELOS Pearl 自带锐化之上再添加锐化。0 不添加；过多会使边缘生硬或产生噪点。在仅锐化模式下，叠加在该模式自带的 50%% 之上。每种模式各自保存数值。"
           }
         }
       }

@@ -250,10 +250,50 @@ import Testing
         #expect(enabled("list_sgsr_quality", settings) == false)
         settings.set(.upscaler, .bool(true))
         #expect(enabled("list_sgsr_quality", settings) == true)
-        settings.set(.upscalerMode, .text("sharpen"))
-        #expect(enabled("list_sgsr_supersampling_level", settings) == false)
         settings.set(.gamepadMotionSensors, .bool(false))
         #expect(enabled("seekbar_gyro_smoothing", settings) == false)
+    }
+
+    @Test func eachUpscalerModeKeepsItsOwnSharpness() {
+        var settings = StreamSettings()
+        settings.set(.upscaler, .bool(true))
+        settings.set(.upscalerSharpness, .int(30))
+        var form = StreamSettingsForm(settings: settings, device: phone)
+        // A mode never chosen before starts from the value it had (the one shared Sharpness of earlier builds)
+        form.step("list_sgsr_quality", by: 1)
+        #expect(form.settings.text(.upscalerMode) == "sharpen" && form.settings.int(.upscalerSharpness) == 30)
+        form.slide("seekbar_sgsr_sharpness", to: 80)
+        form.step("list_sgsr_quality", by: 1)
+        #expect(form.settings.text(.upscalerMode) == "pearl" && form.settings.int(.upscalerSharpness) == 30)
+        form.step("list_sgsr_quality", by: 1)
+        #expect(form.settings.int(.upscalerSharpness) == 80)
+        // A parked 0 is a value of its own
+        form.slide("seekbar_sgsr_sharpness", to: 0)
+        form.step("list_sgsr_quality", by: 1)
+        form.step("list_sgsr_quality", by: 1)
+        #expect(form.settings.int(.upscalerSharpness) == 0)
+        // The stream reads the current mode's and keeps the other one parked; switching there swaps them too
+        var upscaler = form.settings.upscalerSettings
+        #expect(upscaler.mode == .sharpen && upscaler.sharpness == 0 && upscaler.parkedSharpness[.pearl] == 30)
+        upscaler.switchMode(to: .pearl)
+        #expect(upscaler.sharpness == 30 && upscaler.parkedSharpness[.sharpen] == 0)
+    }
+
+    @Test func pearlsOwnRowsShowOnlyInPearlMode() {
+        var settings = StreamSettings()
+        settings.set(.upscaler, .bool(true))
+        let pearlOnly = ["list_pearl_net", "list_sgsr_supersampling_level"]
+        let pearl = StreamSettingsForm(settings: settings, device: phone)
+        #expect(pearlOnly.allSatisfy { pearl.catalogRow($0) != nil })
+        settings.set(.upscalerMode, .text("sharpen"))
+        let sharpen = StreamSettingsForm(settings: settings, device: phone)
+        // Hidden, not greyed out
+        #expect(pearlOnly.allSatisfy { sharpen.catalogRow($0) == nil })
+        #expect(Set(sharpen.rows(.display).map(\.id)).isDisjoint(with: pearlOnly))
+        #expect(sharpen.catalogRow("seekbar_sgsr_sharpness") != nil)
+        // The PlayStation settings use the same rule
+        #expect(!StreamSettingsForm.shown("list_pearl_net", mode: .sharpen) && StreamSettingsForm.shown("list_pearl_net", mode: .pearl))
+        #expect(StreamSettingsForm.shown("seekbar_sgsr_sharpness", mode: .sharpen))
     }
 
     @Test func theTextRowsCheckWhatIsTyped() {

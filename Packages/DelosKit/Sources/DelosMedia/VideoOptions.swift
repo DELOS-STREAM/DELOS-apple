@@ -89,8 +89,12 @@ public struct UpscalerSettings: Sendable, Equatable {
     public var mode: UpscalerMode
     /// The neural model DELOS Pearl runs.
     public var net: PearlNet
-    /// 0–100, extra sharpening on top of what the mode does itself (``effectiveSharpness``); the shaders take it as 0–1.
+    /// 0–100, extra sharpening on top of what the mode does itself (``effectiveSharpness``); the shaders take it as 0–1. The
+    /// current mode's: each mode keeps its own (owner, 2026-12-14).
     public var sharpness: Int { didSet { sharpness = Self.clampSharpness(sharpness) } }
+    /// The Sharpness each mode had when it was left (Android `PreferenceConfiguration.parkedSharpness`); a mode never left has
+    /// none, so it takes over the current value.
+    public var parkedSharpness: [UpscalerMode: Int] = [:]
     /// 1 (4/3 of the view, the "1.33×" choice) or 2 (twice the view).
     public var supersamplingLevel: Int { didSet { supersamplingLevel = Self.clampLevel(supersamplingLevel) } }
 
@@ -102,6 +106,15 @@ public struct UpscalerSettings: Sendable, Equatable {
         self.net = net
         self.sharpness = Self.clampSharpness(sharpness)
         self.supersamplingLevel = Self.clampLevel(supersamplingLevel)
+    }
+
+    /// Switches to [next] (Android `switchUpscalerMode`): the current Sharpness is parked as the old mode's and the new mode's
+    /// parked one becomes current.
+    public mutating func switchMode(to next: UpscalerMode) {
+        guard next != mode else { return }
+        parkedSharpness[mode] = sharpness
+        if let parked = parkedSharpness[next] { sharpness = parked }
+        mode = next
     }
 
     /// The sharpening the drawing does, 0–100 (Android `MediaCodecDecoderRenderer.effectiveSharpness`; owner,

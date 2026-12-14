@@ -1099,16 +1099,19 @@ final class StreamController {
             help: StreamMenuText.helpLine(mode.help + "\n\n" + L("stream_help_mode") + (modeNote.map { "\n\n" + $0.text } ?? "")),
             activate: { [self] in setUpscalerMode(upscaler.mode.next(1)) },
             set: { [self] in setUpscalerMode(UpscalerMode(index: $0)) }, step: { [self] in setUpscalerMode(upscaler.mode.next($0)) }))
-        // DELOS Pearl's neural model (Android StreamMenuRoot.kt, `MenuKey.NEURAL_MODEL`), live and kept like the other rows
-        let net = upscaler.net
-        let nets = PearlNet.allCases.map(\.label)
-        rows.append(StreamMenuRow(
-            id: MenuRowID.neuralModel.rawValue, icon: Symbols.neuralModel, label: L("stream_menu_row_neural_model"),
-            value: .choice(label: net.label, options: nets, selected: net.index), enabled: available && mode == .pearl,
-            help: StreamMenuText.helpLine(L("help_list_pearl_net")),
-            activate: { [self] in setPearlNet(PearlNet(index: (upscaler.net.index + 1) % nets.count)) },
-            set: { [self] in setPearlNet(PearlNet(index: $0)) },
-            step: { [self] in setPearlNet(PearlNet(index: ((upscaler.net.index + $0) % nets.count + nets.count) % nets.count)) }))
+        // DELOS Pearl's neural model (Android StreamMenuRoot.kt, `MenuKey.NEURAL_MODEL`), live and kept like the other rows; only
+        // in its DELOS Pearl mode (owner, 2026-12-14)
+        if mode == .pearl {
+            let net = upscaler.net
+            let nets = PearlNet.allCases.map(\.label)
+            rows.append(StreamMenuRow(
+                id: MenuRowID.neuralModel.rawValue, icon: Symbols.neuralModel, label: L("stream_menu_row_neural_model"),
+                value: .choice(label: net.label, options: nets, selected: net.index), enabled: available,
+                help: StreamMenuText.helpLine(L("help_list_pearl_net")),
+                activate: { [self] in setPearlNet(PearlNet(index: (upscaler.net.index + 1) % nets.count)) },
+                set: { [self] in setPearlNet(PearlNet(index: $0)) },
+                step: { [self] in setPearlNet(PearlNet(index: ((upscaler.net.index + $0) % nets.count + nets.count) % nets.count)) }))
+        }
         rows.append(StreamMenuRow(
             id: MenuRowID.sharpness.rawValue, icon: Symbols.sharpness, label: L("stream_menu_row_sharpness"),
             value: .slider(value: upscaler.sharpness, range: 0...100, step: 5, unit: " %"), enabled: available,

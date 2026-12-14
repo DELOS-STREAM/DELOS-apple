@@ -31,7 +31,13 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case upscalerMode = "list_sgsr_quality"
     /// DELOS Pearl's neural model (``PearlNet``, Android `list_pearl_net`).
     case pearlNet = "list_pearl_net"
+    /// The Sharpness of the current upscaler mode; each mode keeps its own (owner, 2026-12-14): the other mode's waits in its
+    /// ``UpscalerMode/parkedSharpnessKey``.
     case upscalerSharpness = "seekbar_sgsr_sharpness"
+    /// The Sharpness DELOS Pearl and Sharpen only had when they were left (Android `UpscalerMode.parkedSharpnessKey`): not set
+    /// while the mode was never left, so it takes over the current value then.
+    case pearlSharpness = "ui_sharpness_pearl"
+    case sharpenSharpness = "ui_sharpness_sharpen"
     case upscalerSupersampling = "list_sgsr_supersampling_level"
     case useVirtualDisplay = "checkbox_use_virtual_display"
     case enableViewTopCenter = "checkbox_enable_view_top_center"
@@ -129,7 +135,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .upscaler: .bool(false)
         case .upscalerMode: .text("pearl")
         case .pearlNet: .text(PearlNet.default.rawValue)
-        case .upscalerSharpness: .int(0)
+        case .upscalerSharpness, .pearlSharpness, .sharpenSharpness: .int(0)
         case .upscalerSupersampling: .text("1")
         case .useVirtualDisplay: .bool(false)
         case .enableViewTopCenter: .bool(false)
@@ -215,7 +221,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     public var range: ClosedRange<Int>? {
         switch self {
         case .meteredBitrate: 0...1000000
-        case .upscalerSharpness: 0...100
+        case .upscalerSharpness, .pearlSharpness, .sharpenSharpness: 0...100
         case .resolutionScaleFactor: 20...200
         case .deadzone: -20...20
         case .controllerRumbleIntensity: 0...100

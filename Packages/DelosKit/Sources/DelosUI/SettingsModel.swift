@@ -353,8 +353,16 @@ struct StreamSettingsForm: Equatable {
         return row
     }
 
+    /// DELOS Pearl's own rows, its neural model and supersampling quality (Sharpen only runs neither).
+    static let pearlOnly: Set<String> = [SettingKey.pearlNet.rawValue, SettingKey.upscalerSupersampling.rawValue]
+
+    /// Whether row [id] shows with the upscaler [mode] (Android `rowShownFor`, settings/UpscalerSave.kt; owner, 2026-12-14):
+    /// DELOS Pearl's own rows only in its DELOS Pearl mode, hidden rather than greyed out. Settings, an app's settings and the
+    /// PlayStation settings follow it.
+    static func shown(_ id: String, mode: UpscalerMode) -> Bool { mode == .pearl || !pearlOnly.contains(id) }
+
     private func visible(_ spec: CatalogSpec) -> Bool {
-        guard !device.hides(spec) else { return false }
+        guard !device.hides(spec), Self.shown(spec.id, mode: UpscalerMode(value: settings.text(.upscalerMode))) else { return false }
         if spec.id == SettingKey.pyroWaveChroma.rawValue { return listsPyroWaveChroma || settings.codec == .pyroWave }
         return spec.id != Self.hdr || showsHDRRow
     }
@@ -1097,9 +1105,11 @@ struct StreamSettingsForm: Equatable {
     }
 
     /// What follows a change, as Android's store writes it: PyroWave's bitrate follows the resolution, frame rate and HDR,
-    /// the choices are normalized again when "Unlock all FPS" changes, and a native resolution follows Camera cutout.
+    /// the choices are normalized again when "Unlock all FPS" changes, a native resolution follows Camera cutout, and a new
+    /// upscaler mode brings back its own Sharpness.
     private mutating func settled(after before: StreamSettings) {
         if settings.text(.displayCutout) != before.text(.displayCutout) { followCutout(from: before) }
+        settings.keepSharpness(leaving: UpscalerMode(value: before.text(.upscalerMode)))
         if settings.codec == .pyroWave, settings.codec == before.codec,
            settings.resolution != before.resolution || settings.fps != before.fps || settings.hdr != before.hdr
             || settings.text(.pyroWaveChroma) != before.text(.pyroWaveChroma) {

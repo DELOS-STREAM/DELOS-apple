@@ -54,7 +54,8 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   can keep the game beside the cutout, or draw it under the cutout with Whole screen. (requested on Discord)
 - **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre 1.2, the pilot version of our own model trained by the
   DELOS team, keeps edges, text and fine detail sharp while calming the blocks, ringing and flicker of compression. A
-  Neural model setting shows the network in use. Sharpen only and supersampling are there too.
+  Neural model setting shows the network in use. Sharpen only and supersampling are there too. Each mode keeps its own
+  Sharpness, and the Neural model and supersampling settings show only in DELOS Pearl mode.
 - **DELOS Tide frame generation**: DELOS Tide makes extra frames between two real pictures, so motion looks much
   smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu; both DELOS
   Pearl and DELOS Tide switch on and off during a stream without a pause, and frames stay even when the device slows down.

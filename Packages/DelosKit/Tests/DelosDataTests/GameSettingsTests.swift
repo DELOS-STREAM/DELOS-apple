@@ -57,6 +57,28 @@ import Testing
         #expect(untouched.isEmpty)
     }
 
+    @Test func theSharpnessRowKeepsEachModesOwnValueForTheApp() {
+        var profile = StreamSettings()
+        profile.set(.upscalerSharpness, .int(30))
+        // The app's settings switch to Sharpen only and move its Sharpness; DELOS Pearl's waits parked
+        var after = profile
+        after.set(.upscalerMode, .text("sharpen"))
+        after.keepSharpness(leaving: .pearl)
+        after.set(.upscalerSharpness, .int(80))
+        var game = GameSettingsOverride()
+        game.record(from: profile, to: after)
+        let mode = GameSettingsOverride.Key(.upscalerMode)!
+        // The parked value is part of the Sharpness row, not a setting of its own
+        #expect(game.keys == [mode, .sharpness] && game.count == 2)
+        #expect(GameSettingsOverride.Key(rawValue: "ui_sharpness_pearl")?.row == .sharpness)
+        #expect(!GameSettingsOverride.Key.allCases.contains { $0.rawValue.hasPrefix("ui_sharpness_") })
+        let merged = game.merged(onto: profile).upscalerSettings
+        #expect(merged.sharpness == 80 && merged.parkedSharpness == [.pearl: 30])
+        // Following the profile again lets go of the parked value too
+        game.reset(.sharpness)
+        #expect(game.keys == [mode] && game.values["ui_sharpness_pearl"] == nil)
+    }
+
     @Test func aRowResetsAndTheUndoPutsBackOnlyWhatIsMissing() {
         var game = GameSettingsOverride()
         game.fps = 90

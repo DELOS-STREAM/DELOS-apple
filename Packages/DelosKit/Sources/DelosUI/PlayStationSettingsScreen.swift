@@ -1,6 +1,7 @@
 import AVFAudio
 import DelosData
 import DelosInput
+import enum DelosMedia.UpscalerMode
 import DelosPlayStation
 import SwiftUI
 
@@ -257,7 +258,7 @@ struct PlayStationSettingsScreen: View {
 
     private func pick(_ row: SettingRow, _ index: Int) {
         let values = choices(row.id)
-        if values.indices.contains(index) { settings.set(row.id, values[index]) }
+        if values.indices.contains(index) { settings.choose(row.id, values[index]) }
         layers?.feedback?.play(.select)
         closePopup()
     }
@@ -301,7 +302,7 @@ struct PlayStationSettingsScreen: View {
         case .choice(_, _, let selected):
             let values = choices(row.id)
             guard !values.isEmpty else { return }
-            settings.set(row.id, values[((selected ?? 0) + direction + values.count) % values.count])
+            settings.choose(row.id, values[((selected ?? 0) + direction + values.count) % values.count])
             layers?.feedback?.play(.step)
         case let .slider(value, range, step, _, _):
             let next = min(max(value + direction * step, range.lowerBound), range.upperBound)
@@ -468,9 +469,11 @@ struct PlayStationSettingsScreen: View {
     func rows(tab: Int) -> [SettingRow] {
         let sensa = RazerHaptics.sensaConnected
         let gpu = gpuForm
+        let mode = UpscalerMode(value: settings.string(SettingKey.upscalerMode.rawValue))
         return Self.tabSections[tab].flatMap { section in
             section.keys.compactMap { key -> SettingRow? in
-                guard device.map({ Self.shows(key, device: $0) }) ?? true, Self.shows(key, sensa: sensa) else { return nil }
+                guard device.map({ Self.shows(key, device: $0) }) ?? true, Self.shows(key, sensa: sensa),
+                      StreamSettingsForm.shown(key, mode: mode) else { return nil }
                 guard Self.shows(key, supportsHDR: supportsHDR, hdr: settings.hdr), Self.shows(key, ps5: ps5),
                       ps5 || !PlayStationSettings.ps5Only.contains(key), var row = row(key) else { return nil }
                 row.section = L(section.titleKey)

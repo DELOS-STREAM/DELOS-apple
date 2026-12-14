@@ -16,7 +16,8 @@ public final class PlayStationSettings {
         self.defaults = defaults
         self.profileID = profileID
         self.streamStore = streamStore
-        for key in SettingKey.allCases where key != .controllerRumbleIntensity {
+        // A mode's parked Sharpness has no default: it is there only once the mode was left
+        for key in SettingKey.allCases where key != .controllerRumbleIntensity && !Self.parkedSharpness.contains(key) {
             let value: Any = switch key.defaultValue {
             case .bool(let value): value
             case .int(let value): value
@@ -93,6 +94,21 @@ public final class PlayStationSettings {
         revision &+= 1
     }
     public func set(_ key: String, _ value: String) { defaults.set(value, forKey: key); revision &+= 1 }
+
+    /// A choice made on the settings screen (Android `StreamSettingsStore.write`): a new upscaler mode parks the old one's
+    /// Sharpness and brings back its own (``UpscalerMode/sharpnessSwap(from:to:stored:)``).
+    public func choose(_ key: String, _ value: String) {
+        if key == SettingKey.upscalerMode.rawValue {
+            let swap = UpscalerMode.sharpnessSwap(from: UpscalerMode(value: string(key)), to: UpscalerMode(value: value)) { setting in
+                defaults.object(forKey: setting.rawValue) == nil ? nil : defaults.integer(forKey: setting.rawValue)
+            }
+            for (setting, sharpness) in swap { defaults.set(sharpness, forKey: setting.rawValue) }
+        }
+        set(key, value)
+    }
+
+    private static let parkedSharpness = Set(UpscalerMode.allCases.map(\.parkedSharpnessKey))
+
     public func set(_ key: String, _ value: Int) {
         if key == "controller_rumble_intensity" {
             if let profileID {
@@ -166,7 +182,7 @@ public final class PlayStationSettings {
         stream.hdr = hdr && stream.codec != .h264
         stream.framePacing = FramePacing(rawValue: string("frame_pacing")) ?? .lowestLatency
         stream.statisticsOverlay = bool("checkbox_enable_perf_overlay") ? (bool("checkbox_enable_perf_overlay_lite") ? .compact : .full) : .off
-        for key in SettingKey.allCases {
+        for key in SettingKey.allCases where !Self.parkedSharpness.contains(key) || defaults.object(forKey: key.rawValue) != nil {
             let value: StoredSetting = switch key.defaultValue {
             case .bool: .bool(bool(key.rawValue))
             case .int: .int(integer(key.rawValue))
