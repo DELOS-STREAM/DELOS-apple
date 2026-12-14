@@ -712,7 +712,8 @@ extension StreamDevice {
         }
         #elseif canImport(AppKit)
         let screen = NSScreen.main
-        let size = screen.map { $0.convertRectToBacking($0.frame).size } ?? CGSize(width: 1920, height: 1080)
+        // The panel's own pixels, as the stream draws them (``PanelScale``)
+        let size = screen.map(PanelScale.pixels) ?? CGSize(width: 1920, height: 1080)
         let fps = screen?.maximumFramesPerSecond ?? 60
         let cutout: StreamResolution? = nil
         #endif

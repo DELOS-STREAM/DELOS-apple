@@ -114,3 +114,52 @@ extension StreamDisplay {
     }
 }
 #endif
+
+/// The pixels a stream is drawn at on the Mac (owner, 2026-12-14): the panel's own pixel density, never a HiDPI backing store
+/// denser than the panel. A 4K TV in "looks like 3200 × 1800" has a 6400 × 3600 backing store that the system then scales
+/// down to 3840 × 2160; drawing the stream, DELOS Pearl, DELOS Tide and the presentation at the backing size costs 2.8 times
+/// the pixels the panel shows. The stream's drawable, the stream plan's display size and the device benchmark all use it.
+enum PanelScale {
+    /// The scale (pixels per point) of a screen whose window has `backing` pixels per point, `pointWidth` points wide, on a
+    /// panel `nativePixelWidth` pixels wide (nil: unknown): the backing scale, capped at the panel's own density, never below
+    /// 1 point = 1 pixel. A panel at least as dense as the backing store (a Retina display's native 2x mode) changes nothing.
+    static func capped(backing: Double, nativePixelWidth: Int?, pointWidth: Double) -> Double {
+        guard let nativePixelWidth, nativePixelWidth > 0, pointWidth > 0 else { return backing }
+        return max(1, min(backing, Double(nativePixelWidth) / pointWidth))
+    }
+}
+
+#if os(macOS)
+@MainActor
+extension PanelScale {
+    /// IOKit's `kDisplayModeNativeFlag` (IOGraphicsTypes.h): the mode of the panel's own pixels.
+    private static let nativeFlag: UInt32 = 0x0200_0000
+
+    /// The panels' native pixel widths by display (their modes do not change while the app runs).
+    private static var nativeWidths: [CGDirectDisplayID: Int] = [:]
+
+    /// The stream's scale on `screen` (``capped(backing:nativePixelWidth:pointWidth:)``).
+    static func of(_ screen: NSScreen) -> Double {
+        capped(backing: screen.backingScaleFactor, nativePixelWidth: nativePixelWidth(screen), pointWidth: screen.frame.width)
+    }
+
+    /// `screen` in the stream's pixels: its size in points at ``of(_:)``.
+    static func pixels(_ screen: NSScreen) -> CGSize {
+        WindowPixels.of(screen.frame.size, scale: of(screen))
+    }
+
+    /// The panel's own width in pixels: its native mode (`kDisplayModeNativeFlag`, the low-resolution duplicates included),
+    /// else its widest mode; nil when the display has no modes to read.
+    private static func nativePixelWidth(_ screen: NSScreen) -> Int? {
+        guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map({ CGDirectDisplayID($0.uint32Value) })
+        else { return nil }
+        if let width = nativeWidths[id] { return width }
+        let options = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
+        let modes = (CGDisplayCopyAllDisplayModes(id, options) as? [CGDisplayMode]) ?? []
+        let native = modes.first { $0.ioFlags & nativeFlag != 0 } ?? modes.max { $0.pixelWidth < $1.pixelWidth }
+        guard let width = native?.pixelWidth, width > 0 else { return nil }
+        nativeWidths[id] = width
+        return width
+    }
+}
+#endif

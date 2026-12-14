@@ -566,7 +566,8 @@ final class VideoHostView: NSView {
 
     override func layout() {
         super.layout()
-        renderer.resize(to: bounds, scale: window?.backingScaleFactor ?? 2)
+        // The panel's own pixels, not a denser HiDPI backing store (``PanelScale``)
+        renderer.resize(to: bounds, scale: window?.screen.map(PanelScale.of) ?? window?.backingScaleFactor ?? 2)
         let area = touchArea
         Task { @MainActor [onLayout] in onLayout(area) }
     }
@@ -658,7 +659,7 @@ final class VideoHostView: NSView {
         refreshLink = link
         needsLayout = true
 
-        let size = screen.convertRectToBacking(screen.frame).size
+        let size = PanelScale.pixels(screen)
         let info = DisplayInfo(pixelWidth: Int(size.width), pixelHeight: Int(size.height), maxFramesPerSecond: Int(plan.displayRefreshRate.rounded()), largeScreen: DeviceHardware.largeScreen)
         // Not inside the view update that added this view
         Task { @MainActor [onDisplay] in onDisplay(info) }
