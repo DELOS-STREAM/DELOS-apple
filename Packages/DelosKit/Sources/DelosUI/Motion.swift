@@ -86,6 +86,13 @@ enum Motion {
     static let stepStiffness = 25.0
     static let stepDamping = 0.65
 
+    /// The Mac's mouse wheel (owner, 2026-12-14; the DELOS website's `SCROLL_STIFFNESS`, `SCROLL_DAMPING` and a line of
+    /// `deltaMode` 1, DELOS-web `app.js`): each notch moves the scroll target ``wheelLine`` points and the content follows on
+    /// a spring of this stiffness and damping (mass 1; a little below critical damping, a soft overshoot) (``WheelSpring``).
+    static let wheelStiffness = 56.0
+    static let wheelDamping = 12.0
+    static let wheelLine = 40.0
+
     /// The eased progress of an animation of [duration] ms that starts [delay] ms after 0, at [time] ms.
     static func progress(_ time: Double, delay: Double, duration: Double, _ easing: CubicBezier) -> Double {
         easing(min(max((time - delay) / duration, 0), 1))

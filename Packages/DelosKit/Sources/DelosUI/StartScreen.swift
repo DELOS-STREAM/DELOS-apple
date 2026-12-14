@@ -754,6 +754,8 @@ public struct DelosRoot: View {
         // A touch or the pointer changes the kind of input the hints and the back arrow are drawn for; the pointer's right
         // click and its look over the items go to the router
         .tracksInputKind(router: router)
+        // The Mac's wheel scrolls every scroll view smoothly (``WheelSpring``)
+        .smoothWheelScrolling(reduced: systemReduceMotion || appearance.reducedMotion)
         // An "up" of a key may never come after the app lost the keyboard
         .onChange(of: scenePhase, initial: true) { _, now in
             if now != .active { input?.forgetDown() }
