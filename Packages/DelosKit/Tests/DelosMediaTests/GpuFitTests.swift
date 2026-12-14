@@ -83,6 +83,20 @@ import Testing
         #expect(GpuBenchmark.runAll([size]) { _, _, _, _ in false } == nil)
     }
 
+    /// A stream that starts stops the benchmark before its next pass, inside the 3 s warm-up, not at the next step.
+    @Test func aStopEndsTheBenchmarkBetweenPasses() {
+        let size = GpuFit.Size.of(stream: (1280, 720), output: (1280, 720), supersamplingLevel: 1, tenBit: false)
+        let asked = Steps()
+        let started = Date()
+        let stopped = GpuBenchmark.runAll([size], stop: {
+            asked.add(.warmup)
+            return asked.all.count > 4
+        }, progress: nil)
+        #expect(stopped == nil)
+        #expect(asked.all.count == 5)
+        #expect(Date().timeIntervalSince(started) < GpuBenchmark.warmupSeconds)
+    }
+
     private final class Steps: @unchecked Sendable {
         private let lock = NSLock()
         private var steps: [GpuFit.Step] = []

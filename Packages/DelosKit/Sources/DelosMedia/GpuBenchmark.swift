@@ -20,22 +20,29 @@ public enum GpuBenchmark {
     private static let log = Logger(subsystem: "io.github.meitoncz.delos", category: "GpuBenchmark")
 
     /// The cost at `size` (warm-up included, no heat check), or nil when the benchmark could not run (no Metal device, a pass
-    /// failed).
-    public static func run(_ size: GpuFit.Size) -> GpuFit.Cost? {
-        runAll([size], progress: nil)?.costs[size.key]
+    /// failed) or `stop` stopped it.
+    public static func run(_ size: GpuFit.Size, stop: Stop = { false }) -> GpuFit.Cost? {
+        runAll([size], stop: stop, progress: nil)?.costs[size.key]
     }
 
-    /// `progress` said stop.
+    /// Asked before every pass: true stops the benchmark there (a stream started, owner 2026-12-14: the benchmark's full load
+    /// must never compete with a stream's DELOS Pearl and DELOS Tide).
+    public typealias Stop = @Sendable () -> Bool
+
+    /// `stop` or `progress` said stop.
     private struct Stopped: Error {}
 
-    private static func step(_ progress: GpuFit.Progress?, _ step: GpuFit.Step, _ size: GpuFit.Size, _ index: Int, _ count: Int) throws {
+    private static func step(
+        _ progress: GpuFit.Progress?, _ stop: Stop, _ step: GpuFit.Step, _ size: GpuFit.Size, _ index: Int, _ count: Int
+    ) throws {
+        if stop() { throw Stopped() }
         if let progress, !progress(step, size, index, count) { throw Stopped() }
     }
 
     /// Every size of `sizes` on one queue: the warm-up, each size's passes, and with more than one size the heat check; nil when
-    /// there is no Metal device or `progress` stopped it. A size whose passes failed is missing from the result
-    /// (GpuBenchmark.java:58-94 `runAll`).
-    public static func runAll(_ sizes: [GpuFit.Size], progress: GpuFit.Progress?) -> GpuFit.Result? {
+    /// there is no Metal device or `stop` or `progress` stopped it (`stop` before every pass, `progress` before every step). A
+    /// size whose passes failed is missing from the result (GpuBenchmark.java:58-94 `runAll`).
+    public static func runAll(_ sizes: [GpuFit.Size], stop: Stop = { false }, progress: GpuFit.Progress?) -> GpuFit.Result? {
         guard !sizes.isEmpty else { return GpuFit.Result(costs: [:], heat: 1) }
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
               let library = try? device.makeDefaultLibrary(bundle: .module) else { return nil }
@@ -46,7 +53,8 @@ public enum GpuBenchmark {
             var firstPearl: Double?
             for (index, size) in sizes.enumerated() where costs[size.key] == nil {
                 do {
-                    let cost = try measure(cache, queue, size, warmUp: index == 0, index: index, count: sizes.count, progress: progress)
+                    let cost = try measure(
+                        cache, queue, size, warmUp: index == 0, index: index, count: sizes.count, stop: stop, progress: progress)
                     costs[size.key] = cost
                     if index == 0 { firstPearl = cost.pearlMs }
                     log.info("GPU benchmark \(size.key, privacy: .public) on \(device.name, privacy: .public): \(cost.encoded, privacy: .public)")
@@ -58,13 +66,13 @@ public enum GpuBenchmark {
             }
             var heat = 1.0
             if sizes.count > 1, let firstPearl {
-                try step(progress, .heat, sizes[0], sizes.count - 1, sizes.count)
-                if let again = try? pearlAt(cache, queue, sizes[0], seconds: passSeconds) {
+                try step(progress, stop, .heat, sizes[0], sizes.count - 1, sizes.count)
+                if let again = try? pearlAt(cache, queue, sizes[0], seconds: passSeconds, stop: stop) {
                     let ratio = again / firstPearl
                     if ratio > heatNoise { heat = ratio }
                     log.info("GPU benchmark heat check: Pearl \(firstPearl) ms at the start, \(again) ms warm")
                     if ratio * heatNoise < 1, let cost = try? measure(cache, queue, sizes[0], warmUp: false, index: sizes.count - 1,
-                                                                      count: sizes.count, progress: nil) {
+                                                                      count: sizes.count, stop: stop, progress: nil) {
                         // The start was slower than the warm chip: something else loaded the GPU then (owner, 2026-12-14: one
                         // disturbed measurement turned Pearl and Tide red together), so the first size is measured again and the
                         // second result kept (GpuBenchmark.java:137-145)
@@ -72,6 +80,8 @@ public enum GpuBenchmark {
                         log.info("GPU benchmark \(sizes[0].key, privacy: .public) measured again (disturbed start): \(cost.encoded, privacy: .public)")
                     }
                 }
+                // The heat check's passes leave a stop to this check
+                if stop() { throw Stopped() }
             }
             if heat > 1 { costs = costs.mapValues { GpuFit.slower($0, heat) } }
             log.info("GPU benchmark of \(sizes.count) sizes in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
@@ -87,7 +97,7 @@ public enum GpuBenchmark {
 
     private static func measure(
         _ cache: MetalPipelineCache, _ queue: any MTLCommandQueue, _ size: GpuFit.Size, warmUp: Bool, index: Int, count: Int,
-        progress: GpuFit.Progress?
+        stop: Stop, progress: GpuFit.Progress?
     ) throws -> GpuFit.Cost {
         let device = cache.device
         let format: MTLPixelFormat = size.tenBit ? .rgba16Float : .rgba8Unorm
@@ -97,15 +107,15 @@ public enum GpuBenchmark {
         let lumas = (0..<3).compactMap { luma(device, size.outputWidth, size.outputHeight, dx: $0 * 16) }
         guard shown.count == 3, lumas.count == 3 else { throw Failed() }
         if warmUp {
-            try step(progress, .warmup, size, index, count)
-            _ = try pearlAt(cache, queue, size, seconds: warmupSeconds)
+            try step(progress, stop, .warmup, size, index, count)
+            _ = try pearlAt(cache, queue, size, seconds: warmupSeconds, stop: stop)
         }
-        try step(progress, .pearl, size, index, count)
-        let pearlMs = try pearlAt(cache, queue, size, seconds: passSeconds)
-        try step(progress, .tide, size, index, count)
-        let tide = try tide(cache, queue, size, shown, lumas, output)
-        try step(progress, .present, size, index, count)
-        let presentMs = try sustained(queue, seconds: presentSeconds) { _, command in
+        try step(progress, stop, .pearl, size, index, count)
+        let pearlMs = try pearlAt(cache, queue, size, seconds: passSeconds, stop: stop)
+        try step(progress, stop, .tide, size, index, count)
+        let tide = try tide(cache, queue, size, shown, lumas, output, stop: stop)
+        try step(progress, stop, .present, size, index, count)
+        let presentMs = try sustained(queue, seconds: presentSeconds, stop: stop) { _, command in
             guard let copy = command.makeBlitCommandEncoder() else { return false }
             copy.copy(from: shown[0], to: output)
             copy.endEncoding()
@@ -117,7 +127,7 @@ public enum GpuBenchmark {
     /// Pearl's picture at `size` under full load for `seconds` with every step on (the carry of a stream with Tide, QP 28), two
     /// stream pictures alternating, into a target of its own (GpuBenchmark.java:191-212 `pearlAt`).
     private static func pearlAt(
-        _ cache: MetalPipelineCache, _ queue: any MTLCommandQueue, _ size: GpuFit.Size, seconds: Double
+        _ cache: MetalPipelineCache, _ queue: any MTLCommandQueue, _ size: GpuFit.Size, seconds: Double, stop: Stop
     ) throws -> Double {
         let format: MTLPixelFormat = size.tenBit ? .rgba16Float : .rgba8Unorm
         let stream = (0..<2).compactMap { picture(cache.device, format, size.streamWidth, size.streamHeight, dx: $0 * 24) }
@@ -125,7 +135,7 @@ public enum GpuBenchmark {
                                                             usage: [.shaderRead, .shaderWrite, .renderTarget]) else { throw Failed() }
         let pearl = MetalPearl(cache: cache)
         defer { pearl.releaseResources() }
-        return try sustained(queue, seconds: seconds) { index, command in
+        return try sustained(queue, seconds: seconds, stop: stop) { index, command in
             let frame = MetalPearl.Frame(meanQstep: 16, qstep: 16, tide: true, samePicture: index % 2 == 1)
             guard let encoder = cache.computeEncoder(.pearl, commandBuffer: command) else { return false }
             let encoded = pearl.encode(source: stream[index % stream.count], into: target, sharpness: 0, hdr: size.tenBit,
@@ -139,7 +149,7 @@ public enum GpuBenchmark {
     /// each under full load; -1 each when Tide cannot run here (GpuBenchmark.java:218-236 `tide`).
     private static func tide(
         _ cache: MetalPipelineCache, _ queue: any MTLCommandQueue, _ size: GpuFit.Size, _ shown: [any MTLTexture],
-        _ lumas: [any MTLTexture], _ output: any MTLTexture
+        _ lumas: [any MTLTexture], _ output: any MTLTexture, stop: Stop
     ) throws -> (first: Double, step: Double) {
         let tide = MetalTide(cache: cache)
         let video = (width: size.outputWidth, height: size.outputHeight)
@@ -159,8 +169,10 @@ public enum GpuBenchmark {
                 guard let command = queue.makeCommandBuffer(), real(index, command) else { return (-1, -1) }
                 command.commit()
             }
-            let first = try sustained(queue, seconds: passSeconds) { index, command in real(index + 2, command) }
-            let step = try sustained(queue, seconds: passSeconds) { _, command in tide.step(tau: 0.75, into: output, commandBuffer: command) }
+            let first = try sustained(queue, seconds: passSeconds, stop: stop) { index, command in real(index + 2, command) }
+            let step = try sustained(queue, seconds: passSeconds, stop: stop) { _, command in
+                tide.step(tau: 0.75, into: output, commandBuffer: command)
+            }
             guard !tide.failed else { return (-1, -1) }
             return (first, step)
         } catch is Failed {
@@ -178,9 +190,9 @@ public enum GpuBenchmark {
     /// The command buffers `encode` fills for pass `index`, back to back for at least `seconds` (and ``minPasses`` times), at most
     /// ``inFlight`` committed and not yet completed: the wall time per pass from the first commit to the last completion with the
     /// chip kept busy, in ms (GpuBenchmark.java:251-274 `sustained`). Throws ``Failed`` when a pass could not be encoded or did not
-    /// complete.
+    /// complete, ``Stopped`` (after the passes in flight) when `stop` says so before a pass.
     private static func sustained(
-        _ queue: any MTLCommandQueue, seconds: Double, _ encode: (Int, any MTLCommandBuffer) -> Bool
+        _ queue: any MTLCommandQueue, seconds: Double, stop: Stop, _ encode: (Int, any MTLCommandBuffer) -> Bool
     ) throws -> Double {
         let slots = DispatchSemaphore(value: inFlight)
         let failures = Failures()
@@ -189,6 +201,11 @@ public enum GpuBenchmark {
         var count = 0
         while count < minPasses || start.map({ Double(DispatchTime.now().uptimeNanoseconds - $0) / 1e9 < seconds }) ?? true {
             slots.wait()
+            if stop() {
+                slots.signal()
+                last?.waitUntilCompleted()
+                throw Stopped()
+            }
             guard let command = queue.makeCommandBuffer(), encode(count, command) else {
                 slots.signal()
                 last?.waitUntilCompleted()

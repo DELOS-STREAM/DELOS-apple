@@ -64,6 +64,7 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   red dot and a "Based on the device benchmark" note show the result for your resolution and frame rate in Settings, the
   PlayStation settings, a game's settings and the stream menu; what is red is greyed out or turned off, also on PyroWave,
   unless you turn on Ignore benchmark limits. DELOS Tide is also greyed out when the screen is too slow for extra frames.
+  The benchmark never runs during a stream: one that is running stops when a stream starts and finishes after it.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 - **Remove letterboxing**: With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture,

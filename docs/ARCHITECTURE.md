@@ -964,7 +964,10 @@ out Pearl's switch and neural model (the Mode row stays open for Sharpen only) a
 or testing, with its sentence), shown as a `ToneDot` (steady yellow `warn` for the edge, pulsing yellow `busy` while
 testing) before the value of Pearl's switch, its supersampling and the Tide row and as `GpuFitHelp` (a `StatusPill` and the sentence in the tone colour) between the help panel's
 icon disc and title, or at the top of the compact help dock, in Settings, the PlayStation settings and a game's settings.
-Greyed-out rows are faded to 45 % and desaturated (`Greyed`), their dot keeps its colour. `GpuFitRunner.prewarm` measures
+No benchmark runs during a stream (owner, 2026-12-14: its full load slowed a stream's Pearl and Tide): `StreamScreen` holds
+`GpuFitRunner.gate` (`GpuBenchmarkGate`) while it is shown; every `GpuFitRunner` benchmark waits until no stream holds it,
+then 4 s more, and a running one asks the gate before every pass (`GpuBenchmark.Stop`), stops there when a stream started
+and runs again after it. Greyed-out rows are faded to 45 % and desaturated (`Greyed`), their dot keeps its colour. `GpuFitRunner.prewarm` measures
 the current profile's, the PS5's and (once it has settings) the PS4's sizes 4 s after start, one at a time (not on Apple
 TV). The device benchmark (`DeviceBenchmark`, `DeviceBenchmarkScreen`, Android `DeviceBenchmarkScreen.kt`, prototype variant A)
 measures those sizes and the resolution classes of the profile's aspect ratio from HD up to the panel (at least Full HD, at

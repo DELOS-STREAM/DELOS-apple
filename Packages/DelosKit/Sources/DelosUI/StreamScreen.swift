@@ -36,6 +36,8 @@ struct StreamScreen: View {
     @State private var controller: StreamController?
     @State private var renderer: (any VideoRenderer)?
     @State private var shutdownID: UUID?
+    /// This stream's hold on the GPU benchmark (``GpuBenchmarkGate``): none runs while the stream screen is shown.
+    @State private var benchmarkHold: UUID?
     /// The PlayStation stream menu's actions on the running console stream.
     @State private var bridge = PlayStationActionsBridge()
     #if !os(macOS)
@@ -135,6 +137,8 @@ struct StreamScreen: View {
 
     private func begin() {
         guard controller == nil else { return }
+        // The GPU benchmark's full load would slow DELOS Pearl and DELOS Tide: a running one stops, the next waits for the end
+        benchmarkHold = GpuFitRunner.shared.gate.streamStarted()
         // Debug builds: the A/B measurement may ask for another pacing mode for this stream (StreamAb, `ab_frame_pacing`)
         var settings = self.settings
         settings.framePacing = StreamAb.framePacing(stored: settings.framePacing)
@@ -317,6 +321,8 @@ struct StreamScreen: View {
         IdleTimer.disabled = false
         if let shutdownID { StreamShutdown.shared.unregister(shutdownID) }
         shutdownID = nil
+        if let benchmarkHold { GpuFitRunner.shared.gate.streamEnded(benchmarkHold) }
+        benchmarkHold = nil
         // The frame budget of each combination measured long enough becomes the device's result, which the Settings note reads
         // (Android `MediaCodecDecoderRenderer.recordFrameBudget`); nothing was shown during the stream
         if let renderer { FrameBudgetStore().record(renderer.frameBudget.verdicts) }
