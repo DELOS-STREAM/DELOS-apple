@@ -16,12 +16,9 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
 - **PlayStation Remote Play**: Pair a PS5 or PS4 on the PlayStation side of the start screen and stream it like a PC game,
   with the DualSense's motion, touchpad, rumble, adaptive triggers and light bar. Swipe or press L1 and R1 to switch sides.
 - **PlayStation internet play (not verified on a console yet)**: Turn on Play over the internet in the PlayStation
-  settings to play your PS5 from anywhere through PSN; both networks must allow a direct connection. The start screen
-  shows whether it is on. (based on work by [@Seth-0](https://github.com/Seth-0))
-- **Sign in to PSN once**: Turning Play over the internet off and on again does not ask you to sign in. The sign-in stays
-  on your device, encrypted, until you choose Sign out of PSN under the switch.
-- **Internet play while pairing**: When you pair a PS5, tick Also play over the internet and the same Sony sign-in turns on
-  internet play too, so you sign in only once.
+  settings, or tick Also play over the internet when you pair a PS5, to play it from anywhere through PSN; both networks
+  must allow a direct connection. You sign in to PSN once: the sign-in stays on your device, encrypted, until you choose
+  Sign out of PSN. The start screen shows whether it is on. (based on work by [@Seth-0](https://github.com/Seth-0))
 - **PlayStation bitrate on mobile data**: On mobile data and hotspots a console stream keeps to a lower bitrate you set,
   and Automatic bitrate on metered networks lets the console adapt it while you keep a fixed bitrate at home.
 - **PlayStation streams that hold on**: When the picture stops for 10 seconds, DELOS reconnects by itself and keeps your
@@ -51,28 +48,16 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   screens that reach them. Until you pick a resolution, iPad, Apple TV and Mac stream at 1080p and iPhone at a lighter 720p, in your screen's shape.
 - **Camera cutout**: On an iPhone with a notch or the Dynamic Island, the Camera cutout setting under Display → Picture
   can keep the game beside the cutout, or draw it under the cutout with Whole screen. (requested on Discord)
-- **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre 1.2, a small neural network we trained ourselves, keeps edges,
-  text and fine detail sharp while calming the blocks and noise of compression. It sharpens edges a little less than before,
-  with less halo, and keeps the fine texture of surfaces, on small and big screens alike. Sharpen only and supersampling
-  are there too.
-- **Neural model**: A Neural model setting, in Settings and on the stream menu's upscaler page, shows which neural
-  network guides DELOS Pearl. Nacre 1.2 is the only one for now; new models will be added there to choose from.
-- **DELOS Pearl cleans compression ringing and flicker better**: Pearl calms the ringing next to edges, keeps still parts
-  of the picture steady from frame to frame, and with DELOS Tide on keeps fine detail across frames. A repeated frame
-  shows the last picture again instead of being worked on twice.
+- **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre 1.2, a small neural network we trained ourselves, keeps
+  edges, text and fine detail sharp while calming the blocks, ringing and flicker of compression. A Neural model setting
+  shows the network in use. Sharpen only and supersampling are there too.
 - **DELOS Tide frame generation**: DELOS Tide makes extra frames between two real pictures, so motion looks much
-  smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu. Turning
-  DELOS Tide or DELOS Pearl on and off during a stream no longer stops the picture for a moment, and neither does a still
-  scene every few seconds. When the iPad slows its graphics chip down during play, DELOS Tide shows its frames a moment
-  later but evenly, instead of stuttering; a 60 fps game on a 120 Hz screen keeps all its frames even and on time.
-- **DELOS Pearl and DELOS Tide only where they fit**: Settings quickly tests your device's graphics chip and greys out
-  DELOS Pearl or DELOS Tide when it can't keep up at your resolution and frame rate, and tells you why. DELOS Tide is also
-  greyed out when the screen is too slow for extra frames, such as 60 fps on a 90 Hz screen. The test runs in the
-  background soon after start, and a green, red or pulsing yellow dot with a "Tested on this device" note shows the result
-  in Settings, the PlayStation settings and a game's settings. The stream menu follows the same result, and one that is
-  on can always be turned off. Sharpen only can't switch back to a DELOS Pearl that doesn't fit while the upscaler is on,
-  and PyroWave streams are checked the same way. Choosing a higher resolution or frame rate that DELOS Pearl or DELOS
-  Tide can't keep up with turns them off, and the result names both ("1080p, 60 fps").
+  smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu; both DELOS
+  Pearl and DELOS Tide switch on and off during a stream without a pause, and frames stay even when the device slows down.
+- **DELOS Pearl and DELOS Tide only where they fit**: A short test of your graphics chip runs in the background soon
+  after start. A green, red or yellow dot and a "Based on the background benchmark" note show the result for your
+  resolution and frame rate in Settings, the PlayStation settings, a game's settings and the stream menu; what doesn't fit
+  is greyed out or turned off, also on PyroWave. DELOS Tide is also greyed out when the screen is too slow for extra frames.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself, blurred or
   glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 - **Remove letterboxing**: With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture,
@@ -103,7 +88,7 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   and on an iPad with an M-series chip. On the iPad, turn on the DELOS driver once in Settings; DELOS shows you the way.
   If the controller pauses after you change its own vibration strength, the rumble comes back when it wakes up. With
   Interface haptics on, the Kishi also answers in the menus with short clicks.
-- **PS5 haptics on the Razer Kishi V3 Pro XL**: In PS5 games the Kishi V3 Pro XL now plays the DualSense's detailed
+- **PS5 haptics on the Razer Kishi V3 Pro XL**: In PS5 games the Kishi V3 Pro XL plays the DualSense's detailed
   vibration, with its own rhythm and pitch, and a deep rumble underneath it. PC games with DualSense haptics do the same
   when Vibepollo sends them. The controller vibration strength still applies; the rumble feel choices are hidden there, as
   they do not change this vibration.
@@ -111,7 +96,7 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   device has a full on-screen keyboard. A hardware keyboard, mouse and trackpad work in the app and in the stream.
 - **Volume dial**: On iPhone and iPad the volume buttons show a round glass dial with the level and the output, in the
   app and during a stream.
-- **Sound on this device**: On iPhone and iPad a DualSense plugged in by cable no longer takes the game's sound. Turn it
+- **Sound on this device**: On iPhone and iPad the game's sound stays on the device when a DualSense is plugged in by cable. Turn it
   off in Settings → Audio to hear the game on the controller.
 - **Mac app**: DELOS runs as a Mac app in a window or full screen, with its own language choice in Settings → About.
 - **Apple TV**: The Siri Remote and controllers drive the whole app with matching button hints, and the Top Shelf shows
