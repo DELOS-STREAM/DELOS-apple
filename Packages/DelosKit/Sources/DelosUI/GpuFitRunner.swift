@@ -69,10 +69,11 @@ final class GpuFitRunner {
 
     /// The device benchmark (``DeviceBenchmark``, owner 2026-12-14; NativeSettings.kt:160-185 `runDeviceBenchmark`): the sizes of the
     /// current profile's and both consoles' settings and the resolution classes, measured in one go off the main thread, after
-    /// any benchmark before it, and kept. `onProgress` gets the share done (0 to 1), the step and its size on the main actor;
-    /// `stop` stops it. Nil when it could not run or was stopped.
+    /// any benchmark before it, and kept. `onProgress` gets, when a step starts, the share of the whole run it covers (0 to 1,
+    /// ``DeviceBenchmark/span(_:index:count:)``), the step and its size on the main actor; `stop` stops it. Nil when it could not
+    /// run or was stopped.
     func runDeviceBenchmark(stop: DeviceBenchmarkStop,
-                            onProgress: @escaping @MainActor (Double, GpuFit.Step, GpuFit.Size) -> Void) async -> DeviceBenchmarkOutcome? {
+                            onProgress: @escaping @MainActor (ClosedRange<Double>, GpuFit.Step, GpuFit.Size) -> Void) async -> DeviceBenchmarkOutcome? {
         let device = StreamDevice.current
         let sources = Self.streamSources()
         let ownForm = sources.own.map { StreamSettingsForm(settings: $0, device: device) }
@@ -86,8 +87,8 @@ final class GpuFitRunner {
             await previous?.value
             guard !stop.stopped else { return nil }
             let result = GpuBenchmark.runAll(plan.sizes) { step, size, index, count in
-                let done = DeviceBenchmark.progress(step, index: index, count: count)
-                Task { @MainActor in onProgress(done, step, size) }
+                let span = DeviceBenchmark.span(step, index: index, count: count)
+                Task { @MainActor in onProgress(span, step, size) }
                 return !stop.stopped
             }
             guard let result, !result.costs.isEmpty else { return nil }

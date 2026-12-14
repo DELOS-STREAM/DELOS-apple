@@ -80,6 +80,12 @@ enum Motion {
     /// end there.
     static let springPeak: Double = (1..<200).map { easeSpring(Double($0) / 200) }.max()! - 1
 
+    /// A progress that moves on step by step (the device benchmark's ring, owner 2026-12-14; Android `Motion.STEP_STIFFNESS`,
+    /// `STEP_DAMPING`, ui/Motion.kt:152-155): a physical spring of this stiffness (mass 1) and damping ratio, slow, overshooting
+    /// and settling back, so each step reads as a bounce (``StepSpring``).
+    static let stepStiffness = 25.0
+    static let stepDamping = 0.65
+
     /// The eased progress of an animation of [duration] ms that starts [delay] ms after 0, at [time] ms.
     static func progress(_ time: Double, delay: Double, duration: Double, _ easing: CubicBezier) -> Double {
         easing(min(max((time - delay) / duration, 0), 1))

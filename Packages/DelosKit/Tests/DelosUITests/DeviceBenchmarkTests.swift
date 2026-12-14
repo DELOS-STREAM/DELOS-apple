@@ -1,6 +1,7 @@
 import DelosData
 import DelosMedia
 import Testing
+@testable import DelosUI
 
 /// What the device benchmark measures, in which order, and how its result reads per stream size (Android `DeviceBenchmarkTest`).
 @Suite struct DeviceBenchmarkTests {
@@ -62,11 +63,26 @@ import Testing
         #expect(row.pearl.fit == .fits)
     }
 
-    @Test func progressRunsThroughEachSizeInThirdsAndEndsWithTheHeatCheck() {
-        #expect(abs(DeviceBenchmark.progress(.warmup, index: 0, count: 4)) < 0.001)
-        #expect(abs(DeviceBenchmark.progress(.tide, index: 0, count: 4) - 1.0 / 12) < 0.001)
-        #expect(abs(DeviceBenchmark.progress(.pearl, index: 2, count: 4) - 0.5) < 0.001)
-        #expect(abs(DeviceBenchmark.progress(.heat, index: 3, count: 4) - 0.975) < 0.001)
-        #expect(DeviceBenchmark.progress(.present, index: 3, count: 4) <= 1)
+    @Test func progressFollowsTheStepsRunTimesEachStepEndingWhereTheNextBegins() {
+        // 4 sizes: warm-up 3 s, 3.5 s a size, heat check 1 s = 18 s
+        #expect(DeviceBenchmark.span(.warmup, index: 0, count: 4) == 0...(3.0 / 18))
+        #expect(DeviceBenchmark.span(.pearl, index: 0, count: 4) == (3.0 / 18)...(4.0 / 18))
+        #expect(abs(DeviceBenchmark.span(.tide, index: 1, count: 4).upperBound - DeviceBenchmark.span(.present, index: 1, count: 4).lowerBound) < 0.0001)
+        #expect(abs(DeviceBenchmark.span(.present, index: 3, count: 4).upperBound - DeviceBenchmark.span(.heat, index: 3, count: 4).lowerBound) < 0.0001)
+        #expect(abs(DeviceBenchmark.span(.heat, index: 3, count: 4).upperBound - 1) < 0.0001)
+        // One size has no heat check: its presentation ends the run
+        #expect(abs(DeviceBenchmark.span(.present, index: 0, count: 1).upperBound - 1) < 0.0001)
+        #expect(DeviceBenchmark.span(.heat, index: 0, count: 0).upperBound <= 0)
+    }
+
+    @Test func theRingsStepSpringOvershootsAndEndsOnItsTargetWithoutASnap() {
+        let move = StepSpring(from: 0.2, to: 0.5)
+        #expect(move.position(0) == 0.2)
+        let samples = stride(from: 0.0, to: move.duration, by: 1.0 / 120).map(move.position)
+        #expect(samples.max()! > 0.5)
+        // The last frame before the end is already within the settle threshold: reaching the target is no visible jump
+        #expect(abs(move.position(move.duration - 1.0 / 120) - 0.5) < StepSpring.settled * 2)
+        #expect(move.position(move.duration) == 0.5)
+        #expect(StepSpring(from: 0.5, to: 0.5).duration == 0)
     }
 }

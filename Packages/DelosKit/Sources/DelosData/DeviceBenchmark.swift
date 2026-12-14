@@ -47,17 +47,37 @@ public enum DeviceBenchmark {
         return sizes.filter { seen.insert($0.key).inserted }
     }
 
-    /// The share of the benchmark done (0 to 1) when `step` starts at size `index` of `count`: each size's passes in thirds, the
-    /// heat check last (DeviceBenchmark.kt:45-55 `progress`).
-    public static func progress(_ step: GpuFit.Step, index: Int, count: Int) -> Double {
-        guard count > 0 else { return 0 }
-        let within: Double = switch step {
-        case .warmup, .pearl: 0
-        case .tide: 1.0 / 3.0
-        case .present: 2.0 / 3.0
-        case .heat: 0.9
+    /// How long each step runs, in seconds (``GpuBenchmark``: the warm-up 3 s, Pearl 1 s, Tide's two passes 1 s each, the
+    /// presentation 0.5 s, the heat check's Pearl 1 s): the progress moves in proportion to time (DeviceBenchmark.kt:44-56).
+    private static func seconds(_ step: GpuFit.Step) -> Double {
+        switch step {
+        case .warmup: 3
+        case .pearl: 1
+        case .tide: 2
+        case .present: 0.5
+        case .heat: 1
         }
-        return min(1, max(0, (Double(index) + within) / Double(count)))
+    }
+
+    private static let sizeSeconds = 3.5
+
+    /// The share of the benchmark done (0 to 1) when `step` starts at size `index` of `count`, and when it ends: in proportion to
+    /// the steps' run times (``seconds(_:)``), the warm-up first and the heat check (more than one size) last
+    /// (DeviceBenchmark.kt:58-75 `span`).
+    public static func span(_ step: GpuFit.Step, index: Int, count: Int) -> ClosedRange<Double> {
+        guard count > 0 else { return 0...0 }
+        let warmup = seconds(.warmup)
+        let total = warmup + sizeSeconds * Double(count) + (count > 1 ? seconds(.heat) : 0)
+        let size = warmup + sizeSeconds * Double(index)
+        let before: Double = switch step {
+        case .warmup: 0
+        case .pearl: size
+        case .tide: size + seconds(.pearl)
+        case .present: size + seconds(.pearl) + seconds(.tide)
+        case .heat: warmup + sizeSeconds * Double(count)
+        }
+        let start = min(1, max(0, before / total))
+        return start...min(1, max(start, (before + seconds(step)) / total))
     }
 
     /// How some work fits a game frame and what it takes of it, in ms; a nil `ms`: no room (DELOS Tide on a display not fast

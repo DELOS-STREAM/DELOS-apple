@@ -1972,6 +1972,10 @@ tutorial_side_try
 tutorial_skip
 tutorial_skip_all
 tutorial_start
+tutorial_end_benchmark_kicker
+tutorial_end_benchmark
+tutorial_end_benchmark_note
+tutorial_start_benchmark
 tutorial_starting
 tutorial_step
 tutorial_stream_body

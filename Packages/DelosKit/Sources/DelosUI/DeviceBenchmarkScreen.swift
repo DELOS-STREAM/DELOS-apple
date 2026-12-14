@@ -16,10 +16,13 @@ struct DeviceBenchmarkScreen: View {
     @State private var owner = InputOwner()
     @State private var runKey = 0
     @State private var phase = Phase.running
-    @State private var progress = 0.0
+    /// The share of the run done, moved on a whole size at a time (the ring shows it; DeviceBenchmarkScreen.kt:110-111).
+    @State private var ring = RingSteps()
     @State private var label = ""
     @State private var secondsLeft: Int?
     @State private var stop = DeviceBenchmarkStop()
+    /// A finished run waits here until the ring has filled (owner, 2026-12-14: the result must not cut its last move short).
+    @State private var finished: DeviceBenchmarkOutcome?
     @Environment(\.stage) private var stage
 
     private final class InputOwner {}
@@ -38,7 +41,13 @@ struct DeviceBenchmarkScreen: View {
         ZStack {
             Group {
                 switch phase {
-                case .running: DeviceBenchmarkRunning(progress: progress, label: label, secondsLeft: secondsLeft)
+                case .running:
+                    DeviceBenchmarkRunning(ring: ring, label: label, secondsLeft: secondsLeft) {
+                        guard let outcome = finished else { return }
+                        finished = nil
+                        phase = .done(outcome)
+                        place(Self.continueID)
+                    }
                 case .done(let outcome):
                     DeviceBenchmarkDone(outcome: outcome, focus: focus, onContinue: leave, onAgain: { runKey += 1 })
                 case .cannot: DeviceBenchmarkCannot(focus: focus, onContinue: leave)
@@ -64,23 +73,33 @@ struct DeviceBenchmarkScreen: View {
 
     /// The benchmark, its progress on the page, then its result (DeviceBenchmarkScreen.kt:117-137).
     private func run() async {
+        ring.reset()
+        finished = nil
         phase = .running
-        progress = 0
         secondsLeft = nil
         let stop = DeviceBenchmarkStop()
         self.stop = stop
         let started = Date()
-        let outcome = await GpuFitRunner.shared.runDeviceBenchmark(stop: stop) { done, step, size in
+        let outcome = await GpuFitRunner.shared.runDeviceBenchmark(stop: stop) { span, step, size in
             guard !stop.stopped else { return }
+            let share = span.lowerBound
             let elapsed = Date().timeIntervalSince(started)
-            progress = done
+            // The ring moves on once a whole size is measured (and after the warm-up and the heat check), so each move has time to
+            // finish and rest before the next (owner, 2026-12-14); the line under it names every step
+            if step == .pearl || step == .heat { ring.target = share }
             label = L("device_benchmark_step_line", Self.stepName(step), "\(size.streamWidth) × \(size.streamHeight)", // l10n-ignore: a resolution's numbers
                       L(size.tenBit ? "device_benchmark_hdr_short" : "device_benchmark_sdr_short"))
-            secondsLeft = done > 0.05 ? Int((elapsed / done * (1 - done)).rounded()) : nil
+            secondsLeft = share > 0.05 ? Int((elapsed / share * (1 - share)).rounded()) : nil
         }
         guard !stop.stopped else { return }
-        phase = outcome.map { .done($0) } ?? .cannot
-        place(Self.continueID)
+        guard let outcome else {
+            phase = .cannot
+            place(Self.continueID)
+            return
+        }
+        // The Done page shows once the ring has filled (``DeviceBenchmarkRunning``'s `onFull`)
+        finished = outcome
+        ring.target = 1
     }
 
     /// Focuses [id] once its item has appeared (the result's parts register a moment after the page changes).
@@ -181,28 +200,112 @@ private struct Mote {
     }()
 }
 
+/// The ring's progress, moved step by step (owner, 2026-12-14; DeviceBenchmarkScreen.kt:200-225): when ``target`` grows the arc
+/// moves on to it on the design system's step spring (``StepSpring``, ``Motion/stepStiffness``), slow, overshooting a little and
+/// settling back. A move always runs to its end and rests ``rest`` before the next one starts (never redirected halfway); targets
+/// set meanwhile are joined into that next move.
+@MainActor @Observable
+final class RingSteps {
+    /// The share of the run the ring is to show (0 to 1); set by the benchmark's progress.
+    var target = 0.0
+    private var move = StepSpring(from: 0, to: 0)
+    private var start: Date?
+
+    /// After a move the ring rests at least this long before the next one (`STEP_REST_MS`).
+    static let rest: Duration = .milliseconds(400)
+
+    /// The arc at `date`.
+    func value(at date: Date) -> Double {
+        guard let start else { return move.to }
+        return move.position(date.timeIntervalSince(start))
+    }
+
+    /// Moves the ring to each new target until the task is cancelled; `still` (reduced motion, Apple TV) jumps there. `onFull`
+    /// runs once the ring has reached 1.
+    func drive(still: Bool, onFull: @MainActor () -> Void) async {
+        while !Task.isCancelled {
+            let next = target
+            guard next > move.to else {
+                try? await Task.sleep(for: .milliseconds(50))
+                continue
+            }
+            move = StepSpring(from: move.to, to: next)
+            if still {
+                start = nil
+            } else {
+                start = Date()
+                try? await Task.sleep(for: .seconds(move.duration))
+                start = nil
+                try? await Task.sleep(for: Self.rest)
+            }
+            if move.to >= 1, !Task.isCancelled { onFull() }
+        }
+    }
+
+    /// Back to an empty ring (Run again).
+    func reset() {
+        target = 0
+        move = StepSpring(from: 0, to: 0)
+        start = nil
+    }
+}
+
+/// A move of ``RingSteps`` on the step spring (Compose's `spring(STEP_DAMPING, STEP_STIFFNESS)`, mass 1, from rest): it ends when
+/// its envelope is within ``settled`` of the target (Compose's duration estimate with `visibilityThreshold` `RING_SETTLED`; the
+/// default 0.01 would end it a whole percent early, a visible snap on its way back from the overshoot).
+struct StepSpring {
+    let from: Double, to: Double
+
+    /// The spring ends this close to its target (a share of the ring, well under a pixel; `RING_SETTLED`).
+    static let settled = 0.0001
+
+    private static let omega = Motion.stepStiffness.squareRoot(), zeta = Motion.stepDamping
+    private static let damped = omega * (1 - zeta * zeta).squareRoot()
+
+    /// The seconds the move takes.
+    var duration: Double {
+        let c1 = from - to, c2 = Self.zeta * Self.omega * c1 / Self.damped
+        let reach = abs(c1) + abs(c2)
+        guard reach > Self.settled else { return 0 }
+        return log(reach / Self.settled) / (Self.zeta * Self.omega)
+    }
+
+    /// The position `t` seconds into the move.
+    func position(_ t: Double) -> Double {
+        guard t < duration else { return to }
+        let c1 = from - to, c2 = Self.zeta * Self.omega * c1 / Self.damped
+        return to + exp(-Self.zeta * Self.omega * t) * (c1 * cos(Self.damped * t) + c2 * sin(Self.damped * t))
+    }
+}
+
 /// Measuring: the mark in an orbit ring that fills with the progress, the kicker, the step, a thin bar and the time left
-/// (DeviceBenchmarkScreen.kt:152-212 `RunningPage`).
+/// (DeviceBenchmarkScreen.kt:190-260 `RunningPage`). The bar and the percentage follow the ring.
 private struct DeviceBenchmarkRunning: View {
-    let progress: Double
+    let ring: RingSteps
     let label: String
     let secondsLeft: Int?
+    let onFull: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
 
     var body: some View {
         let still = reducedMotion || DeviceBenchmarkLook.tv
-        let done = min(1, max(0, progress))
+        TimelineView(.animation(paused: still)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let spin = still ? 0 : (t / DeviceBenchmarkLook.moteTurnSeconds).truncatingRemainder(dividingBy: 1) * 360
+            let breathe = still ? 1 : 1 + 0.03 * (0.5 - 0.5 * cos(Double.pi * t / DeviceBenchmarkLook.breatheSeconds))
+            page(done: min(1, max(0, ring.value(at: timeline.date))), spin: spin, breathe: breathe, still: still)
+        }
+        .task(id: still) { await ring.drive(still: still, onFull: onFull) }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func page(done: Double, spin: Double, breathe: Double, still: Bool) -> some View {
         VStack(spacing: 0) {
-            TimelineView(.animation(paused: still)) { timeline in
-                let t = timeline.date.timeIntervalSinceReferenceDate
-                let spin = still ? 0 : (t / DeviceBenchmarkLook.moteTurnSeconds).truncatingRemainder(dividingBy: 1) * 360
-                let breathe = still ? 1 : 1 + 0.03 * (0.5 - 0.5 * cos(Double.pi * t / DeviceBenchmarkLook.breatheSeconds))
-                ZStack {
-                    orbit(spin: spin, still: still, done: done)
-                    LogoMark(size: 240).scaleEffect(breathe)
-                }
+            ZStack {
+                orbit(spin: spin, still: still, done: done)
+                LogoMark(size: 240).scaleEffect(breathe)
             }
             .frame(width: stage.px(500), height: stage.px(500))
             .offset(y: stage.px(-40))
@@ -239,7 +342,6 @@ private struct DeviceBenchmarkRunning: View {
             .frame(width: stage.px(640))
             .offset(y: stage.px(30))
         }
-        .accessibilityElement(children: .combine)
     }
 
     /// The motes (none when still), the ring, the arc from the lower left with its head dot (DeviceBenchmarkScreen.kt:165-190).
@@ -306,8 +408,8 @@ private struct DeviceBenchmarkDone: View {
             }
         }
         // The table keeps the prototype's columns, narrower on a compact stage
-        let first = 300.0
-        let column = min(270, (stage.width - 2 * HomeCompact.side - 80 - first) / 3)
+        let first = 380.0
+        let column = min(290, (stage.width - 2 * HomeCompact.side - 80 - first) / 3)
         let step = DeviceBenchmarkLook.entranceStep
         VStack(spacing: 0) {
             LogoMark(size: 120)

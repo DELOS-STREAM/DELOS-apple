@@ -969,8 +969,12 @@ the current profile's, the PS5's and (once it has settings) the PS4's sizes 4 s 
 TV). The device benchmark (`DeviceBenchmark`, `DeviceBenchmarkScreen`, Android `DeviceBenchmarkScreen.kt`, prototype variant A)
 measures those sizes and the resolution classes of the profile's aspect ratio from HD up to the panel (at least Full HD, at
 most 4K), plus Full HD in HDR on an HDR display, in one `runAll`, and replaces every earlier cost. It shows after the
-first run's tutorial, 4 s after a start on the start screen or a library when this revision has not run or been skipped,
-and from Settings → Display → Run the device benchmark again; B skips and stops it. Unlike Android's TV, Apple TV offers
+first run's tutorial (whose end page then says so and starts it), at once at a start when this revision has not run or been
+skipped (the app opens on it, over the start screen), and from Settings → Display → Run the device benchmark again; B skips
+and stops it. Its ring moves only when a whole size is measured (`DeviceBenchmark.span`, time-weighted: warm-up 3 s, 3.5 s a
+size, heat check 1 s), each move on the step spring (`Motion.stepStiffness` 25, `stepDamping` .65, `StepSpring`), run to its
+end within 0.0001 of the ring and rested 400 ms before the next (`RingSteps`); a finished run fills the ring before the
+result shows. Unlike Android's TV, Apple TV offers
 Pearl and Tide, so it gets the page too (shown still, as with reduced motion: no motes, no breath). The stream menu reads the same verdict (`StreamController.gpuVerdict`) and does not turn on a Pearl or Tide that does
 not fit; the switches' help ends with the result. `StreamScreen.begin` starts the stream without what is greyed out
 (`GpuFitStore.apply`). PyroWave streams run the same Metal passes and get the same verdict. With the upscaler on in

@@ -561,9 +561,11 @@ struct TutorialStartButton: View {
 }
 
 /// The end (`EndPage`): a ring drawn round a check with sparks, then "Pair your first device" and Let's start (a replay:
-/// "That's everything" and Done).
+/// "That's everything" and Done). When the device benchmark follows ([benchmarkNext], owner 2026-12-14; TutorialScreen.kt:880-906):
+/// "One last step", "Let's test your device" and Start the benchmark.
 struct TutorialEndPage: View {
     let replay: Bool
+    var benchmarkNext = false
     let focus: FocusModel
     let onDone: @MainActor () -> Void
     @State private var entrance = 0.0
@@ -578,16 +580,17 @@ struct TutorialEndPage: View {
             SuccessCheck(entrance: entrance)
                 .frame(width: stage.px(400), height: stage.px(400))
                 .frame(width: stage.px(200), height: stage.px(200))
-            TutorialKicker(text: L(replay ? "tutorial_end_replay_kicker" : "tutorial_end_kicker"), color: tutorialGreen)
+            TutorialKicker(text: L(replay ? "tutorial_end_replay_kicker" : benchmarkNext ? "tutorial_end_benchmark_kicker" : "tutorial_end_kicker"),
+                           color: tutorialGreen)
                 .padding(.top, stage.px(40))
                 .tutorialStagger(entrance, 400)
-            Text(L(replay ? "tutorial_end_replay" : "tutorial_end"))
+            Text(L(replay ? "tutorial_end_replay" : benchmarkNext ? "tutorial_end_benchmark" : "tutorial_end"))
                 .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 60 : 84), .bold))
                 .foregroundStyle(colors.text.color)
                 .multilineTextAlignment(.center)
                 .padding(.top, stage.px(20))
                 .tutorialStagger(entrance, 480, rise: 40)
-            Text(L(replay ? "tutorial_end_replay_note" : "tutorial_end_note"))
+            Text(L(replay ? "tutorial_end_replay_note" : benchmarkNext ? "tutorial_end_benchmark_note" : "tutorial_end_note"))
                 .font(DelosFonts.figtree(stage.tpx(30)))
                 .foregroundStyle(colors.text2.color)
                 .multilineTextAlignment(.center)
@@ -595,8 +598,8 @@ struct TutorialEndPage: View {
                 .padding(.top, stage.px(22))
                 .tutorialStagger(entrance, 560)
             FocusItem(id: Self.doneID, model: focus, action: onDone) { focused in
-                TutorialStartButton(label: L(replay ? "shell_hint_done" : "tutorial_start"), icon: replay ? Symbols.check : Symbols.playArrow,
-                                    focused: focused)
+                TutorialStartButton(label: L(replay ? "shell_hint_done" : benchmarkNext ? "tutorial_start_benchmark" : "tutorial_start"),
+                                    icon: replay ? Symbols.check : benchmarkNext ? Symbols.speed : Symbols.playArrow, focused: focused)
             }
             .padding(.top, stage.px(16))
             .tutorialStagger(entrance, 680, rise: 30)

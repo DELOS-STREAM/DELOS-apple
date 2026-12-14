@@ -72,6 +72,8 @@ final class TutorialFlow {
 /// your first device" at the end. Everything it changes is local except the labeled Windows Back preference.
 struct TutorialScreen: View {
     let replay: Bool
+    /// The first launch goes on to the device benchmark (``ShellActions/deviceBenchmarkDue``); the end page says so.
+    private let benchmarkNext: Bool
     let focus: FocusModel
     let actions: ShellActions
     let appearance: Appearance
@@ -97,6 +99,7 @@ struct TutorialScreen: View {
 
     init(replay: Bool, focus: FocusModel, actions: ShellActions, appearance: Appearance, playback: IntroPlayback) {
         self.replay = replay
+        benchmarkNext = !replay && ShellActions.deviceBenchmarkDue
         self.focus = focus
         self.actions = actions
         self.appearance = appearance
@@ -331,7 +334,7 @@ struct TutorialScreen: View {
             .onTapGesture { next() }
         case .learn(let lesson): lessonPage(lesson)
         case .end:
-            TutorialEndPage(replay: replay, focus: focus) {
+            TutorialEndPage(replay: replay, benchmarkNext: benchmarkNext, focus: focus) {
                 TutorialStore.markSeen()
                 actions.tutorialDone(replay: replay)
             }

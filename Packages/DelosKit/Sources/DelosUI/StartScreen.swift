@@ -428,6 +428,9 @@ public struct DelosRoot: View {
             navigator.push(.tutorial(replay: true))
         } else if !profiles.isFirstRun && !WelcomeIntroStore.needsIntro() {
             navigator.reset(to: .start, focus: actions.startFocus())
+            // A start that has not run this benchmark revision opens on the device benchmark, over the start screen (owner,
+            // 2026-12-14; ShellActivity.android.kt:165-171)
+            if ShellActions.deviceBenchmarkDue { navigator.push(.deviceBenchmark) }
         }
         #if DEBUG
         if DemoHarness.on { DemoHarness.navigate(navigator, actions: actions) }
@@ -718,11 +721,11 @@ public struct DelosRoot: View {
         .onMoveCommand { router.routeMove($0) }
         #endif
         .onAppear(perform: startInput)
-        // DELOS Pearl's and DELOS Tide's GPU benchmark runs in the background once the start has settled (owner, 2026-12-13;
-        // Shell.kt:356-368), so Settings shows their result at once. A start that has not run this benchmark revision yet (an
-        // update that changed DELOS Pearl or DELOS Tide, or the first start with the device benchmark) shows the device benchmark
-        // instead, once. Apple TV offers DELOS Pearl and DELOS Tide, so it gets the device benchmark too; the background
-        // benchmark stays off there
+        // A start that has not run this benchmark revision yet (an update that changed DELOS Pearl or DELOS Tide, or the first
+        // start with the device benchmark) opens on it at once (owner, 2026-12-14). Otherwise DELOS Pearl's and DELOS Tide's GPU
+        // benchmark measures the profiles' sizes in the background once the start has settled (owner, 2026-12-13; Shell.kt:356-370),
+        // so Settings shows their result at once. Apple TV offers DELOS Pearl and DELOS Tide, so it gets the device benchmark too;
+        // the background benchmark stays off there
         .task { await startSettled() }
         #if DEBUG
         .task {
@@ -760,14 +763,16 @@ public struct DelosRoot: View {
         }
     }
 
-    /// The start has settled (``GpuFitRunner/prewarmDelay``): the device benchmark when it is due, else the background benchmark.
+    /// At start (Shell.kt:356-370): the device benchmark at once when it is due, else the background benchmark once the start
+    /// has settled (``GpuFitRunner/prewarmDelay``); nothing while the device benchmark is shown.
     private func startSettled() async {
-        try? await Task.sleep(for: GpuFitRunner.prewarmDelay)
-        guard !Task.isCancelled else { return }
         if navigator.current.offersDeviceBenchmark, !profiles.isFirstRun, ShellActions.deviceBenchmarkDue {
             go { navigator.push(.deviceBenchmark) }
             return
         }
+        if navigator.current == .deviceBenchmark { return }
+        try? await Task.sleep(for: GpuFitRunner.prewarmDelay)
+        guard !Task.isCancelled else { return }
         #if !os(tvOS)
         await GpuFitRunner.shared.prewarm()
         #endif
