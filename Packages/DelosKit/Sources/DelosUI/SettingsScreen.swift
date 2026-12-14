@@ -113,7 +113,7 @@ struct SettingsScreen: View {
     private func shellRows(for tab: SettingsTab) -> [SettingRow] {
         form.nativeRows(tab) + DeviceBenchmarkSetting.rows(tab, offered: form.device.upscaler) + startupSetting.rows(tab)
             + DevicesSetting.rows(tab) + coversForm.rows(tab)
-            + AboutSetting.rows(tab, deviceName: DeviceDetails.name ?? "", diagnosticLogs: diagnosticLogs) + GameDataSetting.rows(tab)
+            + AboutSetting.rows(tab, diagnosticLogs: diagnosticLogs) + GameDataSetting.rows(tab)
     }
 
     /// The verdict the rows show: this device's GPU for these settings, testing while their benchmark runs.

@@ -75,8 +75,11 @@ struct DeviceDetails: Equatable, Sendable {
 
     // MARK: Names
 
-    /// Model identifiers and the names Apple sells them by (Apple's "Identify your …" pages), for the devices DELOS runs on. A Mac
-    /// names itself (``read()``'s `product-name`); its table only covers a Mac that does not.
+    /// Model identifiers and the names they are sold by, for the devices DELOS runs on. iPhone, iPad and Apple TV from iOS Ref's
+    /// hardware strings (https://iosref.com/hardware-strings, read 2026-12-14; Apple's own identification pages list model numbers
+    /// only); Macs as Apple's "Identify your …" pages name them (https://support.apple.com/102852 Mac mini, 108052 MacBook Pro,
+    /// 102869 MacBook Air, 108054 iMac, 102231 Mac Studio; read 2026-12-14). A Mac names itself (``read()``'s `product-name`); its
+    /// table only covers a Mac that does not.
     static let knownModels: [String: String] = [
         // iPhone (iOS 18 and later)
         "iPhone11,2": "iPhone XS", "iPhone11,4": "iPhone XS Max", "iPhone11,6": "iPhone XS Max", "iPhone11,8": "iPhone XR",
@@ -89,6 +92,9 @@ struct DeviceDetails: Equatable, Sendable {
         "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
         "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max", "iPhone17,3": "iPhone 16", "iPhone17,4": "iPhone 16 Plus",
         "iPhone17,5": "iPhone 16e",
+        "iPhone18,1": "iPhone 17 Pro", "iPhone18,2": "iPhone 17 Pro Max", "iPhone18,3": "iPhone 17", "iPhone18,4": "iPhone Air",
+        "iPhone18,5": "iPhone 17e",
+        "iPhone19,2": "iPhone 18 Pro", "iPhone19,3": "iPhone 18 Pro Max", "iPhone19,7": "iPhone 18 Pro Max", "iPhone19,4": "iPhone Duo",
         // iPad (iPadOS 18 and later)
         "iPad7,11": "iPad (7th generation)", "iPad7,12": "iPad (7th generation)",
         "iPad11,6": "iPad (8th generation)", "iPad11,7": "iPad (8th generation)",
@@ -98,6 +104,7 @@ struct DeviceDetails: Equatable, Sendable {
         "iPad11,1": "iPad mini (5th generation)", "iPad11,2": "iPad mini (5th generation)",
         "iPad14,1": "iPad mini (6th generation)", "iPad14,2": "iPad mini (6th generation)",
         "iPad16,1": "iPad mini (A17 Pro)", "iPad16,2": "iPad mini (A17 Pro)",
+        "iPad19,1": "iPad mini (A20 Pro)", "iPad19,2": "iPad mini (A20 Pro)",
         "iPad11,3": "iPad Air (3rd generation)", "iPad11,4": "iPad Air (3rd generation)",
         "iPad13,1": "iPad Air (4th generation)", "iPad13,2": "iPad Air (4th generation)",
         "iPad13,16": "iPad Air (5th generation)", "iPad13,17": "iPad Air (5th generation)",
@@ -105,6 +112,8 @@ struct DeviceDetails: Equatable, Sendable {
         "iPad14,10": "iPad Air 13-inch (M2)", "iPad14,11": "iPad Air 13-inch (M2)",
         "iPad15,3": "iPad Air 11-inch (M3)", "iPad15,4": "iPad Air 11-inch (M3)",
         "iPad15,5": "iPad Air 13-inch (M3)", "iPad15,6": "iPad Air 13-inch (M3)",
+        "iPad16,8": "iPad Air 11-inch (M4)", "iPad16,9": "iPad Air 11-inch (M4)",
+        "iPad16,10": "iPad Air 13-inch (M4)", "iPad16,11": "iPad Air 13-inch (M4)",
         "iPad8,1": "iPad Pro 11-inch", "iPad8,2": "iPad Pro 11-inch", "iPad8,3": "iPad Pro 11-inch", "iPad8,4": "iPad Pro 11-inch",
         "iPad8,5": "iPad Pro 12.9-inch (3rd generation)", "iPad8,6": "iPad Pro 12.9-inch (3rd generation)",
         "iPad8,7": "iPad Pro 12.9-inch (3rd generation)", "iPad8,8": "iPad Pro 12.9-inch (3rd generation)",
@@ -118,31 +127,43 @@ struct DeviceDetails: Equatable, Sendable {
         "iPad14,5": "iPad Pro 12.9-inch (6th generation)", "iPad14,6": "iPad Pro 12.9-inch (6th generation)",
         "iPad16,3": "iPad Pro 11-inch (M4)", "iPad16,4": "iPad Pro 11-inch (M4)",
         "iPad16,5": "iPad Pro 13-inch (M4)", "iPad16,6": "iPad Pro 13-inch (M4)",
+        "iPad17,1": "iPad Pro 11-inch (M5)", "iPad17,2": "iPad Pro 11-inch (M5)",
+        "iPad17,3": "iPad Pro 13-inch (M5)", "iPad17,4": "iPad Pro 13-inch (M5)",
         // Apple TV (tvOS 18 and later)
         "AppleTV5,3": "Apple TV HD", "AppleTV6,2": "Apple TV 4K", "AppleTV11,1": "Apple TV 4K (2nd generation)",
-        "AppleTV14,1": "Apple TV 4K (3rd generation)",
+        "AppleTV14,1": "Apple TV 4K (3rd generation)", "AppleTV18,1": "Apple TV 4K (4th generation)",
         // Mac with Apple silicon
-        "Macmini9,1": "Mac mini (M1, 2020)", "MacBookAir10,1": "MacBook Air (M1, 2020)",
-        "MacBookPro17,1": "MacBook Pro (13-inch, M1, 2020)", "iMac21,1": "iMac (24-inch, M1, 2021)", "iMac21,2": "iMac (24-inch, M1, 2021)",
+        "Macmini9,1": "Mac mini (M1, 2020)", "Mac14,3": "Mac mini (2023)", "Mac14,12": "Mac mini (2023)",
+        "Mac16,10": "Mac mini (2024)", "Mac16,11": "Mac mini (2024)", "Mac17,16": "Mac mini (M5 Pro)", "Mac18,5": "Mac mini (M6)",
+        "MacBookAir10,1": "MacBook Air (M1, 2020)", "Mac14,2": "MacBook Air (M2, 2022)", "Mac14,15": "MacBook Air (15-inch, M2, 2023)",
+        "Mac15,12": "MacBook Air (13-inch, M3, 2024)", "Mac15,13": "MacBook Air (15-inch, M3, 2024)",
+        "Mac16,12": "MacBook Air (13-inch, M4, 2025)", "Mac16,13": "MacBook Air (15-inch, M4, 2025)",
+        "Mac17,3": "MacBook Air (13-inch, M5)", "Mac17,4": "MacBook Air (15-inch, M5)",
+        "MacBookPro17,1": "MacBook Pro (13-inch, M1, 2020)",
         "MacBookPro18,1": "MacBook Pro (16-inch, 2021)", "MacBookPro18,2": "MacBook Pro (16-inch, 2021)",
         "MacBookPro18,3": "MacBook Pro (14-inch, 2021)", "MacBookPro18,4": "MacBook Pro (14-inch, 2021)",
-        "Mac13,1": "Mac Studio (2022)", "Mac13,2": "Mac Studio (2022)",
-        "Mac14,2": "MacBook Air (M2, 2022)", "Mac14,7": "MacBook Pro (13-inch, M2, 2022)",
-        "Mac14,3": "Mac mini (2023)", "Mac14,12": "Mac mini (2023)",
+        "Mac14,7": "MacBook Pro (13-inch, M2, 2022)",
         "Mac14,5": "MacBook Pro (14-inch, 2023)", "Mac14,9": "MacBook Pro (14-inch, 2023)",
         "Mac14,6": "MacBook Pro (16-inch, 2023)", "Mac14,10": "MacBook Pro (16-inch, 2023)",
-        "Mac14,15": "MacBook Air (15-inch, M2, 2023)", "Mac14,13": "Mac Studio (2023)", "Mac14,14": "Mac Studio (2023)",
-        "Mac14,8": "Mac Pro (2023)",
-        "Mac15,3": "MacBook Pro (14-inch, M3, Nov 2023)", "Mac15,4": "iMac (24-inch, 2023)", "Mac15,5": "iMac (24-inch, 2023)",
-        "Mac15,6": "MacBook Pro (14-inch, Nov 2023)", "Mac15,8": "MacBook Pro (14-inch, Nov 2023)",
-        "Mac15,10": "MacBook Pro (14-inch, Nov 2023)", "Mac15,7": "MacBook Pro (16-inch, Nov 2023)",
-        "Mac15,9": "MacBook Pro (16-inch, Nov 2023)", "Mac15,11": "MacBook Pro (16-inch, Nov 2023)",
-        "Mac15,12": "MacBook Air (13-inch, M3, 2024)", "Mac15,13": "MacBook Air (15-inch, M3, 2024)",
-        "Mac16,1": "MacBook Pro (14-inch, M4, 2024)", "Mac16,6": "MacBook Pro (14-inch, 2024)", "Mac16,8": "MacBook Pro (14-inch, 2024)",
+        "Mac15,3": "MacBook Pro (14-inch, Nov 2023)", "Mac15,6": "MacBook Pro (14-inch, Nov 2023)",
+        "Mac15,8": "MacBook Pro (14-inch, Nov 2023)", "Mac15,10": "MacBook Pro (14-inch, Nov 2023)",
+        "Mac15,7": "MacBook Pro (16-inch, Nov 2023)", "Mac15,9": "MacBook Pro (16-inch, Nov 2023)", "Mac15,11": "MacBook Pro (16-inch, Nov 2023)",
+        "Mac16,1": "MacBook Pro (14-inch, 2024)", "Mac16,6": "MacBook Pro (14-inch, 2024)", "Mac16,8": "MacBook Pro (14-inch, 2024)",
         "Mac16,5": "MacBook Pro (16-inch, 2024)", "Mac16,7": "MacBook Pro (16-inch, 2024)",
-        "Mac16,2": "iMac (24-inch, 2024)", "Mac16,3": "iMac (24-inch, 2024)",
-        "Mac16,10": "Mac mini (2024)", "Mac16,11": "Mac mini (2024)",
-        "Mac16,12": "MacBook Air (13-inch, M4, 2025)", "Mac16,13": "MacBook Air (15-inch, M4, 2025)",
+        "Mac17,2": "MacBook Pro (14-inch, M5)",
+        "Mac17,7": "MacBook Pro (14-inch, M5 Pro or M5 Max)", "Mac17,9": "MacBook Pro (14-inch, M5 Pro or M5 Max)",
+        "Mac17,6": "MacBook Pro (16-inch, M5 Pro or M5 Max)", "Mac17,8": "MacBook Pro (16-inch, M5 Pro or M5 Max)",
+        "Mac17,11": "MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)", "Mac17,13": "MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)",
+        "Mac17,10": "MacBook Pro (16-inch PROLED XDR, M5 Pro or M5 Max)", "Mac17,12": "MacBook Pro (16-inch PROLED XDR, M5 Pro or M5 Max)",
+        "Mac18,1": "MacBook Pro (14-inch, M6)",
+        "iMac21,1": "iMac (24-inch, M1, 2021)", "iMac21,2": "iMac (24-inch, M1, 2021)",
+        "Mac15,4": "iMac (24-inch, 2023, Two ports)", "Mac15,5": "iMac (24-inch, 2023, Four ports)",
+        "Mac16,2": "iMac (24-inch, 2024, Two ports)", "Mac16,3": "iMac (24-inch, 2024, Four ports)",
+        "Mac18,3": "iMac (24-inch, M6, Two ports)", "Mac18,4": "iMac (24-inch, M6, Four ports)",
+        "Mac13,1": "Mac Studio (2022)", "Mac13,2": "Mac Studio (2022)", "Mac14,13": "Mac Studio (2023)", "Mac14,14": "Mac Studio (2023)",
+        "Mac15,14": "Mac Studio (2025)", "Mac16,9": "Mac Studio (2025)",
+        "Mac17,14": "Mac Studio (M5 Max)", "Mac17,15": "Mac Studio (M5 Ultra)",
+        "Mac14,8": "Mac Pro (2023)",
     ]
 
     /// The device's name: the Mac's own `product-name` when it has one, else the name of its model `identifier`
@@ -191,9 +212,6 @@ struct DeviceDetails: Equatable, Sendable {
                                      hdr: device.hdrDisplay)
         return details
     }
-
-    /// The device's name alone (Settings → About → Device details' value).
-    @MainActor static var name: String? { fixed.device }
 
     @MainActor private static let fixed: DeviceDetails = {
         let gpu = MTLCreateSystemDefaultDevice()

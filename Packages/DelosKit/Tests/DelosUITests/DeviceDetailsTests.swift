@@ -10,6 +10,9 @@ import Testing
         #expect(DeviceDetails.deviceName(identifier: "Mac18,5", productName: "Mac mini (M6)", kind: "Mac") == "Mac mini (M6)")
         #expect(DeviceDetails.deviceName(identifier: "Mac16,10", productName: nil, kind: "Mac") == "Mac mini (2024)")
         #expect(DeviceDetails.deviceName(identifier: "iPad16,6", kind: "iPad") == "iPad Pro 13-inch (M4)")
+        #expect(DeviceDetails.deviceName(identifier: "iPad17,4", kind: "iPad") == "iPad Pro 13-inch (M5)")
+        #expect(DeviceDetails.deviceName(identifier: "iPhone18,4", kind: "iPhone") == "iPhone Air")
+        #expect(DeviceDetails.deviceName(identifier: "Mac18,5", productName: nil, kind: "Mac") == "Mac mini (M6)")
         #expect(DeviceDetails.deviceName(identifier: "iPhone17,1", kind: "iPhone") == "iPhone 16 Pro")
         #expect(DeviceDetails.deviceName(identifier: "AppleTV14,1", kind: "Apple TV") == "Apple TV 4K (3rd generation)")
         // A blank product name is no name
@@ -17,7 +20,7 @@ import Testing
     }
 
     @Test func aModelNotInTheTableStillSaysWhatItIs() {
-        #expect(DeviceDetails.deviceName(identifier: "iPad17,4", kind: "iPad") == "iPad (iPad17,4)")
+        #expect(DeviceDetails.deviceName(identifier: "iPad99,1", kind: "iPad") == "iPad (iPad99,1)")
         #expect(DeviceDetails.deviceName(identifier: nil, kind: "Apple TV") == "Apple TV")
     }
 

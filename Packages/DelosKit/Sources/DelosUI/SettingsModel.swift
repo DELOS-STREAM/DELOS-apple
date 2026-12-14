@@ -1267,9 +1267,7 @@ enum AboutSetting {
     /// The app's version as the App Store shows it (`CFBundleShortVersionString`).
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
-    /// `deviceName`: the Device details row's value (``DeviceDetails/name``).
-    static func rows(_ tab: SettingsTab, version: String = version, deviceName: String = "", diagnosticLogs: Bool = DiagLog.isEnabled)
-        -> [SettingRow] {
+    static func rows(_ tab: SettingsTab, version: String = version, diagnosticLogs: Bool = DiagLog.isEnabled) -> [SettingRow] {
         guard tab == .about else { return [] }
         // A product name: Android does not translate the section either
         let section = "Delos"
@@ -1281,10 +1279,11 @@ enum AboutSetting {
             SettingRow(
                 id: basedID, tab: .about, section: section, icon: Symbols.accountTree, label: L("settings_native_based_title"),
                 value: .info("Artemis · Moonlight"), help: L("settings_native_based_description")),
-            // What DELOS found on this device (owner, 2026-12-14; NativeSettings.kt:475-481): its name here, the device page on A
+            // What DELOS found on this device (owner, 2026-12-14; NativeSettings.kt:475-479): the device page on A. No value on the
+            // row: a device's full name does not fit beside the title (Android 71d3fd38d, the Odin's was cut); the page shows it whole
             SettingRow(
                 id: deviceID, tab: .about, section: section, icon: Symbols.deviceModel, label: L("device_details_title"),
-                value: .action(label: deviceName.isEmpty ? nil : deviceName), help: L("device_details_description")),
+                value: .action(label: nil), help: L("device_details_description")),
             SettingRow(
                 id: welcomeID, tab: .about, section: section, icon: Symbols.replay, label: L("settings_native_welcome_title"),
                 value: .action(label: nil), help: L("settings_native_welcome_description")),

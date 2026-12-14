@@ -980,7 +980,7 @@ end within 0.0001 of the ring and rested 400 ms before the next (`RingSteps`); a
 result shows. The result is two slides under glass page dots (prototype `f.html`, variant F2): the table with Continue and Run
 again (L1 / R1 move the frame rate there only), then "Your device" with OK; B on the second slide returns to the first, Run
 again starts on the first; the pills carry no button glyph, the hint bar names A and B. The second slide is the same page as
-Settings → About → Device details (`about_device`, its value the device's name; `DeviceDetailsScreen`, OK and B back to the
+Settings → About → Device details (`about_device`, no value: a full name does not fit beside the title; `DeviceDetailsScreen`, OK and B back to the
 row): `DeviceDetails.read()` gives the device's name (a Mac's device-tree `product-name`, else the model identifier's sold name
 from `DeviceDetails.knownModels`, else the kind and the identifier), the system and its version, the chip
 (`machdep.cpu.brand_string`, else the Metal GPU's name without "GPU") with its cores, the Metal GPU's name, the Metal version
