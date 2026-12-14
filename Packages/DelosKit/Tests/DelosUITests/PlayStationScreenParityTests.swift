@@ -48,6 +48,8 @@ import Testing
         // Picture holds Video scale mode and Camera cutout; Picture-in-Picture sits under Displays
         #expect(PlayStationSettingsScreen.tabSections[1][0].keys == ["list_video_scale_mode", "list_display_cutout"])
         #expect(PlayStationSettingsScreen.tabSections[1][2].keys == ["checkbox_enable_pip"])
+        // Enhancement ends as on PC (PsSettingsLogicTest.kt:74-78): DELOS Tide, the device benchmark again, Ignore benchmark limits
+        #expect(PlayStationSettingsScreen.tabSections[1][1].keys.suffix(3) == ["list_frame_generation", "gpu_benchmark_run", "checkbox_ignore_gpu_fit"])
         // The last tab, Appearance as on a PC, holds only Ambient mode
         #expect(PlayStationSettingsScreen.tabKeys[5]
                 == ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",

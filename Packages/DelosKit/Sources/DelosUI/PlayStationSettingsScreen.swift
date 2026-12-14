@@ -293,6 +293,11 @@ struct PlayStationSettingsScreen: View {
             } else { settings.set(row.id, !value); layers?.feedback?.play(.toggle) }
         case .action where row.id == Self.psnSignOutKey:
             confirmSignOut()
+        case .action where row.id == DeviceBenchmarkSetting.id:
+            // The device benchmark again, as on PC; back returns to these settings on this row (PsSettingsScreen.kt:366-372)
+            Self.returnTo = (tab, row.id)
+            layers?.feedback?.play(.select)
+            navigator.push(.deviceBenchmark)
         case .choice(_, _, let selected):
             let values = choices(row.id)
             guard !values.isEmpty else { return }
@@ -407,6 +412,8 @@ struct PlayStationSettingsScreen: View {
             Section(titleKey: "settings_section_picture", keys: ["list_video_scale_mode", "list_display_cutout"]),
             Section(titleKey: "settings_section_enhancement", keys: [
                 "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
+                // As on PC (owner, 2026-12-14; PsSettingsLayout.kt:41-43): the device benchmark again, then ignoring its limits
+                DeviceBenchmarkSetting.id, SettingKey.ignoreGpuFit.rawValue,
             ]),
             Section(titleKey: "settings_native_section_displays", keys: ["checkbox_enable_pip"]),
             Section(titleKey: "settings_native_section_statistics", keys: ["checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"]),
@@ -537,6 +544,10 @@ struct PlayStationSettingsScreen: View {
             var row = toggle(key, "ps_settings_internet_handover_title", "ps_settings_internet_handover_description")
             row.enabled = internetPlay
             return row
+        case DeviceBenchmarkSetting.id:
+            // Where DELOS Pearl and DELOS Tide run, as Settings → Display (Apple TV offers them, unlike Android's TV)
+            guard device?.upscaler ?? true else { return nil }
+            return DeviceBenchmarkSetting.rows(.display, offered: true).first
         case Self.psnSignOutKey:
             guard psnSignedIn else { return nil }
             return SettingRow(id: key, tab: .stream, section: "", icon: Symbols.logout, label: L("ps_settings_psn_sign_out_title"),

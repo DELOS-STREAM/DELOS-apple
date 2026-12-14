@@ -169,8 +169,9 @@ private final class WheelScrollView: NSView {
                     break
                 }
                 // A plain wheel over a row that only scrolls sideways (the home screen's covers) scrolls it sideways (owner,
-                // 2026-12-14: a mouse has no sideways wheel)
-                if !sideways, Self.limit(scroll, vertical: false) > 0.5 {
+                // 2026-12-14: a mouse has no sideways wheel). Only a row at least half the window wide: a small sideways
+                // scroller inside a list (a running text) must not take the list's wheel
+                if !sideways, Self.limit(scroll, vertical: false) > 0.5, scroll.frame.width >= content.bounds.width / 2 {
                     target = scroll
                     down = false
                     break
