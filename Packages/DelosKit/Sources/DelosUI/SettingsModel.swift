@@ -834,9 +834,10 @@ struct StreamSettingsForm: Equatable {
             if !device.upscaler && !pyro { return false }
             // Sharpen only never scales, so there is no supersampling quality to choose
             if settings.text(.upscalerMode) == "sharpen" { return false }
-        // The neural model guides DELOS Pearl only: Sharpen only and PyroWave's own upscale do not run it (Android StreamSettingsStore)
+        // The neural model guides DELOS Pearl only: Sharpen only does not run it. A PyroWave stream runs the same Metal DELOS Pearl
+        // with its net here, so it keeps the row like the other upscaler rows
         case SettingKey.pearlNet.rawValue:
-            if !device.upscaler || pyro || settings.text(.upscalerMode) == "sharpen" { return false }
+            if (!device.upscaler && !pyro) || settings.text(.upscalerMode) == "sharpen" { return false }
         case SettingKey.gyroSmoothing.rawValue: if !gyroSourceOn { return false }
         default: break
         }
@@ -847,7 +848,9 @@ struct StreamSettingsForm: Equatable {
             let pearlMode = settings.upscalerSettings.mode == .pearl
             let pearlOn = settings.bool(.upscaler)
             if !gpu.pearlFits, pearlMode, !pearlOn, spec.id == SettingKey.upscaler.rawValue || spec.id == SettingKey.pearlNet.rawValue { return false }
-            if !gpu.pearlFits, spec.id == SettingKey.upscalerMode.rawValue { return true }
+            // The Mode row stays open for Sharpen only, but not back to DELOS Pearl while the upscaler is on: that would turn on a
+            // Pearl that does not fit (owner, 2026-12-14; StreamSettingsStore.kt:68-70); with the upscaler off it opens again
+            if !gpu.pearlFits, spec.id == SettingKey.upscalerMode.rawValue { return !(pearlOn && !pearlMode) }
             let tideOn = FrameGenerationSettings(value: settings.text(.frameGeneration)).enabled
             if spec.id == SettingKey.frameGeneration.rawValue, !gpu.tideFits, !tideOn { return false }
         }
@@ -895,7 +898,6 @@ struct StreamSettingsForm: Equatable {
             guard settings.bool(.upscaler), device.upscaler || pyro else { return nil }
             return UpscalerSizeText.note(stream: effectiveResolution, sizes: upscalerSizes)
         case SettingKey.upscalerSupersampling.rawValue where settings.text(.upscalerMode) == "sharpen": return L("help_note_sharpen_only")
-        case SettingKey.pearlNet.rawValue where pyro: return L("help_note_not_with_pyrowave")
         case SettingKey.pearlNet.rawValue where settings.text(.upscalerMode) == "sharpen": return L("help_note_sharpen_only")
         case SettingKey.upscalerSupersampling.rawValue where upscalerSizes.mode != .sharpen && !upscalerSizePlan.isNativeInput:
             return L("help_note_supersampling_needs_native", UpscalerSizeText.size(upscalerSizePlan.display))
@@ -918,12 +920,12 @@ struct StreamSettingsForm: Equatable {
             frameGenerationMultiplier: tide.enabled ? tide.multiplier : 1)
     }
 
-    /// The sizes the benchmark runs at for the next stream; nil for PyroWave, which runs neither pass.
-    var gpuSize: GpuFit.Size? { settings.codec == .pyroWave ? nil : gpuStream.size(gpuDisplay) }
+    /// The sizes the benchmark runs at for the next stream. A PyroWave stream runs the same Metal DELOS Pearl and DELOS Tide
+    /// passes, so it is measured like any other codec.
+    var gpuSize: GpuFit.Size? { gpuStream.size(gpuDisplay) }
 
-    /// Whether DELOS Pearl and DELOS Tide fit the next stream on this device (``GpuFitStore``); nil for PyroWave.
+    /// Whether DELOS Pearl and DELOS Tide fit the next stream on this device (``GpuFitStore``), PyroWave's too.
     var gpuVerdict: GpuVerdict? {
-        guard settings.codec != .pyroWave else { return nil }
         var verdict = gpuFit.verdict(gpuStream, display: gpuDisplay)
         verdict.testing = gpuTesting && !verdict.measured
         return verdict
@@ -936,13 +938,14 @@ struct StreamSettingsForm: Equatable {
 
     /// The background benchmark's result for DELOS Pearl's rows (in its Pearl mode) and DELOS Tide's row (SettingsHelp.kt:61-90
     /// `gpuFit`; [gpu], the same verdict ``isEnabled(_:)`` greys them out by): whether it fits and the sentence that says so, or
-    /// why not (no room for Tide's frames at this frame rate, or the GPU cannot keep up). Nil for other rows, PyroWave (a nil
+    /// why not (no room for Tide's frames at this frame rate, or the GPU cannot keep up). Nil for other rows, no verdict (a nil
     /// [gpu]) and sizes not measured yet.
     static func gpuFit(_ id: String, pearlMode: Bool, gpu: GpuVerdict?) -> GpuFitNote? {
         guard let gpu else { return nil }
         let size = "\(gpu.lines)p"
         let testing = GpuFitNote(state: .testing, text: L("help_note_gpu_testing", size))
-        if pearlRows.contains(id) && pearlMode {
+        // The Mode row tells Pearl's result in Sharpen only too: it is the choice Pearl's verdict closes (SettingsHelp.kt:72-73)
+        if pearlRows.contains(id) && (pearlMode || id == SettingKey.upscalerMode.rawValue) {
             if gpu.measured {
                 return gpu.pearlFits ? GpuFitNote(state: .fits, text: L("help_note_gpu_pearl_fits", size))
                     : GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", size))

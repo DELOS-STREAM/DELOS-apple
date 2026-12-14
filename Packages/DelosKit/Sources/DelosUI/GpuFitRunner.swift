@@ -32,7 +32,7 @@ final class GpuFitRunner {
         return !ended.contains(size) && GpuFitStore().cost(size) == nil
     }
 
-    /// Measures `size` unless it was measured already; nil (PyroWave) measures nothing. Cancelled while it settles, it skips.
+    /// Measures `size` unless it was measured already; nil measures nothing. Cancelled while it settles, it skips.
     func measure(_ size: GpuFit.Size?) async {
         guard let size, GpuFitStore().cost(size) == nil else { return }
         try? await Task.sleep(for: Self.settle)

@@ -194,12 +194,10 @@ struct StreamScreen: View {
             }
         }
         // The stream menu does not turn on what this device's GPU does not fit (StreamMenu.android.kt:552-557)
-        if settings.codec != .pyroWave {
-            controller.gpuBase = (
-                GpuStream(width: options.streamWidth, height: options.streamHeight, fps: Double(options.frameRate), hdr: options.hdr,
-                          pearl: false, supersamplingLevel: 1, frameGenerationMultiplier: 1),
-                GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)))
-        }
+        controller.gpuBase = (
+            GpuStream(width: options.streamWidth, height: options.streamHeight, fps: Double(options.frameRate), hdr: options.hdr,
+                      pearl: false, supersamplingLevel: 1, frameGenerationMultiplier: 1),
+            GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)))
         if playStation != nil {
             controller.menuVariant = .playStation
             controller.playStationActions = bridge

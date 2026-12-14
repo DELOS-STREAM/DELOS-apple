@@ -107,12 +107,24 @@ import Testing
         #expect(fresh.cost(form(settings()).gpuSize!) == nil)
     }
 
-    @Test func pyroWaveDecidesNothing() {
-        var pyro = settings()
+    @Test func pyroWaveGetsTheSameVerdict() {
+        measure(settings(on: false), GpuFit.Cost(pearlMs: 7.92, tideFirstMs: 10, tideStepMs: 2.6, presentMs: 1))
+        var pyro = settings(on: false)
         pyro.codec = .pyroWave
         var pyroDevice = device
         pyroDevice.pyroWave = true
-        #expect(form(pyro, device: pyroDevice).gpuSize == nil)
-        #expect(form(pyro, device: pyroDevice).gpuVerdict == nil)
+        let form = form(pyro, device: pyroDevice)
+        #expect(form.gpuVerdict?.pearlFits == false)
+        #expect(form.catalogRow(SettingKey.upscaler.rawValue)?.enabled == false)
+    }
+
+    @Test func sharpenOnlyCannotGoBackToAPearlThatDoesNotFit() {
+        measure(settings(), GpuFit.Cost(pearlMs: 7.92, tideFirstMs: 10, tideStepMs: 2.6, presentMs: 1))
+        let on = form(settings(mode: "sharpen"))
+        #expect(on.catalogRow(SettingKey.upscalerMode.rawValue)?.enabled == false)
+        #expect(on.gpuFit(SettingKey.upscalerMode.rawValue) == GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", "1080p")))
+        #expect(on.gpuFit(SettingKey.upscaler.rawValue) == nil)
+        let off = form(settings(mode: "sharpen", on: false))
+        #expect(off.catalogRow(SettingKey.upscalerMode.rawValue)?.enabled == true)
     }
 }

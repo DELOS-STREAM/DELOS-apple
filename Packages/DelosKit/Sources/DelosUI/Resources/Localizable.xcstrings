@@ -85637,61 +85637,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otestováno na tomto zařízení"
+            "value": "Podle benchmarku na pozadí"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf diesem Gerät getestet"
+            "value": "Laut Hintergrund-Benchmark"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tested on this device"
+            "value": "Based on the background benchmark"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Probado en este dispositivo"
+            "value": "Según la prueba de rendimiento en segundo plano"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testé sur cet appareil"
+            "value": "D'après le test de performance en arrière-plan"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この端末でテスト済み"
+            "value": "バックグラウンドのベンチマークに基づく"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 기기에서 테스트됨"
+            "value": "백그라운드 벤치마크 기준"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testado neste dispositivo"
+            "value": "Com base no benchmark em segundo plano"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перевірено на цьому пристрої"
+            "value": "За фоновим тестом продуктивності"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在此设备上测试"
+            "value": "基于后台基准测试"
           }
         }
       }
@@ -85702,61 +85702,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testuje se grafický čip…"
+            "value": "Běží benchmark na pozadí…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grafikchip wird getestet…"
+            "value": "Hintergrund-Benchmark läuft…"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testing graphics chip…"
+            "value": "Running the background benchmark…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Probando el chip gráfico…"
+            "value": "Prueba de rendimiento en segundo plano en curso…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Test de la puce graphique…"
+            "value": "Test de performance en arrière-plan en cours…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グラフィックチップをテスト中…"
+            "value": "バックグラウンドでベンチマーク中…"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "그래픽 칩 테스트 중…"
+            "value": "백그라운드 벤치마크 실행 중…"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testando o chip gráfico…"
+            "value": "Benchmark em segundo plano em andamento…"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перевірка графічного чипа…"
+            "value": "Триває фоновий тест продуктивності…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在测试图形芯片…"
+            "value": "正在进行后台基准测试…"
           }
         }
       }

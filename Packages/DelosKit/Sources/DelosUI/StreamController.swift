@@ -1031,13 +1031,13 @@ final class StreamController {
         return rows
     }
 
-    /// What the stream would run with on this display, for this device's GPU verdict (set by the stream screen); nil for
-    /// PyroWave, which runs neither pass.
+    /// What the stream would run with on this display, for this device's GPU verdict (set by the stream screen, PyroWave's too:
+    /// it runs the same Metal passes); nil before it is set.
     @ObservationIgnored var gpuBase: (stream: GpuStream, display: GpuDisplay)?
 
     /// This device's GPU verdict for the stream as the menu would now run it (StreamMenuHost.kt:154-158 `gpuVerdict`, the same
     /// ``GpuFitStore`` Settings greys DELOS Pearl and DELOS Tide out by): its size and rate, the upscaler's live state and Tide's
-    /// live or next multiplier. Nil: PyroWave.
+    /// live or next multiplier. Nil before the stream screen set ``gpuBase``.
     var gpuVerdict: GpuVerdict? {
         guard let base = gpuBase else { return nil }
         var stream = base.stream
@@ -1089,10 +1089,14 @@ final class StreamController {
                 set: { [self] in setSupersampling($0 + 1) }, step: { [self] in setSupersampling($0 < 0 ? 1 : 2) }))
         }
         let mode = upscaler.mode
+        // Sharpen only on with a DELOS Pearl that does not fit: the Mode row cannot go back to Pearl until the upscaler is off
+        // (StreamMenuRoot.kt:826); its help ends with Pearl's result in either mode (StreamMenuLayout.kt:899)
+        let modeLocked = gpu?.pearlFits == false && upscaler.requested && mode != .pearl
+        let modeNote = StreamSettingsForm.gpuFit(SettingKey.upscalerMode.rawValue, pearlMode: mode == .pearl, gpu: gpu)
         rows.append(StreamMenuRow(
             id: MenuRowID.upscalerMode.rawValue, icon: Symbols.upscalerMode, label: L("stream_menu_row_mode"),
-            value: .choice(label: mode.label, options: UpscalerMode.allCases.map(\.label), selected: mode.index), enabled: available,
-            help: StreamMenuText.helpLine(mode.help + "\n\n" + L("stream_help_mode")),
+            value: .choice(label: mode.label, options: UpscalerMode.allCases.map(\.label), selected: mode.index), enabled: available && !modeLocked,
+            help: StreamMenuText.helpLine(mode.help + "\n\n" + L("stream_help_mode") + (modeNote.map { "\n\n" + $0.text } ?? "")),
             activate: { [self] in setUpscalerMode(upscaler.mode.next(1)) },
             set: { [self] in setUpscalerMode(UpscalerMode(index: $0)) }, step: { [self] in setUpscalerMode(upscaler.mode.next($0)) }))
         // DELOS Pearl's neural model (Android StreamMenuRoot.kt, `MenuKey.NEURAL_MODEL`), live and kept like the other rows

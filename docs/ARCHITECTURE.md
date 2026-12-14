@@ -958,7 +958,9 @@ Greyed-out rows are faded to 45 % and desaturated (`Greyed`), their dot keeps it
 the current profile's, the PS5's and (once it has settings) the PS4's sizes 4 s after start, one at a time (not on Apple
 TV). The stream menu reads the same verdict (`StreamController.gpuVerdict`) and does not turn on a Pearl or Tide that does
 not fit; the switches' help ends with the result. `StreamScreen.begin` starts the stream without what is greyed out
-(`GpuFitStore.apply`). PyroWave streams are not affected. Older upscaler modes are already read as DELOS Pearl
+(`GpuFitStore.apply`). PyroWave streams run the same Metal passes and get the same verdict. With the upscaler on in
+Sharpen only and a Pearl that does not fit, the Mode row (Settings, PlayStation settings, a game's settings, the stream menu)
+is locked until the upscaler is off, and its help shows Pearl's result in either mode. Older upscaler modes are already read as DELOS Pearl
 (`SettingKey.migrated`).
 
 The scale mode (`list_video_scale_mode`) places the picture in both renderers: the display layer's `videoGravity`
