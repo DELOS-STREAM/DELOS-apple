@@ -1,10 +1,11 @@
 import DelosInput
 import SwiftUI
 
-/// One tab of a ``TabRow``: its icon, its label and, on the per-app settings, how many of its settings the app overrides.
+/// One tab of a ``TabRow``: its icon (none: its label alone, the device benchmark's frame rates), its label and, on the per-app
+/// settings, how many of its settings the app overrides.
 struct TabSpec<ID: Hashable>: Identifiable {
     let id: ID
-    let icon: String
+    let icon: String?
     let label: String
     var badge = 0
 }
@@ -91,7 +92,7 @@ struct TabRow<ID: Hashable>: View {
         // The content fades between the quiet and the dark color over Motion.FADE (CSS ease); reduced motion jumps
         let fade: Animation? = reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
         return HStack(spacing: stage.px(12)) {
-            SymbolView(symbol: tab.icon, size: 30, color: on ? colors.onAccent : colors.text2, filled: on)
+            if let icon = tab.icon { SymbolView(symbol: icon, size: 30, color: on ? colors.onAccent : colors.text2, filled: on) }
             if on || !collapse {
                 Text(tab.label)
                     .font(DelosFonts.figtree(stage.tpx(22), .semibold))

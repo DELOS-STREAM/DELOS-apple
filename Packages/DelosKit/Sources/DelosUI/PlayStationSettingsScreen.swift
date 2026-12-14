@@ -198,7 +198,7 @@ struct PlayStationSettingsScreen: View {
         }
     }
     private var helpRow: SettingRow {
-        focused ?? SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[tab].icon,
+        focused ?? SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[tab].icon ?? "",
                               label: tabs[tab].label, value: .toggle(false), help: L("ps_settings_note"))
     }
     private func select(_ value: Int) {

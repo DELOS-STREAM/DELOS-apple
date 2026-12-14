@@ -81,9 +81,10 @@ public enum DeviceBenchmark {
     }
 
     /// How some work fits a game frame and what it takes of it, in ms; a nil `ms`: no room (DELOS Tide on a display not fast
-    /// enough; DeviceBenchmark.kt:58 `Cell`).
+    /// enough). `maxFps`: for a cell that does not fit, the highest frame rate offered where it would (nil: none, or not asked;
+    /// DeviceBenchmark.kt:78-82 `Cell`).
     public struct Cell: Equatable, Sendable {
-        public var fit: GpuFit.Fit, ms: Double?
+        public var fit: GpuFit.Fit, ms: Double?, maxFps: Int? = nil
     }
 
     /// One size of the result: DELOS Pearl, DELOS Tide alone and both together (DeviceBenchmark.kt:61 `Row`).
@@ -95,17 +96,50 @@ public enum DeviceBenchmark {
     /// `multiplier` on a `refreshHz` display would run them, with the measured `baseMs` of a shown frame; sizes without a cost are
     /// left out. The player's own resolution is marked whether it streams in SDR or HDR (DeviceBenchmark.kt:68-73 `rows`).
     public static func rows(_ plan: Plan, costs: [String: GpuFit.Cost], fps: Double, refreshHz: Double, multiplier: Int,
-                            baseMs: (Bool) -> Double) -> [Row] {
+                            choices: [Int] = [], baseMs: (Bool) -> Double) -> [Row] {
         plan.table.compactMap { size in
             guard let cost = costs[size.key] else { return nil }
             let own = plan.own.map { $0.streamWidth == size.streamWidth && $0.streamHeight == size.streamHeight } ?? false
-            return row(size, cost: cost, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs(size.tenBit), own: own)
+            return row(size, cost: cost, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs(size.tenBit), own: own,
+                       choices: choices)
         }
     }
 
-    /// One size's ``Row`` (DeviceBenchmark.kt:76-83 `row`).
+    /// The stream frame rates the result can be shown for (owner, 2026-12-14): the common ones (DeviceBenchmark.kt:101 `FRAME_RATES`).
+    static let commonFrameRates = [30, 60, 72, 90, 120, 144, 165, 240]
+
+    /// The frame rates the result offers on a `refreshHz` display for a profile streaming at `own`: the common ones the display
+    /// can show, and `own` itself, lowest first. The costs are measured once, so every one of them is shown without measuring
+    /// again (DeviceBenchmark.kt:103-108 `frameRates`).
+    public static func frameRates(own: Int, refreshHz: Double) -> [Int] {
+        let top = Int(refreshHz.rounded())
+        return Array(Set(commonFrameRates.filter { $0 <= top } + [own])).sorted()
+    }
+
+    /// One size's ``Row``. A cell that does not fit at `fps` carries the highest of `choices` where it would (``Cell/maxFps``), so
+    /// the player sees what helps (owner, 2026-12-14: "No room" alone was confusing at 144 fps on a 144 Hz screen;
+    /// DeviceBenchmark.kt:110-122 `row`).
     public static func row(_ size: GpuFit.Size, cost: GpuFit.Cost, fps: Double, refreshHz: Double, multiplier: Int, baseMs: Double,
-                           own: Bool) -> Row {
+                           own: Bool, choices: [Int] = []) -> Row {
+        var row = measuredRow(size, cost: cost, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs, own: own)
+        guard !choices.isEmpty, [row.pearl, row.tide, row.both].contains(where: { $0.fit == .tooSlow }) else { return row }
+        let others = choices.sorted(by: >).map {
+            (measuredRow(size, cost: cost, fps: Double($0), refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs, own: own), $0)
+        }
+        func best(_ cell: Cell, _ of: (Row) -> Cell) -> Cell {
+            guard cell.fit == .tooSlow else { return cell }
+            var cell = cell
+            cell.maxFps = others.first { of($0.0).fit != .tooSlow }?.1
+            return cell
+        }
+        row.pearl = best(row.pearl) { $0.pearl }
+        row.tide = best(row.tide) { $0.tide }
+        row.both = best(row.both) { $0.both }
+        return row
+    }
+
+    private static func measuredRow(_ size: GpuFit.Size, cost: GpuFit.Cost, fps: Double, refreshHz: Double, multiplier: Int,
+                                    baseMs: Double, own: Bool) -> Row {
         let frameMs = 1000 / fps
         func cell(_ load: Double) -> Cell { load.isInfinite ? Cell(fit: .tooSlow, ms: nil) : Cell(fit: GpuFit.fit(load), ms: load * frameMs) }
         let room = GpuFit.tideRoom(fps: fps, refreshHz: refreshHz)

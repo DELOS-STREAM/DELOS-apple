@@ -23,6 +23,9 @@ struct DeviceBenchmarkScreen: View {
     @State private var stop = DeviceBenchmarkStop()
     /// A finished run waits here until the ring has filled (owner, 2026-12-14: the result must not cut its last move short).
     @State private var finished: DeviceBenchmarkOutcome?
+    /// The frame rate the result is shown for (owner, 2026-12-14; DeviceBenchmarkScreen.kt:286-301): the profile's at first, L1 and
+    /// R1 or a tap switch it; the costs are measured once, so switching only recounts them.
+    @State private var shownFps = 60
     @Environment(\.stage) private var stage
 
     private final class InputOwner {}
@@ -45,11 +48,17 @@ struct DeviceBenchmarkScreen: View {
                     DeviceBenchmarkRunning(ring: ring, label: label, secondsLeft: secondsLeft) {
                         guard let outcome = finished else { return }
                         finished = nil
+                        shownFps = DeviceBenchmarkDone.ownFps(outcome)
                         phase = .done(outcome)
                         place(Self.continueID)
                     }
                 case .done(let outcome):
-                    DeviceBenchmarkDone(outcome: outcome, focus: focus, onContinue: leave, onAgain: { runKey += 1 })
+                    DeviceBenchmarkDone(outcome: outcome, shown: shownFps, focus: focus, onFrameRate: { rate in
+                        guard rate != shownFps else { return }
+                        shownFps = rate
+                        actions.feedback?.play(.tab)
+                    }, onContinue: leave,
+                                        onAgain: { runKey += 1 })
                 case .cannot: DeviceBenchmarkCannot(focus: focus, onContinue: leave)
                 }
             }
@@ -135,16 +144,30 @@ struct DeviceBenchmarkScreen: View {
         case .back:
             leave()
             return true
-        case .menu, .options, .toastAction, .previousTab, .nextTab, .mute: return true
+        case .previousTab, .nextTab:
+            stepFrameRate(command == .nextTab ? 1 : -1)
+            return true
+        case .menu, .options, .toastAction, .mute: return true
         case .up, .down, .left, .right, .accept: return false
         }
+    }
+
+    /// L1 / R1 on the result: the previous or the next frame rate, stopping at the ends (DeviceBenchmarkScreen.kt:292-299).
+    private func stepFrameRate(_ direction: Int) {
+        guard case .done(let outcome) = phase else { return }
+        let rates = DeviceBenchmarkDone.frameRates(outcome)
+        let index = min(max((rates.firstIndex(of: shownFps) ?? 0) + direction, 0), rates.count - 1)
+        guard rates[index] != shownFps else { return }
+        shownFps = rates[index]
+        actions.feedback?.play(.tab)
     }
 
     private var hints: [Hint] {
         let skip = Hint(button: .pad(.east), label: L("device_benchmark_skip"), tappable: true)
         return switch phase {
         case .running: [skip]
-        case .done: [Hint(button: .pad(.south), label: L("shell_hint_select")), skip]
+        case .done: [Hint(button: .pair(.leftShoulder, .rightShoulder), label: L("device_benchmark_frame_rate")),
+                     Hint(button: .pad(.south), label: L("shell_hint_select")), skip]
         case .cannot: [Hint(button: .pad(.south), label: L("device_benchmark_continue"))]
         }
     }
@@ -387,21 +410,34 @@ private struct DeviceBenchmarkRunning: View {
 /// Run again (DeviceBenchmarkScreen.kt:214-290 `DonePage`).
 private struct DeviceBenchmarkDone: View {
     let outcome: DeviceBenchmarkOutcome
+    /// The frame rate the result is shown for (one of ``frameRates(_:)``).
+    let shown: Int
     let focus: FocusModel
+    let onFrameRate: (Int) -> Void
     let onContinue: () -> Void
     let onAgain: () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
-    private var fps: Double { outcome.stream?.fps ?? DeviceBenchmarkLook.defaultFPS }
+    /// The profile's frame rate (a stream that never chose one is measured as 60 fps).
+    static func ownFps(_ outcome: DeviceBenchmarkOutcome) -> Int { Int((outcome.stream?.fps ?? DeviceBenchmarkLook.defaultFPS).rounded()) }
+
+    /// The frame rates the result offers (``DeviceBenchmark/frameRates(own:refreshHz:)``).
+    static func frameRates(_ outcome: DeviceBenchmarkOutcome) -> [Int] {
+        DeviceBenchmark.frameRates(own: ownFps(outcome), refreshHz: outcome.display.refreshHz)
+    }
+
+    private var fps: Double { Double(shown) }
     private var multiplier: Int { max(2, outcome.stream?.frameGenerationMultiplier ?? 2) }
 
     var body: some View {
         let store = GpuFitStore()
         let refresh = outcome.display.refreshHz
-        let rows = DeviceBenchmark.rows(outcome.plan, costs: outcome.result.costs, fps: fps, refreshHz: refresh, multiplier: multiplier) {
-            store.base(tenBit: $0)
-        }
+        let rates = Self.frameRates(outcome)
+        let own = Self.ownFps(outcome)
+        let rows = DeviceBenchmark.rows(outcome.plan, costs: outcome.result.costs, fps: fps, refreshHz: refresh, multiplier: multiplier,
+                                        choices: rates) { store.base(tenBit: $0) }
+        let note = L("device_benchmark_done_note", shown, Int(refresh.rounded()), String(format: "%.1f", locale: .current, 1000 / fps))
         let hdr = outcome.plan.hdr.flatMap { size in
             outcome.result.costs[size.key].map {
                 DeviceBenchmark.row(size, cost: $0, fps: fps, refreshHz: refresh, multiplier: multiplier, baseMs: store.base(tenBit: true), own: false)
@@ -421,14 +457,19 @@ private struct DeviceBenchmarkDone: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, stage.px(24))
                 .staggerEntrance(index: 0, base: 0, step: step)
-            Text(L("device_benchmark_done_note", Int(fps.rounded()), Int(refresh.rounded()), String(format: "%.1f", locale: .current, 1000 / fps)))
+            Text(shown == own ? note : note + " " + L("device_benchmark_your_fps", own))
                 .font(DelosFonts.figtree(stage.tpx(24)))
                 .foregroundStyle(colors.text2.color)
                 .multilineTextAlignment(.center)
                 .padding(.top, stage.px(10))
                 .staggerEntrance(index: 1, base: 0, step: step)
+            // The settings' tab row: L1 / R1 badges and the gliding selection (owner, 2026-12-14: the same look as everywhere else)
+            TabRow(tabs: rates.map { TabSpec(id: $0, icon: nil, label: L("device_benchmark_fps", $0)) }, selected: shown, focus: focus,
+                   focusID: { "bench-fps-\($0)" }, left: 0, right: stage.width) { onFrameRate($0) }
+                .padding(.top, stage.px(22))
+                .staggerEntrance(index: 2, base: 0, step: step)
             table(rows, first: first, column: column)
-                .padding(.top, stage.px(34))
+                .padding(.top, stage.px(22))
                 .staggerEntrance(index: 2, base: 0, step: step)
             HStack(spacing: stage.px(40)) {
                 if let hdr {
@@ -518,11 +559,19 @@ private struct DeviceBenchmarkDone: View {
         return HStack(spacing: stage.px(14)) {
             ToneDot(tone: tone)
             Text(word(cell)).font(DelosFonts.figtree(stage.tpx(24), .medium)).foregroundStyle(tone.color.color).lineLimit(1)
-            if let ms = cell.ms {
+            if let ms = cell.ms, cell.fit != .tooSlow || cell.maxFps == nil {
                 Text(L("device_benchmark_ms", String(format: "%.1f", locale: .current, ms)))
                     .font(DelosFonts.figtree(stage.tpx(19)))
                     .foregroundStyle(colors.text3.color)
                     .lineLimit(1)
+            }
+            // What helps: the highest frame rate offered where it fits
+            if let max = cell.maxFps {
+                Text(L("device_benchmark_max_fps", max))
+                    .font(DelosFonts.figtree(stage.tpx(19), .semibold))
+                    .foregroundStyle(colors.text2.color)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
         .frame(width: stage.px(width), alignment: .leading)

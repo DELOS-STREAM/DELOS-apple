@@ -63,6 +63,24 @@ import Testing
         #expect(row.pearl.fit == .fits)
     }
 
+    @Test func aResultThatDoesNotFitNamesTheHighestOfferedFrameRateWhereItWould() {
+        // 144 fps on a 144 Hz screen: Tide has no room until a game frame spans two refreshes (72 fps); Pearl's 9.5 ms fits from 90 fps
+        let rates = DeviceBenchmark.frameRates(own: 144, refreshHz: 144)
+        #expect(rates == [30, 60, 72, 90, 120, 144])
+        let plan = DeviceBenchmark.plan(display: odin, own: stream(1920, 1080), others: [], aspect: "16:9")
+        let row = DeviceBenchmark.row(plan.table[0], cost: GpuFit.Cost(pearlMs: 9, tideFirstMs: 1, tideStepMs: 1, presentMs: 0.5), fps: 144,
+                                      refreshHz: 144, multiplier: 2, baseMs: 0, own: false, choices: rates)
+        #expect(row.pearl.fit == .tooSlow)
+        #expect(row.pearl.maxFps == 90)
+        #expect(row.tide.ms == nil)
+        #expect(row.tide.maxFps == 72)
+        // A result that fits names none; the profile's own uncommon rate is offered too, nothing above the screen
+        let fits = DeviceBenchmark.row(plan.table[0], cost: GpuFit.Cost(pearlMs: 1, tideFirstMs: 1, tideStepMs: 1, presentMs: 0.5), fps: 60,
+                                       refreshHz: 144, multiplier: 2, baseMs: 0, own: false, choices: rates)
+        #expect(fits.pearl.maxFps == nil)
+        #expect(DeviceBenchmark.frameRates(own: 100, refreshHz: 60) == [30, 60, 100])
+    }
+
     @Test func progressFollowsTheStepsRunTimesEachStepEndingWhereTheNextBegins() {
         // 4 sizes: warm-up 3 s, 3.5 s a size, heat check 1 s = 18 s
         #expect(DeviceBenchmark.span(.warmup, index: 0, count: 4) == 0...(3.0 / 18))
