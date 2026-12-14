@@ -228,7 +228,7 @@ struct DeviceBenchmarkScreen: View {
             [Hint(button: .pad(.leftShoulder), label: L("device_benchmark_results")), Hint(button: .pad(.south), label: L("device_details_ok"))]
         case .done: [Hint(button: .pair(.leftTrigger, .rightTrigger), label: L("device_benchmark_frame_rate")),
                      Hint(button: .pad(.rightShoulder), label: L("device_details_your_device")),
-                     Hint(button: .pad(.south), label: L("shell_hint_select")), skip]
+                     Hint(button: .pad(.south), label: L("shell_hint_select"), keep: .redundant), skip]
         case .cannot: [Hint(button: .pad(.south), label: L("device_benchmark_continue"))]
         }
     }

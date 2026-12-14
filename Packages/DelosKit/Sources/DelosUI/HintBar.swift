@@ -24,7 +24,7 @@ struct HintBar: View {
     var body: some View {
         let side = Self.inset + stage.safe.leading, sideEnd = Self.inset + stage.safe.trailing
         Group {
-            if stage.compact { compactBody(side: side, sideEnd: sideEnd) } else { regularBody }
+            fittedBody(side: side, sideEnd: sideEnd)
         }
         .frame(maxWidth: .infinity)
         .frame(height: stage.px(Self.height))
@@ -34,30 +34,29 @@ struct HintBar: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
-    private var regularBody: some View {
-        HStack(spacing: stage.px(Self.gap)) {
-            if note != nil { noteView(withLabel: noteLabel != nil) }
-            Spacer(minLength: 0)
-            ForEach(hints, id: \.self) { cell($0, .full) }
-        }
-    }
-
-    private func compactBody(side: Double, sideEnd: Double) -> some View {
+    private func fittedBody(side: Double, sideEnd: Double) -> some View {
+        let gap = stage.compact ? Self.compactGap : Self.gap
         let variants = noteVariants
         let items = hints.enumerated().map { i, hint in
             HintFitItem(
                 rank: HintFit.rank(hint.button), bare: widths["h\(i)bare"] ?? 0,
                 short: hint.shortLabel.flatMap { _ in widths["h\(i)short"] }.flatMap { $0 < (widths["h\(i)full"] ?? 0) ? $0 : nil },
-                full: widths["h\(i)full"] ?? 0, group: HintFit.group(hint.button))
+                full: widths["h\(i)full"] ?? 0, group: HintFit.group(hint.button),
+                keep: HintFit.keep(hint))
         }
-        let available = stage.width - side - sideEnd
+        let available = max(0, stage.width - side - sideEnd)
         let fit = HintFit.fitBar(
-            noteWidths: variants.indices.map { widths["n\($0)"] ?? 0 }, noteGap: Self.noteGap, items: items,
-            hintGap: Self.compactGap, available: available)
-        return HStack(spacing: stage.px(Self.compactGap)) {
-            if let i = fit.note { noteView(withLabel: variants[i]) }
-            Spacer(minLength: 0)
-            ForEach(Array(hints.enumerated()), id: \.offset) { i, hint in cell(hint, fit.details[i]) }
+            noteWidths: variants.indices.map { widths["n\($0)"] ?? .infinity }, noteGap: Self.noteGap, items: items,
+            hintGap: gap, available: available, shortenLabels: stage.compact)
+        return HStack(spacing: stage.px(Self.noteGap)) {
+            if let i = fit.note { noteView(withLabel: variants[i]).fixedSize() }
+            HStack(spacing: stage.px(gap)) {
+                ForEach(Array(hints.enumerated()), id: \.offset) { i, hint in
+                    if let detail = fit.details[i] { cell(hint, detail).fixedSize() }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .opacity(items.indices.allSatisfy { widths["h\($0)full"] != nil } ? 1 : 0)
         }
         .background(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
@@ -107,7 +106,7 @@ struct HintBar: View {
         let pill = hint.tappable && ControllerGlyphs.shared.kind != .controller
         let label = detail == .short ? hint.shortLabel ?? hint.label : hint.label
         Group {
-            if pill {
+            if pill && detail != .bare {
                 Button { onTap?(hint) } label: {
                     HStack(spacing: stage.px(10)) {
                         if let icon = hint.icon { SymbolView(symbol: icon, size: 26, color: colors.text) }

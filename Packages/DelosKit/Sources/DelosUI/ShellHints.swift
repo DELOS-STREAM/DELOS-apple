@@ -72,7 +72,7 @@ enum ShellHints {
     ///   hint too (a key is pressed, not the pill); X and the right menu button are both O, so it shows once.
     nonisolated static func adapt(_ hints: [Hint], to kind: InputKind, remote: RemoteKeys? = nil) -> [Hint] {
         func map(_ hint: Hint, _ button: HintButton?) -> Hint? {
-            button.map { Hint(button: $0, label: hint.label, shortLabel: hint.shortLabel) }
+            button.map { Hint(button: $0, label: hint.label, shortLabel: hint.shortLabel, keep: hint.keep) }
         }
         switch kind {
         case .controller:

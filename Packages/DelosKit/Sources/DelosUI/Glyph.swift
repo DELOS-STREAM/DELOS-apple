@@ -66,6 +66,7 @@ struct Hint: Hashable, Sendable {
     /// The key that does it on a keyboard when that is not the button's own (``KeyCap/of(_:)``): in the library filter Space
     /// toggles a chip and Return applies the choices.
     var key: KeyCap? = nil
+    var keep: HintKeep? = nil
 }
 
 /// Sizes for complete controller caps and the unchanged non-controller hints.
