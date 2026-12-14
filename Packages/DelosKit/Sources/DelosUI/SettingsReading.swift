@@ -139,6 +139,7 @@ struct AutoScrollingHelp<Content: View>: View {
     /// The padding above and below the text, which is also the width of the fades at both ends (stage px).
     var inset = 24.0
     var edgeFade: Double?
+    var dpad: DpadScroll?
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -186,10 +187,19 @@ struct AutoScrollingHelp<Content: View>: View {
         .onScrollGeometryChange(for: Extent.self) { geometry in
             Extent(content: geometry.contentSize.height, viewport: geometry.containerSize.height)
         } action: { _, value in extent = value }
+        .onChange(of: dpad?.target) { _, target in
+            guard let target else { return }
+            touched = true
+            withAnimation(reduced ? nil : .easeInOut(duration: 0.2)) { position.scrollTo(y: target) }
+        }
+        .onChange(of: offset) { _, value in dpad?.useObservedOffset(value) }
+        .onChange(of: extent.overflow, initial: true) { _, value in dpad?.limit = value }
+        .onDisappear { dpad?.reset() }
         // Each edge fades as far as the text continues behind it: over [inset] (which is padding at rest), or in the dock over
         // [edgeFade]
         .scrollEdgeFade(.vertical, FadeEdges(edgeFade ?? inset), outset: 0)
         .onChange(of: identity) { _, _ in
+            dpad?.reset(limit: extent.overflow)
             touched = false
             interacting = false
             offset = 0
@@ -205,7 +215,7 @@ struct AutoScrollingHelp<Content: View>: View {
             }
         }
         .task(id: Run(identity: identity, extent: extent, scale: stage.scale, reduced: reduced, interacting: interacting, touched: touched)) {
-            guard extent.overflow > 0, !reduced, !interacting else { return }
+            guard dpad == nil, extent.overflow > 0, !reduced, !interacting else { return }
             var pause = touched ? SettingsReadingMotion.helpTouchPause
                 : edgeFade == nil ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.dockFirstPause
             var down = offset < extent.overflow - 1

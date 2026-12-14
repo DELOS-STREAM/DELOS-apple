@@ -263,7 +263,12 @@ struct DebugInfoScreen: View {
 
     // MARK: Input
 
+    @State private var detailsScroll = DpadScroll()
+
     private func capture(_ command: MenuCommand) -> Bool {
+        if command == .up || command == .down {
+            if detailsScroll.step(direction: command == .down ? 1 : -1, scale: stage.scale) { return true }
+        }
         switch command {
         case .left, .right:
             guard let row = focusedRow else { return false }
@@ -308,7 +313,7 @@ struct DebugInfoScreen: View {
             if compact {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
-                    DebugDetails(row: focusedRow, compact: true)
+                    DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll)
                         .frame(height: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: 184 + stage.safe.top + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
@@ -320,7 +325,7 @@ struct DebugInfoScreen: View {
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
-                    DebugDetails(row: focusedRow, compact: false).frame(width: stage.px(520))
+                    DebugDetails(row: focusedRow, compact: false, dpad: detailsScroll).frame(width: stage.px(520))
                 }
                 .padding(.leading, stage.px(margin + stage.safe.leading))
                 .padding(.trailing, stage.px(margin + stage.safe.trailing))
@@ -412,6 +417,7 @@ private struct DebugSectionHeading: View {
 private struct DebugDetails: View {
     let row: DebugRow?
     let compact: Bool
+    let dpad: DpadScroll
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     /// The room above and below the text in the panel (stage px), which is also the scrolling text's fade.
@@ -436,13 +442,13 @@ private struct DebugDetails: View {
             }
             let identity = "\(row?.id ?? "debug"):\(description):\(row?.details ?? "")"
             if compact {
-                AutoScrollingHelp(identity: identity, edgeFade: HelpDockLayout.fade) { text(description) }
+                AutoScrollingHelp(identity: identity, edgeFade: HelpDockLayout.fade, dpad: dpad) { text(description) }
             } else {
                 // The panel ends under its text; only text taller than the room fills the panel's height and scrolls. Both
                 // keep the same inset, so the text does not move when it starts to scroll
                 ViewThatFits(in: .vertical) {
                     text(description).padding(.vertical, stage.px(Self.textInset))
-                    AutoScrollingHelp(identity: identity, inset: Self.textInset) { text(description) }
+                    AutoScrollingHelp(identity: identity, inset: Self.textInset, dpad: dpad) { text(description) }
                 }
             }
         }
