@@ -29,6 +29,9 @@ struct TabRow<ID: Hashable>: View {
     var centred = true
     /// Where the row went (stage px), for a title beside it that takes the rest (the compact App settings header).
     var onPlace: ((TabRowLayout.Placement) -> Void)? = nil
+    /// The buttons that switch the tabs, named by the badges at the row's ends: L1 / R1, or L2 / R2 for a second row of tabs
+    /// (the device benchmark's frame rate, ``MenuCommand/previousSubTab``).
+    var buttons = (previous: GlyphRole.leftShoulder, next: GlyphRole.rightShoulder)
     let onSelect: (ID) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -39,11 +42,11 @@ struct TabRow<ID: Hashable>: View {
     private var row: some View {
         SelectionPillHost(selected: AnyHashable(selected)) {
             HStack(spacing: 0) {
-                ShoulderLabel(role: .leftShoulder)
+                ShoulderLabel(role: buttons.previous)
                 ForEach(tabs) { tab in
                     tabView(tab)
                 }
-                ShoulderLabel(role: .rightShoulder)
+                ShoulderLabel(role: buttons.next)
             }
         }
         .fixedSize()
@@ -124,7 +127,8 @@ struct TabRow<ID: Hashable>: View {
 }
 
 /// The previous / next tab hint beside a row of tabs (the connected controller's L1 / R1, LB / RB, L / R; the keyboard's [ and
-/// ], ``KeyCap/of(_:)``); its border sits ``outset`` inside the room it takes (`ShoulderLabel`).
+/// ], ``KeyCap/of(_:)``); its border sits ``outset`` inside the room it takes (`ShoulderLabel`). A trigger's badge (L2 / R2) has
+/// no key: the keyboard shows only its room.
 struct ShoulderLabel: View {
     /// The room outside the border: the visible ends of a tab row sit this far inside the row (stage px, `SHOULDER_OUTSET`).
     static let outset = 10.0
@@ -134,12 +138,14 @@ struct ShoulderLabel: View {
 
     var body: some View {
         let keyboard = ControllerGlyphs.shared.kind == .keyboard
+        let trigger = role == .leftTrigger || role == .rightTrigger
         Text(keyboard ? (role == .leftShoulder ? "[" : "]") : ControllerGlyphs.shared.mark(role).text ?? "")
             .font(DelosFonts.figtree(stage.tpx(18), .bold))
             .foregroundStyle(colors.text3.color)
             .padding(.horizontal, stage.px(12))
             .padding(.vertical, stage.px(6))
             .overlay(RoundedRectangle(cornerRadius: stage.px(10)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            .opacity(keyboard && trigger ? 0 : 1)
             .padding(.horizontal, stage.px(Self.outset))
     }
 }

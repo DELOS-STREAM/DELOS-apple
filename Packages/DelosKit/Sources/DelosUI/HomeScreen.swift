@@ -619,7 +619,7 @@ struct HomeScreen: View {
             if let feedback { feedback.activate(sheetFocus.acceptCue) { sheetFocus.handle(.accept) } } else { sheetFocus.handle(.accept) }
         case .up, .down, .left, .right:
             if sheetFocus.handle(command) { feedback?.play(.move) }
-        case .previousTab, .nextTab, .menu, .mute:
+        case .previousTab, .nextTab, .previousSubTab, .nextSubTab, .menu, .mute:
             break
         }
         return true

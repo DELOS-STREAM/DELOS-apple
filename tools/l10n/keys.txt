@@ -2175,6 +2175,7 @@ device_benchmark_cannot
 device_benchmark_cannot_note
 device_benchmark_frame_rate
 device_benchmark_fps
+device_benchmark_results
 device_benchmark_max_fps
 device_benchmark_your_fps
 

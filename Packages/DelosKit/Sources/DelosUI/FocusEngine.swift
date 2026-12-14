@@ -415,7 +415,7 @@ public final class FocusModel {
             guard let focused, let action = actions[focused] else { return false }
             action()
             return true
-        case .back, .previousTab, .nextTab, .menu, .options, .toastAction, .mute:
+        case .back, .previousTab, .nextTab, .previousSubTab, .nextSubTab, .menu, .options, .toastAction, .mute:
             return false
         }
         watchingForFirst = false

@@ -220,7 +220,7 @@ final class Layers {
             case .dialog, .psModel: if focus.handle(command) { feedback?.play(.move) }
             default: break
             }
-        case .previousTab, .nextTab, .menu, .toastAction, .mute:
+        case .previousTab, .nextTab, .previousSubTab, .nextSubTab, .menu, .toastAction, .mute:
             break
         }
     }

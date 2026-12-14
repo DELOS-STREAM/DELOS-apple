@@ -406,7 +406,7 @@ struct SettingsScreen: View {
                 return false
             }
             return true
-        case .down, .accept, .back, .menu, .mute:
+        case .down, .accept, .back, .menu, .mute, .previousSubTab, .nextSubTab:
             return false
         }
     }
@@ -674,7 +674,7 @@ struct SettingsScreen: View {
             if let feedback { feedback.activate(searchFocus.acceptCue) { searchFocus.handle(.accept) } } else { searchFocus.handle(.accept) }
         case .up, .down, .left, .right:
             if searchFocus.handle(command) { feedback?.play(.move) }
-        case .previousTab, .nextTab, .menu, .options, .toastAction, .mute:
+        case .previousTab, .nextTab, .previousSubTab, .nextSubTab, .menu, .options, .toastAction, .mute:
             break
         }
         return true

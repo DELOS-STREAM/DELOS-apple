@@ -13,6 +13,9 @@ public enum MenuCommand: Sendable, Hashable {
     case back
     /// L1 and R1 (or [ and ]): the previous and the next tab.
     case previousTab, nextTab
+    /// L2 and R2 (no key): the previous and the next of a screen's second row of tabs, the device benchmark's frame rate
+    /// (ShellState.kt `onTrigger`).
+    case previousSubTab, nextSubTab
     /// The left menu button (View, Select, Create) or Tab: the side menu.
     case menu
     /// The right menu button (Menu, Start, Options), X, the keyboard's menu key or O, a right click: the focused item's
@@ -25,7 +28,7 @@ public enum MenuCommand: Sendable, Hashable {
 }
 
 /// Turns game controller and keyboard input into ``MenuCommand``s: the D-pad, the left stick (past half of its travel,
-/// once per push), A, B, X, Y, L1, R1 and both menu buttons, and the shell's keys (``keyCommand(_:typing:modified:)``). Each press
+/// once per push), A, B, X, Y, L1, R1, L2, R2 and both menu buttons, and the shell's keys (``keyCommand(_:typing:modified:)``). Each press
 /// emits one command; a direction held down repeats like a held key on Android: after 500 ms, every 50 ms, with the
 /// number of the repeat (0 for the press itself).
 ///
@@ -41,9 +44,9 @@ public final class MenuInput {
     public nonisolated static let repeatAfter = Duration.milliseconds(500)
     public nonisolated static let repeatEvery = Duration.milliseconds(50)
 
-    /// The commands tvOS has no event for: the left menu button, X, Y, L1 and R1. A controller's directions, A and Menu
+    /// The commands tvOS has no event for: the left menu button, X, Y, L1, R1, L2 and R2. A controller's directions, A and Menu
     /// reach the app as the system's move, select and exit commands.
-    public nonisolated static let tvCommands: Set<MenuCommand> = [.menu, .options, .toastAction, .previousTab, .nextTab]
+    public nonisolated static let tvCommands: Set<MenuCommand> = [.menu, .options, .toastAction, .previousTab, .nextTab, .previousSubTab, .nextSubTab]
 
     /// tvOS: how close to a controller's X (its press or its release) the system's Play/Pause still is that same press. The
     /// system turns a gamepad's X into Play/Pause as well (the Siri Remote's Play/Pause is the micro gamepad's X), and
@@ -282,7 +285,7 @@ public final class MenuInput {
     nonisolated static func repeats(_ command: MenuCommand) -> Bool {
         switch command {
         case .up, .down, .left, .right: true
-        case .accept, .back, .previousTab, .nextTab, .menu, .options, .toastAction, .mute: false
+        case .accept, .back, .previousTab, .nextTab, .previousSubTab, .nextSubTab, .menu, .options, .toastAction, .mute: false
         }
     }
 
@@ -300,6 +303,8 @@ public final class MenuInput {
         bind(pad.buttonB, .back)
         bind(pad.leftShoulder, .previousTab)
         bind(pad.rightShoulder, .nextTab)
+        bind(pad.leftTrigger, .previousSubTab)
+        bind(pad.rightTrigger, .nextSubTab)
         bind(pad.buttonOptions, .menu)
         #if !os(tvOS)
         // On tvOS the right menu button is the system's Menu: the exit command

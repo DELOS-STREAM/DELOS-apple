@@ -353,7 +353,7 @@ struct GameSettingsScreen: View {
                 return false
             }
             return true
-        case .down, .accept, .back, .menu, .toastAction, .mute:
+        case .down, .accept, .back, .menu, .toastAction, .mute, .previousSubTab, .nextSubTab:
             return false
         }
     }

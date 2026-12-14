@@ -424,7 +424,7 @@ struct PlayStationPairingScreen: View {
         actions.navigator.setHints(ScreenHints(playStationPairing: true), from: model)
         actions.navigator.takeInput(model) { command in
             if command == .back { if !model.back() { onClose() }; return true }
-            if command == .menu || command == .previousTab || command == .nextTab { return true }
+            if [.menu, .previousTab, .nextTab, .previousSubTab, .nextSubTab].contains(command) { return true }
             return false
         }
     }

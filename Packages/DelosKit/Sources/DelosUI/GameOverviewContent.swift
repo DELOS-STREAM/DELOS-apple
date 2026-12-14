@@ -258,7 +258,7 @@ enum OverviewNavigation {
         case .back: .close
         case .up where inHeader(focused): .close
         case .up, .down, .left, .right, .accept: .focus
-        case .menu, .options, .toastAction, .previousTab, .nextTab, .mute: .ignore
+        case .menu, .options, .toastAction, .previousTab, .nextTab, .previousSubTab, .nextSubTab, .mute: .ignore
         }
     }
 

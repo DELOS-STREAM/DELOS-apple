@@ -205,6 +205,6 @@ import Testing
     }
 
     @Test func theTVCommandsAreTheOnesTheSystemHasNoEventFor() {
-        #expect(MenuInput.tvCommands == [.menu, .options, .toastAction, .previousTab, .nextTab])
+        #expect(MenuInput.tvCommands == [.menu, .options, .toastAction, .previousTab, .nextTab, .previousSubTab, .nextSubTab])
     }
 }

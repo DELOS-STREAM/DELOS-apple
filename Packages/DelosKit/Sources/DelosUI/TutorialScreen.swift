@@ -254,7 +254,7 @@ struct TutorialScreen: View {
         case .previousTab, .nextTab:
             if lesson == .switchTabs && command == .nextTab && !flow.success { complete() }
             return true
-        case .mute:
+        case .previousSubTab, .nextSubTab, .mute:
             return true
         case .back:
             back()
