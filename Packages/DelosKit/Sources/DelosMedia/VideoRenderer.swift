@@ -9,11 +9,14 @@ import Synchronization
 public protocol VideoRenderer: Sendable {
     /// What the statistics overlay names as the decoder.
     var name: String { get }
-    /// Shows a frame; returns false when the renderer failed and needs a key frame to start over.
-    func enqueue(_ sample: CMSampleBuffer) -> Bool
+    /// Shows a frame complete at `completeAt` (seconds on the host clock, when the frame's last packet arrived; nil:
+    /// unknown), the start of the total latency's client part (``ClientTime``); returns false when the renderer failed
+    /// and needs a key frame to start over.
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool
     /// Shows a picture another decoder made (PyroWave's, ``PyroWaveStream``), on that decoder's thread. [sourceTime] is the
-    /// frame's host time in seconds, [decodeSeconds] how long its decoding took. False when the renderer did not take it.
-    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool
+    /// frame's host time in seconds, [decodeSeconds] how long its decoding took, [completeAt] when the frame was complete
+    /// (host clock seconds; nil: unknown). False when the renderer did not take it.
+    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double, completeAt: Double?) -> Bool
     /// The stream carries (or no longer carries) 10-bit HDR video: the display layer asks for extended dynamic range.
     /// Called from the core's video thread before the first frame.
     func setHDR(_ active: Bool)
@@ -71,7 +74,9 @@ public protocol VideoRenderer: Sendable {
 }
 
 extension VideoRenderer {
-    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool { false }
+    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double, completeAt: Double?) -> Bool {
+        false
+    }
     public func setHDR(_ active: Bool) {}
     public func screenshotBuffer() -> CVPixelBuffer? { nil }
     @MainActor public func attached(to display: VideoDisplay) -> DisplayRefreshPlanner.Plan {
@@ -106,6 +111,8 @@ public final class DisplayLayerRenderer: VideoRenderer {
     private let fps: Int
     private let options: Mutex<VideoRenderOptions>
     private let frameTimes = Mutex(FrameTimes())
+    /// The total latency's client part: each frame complete until it was enqueued to the layer's renderer (``ClientTime``).
+    private let client = Mutex(ClientTime())
     private let vrr = Mutex(false)
     /// The description of the decoded pictures ``show(decoded:)`` was given last.
     private let decodedFormat = Mutex<CMVideoFormatDescription?>(nil)
@@ -202,7 +209,7 @@ public final class DisplayLayerRenderer: VideoRenderer {
         placeLayer(in: bounds)
     }
 
-    public func enqueue(_ sample: CMSampleBuffer) -> Bool {
+    public func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool {
         if renderer.status == .failed {
             renderer.flush()
             pacer.withLock { $0.reset() }
@@ -214,6 +221,9 @@ public final class DisplayLayerRenderer: VideoRenderer {
         renderer.enqueue(sample)
         // The frame is handed to the display now, or for its scheduled time (Android stamps the release)
         frameTimes.withLock { $0.add(time ?? now) }
+        // The system decodes and presents out of sight: the client's part ends at the hand-over to it
+        let handedOver = CMClockGetTime(CMClockGetHostTimeClock()).seconds
+        client.withLock { $0.record(complete: completeAt, handedOver: handedOver) }
         return true
     }
 
@@ -249,9 +259,11 @@ public final class DisplayLayerRenderer: VideoRenderer {
     }
 
     /// A picture decoded outside the system's decoder (PyroWave's) is shown at once.
-    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double, completeAt: Double?) -> Bool {
         frameTimes.withLock { $0.add(CMClockGetTime(CMClockGetHostTimeClock()).seconds) }
         show(decoded: pixelBuffer)
+        let handedOver = CMClockGetTime(CMClockGetHostTimeClock()).seconds
+        client.withLock { $0.record(complete: completeAt, handedOver: handedOver) }
         return true
     }
 
@@ -277,10 +289,11 @@ public final class DisplayLayerRenderer: VideoRenderer {
 
     /// The system's own counters: frames it handled (shown and dropped), the dropped ones, and how late the shown ones
     /// were against their time. It does not report decoding or the queue, nor when a frame reached the display. The 1 %
-    /// low comes from the frames handed to it.
+    /// low comes from the frames handed to it, the total latency's client part from their hand-over.
     public func presentationCounters() async -> VideoPresentationCounters? {
         let low = frameTimes.withLock { $0.onePercentLowFPS }
         let vrrActive = vrr.withLock { $0 }
+        let clientTime = client.withLock { $0 }
         return await withCheckedContinuation { continuation in
             renderer.loadVideoPerformanceMetrics { metrics in
                 continuation.resume(returning: metrics.map {
@@ -289,6 +302,7 @@ public final class DisplayLayerRenderer: VideoRenderer {
                         accumulatedDelaySeconds: $0.totalAccumulatedFrameDelay)
                     counters.onePercentLowFPS = low
                     counters.vrr = vrrActive
+                    counters.client = clientTime
                     return counters
                 })
             }

@@ -179,6 +179,9 @@ final class MetalPipeline: @unchecked Sendable {
         var frameTimes = FrameTimes()
         /// Decoded to presented on the display (Android's avail->present, "Render latency").
         var renderLatency = StageWindow()
+        /// The total latency's client part (``ClientTime``), and the newest picture it counted: a picture counts once.
+        var client = ClientTime()
+        var clientSequence = -1
         var vrr = false
         /// Phase lock and the late latch: the refresh whose drawing waits for the next frame, until its latest drawing
         /// time.
@@ -508,7 +511,7 @@ final class MetalPipeline: @unchecked Sendable {
 
     // MARK: Frames in
 
-    func enqueue(_ sample: CMSampleBuffer) -> Bool {
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool {
         submissions.lock()
         defer { submissions.unlock() }
         let keyFrame = Self.isKeyFrame(sample)
@@ -521,14 +524,14 @@ final class MetalPipeline: @unchecked Sendable {
             return true
         }
         guard accepted else { return false }
-        let submitted = decoder.decode(sample)
+        let submitted = decoder.decode(sample, completeAt: completeAt)
         if submitted { perf?.decodeSubmitted() }
         return submitted
     }
 
     /// A picture decoded outside VideoToolbox (PyroWave's, ``PyroWaveStream``), on that decoder's thread: it joins the queue
     /// as VideoToolbox's pictures do. Every such picture stands alone, like a key frame.
-    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double, completeAt: Double?) -> Bool {
         let accepted = state.withLock { s in
             guard s.accepting else { return false }
             s.awaitingKeyFrame = false
@@ -536,7 +539,9 @@ final class MetalPipeline: @unchecked Sendable {
         }
         guard accepted else { return false }
         perf?.decodeSubmitted()
-        decoded(DecodedFrame(pixelBuffer: pixelBuffer, decodeSeconds: decodeSeconds, sourceTime: sourceTime, handedSeconds: decodeSeconds))
+        decoded(DecodedFrame(
+            pixelBuffer: pixelBuffer, decodeSeconds: decodeSeconds, sourceTime: sourceTime, handedSeconds: decodeSeconds,
+            completeAt: completeAt))
         return true
     }
 
@@ -1023,9 +1028,17 @@ final class MetalPipeline: @unchecked Sendable {
         commandBuffer.commit()
         let submitted = clock()
         if work.due != nil, !step {
-            abFrames.onReleased(
-                sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted,
-                completeAt: numbered.frame.handedSeconds.map { numbered.arrival - $0 })
+            abFrames.onReleased(sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted)
+        }
+        // The total latency's client part ends when the picture was handed to the display, its drawable's present committed
+        // (Moonlight's rendering time ends at the swap): no scan-out is added. A drawing that only prepares DELOS Tide's pair
+        // shows nothing, a generated frame is no sample, and a picture counts once, at its first hand-over.
+        if work.due != nil, !prepares, !drawer.tideGenerated {
+            state.withLock { s in
+                guard numbered.sequence > s.clientSequence else { return }
+                s.clientSequence = numbered.sequence
+                s.client.record(complete: numbered.frame.completeAt, handedOver: submitted)
+            }
         }
         if parks { state.withLock { $0.encodeTimes.add(submitted - timing.callback) } }
         perf?.drawingSubmitted(
@@ -1146,6 +1159,7 @@ final class MetalPipeline: @unchecked Sendable {
             counters.pictures = s.tide.pictures
             counters.renderLatency = s.renderLatency.summarize()
             counters.vrr = s.vrr
+            counters.client = s.client
             counters.gpuBusySkipped = s.gpuBusySkipped
             if s.frameGeneration.enabled, s.generation.count > 0 {
                 counters.generationMilliseconds = s.generation.seconds * 1000 / Double(s.generation.count)

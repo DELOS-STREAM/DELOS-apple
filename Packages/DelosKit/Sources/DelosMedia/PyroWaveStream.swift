@@ -113,9 +113,10 @@ final class PyroWaveStream: @unchecked Sendable {
 
     /// One frame: its bytes as the core joined them, per RTP packet whether it was lost and whether it starts a record,
     /// and the number of leading packets that hold the coarsest level. [hdr]: the host is in HDR mode, [metadata] its
-    /// mastering display and light levels; [sourceTime] the frame's host time in seconds.
+    /// mastering display and light levels; [sourceTime] the frame's host time in seconds; [completeAt] when the frame was
+    /// complete (host clock seconds; nil: unknown), the start of the total latency's client part as for every codec.
     func submit(_ frame: UnsafeRawBufferPointer, segments: [PyroWaveFraming.Segment], criticalPackets: Int, hdr: Bool,
-                metadata: HDRMetadata?, sourceTime: Double?) -> Outcome {
+                metadata: HDRMetadata?, sourceTime: Double?, completeAt: Double?) -> Outcome {
         do {
             try PyroWaveFraming.parse(frame, segments: segments, criticalPackets: criticalPackets, layout: layout, into: &parsed)
         } catch {
@@ -134,10 +135,10 @@ final class PyroWaveStream: @unchecked Sendable {
         // covered
         guard parsed.partial ? parsed.coarseLevelIntact && packets.isReady(allowPartialFrame: true)
                              : packets.isReady(allowPartialFrame: false) else { return .skipped }
-        return decode(hdr: hdr, metadata: metadata, sourceTime: sourceTime) ? .decoding : .skipped
+        return decode(hdr: hdr, metadata: metadata, sourceTime: sourceTime, completeAt: completeAt) ? .decoding : .skipped
     }
 
-    private func decode(hdr: Bool, metadata: HDRMetadata?, sourceTime: Double?) -> Bool {
+    private func decode(hdr: Bool, metadata: HDRMetadata?, sourceTime: Double?, completeAt: Double?) -> Bool {
         let started = DispatchTime.now().uptimeNanoseconds
         var created: CVPixelBuffer?
         guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &created) == kCVReturnSuccess,
@@ -176,7 +177,7 @@ final class PyroWaveStream: @unchecked Sendable {
             guard buffer.status == .completed else { return }
             let seconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
             withExtendedLifetime(held) {
-                _ = renderer.enqueue(decoded: held.0, sourceTime: sourceTime, decodeSeconds: seconds)
+                _ = renderer.enqueue(decoded: held.0, sourceTime: sourceTime, decodeSeconds: seconds, completeAt: completeAt)
             }
         }
         commands.commit()

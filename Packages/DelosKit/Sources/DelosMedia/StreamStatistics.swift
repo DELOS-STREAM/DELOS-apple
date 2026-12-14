@@ -51,6 +51,8 @@ public struct VideoPresentationCounters: Sendable, Equatable {
     /// New game pictures DELOS Tide has taken, cumulative (Android `Tide.pictures`): the game's own frame rate.
     public var pictures = 0
     public var frameGeneration = false
+    /// The client's part of the total latency, cumulative (``ClientTime``); nil while the renderer measures none.
+    public var client: ClientTime?
 
     public init(
         totalFrames: Int, droppedFrames: Int, accumulatedDelaySeconds: Double, decodedFrames: Int? = nil,
@@ -133,6 +135,9 @@ public struct StreamStatistics: Sendable, Equatable {
     /// The standard deviation of the spacing of complete video units, milliseconds (Android `StreamReceiveWindow.jitterMs`);
     /// nil with fewer than two spacings.
     public var jitterMilliseconds: Double?
+    /// The client's part of the total latency over the window, average milliseconds per picture (``ClientTime``); nil
+    /// while the renderer handed no picture with a known complete time to the display.
+    public var clientMilliseconds: Double?
     /// The statistics overlay's per-frame figures (Android `StreamMeasurements`); nil while the renderer measures none.
     public var measurements: StreamMeasurements?
     /// A PlayStation stream's own figures (Android `StreamStats.console`); nil for a PC stream.
@@ -142,11 +147,11 @@ public struct StreamStatistics: Sendable, Equatable {
     /// The stream's sound: its channels, renderer, spatial state and delay (``AudioOutput/playbackState``); nil without one.
     public var audio: AudioPlaybackState?
 
-    /// The total latency (Android `StreamStats.totalLatencyMs`, StreamStats.kt:117-126, #191): from the host sending the
-    /// frame to this display showing it, as half the network round trip, the PC's processing when it reports it, and the
-    /// client's way from the complete frame to its display present. Nil while the client's part is not measured.
+    /// The total latency (Android `StreamStats.totalLatencyMs`, StreamStats.kt:117-126, #191), measured as Moonlight measures
+    /// it: half the network round trip, the PC's processing when it reports it, and the client's time from the complete
+    /// frame until DELOS handed the picture to the display (``ClientTime``). Nil while the client's part is not measured.
     public var totalLatencyMilliseconds: Double? {
-        guard let client = measurements?.completeToPresentMilliseconds, client >= 0 else { return nil }
+        guard let client = clientMilliseconds, client >= 0 else { return nil }
         return client + max(networkMilliseconds ?? 0, 0) / 2 + max(hostAverageMilliseconds ?? 0, 0)
     }
 }
@@ -288,6 +293,7 @@ public final class VideoStatistics: Sendable {
                 result.gameFPS = extra.gameFPS
                 result.onePercentLowFPS = renderer.onePercentLowFPS
                 result.renderLatency = renderer.renderLatency
+                result.clientMilliseconds = extra.clientMilliseconds
                 result.upscalingMilliseconds = renderer.upscalingMilliseconds
                 result.upscale = renderer.upscale
                 result.sharpen = renderer.sharpen
@@ -319,6 +325,7 @@ struct RendererWindow {
     var repeatedRefreshesPerSecond: Double?
     var lateRefreshesPerSecond: Double?
     var gpuBusySkippedPerSecond: Double?
+    var clientMilliseconds: Double?
 
     init() {}
 
@@ -353,6 +360,9 @@ struct RendererWindow {
         }
         if let busy = now.gpuBusySkipped, busy >= (before.gpuBusySkipped ?? 0) {
             gpuBusySkippedPerSecond = Double(busy - (before.gpuBusySkipped ?? 0)) / seconds
+        }
+        if let client = now.client {
+            clientMilliseconds = client.averageMilliseconds(since: before.client ?? ClientTime())
         }
     }
 }
@@ -477,15 +487,13 @@ public actor StreamStatisticsSource {
 }
 
 /// The statistics overlay's per-frame figures of one window (Android `StreamMeasurements`, #162): Moonlight's decode, the
-/// frame wait, queue, hand-off and render-plus-sync stages, the frame complete to its presentation, the cadence of what
-/// the display really presented (its real presented times, `presentedTime`), and the display's refresh. A figure nobody
-/// measured is nil, never 0.
+/// frame wait, queue, hand-off and render-plus-sync stages, the cadence of what the display really presented (its real
+/// presented times, `presentedTime`), and the display's refresh. A figure nobody measured is nil, never 0.
 public struct StreamMeasurements: Sendable, Equatable {
     public var decodedFPS: Double?
     public var decodeMilliseconds: Double?
     public var frameWaitMilliseconds: Double?
     public var handOffMilliseconds: Double?
-    public var completeToPresentMilliseconds: Double?
     public var presentedOnePercentLowFPS: Double?
     public var refreshHz: Double?
     /// The last presentation intervals, milliseconds, oldest first (the trace); nil with fewer than two.
@@ -507,7 +515,6 @@ public struct StreamMeasurements: Sendable, Equatable {
         decodeMilliseconds = window.decode?.averageMilliseconds
         frameWaitMilliseconds = window.frameWait?.averageMilliseconds
         handOffMilliseconds = window.handOff?.averageMilliseconds
-        completeToPresentMilliseconds = window.completeToPresent?.averageMilliseconds
         presentedOnePercentLowFPS = frames.presentedOnePercentLowFPS
         refreshHz = frames.displayHz
         let intervals = frames.presentIntervals

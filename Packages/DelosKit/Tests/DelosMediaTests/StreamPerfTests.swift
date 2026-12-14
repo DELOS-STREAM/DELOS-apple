@@ -15,7 +15,7 @@ import Testing
         let decoder = VideoDecoder(
             asynchronous: asynchronous, onFrame: { _ in threads.withLock { $0.append(Self.threadID) } }, onFailure: { _ in })
         defer { decoder.invalidate() }
-        for index in 0..<4 { #expect(decoder.decode(try stream.sample(index))) }
+        for index in 0..<4 { #expect(decoder.decode(try stream.sample(index), completeAt: nil)) }
         decoder.finishFrames()
         let decoded = threads.withLock { $0 }
         #expect(decoded.count == 4)
@@ -34,16 +34,16 @@ import Testing
             if decoded.withLock({ $0 += 1; return $0 }) == 1 { release.wait() }
         }, onFailure: { _ in failures.withLock { $0 += 1 } })
         defer { decoder.invalidate() }
-        #expect(decoder.decode(try stream.sample(0)))
+        #expect(decoder.decode(try stream.sample(0), completeAt: nil))
         while decoded.withLock({ $0 }) == 0 { Thread.sleep(forTimeInterval: 0.001) }
-        for index in 1...VideoDecoder.maximumPending { #expect(decoder.decode(try stream.sample(index))) }
-        #expect(!decoder.decode(try stream.sample(1)))
+        for index in 1...VideoDecoder.maximumPending { #expect(decoder.decode(try stream.sample(index), completeAt: nil)) }
+        #expect(!decoder.decode(try stream.sample(1), completeAt: nil))
         #expect(failures.withLock { $0 } == 1)
         release.signal()
         decoder.finishFrames()
         // The frames that waited were dropped, not decoded late
         #expect(decoded.withLock { $0 } == 1)
-        #expect(decoder.decode(try stream.sample(0)))
+        #expect(decoder.decode(try stream.sample(0), completeAt: nil))
         decoder.finishFrames()
         #expect(decoded.withLock { $0 } == 2)
     }
@@ -56,9 +56,9 @@ import Testing
             if decoded.withLock({ $0 += 1; return $0 }) == 1 { release.wait() }
         }, onFailure: { _ in })
         defer { decoder.invalidate() }
-        #expect(decoder.decode(try stream.sample(0)))
+        #expect(decoder.decode(try stream.sample(0), completeAt: nil))
         while decoded.withLock({ $0 }) == 0 { Thread.sleep(forTimeInterval: 0.001) }
-        for index in 1...3 { #expect(decoder.decode(try stream.sample(index))) }
+        for index in 1...3 { #expect(decoder.decode(try stream.sample(index), completeAt: nil)) }
         decoder.discardPending()
         release.signal()
         decoder.finishFrames()

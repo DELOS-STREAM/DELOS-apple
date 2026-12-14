@@ -20,6 +20,9 @@ struct DecodedFrame: @unchecked Sendable {
     /// Seconds from the frame's hand-over to the decoder (``VideoDecoder/decode(_:)``) until the picture came back,
     /// including the wait for the decoder's thread: Moonlight's decode time (the A/B measurement, ``AbFrames``).
     var handedSeconds: Double?
+    /// When the frame was complete (host clock seconds; nil: unknown): the start of the total latency's client part
+    /// (``ClientTime``).
+    var completeAt: Double?
 }
 
 /// Decodes the stream's frames with a `VTDecompressionSession`: hardware where the device has it, in the real-time
@@ -69,6 +72,8 @@ final class VideoDecoder: @unchecked Sendable {
         let generation: Int
         /// When it was handed to the decoder (uptime nanoseconds).
         let handedAt: UInt64
+        /// When the frame was complete (host clock seconds; nil: unknown).
+        let completeAt: Double?
     }
 
     /// Touched on the decoder's thread, and under `lock` from elsewhere.
@@ -94,9 +99,10 @@ final class VideoDecoder: @unchecked Sendable {
         if let current { VTDecompressionSessionInvalidate(current.session) }
     }
 
-    /// Hands one compressed frame to the decoder's thread. Returns false when it cannot be decoded (no format) or the
-    /// decoder fell too far behind, after which the caller needs a key frame.
-    func decode(_ sample: CMSampleBuffer) -> Bool {
+    /// Hands one compressed frame, complete at `completeAt` (host clock seconds; nil: unknown), to the decoder's thread.
+    /// Returns false when it cannot be decoded (no format) or the decoder fell too far behind, after which the caller needs
+    /// a key frame.
+    func decode(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool {
         guard CMSampleBufferGetFormatDescription(sample) != nil else { return false }
         let handed = pending.withLock { p -> (generation: Int, waiting: Int)? in
             guard p.count < Self.maximumPending else {
@@ -113,14 +119,15 @@ final class VideoDecoder: @unchecked Sendable {
             return false
         }
         perf?.decodeWaiting(handed.waiting)
-        let frame = Pending(sample: sample, generation: handed.generation, handedAt: DispatchTime.now().uptimeNanoseconds)
+        let frame = Pending(
+            sample: sample, generation: handed.generation, handedAt: DispatchTime.now().uptimeNanoseconds, completeAt: completeAt)
         queue.async { [self] in
             let wanted = pending.withLock { p -> Bool in
                 guard p.generation == frame.generation else { return false }
                 p.count -= 1
                 return true
             }
-            if wanted { decodeNow(frame.sample, handedAt: frame.handedAt) }
+            if wanted { decodeNow(frame.sample, handedAt: frame.handedAt, completeAt: frame.completeAt) }
         }
         return true
     }
@@ -133,7 +140,7 @@ final class VideoDecoder: @unchecked Sendable {
         }
     }
 
-    private func decodeNow(_ sample: CMSampleBuffer, handedAt: UInt64) {
+    private func decodeNow(_ sample: CMSampleBuffer, handedAt: UInt64, completeAt: Double?) {
         guard let format = CMSampleBufferGetFormatDescription(sample) else { return }
         let session: VTDecompressionSession
         do {
@@ -159,7 +166,8 @@ final class VideoDecoder: @unchecked Sendable {
             Self.attach(hdr, to: image)
             onFrame(DecodedFrame(
                 pixelBuffer: image, decodeSeconds: Double(returned - started) / 1_000_000_000,
-                sourceTime: time.isNumeric ? time.seconds : nil, handedSeconds: Double(returned - handedAt) / 1_000_000_000))
+                sourceTime: time.isNumeric ? time.seconds : nil, handedSeconds: Double(returned - handedAt) / 1_000_000_000,
+                completeAt: completeAt))
         }
         if status != noErr {
             // The session is gone (the app was in the background) or the data is bad: the next frame builds a new one

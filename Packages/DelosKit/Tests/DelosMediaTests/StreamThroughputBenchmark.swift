@@ -369,7 +369,7 @@ private final class BenchRenderer: VideoRenderer {
     init(pipeline: MetalPipeline) { self.pipeline = pipeline }
 
     var name: String { "bench" }
-    func enqueue(_ sample: CMSampleBuffer) -> Bool { pipeline.enqueue(sample) }
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool { pipeline.enqueue(sample, completeAt: completeAt) }
     func flush() { pipeline.flush() }
     func presentationCounters() async -> VideoPresentationCounters? { pipeline.counters() }
     @MainActor var hostLayer: CALayer { CALayer() }

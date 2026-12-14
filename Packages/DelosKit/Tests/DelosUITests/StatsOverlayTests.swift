@@ -70,10 +70,10 @@ import Testing
         s.receiveMbps = 148.2
         s.jitterMilliseconds = 0.53
         s.targetKbps = 200_000
+        s.clientMilliseconds = 10.44
         var m = StreamMeasurements()
         m.decodedFPS = 120
         m.decodeMilliseconds = 1.414
-        m.completeToPresentMilliseconds = 10.44
         m.refreshHz = 120
         s.measurements = m
         let v = statsValues(s, active: "On", inactive: "Off", encryption: nil, locale: Locale(identifier: "en_US"))

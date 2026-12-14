@@ -102,7 +102,7 @@ import Testing
 private final class RecordingRenderer: VideoRenderer {
     let received = Mutex<[[UInt8]]>([])
 
-    func enqueue(_ sample: CMSampleBuffer) -> Bool {
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool {
         let bytes = sampleBytes(sample)
         received.withLock { $0.append(bytes) }
         return true

@@ -10,7 +10,7 @@ private final class CountingRenderer: VideoRenderer {
     let enqueued = Mutex(0)
     let flushes = Mutex(0)
 
-    func enqueue(_ sample: CMSampleBuffer) -> Bool {
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool {
         enqueued.withLock { $0 += 1 }
         return true
     }
@@ -82,7 +82,7 @@ private final class CountingRenderer: VideoRenderer {
         video.route(to: .pictureInPicture)
         let frames = try SyntheticStream.encode(codec: kCMVideoCodecType_H264, width: 320, height: 240, count: 3)
         // Every frame still goes to the display layer, which decodes it whatever the window does
-        for frame in frames { #expect(video.enqueue(frame)) }
+        for frame in frames { #expect(video.enqueue(frame, completeAt: nil)) }
     }
 
     @Test func theMetalRendererGetsALayerOfItsOwnUnderneath() throws {
@@ -101,19 +101,19 @@ private final class CountingRenderer: VideoRenderer {
         let frames = try SyntheticStream.encode(codec: kCMVideoCodecType_H264, width: 320, height: 240, count: 62)
         let key = try #require(frames.first)
         let delta = try #require(frames.dropFirst().first { !MetalPipeline.isKeyFrame($0) })
-        #expect(video.enqueue(key) && video.enqueue(delta))
+        #expect(video.enqueue(key, completeAt: nil) && video.enqueue(delta, completeAt: nil))
         #expect(main.enqueued.withLock { $0 } == 2)
 
         video.route(to: .pictureInPicture)
         // A frame that is no key frame is refused (VideoOutput asks the host for one); the stream's renderer gets nothing
-        #expect(!video.enqueue(delta))
-        #expect(video.enqueue(key))
-        #expect(video.enqueue(delta))
+        #expect(!video.enqueue(delta, completeAt: nil))
+        #expect(video.enqueue(key, completeAt: nil))
+        #expect(video.enqueue(delta, completeAt: nil))
         #expect(main.enqueued.withLock { $0 } == 2)
         #expect(main.flushes.withLock { $0 } == 0)
 
         video.route(to: .main)
-        #expect(video.enqueue(delta))
+        #expect(video.enqueue(delta, completeAt: nil))
         // Back: the stream's renderer is flushed once and gets the frames again
         #expect(main.flushes.withLock { $0 } == 1)
         #expect(main.enqueued.withLock { $0 } == 3)

@@ -57,7 +57,7 @@ enum PipelineReplay {
             while next < arrivals.count, arrivals[next] <= callback {
                 clock.set(arrivals[next])
                 let hostTimeUs = sources.map { ModeledDeviceEnvelope.hostTimeUs($0[next]) }
-                #expect(pipeline.enqueue(try stream.sample(next, hostTimeUs: hostTimeUs)))
+                #expect(pipeline.enqueue(try stream.sample(next, hostTimeUs: hostTimeUs), completeAt: nil))
                 // The decoded picture arrives on the virtual clock's time, not after it moved on
                 pipeline.waitForDecodes()
                 next += 1
@@ -144,14 +144,14 @@ enum DisplayLayerModel {
         let key = try stream.sample(0)
         let delta = try stream.sample(1)
         // Nothing to decode a P frame against yet: refused, so the host is asked for a key frame
-        #expect(!pipeline.enqueue(delta))
-        #expect(pipeline.enqueue(key))
-        #expect(pipeline.enqueue(delta))
+        #expect(!pipeline.enqueue(delta, completeAt: nil))
+        #expect(pipeline.enqueue(key, completeAt: nil))
+        #expect(pipeline.enqueue(delta, completeAt: nil))
         pipeline.waitForDecodes()
         #expect(pipeline.counters().decodedFrames == 2)
         // After a flush (a new stream) it waits for a key frame again
         pipeline.flush()
-        #expect(!pipeline.enqueue(delta))
+        #expect(!pipeline.enqueue(delta, completeAt: nil))
     }
 
     @Test func aRefreshWithoutANewPictureDrawsNothing() throws {
@@ -162,7 +162,7 @@ enum DisplayLayerModel {
         pipeline.observePresented { _ in drawn.withLock { $0 += 1 } }
         var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
         clock.set(1)
-        #expect(pipeline.enqueue(try stream.sample(0)))
+        #expect(pipeline.enqueue(try stream.sample(0), completeAt: nil))
         pipeline.waitForDecodes()
         pipeline.tick(RefreshTick(presentation: 1.02, refresh: refresh, drawable: nil))
         pipeline.tick(RefreshTick(presentation: 1.03, refresh: refresh, drawable: nil))
@@ -173,6 +173,25 @@ enum DisplayLayerModel {
         #expect(counters.repeatedRefreshes == 2)
         // The watchdog's reading (`presentationCounters`): one picture shown, none dropped
         #expect(counters.totalFrames == 1 && counters.droppedFrames == 0 && counters.decodedFrames == 1)
+    }
+
+    /// The total latency's client part (#191, Moonlight's way): from the frame complete until the drawing that shows it was
+    /// committed for the display, no presentation estimate added; a refresh that shows the same picture again adds nothing.
+    @Test func theClientTimeEndsWhenThePicturesDrawingIsCommitted() throws {
+        let clock = VirtualClock()
+        let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, clock: clock.reading))
+        defer { pipeline.invalidate() }
+        var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
+        clock.set(1)
+        #expect(pipeline.enqueue(try stream.sample(0), completeAt: 0.996))
+        pipeline.waitForDecodes()
+        clock.set(1.01)
+        pipeline.tick(RefreshTick(presentation: 1.02, refresh: refresh, drawable: nil))
+        clock.set(1.025)
+        pipeline.tick(RefreshTick(presentation: 1.03, refresh: refresh, drawable: nil))
+        let client = try #require(pipeline.counters().client)
+        #expect(client.frames == 1)
+        #expect(abs(client.seconds - 0.014) < 1e-9)
     }
 
     /// The owner's iPad: frame generation showed no generated frame with the late latch (Lowest latency, the default, and
@@ -405,7 +424,7 @@ enum DisplayLayerModel {
         let shown = Mutex<[Int]>([])
         pipeline.observePresented { frame in shown.withLock { $0.append(frame.sequence) } }
         clock.set(1)
-        #expect(pipeline.enqueue(key))
+        #expect(pipeline.enqueue(key, completeAt: nil))
         pipeline.waitForDecodes()
         pipeline.flush()
         pipeline.tick(RefreshTick(presentation: 1.016, refresh: 1.0 / 120, drawable: nil))
@@ -413,7 +432,7 @@ enum DisplayLayerModel {
         #expect(shown.withLock { $0 }.isEmpty)
 
         clock.set(2)
-        #expect(pipeline.enqueue(key))
+        #expect(pipeline.enqueue(key, completeAt: nil))
         pipeline.waitForDecodes()
         pipeline.tick(RefreshTick(presentation: 2.016, refresh: 1.0 / 120, drawable: nil))
         #expect(shown.withLock { $0 } == [1])
@@ -421,7 +440,7 @@ enum DisplayLayerModel {
         #expect(before.totalFrames == 1 && before.decodedFrames == 2)
         #expect(before.renderLatency == nil, "offscreen completion is not physical display latency")
         pipeline.invalidate()
-        #expect(!pipeline.enqueue(key))
+        #expect(!pipeline.enqueue(key, completeAt: nil))
         pipeline.tick(RefreshTick(presentation: 2.024, refresh: 1.0 / 120, drawable: nil))
         #expect(pipeline.counters().totalFrames == before.totalFrames)
         #expect(shown.withLock { $0 } == [1])

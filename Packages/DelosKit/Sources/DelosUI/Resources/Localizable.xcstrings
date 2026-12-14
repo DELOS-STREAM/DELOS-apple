@@ -35450,61 +35450,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zobrazí statistiky streamování, jako jsou FPS, 1%% low FPS, bitrate, ztráta paketů a latence. Použij je k prošetření nerovnoměrného obrazu nebo problémů se sítí. Celková latence není celé zpoždění od stisku tlačítka po zobrazení výsledku. Menu streamu přepíná plné, kompaktní a vypnuté."
+            "value": "Zobrazí statistiky streamování, jako jsou FPS, 1%% low FPS, bitrate, ztráta paketů a latence. Použij je k prošetření nerovnoměrného obrazu nebo problémů se sítí. Celková latence je polovina doby cesty po síti tam a zpět, zpracování v PC a čas od příchodu snímku, než ho DELOS předá displeji. Nezahrnuje gamepad, hru ani vlastní zpoždění displeje, takže to není celé zpoždění od stisku tlačítka po zobrazení výsledku. Menu streamu přepíná plné, kompaktní a vypnuté."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt Stream-Statistiken wie FPS, 1%% Low FPS, Bitrate, Paketverlust und Latenz. Nutze sie, um ruckelndes Video oder Netzwerkprobleme zu untersuchen. Die Gesamtlatenz ist nicht die volle Verzögerung vom Tastendruck bis zum sichtbaren Ergebnis. Das Stream-Menü wechselt zwischen voll, kompakt und aus."
+            "value": "Zeigt Stream-Statistiken wie FPS, 1%% Low FPS, Bitrate, Paketverlust und Latenz. Nutze sie, um ruckelndes Video oder Netzwerkprobleme zu untersuchen. Die Gesamtlatenz ist die halbe Netzwerk-Umlaufzeit, die Verarbeitung im PC und die Zeit vom Eintreffen eines Frames, bis DELOS ihn an das Display übergibt. Controller, Spiel und die eigene Verzögerung des Displays sind nicht enthalten, daher ist sie nicht die volle Verzögerung vom Tastendruck bis zum sichtbaren Ergebnis. Das Stream-Menü wechselt zwischen voll, kompakt und aus."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows streaming statistics such as FPS, 1%% low FPS, bitrate, packet loss and latency. Use them to investigate uneven video or network problems. Total latency is not the full delay from pressing a button to seeing the result. The stream menu cycles full, compact and off."
+            "value": "Shows streaming statistics such as FPS, 1%% low FPS, bitrate, packet loss and latency. Use them to investigate uneven video or network problems. Total latency is half the network round trip, the PC's processing and the time from a frame's arrival until DELOS hands it to the display. It leaves out the controller, the game and the display's own delay, so it is not the full delay from pressing a button to seeing the result. The stream menu cycles full, compact and off."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra estadísticas del stream como FPS, FPS del 1%% más bajo, bitrate, pérdida de paquetes y latencia. Úsalas para investigar vídeo irregular o problemas de red. La latencia total no es el retraso completo desde que pulsas un botón hasta ver el resultado. El menú del stream alterna entre completo, compacto y desactivado."
+            "value": "Muestra estadísticas del stream como FPS, FPS del 1%% más bajo, bitrate, pérdida de paquetes y latencia. Úsalas para investigar vídeo irregular o problemas de red. La latencia total es la mitad del tiempo de ida y vuelta de la red, el procesamiento del PC y el tiempo desde que llega un fotograma hasta que DELOS lo entrega a la pantalla. No incluye el mando, el juego ni el retraso propio de la pantalla, así que no es el retraso completo desde que pulsas un botón hasta ver el resultado. El menú del stream alterna entre completo, compacto y desactivado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche des statistiques de streaming comme les FPS, les FPS 1 %% low, le débit, la perte de paquets et la latence. Utilise-les pour analyser une vidéo saccadée ou des problèmes réseau. La latence totale n'est pas le délai complet entre l'appui sur un bouton et l'affichage du résultat. Le menu du stream alterne entre complet, compact et désactivé."
+            "value": "Affiche des statistiques de streaming comme les FPS, les FPS 1 %% low, le débit, la perte de paquets et la latence. Utilise-les pour analyser une vidéo saccadée ou des problèmes réseau. La latence totale est la moitié de l'aller-retour réseau, le traitement sur le PC et le temps entre l'arrivée d'une image et le moment où DELOS la transmet à l'écran. Elle n'inclut ni la manette, ni le jeu, ni le délai propre de l'écran : ce n'est donc pas le délai complet entre l'appui sur un bouton et l'affichage du résultat. Le menu du stream alterne entre complet, compact et désactivé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューで、フル、コンパクト、オフを切り替えられます。"
+            "value": "FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ネットワーク往復時間の半分、PCでの処理時間、そしてフレームが届いてから DELOS がディスプレイに渡すまでの時間の合計です。コントローラー、ゲーム、ディスプレイ自体の遅延は含まないため、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューで、フル、コンパクト、オフを切り替えられます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴에서 전체, 간단히, 꺼짐을 전환해요."
+            "value": "FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, PC의 처리 시간, 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴에서 전체, 간단히, 꺼짐을 전환해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra estatísticas do stream, como FPS, FPS 1%% low, bitrate, perda de pacotes e latência. Use-as para investigar vídeo irregular ou problemas de rede. A latência total não é o atraso completo entre apertar um botão e ver o resultado. O menu do stream alterna entre completo, compacto e desativado."
+            "value": "Mostra estatísticas do stream, como FPS, FPS 1%% low, bitrate, perda de pacotes e latência. Use-as para investigar vídeo irregular ou problemas de rede. A latência total é a metade do tempo de ida e volta da rede, o processamento do PC e o tempo desde a chegada de um quadro até o DELOS entregá-lo à tela. Ela não inclui o controle, o jogo nem o atraso próprio da tela, então não é o atraso completo entre apertar um botão e ver o resultado. O menu do stream alterna entre completo, compacto e desativado."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показує статистику стріму: FPS, 1%% low FPS, бітрейт, втрату пакетів і затримку. Використовуй її, щоб дослідити нерівне відео чи проблеми з мережею. Загальна затримка — це не повна затримка від натискання кнопки до результату. Меню стріму перемикає повний, компактний режим і вимкнення."
+            "value": "Показує статистику стріму: FPS, 1%% low FPS, бітрейт, втрату пакетів і затримку. Використовуй її, щоб дослідити нерівне відео чи проблеми з мережею. Загальна затримка — це половина часу проходження мережею туди й назад, обробка на ПК і час від надходження кадру до моменту, коли DELOS передає його на екран. Вона не враховує контролер, гру й власну затримку екрана, тож це не повна затримка від натискання кнопки до результату. Меню стріму перемикає повний, компактний режим і вимкнення."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟并非从按下按键到看到结果的完整延迟。串流菜单可在完整、精简和关闭之间切换。"
+            "value": "显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、电脑的处理时间，以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单可在完整、精简和关闭之间切换。"
           }
         }
       }

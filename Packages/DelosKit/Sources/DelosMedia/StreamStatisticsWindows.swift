@@ -44,6 +44,36 @@ public struct FrameTimes: Sendable {
     }
 }
 
+/// The client's part of the total latency (#191, Moonlight's way, the same on every platform and codec): from the frame
+/// complete (the core's `enqueueTimeUs`, set when the frame's last packet arrived; a console frame when it was assembled)
+/// until DELOS handed the finished picture to the display (the drawable's present was committed, or the frame was enqueued
+/// to the display layer). No display scan-out or compositor wait is added, and DELOS Tide's generated frames are no
+/// samples. Cumulative like ``VideoPresentationCounters``: a statistics window is the difference of two readings, so any
+/// number of readers can take it. No allocation per frame.
+public struct ClientTime: Sendable, Equatable {
+    /// Pictures handed to the display with a known complete time.
+    public private(set) var frames = 0
+    /// Seconds from complete to hand-over, summed over those pictures.
+    public private(set) var seconds = 0.0
+
+    public init() {}
+
+    /// The picture complete at `complete` was handed to the display at `handedOver`, seconds on the host clock. An
+    /// unknown complete time, or one after the hand-over (another clock), is no sample.
+    public mutating func record(complete: Double?, handedOver: Double) {
+        guard let complete, complete > 0, handedOver >= complete else { return }
+        frames += 1
+        seconds += handedOver - complete
+    }
+
+    /// The average milliseconds per picture since the `earlier` reading; nil without a picture, or when the readings come
+    /// from different renderers (Picture in Picture switched).
+    public func averageMilliseconds(since earlier: ClientTime) -> Double? {
+        guard frames > earlier.frames, seconds >= earlier.seconds else { return nil }
+        return (seconds - earlier.seconds) * 1000 / Double(frames - earlier.frames)
+    }
+}
+
 /// Average, 95th percentile and maximum of one latency stage over a statistics window, in milliseconds (Android
 /// `StageSummary.java`).
 public struct StageSummary: Sendable, Equatable {

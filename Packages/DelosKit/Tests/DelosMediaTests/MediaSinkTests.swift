@@ -295,12 +295,32 @@ struct TotalLatencyTests {
         s.hostAverageMilliseconds = 3
         // Nothing without the client's own part
         #expect(s.totalLatencyMilliseconds == nil)
-        var m = StreamMeasurements()
-        m.completeToPresentMilliseconds = 10
-        s.measurements = m
+        s.clientMilliseconds = 10
         #expect(s.totalLatencyMilliseconds == 16)
         // A PC that reports no processing time adds nothing for it
         s.hostAverageMilliseconds = nil
         #expect(s.totalLatencyMilliseconds == 13)
+    }
+
+    /// The client's part is the window's average per picture handed to the display (``ClientTime``), the difference of two
+    /// cumulative readings, so any number of readers can take the renderer's counters.
+    @Test func theClientsPartIsTheWindowsAveragePerPicture() throws {
+        let video = VideoStatistics()
+        video.configure(width: 1920, height: 1080, codec: "HEVC", now: 0)
+        var counters = VideoPresentationCounters(totalFrames: 1, droppedFrames: 0, accumulatedDelaySeconds: 0)
+        var client = ClientTime()
+        client.record(complete: 1.000, handedOver: 1.004)
+        counters.client = client
+        // The first reading is the baseline
+        let first = try #require(video.sample(renderer: counters, roundTrip: nil, now: 1_000_000_000))
+        #expect(first.clientMilliseconds == nil && first.totalLatencyMilliseconds == nil)
+        client.record(complete: 2.000, handedOver: 2.010)
+        client.record(complete: 2.100, handedOver: 2.106)
+        counters.client = client
+        counters.totalFrames = 3
+        let s = try #require(video.sample(renderer: counters, roundTrip: (.milliseconds(6), .zero), now: 2_000_000_000))
+        #expect(abs(try #require(s.clientMilliseconds) - 8) < 1e-9)
+        // Half the 6 ms round trip; the PC reports no processing time here
+        #expect(abs(try #require(s.totalLatencyMilliseconds) - 11) < 1e-9)
     }
 }

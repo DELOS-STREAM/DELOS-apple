@@ -10,7 +10,7 @@ import Testing
 private final class FrameGenerationRenderer: VideoRenderer, @unchecked Sendable {
     let name = "Test"
     var supportsFrameGeneration: Bool { true }
-    func enqueue(_ sample: CMSampleBuffer) -> Bool { true }
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool { true }
     func flush() {}
     func presentationCounters() async -> VideoPresentationCounters? { nil }
     @MainActor var hostLayer: CALayer { CALayer() }

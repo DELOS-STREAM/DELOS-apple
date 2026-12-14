@@ -338,7 +338,7 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
     private let calls = Mutex<[String]>([])
     var recorded: [String] { calls.withLock { $0 } }
     var name: String { "recorder" }
-    func enqueue(_ sample: CMSampleBuffer) -> Bool { true }
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool { true }
     func flush() {}
     func presentationCounters() async -> VideoPresentationCounters? { nil }
     @MainActor var hostLayer: CALayer { CALayer() }

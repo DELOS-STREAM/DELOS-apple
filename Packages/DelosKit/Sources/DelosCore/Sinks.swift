@@ -87,6 +87,15 @@ public struct DecodeUnit: ~Copyable {
     public var receiveTimeUs: UInt64 { unit.pointee.receiveTimeUs }
     /// When the frame was complete and queued for the decoder, in the same clock.
     public var enqueueTimeUs: UInt64 { unit.pointee.enqueueTimeUs }
+    /// How long ago the frame was complete (``enqueueTimeUs``), microseconds on the core's clock, which starts at an
+    /// arbitrary point: subtracted from a time on another clock it gives the complete time there. Nil when the core did
+    /// not stamp the frame.
+    public var completeAgeUs: UInt64? {
+        let complete = unit.pointee.enqueueTimeUs
+        guard complete > 0 else { return nil }
+        let now = LiGetMicroseconds()
+        return now > complete ? now - complete : 0
+    }
     /// The host's presentation time of the frame.
     public var presentationTimeUs: UInt64 { unit.pointee.presentationTimeUs }
     public var rtpTimestamp: UInt32 { unit.pointee.rtpTimestamp }

@@ -7,7 +7,7 @@ import Testing
 /// Counts the flushes the watchdog asks for; every frame is taken.
 private final class FlushCountingRenderer: VideoRenderer {
     let flushes = Mutex(0)
-    func enqueue(_ sample: CMSampleBuffer) -> Bool { true }
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool { true }
     func flush() { flushes.withLock { $0 += 1 } }
     var name: String { "FlushCounting" }
     func presentationCounters() async -> VideoPresentationCounters? { nil }
@@ -30,7 +30,7 @@ private func stillScene(seconds: Int, decodes: Bool) throws -> (refused: Int, fl
     var counters = VideoPresentationCounters(totalFrames: 301, droppedFrames: 0, accumulatedDelaySeconds: 0, decodedFrames: 301)
     var refused = 0
     for second in 0...seconds {
-        for _ in 0..<60 where !watchdog.enqueue(frame) { refused += 1 }
+        for _ in 0..<60 where !watchdog.enqueue(frame, completeAt: nil) { refused += 1 }
         if decodes { counters.decodedFrames! += 60 }
         watchdog.observe(counters, now: UInt64(second) * 1_000_000_000)
     }

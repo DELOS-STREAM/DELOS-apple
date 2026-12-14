@@ -88,7 +88,7 @@ import VideoToolbox
         let eight = try eightBitHEVCSample()
         let ten = try #require(HardwareProbe.Streams.hevcMain10Description)
         let decoder = VideoDecoder(onFrame: { _ in }, onFailure: { _ in })
-        _ = decoder.decode(eight)
+        _ = decoder.decode(eight, completeAt: nil)
         // The session is made on the decoder's own thread
         decoder.finishFrames()
         #expect(decoder.sessionDepth == false)
@@ -267,7 +267,7 @@ private final class RecordingHDRRenderer: VideoRenderer {
     let formats = Mutex<[CMFormatDescription]>([])
     let hdr = Mutex<[Bool]>([])
 
-    func enqueue(_ sample: CMSampleBuffer) -> Bool {
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool {
         if let format = CMSampleBufferGetFormatDescription(sample) { formats.withLock { $0.append(format) } }
         return true
     }

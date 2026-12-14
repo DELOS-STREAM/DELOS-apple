@@ -176,7 +176,7 @@ struct ReplayStream {
         let decoder = VideoDecoder(onFrame: { frame in frames.withLock { $0.append(frame) } }, onFailure: { _ in failures.withLock { $0 += 1 } })
         defer { decoder.invalidate() }
         for index in 0..<6 {
-            #expect(decoder.decode(try stream.sample(index)))
+            #expect(decoder.decode(try stream.sample(index), completeAt: nil))
         }
         decoder.finishFrames()
         let decoded = frames.withLock { $0 }

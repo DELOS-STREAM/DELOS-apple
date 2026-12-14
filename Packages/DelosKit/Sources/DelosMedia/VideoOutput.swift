@@ -1,5 +1,6 @@
 import DelosCore
 import Foundation
+import QuartzCore
 import Synchronization
 
 /// Receives the core's video frames and shows them with a ``VideoRenderer``. The core calls it on its video thread,
@@ -160,6 +161,9 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
             threadRaised = true
         }
         let started = perf == nil ? 0 : DispatchTime.now().uptimeNanoseconds
+        // The frame complete on the renderers' clock (the host clock): when its last packet arrived (Moonlight's start of
+        // the client's time, the total latency's client part)
+        let completeAt = unit.completeAgeUs.map { CACurrentMediaTime() - Double($0) / 1_000_000 }
         perf?.received(
             frameNumber: unit.frameNumber, bytes: unit.fullLength, firstPacketUs: unit.receiveTimeUs,
             completeUs: unit.enqueueTimeUs, hostTimeUs: unit.presentationTimeUs)
@@ -189,7 +193,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
             _ = frame.withUnsafeBytes {
                 pyroWave.submit(
                     $0, segments: segments, criticalPackets: Int(unit.pyroWaveCriticalPackets), hdr: hdr,
-                    metadata: pyroWaveMetadata, sourceTime: Double(hostTimeUs) / 1_000_000)
+                    metadata: pyroWaveMetadata, sourceTime: Double(hostTimeUs) / 1_000_000, completeAt: completeAt)
             }
             if let perf { perf.submitted(seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000) }
             // Every PyroWave frame is independent: never ask the host for a key frame
@@ -200,7 +204,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         // Each key frame is where the picture's description may change: the host's HDR mode and metadata are read then
         if keyFrame { updateHDR(unit.hdrActive) }
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
-        let accepted = sample.map { renderer.enqueue($0) } ?? false
+        let accepted = sample.map { renderer.enqueue($0, completeAt: completeAt) } ?? false
         if let perf { perf.submitted(seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000) }
         return accepted ? .ok : .needIDRFrame
     }
@@ -218,10 +222,12 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     /// One frame that is already a whole Annex B access unit (a PlayStation stream's, which does not come through the core):
     /// the same path as ``submit(_:)`` without the core's buffer chain. `frameNumber` is the console's 16-bit frame index,
     /// `receiveTimeUs` its first packet's arrival, `hostTimeUs` the frame's source time on the receive clock
-    /// (``DecodedFrame/sourceTime``); `hdr` is the stream's dynamic range (no metadata).
+    /// (``DecodedFrame/sourceTime``); `hdr` is the stream's dynamic range (no metadata). The frame is complete now: the
+    /// console's assembler hands it over as its last piece arrives.
     public func submit(annexB frame: [UInt8], frameNumber: Int, keyFrame: Bool, receiveTimeUs: UInt64, hostTimeUs: UInt64,
                        hdr: Bool) -> DecodeResult {
         guard samples != nil else { return .ok }
+        let completeAt = CACurrentMediaTime()
         if !threadRaised {
             Self.raiseCurrentThread()
             threadRaised = true
@@ -241,7 +247,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         readQp(frame, ptsUs: hostTimeUs)
         if keyFrame, hdr != hdrActive { hdrActive = hdr; renderer.setHDR(hdr) }
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
-        let accepted = sample.map { renderer.enqueue($0) } ?? false
+        let accepted = sample.map { renderer.enqueue($0, completeAt: completeAt) } ?? false
         if let perf { perf.submitted(seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000) }
         return accepted ? .ok : .needIDRFrame
     }

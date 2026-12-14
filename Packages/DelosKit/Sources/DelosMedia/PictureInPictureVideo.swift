@@ -105,8 +105,8 @@ public final class PictureInPictureVideo: VideoRenderer {
         route.withLock { $0.set(target) }
     }
 
-    public func enqueue(_ sample: CMSampleBuffer) -> Bool {
-        guard !sharesLayer else { return main.enqueue(sample) }
+    public func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool {
+        guard !sharesLayer else { return main.enqueue(sample, completeAt: completeAt) }
         let (flush, step) = route.withLock { $0.next(keyFrame: MetalPipeline.isKeyFrame(sample)) }
         if flush {
             // The layer keeps its last picture until its next one; the stream's renderer starts over at a key frame
@@ -115,9 +115,9 @@ public final class PictureInPictureVideo: VideoRenderer {
         }
         switch step {
         case .main:
-            return main.enqueue(sample)
+            return main.enqueue(sample, completeAt: completeAt)
         case .pictureInPicture:
-            return source.enqueue(sample)
+            return source.enqueue(sample, completeAt: completeAt)
         case .awaitKeyFrame:
             return false
         }
@@ -126,11 +126,11 @@ public final class PictureInPictureVideo: VideoRenderer {
     /// A picture another decoder made (PyroWave's) goes where the frames go; it needs no key frame to start. In the
     /// window the app is in the background, where iPhone and iPad run no GPU work: a PyroWave picture then stops at its
     /// last frame (docs/PYROWAVE_APPLE.md).
-    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double, completeAt: Double?) -> Bool {
         guard !sharesLayer, route.withLock({ $0.target }) == .pictureInPicture else {
-            return main.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds)
+            return main.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds, completeAt: completeAt)
         }
-        return source.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds)
+        return source.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds, completeAt: completeAt)
     }
 
     public var name: String { main.name }

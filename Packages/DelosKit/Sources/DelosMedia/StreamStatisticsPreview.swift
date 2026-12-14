@@ -11,12 +11,12 @@ extension StreamStatistics {
         s.receiveMbps = 19.7
         s.jitterMilliseconds = 0.53
         s.targetKbps = 20_000
+        s.clientMilliseconds = 10.44
         var m = StreamMeasurements()
         m.decodedFPS = 60
         m.decodeMilliseconds = 1.41
         m.frameWaitMilliseconds = 0.79
         m.handOffMilliseconds = 0.29
-        m.completeToPresentMilliseconds = 10.44
         m.presentedOnePercentLowFPS = 32
         m.refreshHz = 120
         let intervals: [Double] = (0..<42).map { (i: Int) -> Double in

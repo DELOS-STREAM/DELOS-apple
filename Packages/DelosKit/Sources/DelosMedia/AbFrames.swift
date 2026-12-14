@@ -13,8 +13,8 @@ import Synchronization
 ///   display (the drawable's presented time; none in the simulator). A presented time less than 1 ms after the hand-over
 ///   is no presentation, and the present figures stay unavailable rather than 0.
 ///
-/// The statistics overlay (#162) reads the same figures and, per presented picture, the frame complete to its presentation,
-/// the callback that took it to its presentation (render and sync) and the last 42 presentation intervals (Android
+/// The statistics overlay (#162) reads the same figures and, per presented picture, the callback that took it to its
+/// presentation (render and sync) and the last 42 presentation intervals (Android
 /// `AbFrames.recordShown`). Apple's drawables report the display's real presented time, so no compositor estimate is
 /// needed here (Android `presentEstimate`).
 ///
@@ -44,10 +44,8 @@ public final class AbFrames: Sendable {
         public var frameWait: StageSummary?
         public var present: StageSummary?
         public var toPresent: StageSummary?
-        /// The statistics overlay's stages (Android `AbFrames.Window.completeToPresent/queue/renderSync`): the frame
-        /// complete until the display presented it, the picture came back until the callback that took it, and that
-        /// callback until the display presented it.
-        public var completeToPresent: StageSummary? = nil
+        /// The statistics overlay's stages (Android `AbFrames.Window.queue/renderSync`): the picture came back until the
+        /// callback that took it, and that callback until the display presented it.
         public var queue: StageSummary? = nil
         public var renderSync: StageSummary? = nil
     }
@@ -56,14 +54,12 @@ public final class AbFrames: Sendable {
         var sequence: Int
         var decodedAt: Double
         var handedAt: Double
-        /// When the frame was complete (its decode unit handed to the decoder); nil when unknown.
-        var completeAt: Double?
     }
 
     private struct State {
         var decode = StageWindow(), handOff = StageWindow(), frameWait = StageWindow()
         var present = StageWindow(), toPresent = StageWindow()
-        var completeToPresent = StageWindow(), queue = StageWindow(), renderSync = StageWindow()
+        var queue = StageWindow(), renderSync = StageWindow()
         var decoded = 0, released = 0, skipped = 0, presented = 0, unshown = 0
         var skippedTotal = 0, unshownTotal = 0
         var windowStart: Double?
@@ -117,9 +113,9 @@ public final class AbFrames: Sendable {
         }
     }
 
-    /// Picture `sequence`, complete at `completeAt` (nil: unknown) and decoded at `decodedAt`, was taken at the callback at
-    /// `releaseStart` and committed for the display at `releaseEnd`.
-    func onReleased(sequence: Int, decodedAt: Double, releaseStart: Double, releaseEnd: Double, completeAt: Double? = nil) {
+    /// Picture `sequence`, decoded at `decodedAt`, was taken at the callback at `releaseStart` and committed for the display
+    /// at `releaseEnd`.
+    func onReleased(sequence: Int, decodedAt: Double, releaseStart: Double, releaseEnd: Double) {
         state.withLock { s in
             s.released += 1
             s.frameWait.record(max(0, releaseStart - decodedAt))
@@ -128,7 +124,7 @@ public final class AbFrames: Sendable {
             if releaseStart >= decodedAt { s.queue.record(releaseStart - decodedAt) }
             s.releaseTimes.add(releaseStart)
             if s.pending.count == Self.pendingCapacity { s.pending.removeFirst() }
-            s.pending.append(Pending(sequence: sequence, decodedAt: decodedAt, handedAt: releaseStart, completeAt: completeAt))
+            s.pending.append(Pending(sequence: sequence, decodedAt: decodedAt, handedAt: releaseStart))
         }
     }
 
@@ -150,12 +146,9 @@ public final class AbFrames: Sendable {
         }
     }
 
-    /// The overlay's figures of one presented picture (Android `AbFrames.recordShown`): complete to present, render and
-    /// sync, the present cadence.
+    /// The overlay's figures of one presented picture (Android `AbFrames.recordShown`): render and sync, the present
+    /// cadence.
     private static func recordShown(_ s: inout State, _ frame: Pending, at time: Double) {
-        if let complete = frame.completeAt, complete > 0, complete <= frame.decodedAt, time >= complete {
-            s.completeToPresent.record(time - complete)
-        }
         if time >= frame.handedAt { s.renderSync.record(time - frame.handedAt) }
         let interval = time - s.previousPresent
         if s.previousPresent > 0, interval > 0, interval < maximumDecode {
@@ -195,13 +188,13 @@ public final class AbFrames: Sendable {
             s.windowStart = now
             let decode = s.decode.summarize(), handOff = s.handOff.summarize(), frameWait = s.frameWait.summarize()
             let present = s.present.summarize(), toPresent = s.toPresent.summarize()
-            let completion = s.completeToPresent.summarize(), queue = s.queue.summarize(), render = s.renderSync.summarize()
+            let queue = s.queue.summarize(), render = s.renderSync.summarize()
             defer { s.decoded = 0; s.released = 0; s.skipped = 0; s.presented = 0; s.unshown = 0 }
             guard let start else { return nil }
             return Window(
                 seconds: now - start, decoded: s.decoded, released: s.released, skipped: s.skipped, presented: s.presented,
                 unshown: s.unshown, decode: decode, handOff: handOff, frameWait: frameWait, present: present,
-                toPresent: toPresent, completeToPresent: completion, queue: queue, renderSync: render)
+                toPresent: toPresent, queue: queue, renderSync: render)
         }
     }
 

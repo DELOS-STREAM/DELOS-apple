@@ -80,7 +80,7 @@ struct PyroWaveTideBenchmark {
             for i in 0..<count {
                 BenchClock.wait(until: arrivals[i])
                 _ = frames[i % frames.count].withUnsafeBytes {
-                    stream.submit($0, segments: [], criticalPackets: 0, hdr: true, metadata: nil, sourceTime: Double(i) * frameInterval)
+                    stream.submit($0, segments: [], criticalPackets: 0, hdr: true, metadata: nil, sourceTime: Double(i) * frameInterval, completeAt: nil)
                 }
             }
             received.withLock { $0 = true }
@@ -233,9 +233,9 @@ private final class DecodedRenderer: VideoRenderer, @unchecked Sendable {
     init(pipeline: MetalPipeline) { self.pipeline = pipeline }
 
     var name: String { "bench" }
-    func enqueue(_ sample: CMSampleBuffer) -> Bool { false }
-    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
-        pipeline.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds)
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool { false }
+    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double, completeAt: Double?) -> Bool {
+        pipeline.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds, completeAt: completeAt)
     }
     func flush() { pipeline.flush() }
     func presentationCounters() async -> VideoPresentationCounters? { pipeline.counters() }

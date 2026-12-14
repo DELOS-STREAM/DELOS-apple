@@ -109,7 +109,7 @@ enum SyntheticStream {
         // at most a quarter second of frames ahead (`maximumPending`): the loop lets it catch up every 16
         let started = DispatchTime.now().uptimeNanoseconds
         for (index, sample) in samples.enumerated() {
-            #expect(decoder.decode(sample))
+            #expect(decoder.decode(sample, completeAt: nil))
             if index % 16 == 15 { decoder.finishFrames() }
         }
         decoder.finishFrames()

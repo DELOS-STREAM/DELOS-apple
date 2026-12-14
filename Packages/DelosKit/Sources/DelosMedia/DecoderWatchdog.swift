@@ -66,7 +66,7 @@ public final class WatchdogVideoRenderer: VideoRenderer {
         self.renderer = renderer
     }
 
-    public func enqueue(_ sample: CMSampleBuffer) -> Bool {
+    public func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool {
         let recover = state.withLock { s in
             s.arrivals &+= 1
             guard s.recoveryPending else { return false }
@@ -79,11 +79,11 @@ public final class WatchdogVideoRenderer: VideoRenderer {
             // VideoOutput maps false to DR_NEED_IDR: the core requests a fresh reference chain from the host.
             return false
         }
-        return renderer.enqueue(sample)
+        return renderer.enqueue(sample, completeAt: completeAt)
     }
     /// A picture another decoder made (PyroWave's): an arrival like a sample. A stall flushes the renderer, and the picture
     /// is still shown: a PyroWave frame stands alone, there is no reference chain to ask for.
-    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+    public func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double, completeAt: Double?) -> Bool {
         let recover = state.withLock { s in
             s.arrivals &+= 1
             guard s.recoveryPending else { return false }
@@ -92,7 +92,7 @@ public final class WatchdogVideoRenderer: VideoRenderer {
             return true
         }
         if recover { renderer.flush() }
-        return renderer.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds)
+        return renderer.enqueue(decoded: pixelBuffer, sourceTime: sourceTime, decodeSeconds: decodeSeconds, completeAt: completeAt)
     }
     public func setHDR(_ active: Bool) { renderer.setHDR(active) }
     public func flush() {

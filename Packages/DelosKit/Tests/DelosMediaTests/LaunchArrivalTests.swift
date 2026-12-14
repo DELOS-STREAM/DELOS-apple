@@ -258,7 +258,7 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
         let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, clock: clock.reading))
         var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
         let sample = try stream.sample(0)
-        #expect(pipeline.enqueue(sample))
+        #expect(pipeline.enqueue(sample, completeAt: nil))
         pipeline.waitForDecodes()
         clock.set(0.1)
         pipeline.tick(RefreshTick(presentation: 0.1, refresh: 1.0 / 60, drawable: nil))

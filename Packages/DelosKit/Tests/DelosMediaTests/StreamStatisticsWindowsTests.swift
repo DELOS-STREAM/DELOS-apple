@@ -75,29 +75,46 @@ import Testing
     }
 
     /// Android `StreamStatsMeasurementTest.anEchoedRenderTimeUsesTheCompositorEstimateOrNothing`, with Apple's real presented
-    /// times: a time right at the hand-over is no presentation; a real one gives complete to present, render and sync, and
-    /// the trace's intervals.
+    /// times: a time right at the hand-over is no presentation; a real one gives render and sync, and the trace's intervals.
     @Test func onlyARealPresentationReachesTheOverlaysStagesAndTrace() throws {
         let frames = AbFrames(pacing: .balanced, legacyPacing: false, fps: 60)
         _ = frames.drain(now: 0)
-        frames.onReleased(sequence: 0, decodedAt: 0.011, releaseStart: 0.012, releaseEnd: 0.013, completeAt: 0.010)
+        frames.onReleased(sequence: 0, decodedAt: 0.011, releaseStart: 0.012, releaseEnd: 0.013)
         frames.onPresented(sequence: 0, at: 0.0125)
         let echoed = try #require(frames.drain(now: 0.1))
-        #expect(echoed.completeToPresent == nil && echoed.renderSync == nil)
+        #expect(echoed.renderSync == nil)
         #expect(abs(try #require(echoed.queue?.averageMilliseconds) - 1) < 1e-9)
 
-        frames.onReleased(sequence: 1, decodedAt: 0.101, releaseStart: 0.102, releaseEnd: 0.103, completeAt: 0.100)
+        frames.onReleased(sequence: 1, decodedAt: 0.101, releaseStart: 0.102, releaseEnd: 0.103)
         frames.onPresented(sequence: 1, at: 0.106)
-        frames.onReleased(sequence: 2, decodedAt: 0.181, releaseStart: 0.182, releaseEnd: 0.183, completeAt: 0.180)
+        frames.onReleased(sequence: 2, decodedAt: 0.181, releaseStart: 0.182, releaseEnd: 0.183)
         frames.onPresented(sequence: 2, at: 0.192)
         let shown = try #require(frames.drain(now: 0.2))
-        #expect(abs(try #require(shown.completeToPresent?.averageMilliseconds) - 9) < 1e-9)
         #expect(abs(try #require(shown.renderSync?.averageMilliseconds) - 7) < 1e-9)
         #expect(frames.presentIntervals.count == 1)
         #expect(abs(frames.presentIntervals[0] - 86) < 1e-9)
         // A flush forgets the cadence: the next presentation starts a new trace
         frames.forgetPending()
         #expect(frames.presentIntervals.isEmpty)
+    }
+
+    /// The total latency's client part (#191): only a picture with a known complete time before its hand-over is a sample,
+    /// and a window is the average per picture between two readings.
+    @Test func theClientTimeCountsOnlyPicturesWithAKnownCompleteTime() throws {
+        var client = ClientTime()
+        client.record(complete: nil, handedOver: 1)
+        // A complete time after the hand-over comes from another clock
+        client.record(complete: 2, handedOver: 1.5)
+        #expect(client.frames == 0)
+        #expect(client.averageMilliseconds(since: ClientTime()) == nil)
+        client.record(complete: 1, handedOver: 1.004)
+        let earlier = client
+        client.record(complete: 2, handedOver: 2.012)
+        #expect(abs(try #require(client.averageMilliseconds(since: ClientTime())) - 8) < 1e-9)
+        #expect(abs(try #require(client.averageMilliseconds(since: earlier)) - 12) < 1e-9)
+        // No new picture, or a reading from another renderer (Picture in Picture switched), is no window
+        #expect(client.averageMilliseconds(since: client) == nil)
+        #expect(earlier.averageMilliseconds(since: client) == nil)
     }
 
     /// Android `statsJudder`: an interval of n frame times missed n − 1 opportunities.

@@ -14,8 +14,8 @@ private final class CapturingRenderer: VideoRenderer, @unchecked Sendable {
     private let lock = NSLock()
     private var kept: [CVPixelBuffer] = []
     var pictures: [CVPixelBuffer] { lock.withLock { kept } }
-    func enqueue(_ sample: CMSampleBuffer) -> Bool { false }
-    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double) -> Bool {
+    func enqueue(_ sample: CMSampleBuffer, completeAt: Double?) -> Bool { false }
+    func enqueue(decoded pixelBuffer: CVPixelBuffer, sourceTime: Double?, decodeSeconds: Double, completeAt: Double?) -> Bool {
         lock.withLock { kept.append(pixelBuffer) }
         return true
     }
@@ -249,7 +249,7 @@ struct PyroWaveDecodingTests {
             width: layout.width, height: layout.height, chroma444: layout.chroma444, tenBit: tenBit, fullRange: true,
             colorSpace: .rec709, renderer: renderer))
         let outcome = frame.withUnsafeBytes {
-            stream.submit($0, segments: segments, criticalPackets: 0, hdr: hdr, metadata: nil, sourceTime: 1)
+            stream.submit($0, segments: segments, criticalPackets: 0, hdr: hdr, metadata: nil, sourceTime: 1, completeAt: nil)
         }
         stream.finish()
         let pictures = renderer.pictures
