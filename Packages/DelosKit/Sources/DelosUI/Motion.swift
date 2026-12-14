@@ -91,12 +91,13 @@ enum Motion {
     /// a spring of this stiffness and damping (mass 1; a little below critical damping, a soft overshoot) (``WheelSpring``).
     static let wheelStiffness = 56.0
     static let wheelDamping = 12.0
-    static let wheelLine = 52.0
-    /// The wheel's acceleration (``WheelBoost``): notches closer than ``wheelBoostGap`` s grow by ``wheelBoostStep`` each, up to
-    /// ``wheelBoostMax`` times a notch; a pause of ``wheelBoostReset`` s starts again at one.
-    static let wheelBoostGap = 0.09
-    static let wheelBoostStep = 1.5
-    static let wheelBoostMax = 8.0
+    static let wheelLine = 64.0
+    /// The wheel's acceleration (``WheelBoost``) follows its smoothed speed (owner, 2026-12-14: a slow roll was slow and a little
+    /// faster jumped; Motion.kt WHEEL_BOOST_*): up to ``wheelBoostFrom`` lines a second a plain notch, every ``wheelBoostPer``
+    /// lines a second more one notch's worth more, up to ``wheelBoostMax`` times; a pause of ``wheelBoostReset`` s starts again.
+    static let wheelBoostFrom = 10.0
+    static let wheelBoostPer = 12.0
+    static let wheelBoostMax = 3.5
     static let wheelBoostReset = 0.25
 
     /// The eased progress of an animation of [duration] ms that starts [delay] ms after 0, at [time] ms.

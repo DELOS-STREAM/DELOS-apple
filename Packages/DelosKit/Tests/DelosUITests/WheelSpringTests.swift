@@ -48,14 +48,27 @@ import Testing
     @Test func aFastSpinAcceleratesAndAPauseOrATurnStartsAgain() {
         var boost = WheelBoost()
         #expect(boost.notch(1, at: 0) == 1)
-        // Notches 30 ms apart grow, up to the most
-        let fast = (1...20).map { boost.notch(1, at: Double($0) * 0.03) }
-        #expect(fast[0] > 1)
+        // Notches 30 ms apart (33 lines a second) grow evenly, no jump
+        let brisk = (1...20).map { boost.notch(1, at: Double($0) * 0.03) }
+        #expect(brisk[0] < 1.5)
+        #expect(zip(brisk, brisk.dropFirst()).allSatisfy { $1 >= $0 && $1 - $0 < 0.6 })
+        #expect(brisk.last! > 2.5 && brisk.last! < Motion.wheelBoostMax)
+        // A fast spin (15 ms apart) reaches the most
+        let fast = (1...20).map { boost.notch(1, at: 0.6 + Double($0) * 0.015) }
         #expect(fast.last == Motion.wheelBoostMax)
         // A turn of direction is a fine step again
-        #expect(boost.notch(-1, at: 0.63) == 1)
-        _ = boost.notch(-1, at: 0.66)
+        #expect(boost.notch(-1, at: 0.93) == 1)
+        _ = boost.notch(-1, at: 0.96)
         // A pause starts again at one
         #expect(boost.notch(-1, at: 2) == 1)
+    }
+
+    @Test func aSlowRollStaysPlainAndADriversSplitNotchesDoNotRunAway() {
+        var slow = WheelBoost()
+        // A notch every 120 ms (8 lines a second): plain notches
+        #expect((0...6).map { slow.notch(1, at: Double($0) * 0.12) }.allSatisfy { $0 == 1 })
+        // A smooth-scrolling driver: the same 8 lines a second in tenths of a notch 12 ms apart is no faster
+        var split = WheelBoost()
+        #expect((0...60).map { split.notch(0.1, at: Double($0) * 0.012) }.allSatisfy { $0 == 1 })
     }
 }

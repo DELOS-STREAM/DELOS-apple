@@ -44,24 +44,31 @@ struct WheelSpring: Equatable {
     }
 }
 
-/// The wheel's own acceleration (owner, 2026-12-14: "better acceleration"): notches that follow each other within
-/// ``Motion/wheelBoostGap`` multiply the next one by ``Motion/wheelBoostStep``, up to ``Motion/wheelBoostMax``; a pause of
-/// ``Motion/wheelBoostReset`` or a turn of direction starts again at one, so a single notch stays a fine step.
+/// The wheel's own acceleration (owner, 2026-12-14; Android shell-desktop `WheelSpring.kt` `WheelBoost`): it follows how fast the
+/// wheel turns, smoothed, not how many events came (a smooth-scrolling mouse driver splits a notch into many), so it grows evenly
+/// with the speed. Up to ``Motion/wheelBoostFrom`` lines a second a notch is a plain notch; every ``Motion/wheelBoostPer`` lines a
+/// second more add one notch's worth, up to ``Motion/wheelBoostMax`` times. A pause of ``Motion/wheelBoostReset`` or a turn of
+/// direction starts again at one, so a single notch stays a fine step.
 struct WheelBoost: Equatable {
     private(set) var factor = 1.0
     private var last: Double?
     private var direction = 0.0
+    /// The wheel's speed, lines a second, smoothed over the last notches.
+    private var rate = 0.0
+    /// How much a new notch's speed counts against the earlier ones.
+    private static let rateWeight = 0.3
+    /// Events closer than this (a driver's split notch) count as this far apart.
+    private static let minGap = 0.008
 
     /// The multiplier for a notch of `lines` at `time` seconds.
     mutating func notch(_ lines: Double, at time: Double) -> Double {
         let sign: Double = lines < 0 ? -1 : 1
-        if let last, sign == direction {
-            let gap = time - last
-            if gap >= Motion.wheelBoostReset { factor = 1 }
-            else if gap < Motion.wheelBoostGap { factor = min(factor * Motion.wheelBoostStep, Motion.wheelBoostMax) }
+        if let last, sign == direction, time - last < Motion.wheelBoostReset {
+            rate = rate * (1 - Self.rateWeight) + abs(lines) / max(time - last, Self.minGap) * Self.rateWeight
         } else {
-            factor = 1
+            rate = 0
         }
+        factor = 1 + min(max((rate - Motion.wheelBoostFrom) / Motion.wheelBoostPer, 0), Motion.wheelBoostMax - 1)
         last = time
         direction = sign
         return factor
