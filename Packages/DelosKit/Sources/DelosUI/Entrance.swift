@@ -158,12 +158,18 @@ extension View {
 extension View {
     /// ``staggerEntrance(index:base:step:rises:)``'s place and length, but the element pops in instead of rising (Android
     /// `popEntrance`, owner 2026-12-06: the start screen's settings buttons): it fades in and grows from ``Motion/popFromScale``
-    /// on the spring curve, so it springs a little past its size. With reduced motion it only fades.
-    func popEntrance(index: Int) -> some View { modifier(PopEntrance(index: index)) }
+    /// on the spring curve, so it springs a little past its size. With reduced motion it only fades. An explicit [base] and
+    /// [step] put it in a slide's own stagger (MotionKit.kt `popEntrance(index, baseDelay, step)`, owner 2026-12-14: the
+    /// benchmark slides' buttons rose from below and looked cut off at first).
+    func popEntrance(index: Int, base: Double = Motion.rowDelay, step: Double = Motion.staggerRow) -> some View {
+        modifier(PopEntrance(index: index, base: base, step: step))
+    }
 }
 
 private struct PopEntrance: ViewModifier {
     let index: Int
+    let base: Double
+    let step: Double
     @Environment(\.entranceWindow) private var window
     @Environment(\.reducedMotion) private var reduced
     @State private var state = EntranceState.undecided
@@ -176,7 +182,7 @@ private struct PopEntrance: ViewModifier {
                 guard state == .undecided else { return }
                 guard window?.isOpen != false else { state = .shown; return }
                 state = .waiting
-                let delay = Motion.staggerDelay(index) / 1000
+                let delay = Motion.staggerDelay(index, base: base, step: step) / 1000
                 // EaseSpring (0.34, 1.56, 0.64, 1) over the row entrance's length
                 withAnimation(.timingCurve(0.34, 1.56, 0.64, 1, duration: Motion.rowIn / 1000).delay(delay)) { state = .shown }
             }

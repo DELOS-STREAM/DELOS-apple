@@ -199,6 +199,17 @@ enum StreamMenuContent {
         case .pills(let pills, _): pills.map { StreamMenuState.pillID($0.id) }
         }
     }
+
+    /// The popover's items this content no longer has (``FocusModel/setUnreachable(_:)``): a row that animates out after its
+    /// setting closed it is still drawn and registered, but no move lands on it and its neighbours skip it
+    /// (FocusedListNavigation.kt:45-49 `requester`/`neighbour`; switching DELOS Pearl to Sharpen only, 2026-12-14).
+    var leftBehind: @MainActor (AnyHashable) -> Bool {
+        let shown = Set(ids)
+        return { id in
+            guard let id = id.base as? String else { return false }
+            return id != StreamMenuState.backID && !shown.contains(id)
+        }
+    }
 }
 
 /// Which page of the popover is open and what has the focus in it (`StreamMenuRoot` of DELOS for Android, the part that is

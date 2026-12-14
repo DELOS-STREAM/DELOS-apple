@@ -120,7 +120,7 @@ struct DeviceDetailsPage: View {
                 PillButton(label: L("device_details_ok"), icon: Symbols.check, primary: true, focused: focused)
             }
             .padding(.top, stage.px(36))
-            .staggerEntrance(index: first + 3, base: 0, step: step)
+            .popEntrance(index: first + 3, base: 0, step: step)
         }
         .frame(maxHeight: fill ? .infinity : nil)
     }

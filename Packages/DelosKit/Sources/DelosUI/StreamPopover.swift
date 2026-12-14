@@ -82,6 +82,8 @@ private struct StreamPopover: View {
         let menu = controller.menu
         let page = menu.shownPage
         let content = controller.menuContent(page)
+        // DELOS Pearl's rows that animate out stay drawn, outside the focus's reach (``StreamMenuContent/leftBehind``)
+        let _ = menu.focus.setUnreachable(content.leftBehind)
         let place = PopoverPlacement.of(page: page, content: content, anchorX: anchorX, stage: stage, maxHeight: maxHeight)
         let shape = StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1))
         let tip = UnitPoint(x: place.caretX / place.width, y: (place.height + M.caretHeight / 2) / (place.height + M.caretHeight))

@@ -546,7 +546,7 @@ private struct DeviceBenchmarkDone: View {
                 }
             }
             .tvFocusSection()
-            .staggerEntrance(index: 4, base: 0, step: step)
+            .popEntrance(index: 4, base: 0, step: step)
         }
         .frame(maxHeight: .infinity)
     }

@@ -160,4 +160,23 @@ private final class PagesSteps: StreamSteps {
             + StreamMoreSection.allCases.filter { $0 != .visuals }.map { .category($0) }
         #expect(blurred.allSatisfy { !$0.showsVideoSharp })
     }
+
+    /// Switching Pearl's mode to Sharpen only drops "Neural model" while its row still animates out (FocusedListPolicyTest.kt
+    /// `aRowAnimatingOutKeepsARequesterAndStaysOutsideTheList`): it stays registered but its neighbours skip it.
+    @Test func aRowAnimatingOutStaysRegisteredAndOutsideTheList() {
+        func row(_ id: MenuRowID) -> StreamMenuRow {
+            StreamMenuRow(id: id.rawValue, icon: "", label: "", value: .action, help: "", activate: {})
+        }
+        let ids = [MenuRowID.upscalerEnabled, .upscalerMode, .neuralModel, .sharpness].map { StreamMenuState.rowID($0.rawValue) }
+        let model = FocusModel(initial: AnyHashable(ids[1]))
+        for (index, id) in ids.enumerated() {
+            model.register(id, frame: CGRect(x: 0, y: Double(index) * 20, width: 10, height: 10)) {}
+        }
+        model.setUnreachable(StreamMenuContent.rows([row(.upscalerEnabled), row(.upscalerMode), row(.sharpness)]).leftBehind)
+        #expect(model.registeredFrames[AnyHashable(ids[2])] != nil)
+        #expect(model.handle(.down))
+        #expect(model.focused == AnyHashable(ids[3]))
+        #expect(model.handle(.up))
+        #expect(model.focused == AnyHashable(ids[1]))
+    }
 }
