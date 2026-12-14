@@ -236,7 +236,7 @@ struct DeviceBenchmarkScreen: View {
     private var note: String? {
         switch phase {
         case .running: L("device_benchmark_note_running")
-        case .done: L(slide == 1 ? "device_details_benchmark_footer" : "device_benchmark_note_done")
+        case .done: slide == 1 ? L("device_details_benchmark_footer") : nil
         case .cannot: nil
         }
     }
