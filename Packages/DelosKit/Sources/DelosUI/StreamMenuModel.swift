@@ -151,6 +151,9 @@ enum MenuRowID: String, Sendable {
     case frameGenerationMultiplier = "frame-generation-multiplier"
     case touchscreenMode = "mouse-touchscreen-mode"
     case localCursor = "mouse-local-cursor"
+
+    /// The rows that open and close with another setting (``AnyTransition/appearingRow(reduced:)``): DELOS Pearl's own.
+    static func appears(_ id: String) -> Bool { id == supersamplingQuality.rawValue || id == neuralModel.rawValue }
 }
 
 /// Where the menu goes after a page closes: the [page] to show and what gets the focus there.

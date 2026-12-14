@@ -44,3 +44,44 @@ private struct PageShift: GeometryEffect {
         ProjectionTransform(CGAffineTransform(translationX: share * size.width, y: 0))
     }
 }
+
+extension AnyTransition {
+    /// A row that comes and goes with another setting (the stream menu's DELOS Pearl-only rows, owner 2026-12-14; Android
+    /// `AppearingRow`, ui/MotionKit.kt): it opens to its height from the top in ``Motion/rowIn`` ms (``Motion/easeOut``) and fades in
+    /// over ``Motion/rowIn`` ms after a third of it, the rows around it gliding to their new places; it closes the same way, its fade
+    /// faster (``Motion/exit``). Reduced motion only fades.
+    @MainActor static func appearingRow(reduced: Bool) -> AnyTransition {
+        if reduced { return .opacity.animation(Motion.fastOutSlowIn(Motion.fade)) }
+        let open = AnyTransition(RowReveal()).animation(Motion.out(Motion.rowIn))
+        return .asymmetric(
+            insertion: open.combined(with: .opacity.animation(Motion.fastOutSlowIn(Motion.rowIn).delay(Motion.rowIn / 3 / 1000))),
+            removal: open.combined(with: .opacity.animation(Motion.fastOutSlowIn(Motion.exit))))
+    }
+}
+
+/// A row opening from its top edge: shut it takes no height, its content clipped (Compose's `expandVertically` /
+/// `shrinkVertically` towards the top).
+private struct RowReveal: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        RevealLayout(open: phase.isIdentity ? 1 : 0) { content }.clipped()
+    }
+}
+
+/// Places its content at the top and reports [open] of its height.
+private struct RevealLayout: Layout {
+    var open: CGFloat
+
+    var animatableData: CGFloat {
+        get { open }
+        set { open = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: size.width, height: size.height * open)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: proposal)
+    }
+}

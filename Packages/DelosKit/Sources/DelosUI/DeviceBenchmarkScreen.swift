@@ -43,6 +43,8 @@ struct DeviceBenchmarkScreen: View {
 
     static let continueID = "bench-continue"
     static let againID = "bench-again"
+    /// Where the result's page dots stand below the top of the screen.
+    private static let slidesTop = 40.0
 
     var body: some View {
         ZStack {
@@ -58,7 +60,9 @@ struct DeviceBenchmarkScreen: View {
                     }
                 case .done(let outcome):
                     // The dots stay; the slides glide between them like the tutorial's pages (owner, 2026-12-14: no plain switch,
-                    // either way; DeviceBenchmarkScreen.kt `DonePage`)
+                    // either way; DeviceBenchmarkScreen.kt `DonePage`). Both slides fill the same height (owner, 2026-12-14): the dots
+                    // stay at the top, the titles start at one line and the buttons end at one line, so nothing jumps; nothing is
+                    // clipped while they glide
                     VStack(spacing: 0) {
                         DeviceBenchmarkSlideDots(slide: slide, onSlide: show)
                         ZStack(alignment: .top) {
@@ -66,8 +70,7 @@ struct DeviceBenchmarkScreen: View {
                                 if slide == 1 {
                                     DeviceDetailsPage(
                                         title: L("device_details_your_device"), note: L("device_details_benchmark_note"),
-                                        details: DeviceDetails.read(), focus: focus, onOk: leave)
-                                        .padding(.top, stage.px(22))
+                                        details: DeviceDetails.read(), focus: focus, onOk: leave, fill: true)
                                 } else {
                                     DeviceBenchmarkDone(outcome: outcome, shown: shownFps, focus: focus, onFrameRate: { rate in
                                         guard rate != shownFps else { return }
@@ -80,7 +83,11 @@ struct DeviceBenchmarkScreen: View {
                             // Two slides: the device slide is always reached forward, the result always back
                             .transition(.pageSlide(forward: { slide == 1 }, reduced: reducedMotion))
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, stage.px(22))
                     }
+                    .padding(.top, stage.px(Self.slidesTop))
+                    .frame(maxHeight: .infinity, alignment: .top)
                 case .cannot: DeviceBenchmarkCannot(focus: focus, onContinue: leave)
                 }
             }
@@ -491,14 +498,15 @@ private struct DeviceBenchmarkDone: View {
         let first = twoRanges ? 300.0 : 380.0
         let column = min(twoRanges ? 320 : 290, (stage.width - 2 * HomeCompact.side - 80 - first) / 3)
         let step = DeviceBenchmarkLook.entranceStep
+        // The heading, the table and the buttons spread over the slide's height, like the device slide's (DeviceDetailsPage fill)
         VStack(spacing: 0) {
+          VStack(spacing: 0) {
             Text(L("device_benchmark_done"))
                 .font(DelosFonts.unbounded(stage.tpx(56)))
                 .tracking(-stage.tpx(56) * 0.01)
                 .foregroundStyle(colors.text.color)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.top, stage.px(22))
                 .staggerEntrance(index: 0, base: 0, step: step)
             Text(shown == own ? note : note + " " + L("device_benchmark_your_fps", own))
                 .font(DelosFonts.figtree(stage.tpx(24)))
@@ -511,8 +519,10 @@ private struct DeviceBenchmarkDone: View {
                    focusID: { "bench-fps-\($0)" }, left: 0, right: stage.width) { onFrameRate($0) }
                 .padding(.top, stage.px(22))
                 .staggerEntrance(index: 2, base: 0, step: step)
+          }
+          Spacer(minLength: stage.px(22))
+          VStack(spacing: 0) {
             table(rows, first: first, column: column, twoRanges: twoRanges)
-                .padding(.top, stage.px(22))
                 .staggerEntrance(index: 2, base: 0, step: step)
             HStack(spacing: stage.px(40)) {
                 let heat = outcome.result.heat
@@ -524,6 +534,8 @@ private struct DeviceBenchmarkDone: View {
             }
             .padding(.top, stage.px(22))
             .staggerEntrance(index: 3, base: 0, step: step)
+          }
+          Spacer(minLength: stage.px(36))
             HStack(spacing: stage.px(24)) {
                 // No button glyph in the pills (owner, 2026-12-14): the hint bar names A and B
                 FocusItem(id: DeviceBenchmarkScreen.continueID, model: focus, action: onNext) { focused in
@@ -534,9 +546,9 @@ private struct DeviceBenchmarkDone: View {
                 }
             }
             .tvFocusSection()
-            .padding(.top, stage.px(36))
             .staggerEntrance(index: 4, base: 0, step: step)
         }
+        .frame(maxHeight: .infinity)
     }
 
     private func table(_ rows: [DeviceBenchmark.Row], first: Double, column: Double, twoRanges: Bool) -> some View {

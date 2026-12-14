@@ -264,8 +264,12 @@ private struct PopoverContent: View {
                         }
                         .accessibilityStepper(row.adjustable) { direction in row.adjust(direction) }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("stream-menu")) } action: { menu.rowFrames[row.id] = $0 }
+                        // DELOS Pearl's own rows open and close as the mode changes, the others gliding (owner, 2026-12-14: nothing
+                        // jumps; StreamMenuRoot.kt `AppearingRow`)
+                        .transition(MenuRowID.appears(row.id) ? .appearingRow(reduced: reducedMotion) : .identity)
                     }
                 }
+                .animation(reducedMotion ? Motion.fastOutSlowIn(Motion.fade) : Motion.out(Motion.rowIn), value: rows.map(\.id))
                 .padding(.vertical, stage.px(2))
             }
             .scrollDisabled(!overflows)

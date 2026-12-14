@@ -84,6 +84,8 @@ struct DeviceDetailsPage: View {
     let focus: FocusModel
     let onOk: () -> Void
     var first = 0
+    /// The heading, the table and OK spread over the whole height (the benchmark's device slide, as tall as its result slide).
+    var fill = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -94,6 +96,7 @@ struct DeviceDetailsPage: View {
     var body: some View {
         let step = Self.entranceStep
         VStack(spacing: 0) {
+          VStack(spacing: 0) {
             Text(title)
                 .font(DelosFonts.unbounded(stage.tpx(56)))
                 .tracking(-stage.tpx(56) * 0.01)
@@ -107,15 +110,19 @@ struct DeviceDetailsPage: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, stage.px(10))
                 .staggerEntrance(index: first + 1, base: 0, step: step)
+          }
+            if fill { Spacer(minLength: 0) }
             DeviceDetailsTable(details: details)
                 .padding(.top, stage.px(30))
                 .staggerEntrance(index: first + 2, base: 0, step: step)
+            if fill { Spacer(minLength: 0) }
             FocusItem(id: Self.okID, model: focus, action: onOk) { focused in
                 PillButton(label: L("device_details_ok"), icon: Symbols.check, primary: true, focused: focused)
             }
             .padding(.top, stage.px(36))
             .staggerEntrance(index: first + 3, base: 0, step: step)
         }
+        .frame(maxHeight: fill ? .infinity : nil)
     }
 }
 
