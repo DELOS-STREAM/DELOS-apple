@@ -91,7 +91,13 @@ enum Motion {
     /// a spring of this stiffness and damping (mass 1; a little below critical damping, a soft overshoot) (``WheelSpring``).
     static let wheelStiffness = 56.0
     static let wheelDamping = 12.0
-    static let wheelLine = 40.0
+    static let wheelLine = 52.0
+    /// The wheel's acceleration (``WheelBoost``): notches closer than ``wheelBoostGap`` s grow by ``wheelBoostStep`` each, up to
+    /// ``wheelBoostMax`` times a notch; a pause of ``wheelBoostReset`` s starts again at one.
+    static let wheelBoostGap = 0.09
+    static let wheelBoostStep = 1.5
+    static let wheelBoostMax = 8.0
+    static let wheelBoostReset = 0.25
 
     /// The eased progress of an animation of [duration] ms that starts [delay] ms after 0, at [time] ms.
     static func progress(_ time: Double, delay: Double, duration: Double, _ easing: CubicBezier) -> Double {

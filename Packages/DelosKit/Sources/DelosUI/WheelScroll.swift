@@ -44,6 +44,30 @@ struct WheelSpring: Equatable {
     }
 }
 
+/// The wheel's own acceleration (owner, 2026-12-14: "better acceleration"): notches that follow each other within
+/// ``Motion/wheelBoostGap`` multiply the next one by ``Motion/wheelBoostStep``, up to ``Motion/wheelBoostMax``; a pause of
+/// ``Motion/wheelBoostReset`` or a turn of direction starts again at one, so a single notch stays a fine step.
+struct WheelBoost: Equatable {
+    private(set) var factor = 1.0
+    private var last: Double?
+    private var direction = 0.0
+
+    /// The multiplier for a notch of `lines` at `time` seconds.
+    mutating func notch(_ lines: Double, at time: Double) -> Double {
+        let sign: Double = lines < 0 ? -1 : 1
+        if let last, sign == direction {
+            let gap = time - last
+            if gap >= Motion.wheelBoostReset { factor = 1 }
+            else if gap < Motion.wheelBoostGap { factor = min(factor * Motion.wheelBoostStep, Motion.wheelBoostMax) }
+        } else {
+            factor = 1
+        }
+        last = time
+        direction = sign
+        return factor
+    }
+}
+
 extension View {
     /// Smooth wheel scrolling for the window (``WheelSpring``), off with [reduced] motion. Put once at the root of the shell.
     func smoothWheelScrolling(reduced: Bool) -> some View {
@@ -78,6 +102,7 @@ private final class WheelScrollView: NSView {
     private weak var scrollView: NSScrollView?
     private var vertical = true
     private var spring = WheelSpring(at: 0)
+    private var boost = WheelBoost()
     /// Where this last put the content: a different position means something else moved it.
     private var expected = 0.0
     private var link: CADisplayLink?
@@ -92,8 +117,12 @@ private final class WheelScrollView: NSView {
         stop()
         guard window != nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            // A trackpad's (and a Magic Mouse's) scrolling always has a gesture or momentum phase; any other mouse's wheel has
+            // none, whether it reports lines or, through its driver (Logitech Options+, a smooth-scroll utility), points
+            // (owner, 2026-12-14: every mouse, not only Apple's)
+            let gesture = !event.phase.isEmpty || !event.momentumPhase.isEmpty
             let wheel = Wheel(window: event.windowNumber, location: event.locationInWindow, dx: event.scrollingDeltaX,
-                              dy: event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas,
+                              dy: event.scrollingDeltaY, gesture: gesture, points: event.hasPreciseScrollingDeltas,
                               modified: !event.modifierFlags.isDisjoint(with: [.command, .control, .option]))
             let taken = MainActor.assumeIsolated { self?.handle(wheel) == true }
             return taken ? nil : event
@@ -105,13 +134,16 @@ private final class WheelScrollView: NSView {
         let window: Int
         let location: NSPoint
         let dx: Double, dy: Double
-        let precise: Bool
+        /// A trackpad's or Magic Mouse's gesture or its momentum: the system's own.
+        let gesture: Bool
+        /// The deltas are points (a precise wheel), not lines.
+        let points: Bool
         let modified: Bool
     }
 
     /// True when the notch is this one's: it goes no further.
     private func handle(_ wheel: Wheel) -> Bool {
-        guard !reduced, !wheel.precise, !wheel.modified, let window, let content = window.contentView else { return false }
+        guard !reduced, !wheel.gesture, !wheel.modified, let window, let content = window.contentView else { return false }
         // An event sent to the app without a window (a posted one) has its location on the screen
         let location: NSPoint
         if wheel.window == window.windowNumber {
@@ -124,23 +156,34 @@ private final class WheelScrollView: NSView {
         }
         // The event's main axis (Shift turns a wheel sideways); a scroll the content scrolls along, nearest the pointer first
         let sideways = abs(wheel.dx) > abs(wheel.dy)
-        let lines = sideways ? wheel.dx : wheel.dy
+        let delta = sideways ? wheel.dx : wheel.dy
+        let lines = wheel.points ? delta / Motion.wheelLine : delta
         guard lines != 0 else { return false }
         var view = content.hitTest(content.convert(location, from: nil))
         var target: NSScrollView?
+        var down = !sideways
         while let current = view {
-            if let scroll = current as? NSScrollView, Self.limit(scroll, vertical: !sideways) > 0.5 {
-                target = scroll
-                break
+            if let scroll = current as? NSScrollView {
+                if Self.limit(scroll, vertical: !sideways) > 0.5 {
+                    target = scroll
+                    break
+                }
+                // A plain wheel over a row that only scrolls sideways (the home screen's covers) scrolls it sideways (owner,
+                // 2026-12-14: a mouse has no sideways wheel)
+                if !sideways, Self.limit(scroll, vertical: false) > 0.5 {
+                    target = scroll
+                    down = false
+                    break
+                }
             }
             view = current.superview
         }
         guard let target else { return false }
-        if target !== scrollView || vertical == sideways || link == nil || abs(Self.offset(target, vertical: !sideways) - expected) > 2 {
-            begin(target, vertical: !sideways)
+        if target !== scrollView || vertical != down || link == nil || abs(Self.offset(target, vertical: down) - expected) > 2 {
+            begin(target, vertical: down)
         }
         // A positive delta scrolls back towards the content's start (the system's direction setting is in it already)
-        spring.add(lines: -lines, limit: Self.limit(target, vertical: vertical))
+        spring.add(lines: -lines * boost.notch(-lines, at: CACurrentMediaTime()), limit: Self.limit(target, vertical: vertical))
         return true
     }
 

@@ -44,4 +44,18 @@ import Testing
         #expect(end.target == 1000)
         #expect(run(&end, limit: 1000).allSatisfy { $0 <= 1000 })
     }
+
+    @Test func aFastSpinAcceleratesAndAPauseOrATurnStartsAgain() {
+        var boost = WheelBoost()
+        #expect(boost.notch(1, at: 0) == 1)
+        // Notches 30 ms apart grow, up to the most
+        let fast = (1...20).map { boost.notch(1, at: Double($0) * 0.03) }
+        #expect(fast[0] > 1)
+        #expect(fast.last == Motion.wheelBoostMax)
+        // A turn of direction is a fine step again
+        #expect(boost.notch(-1, at: 0.63) == 1)
+        _ = boost.notch(-1, at: 0.66)
+        // A pause starts again at one
+        #expect(boost.notch(-1, at: 2) == 1)
+    }
 }
