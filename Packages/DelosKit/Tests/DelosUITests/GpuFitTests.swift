@@ -199,4 +199,25 @@ import Testing
         let off = form(settings(mode: "sharpen", on: false))
         #expect(off.catalogRow(SettingKey.upscalerMode.rawValue)?.enabled == true)
     }
+
+    /// The owner's Mac mini M6 (2026-12-14): a 2560 × 1440 HDR stream at 60 fps on a 144 Hz 4K TV, drawn at the panel's 3840 × 2160.
+    /// The stream menu gates DELOS Pearl and DELOS Tide by the HDR cost (the benchmark page's table shows SDR): a disturbed HDR
+    /// measurement (Tide's first frame 10.85 ms where every other measurement at this output took 7.4 to 8.1 ms) made Pearl and
+    /// Tide together red (17.28 ms of 16.7) while Tide alone stayed green; measured again, together they are on the edge and run.
+    @Test func theMacsHDRStreamGatesPearlAndTideTogetherByItsHDRCost() {
+        let display = GpuDisplay(width: 3840, height: 2160, refreshHz: 144)
+        func stream(pearl: Bool) -> GpuStream {
+            GpuStream(width: 2560, height: 1440, fps: 60, hdr: true, pearl: pearl, supersamplingLevel: 1, frameGenerationMultiplier: 2)
+        }
+        let disturbed = GpuFit.Cost(pearlMs: 5.147, tideFirstMs: 10.851, tideStepMs: 1.041, presentMs: 0.641)
+        let both = GpuVerdict.of(stream(pearl: true), display: display, cost: disturbed, baseMs: 0)
+        #expect(both.pearl == .fits)
+        #expect(both.tide == .tooSlow)
+        #expect(!both.tideFits)
+        #expect(GpuVerdict.of(stream(pearl: false), display: display, cost: disturbed, baseMs: 0).tide == .fits)
+        let measuredAgain = GpuFit.Cost(pearlMs: 4.247, tideFirstMs: 8.085, tideStepMs: 0.975, presentMs: 0.608)
+        let again = GpuVerdict.of(stream(pearl: true), display: display, cost: measuredAgain, baseMs: 0)
+        #expect(again.tide == .edge)
+        #expect(again.pearlFits && again.tideFits)
+    }
 }
