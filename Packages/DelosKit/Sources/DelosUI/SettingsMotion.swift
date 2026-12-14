@@ -38,6 +38,9 @@ struct SettingsRowAnchor {
     let entrance: EntrancePresentation?
     /// The row is pressed (``EnvironmentValues/pressed``): the plate presses with it.
     let pressed: Bool
+    /// The row's own ring and glow colour (a risky setting's ``StatusColors/danger``); nil: the palette's accent (RowGlide.kt
+    /// `tint`).
+    var tint: RGBA? = nil
 }
 
 struct SettingsRowAnchors: PreferenceKey {
@@ -53,6 +56,7 @@ struct SettingsRowAnchors: PreferenceKey {
 /// same spring and the plate presses itself with the row (``SettingsPlateGeometry/pressScale(pressed:)``).
 struct SettingsRowTarget: ViewModifier {
     let id: String
+    var tint: RGBA? = nil
     @Environment(\.entrancePresentation) private var entrance
     @Environment(\.pressed) private var pressed
     @Environment(\.reducedMotion) private var reduced
@@ -61,7 +65,7 @@ struct SettingsRowTarget: ViewModifier {
         content.background {
             Color.clear
                 .anchorPreference(key: SettingsRowAnchors.self, value: .bounds) {
-                    [id: SettingsRowAnchor(bounds: $0, entrance: entrance, pressed: pressed)]
+                    [id: SettingsRowAnchor(bounds: $0, entrance: entrance, pressed: pressed, tint: tint)]
                 }
                 .scaleEffect(pressed ? 1 / Motion.pressScale : 1)
                 .animation(.focusScale(pressed: pressed, reduced: reduced), value: pressed)
@@ -72,6 +76,7 @@ struct SettingsRowTarget: ViewModifier {
 struct SettingsRowPlate: View {
     let focused: Bool
     let hosted: Bool
+    var tint: RGBA? = nil
     @Environment(\.entrancePresentation) private var entrance
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -79,8 +84,8 @@ struct SettingsRowPlate: View {
     var body: some View {
         if !hosted || entrance?.active == true {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2, role: .panel)
-                .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder(colors.accent.color, lineWidth: stage.px(3)))
-                .background { GeometryReader { PlateGlow(size: $0.size) } }
+                .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
+                .background { GeometryReader { PlateGlow(size: $0.size, tint: tint) } }
                 .opacity(focused ? 1 : 0)
         }
     }
@@ -91,6 +96,7 @@ struct SettingsFocusPlate: View {
     let target: CGRect?
     let entrance: EntrancePresentation?
     let pressed: Bool
+    let tint: RGBA?
     @State private var previous: CGRect?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -101,14 +107,15 @@ struct SettingsFocusPlate: View {
         target = anchor.map { SettingsPlateGeometry.target(proxy[$0.bounds]) }
         entrance = anchor?.entrance
         pressed = anchor?.pressed == true
+        tint = anchor?.tint
     }
 
     var body: some View {
         Group {
             if let frame = target ?? previous {
                 GlassShape(RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2, role: .panel)
-                    .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder(colors.accent.color, lineWidth: stage.px(3)))
-                    .background { PlateGlow(size: frame.size) }
+                    .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
+                    .background { PlateGlow(size: frame.size, tint: tint) }
                     .frame(width: frame.width, height: frame.height)
                     // The row's press, on the row's own spring (``View/pressLook(_:)``): plate, ring and row squeeze as one
                     .scaleEffect(SettingsPlateGeometry.pressScale(pressed: pressed))
@@ -138,13 +145,16 @@ struct SettingsFocusPlate: View {
 struct PlateGlow: View {
     let size: CGSize
     var corner = 24.0
+    /// The glow's colour at the palette glow's alpha; nil: the palette's glow.
+    var tint: RGBA? = nil
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
         let spread = stage.px(24), radius = stage.px(corner)
+        let glow = tint.map { RGBA(red: $0.red, green: $0.green, blue: $0.blue, alpha: colors.glow.alpha) } ?? colors.glow
         RoundedRectangle(cornerRadius: max(radius - spread, 0))
-            .fill(colors.glow.color)
+            .fill(glow.color)
             .frame(width: max(size.width - 2 * spread, 0), height: max(size.height - 2 * spread, 0))
             .blur(radius: stage.px(25))
             .offset(y: stage.px(20))

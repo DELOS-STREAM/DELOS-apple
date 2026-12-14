@@ -853,12 +853,17 @@ struct SettingRowView: View {
         .padding(.horizontal, stage.cpx(26))
         .padding(.vertical, stage.cpx(14))
         .frame(minHeight: stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92))
-        .background { SettingsRowPlate(focused: focused, hosted: hostedPlate) }
+        .background {
+            SettingsRowPlate(focused: focused, hosted: hostedPlate, tint: danger ? StatusColors.danger : nil)
+            // A risky setting: the custom row's tint and ring in red-orange, stronger (Rows.kt:308-325 `danger`), under the content and
+            // over the glide plate
+            if danger { DangerRowTint() }
+        }
         .focusLift(focused, scale: SettingsPlateGeometry.focusScale)
         .zIndex(focused ? 1 : 0)
         // The scale of a focused row: the prototype's spring over Motion.ROW_FOCUS
         .animation(reduceMotion ? nil : Motion.spring(Motion.rowFocus), value: focused)
-        .modifier(SettingsRowTarget(id: row.id))
+        .modifier(SettingsRowTarget(id: row.id, tint: danger ? StatusColors.danger : nil))
         .staggerEntrance(index: entrance)
         // VoiceOver reads the row as its name and its value, a switch as a switch; the reset button is an action
         .accessibilityElement(children: .ignore)
@@ -868,6 +873,10 @@ struct SettingRowView: View {
         .accessibilityAddTraits(row.value.isToggle ? .isToggle : [])
         .modifier(RowResetAction(onReset: row.customLine == nil ? nil : onReset))
     }
+
+    /// Ignore benchmark limits is risky to turn on: its row and its focus ring are red-orange (owner, 2026-12-14;
+    /// SettingsScreen.kt:403 `danger`).
+    private var danger: Bool { row.id == SettingKey.ignoreGpuFit.rawValue }
 
     @ViewBuilder private var value: some View {
         let arrows = focused ? colors.accent2 : colors.text3
@@ -1485,5 +1494,21 @@ struct Greyed: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
         content.saturation(on ? 0 : 1).opacity(on ? 0.45 : 1)
+    }
+}
+
+/// A risky setting's row (Rows.kt:308-325): ``StatusColors/danger`` from .16 at the left fading to .06 at 70 %, and a 1.5 px ring
+/// at .45, in the row's 24 px corners.
+private struct DangerRowTint: View {
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let tint = StatusColors.danger
+        let shape = RoundedRectangle(cornerRadius: stage.px(24))
+        shape.fill(LinearGradient(stops: [
+            .init(color: tint.opacity(0.16).color, location: 0), .init(color: tint.opacity(0.06).color, location: 0.7),
+            .init(color: tint.opacity(0.06).color, location: 1),
+        ], startPoint: .leading, endPoint: .trailing))
+        .overlay(shape.strokeBorder(tint.opacity(0.45).color, lineWidth: stage.px(1.5)))
     }
 }
