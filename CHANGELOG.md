@@ -2,6 +2,10 @@
 
 All notable changes to DELOS for Apple are documented in this file.
 
+Released versions of DELOS are listed in the shared DELOS changelog,
+[CHANGELOG.md in DELOS-STREAM/.github](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md). When DELOS for Apple
+is released, the entries below move there, into the **Apple** section of their version, and this file only points to it.
+
 The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). The first version will be 1.7.0: DELOS uses one version number on every platform.
 
@@ -48,9 +52,9 @@ The first version of DELOS for iPhone, iPad, Mac and Apple TV.
   screens that reach them. Until you pick a resolution, iPad, Apple TV and Mac stream at 1080p and iPhone at a lighter 720p, in your screen's shape.
 - **Camera cutout**: On an iPhone with a notch or the Dynamic Island, the Camera cutout setting under Display → Picture
   can keep the game beside the cutout, or draw it under the cutout with Whole screen. (requested on Discord)
-- **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre 1.2, a small neural network we trained ourselves, keeps
-  edges, text and fine detail sharp while calming the blocks, ringing and flicker of compression. A Neural model setting
-  shows the network in use. Sharpen only and supersampling are there too.
+- **DELOS Pearl upscaler**: Our own upscaler, guided by Nacre 1.2, the pilot version of our own model trained by the
+  DELOS team, keeps edges, text and fine detail sharp while calming the blocks, ringing and flicker of compression. A
+  Neural model setting shows the network in use. Sharpen only and supersampling are there too.
 - **DELOS Tide frame generation**: DELOS Tide makes extra frames between two real pictures, so motion looks much
   smoother on a fast screen for a slightly later picture. Choose 2×, 3× or 4× in Settings or the stream menu; both DELOS
   Pearl and DELOS Tide switch on and off during a stream without a pause, and frames stay even when the device slows down.
