@@ -71,16 +71,17 @@ struct StatusLine: View {
     }
 }
 
-/// The state a check shows: fine, a problem, or still being checked (``StatusColors`` ok / bad / warn; StatusDot.kt:105).
+/// The state a check shows: fine, on the edge, a problem, or still being checked (``StatusColors`` ok / warn / bad / warn pulsing;
+/// StatusDot.kt:105-106).
 enum StatusTone {
-    case ok, bad, busy
+    case ok, warn, bad, busy
 
     /// The tone's text colour (a result sentence beside its ``ToneDot``; StatusDot.kt:141-146).
     var color: RGBA {
         switch self {
         case .ok: StatusColors.ok
+        case .warn, .busy: StatusColors.warn
         case .bad: StatusColors.bad
-        case .busy: StatusColors.warn
         }
     }
 }
@@ -132,6 +133,7 @@ extension GpuFitState {
     var tone: StatusTone {
         switch self {
         case .fits: .ok
+        case .edge: .warn
         case .tooSlow: .bad
         case .testing: .busy
         }

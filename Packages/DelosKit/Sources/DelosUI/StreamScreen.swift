@@ -154,9 +154,12 @@ struct StreamScreen: View {
         if playStation != nil {
             options.frameGeneration = FrameGenerationSettings(value: consoleSettings.string(SettingKey.frameGeneration.rawValue))
         }
-        // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore)
+        // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore), unless the
+        // benchmark's limits are ignored (GpuFitStore.kt:41 `GpuStream.of(config)`)
+        let ignoreGpuFit = settings.bool(.ignoreGpuFit)
         GpuFitStore().apply(
-            to: &options, display: GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)))
+            to: &options, display: GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)),
+            ignoreLimits: ignoreGpuFit)
         let made = RendererChoice.current.makeRenderer(
             pacing: settings.framePacing, fps: settings.streamFPS(refreshRate: device.maxFramesPerSecond), options: options)
         // Picture in Picture (`checkbox_enable_pip`) where the device has it: the renderer with the layer it shows
@@ -196,7 +199,7 @@ struct StreamScreen: View {
         // The stream menu does not turn on what this device's GPU does not fit (StreamMenu.android.kt:552-557)
         controller.gpuBase = (
             GpuStream(width: options.streamWidth, height: options.streamHeight, fps: Double(options.frameRate), hdr: options.hdr,
-                      pearl: false, supersamplingLevel: 1, frameGenerationMultiplier: 1),
+                      pearl: false, supersamplingLevel: 1, frameGenerationMultiplier: 1, ignoreLimits: ignoreGpuFit),
             GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)))
         if playStation != nil {
             controller.menuVariant = .playStation

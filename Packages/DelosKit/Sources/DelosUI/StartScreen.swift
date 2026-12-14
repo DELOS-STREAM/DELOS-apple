@@ -460,6 +460,7 @@ public struct DelosRoot: View {
         case "intro": navigator.reset(to: .boot, focus: "begin")
         case "create": navigator.push(.createProfile(editing: false), focus: CreateProfileScreen.avatarID(0))
         case "tutorial" where !profiles.isFirstRun: navigator.push(.tutorial(replay: false))
+        case "benchmark" where !profiles.isFirstRun: navigator.push(.deviceBenchmark)
         case "profile" where !profiles.isFirstRun: navigator.openFromNavigation(.profile, focus: "change-avatar")
         default: break
         }
@@ -717,15 +718,12 @@ public struct DelosRoot: View {
         .onMoveCommand { router.routeMove($0) }
         #endif
         .onAppear(perform: startInput)
-        #if !os(tvOS)
         // DELOS Pearl's and DELOS Tide's GPU benchmark runs in the background once the start has settled (owner, 2026-12-13;
-        // Shell.kt:356-362), so Settings shows their result at once. Apple TV offers neither, so it measures nothing
-        .task {
-            try? await Task.sleep(for: GpuFitRunner.prewarmDelay)
-            guard !Task.isCancelled else { return }
-            await GpuFitRunner.shared.prewarm()
-        }
-        #endif
+        // Shell.kt:356-368), so Settings shows their result at once. A start that has not run this benchmark revision yet (an
+        // update that changed DELOS Pearl or DELOS Tide, or the first start with the device benchmark) shows the device benchmark
+        // instead, once. Apple TV offers DELOS Pearl and DELOS Tide, so it gets the device benchmark too; the background
+        // benchmark stays off there
+        .task { await startSettled() }
         #if DEBUG
         .task {
             for step in DemoHarness.script {
@@ -760,6 +758,19 @@ public struct DelosRoot: View {
             // A process the system ends while the app is in front is an unclean exit (Apple TV's only signal of one)
             CrashReporter.setForeground(now == .active)
         }
+    }
+
+    /// The start has settled (``GpuFitRunner/prewarmDelay``): the device benchmark when it is due, else the background benchmark.
+    private func startSettled() async {
+        try? await Task.sleep(for: GpuFitRunner.prewarmDelay)
+        guard !Task.isCancelled else { return }
+        if navigator.current.offersDeviceBenchmark, !profiles.isFirstRun, ShellActions.deviceBenchmarkDue {
+            go { navigator.push(.deviceBenchmark) }
+            return
+        }
+        #if !os(tvOS)
+        await GpuFitRunner.shared.prewarm()
+        #endif
     }
 
     /// The sounds, and the controllers' and keyboards' commands (on tvOS only the ones the system has no event for).
@@ -951,6 +962,8 @@ public struct DelosRoot: View {
             PhoneKeyScreen(focus: entry.focus, artwork: actions.artwork, toasts: toasts, onBack: { go { navigator.back() } })
         case .tutorial(let replay):
             TutorialScreen(replay: replay, focus: entry.focus, actions: actions, appearance: appearance, playback: introPlayback)
+        case .deviceBenchmark:
+            DeviceBenchmarkScreen(focus: entry.focus, navigator: navigator, actions: actions)
         }
     }
 

@@ -141,6 +141,8 @@ struct HarnessRoot: View {
             OnScreenControlsPreview(profileID: fx.profiles.current?.id ?? "", palette: .delos, onBack: { navigator.back() })
         case .debugInfo:
             DebugInfoScreen(profileID: fx.profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: nil, actions: fx.actions)
+        case .deviceBenchmark:
+            DeviceBenchmarkScreen(focus: entry.focus, navigator: navigator, actions: fx.actions)
         case .playStationSettings:
             PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, settings: fx.playStationSettings, supportsHDR: true)
         case .playStationInternetSignIn: EmptyView() // needs a PlayStationWorld; no harness test opens it

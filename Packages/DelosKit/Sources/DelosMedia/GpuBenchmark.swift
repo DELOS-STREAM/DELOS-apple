@@ -1,105 +1,204 @@
 import Foundation
 import Metal
+import os
 
-/// The short GPU benchmark behind ``GpuFit`` (owner, 2026-12-13; Android `GpuBenchmark.java`): DELOS Pearl's and DELOS Tide's
-/// real passes (``MetalPearl``, ``MetalTide``) on moving synthetic pictures, on a queue of its own, at one ``GpuFit/Size``; a few
-/// hundred milliseconds on the calling thread. Each time is the median GPU time of its command buffer: Pearl's picture from the
-/// stream to its internal size with every step on, Tide's first frame of a pair (motion estimation and its frame) and a further
-/// step at the display's size, and the presentation's copy to the display.
+/// The GPU benchmark behind ``GpuFit`` (owner, 2026-12-13; under full load 2026-12-14; Android `GpuBenchmark.java`): DELOS Pearl's
+/// and DELOS Tide's real passes (``MetalPearl``, ``MetalTide``) on moving synthetic pictures, on a queue of its own, on the calling
+/// thread. The chip first runs Pearl flat out for ``warmupSeconds`` so its clocks are up as in a stream; then each pass runs back
+/// to back for a while with ``inFlight`` command buffers queued (never drained in between, which lets a chip idle and clock down),
+/// and its cost is the wall time over the passes: Pearl's picture from the stream to its internal size with every step on, Tide's
+/// first frame of a pair (the new picture, motion estimation and its frame) and a further step at the display's size, and the
+/// presentation's copy to the display. A run of several sizes (``runAll(_:progress:)``) measures Pearl at the first size again at
+/// the end; when the chip got slower as it warmed up, every cost is scaled by that (``GpuFit/Result/heat``).
 public enum GpuBenchmark {
-    private static let warmup = 4, frames = 12, pairs = 10
+    /// GpuBenchmark.java:31-34 `WARMUP_NS`, `PASS_NS`, `PRESENT_NS`, `IN_FLIGHT`, `MIN_PASSES`.
+    static let warmupSeconds = 3.0, passSeconds = 1.0, presentSeconds = 0.5
+    static let inFlight = 2, minPasses = 8
+    /// A slow-down by heat below this is noise, not heat (GpuBenchmark.java:35 `HEAT_NOISE`).
+    static let heatNoise = 1.05
 
-    /// The cost at `size`, or nil when the benchmark could not run (no Metal device, a pass failed).
+    private static let log = Logger(subsystem: "io.github.meitoncz.delos", category: "GpuBenchmark")
+
+    /// The cost at `size` (warm-up included, no heat check), or nil when the benchmark could not run (no Metal device, a pass
+    /// failed).
     public static func run(_ size: GpuFit.Size) -> GpuFit.Cost? {
+        runAll([size], progress: nil)?.costs[size.key]
+    }
+
+    /// `progress` said stop.
+    private struct Stopped: Error {}
+
+    private static func step(_ progress: GpuFit.Progress?, _ step: GpuFit.Step, _ size: GpuFit.Size, _ index: Int, _ count: Int) throws {
+        if let progress, !progress(step, size, index, count) { throw Stopped() }
+    }
+
+    /// Every size of `sizes` on one queue: the warm-up, each size's passes, and with more than one size the heat check; nil when
+    /// there is no Metal device or `progress` stopped it. A size whose passes failed is missing from the result
+    /// (GpuBenchmark.java:58-94 `runAll`).
+    public static func runAll(_ sizes: [GpuFit.Size], progress: GpuFit.Progress?) -> GpuFit.Result? {
+        guard !sizes.isEmpty else { return GpuFit.Result(costs: [:], heat: 1) }
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
               let library = try? device.makeDefaultLibrary(bundle: .module) else { return nil }
         let cache = MetalPipelineCache(device: device, library: library)
+        let started = Date()
+        var costs: [String: GpuFit.Cost] = [:]
+        do {
+            var firstPearl: Double?
+            for (index, size) in sizes.enumerated() where costs[size.key] == nil {
+                do {
+                    let cost = try measure(cache, queue, size, warmUp: index == 0, index: index, count: sizes.count, progress: progress)
+                    costs[size.key] = cost
+                    if index == 0 { firstPearl = cost.pearlMs }
+                    log.info("GPU benchmark \(size.key, privacy: .public) on \(device.name, privacy: .public): \(cost.encoded, privacy: .public)")
+                } catch is Stopped {
+                    throw Stopped()
+                } catch {
+                    log.warning("GPU benchmark \(size.key, privacy: .public) failed")
+                }
+            }
+            var heat = 1.0
+            if sizes.count > 1, let firstPearl {
+                try step(progress, .heat, sizes[0], sizes.count - 1, sizes.count)
+                if let again = try? pearlAt(cache, queue, sizes[0], seconds: passSeconds) {
+                    let ratio = again / firstPearl
+                    if ratio > heatNoise { heat = ratio }
+                    log.info("GPU benchmark heat check: Pearl \(firstPearl) ms at the start, \(again) ms warm")
+                }
+            }
+            if heat > 1 { costs = costs.mapValues { GpuFit.slower($0, heat) } }
+            log.info("GPU benchmark of \(sizes.count) sizes in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+            return GpuFit.Result(costs: costs, heat: heat)
+        } catch {
+            log.info("GPU benchmark stopped")
+            return nil
+        }
+    }
+
+    /// A pass of the benchmark failed (a texture could not be made, a command buffer did not complete).
+    private struct Failed: Error {}
+
+    private static func measure(
+        _ cache: MetalPipelineCache, _ queue: any MTLCommandQueue, _ size: GpuFit.Size, warmUp: Bool, index: Int, count: Int,
+        progress: GpuFit.Progress?
+    ) throws -> GpuFit.Cost {
+        let device = cache.device
         let format: MTLPixelFormat = size.tenBit ? .rgba16Float : .rgba8Unorm
         let usage: MTLTextureUsage = [.shaderRead, .shaderWrite, .renderTarget]
-        guard let inner = cache.texture(format, width: size.internalWidth, height: size.internalHeight, usage: usage),
-              let output = cache.texture(format, width: size.outputWidth, height: size.outputHeight, usage: usage)
-        else { return nil }
-        let stream = (0..<2).compactMap { picture(device, format, size.streamWidth, size.streamHeight, dx: $0 * 24) }
+        guard let output = cache.texture(format, width: size.outputWidth, height: size.outputHeight, usage: usage) else { throw Failed() }
         let shown = (0..<3).compactMap { picture(device, format, size.outputWidth, size.outputHeight, dx: $0 * 16) }
         let lumas = (0..<3).compactMap { luma(device, size.outputWidth, size.outputHeight, dx: $0 * 16) }
-        guard stream.count == 2, shown.count == 3, lumas.count == 3,
-              let pearl = pearl(cache, queue, size, stream, inner) else { return nil }
-        let tide = tide(cache, queue, size, shown, lumas, output)
-        let present = median((0..<(warmup + frames)).compactMap { index -> Double? in
-            timed(queue) { command in
-                guard let copy = command.makeBlitCommandEncoder() else { return false }
-                copy.copy(from: shown[0], to: output)
-                copy.endEncoding()
-                return true
-            }.flatMap { index >= warmup ? $0 : nil }
-        })
-        guard let present else { return nil }
-        return GpuFit.Cost(pearlMs: pearl, tideFirstMs: tide.first, tideStepMs: tide.step, presentMs: present)
+        guard shown.count == 3, lumas.count == 3 else { throw Failed() }
+        if warmUp {
+            try step(progress, .warmup, size, index, count)
+            _ = try pearlAt(cache, queue, size, seconds: warmupSeconds)
+        }
+        try step(progress, .pearl, size, index, count)
+        let pearlMs = try pearlAt(cache, queue, size, seconds: passSeconds)
+        try step(progress, .tide, size, index, count)
+        let tide = try tide(cache, queue, size, shown, lumas, output)
+        try step(progress, .present, size, index, count)
+        let presentMs = try sustained(queue, seconds: presentSeconds) { _, command in
+            guard let copy = command.makeBlitCommandEncoder() else { return false }
+            copy.copy(from: shown[0], to: output)
+            copy.endEncoding()
+            return true
+        }
+        return GpuFit.Cost(pearlMs: pearlMs, tideFirstMs: tide.first, tideStepMs: tide.step, presentMs: presentMs)
     }
 
-    /// Pearl's picture with every step on (the carry of a stream with Tide, QP 28), the pictures alternating.
-    private static func pearl(
-        _ cache: MetalPipelineCache, _ queue: any MTLCommandQueue, _ size: GpuFit.Size, _ stream: [any MTLTexture],
-        _ target: any MTLTexture
-    ) -> Double? {
+    /// Pearl's picture at `size` under full load for `seconds` with every step on (the carry of a stream with Tide, QP 28), two
+    /// stream pictures alternating, into a target of its own (GpuBenchmark.java:191-212 `pearlAt`).
+    private static func pearlAt(
+        _ cache: MetalPipelineCache, _ queue: any MTLCommandQueue, _ size: GpuFit.Size, seconds: Double
+    ) throws -> Double {
+        let format: MTLPixelFormat = size.tenBit ? .rgba16Float : .rgba8Unorm
+        let stream = (0..<2).compactMap { picture(cache.device, format, size.streamWidth, size.streamHeight, dx: $0 * 24) }
+        guard stream.count == 2, let target = cache.texture(format, width: size.internalWidth, height: size.internalHeight,
+                                                            usage: [.shaderRead, .shaderWrite, .renderTarget]) else { throw Failed() }
         let pearl = MetalPearl(cache: cache)
         defer { pearl.releaseResources() }
-        var times: [Double] = []
-        for index in 0..<(warmup + frames) {
+        return try sustained(queue, seconds: seconds) { index, command in
             let frame = MetalPearl.Frame(meanQstep: 16, qstep: 16, tide: true, samePicture: index % 2 == 1)
-            let time = timed(queue) { command in
-                guard let encoder = cache.computeEncoder(.pearl, commandBuffer: command) else { return false }
-                let encoded = pearl.encode(source: stream[index % stream.count], into: target, sharpness: 0, hdr: size.tenBit,
-                                           qn: PearlQuality.usual, frame: frame, encoder: encoder)
-                encoder.endEncoding()
-                return encoded
-            }
-            guard let time else { return nil }
-            if index >= warmup { times.append(time) }
+            guard let encoder = cache.computeEncoder(.pearl, commandBuffer: command) else { return false }
+            let encoded = pearl.encode(source: stream[index % stream.count], into: target, sharpness: 0, hdr: size.tenBit,
+                                       qn: PearlQuality.usual, frame: frame, encoder: encoder)
+            encoder.endEncoding()
+            return encoded
         }
-        return median(times)
     }
 
-    /// Tide's first frame of a pair and a further step at the display's size; -1 each when Tide cannot run here.
+    /// Tide's first frame of a pair (the new picture, motion estimation and the frame) and a further step at the display's size,
+    /// each under full load; -1 each when Tide cannot run here (GpuBenchmark.java:218-236 `tide`).
     private static func tide(
         _ cache: MetalPipelineCache, _ queue: any MTLCommandQueue, _ size: GpuFit.Size, _ shown: [any MTLTexture],
         _ lumas: [any MTLTexture], _ output: any MTLTexture
-    ) -> (first: Double, step: Double) {
+    ) throws -> (first: Double, step: Double) {
         let tide = MetalTide(cache: cache)
         let video = (width: size.outputWidth, height: size.outputHeight)
         let geometry = PictureGeometry.make(video: video, target: video, mode: .stretch)
-        var first: [Double] = [], step: [Double] = []
-        for index in 0..<(pairs + 2) {
-            guard tide.prepare(like: output, video: video, geometry: geometry) else { return (-1, -1) }
+        guard tide.prepare(like: output, video: video, geometry: geometry) else { return (-1, -1) }
+        // The real frame of picture `number` (its new picture and, from the second, the pair's motion and first frame)
+        func real(_ index: Int, _ command: any MTLCommandBuffer) -> Bool {
+            guard tide.prepare(like: output, video: video, geometry: geometry) else { return false }
             let picture = TidePicture(number: index + 1, anchor: index == 0 ? nil : 0.5, startedOver: index == 0)
-            let real = timed(queue) { command in
-                guard let copy = command.makeBlitCommandEncoder() else { return false }
-                copy.copy(from: shown[index % shown.count], to: tide.slot(newPicture: true))
-                copy.endEncoding()
-                return tide.real(luma: lumas[index % lumas.count], range: SIMD2(0, 1), picture: picture, into: output,
-                                 commandBuffer: command)
-            }
-            let further = timed(queue) { tide.step(tau: 0.75, into: output, commandBuffer: $0) }
-            guard let real, let further, !tide.failed else { return (-1, -1) }
-            if index >= 2 {
-                first.append(real)
-                step.append(further)
-            }
+            guard let copy = command.makeBlitCommandEncoder() else { return false }
+            copy.copy(from: shown[index % shown.count], to: tide.slot(newPicture: true))
+            copy.endEncoding()
+            return tide.real(luma: lumas[index % lumas.count], range: SIMD2(0, 1), picture: picture, into: output, commandBuffer: command)
         }
-        return (median(first) ?? -1, median(step) ?? -1)
+        do {
+            for index in 0..<2 {
+                guard let command = queue.makeCommandBuffer(), real(index, command) else { return (-1, -1) }
+                command.commit()
+            }
+            let first = try sustained(queue, seconds: passSeconds) { index, command in real(index + 2, command) }
+            let step = try sustained(queue, seconds: passSeconds) { _, command in tide.step(tau: 0.75, into: output, commandBuffer: command) }
+            guard !tide.failed else { return (-1, -1) }
+            return (first, step)
+        } catch is Failed {
+            return (-1, -1)
+        }
     }
 
-    /// The GPU milliseconds of one command buffer that `encode` fills; nil when it could not be encoded or did not complete.
-    private static func timed(_ queue: any MTLCommandQueue, _ encode: (any MTLCommandBuffer) -> Bool) -> Double? {
-        guard let command = queue.makeCommandBuffer(), encode(command) else { return nil }
-        command.commit()
-        command.waitUntilCompleted()
-        guard command.status == .completed else { return nil }
-        return (command.gpuEndTime - command.gpuStartTime) * 1000
+    /// Whether a command buffer of ``sustained(_:seconds:_:)`` did not complete (set on Metal's completion thread).
+    private final class Failures: Sendable {
+        private let failed = OSAllocatedUnfairLock(initialState: false)
+        func mark() { failed.withLock { $0 = true } }
+        var any: Bool { failed.withLock { $0 } }
     }
 
-    private static func median(_ values: [Double]) -> Double? {
-        values.isEmpty ? nil : values.sorted()[values.count / 2]
+    /// The command buffers `encode` fills for pass `index`, back to back for at least `seconds` (and ``minPasses`` times), at most
+    /// ``inFlight`` committed and not yet completed: the wall time per pass from the first commit to the last completion with the
+    /// chip kept busy, in ms (GpuBenchmark.java:251-274 `sustained`). Throws ``Failed`` when a pass could not be encoded or did not
+    /// complete.
+    private static func sustained(
+        _ queue: any MTLCommandQueue, seconds: Double, _ encode: (Int, any MTLCommandBuffer) -> Bool
+    ) throws -> Double {
+        let slots = DispatchSemaphore(value: inFlight)
+        let failures = Failures()
+        var start: UInt64?
+        var last: (any MTLCommandBuffer)?
+        var count = 0
+        while count < minPasses || start.map({ Double(DispatchTime.now().uptimeNanoseconds - $0) / 1e9 < seconds }) ?? true {
+            slots.wait()
+            guard let command = queue.makeCommandBuffer(), encode(count, command) else {
+                slots.signal()
+                last?.waitUntilCompleted()
+                throw Failed()
+            }
+            command.addCompletedHandler { done in
+                if done.status != .completed { failures.mark() }
+                slots.signal()
+            }
+            if start == nil { start = DispatchTime.now().uptimeNanoseconds }
+            command.commit()
+            last = command
+            count += 1
+        }
+        // One queue runs its command buffers in order: the last one's completion is every one's
+        last?.waitUntilCompleted()
+        guard let start, !failures.any else { throw Failed() }
+        return Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6 / Double(count)
     }
 
     /// The pattern's value at (`x`, `y`) shifted by `dx` px: blocks of noise motion estimation can match (Android's).

@@ -523,10 +523,28 @@ final class ShellActions {
             return
         }
         let landing = FirstRunLanding.after(fromBoot: true, pairedPCs: !hosts.paired.isEmpty)
+        // The first launch measures the device before pairing (owner, 2026-12-14; Shell.kt:935-937): the benchmark lies over
+        // where the first run goes next, and Continue or B goes there
+        let benchmark = Self.deviceBenchmarkDue
         go {
             navigator.reset(to: .start, focus: startFocus())
             if landing == .pair { navigator.push(.pair, focus: PairPCScreen.firstFocus(hosts.hosts)) }
+            if benchmark { navigator.push(.deviceBenchmark) }
         }
+    }
+
+    /// Whether this device should be offered the device benchmark (Shell.kt:1337-1339 `deviceBenchmarkDue`): it has not run or
+    /// skipped this revision, and DELOS Pearl and DELOS Tide run here (Apple TV offers them, unlike Android's TV).
+    static var deviceBenchmarkDue: Bool { StreamDevice.current.upscaler && !GpuFitStore().deviceBenchmarkSeen }
+
+    /// Settings → Display → Run the device benchmark again (`gpu_benchmark_run`, NativeSettings.kt:469-472).
+    func openDeviceBenchmark() {
+        go { navigator.push(.deviceBenchmark) }
+    }
+
+    /// The device benchmark's Continue or B: back where it was opened from.
+    func deviceBenchmarkDone() {
+        go { if navigator.canGoBack { _ = navigator.back() } else { navigator.reset(to: .start, focus: startFocus()) } }
     }
 
     /// Settings → About → Replay the welcome (`about_welcome`): the welcome film, then the tutorial. Profiles and paired PCs

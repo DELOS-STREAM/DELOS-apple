@@ -47,6 +47,17 @@ public enum Screen: Hashable, Sendable {
     /// The controls tutorial (`Screen.Tutorial`): after the first profile, or again from Settings → About ([replay]: with the
     /// welcome film first, ending back where it was opened).
     case tutorial(replay: Bool)
+    /// The device benchmark (owner, 2026-12-14; Android `Screen.DeviceBenchmark`, ShellState.kt:72-76): after the tutorial, at a
+    /// start when this benchmark revision has not run yet, or from Settings. Continue and B go back.
+    case deviceBenchmark
+
+    /// The start and the library offer the device benchmark at a start (Shell.kt:363 `Screen.Start || Screen.Home`).
+    var offersDeviceBenchmark: Bool {
+        switch self {
+        case .start, .home: true
+        default: false
+        }
+    }
 
     var isTutorial: Bool {
         if case .tutorial = self { return true }
@@ -56,7 +67,7 @@ public enum Screen: Hashable, Sendable {
     /// Full-screen experiences without the top bar and hint bar.
     var hidesChrome: Bool {
         switch self {
-        case .boot, .stream, .playStationStream, .oscPreview, .tutorial: true
+        case .boot, .stream, .playStationStream, .oscPreview, .tutorial, .deviceBenchmark: true
         default: false
         }
     }

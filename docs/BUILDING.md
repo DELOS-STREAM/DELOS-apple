@@ -52,7 +52,7 @@ Debug builds read launch arguments for screenshots of each background, theme and
 `-DelosBattery <percent>` (a battery for the status bar, which a simulator lacks; `c` after the number: charging, such
 as `40c`) and, once a profile exists, `-DelosSettings <tab>` (`stream`, `audio`, `controls` or `appearance`), which
 opens Settings on that tab, focused on its first row or on `-DelosFocus <row id>` (Android's key, such as
-`ui_palette`). `-DelosScreen create` (or `profile`, once a profile exists) opens that screen, to look at its layout, and `-DelosStage <width>x<height>` lays the interface out in a window of that many points
+`ui_palette`). `-DelosScreen create` (or `profile` or `benchmark`, the device benchmark, once a profile exists) opens that screen, to look at its layout, and `-DelosStage <width>x<height>` lays the interface out in a window of that many points
 (`-DelosStage 400x700`: a compact stage) centered on the screen, without the screen's own safe area. With an installed app:
 
 ```sh

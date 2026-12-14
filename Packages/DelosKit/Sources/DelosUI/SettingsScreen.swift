@@ -111,7 +111,8 @@ struct SettingsScreen: View {
 
     /// The shell's own rows of [tab] besides the appearance (the rest of `nativeSettings`).
     private func shellRows(for tab: SettingsTab) -> [SettingRow] {
-        form.nativeRows(tab) + startupSetting.rows(tab) + DevicesSetting.rows(tab) + coversForm.rows(tab)
+        form.nativeRows(tab) + DeviceBenchmarkSetting.rows(tab, offered: form.device.upscaler) + startupSetting.rows(tab)
+            + DevicesSetting.rows(tab) + coversForm.rows(tab)
             + AboutSetting.rows(tab, diagnosticLogs: diagnosticLogs) + GameDataSetting.rows(tab)
     }
 
@@ -425,6 +426,7 @@ struct SettingsScreen: View {
         case DevicesSetting.manageID: go { navigator.openFromNavigation(.devices, focus: actions.devicesFocus()) }
         case DevicesSetting.pairID: go { navigator.push(.pair, focus: PairPCScreen.firstFocus(actions.hosts.hosts)) }
         case AboutSetting.welcomeID: actions.replayWelcome()
+        case DeviceBenchmarkSetting.id: actions.openDeviceBenchmark()
         case DebugInfoSetting.id: go { navigator.push(.debugInfo) }
         case AboutSetting.basedID, AboutSetting.versionID, CoversForm.choose: return
         case StreamSettingsForm.oscPreview: go { navigator.push(.oscPreview) }

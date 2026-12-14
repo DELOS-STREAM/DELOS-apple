@@ -1,16 +1,58 @@
 import Foundation
 
-/// Whether DELOS Pearl and DELOS Tide fit this device's frame budget (owner, 2026-12-13; Android `GpuFit.java`): a short benchmark
-/// of their real passes at the stream's and the display's sizes (``GpuBenchmark``) measures what one picture costs, and Settings
-/// shows an option that does not fit greyed out with the reason. No device lists: the measured passes decide on every device.
+/// Whether DELOS Pearl and DELOS Tide fit this device's frame budget (owner, 2026-12-13; three levels 2026-12-14; Android
+/// `GpuFit.java`): a benchmark of their real passes under full load at the stream's and the display's sizes (``GpuBenchmark``)
+/// measures what one picture costs. No device lists: the measured passes decide on every device.
 ///
-/// The rule, per game frame (`1000 / fps` ms): the work must take at most ``share`` of it, the rest being decoding, presenting
-/// and the system's own work. DELOS Pearl: the base (each shown frame's presentation) and one Pearl picture. DELOS Tide: the base
-/// on every refresh the game frame spans, Pearl's picture when Pearl runs, the first generated frame of the pair and every
-/// further step. Tide has no room at all when a game frame spans fewer than two refreshes (60 fps on 90 Hz).
+/// The rule, per game frame (`1000 / fps` ms): the work's load (``pearlLoad(_:baseMs:fps:)``, ``tideLoad(_:baseMs:fps:refreshHz:multiplier:pearl:)``)
+/// is its share of that frame. Up to ``fitsLoad`` it fits (green), the rest being decoding, presenting and the system's own work;
+/// up to ``limitLoad`` it is on the edge (yellow: it can run, frames may drop); above, the chip cannot finish it within a frame at
+/// all (red: Settings greys the option out and turns it off unless the benchmark's limits are ignored). DELOS Pearl: the base
+/// (each shown frame's presentation) and one Pearl picture. DELOS Tide: the base on every refresh the game frame spans, Pearl's
+/// picture when Pearl runs, the first generated frame of the pair and every further step. Tide has no room at all when a game
+/// frame spans fewer than two refreshes (60 fps on 90 Hz).
 public enum GpuFit {
-    /// The share of a game frame the measured work may take (Android `GpuFit.SHARE`).
-    public static let share = 0.9
+    /// The share of a game frame the measured work may take and still fit (green; GpuFit.java:27 `FITS_LOAD`).
+    public static let fitsLoad = 0.8
+    /// The share of a game frame above which the work does not fit at all (red); between the two it is on the edge (yellow;
+    /// GpuFit.java:29 `LIMIT_LOAD`).
+    public static let limitLoad = 1.0
+
+    /// How well some work fits a game frame (GpuFit.java:32 `Fit`).
+    public enum Fit: Equatable, Sendable {
+        case fits, edge, tooSlow
+    }
+
+    /// The level of a `load` (the work's share of a game frame).
+    public static func fit(_ load: Double) -> Fit {
+        load <= fitsLoad ? .fits : load <= limitLoad ? .edge : .tooSlow
+    }
+
+    /// What a step of a benchmark of several sizes is doing, for its progress (GpuFit.java:42 `Step`).
+    public enum Step: Equatable, Sendable {
+        case warmup, pearl, tide, present, heat
+    }
+
+    /// The benchmark's revision (owner, 2026-12-14; GpuFit.java:48 `REVISION`): results are kept across app updates and the
+    /// device benchmark runs again only when this changes, which we do when DELOS Pearl's or DELOS Tide's work changes enough to
+    /// move the verdicts.
+    public static let revision = 1
+
+    /// The progress of a benchmark of several sizes: `step` starts at `size` (`index` of `count`); called on the benchmark's
+    /// thread. False stops the benchmark (it then has no result; GpuFit.java:54 `Progress`).
+    public typealias Progress = @Sendable (_ step: Step, _ size: Size, _ index: Int, _ count: Int) -> Bool
+
+    /// The costs of a benchmark of several sizes by ``Size/key`` (a size that could not run is missing) and how much slower the
+    /// warm chip was (≥ 1; GpuFit.java:59 `Result`).
+    public struct Result: Equatable, Sendable {
+        public var costs: [String: Cost]
+        public var heat: Double
+
+        public init(costs: [String: Cost], heat: Double) {
+            self.costs = costs
+            self.heat = heat
+        }
+    }
 
     /// The sizes a benchmark runs at: the stream, Pearl's internal size (with its supersampling), the display; ten-bit (HDR).
     public struct Size: Equatable, Hashable, Sendable {
@@ -45,7 +87,8 @@ public enum GpuFit {
         }
     }
 
-    /// What one benchmark measured at one ``Size``, the median milliseconds per pass; a negative Tide time: Tide cannot run.
+    /// What one benchmark measured at one ``Size``: the milliseconds each pass takes under full load (its throughput with the
+    /// chip busy); a negative Tide time: Tide cannot run.
     public struct Cost: Equatable, Sendable {
         public var pearlMs: Double, tideFirstMs: Double, tideStepMs: Double, presentMs: Double
 
@@ -77,20 +120,28 @@ public enum GpuFit {
     /// Whether DELOS Tide has a refresh to fill: a `fps` game frame spans two refreshes or more of a `refreshHz` display.
     public static func tideRoom(fps: Double, refreshHz: Double) -> Bool { refreshes(fps: fps, refreshHz: refreshHz) >= 2 }
 
-    /// Whether DELOS Pearl fits a `fps` game frame with `cost` and the measured `baseMs` of a shown frame.
-    public static func pearlFits(_ cost: Cost, baseMs: Double, fps: Double) -> Bool {
-        base(cost, baseMs) + cost.pearlMs <= share * 1000 / fps
+    /// DELOS Pearl's share of a `fps` game frame with `cost` and the measured `baseMs` of a shown frame (GpuFit.java:151).
+    public static func pearlLoad(_ cost: Cost, baseMs: Double, fps: Double) -> Double {
+        (base(cost, baseMs) + cost.pearlMs) * fps / 1000
     }
 
-    /// Whether DELOS Tide at `multiplier` fits a `fps` game frame on a `refreshHz` display, with DELOS Pearl's picture when
-    /// `pearl` runs too. False without room or when Tide cannot run here.
-    public static func tideFits(_ cost: Cost, baseMs: Double, fps: Double, refreshHz: Double, multiplier: Int, pearl: Bool) -> Bool {
+    /// DELOS Tide's share at `multiplier` of a `fps` game frame on a `refreshHz` display with `cost` and the measured `baseMs` of a
+    /// shown frame, with DELOS Pearl's picture when `pearl` runs too. Infinite without room or when Tide cannot run here
+    /// (GpuFit.java:159).
+    public static func tideLoad(_ cost: Cost, baseMs: Double, fps: Double, refreshHz: Double, multiplier: Int, pearl: Bool) -> Double {
         let refreshes = refreshes(fps: fps, refreshHz: refreshHz)
-        guard refreshes >= 2, cost.tideFirstMs >= 0 else { return false }
+        guard refreshes >= 2, cost.tideFirstMs >= 0 else { return .infinity }
         let steps = TideDecisions.steps(refreshes, max(2, multiplier))
         let work = base(cost, baseMs) * Double(refreshes) + (pearl ? cost.pearlMs : 0) + cost.tideFirstMs
             + Double(max(0, steps - 2)) * cost.tideStepMs
-        return work <= share * 1000 / fps
+        return work * fps / 1000
+    }
+
+    /// `cost` with every pass `factor` times slower: what a chip that slows down when warm takes (factor ≥ 1; GpuFit.java:168).
+    public static func slower(_ cost: Cost, _ factor: Double) -> Cost {
+        let f = max(1, factor)
+        return Cost(pearlMs: cost.pearlMs * f, tideFirstMs: cost.tideFirstMs < 0 ? cost.tideFirstMs : cost.tideFirstMs * f,
+                    tideStepMs: cost.tideStepMs < 0 ? cost.tideStepMs : cost.tideStepMs * f, presentMs: cost.presentMs * f)
     }
 
     private static func base(_ cost: Cost, _ baseMs: Double) -> Double { max(cost.presentMs, baseMs) }

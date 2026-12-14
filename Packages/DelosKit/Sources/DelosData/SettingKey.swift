@@ -24,6 +24,9 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case meteredBitrate = "seekbar_metered_bitrate_kbps"
     case asyncDecode = "checkbox_async_decode"
     case frameGeneration = "list_frame_generation"
+    /// DELOS Pearl and DELOS Tide run even where the device benchmark found them too slow (owner, 2026-12-14; Android
+    /// `PreferenceConfiguration.ignoreGpuFitLimits`, ``GpuStream/ignoreLimitsKey``).
+    case ignoreGpuFit = "checkbox_ignore_gpu_fit"
     case upscaler = "checkbox_sgsr"
     case upscalerMode = "list_sgsr_quality"
     /// DELOS Pearl's neural model (``PearlNet``, Android `list_pearl_net`).
@@ -120,6 +123,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         switch self {
         case .aspectRatio: .text(AspectRatios.native)
         case .frameGeneration: .text("0")
+        case .ignoreGpuFit: .bool(false)
         case .meteredBitrate: .int(0)
         case .asyncDecode: .bool(false)
         case .upscaler: .bool(false)

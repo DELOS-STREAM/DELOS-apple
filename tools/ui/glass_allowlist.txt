@@ -101,3 +101,7 @@ StatusDot.swift | Circle().fill(Color.white.opacity(0.1)) | the off dot's faint 
 # CheckOption (pairing's "Also play over the internet" row)
 CheckOption.swift | .background(Capsule().fill(colors.text3.color.opacity(0.14))) | tint of the small "Optional" tag inside the row, not a surface
 CheckOption.swift | .fill(colors.glow.color.opacity(1 - burst)) | the tick's glow burst, blurred on the next line and fading out
+
+# DeviceBenchmarkScreen (Android TranslucentSurfaceTest allows the same two)
+DeviceBenchmarkScreen.swift | Capsule().fill(colors.surface3.color) | the progress bar's 6 px track
+DeviceBenchmarkScreen.swift | .background(Capsule().fill(colors.surface3.color)) | the "Your setting" tag nested in the result's glass card

@@ -942,21 +942,36 @@ shader: a requested upscaler is unavailable there. `VideoRenderer.setUpscaler`, 
 (off, starting, stopping, on with the mode, unavailable), `isSupersampling` and `setScaleMode` are what the stream menu's
 Upscaler page uses.
 
-The GPU fit (Android `GpuFit.java`, docs/FRAME_GENERATION.md "GPU fit" in DELOS for Android; owner, 2026-12-13): when the
-settings shown rest for 600 ms at sizes nothing was measured for, `GpuFitRunner` runs `GpuBenchmark` in the background:
-Pearl's picture from the stream to its internal size with every step on, Tide's first frame of a pair and a further step
-at the panel's size, and one copy to the panel, each the median GPU time of its command buffer. `GpuFitStore`
-(UserDefaults, `gpuFit.cost.<sizes>`, cleared on a new build) keeps the costs; `GpuFit` decides: the measured work may take
-90 % of a game frame (Pearl: the presentation plus one picture; Tide: the presentation on every refresh, Pearl's picture
-when it runs, the first frame and every further step), and Tide has no room when a game frame spans fewer than two
-refreshes. `StreamSettingsForm.isEnabled` greys out Pearl's switch and neural model (the Mode row stays open for Sharpen
-only) and the Tide row while their feature is off (one that is on stays open so it can be turned off). `gpuFit` gives
-the result (`GpuFitNote`: fits, too slow or testing, with its sentence), shown as a `ToneDot` before the value of Pearl's
-switch and the Tide row and as `GpuFitHelp` (a `StatusPill` and the sentence in the tone colour) between the help panel's
+The GPU fit (Android `GpuFit.java`, docs/FRAME_GENERATION.md "GPU fit" in DELOS for Android; owner, 2026-12-13, under full
+load and three levels 2026-12-14): when the settings shown rest for 600 ms at sizes nothing was measured for, `GpuFitRunner`
+runs `GpuBenchmark` in the background: Pearl flat out for 3 s (warm-up), then Pearl's picture from the stream to its
+internal size with every step on, Tide's first frame of a pair (new picture, motion estimation and frame) and a further
+step at the panel's size, each back to back for 1 s, and one copy to the panel for 0.5 s. At most two command buffers are
+in flight (a `DispatchSemaphore` signalled by each completion handler), nothing waits after a pass, and a pass's cost is
+the wall time from the first commit to the last completion over the passes (at least 8): a GPU that is drained after every
+pass clocks down between them (iPad Pro 13" M5: Tide's first frame read 9.1 to 14.5 ms at one size, and Pearl plus Tide
+at 1920 × 1200, 60 fps was refused though it ran fine). `GpuBenchmark.runAll` measures several sizes in one go; with more
+than one it measures Pearl at the first size again at the end and, when the warm chip is more than 5 % slower, scales
+every cost by that (the heat). `GpuFitStore` (UserDefaults, `gpuFit.cost.<sizes>`, kept until `GpuFit.revision` changes,
+not on app updates) keeps the costs, the heat (a later single size is slowed by it) and whether the device benchmark ran
+or was skipped; `GpuFit` decides by load, the work's share of a game frame: up to 0.8 it fits (green), up to 1.0 it is on
+the edge (yellow, allowed), above it is too slow (red) (Pearl: the presentation plus one picture; Tide: the presentation on
+every refresh, Pearl's picture when it runs, the first frame and every further step), and Tide has no room when a game
+frame spans fewer than two refreshes. `GpuVerdict.pearlFits` and `tideFits` mean "may run": not red, or red with Ignore
+benchmark limits on (`checkbox_ignore_gpu_fit`, off; Tide without room never runs). `StreamSettingsForm.isEnabled` greys
+out Pearl's switch and neural model (the Mode row stays open for Sharpen only) and the Tide row while their feature is off
+(one that is on stays open so it can be turned off). `gpuFit` gives the result (`GpuFitNote`: fits, on the edge, too slow
+or testing, with its sentence), shown as a `ToneDot` (steady yellow `warn` for the edge, pulsing yellow `busy` while
+testing) before the value of Pearl's switch, its supersampling and the Tide row and as `GpuFitHelp` (a `StatusPill` and the sentence in the tone colour) between the help panel's
 icon disc and title, or at the top of the compact help dock, in Settings, the PlayStation settings and a game's settings.
 Greyed-out rows are faded to 45 % and desaturated (`Greyed`), their dot keeps its colour. `GpuFitRunner.prewarm` measures
 the current profile's, the PS5's and (once it has settings) the PS4's sizes 4 s after start, one at a time (not on Apple
-TV). The stream menu reads the same verdict (`StreamController.gpuVerdict`) and does not turn on a Pearl or Tide that does
+TV). The device benchmark (`DeviceBenchmark`, `DeviceBenchmarkScreen`, Android `DeviceBenchmarkScreen.kt`, prototype variant A)
+measures those sizes and the resolution classes of the profile's aspect ratio from HD up to the panel (at least Full HD, at
+most 4K), plus Full HD in HDR on an HDR display, in one `runAll`, and replaces every earlier cost. It shows after the
+first run's tutorial, 4 s after a start on the start screen or a library when this revision has not run or been skipped,
+and from Settings → Display → Run the device benchmark again; B skips and stops it. Unlike Android's TV, Apple TV offers
+Pearl and Tide, so it gets the page too (shown still, as with reduced motion: no motes, no breath). The stream menu reads the same verdict (`StreamController.gpuVerdict`) and does not turn on a Pearl or Tide that does
 not fit; the switches' help ends with the result. `StreamScreen.begin` starts the stream without what is greyed out
 (`GpuFitStore.apply`). PyroWave streams run the same Metal passes and get the same verdict. With the upscaler on in
 Sharpen only and a Pearl that does not fit, the Mode row (Settings, PlayStation settings, a game's settings, the stream menu)

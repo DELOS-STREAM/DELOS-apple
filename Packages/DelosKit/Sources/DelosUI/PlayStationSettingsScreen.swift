@@ -446,7 +446,8 @@ struct PlayStationSettingsScreen: View {
 
     /// The rows the GPU verdict decides on (StreamSettingsStore.kt:64-70).
     private static let gpuRows: Set<String> = [
-        SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.pearlNet.rawValue, SettingKey.frameGeneration.rawValue,
+        SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.pearlNet.rawValue, SettingKey.upscalerSupersampling.rawValue,
+        SettingKey.frameGeneration.rawValue,
     ]
 
     /// The console's settings as Settings sees them, for this device's GPU verdict (``StreamSettingsForm/gpuVerdict``).

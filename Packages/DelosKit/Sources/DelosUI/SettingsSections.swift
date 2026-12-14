@@ -28,6 +28,7 @@ enum SettingsSections {
         ]),
         Section(titleKey: "settings_section_enhancement", keys: [
             "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation",
+            "checkbox_ignore_gpu_fit", "gpu_benchmark_run",
         ]),
         Section(titleKey: "settings_section_refresh", keys: [
             "list_vrr", "checkbox_reduce_refresh_rate", "checkbox_enforce_display_mode",

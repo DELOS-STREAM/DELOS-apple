@@ -238,6 +238,8 @@ struct StreamDevice: Equatable, Sendable {
         case SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.upscalerSharpness.rawValue,
              SettingKey.upscalerSupersampling.rawValue, SettingKey.pearlNet.rawValue:
             return !upscaler && !pyroWave
+        // Ignoring the benchmark's limits only means something where DELOS Pearl or DELOS Tide can run (SettingsCapabilities.kt:138-139)
+        case SettingKey.ignoreGpuFit.rawValue: return !upscaler
         case SettingKey.pyroWaveChroma.rawValue: return !pyroWave
         case SettingKey.gamepadMotionFallback.rawValue, SettingKey.forceDeviceMotion.rawValue: return !deviceMotion
         case SettingKey.enablePip.rawValue: return !pictureInPicture
@@ -907,7 +909,7 @@ struct StreamSettingsForm: Equatable {
 
     /// The display the GPU benchmark measures for: this panel (beside a camera cutout, without its band) at its fastest refresh.
     var gpuDisplay: GpuDisplay {
-        GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond))
+        GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond), hdr: device.hdrDisplay)
     }
 
     /// What the next stream runs with, as the GPU benchmark and its rule see it (Android `GpuStream.of`).
@@ -917,7 +919,7 @@ struct StreamSettingsForm: Equatable {
         return GpuStream(
             width: effectiveResolution.width, height: effectiveResolution.height, fps: Double(settings.fps), hdr: settings.hdr,
             pearl: upscaler.enabled && upscaler.mode == .pearl, supersamplingLevel: upscaler.supersamplingLevel,
-            frameGenerationMultiplier: tide.enabled ? tide.multiplier : 1)
+            frameGenerationMultiplier: tide.enabled ? tide.multiplier : 1, ignoreLimits: settings.bool(.ignoreGpuFit))
     }
 
     /// The sizes the benchmark runs at for the next stream. A PyroWave stream runs the same Metal DELOS Pearl and DELOS Tide
@@ -967,23 +969,33 @@ struct StreamSettingsForm: Equatable {
         // The Mode row tells Pearl's result in Sharpen only too: it is the choice Pearl's verdict closes (SettingsHelp.kt:72-73)
         if pearlRows.contains(id) && (pearlMode || id == SettingKey.upscalerMode.rawValue) {
             if gpu.measured {
-                return gpu.pearlFits ? GpuFitNote(state: .fits, text: L("help_note_gpu_pearl_fits", size))
-                    : GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", size))
+                switch gpu.pearl {
+                case .fits: return GpuFitNote(state: .fits, text: L("help_note_gpu_pearl_fits", size))
+                case .edge: return GpuFitNote(state: .edge, text: L("help_note_gpu_pearl_edge", size))
+                case .tooSlow: return GpuFitNote(state: .tooSlow, text: L("help_note_gpu_pearl", size))
+                }
             }
             return gpu.testing ? testing : nil
         }
         guard id == SettingKey.frameGeneration.rawValue else { return nil }
         if !gpu.tideRoom { return GpuFitNote(state: .tooSlow, text: L("help_note_tide_no_room", gpu.fps, gpu.refreshHz)) }
         if !gpu.measured { return gpu.testing ? testing : nil }
-        return gpu.tideFits ? GpuFitNote(state: .fits, text: L("help_note_gpu_tide_fits", size))
-            : GpuFitNote(state: .tooSlow, text: L("help_note_gpu_tide", size))
+        switch gpu.tide {
+        case .fits: return GpuFitNote(state: .fits, text: L("help_note_gpu_tide_fits", size))
+        case .edge: return GpuFitNote(state: .edge, text: L("help_note_gpu_tide_edge", size))
+        case .tooSlow: return GpuFitNote(state: .tooSlow, text: L("help_note_gpu_tide", size))
+        }
     }
 
-    private static let pearlRows: Set<String> = [SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.pearlNet.rawValue]
+    private static let pearlRows: Set<String> = [
+        SettingKey.upscaler.rawValue, SettingKey.upscalerMode.rawValue, SettingKey.pearlNet.rawValue, SettingKey.upscalerSupersampling.rawValue,
+    ]
 
-    /// The rows that show the benchmark's dot: DELOS Pearl's switch and DELOS Tide's row; their other rows only say it in the
-    /// help (SettingsHelp.kt:89-90 `showsGpuFitDot`).
-    static func showsGpuFitDot(_ id: String) -> Bool { id == SettingKey.upscaler.rawValue || id == SettingKey.frameGeneration.rawValue }
+    /// The rows that show the benchmark's dot: DELOS Pearl's switch, its supersampling (DELOS Pearl's verdict at the chosen level;
+    /// owner, 2026-12-14) and DELOS Tide's row; their other rows only say it in the help (SettingsHelp.kt:96-100 `showsGpuFitDot`).
+    static func showsGpuFitDot(_ id: String) -> Bool {
+        id == SettingKey.upscaler.rawValue || id == SettingKey.upscalerSupersampling.rawValue || id == SettingKey.frameGeneration.rawValue
+    }
 
     private func details(_ spec: CatalogSpec, value: String?, explanation: String?, unavailable: Bool = false) -> String {
         let budget = frameBudget.note(spec.id, settings: settings).map {
@@ -1274,6 +1286,19 @@ enum AboutSetting {
                 label: L("settings_native_diag_logs_title"), value: .toggle(diagnosticLogs),
                 help: L("settings_native_diag_logs_description") + "\n\n" + L("help_about_diag_logs")),
         ]
+    }
+}
+
+/// Display → Run the device benchmark again (`gpu_benchmark_run`, owner 2026-12-14; NativeSettings.kt:469-472), under DELOS Pearl
+/// and DELOS Tide where they run (Apple TV offers them, unlike Android's TV); app-wide, so an app's settings do not list it.
+enum DeviceBenchmarkSetting {
+    static let id = "gpu_benchmark_run"
+
+    static func rows(_ tab: SettingsTab, offered: Bool) -> [SettingRow] {
+        guard tab == .display, offered else { return [] }
+        return [SettingRow(
+            id: id, tab: .display, section: L("category_video_settings"), icon: Symbols.speed, label: L("settings_device_benchmark_title"),
+            value: .action(label: nil), help: L("settings_device_benchmark_description"))]
     }
 }
 

@@ -2,6 +2,7 @@ import DelosData
 import DelosMedia
 import Foundation
 import Observation
+import os
 
 /// Runs Settings' GPU benchmark in the background (Android `rememberGpuFit`, NativeSettings.kt): sizes nothing was measured for
 /// are benchmarked (``GpuBenchmark``) once the settings rest for a moment, one at a time, and stored (``GpuFitStore``); the
@@ -55,20 +56,75 @@ final class GpuFitRunner {
         revision += 1
     }
 
+    /// The sizes' streams the background benchmark and the device benchmark measure: the current profile's stream settings and
+    /// both consoles' settings; a PS4 whose settings were never opened has none yet and is left to its Settings.
+    private static func streamSources() -> (own: StreamSettings?, consoles: [StreamSettings]) {
+        let own = ProfileStore().current.map { StreamSettingsStore().load(profile: $0.id) }
+        var consoles = [PlayStationSettings(ps5: true).streamSettings]
+        if UserDefaults(suiteName: "ps_settings_ps4")?.persistentDomain(forName: "ps_settings_ps4")?["list_resolution"] != nil {
+            consoles.append(PlayStationSettings(ps5: false).streamSettings)
+        }
+        return (own, consoles)
+    }
+
+    /// The device benchmark (``DeviceBenchmark``, owner 2026-12-14; NativeSettings.kt:160-185 `runDeviceBenchmark`): the sizes of the
+    /// current profile's and both consoles' settings and the resolution classes, measured in one go off the main thread, after
+    /// any benchmark before it, and kept. `onProgress` gets the share done (0 to 1), the step and its size on the main actor;
+    /// `stop` stops it. Nil when it could not run or was stopped.
+    func runDeviceBenchmark(stop: DeviceBenchmarkStop,
+                            onProgress: @escaping @MainActor (Double, GpuFit.Step, GpuFit.Size) -> Void) async -> DeviceBenchmarkOutcome? {
+        let device = StreamDevice.current
+        let sources = Self.streamSources()
+        let ownForm = sources.own.map { StreamSettingsForm(settings: $0, device: device) }
+        let display = ownForm?.gpuDisplay ?? StreamSettingsForm(settings: StreamSettings(), device: device).gpuDisplay
+        let own = ownForm?.gpuStream
+        let consoles = sources.consoles.map { StreamSettingsForm(settings: $0, device: device).gpuStream }
+        let aspect = sources.own?.text(.aspectRatio) ?? AspectRatios.native
+        let plan = DeviceBenchmark.plan(display: display, own: own, others: consoles, aspect: aspect)
+        let previous = last
+        let task = Task.detached(priority: .userInitiated) { () -> DeviceBenchmarkOutcome? in
+            await previous?.value
+            guard !stop.stopped else { return nil }
+            let result = GpuBenchmark.runAll(plan.sizes) { step, size, index, count in
+                let done = DeviceBenchmark.progress(step, index: index, count: count)
+                Task { @MainActor in onProgress(done, step, size) }
+                return !stop.stopped
+            }
+            guard let result, !result.costs.isEmpty else { return nil }
+            GpuFitStore().recordDeviceBenchmark(result.costs, heat: result.heat)
+            return DeviceBenchmarkOutcome(plan: plan, display: display, stream: own, result: result)
+        }
+        last = Task { _ = await task.value }
+        let outcome = await task.value
+        revision += 1
+        return outcome
+    }
+
     /// At start, in the background (owner, 2026-12-13; NativeSettings.kt `prewarmGpuFit`): the sizes of the current profile's
     /// stream settings and both consoles' settings are measured one at a time, so Settings shows DELOS Pearl's and DELOS Tide's
     /// result at once. A PS4 whose settings were never opened has none yet and is left to its Settings.
     func prewarm() async {
         let device = StreamDevice.current
-        var sources: [StreamSettings] = []
-        if let profile = ProfileStore().current?.id { sources.append(StreamSettingsStore().load(profile: profile)) }
-        sources.append(PlayStationSettings(ps5: true).streamSettings)
-        if UserDefaults(suiteName: "ps_settings_ps4")?.persistentDomain(forName: "ps_settings_ps4")?["list_resolution"] != nil {
-            sources.append(PlayStationSettings(ps5: false).streamSettings)
-        }
-        for settings in sources {
+        let sources = Self.streamSources()
+        for settings in [sources.own].compactMap({ $0 }) + sources.consoles {
             guard let size = StreamSettingsForm(settings: settings, device: device).gpuSize, GpuFitStore().cost(size) == nil else { continue }
             await run(size)
         }
     }
+}
+
+/// A finished device benchmark: what it measured (`plan`), on which `display`, for which stream (`stream`: the profile's, if
+/// any), and its `result` (NativeSettings.kt:147-152 `DeviceBenchmarkOutcome`).
+struct DeviceBenchmarkOutcome: Sendable {
+    let plan: DeviceBenchmark.Plan
+    let display: GpuDisplay
+    let stream: GpuStream?
+    let result: GpuFit.Result
+}
+
+/// Stops a running device benchmark: set from the page (B, leaving), read on the benchmark's thread.
+final class DeviceBenchmarkStop: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: false)
+    var stopped: Bool { state.withLock { $0 } }
+    func stop() { state.withLock { $0 = true } }
 }

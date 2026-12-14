@@ -1,0 +1,491 @@
+import DelosData
+import DelosInput
+import DelosMedia
+import SwiftUI
+
+/// The device benchmark (owner, 2026-12-14; Android `DeviceBenchmarkScreen.kt`, prototype `build/bench-proto/a.html`, variant A):
+/// a calm page in the intro's look while DELOS measures DELOS Pearl and DELOS Tide (``GpuFitRunner/runDeviceBenchmark(stop:onProgress:)``),
+/// then the result per stream size with Continue and Run again. B (Menu on the Siri Remote) skips (a run in progress stops);
+/// Continue and B go back where the page was opened from. Once shown, the start does not offer it again for this benchmark
+/// revision. The page moves little while measuring, so it costs the measured chip next to nothing; Apple TV or reduced motion
+/// shows it still (no motes, no breath).
+struct DeviceBenchmarkScreen: View {
+    let focus: FocusModel
+    let navigator: Navigator
+    let actions: ShellActions
+    @State private var owner = InputOwner()
+    @State private var runKey = 0
+    @State private var phase = Phase.running
+    @State private var progress = 0.0
+    @State private var label = ""
+    @State private var secondsLeft: Int?
+    @State private var stop = DeviceBenchmarkStop()
+    @Environment(\.stage) private var stage
+
+    private final class InputOwner {}
+
+    /// Where the page is: measuring, its result, or it could not run (DeviceBenchmarkScreen.kt:91-95 `BenchPhase`).
+    enum Phase {
+        case running
+        case done(DeviceBenchmarkOutcome)
+        case cannot
+    }
+
+    static let continueID = "bench-continue"
+    static let againID = "bench-again"
+
+    var body: some View {
+        ZStack {
+            Group {
+                switch phase {
+                case .running: DeviceBenchmarkRunning(progress: progress, label: label, secondsLeft: secondsLeft)
+                case .done(let outcome):
+                    DeviceBenchmarkDone(outcome: outcome, focus: focus, onContinue: leave, onAgain: { runKey += 1 })
+                case .cannot: DeviceBenchmarkCannot(focus: focus, onContinue: leave)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.bottom, stage.px(110))
+            HintBar(hints: ShellHints.adapt(hints, to: ControllerGlyphs.shared.kind, remote: ControllerGlyphs.shared.remote),
+                    note: note) { _ in leave() }
+                .padding(.bottom, stage.px(24))
+        }
+        .entranceScope()
+        .onAppear {
+            GpuFitStore().markDeviceBenchmarkSeen()
+            navigator.takeInput(owner) { command in handle(command) }
+        }
+        .onDisappear {
+            stop.stop()
+            navigator.releaseInput(owner)
+        }
+        .task(id: runKey) { await run() }
+    }
+
+    /// The benchmark, its progress on the page, then its result (DeviceBenchmarkScreen.kt:117-137).
+    private func run() async {
+        phase = .running
+        progress = 0
+        secondsLeft = nil
+        let stop = DeviceBenchmarkStop()
+        self.stop = stop
+        let started = Date()
+        let outcome = await GpuFitRunner.shared.runDeviceBenchmark(stop: stop) { done, step, size in
+            guard !stop.stopped else { return }
+            let elapsed = Date().timeIntervalSince(started)
+            progress = done
+            label = L("device_benchmark_step_line", Self.stepName(step), "\(size.streamWidth) × \(size.streamHeight)", // l10n-ignore: a resolution's numbers
+                      L(size.tenBit ? "device_benchmark_hdr_short" : "device_benchmark_sdr_short"))
+            secondsLeft = done > 0.05 ? Int((elapsed / done * (1 - done)).rounded()) : nil
+        }
+        guard !stop.stopped else { return }
+        phase = outcome.map { .done($0) } ?? .cannot
+        place(Self.continueID)
+    }
+
+    /// Focuses [id] once its item has appeared (the result's parts register a moment after the page changes).
+    private func place(_ id: String) {
+        Task {
+            for _ in 0..<40 where focus.focused != AnyHashable(id) {
+                focus.focus(id)
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
+    private static func stepName(_ step: GpuFit.Step) -> String {
+        switch step {
+        case .warmup: L("device_benchmark_step_warmup")
+        case .pearl: L("title_sgsr")
+        case .tide: L("title_frame_generation")
+        case .present: L("device_benchmark_step_present")
+        case .heat: L("device_benchmark_step_heat")
+        }
+    }
+
+    /// Continue or B: a run in progress stops, the page goes back where it was opened from.
+    private func leave() {
+        stop.stop()
+        actions.feedback?.play(.back)
+        actions.deviceBenchmarkDone()
+    }
+
+    /// B skips; the menu buttons, tabs and Y do nothing here; the directions and A are the focused button's.
+    private func handle(_ command: MenuCommand) -> Bool {
+        switch command {
+        case .back:
+            leave()
+            return true
+        case .menu, .options, .toastAction, .previousTab, .nextTab, .mute: return true
+        case .up, .down, .left, .right, .accept: return false
+        }
+    }
+
+    private var hints: [Hint] {
+        let skip = Hint(button: .pad(.east), label: L("device_benchmark_skip"), tappable: true)
+        return switch phase {
+        case .running: [skip]
+        case .done: [Hint(button: .pad(.south), label: L("shell_hint_select")), skip]
+        case .cannot: [Hint(button: .pad(.south), label: L("device_benchmark_continue"))]
+        }
+    }
+
+    private var note: String? {
+        switch phase {
+        case .running: L("device_benchmark_note_running")
+        case .done: L("device_benchmark_note_done")
+        case .cannot: nil
+        }
+    }
+}
+
+/// Apple TV shows the page still, as Android's TV does (DeviceBenchmarkScreen.kt:156).
+private enum DeviceBenchmarkLook {
+    #if os(tvOS)
+    static let tv = true
+    #else
+    static let tv = false
+    #endif
+
+    /// The orbit's radius in the 500 px box, as in the prototype (DeviceBenchmarkScreen.kt:150 `RING_R`).
+    static let ringRadius = 226.0
+    /// The mark's slow breath and the motes' turn (the prototype's `--d-breathe` and 9 to 25 s orbits).
+    static let breatheSeconds = 2.4, moteTurnSeconds = 20.0
+    /// The result's parts rise in one after another, 80 ms apart (the prototype's `.rise` delays).
+    static let entranceStep = 80.0
+    /// A stream that never chose a frame rate is measured as 60 fps.
+    static let defaultFPS = 60.0
+}
+
+/// A dust mote on a slow orbit (DeviceBenchmarkScreen.kt:367).
+private struct Mote {
+    let radius: Double, size: Double, alpha: Double, speed: Double, phase: Double, warm: Bool
+
+    /// The prototype's 26 motes from its fixed seed: radius 150 to 260 px, 1.5 to 5 px, warm (accent) about a third of them
+    /// (DeviceBenchmarkScreen.kt:370-386).
+    static let all: [Mote] = {
+        var s: UInt64 = 9
+        func rnd() -> Double {
+            s = (s &* 1_664_525 &+ 1_013_904_223) & 0xFFFF_FFFF
+            return Double(s) / 4_294_967_296
+        }
+        return (0..<26).map { _ in
+            let warm = rnd() < 0.35
+            let size = 1.5 + rnd() * 3.5
+            let period = 9 + rnd() * 16
+            let phase = rnd() * 360
+            let radius = 150 + rnd() * 110
+            let alpha = 0.25 + rnd() * 0.6
+            return Mote(radius: radius, size: size, alpha: alpha, speed: 20 / period, phase: phase, warm: warm)
+        }
+    }()
+}
+
+/// Measuring: the mark in an orbit ring that fills with the progress, the kicker, the step, a thin bar and the time left
+/// (DeviceBenchmarkScreen.kt:152-212 `RunningPage`).
+private struct DeviceBenchmarkRunning: View {
+    let progress: Double
+    let label: String
+    let secondsLeft: Int?
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reducedMotion
+
+    var body: some View {
+        let still = reducedMotion || DeviceBenchmarkLook.tv
+        let done = min(1, max(0, progress))
+        VStack(spacing: 0) {
+            TimelineView(.animation(paused: still)) { timeline in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                let spin = still ? 0 : (t / DeviceBenchmarkLook.moteTurnSeconds).truncatingRemainder(dividingBy: 1) * 360
+                let breathe = still ? 1 : 1 + 0.03 * (0.5 - 0.5 * cos(Double.pi * t / DeviceBenchmarkLook.breatheSeconds))
+                ZStack {
+                    orbit(spin: spin, still: still, done: done)
+                    LogoMark(size: 240).scaleEffect(breathe)
+                }
+            }
+            .frame(width: stage.px(500), height: stage.px(500))
+            .offset(y: stage.px(-40))
+            Text(L("device_benchmark_title").uppercased(with: .current))
+                .font(DelosFonts.figtree(stage.tpx(26), .semibold))
+                .tracking(stage.tpx(26) * 0.32)
+                .foregroundStyle(colors.accent.color)
+                .offset(y: stage.px(-34))
+            HStack(spacing: stage.px(16)) {
+                ToneDot(tone: .busy)
+                Text(label)
+                    .font(DelosFonts.figtree(stage.tpx(32), .medium))
+                    .foregroundStyle(colors.text.color)
+                    .lineLimit(1)
+            }
+            .frame(height: stage.px(44))
+            .offset(y: stage.px(-12))
+            // A progress track: a flat fill, not glass (docs/ARCHITECTURE.md, "Glass")
+            Capsule().fill(colors.surface3.color)
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: stage.px(640 * done))
+                }
+                .frame(width: stage.px(640), height: stage.px(6))
+                .offset(y: stage.px(16))
+            HStack {
+                Text(L("device_benchmark_percent", Int((done * 100).rounded())))
+                Spacer(minLength: 0)
+                Text(secondsLeft.map { $0 > 0 ? L("device_benchmark_left", $0) : L("device_benchmark_finishing") } ?? "")
+            }
+            .font(DelosFonts.figtree(stage.tpx(22)))
+            .foregroundStyle(colors.text3.color)
+            .frame(width: stage.px(640))
+            .offset(y: stage.px(30))
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The motes (none when still), the ring, the arc from the lower left with its head dot (DeviceBenchmarkScreen.kt:165-190).
+    private func orbit(spin: Double, still: Bool, done: Double) -> some View {
+        let accent = colors.accent, accent2 = colors.accent2, line = colors.line
+        return Canvas { context, size in
+            let k = min(size.width, size.height) / 500
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = DeviceBenchmarkLook.ringRadius * k
+            func dot(_ at: CGPoint, _ radius: Double, _ color: RGBA) {
+                context.fill(Path(ellipseIn: CGRect(x: at.x - radius, y: at.y - radius, width: 2 * radius, height: 2 * radius)), with: .color(color.color))
+            }
+            if !still {
+                for mote in Mote.all {
+                    let a = (spin * mote.speed + mote.phase).truncatingRemainder(dividingBy: 360) * .pi / 180
+                    let at = CGPoint(x: center.x + cos(a) * mote.radius * k, y: center.y + sin(a) * mote.radius * k)
+                    // A cool mote: the accent at 35 % over white
+                    let tint = mote.warm ? accent : RGBA(red: 1 - 0.35 * (1 - accent.red), green: 1 - 0.35 * (1 - accent.green),
+                                                         blue: 1 - 0.35 * (1 - accent.blue))
+                    dot(at, mote.size * 1.6 * k, tint.opacity(mote.alpha * 0.4))
+                    dot(at, mote.size / 2 * k, tint.opacity(mote.alpha))
+                }
+            }
+            context.stroke(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)),
+                           with: .color(line.color), lineWidth: 2 * k)
+            let sweep = 360 * done
+            if sweep > 0 {
+                var arc = Path()
+                arc.addArc(center: center, radius: r, startAngle: .degrees(135), endAngle: .degrees(135 + sweep), clockwise: false)
+                context.stroke(arc, with: .linearGradient(Gradient(colors: [accent.color, accent2.color]),
+                                                          startPoint: CGPoint(x: 0, y: size.height), endPoint: CGPoint(x: size.width, y: 0)),
+                               style: StrokeStyle(lineWidth: 5 * k, lineCap: .round))
+            }
+            let head = (135 + sweep) * .pi / 180
+            let at = CGPoint(x: center.x + cos(head) * r, y: center.y + sin(head) * r)
+            dot(at, 16 * k, accent2.opacity(0.25))
+            dot(at, 6 * k, RGBA(red: 1, green: 1, blue: 1))
+        }
+    }
+}
+
+/// The result: the mark, "Benchmark done", the stream it was measured for, a glass table per size, HDR and heat, Continue and
+/// Run again (DeviceBenchmarkScreen.kt:214-290 `DonePage`).
+private struct DeviceBenchmarkDone: View {
+    let outcome: DeviceBenchmarkOutcome
+    let focus: FocusModel
+    let onContinue: () -> Void
+    let onAgain: () -> Void
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    private var fps: Double { outcome.stream?.fps ?? DeviceBenchmarkLook.defaultFPS }
+    private var multiplier: Int { max(2, outcome.stream?.frameGenerationMultiplier ?? 2) }
+
+    var body: some View {
+        let store = GpuFitStore()
+        let refresh = outcome.display.refreshHz
+        let rows = DeviceBenchmark.rows(outcome.plan, costs: outcome.result.costs, fps: fps, refreshHz: refresh, multiplier: multiplier) {
+            store.base(tenBit: $0)
+        }
+        let hdr = outcome.plan.hdr.flatMap { size in
+            outcome.result.costs[size.key].map {
+                DeviceBenchmark.row(size, cost: $0, fps: fps, refreshHz: refresh, multiplier: multiplier, baseMs: store.base(tenBit: true), own: false)
+            }
+        }
+        // The table keeps the prototype's columns, narrower on a compact stage
+        let first = 300.0
+        let column = min(270, (stage.width - 2 * HomeCompact.side - 80 - first) / 3)
+        let step = DeviceBenchmarkLook.entranceStep
+        VStack(spacing: 0) {
+            LogoMark(size: 120)
+            Text(L("device_benchmark_done"))
+                .font(DelosFonts.unbounded(stage.tpx(56)))
+                .tracking(-stage.tpx(56) * 0.01)
+                .foregroundStyle(colors.text.color)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, stage.px(24))
+                .staggerEntrance(index: 0, base: 0, step: step)
+            Text(L("device_benchmark_done_note", Int(fps.rounded()), Int(refresh.rounded()), String(format: "%.1f", locale: .current, 1000 / fps)))
+                .font(DelosFonts.figtree(stage.tpx(24)))
+                .foregroundStyle(colors.text2.color)
+                .multilineTextAlignment(.center)
+                .padding(.top, stage.px(10))
+                .staggerEntrance(index: 1, base: 0, step: step)
+            table(rows, first: first, column: column)
+                .padding(.top, stage.px(34))
+                .staggerEntrance(index: 2, base: 0, step: step)
+            HStack(spacing: stage.px(40)) {
+                if let hdr {
+                    let cell = GpuFit.tideRoom(fps: fps, refreshHz: refresh) ? hdr.both : hdr.pearl
+                    extra(cell.fit.tone, L("device_benchmark_hdr_line", "\(hdr.size.streamWidth) × \(hdr.size.streamHeight)", word(cell))) // l10n-ignore: a resolution's numbers
+                }
+                let heat = outcome.result.heat
+                if heat <= DeviceBenchmark.heatHolds {
+                    extra(.ok, L("device_benchmark_heat_holds"))
+                } else {
+                    extra(.warn, L("device_benchmark_heat_slower", Int(((heat - 1) * 100).rounded())))
+                }
+            }
+            .padding(.top, stage.px(22))
+            .staggerEntrance(index: 3, base: 0, step: step)
+            HStack(spacing: stage.px(24)) {
+                FocusItem(id: DeviceBenchmarkScreen.continueID, model: focus, action: onContinue) { focused in
+                    PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: focused, glyph: .south)
+                }
+                FocusItem(id: DeviceBenchmarkScreen.againID, model: focus, action: onAgain) { focused in
+                    PillButton(label: L("device_benchmark_again"), icon: Symbols.refresh, focused: focused)
+                }
+            }
+            .tvFocusSection()
+            .padding(.top, stage.px(36))
+            .staggerEntrance(index: 4, base: 0, step: step)
+        }
+    }
+
+    private func table(_ rows: [DeviceBenchmark.Row], first: Double, column: Double) -> some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
+        let head = DelosFonts.figtree(stage.tpx(22), .semibold)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(L("device_benchmark_stream_size")).font(head).foregroundStyle(colors.text2.color)
+                    .frame(width: stage.px(first), alignment: .leading)
+                ForEach([(Symbols.delosPearl, "title_sgsr"), (Symbols.delosTide, "title_frame_generation"), (Symbols.upscaler, "device_benchmark_both")],
+                        id: \.1) { icon, name in
+                    HStack(spacing: stage.px(14)) {
+                        SymbolView(symbol: icon, size: 28, color: colors.accent2)
+                        Text(L(name)).font(head).foregroundStyle(colors.text2.color).lineLimit(1)
+                    }
+                    .frame(width: stage.px(column), alignment: .leading)
+                }
+            }
+            .frame(height: stage.px(58))
+            ForEach(rows, id: \.size.key) { row in
+                Rectangle().fill(colors.line.color).frame(width: stage.px(first + 3 * column), height: stage.px(1))
+                HStack(spacing: 0) {
+                    HStack(spacing: stage.px(14)) {
+                        Text(verbatim: "\(row.size.streamWidth) × \(row.size.streamHeight)")
+                            .font(DelosFonts.figtree(stage.tpx(26), .semibold))
+                            .foregroundStyle(colors.text.color)
+                            .lineLimit(1)
+                            .fixedSize()
+                        if row.own {
+                            // A tag nested in the glass card: a flat fill, not glass in glass
+                            Text(L("device_benchmark_your_setting"))
+                                .font(DelosFonts.figtree(stage.tpx(16), .semibold))
+                                .foregroundStyle(colors.text2.color)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, stage.px(12))
+                                .padding(.vertical, stage.px(3))
+                                .background(Capsule().fill(colors.surface3.color))
+                        }
+                    }
+                    .frame(width: stage.px(first), alignment: .leading)
+                    ForEach([row.pearl, row.tide, row.both].indices, id: \.self) { index in
+                        cell([row.pearl, row.tide, row.both][index], width: column)
+                    }
+                }
+                .frame(height: stage.px(80))
+            }
+        }
+        .padding(.horizontal, stage.px(40))
+        .padding(.vertical, stage.px(16))
+        .background {
+            GlassShape(shape, tint: colors.surface, role: .panel)
+                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        }
+    }
+
+    /// One result: its dot, its word in the dot's colour and the milliseconds (DeviceBenchmarkScreen.kt:292-302 `ResultCell`).
+    private func cell(_ cell: DeviceBenchmark.Cell, width: Double) -> some View {
+        let tone = cell.fit.tone
+        return HStack(spacing: stage.px(14)) {
+            ToneDot(tone: tone)
+            Text(word(cell)).font(DelosFonts.figtree(stage.tpx(24), .medium)).foregroundStyle(tone.color.color).lineLimit(1)
+            if let ms = cell.ms {
+                Text(L("device_benchmark_ms", String(format: "%.1f", locale: .current, ms)))
+                    .font(DelosFonts.figtree(stage.tpx(19)))
+                    .foregroundStyle(colors.text3.color)
+                    .lineLimit(1)
+            }
+        }
+        .frame(width: stage.px(width), alignment: .leading)
+    }
+
+    private func extra(_ tone: StatusTone, _ text: String) -> some View {
+        HStack(spacing: stage.px(12)) {
+            ToneDot(tone: tone)
+            Text(text).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text2.color)
+        }
+    }
+
+    private func word(_ cell: DeviceBenchmark.Cell) -> String {
+        if cell.ms == nil { return L("device_benchmark_no_room") }
+        return switch cell.fit {
+        case .fits: L("device_benchmark_fits")
+        case .edge: L("device_benchmark_edge")
+        case .tooSlow: L("device_benchmark_too_slow")
+        }
+    }
+}
+
+/// It could not run (no Metal device for DELOS Pearl and DELOS Tide): the mark dimmed, why, and Continue
+/// (DeviceBenchmarkScreen.kt:315-336 `CannotPage`).
+private struct DeviceBenchmarkCannot: View {
+    let focus: FocusModel
+    let onContinue: () -> Void
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let step = DeviceBenchmarkLook.entranceStep
+        VStack(spacing: 0) {
+            LogoMark(size: 240).opacity(0.7)
+            Text(L("device_benchmark_cannot"))
+                .font(DelosFonts.unbounded(stage.tpx(56)))
+                .tracking(-stage.tpx(56) * 0.01)
+                .foregroundStyle(colors.text.color)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, stage.px(30))
+                .staggerEntrance(index: 0, base: 0, step: step)
+            Text(L("device_benchmark_cannot_note"))
+                .font(DelosFonts.figtree(stage.tpx(26)))
+                .foregroundStyle(colors.text2.color)
+                .lineSpacing(stage.tpx(26 * 0.4))
+                .frame(maxWidth: stage.px(1000))
+                .padding(.top, stage.px(14))
+                .staggerEntrance(index: 1, base: 0, step: step)
+            FocusItem(id: DeviceBenchmarkScreen.continueID, model: focus, action: onContinue) { focused in
+                PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: focused, glyph: .south)
+            }
+            .padding(.top, stage.px(48))
+            .staggerEntrance(index: 2, base: 0, step: step)
+        }
+        .multilineTextAlignment(.center)
+    }
+}
+
+extension GpuFit.Fit {
+    /// A result's dot (DeviceBenchmarkScreen.kt:338-342 `tone`).
+    var tone: StatusTone {
+        switch self {
+        case .fits: .ok
+        case .edge: .warn
+        case .tooSlow: .bad
+        }
+    }
+}

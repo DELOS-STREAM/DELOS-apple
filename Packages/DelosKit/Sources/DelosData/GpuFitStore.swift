@@ -1,14 +1,16 @@
 import DelosMedia
 import Foundation
 
-/// The display a benchmark measured for: its landscape size and its highest refresh rate (Android `GpuDisplay`).
+/// The display a benchmark measured for: its landscape size, its highest refresh rate, and whether it shows HDR (Android
+/// `GpuDisplay`, GpuFitStore.kt:10).
 public struct GpuDisplay: Equatable, Sendable {
-    public var width: Int, height: Int, refreshHz: Double
+    public var width: Int, height: Int, refreshHz: Double, hdr: Bool
 
-    public init(width: Int, height: Int, refreshHz: Double) {
+    public init(width: Int, height: Int, refreshHz: Double, hdr: Bool = false) {
         self.width = max(width, height)
         self.height = min(width, height)
         self.refreshHz = refreshHz
+        self.hdr = hdr
     }
 }
 
@@ -18,8 +20,16 @@ public struct GpuStream: Equatable, Sendable {
     /// DELOS Pearl is on in its Pearl mode (not Sharpen only).
     public var pearl: Bool
     public var supersamplingLevel: Int, frameGenerationMultiplier: Int
+    /// The benchmark's limits are ignored (``GpuStream/ignoreLimitsKey``): an option too slow for the device can be turned on
+    /// anyway (GpuFitStore.kt:20).
+    public var ignoreLimits: Bool
 
-    public init(width: Int, height: Int, fps: Double, hdr: Bool, pearl: Bool, supersamplingLevel: Int, frameGenerationMultiplier: Int) {
+    /// The setting that ignores the benchmark's limits (owner, 2026-12-14; GpuFitStore.kt:47 `IGNORE_LIMITS_KEY`): red options
+    /// stay red but can be turned on.
+    public static let ignoreLimitsKey = "checkbox_ignore_gpu_fit"
+
+    public init(width: Int, height: Int, fps: Double, hdr: Bool, pearl: Bool, supersamplingLevel: Int, frameGenerationMultiplier: Int,
+                ignoreLimits: Bool = false) {
         self.width = width
         self.height = height
         self.fps = fps
@@ -27,6 +37,7 @@ public struct GpuStream: Equatable, Sendable {
         self.pearl = pearl
         self.supersamplingLevel = supersamplingLevel
         self.frameGenerationMultiplier = frameGenerationMultiplier
+        self.ignoreLimits = ignoreLimits
     }
 
     /// The sizes the benchmark runs at for this stream on `display`.
@@ -36,43 +47,55 @@ public struct GpuStream: Equatable, Sendable {
     }
 }
 
-/// Whether DELOS Pearl and DELOS Tide fit this stream on this device (``GpuFit``; Android `GpuVerdict`). `pearlFits` and
-/// `tideFits` are true while nothing was measured for these sizes yet (`measured` false): only a measurement greys an option out.
+/// How well DELOS Pearl and DELOS Tide fit this stream on this device (``GpuFit``; Android `GpuVerdict`, GpuFitStore.kt:49-75):
+/// `pearl` and `tide` are ``GpuFit/Fit/fits`` while nothing was measured for these sizes yet (`measured` false). ``pearlFits`` and
+/// ``tideFits`` say whether the option may run: anything but red, or red with the limits ignored (`ignoreLimits`); Tide never
+/// runs without room.
 public struct GpuVerdict: Equatable, Sendable {
-    public var pearlFits: Bool, tideRoom: Bool, tideFits: Bool, fps: Int, refreshHz: Int, lines: Int
-    /// A benchmark measured these sizes (GpuFitStore.kt:48).
+    public var pearl: GpuFit.Fit, tideRoom: Bool, tide: GpuFit.Fit, fps: Int, refreshHz: Int, lines: Int
+    /// A benchmark measured these sizes (GpuFitStore.kt:54).
     public var measured: Bool
-    /// Not measured yet and the benchmark for these sizes is running or waiting its turn (GpuFitStore.kt:49-50).
+    /// Not measured yet and the benchmark for these sizes is running or waiting its turn (GpuFitStore.kt:55-56).
     public var testing: Bool
+    public var ignoreLimits: Bool
 
-    public init(pearlFits: Bool, tideRoom: Bool, tideFits: Bool, fps: Int, refreshHz: Int, lines: Int, measured: Bool = true,
-                testing: Bool = false) {
-        self.pearlFits = pearlFits
+    public init(pearl: GpuFit.Fit, tideRoom: Bool, tide: GpuFit.Fit, fps: Int, refreshHz: Int, lines: Int, measured: Bool = true,
+                testing: Bool = false, ignoreLimits: Bool = false) {
+        self.pearl = pearl
         self.tideRoom = tideRoom
-        self.tideFits = tideFits
+        self.tide = tide
         self.fps = fps
         self.refreshHz = refreshHz
         self.lines = lines
         self.measured = measured
         self.testing = testing
+        self.ignoreLimits = ignoreLimits
     }
+
+    /// DELOS Pearl may run: not red, or red with the limits ignored.
+    public var pearlFits: Bool { pearl != .tooSlow || ignoreLimits }
+    /// DELOS Tide may run: it has room, and it is not red or the limits are ignored.
+    public var tideFits: Bool { tideRoom && (tide != .tooSlow || ignoreLimits) }
 
     /// The verdict of `stream` on `display` with the benchmark's `cost` (nil: not measured yet) and the measured `baseMs`.
     public static func of(_ stream: GpuStream, display: GpuDisplay, cost: GpuFit.Cost?, baseMs: Double) -> GpuVerdict {
         let room = GpuFit.tideRoom(fps: stream.fps, refreshHz: display.refreshHz)
-        let pearl = cost.map { GpuFit.pearlFits($0, baseMs: baseMs, fps: stream.fps) } ?? true
+        let pearl = cost.map { GpuFit.fit(GpuFit.pearlLoad($0, baseMs: baseMs, fps: stream.fps)) } ?? .fits
+        let pearlRuns = stream.pearl && (pearl != .tooSlow || stream.ignoreLimits)
         let tide = cost.map {
-            GpuFit.tideFits($0, baseMs: baseMs, fps: stream.fps, refreshHz: display.refreshHz,
-                            multiplier: stream.frameGenerationMultiplier, pearl: stream.pearl && pearl)
-        } ?? true
-        return GpuVerdict(pearlFits: pearl, tideRoom: room, tideFits: room && tide, fps: Int(stream.fps.rounded()),
-                          refreshHz: Int(display.refreshHz.rounded()), lines: stream.height, measured: cost != nil)
+            GpuFit.fit(GpuFit.tideLoad($0, baseMs: baseMs, fps: stream.fps, refreshHz: display.refreshHz,
+                                       multiplier: stream.frameGenerationMultiplier, pearl: pearlRuns))
+        } ?? .fits
+        return GpuVerdict(pearl: pearl, tideRoom: room, tide: room ? tide : .tooSlow, fps: Int(stream.fps.rounded()),
+                          refreshHz: Int(display.refreshHz.rounded()), lines: stream.height, measured: cost != nil,
+                          ignoreLimits: stream.ignoreLimits)
     }
 }
 
-/// The benchmark's result for a row: it fits, it does not, or the benchmark is still running (Android `GpuFitState`).
+/// The benchmark's result for a row: it fits, it is on the edge, it does not, or the benchmark is still running (Android
+/// `GpuFitState`, GpuFitStore.kt:77).
 public enum GpuFitState: Sendable {
-    case fits, tooSlow, testing
+    case fits, edge, tooSlow, testing
 }
 
 /// The benchmark's result as a row and its help show it: its `state` and the sentence that says so (Android `GpuFitNote`).
@@ -86,23 +109,26 @@ public struct GpuFitNote: Equatable, Sendable {
     }
 }
 
-/// This device's benchmark results (``GpuFit``; Android `GpuFitStore.kt`), kept until the app's version changes: the passes'
-/// cost per set of sizes and the base cost of a shown frame that streams measured. Settings runs the benchmark for sizes it
-/// has no cost for (``GpuBenchmark``) and greys out what does not fit; a stream starts without it (``apply(to:display:)``).
+/// This device's benchmark results (``GpuFit``; Android `GpuFitStore.kt`), kept until the benchmark's revision changes
+/// (``GpuFit/revision``): the passes' cost per set of sizes, the base cost of a shown frame that streams measured, and whether the
+/// device benchmark ran or was skipped. Settings runs the benchmark for sizes it has no cost for (``GpuBenchmark``) and greys out
+/// what does not fit; a stream starts without it (``apply(to:display:ignoreLimits:)``).
 public struct GpuFitStore: Sendable, Equatable {
     static let prefix = "gpuFit."
     static let costPrefix = prefix + "cost."
-    static let versionKey = prefix + "version"
+    static let revisionKey = prefix + "revision"
     static let baseSDR = prefix + "baseSdr", baseHDR = prefix + "baseHdr"
+    static let heatKey = prefix + "heat"
+    static let deviceBenchmarkKey = prefix + "deviceBenchmark", deviceBenchmarkSeenKey = prefix + "deviceBenchmarkSeen"
 
     private let suiteName: String?
 
-    public init(suiteName: String? = nil, version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") {
+    public init(suiteName: String? = nil, revision: Int = GpuFit.revision) {
         self.suiteName = suiteName
         let defaults = self.defaults
-        if defaults.string(forKey: Self.versionKey) != version {
+        if defaults.object(forKey: Self.revisionKey) as? Int != revision {
             for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.prefix) { defaults.removeObject(forKey: key) }
-            defaults.set(version, forKey: Self.versionKey)
+            defaults.set(revision, forKey: Self.revisionKey)
         }
     }
 
@@ -112,9 +138,33 @@ public struct GpuFitStore: Sendable, Equatable {
         defaults.string(forKey: Self.costPrefix + size.key).flatMap(GpuFit.Cost.init(encoded:))
     }
 
+    /// Keeps `cost` measured at `size`, slowed down by the device benchmark's ``heat`` when a single size was measured on its own
+    /// (GpuFitStore.kt:107).
     public func record(_ size: GpuFit.Size, _ cost: GpuFit.Cost) {
-        defaults.set(cost.encoded, forKey: Self.costPrefix + size.key)
+        defaults.set(GpuFit.slower(cost, heat).encoded, forKey: Self.costPrefix + size.key)
     }
+
+    /// Keeps a whole device benchmark (``GpuBenchmark/runAll(_:progress:)``): its costs (already slowed down by heat), how much
+    /// slower the warm chip was, and that it ran; earlier costs are dropped so every size is measured the same way
+    /// (GpuFitStore.kt:115).
+    public func recordDeviceBenchmark(_ costs: [String: GpuFit.Cost], heat: Double) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.costPrefix) { defaults.removeObject(forKey: key) }
+        for (key, cost) in costs { defaults.set(cost.encoded, forKey: Self.costPrefix + key) }
+        defaults.set(max(1, heat), forKey: Self.heatKey)
+        defaults.set(true, forKey: Self.deviceBenchmarkKey)
+        defaults.set(true, forKey: Self.deviceBenchmarkSeenKey)
+    }
+
+    /// How much slower the warm chip was in the last device benchmark (1 before one ran).
+    public var heat: Double { max(1, defaults.object(forKey: Self.heatKey) as? Double ?? 1) }
+
+    /// Whether the device benchmark ran with this revision.
+    public var deviceBenchmarkRan: Bool { defaults.bool(forKey: Self.deviceBenchmarkKey) }
+
+    /// Whether the device benchmark ran or was skipped with this revision: the start does not offer it again.
+    public var deviceBenchmarkSeen: Bool { defaults.bool(forKey: Self.deviceBenchmarkSeenKey) }
+
+    public func markDeviceBenchmarkSeen() { defaults.set(true, forKey: Self.deviceBenchmarkSeenKey) }
 
     /// The base cost of a shown frame that streams measured (`tenBit`: HDR), 0 when none did.
     public func base(tenBit: Bool) -> Double { defaults.double(forKey: tenBit ? Self.baseHDR : Self.baseSDR) }
@@ -128,14 +178,15 @@ public struct GpuFitStore: Sendable, Equatable {
         GpuVerdict.of(stream, display: display, cost: cost(stream.size(display)), baseMs: base(tenBit: stream.hdr))
     }
 
-    /// A stream starts with what Settings shows: DELOS Pearl or DELOS Tide greyed out for `options` do not run. Tide without
-    /// room runs, as it makes no frames there.
-    public func apply(to options: inout VideoRenderOptions, display: GpuDisplay) {
+    /// A stream starts with what Settings shows: DELOS Pearl or DELOS Tide greyed out for `options` do not run, unless the
+    /// benchmark's limits are ignored (`ignoreLimits`, ``GpuStream/ignoreLimitsKey``). Tide without room runs, as it makes no
+    /// frames there.
+    public func apply(to options: inout VideoRenderOptions, display: GpuDisplay, ignoreLimits: Bool) {
         let pearl = options.upscaler.enabled && options.upscaler.mode == .pearl
         let stream = GpuStream(
             width: options.streamWidth, height: options.streamHeight, fps: Double(options.frameRate), hdr: options.hdr, pearl: pearl,
             supersamplingLevel: options.upscaler.supersamplingLevel,
-            frameGenerationMultiplier: options.frameGeneration.enabled ? options.frameGeneration.multiplier : 1)
+            frameGenerationMultiplier: options.frameGeneration.enabled ? options.frameGeneration.multiplier : 1, ignoreLimits: ignoreLimits)
         let verdict = verdict(stream, display: display)
         if pearl && !verdict.pearlFits { options.upscaler.enabled = false }
         if options.frameGeneration.enabled && verdict.tideRoom && !verdict.tideFits { options.frameGeneration.enabled = false }

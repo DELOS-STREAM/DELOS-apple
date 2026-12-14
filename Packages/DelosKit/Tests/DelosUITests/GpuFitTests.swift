@@ -8,7 +8,7 @@ import Testing
 @Suite struct GpuFitSettingsTests {
     private let device = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 120, decodable: [.h264, .hevc])
     private let suite = "delos.tests.\(UUID().uuidString)"
-    private var store: GpuFitStore { GpuFitStore(suiteName: suite, version: "1") }
+    private var store: GpuFitStore { GpuFitStore(suiteName: suite) }
 
     private func settings(fps: Int = 120, mode: String = "pearl", on: Bool = true) -> StreamSettings {
         var settings = StreamSettings()
@@ -75,14 +75,14 @@ import Testing
 
     @Test func settingsTurnOffAPearlAndTideThatNoLongerFit() {
         var form = form(settings(fps: 60))
-        let fits = form.turnOffWhatDoesNotFit(GpuVerdict(pearlFits: true, tideRoom: true, tideFits: true, fps: 60, refreshHz: 120, lines: 1080))
+        let fits = form.turnOffWhatDoesNotFit(GpuVerdict(pearl: .fits, tideRoom: true, tide: .fits, fps: 60, refreshHz: 120, lines: 1080))
         #expect(!fits)
         // Not measured yet: nothing changes, except Tide without room
         let unmeasured = form.turnOffWhatDoesNotFit(
-            GpuVerdict(pearlFits: true, tideRoom: true, tideFits: true, fps: 60, refreshHz: 120, lines: 1080, measured: false))
+            GpuVerdict(pearl: .fits, tideRoom: true, tide: .fits, fps: 60, refreshHz: 120, lines: 1080, measured: false))
         #expect(!unmeasured)
         #expect(form.settings.bool(.upscaler))
-        let slow = form.turnOffWhatDoesNotFit(GpuVerdict(pearlFits: false, tideRoom: true, tideFits: false, fps: 60, refreshHz: 120, lines: 1440))
+        let slow = form.turnOffWhatDoesNotFit(GpuVerdict(pearl: .tooSlow, tideRoom: true, tide: .tooSlow, fps: 60, refreshHz: 120, lines: 1440))
         #expect(slow)
         #expect(!form.settings.bool(.upscaler))
         #expect(!FrameGenerationSettings(value: form.settings.text(.frameGeneration)).enabled)
@@ -96,11 +96,11 @@ import Testing
 
     @Test func aStreamStartsWithoutWhatDoesNotFit() {
         let sixty = settings(fps: 60)
-        measure(sixty, GpuFit.Cost(pearlMs: 15, tideFirstMs: 14, tideStepMs: 2.6, presentMs: 1))
+        measure(sixty, GpuFit.Cost(pearlMs: 16, tideFirstMs: 16, tideStepMs: 2.6, presentMs: 1))
         var options = VideoRenderOptions(streamWidth: 1920, streamHeight: 1080, frameRate: 60)
         options.upscaler = UpscalerSettings(enabled: true, mode: .pearl, supersamplingLevel: 1)
         options.frameGeneration = FrameGenerationSettings(enabled: true, multiplier: 2)
-        store.apply(to: &options, display: GpuDisplay(width: 1920, height: 1080, refreshHz: 120))
+        store.apply(to: &options, display: GpuDisplay(width: 1920, height: 1080, refreshHz: 120), ignoreLimits: false)
         #expect(!options.upscaler.enabled)
         #expect(!options.frameGeneration.enabled)
     }
@@ -116,10 +116,67 @@ import Testing
         #expect(form(hdr).gpuVerdict?.pearlFits == false)
     }
 
-    @Test func aNewAppVersionMeasuresAgain() {
+    @Test func onTheEdgeStaysAllowedAndSaysSoInYellow() {
+        let sixty = settings(fps: 60)
+        // Pearl 1 + 13 ms of a 16.7 ms frame (0.84); Tide alone 1 × 2 + 12 ms (0.84)
+        measure(sixty, GpuFit.Cost(pearlMs: 13, tideFirstMs: 12, tideStepMs: 1, presentMs: 1))
+        let verdict = form(sixty).gpuVerdict!
+        #expect(verdict.pearl == .edge)
+        #expect(verdict.pearlFits)
+        let size = L("help_gpu_stream_size", 1080, 60)
+        #expect(form(sixty).gpuFit(SettingKey.upscaler.rawValue) == GpuFitNote(state: .edge, text: L("help_note_gpu_pearl_edge", size)))
+        #expect(form(sixty).gpuFit(SettingKey.upscalerSupersampling.rawValue)?.state == .edge)
+        #expect(StreamSettingsForm.showsGpuFitDot(SettingKey.upscalerSupersampling.rawValue))
+        var tideAlone = sixty
+        tideAlone.set(.upscaler, .bool(false))
+        #expect(form(tideAlone).gpuFit(SettingKey.frameGeneration.rawValue) == GpuFitNote(state: .edge, text: L("help_note_gpu_tide_edge", size)))
+    }
+
+    @Test func ignoringTheLimitsLetsARedPearlAndTideRunTideWithoutRoomStillDoesNot() {
+        var ignoring = settings()
+        ignoring.set(.ignoreGpuFit, .bool(true))
+        let fast = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 240, decodable: [.h264, .hevc])
+        store.record(form(ignoring, device: fast).gpuSize!, GpuFit.Cost(pearlMs: 7.92, tideFirstMs: 10, tideStepMs: 2.6, presentMs: 1))
+        let verdict = form(ignoring, device: fast).gpuVerdict!
+        #expect(verdict.pearl == .tooSlow)
+        #expect(verdict.pearlFits)
+        #expect(verdict.tideFits)
+        // A red Pearl that is off can be turned on
+        var off = ignoring
+        off.set(.upscaler, .bool(false))
+        #expect(form(off, device: fast).catalogRow(SettingKey.upscaler.rawValue)?.enabled == true)
+        var options = VideoRenderOptions(streamWidth: 1920, streamHeight: 1080, frameRate: 120)
+        options.upscaler = UpscalerSettings(enabled: true, mode: .pearl, supersamplingLevel: 1)
+        options.frameGeneration = FrameGenerationSettings(enabled: true, multiplier: 2)
+        store.apply(to: &options, display: GpuDisplay(width: 1920, height: 1080, refreshHz: 240), ignoreLimits: true)
+        #expect(options.upscaler.enabled)
+        #expect(options.frameGeneration.enabled)
+        #expect(form(ignoring).gpuVerdict?.tideFits == false)
+    }
+
+    @Test func theDeviceBenchmarkReplacesEarlierCostsItsHeatSlowsLaterSingleSizesDown() {
+        let size = form(settings()).gpuSize!
+        var small = settings()
+        small.resolution = StreamResolution(width: 1280, height: 720)
+        let smallSize = form(small).gpuSize!
+        measure(small, GpuFit.Cost(pearlMs: 1, tideFirstMs: 1, tideStepMs: 1, presentMs: 1))
+        #expect(!store.deviceBenchmarkRan)
+        store.recordDeviceBenchmark([size.key: GpuFit.Cost(pearlMs: 4, tideFirstMs: 5, tideStepMs: 1, presentMs: 0.5)], heat: 1.2)
+        #expect(store.deviceBenchmarkRan)
+        #expect(store.cost(smallSize) == nil)
+        #expect(store.cost(size)?.pearlMs == 4)
+        measure(small, GpuFit.Cost(pearlMs: 5, tideFirstMs: 5, tideStepMs: 1, presentMs: 1))
+        #expect(abs((store.cost(smallSize)?.pearlMs ?? 0) - 6) < 0.001)
+    }
+
+    @Test func resultsOutliveAnAppUpdateANewBenchmarkRevisionMeasuresAgainAndOffersTheBenchmarkAgain() {
         measure(settings(), GpuFit.Cost(pearlMs: 7.92, tideFirstMs: 10, tideStepMs: 2.6, presentMs: 1))
-        let fresh = GpuFitStore(suiteName: suite, version: "2")
+        store.markDeviceBenchmarkSeen()
+        #expect(GpuFitStore(suiteName: suite).cost(form(settings()).gpuSize!) != nil)
+        #expect(GpuFitStore(suiteName: suite).deviceBenchmarkSeen)
+        let fresh = GpuFitStore(suiteName: suite, revision: GpuFit.revision + 1)
         #expect(fresh.cost(form(settings()).gpuSize!) == nil)
+        #expect(!fresh.deviceBenchmarkSeen)
     }
 
     @Test func pyroWaveGetsTheSameVerdict() {

@@ -107,6 +107,10 @@ enum SettingsCatalog {
                 CatalogChoice(value: "3", label: L("frame_generation_3x"), help: L("help_list_frame_generation_3")),
                 CatalogChoice(value: "4", label: L("frame_generation_4x"), help: L("help_list_frame_generation_4")),
             ])),
+            // Ignore benchmark limits (owner, 2026-12-14; preferences.xml checkbox_ignore_gpu_fit, SettingsCatalog.kt:181 icon)
+            CatalogSpec(
+                id: "checkbox_ignore_gpu_fit", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.warning,
+                label: L("title_ignore_gpu_fit"), help: L("help_checkbox_ignore_gpu_fit"), kind: .toggle),
             CatalogSpec(
                 id: "checkbox_use_virtual_display", tab: .display, category: "category_video_settings", section: L("category_video_settings"), icon: Symbols.screenShare,
                 label: L("title_checkbox_use_virtual_display"), help: L("help_checkbox_use_virtual_display"), kind: .toggle),
