@@ -159,25 +159,33 @@ private final class WheelScrollView: NSView {
         let delta = sideways ? wheel.dx : wheel.dy
         let lines = wheel.points ? delta / Motion.wheelLine : delta
         guard lines != 0 else { return false }
-        var view = content.hitTest(content.convert(location, from: nil))
         var target: NSScrollView?
         var down = !sideways
+        // The scroll views under the pointer, nearest first: those hit testing finds, else those whose frame holds the pointer
+        // (SwiftUI's hosting view takes the hit over a scroll view whose content draws outside its clip, the home screen's cover
+        // row, so hit testing alone found none there)
+        var hit: [NSScrollView] = []
+        var view = content.hitTest(content.convert(location, from: nil))
         while let current = view {
-            if let scroll = current as? NSScrollView {
-                if Self.limit(scroll, vertical: !sideways) > 0.5 {
-                    target = scroll
-                    break
-                }
-                // A plain wheel over a row that only scrolls sideways (the home screen's covers) scrolls it sideways (owner,
-                // 2026-12-14: a mouse has no sideways wheel). Only a row at least half the window wide: a small sideways
-                // scroller inside a list (a running text) must not take the list's wheel
-                if !sideways, Self.limit(scroll, vertical: false) > 0.5, scroll.frame.width >= content.bounds.width / 2 {
-                    target = scroll
-                    down = false
-                    break
-                }
-            }
+            if let scroll = current as? NSScrollView { hit.append(scroll) }
             view = current.superview
+        }
+        for scroll in hit.isEmpty ? Self.scrollViews(under: location, in: content) : hit {
+            // A scroll view scrolls along its longer axis only: the home screen's cover row is a little taller than its clip
+            // (the focus ring's room) but scrolls sideways, so its few vertical points are no vertical scroll
+            let along = Self.limit(scroll, vertical: !sideways), across = Self.limit(scroll, vertical: sideways)
+            if along > 0.5 && along >= across {
+                target = scroll
+                break
+            }
+            // A plain wheel over a row that only scrolls sideways (the home screen's covers) scrolls it sideways (owner,
+            // 2026-12-14: a mouse has no sideways wheel). Only a row at least half the window wide: a small sideways scroller
+            // inside a list (a running text) must not take the list's wheel
+            if !sideways, across > 0.5, across > along, scroll.frame.width >= content.bounds.width / 2 {
+                target = scroll
+                down = false
+                break
+            }
         }
         guard let target else { return false }
         if target !== scrollView || vertical != down || link == nil || abs(Self.offset(target, vertical: down) - expected) > 2 {
@@ -186,6 +194,18 @@ private final class WheelScrollView: NSView {
         // A positive delta scrolls back towards the content's start (the system's direction setting is in it already)
         spring.add(lines: -lines * boost.notch(-lines, at: CACurrentMediaTime()), limit: Self.limit(target, vertical: vertical))
         return true
+    }
+
+    /// The visible scroll views of [root] whose frame holds [location] (window coordinates), the smallest first.
+    private static func scrollViews(under location: NSPoint, in root: NSView) -> [NSScrollView] {
+        var found: [NSScrollView] = []
+        func visit(_ view: NSView) {
+            if view.isHiddenOrHasHiddenAncestor { return }
+            if let scroll = view as? NSScrollView, scroll.convert(scroll.bounds, to: nil).contains(location) { found.append(scroll) }
+            view.subviews.forEach(visit)
+        }
+        visit(root)
+        return found.sorted { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
     }
 
     private func begin(_ scroll: NSScrollView, vertical: Bool) {
