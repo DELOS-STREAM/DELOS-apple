@@ -581,6 +581,9 @@ struct TutorialStartButton: View {
     let label: String
     let icon: String
     let focused: Bool
+    /// Room round the capsule for the ring, its glow, the halo (they reach ~40 px out); 0: the caller's content area counts the
+    /// ring's reach (Android `TutorialStartButton(room)`).
+    var room = EndSize.buttonRoom
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -596,7 +599,7 @@ struct TutorialStartButton: View {
         .shadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
         .scaleEffect(focused ? 1.06 : 1)
         .animation(Motion.spring(Motion.focus), value: focused)
-        .padding(stage.px(44))
+        .padding(stage.px(room))
     }
 }
 
@@ -614,40 +617,74 @@ struct TutorialEndPage: View {
 
     static let doneID = "tutorial-done"
 
+    private var kicker: String { L(replay ? "tutorial_end_replay_kicker" : benchmarkNext ? "tutorial_end_benchmark_kicker" : "tutorial_end_kicker") }
+    private var title: String { L(replay ? "tutorial_end_replay" : benchmarkNext ? "tutorial_end_benchmark" : "tutorial_end") }
+    private var note: String { L(replay ? "tutorial_end_replay_note" : benchmarkNext ? "tutorial_end_benchmark_note" : "tutorial_end_note") }
+
     var body: some View {
-        VStack(spacing: 0) {
-            // The ring's glow reaches past its 200 px box
-            SuccessCheck(entrance: entrance)
-                .frame(width: stage.px(400), height: stage.px(400))
-                .frame(width: stage.px(200), height: stage.px(200))
-            TutorialKicker(text: L(replay ? "tutorial_end_replay_kicker" : benchmarkNext ? "tutorial_end_benchmark_kicker" : "tutorial_end_kicker"),
-                           color: tutorialGreen)
-                .padding(.top, stage.px(40))
-                .tutorialStagger(entrance, 400)
-            Text(L(replay ? "tutorial_end_replay" : benchmarkNext ? "tutorial_end_benchmark" : "tutorial_end"))
+        // The content area under and over the edges (Android EndPage, audit P1 #22); on a compact stage the Start button's ring
+        // counted in place of its 44 px room; the note no wider than the area
+        let room = stage.compact ? 0 : EndSize.buttonRoom
+        let area = stage.contentArea(.edge, .edge, reach: stage.compact ? EndSize.buttonReach : 0)
+        let side = stage.compact ? Compact.margin : 0
+        let width = stage.width - 2 * side - stage.safe.leading - stage.safe.trailing
+        let noteWidth = min(EndSize.noteMax, width)
+        func height(_ text: String, _ font: CTFont, _ w: Double) -> Double {
+            Double(DelosFonts.height(text, font, width: CGFloat(w * stage.scale))) / stage.scale
+        }
+        let fit = endPageFit(height: area.height, compactScale: stage.compactScale,
+                             kicker: height(kicker.uppercased(), DelosFonts.figtreeFont(stage.tpx(22), weight: 600), width),
+                             title: height(title, DelosFonts.unboundedFont(stage.tpx(stage.compact ? 60 : 84), weight: 700), width),
+                             note: height(note, DelosFonts.figtreeFont(stage.tpx(30)), noteWidth), buttonRoom: room)
+        let f = fit.gapScale
+        let small = fit.layout == .c
+        return VStack(spacing: 0) {
+            if small {
+                // C: the check in the kicker's row
+                HStack(spacing: stage.px(EndSize.smallRowGap)) {
+                    check(EndSize.checkSmall)
+                    TutorialKicker(text: kicker, color: tutorialGreen).tutorialStagger(entrance, 400)
+                }
+            } else {
+                check(fit.check)
+                TutorialKicker(text: kicker, color: tutorialGreen)
+                    .padding(.top, stage.px(EndSize.kickerGap * f))
+                    .tutorialStagger(entrance, 400)
+            }
+            Text(title)
                 .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 60 : 84), .bold))
                 .foregroundStyle(colors.text.color)
                 .multilineTextAlignment(.center)
-                .padding(.top, stage.px(20))
+                .padding(.top, stage.px(EndSize.titleGap * f))
                 .tutorialStagger(entrance, 480, rise: 40)
-            Text(L(replay ? "tutorial_end_replay_note" : benchmarkNext ? "tutorial_end_benchmark_note" : "tutorial_end_note"))
+            Text(note)
                 .font(DelosFonts.figtree(stage.tpx(30)))
                 .foregroundStyle(colors.text2.color)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: stage.px(1100))
-                .padding(.top, stage.px(22))
+                .frame(maxWidth: stage.px(noteWidth))
+                .padding(.top, stage.px(EndSize.noteGap * f))
                 .tutorialStagger(entrance, 560)
             FocusItem(id: Self.doneID, model: focus, action: onDone) { focused in
                 TutorialStartButton(label: L(replay ? "shell_hint_done" : benchmarkNext ? "tutorial_start_benchmark" : "tutorial_start"),
-                                    icon: replay ? Symbols.check : benchmarkNext ? Symbols.speed : Symbols.playArrow, focused: focused)
+                                    icon: replay ? Symbols.check : benchmarkNext ? Symbols.speed : Symbols.playArrow, focused: focused, room: room)
             }
-            .padding(.top, stage.px(16))
+            .padding(.top, stage.px(small ? EndSize.buttonGapSmall : max(EndSize.buttonGapMin, EndSize.buttonGap * f)))
             .tutorialStagger(entrance, 680, rise: 30)
         }
-        .padding(.horizontal, stage.px(48))
+        .padding(.leading, stage.px(side + stage.safe.leading))
+        .padding(.trailing, stage.px(side + stage.safe.trailing))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, stage.px(area.top))
+        .padding(.bottom, stage.px(area.bottom))
         .modifier(TutorialEntrance(value: $entrance))
         .onAppear { focus.focus(Self.doneID) }
+    }
+
+    /// The success check [diameter] px across; its glow reaches past its box (a frame twice its size inside it).
+    private func check(_ diameter: Double) -> some View {
+        SuccessCheck(entrance: entrance)
+            .frame(width: stage.px(2 * diameter), height: stage.px(2 * diameter))
+            .frame(width: stage.px(diameter), height: stage.px(diameter))
     }
 }
 
