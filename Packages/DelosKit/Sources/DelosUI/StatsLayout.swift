@@ -7,6 +7,9 @@ extension StreamMenuLayout {
     /// keeps it from the sides only and hangs from the top edge (StreamMenuLayout.kt:371-376, owner 2026-12-06).
     static let statsEdgeInset = 46.0
     static let statsCompactHeight = 64.0
+    /// The Compact notch in two lines on narrow stages (``CompactStatsFit``): 6 + two 52 px lines + 4, bottom corners 40.
+    static let statsCompactTwoLineHeight = 114.0
+    static let statsCompactTwoLineRadius = 40.0
     /// Full's width at text scale 1 (it grows with the text), and its height rolled up over the menu: 12 px padding, its
     /// header line (the 27 px drawn FPS) and 12 px.
     static let statsFullWidth = 660.0
@@ -128,4 +131,52 @@ struct StageBox: Equatable, Sendable {
     func shifted(dx: Double, dy: Double) -> StageBox {
         StageBox(left: left + dx, top: top + dy, right: right + dx, bottom: bottom + dy)
     }
+}
+
+/// The Compact notch's layout for the stage's width (Android `CompactStatsFit.kt`; audit P1 #24, owner 2026-12-15: prototype
+/// variant B, build/audit-protos/stats-notch). Today's one strip (sign, four pins, the running row) where the running row keeps
+/// ``minRun``; else two lines: the sign and the pins, the running row under them across the notch's full width. The pins take their
+/// short labels only where the long ones do not fit their line. Every part of the notch is at fixed stage px, so the interface size
+/// never changes the result.
+struct CompactStatsFit: Equatable, Sendable {
+    let twoLines: Bool
+    let shortPins: Bool
+
+    static let strip = CompactStatsFit(twoLines: false, shortPins: false)
+
+    /// The running row must keep at least this much of the strip, stage px, or it moves to its own line.
+    static let minRun = 200.0
+
+    /// The notch's height, stage px.
+    var height: Double { twoLines ? StreamMenuLayout.statsCompactTwoLineHeight : StreamMenuLayout.statsCompactHeight }
+
+    /// The radius of its two bottom corners, stage px: fully round for one line, ``StreamMenuLayout/statsCompactTwoLineRadius`` for two.
+    var radius: Double { twoLines ? StreamMenuLayout.statsCompactTwoLineRadius : StreamMenuLayout.statsCompactHeight / 2 }
+
+    /// The widest pinned readings a stream shows (120 fps, 12.3 ms, 45.6 ms, 0.00 %), in characters, in ``StatsMetric/pins`` order.
+    private static let pinValueChars = [7, 7, 7, 6]
+
+    /// JetBrains Mono's advance, em; glyphs it does not have (Japanese, Korean, Chinese) come from a fallback about one em wide.
+    private static func monoWidth(_ text: String, _ size: Double, spacing: Double = 0) -> Double {
+        text.unicodeScalars.reduce(0) { $0 + ($1.value >= 0x1100 ? 1 : 0.6) + spacing } * size
+    }
+
+    /// The sign (24 px Overlay icon, 10, its 15 px word) and the four pins (16 px label, 8, the 24 px reading; 20 apart).
+    private static func pinLine(_ sign: String, _ labels: [String]) -> Double {
+        let signWidth = 24 + 10 + monoWidth(sign, 15, spacing: 0.07)
+        let pins = labels.indices.reduce(0.0) { $0 + monoWidth(labels[$1], 16) + 8 + Double(pinValueChars[$1]) * 0.6 * 24 }
+            + 20 * Double(labels.count - 1)
+        return 2 * 28 + signWidth + 20 + 1 + 20 + pins
+    }
+
+    /// The layout of a notch [notchWidth] stage px wide (the stage less ``StreamMenuLayout/statsEdgeInset`` and the safe inset on
+    /// each side) for the sign's word [sign] and the pins' long [labels] and [short] labels (``StatsMetric/pins`` order).
+    static func fit(notchWidth: Double, sign: String, labels: [String], short: [String]) -> CompactStatsFit {
+        let line = pinLine(sign, labels)
+        if line + 20 + 1 + 20 + minRun <= notchWidth { return .strip }
+        return CompactStatsFit(twoLines: true, shortPins: line > notchWidth && pinLine(sign, short) < line)
+    }
+
+    /// The pins' short labels (``StatsMetric/pins`` order) for the two-line notch where the long ones do not fit.
+    static var shortLabels: [String] { ["FPS", L("stats_overlay_rtt"), L("stats_overlay_total_short"), L("stats_overlay_loss_short")] }
 }

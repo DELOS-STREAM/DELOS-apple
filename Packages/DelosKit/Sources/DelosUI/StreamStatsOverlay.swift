@@ -351,17 +351,28 @@ struct StreamStatsOverlay: View {
     /// The F notch at its fixed stage size (Android `CompactStrip`): a 64 px notch, labels 16 px, readings 22 px and the four
     /// pinned readings 24 px, each reading 8 px after its label. Every other reading the stream can have runs in one endless
     /// row (``StatsRow``). It does not grow with the interface scale.
+    /// The Compact notch's layout on this stage (``CompactStatsFit``): the notch is the stage less the edge inset and the safe inset
+    /// on each side.
+    private var compactFit: CompactStatsFit {
+        CompactStatsFit.fit(notchWidth: stage.width - 2 * M.statsEdgeInset - stage.safe.leading - stage.safe.trailing,
+                            sign: L("stats_overlay_sign"), labels: StatsMetric.pins.map { L(Self.labelKey($0)) },
+                            short: CompactStatsFit.shortLabels)
+    }
+
     private func compactPill(now: Double, readings: [String], labels: [String], shown: Set<StatsMetric>) -> some View {
         let px = { (value: Double) in stage.px(value) }
-        // CompactNotchShape (StatsOverlay.kt): square where it meets the top edge, fully round below
-        let round = px(M.statsCompactHeight) / 2
+        let fit = compactFit
+        let short = fit.shortPins ? CompactStatsFit.shortLabels : nil
+        // CompactNotchShape (StatsOverlay.kt): square where it meets the top edge, fully round below; two lines keep their bottom
+        // corners at the fit's radius
+        let round = px(fit.radius)
         let shape = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: round, bottomTrailingRadius: round, topTrailingRadius: 0)
         let grown = motion.pill.value(at: now)
         let visible = min(max(motion.readings.value(at: now), 0), 1)
         let sign = L("stats_overlay_sign")
         let groups = statsRow { shown.contains($0) }
 
-        func datum(_ metric: StatsMetric, pin: Bool) -> some View {
+        func datum(_ metric: StatsMetric, pin: Bool, shortLabel: String? = nil) -> some View {
             // With DELOS Tide the drawn pin reads the game's rate and the shown one, "FPS 60 / 120" (owner, 2026-12-10)
             let game = pin && metric == .drawn ? statistics.gameFPS : nil
             let tide = game != nil && statistics.renderingFPS != nil
@@ -370,7 +381,7 @@ struct StreamStatsOverlay: View {
                 : readings[metric.rawValue]
             let unavailable = text == "—"
             return HStack(spacing: px(8)) {
-                Text(verbatim: tide ? "FPS" : labels[metric.rawValue])
+                Text(verbatim: tide ? "FPS" : shortLabel ?? labels[metric.rawValue])
                     .font(DelosFonts.mono(px(16)))
                     .foregroundStyle((pin ? colors.accent : colors.text2).color)
                     .lineLimit(1)
@@ -391,7 +402,7 @@ struct StreamStatsOverlay: View {
         }
         func divider() -> some View { Rectangle().fill(colors.line.color).frame(width: px(1), height: px(28)) }
 
-        return HStack(spacing: px(20)) {
+        let signAndPins = Group {
             HStack(spacing: px(10)) {
                 Text(verbatim: Symbols.overlay)
                     .font(DelosFonts.symbol(px(24), filled: false))
@@ -406,12 +417,13 @@ struct StreamStatsOverlay: View {
             .allowsHitTesting(false)
             divider()
             HStack(spacing: px(20)) {
-                ForEach(StatsMetric.pins, id: \.self) { datum($0, pin: true) }
+                ForEach(Array(StatsMetric.pins.enumerated()), id: \.element) { i, metric in datum(metric, pin: true, shortLabel: short?[i]) }
             }
             .allowsHitTesting(false)
-            divider()
+        }
+        func runningRow(height: Double) -> some View {
             StatsRow(ticker: ticker, speed: reducedMotion ? 0 : px(Self.rowSpeed), hold: Self.rowHoldSeconds, fade: px(Self.rowFade),
-                     height: px(M.statsCompactHeight)) {
+                     height: px(height)) {
                 HStack(spacing: px(32)) {
                     ForEach(groups, id: \.section) { group in
                         Text(verbatim: pageTag(group.section).uppercased(with: locale))
@@ -426,10 +438,24 @@ struct StreamStatsOverlay: View {
                 .padding(.trailing, px(32))
             }
         }
+        // Where the running row would keep less than CompactStatsFit.minRun, two lines (audit P1 #24, owner 2026-12-15): 6 above, the
+        // sign and the pins on a 52 px line, the running row on the next 52 px line, 4 below (prototype stats-notch B)
+        let content = fit.twoLines
+            ? AnyView(VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: px(20)) { signAndPins }.frame(height: px(52))
+                runningRow(height: 52).frame(maxWidth: .infinity).frame(height: px(52))
+            }
+            .padding(.top, px(6)).padding(.bottom, px(4)))
+            : AnyView(HStack(spacing: px(20)) {
+                signAndPins
+                divider()
+                runningRow(height: M.statsCompactHeight)
+            })
+        return content
         .opacity(visible)
         .offset(y: -(1 - min(motion.readings.value(at: now), 1)) * px(Motion.rise))
         .padding(.horizontal, px(28))
-        .frame(maxWidth: .infinity, minHeight: px(M.statsCompactHeight), alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: px(fit.height), alignment: .leading)
         .background {
             ZStack {
                 // Frosted glass as Android's notch window (owner, 2026-12-06: Liquid Glass did not suit the notch; Full keeps it): the
@@ -447,7 +473,7 @@ struct StreamStatsOverlay: View {
         .overlay { shape.strokeBorder(colors.line.color, lineWidth: px(1)).mask { Rectangle().padding(.top, px(1)) }.allowsHitTesting(false) }
         // Appearing, the notch slides down out of the top edge on the popover spring, held at its place (it never leaves the
         // edge), then its readings slide in after it and fade; going, the reverse (StatsOverlay.kt)
-        .offset(y: -(1 - min(grown, 1)) * px(M.statsCompactHeight))
+        .offset(y: -(1 - min(grown, 1)) * px(fit.height))
         .opacity(grown > 0 ? 1 : 0)
         .padding(.leading, px(M.statsEdgeInset + stage.safe.leading))
         .padding(.trailing, px(M.statsEdgeInset + stage.safe.trailing))

@@ -2033,6 +2033,8 @@ stats_overlay_sharpen
 stats_overlay_rtt
 stats_overlay_variation
 stats_overlay_loss
+stats_overlay_total_short
+stats_overlay_loss_short
 stats_overlay_target
 stats_overlay_rate
 stats_overlay_repairs
