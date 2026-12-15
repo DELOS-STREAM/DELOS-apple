@@ -144,6 +144,68 @@ enum LetterPicker {
 
     /// The keys of one of the compact picker's rows: the alphabet runs on from the first row into the second.
     static func compactColumns(keys: Int) -> Int { max((keys + compactRows - 1) / compactRows, 1) }
+
+    /// How the picker's column fits the height its row leaves it on a non-compact stage (Android SettingsSearchText.kt
+    /// `LetterPicker.fit`; owner, 2026-12-15, prototype `build/audit-protos/search`, "B, then C"): ``Mode/today`` while the field, the
+    /// keys and the Space / Delete / Clear pills fit (with the pills' focus reach); else Delete and Clear stand as circles beside the
+    /// field, Space is the last key and the keys take what the height allows down to the ``minKey`` target (``Mode/beside``); below
+    /// that today's keys scroll up and down in a box of whole rows and a ``peek`` of the next, the pills under it (``Mode/scroll``).
+    /// The compact stage keeps its own picker.
+    enum Mode: Equatable, Sendable { case today, beside, scroll }
+
+    /// A ``Mode`` with its [key] edge, its [rows] of keys (Space's own row included), the [visible] rows of a scrolling box and whether
+    /// Space has a row of its own.
+    struct Fit: Equatable, Sendable {
+        let mode: Mode, key: Double, rows: Int, visible: Int, spaceRow: Bool
+
+        /// The height of the keys' box: all rows, or the visible ones and the peek of the next when they scroll.
+        var keysHeight: Double {
+            mode == .scroll && visible < rows ? Double(visible) * (key + gap) - gap + peek : Double(rows) * (key + gap) - gap
+        }
+    }
+
+    /// The least key (a touch target), the padding at both ends of a wide key's word (Space).
+    static let minKey = 64.0
+    static let widePadding = 24.0
+
+    /// ``Mode/beside``: the Delete and Clear circles (the pills' height), their gaps to the field and to each other (both focus
+    /// reaches and 8 px), the narrower field.
+    static let circle = 76.0
+    static let circleToField = 48.0
+    static let circleGap = 32.0
+    static let besideField = width - 2 * circle - circleToField - circleGap
+
+    /// ``Mode/scroll``: the part of the next row that shows under the last whole one, and the fade at a cut edge.
+    static let peek = 30.0
+    static let scrollFade = 24.0
+
+    /// The search field's height.
+    static let fieldHeight = 84.0
+
+    /// Today's column: the field, [rows] of keys [key] high, the pills and their focus reach.
+    static func columnHeight(rows: Int, key: Double) -> Double {
+        fieldHeight + fieldGap + Double(rows) * key + Double(rows - 1) * gap + pillsGap + FocusSpacing.pillHeight + FocusSpacing.pillReach()
+    }
+
+    /// The picker for [keys] keys in a column [height] stage px high, whose Space key's word and padding are [space] wide.
+    static func fit(keys: Int, height: Double, space: Double) -> Fit {
+        let columns = columns(keys: keys)
+        let key = keySize(columns: columns)
+        let rows = (keys + columns - 1) / columns
+        if columnHeight(rows: rows, key: key) <= height + 0.5 { return Fit(mode: .today, key: key, rows: rows, visible: rows, spaceRow: false) }
+        // Space follows the last letter, or starts a row of its own when the last row has no room for it
+        let last = keys - (rows - 1) * columns
+        func spaceRow(_ k: Double) -> Bool { last + Int(((max(space, k) + gap) / (k + gap)).rounded(.up)) > columns }
+        func keyFor(_ r: Int) -> Double { ((height - fieldHeight - fieldGap - Double(r - 1) * gap) / Double(r)).rounded(.down) }
+        var own = spaceRow(key)
+        var k = min(key, keyFor(rows + (own ? 1 : 0)))
+        own = spaceRow(max(k, minKey))
+        k = min(key, keyFor(rows + (own ? 1 : 0)))
+        if k >= minKey { return Fit(mode: .beside, key: k, rows: rows + (own ? 1 : 0), visible: rows + (own ? 1 : 0), spaceRow: own) }
+        let box = height - fieldHeight - fieldGap - pillsGap - FocusSpacing.pillHeight - FocusSpacing.pillReach()
+        let visible = min(max(Int(((box - peek + gap) / (key + gap)).rounded(.down)), 1), rows)
+        return Fit(mode: .scroll, key: key, rows: rows, visible: visible, spaceRow: false)
+    }
 }
 
 enum SettingsSearch {
@@ -231,6 +293,8 @@ struct SettingsSearchView: View {
     @Environment(\.reducedMotion) private var reduceMotion
     @FocusState private var editing: Bool
     @State private var typing = false
+    /// The height the wide picker's row leaves its column (stage px), for ``LetterPicker/fit(keys:height:space:)``.
+    @State private var pickerHeight = 0.0
 
     static let fieldID = "search-field"
     static let spaceID = "search-space"
@@ -271,7 +335,7 @@ struct SettingsSearchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: typing) { _, now in navigator.textEditing(now) }
         // The letters are a 2-D grid (with the compact layout's Space key in it): Up and Down keep the column
-        .onChange(of: [letters.count, compact ? 1 : 0], initial: true) { _, now in
+        .onChange(of: [letters.count, compact || pickerFit.mode == .beside ? 1 : 0], initial: true) { _, now in
             let keys = (0..<now[0]).map { AnyHashable(Self.letterID($0)) }
             focus.keepColumn(in: "search-letters", items: now[1] == 1 ? keys + [AnyHashable(Self.spaceID)] : keys)
         }
@@ -281,10 +345,21 @@ struct SettingsSearchView: View {
 
     // MARK: Wide
 
+    /// The picker's fit for the height its row leaves it (``LetterPicker/fit(keys:height:space:)``); today's until measured.
+    private var pickerFit: LetterPicker.Fit {
+        let keys = letters.count
+        guard pickerHeight > 0 else {
+            let columns = LetterPicker.columns(keys: keys)
+            let rows = (keys + columns - 1) / columns
+            return LetterPicker.Fit(mode: .today, key: LetterPicker.keySize(columns: columns), rows: rows, visible: rows, spaceRow: false)
+        }
+        // Space as a key: its word (the keys' 28 px SemiBold) and the wide key's padding
+        let word = Double(DelosFonts.width(L("settings_screen_search_space"), DelosFonts.figtreeFont(stage.tpx(28), weight: 600))) / stage.scale
+        return LetterPicker.fit(keys: keys, height: pickerHeight, space: word + 2 * LetterPicker.widePadding)
+    }
+
     private var wideBody: some View {
-        let keys = letters
-        let columns = LetterPicker.columns(keys: keys.count)
-        let size = LetterPicker.keySize(columns: columns)
+        let fit = pickerFit
         return VStack(alignment: .leading, spacing: 0) {
             Text(L("settings_screen_search_title"))
                 .font(DelosFonts.unbounded(stage.tpx(46)))
@@ -295,32 +370,43 @@ struct SettingsSearchView: View {
                 .padding(.top, stage.px(14))
                 .padding(.bottom, stage.px(32))
             HStack(alignment: .top, spacing: stage.px(70)) {
+                // The non-compact stage's letter picker in its 820 px column, laid out by LetterPicker.fit for the height its row leaves
+                // it: today's field, keys and Space / Delete / Clear pills; or Delete and Clear as circles beside the field and Space as
+                // the last key, the keys as large as the height allows (74 down to 64); or today's keys scrolling in their box
                 VStack(alignment: .leading, spacing: 0) {
-                    field(width: 790)
-                    VStack(alignment: .leading, spacing: stage.px(LetterPicker.gap)) {
-                        ForEach(Array(stride(from: 0, to: keys.count, by: columns)), id: \.self) { start in
-                            HStack(spacing: stage.px(LetterPicker.gap)) {
-                                ForEach(start..<min(start + columns, keys.count), id: \.self) { index in
-                                    letterKey(String(keys[index]), index: index, size: size)
-                                }
+                    switch fit.mode {
+                    case .today:
+                        field(width: 790)
+                        keyRows(fit).padding(.top, stage.px(LetterPicker.fieldGap))
+                        pills
+                    case .beside:
+                        HStack(spacing: 0) {
+                            field(width: LetterPicker.besideField)
+                            FocusItem(id: Self.deleteID, model: focus, action: delete) { focused in
+                                circle(Symbols.backspace, focused: focused, size: LetterPicker.circle)
                             }
+                            .accessibilityLabel(L("settings_screen_search_delete"))
+                            .padding(.leading, stage.px(LetterPicker.circleToField))
+                            FocusItem(id: Self.clearID, model: focus, action: clear) { focused in
+                                circle(Symbols.clear, focused: focused, size: LetterPicker.circle)
+                            }
+                            .accessibilityLabel(L("settings_screen_search_clear"))
+                            .padding(.leading, stage.px(LetterPicker.circleGap))
                         }
+                        keyRows(fit).padding(.top, stage.px(LetterPicker.fieldGap))
+                    case .scroll:
+                        field(width: 790)
+                        // The edges fade only while rows are beyond them
+                        FocusScroll(axis: .vertical, fades: FadeEdges(LetterPicker.scrollFade)) { keyRows(fit) }
+                            .focusable(false)
+                            .frame(height: stage.px(fit.keysHeight))
+                            .padding(.top, stage.px(LetterPicker.fieldGap))
+                        pills
                     }
-                    .padding(.top, stage.px(LetterPicker.fieldGap))
-                    HStack(spacing: stage.px(FocusSpacing.pillGap)) {
-                        FocusItem(id: Self.spaceID, model: focus, action: { type(" ") }) { focused in
-                            PillButton(label: L("settings_screen_search_space"), focused: focused)
-                        }
-                        FocusItem(id: Self.deleteID, model: focus, action: delete) { focused in
-                            PillButton(label: L("settings_screen_search_delete"), icon: Symbols.backspace, focused: focused)
-                        }
-                        FocusItem(id: Self.clearID, model: focus, action: clear) { focused in
-                            PillButton(label: L("settings_screen_search_clear"), icon: Symbols.clear, focused: focused)
-                        }
-                    }
-                    .padding(.top, stage.px(LetterPicker.pillsGap))
                 }
-                .frame(width: stage.px(820), alignment: .topLeading)
+                .frame(width: stage.px(LetterPicker.width), alignment: .topLeading)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .onGeometryChange(for: Double.self) { Double($0.size.height) / stage.scale } action: { pickerHeight = $0 }
                 VStack(alignment: .leading, spacing: 0) {
                     count.padding(.bottom, stage.px(16))
                     resultsList
@@ -329,6 +415,47 @@ struct SettingsSearchView: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
+    }
+
+    /// Nine keys to a row; a language with more than six rows of keys (Japanese kana) gets more, slightly smaller ones; beside the
+    /// field Space ends the keys (on a row of its own where the last row has no room for it).
+    private func keyRows(_ fit: LetterPicker.Fit) -> some View {
+        let keys = letters
+        let columns = LetterPicker.columns(keys: keys.count)
+        let starts = Array(stride(from: 0, to: keys.count, by: columns))
+        let besideSpace = fit.mode == .beside
+        return VStack(alignment: .leading, spacing: stage.px(LetterPicker.gap)) {
+            ForEach(starts, id: \.self) { start in
+                HStack(spacing: stage.px(LetterPicker.gap)) {
+                    ForEach(start..<min(start + columns, keys.count), id: \.self) { index in
+                        letterKey(String(keys[index]), index: index, size: fit.key)
+                    }
+                    if besideSpace && !fit.spaceRow && start == starts.last { wideSpaceKey(size: fit.key) }
+                }
+            }
+            if besideSpace && fit.spaceRow { wideSpaceKey(size: fit.key) }
+        }
+    }
+
+    private func wideSpaceKey(size: Double) -> some View {
+        FocusItem(id: Self.spaceID, model: focus, action: { type(" ") }) { focused in
+            spaceKey(focused: focused, size: size, ring: LetterPicker.ring)
+        }
+    }
+
+    private var pills: some View {
+        HStack(spacing: stage.px(FocusSpacing.pillGap)) {
+            FocusItem(id: Self.spaceID, model: focus, action: { type(" ") }) { focused in
+                PillButton(label: L("settings_screen_search_space"), focused: focused)
+            }
+            FocusItem(id: Self.deleteID, model: focus, action: delete) { focused in
+                PillButton(label: L("settings_screen_search_delete"), icon: Symbols.backspace, focused: focused)
+            }
+            FocusItem(id: Self.clearID, model: focus, action: clear) { focused in
+                PillButton(label: L("settings_screen_search_clear"), icon: Symbols.clear, focused: focused)
+            }
+        }
+        .padding(.top, stage.px(LetterPicker.pillsGap))
     }
 
     // MARK: Compact
@@ -406,14 +533,14 @@ struct SettingsSearchView: View {
         }
     }
 
-    private func spaceKey(focused: Bool, size: Double) -> some View {
+    private func spaceKey(focused: Bool, size: Double, ring: Double = LetterPicker.compactRing) -> some View {
         Text(L("settings_screen_search_space"))
             .font(DelosFonts.figtree(stage.tpx(28), .semibold))
             .foregroundStyle((focused ? colors.accent : colors.text).color)
             .lineLimit(1)
-            .padding(.horizontal, stage.px(24))
+            .padding(.horizontal, stage.px(LetterPicker.widePadding))
             .frame(minWidth: stage.px(size), minHeight: stage.px(size), maxHeight: stage.px(size))
-            .background(keyFace(focused, ring: LetterPicker.compactRing))
+            .background(keyFace(focused, ring: ring))
     }
 
     /// A key of the dense grid (``LetterPicker``): its plate, and when focused its ring in the main color inside its edge; it
