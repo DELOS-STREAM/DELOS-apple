@@ -5,6 +5,10 @@ import SwiftUI
 /// `#scr-create` (`CreateProfileScreen` in DELOS for Android): the sixteen avatars in circles, the name and Create.
 /// [editing] changes the current profile ([initial]) instead of creating one.
 ///
+/// Its layout is the first of ``CreateProfileFit/Layout`` that fits the content area (owner, 2026-12-15; prototype
+/// `build/layout-protos2/a/p3-profile.html`, A): today's rows of avatars where they fit, else all sixteen in one row that scrolls
+/// sideways, the name with Change name and Create / Save under it, or all three on one line. The parts are measured as drawn.
+///
 /// The name is shown in a pill that is not an input; "Change name" opens the profile name dialog (the one Rename profile
 /// uses), and when it is accepted the focus goes on to Create. Create without a name opens the dialog too.
 struct CreateProfileScreen: View {
@@ -14,6 +18,9 @@ struct CreateProfileScreen: View {
     let onDone: (_ name: String, _ avatar: Int) -> Void
     @State private var avatar: Int
     @State private var name: String
+    /// The avatar the focus last stood on: up from the name row in the one-row layouts goes back to it.
+    @State private var lastAvatar: Int
+    @State private var measured: [Part: CGSize] = [:]
     @Environment(\.stage) private var stage
 
     init(
@@ -25,6 +32,7 @@ struct CreateProfileScreen: View {
         self.actions = actions
         self.onDone = onDone
         _avatar = State(initialValue: Avatar.of(initial?.avatar ?? 0).index)
+        _lastAvatar = State(initialValue: Avatar.of(initial?.avatar ?? 0).index)
         _name = State(initialValue: initial?.name ?? L("firstrun_create_default_name"))
     }
 
@@ -39,31 +47,168 @@ struct CreateProfileScreen: View {
     private var columns: Int { AvatarGridLayout.columns(stage) }
 
     var body: some View {
-        // Change name and Create, one above the other, keep their focus clear of each other on a compact stage too
-        CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) {
-            Heading(
-                title: editing ? L("firstrun_create_edit_title") : L("firstrun_create_new_title"),
-                sub: editing ? L("firstrun_create_edit_note") : L("firstrun_create_new_note")
-            )
-            .staggerEntrance(index: 0)
-            avatarGrid
-            HStack(spacing: stage.px(stage.compact ? 44 : 24)) {
-                ValuePill(
-                    label: L("firstrun_create_name_label"), value: name, icon: Symbols.badge,
-                    placeholder: L("firstrun_create_name_placeholder"))
-                FocusItem(id: Self.changeNameID, model: focus, action: askName) { focused in
-                    PillButton(label: L("firstrun_create_change_name"), icon: Symbols.edit, focused: focused)
-                }
+        // The parts as drawn (measured hidden), the layout that fits the content area (CreateProfileFit, owner 2026-12-15)
+        let fit = parts.map { CreateProfileFit.choose($0, fitStage) }
+        ZStack {
+            switch fit?.layout {
+            case .today: today
+            case .row, .rowLine: oneRow(fit!)
+            case nil: EmptyView()
             }
-            .tvFocusSection()
-            FocusItem(id: "create", model: focus, action: submit) { focused in
-                PillButton(
-                    label: editing ? L("firstrun_create_save") : L("firstrun_create_create"),
-                    icon: Symbols.check, primary: true, focused: focused
-                )
-            }
-            .tvFocusSection()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false) }
+        .onChange(of: focus.focused) { _, now in
+            if let id = now as? String, id.hasPrefix("avatar-"), let index = Int(id.dropFirst(7)) { lastAvatar = index }
+        }
+    }
+
+    /// The parts once measured (stage px).
+    private var parts: CreateProfileFit.Parts? {
+        guard let heading = measured[.heading], let avatar = measured[.avatar], let name = measured[.name], let create = measured[.create],
+              let actions = measured[.actions] else { return nil }
+        return CreateProfileFit.Parts(heading: heading.height, avatar: avatar.height, name: name.height, nameWidth: name.width,
+                                      create: create.height, actions: actions.height, actionsWidth: actions.width)
+    }
+
+    private var fitStage: CreateProfileFit.Stage {
+        let reach = FocusSpacing.pillReach()
+        return CreateProfileFit.Stage(
+            compact: stage.compact, compactScale: stage.compactScale,
+            compactRowGap: max(CreateProfileFit.rowGap * stage.compactScale, AvatarGridLayout.rowGap(144 * stage.compactScale)),
+            areaToday: stage.contentArea().height, area: stage.contentArea(reach: reach).height,
+            width: stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - 2 * reach)
+    }
+
+    private enum Part: Hashable { case heading, avatar, name, create, actions }
+
+    /// The parts as drawn, for measuring only (`CreateSlot.PROBE`): the heading, an avatar with its name, the name row, Create / Save
+    /// and the one-line row.
+    private var probes: some View {
+        let first = Avatar.all[0]
+        return ZStack(alignment: .topLeading) {
+            measure(.heading) { Heading(title: title, sub: note) }
+            measure(.avatar) {
+                CircleItem(icon: first.icon, label: first.label, big: false, avatar: first, selected: false, diameter: 144, width: 184,
+                           labelGap: stage.compact ? AvatarGridLayout.labelGap(144 * stage.compactScale) : nil, focused: false)
+            }
+            measure(.name) { nameRow(measuring: true) }
+            measure(.create) { createButton(focused: false) }
+            measure(.actions) { actionRow(measuring: true) }
+        }
+    }
+
+    private func measure(_ part: Part, @ViewBuilder _ content: () -> some View) -> some View {
+        let k = stage.scale
+        return content()
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width / k, height: $0.size.height / k) } action: {
+                measured[part] = $0
+            }
+    }
+
+    private var title: String { editing ? L("firstrun_create_edit_title") : L("firstrun_create_new_title") }
+    private var note: String { editing ? L("firstrun_create_edit_note") : L("firstrun_create_new_note") }
+    private var buttonGap: Double { stage.compact ? 44 : 24 }
+
+    private var namePill: some View {
+        ValuePill(label: L("firstrun_create_name_label"), value: name, icon: Symbols.badge, placeholder: L("firstrun_create_name_placeholder"))
+    }
+
+    private func changeButton(focused: Bool) -> some View {
+        PillButton(label: L("firstrun_create_change_name"), icon: Symbols.edit, focused: focused)
+    }
+
+    private func createButton(focused: Bool) -> some View {
+        PillButton(label: editing ? L("firstrun_create_save") : L("firstrun_create_create"), icon: Symbols.check, primary: true, focused: focused)
+    }
+
+    /// The name as it is (not an input) and the button that opens the dialog; D-pad: avatars, Change name, Create / Save.
+    @ViewBuilder private func nameRow(measuring: Bool = false, moves: [FocusDirection: AnyHashable] = [:]) -> some View {
+        HStack(spacing: stage.px(buttonGap)) {
+            namePill
+            if measuring {
+                changeButton(focused: false)
+            } else {
+                FocusItem(id: Self.changeNameID, model: focus, moves: moves, action: askName) { changeButton(focused: $0) }
+            }
+        }
+    }
+
+    /// The name, Change name and Create / Save on one line (the buttons keep the focus rule's gap).
+    @ViewBuilder private func actionRow(measuring: Bool = false, up: AnyHashable? = nil) -> some View {
+        HStack(spacing: stage.px(max(buttonGap, CreateProfileFit.floor))) {
+            namePill
+            if measuring {
+                changeButton(focused: false)
+                createButton(focused: false)
+            } else {
+                FocusItem(id: Self.changeNameID, model: focus, moves: up.map { [.up: $0] } ?? [:], action: askName) { changeButton(focused: $0) }
+                FocusItem(id: "create", model: focus, moves: up.map { [.up: $0] } ?? [:], action: submit) { createButton(focused: $0) }
+            }
+        }
+    }
+
+    /// Today's layout (``CreateProfileFit/Layout/today``): the avatars in rows of eight (a compact stage four, its column scrolling),
+    /// the name row and Create / Save, centred.
+    private var today: some View {
+        // Change name and Create, one above the other, keep their focus clear of each other on a compact stage too
+        CenterColumn(gap: CreateProfileFit.designGap, minGap: FocusSpacing.pillLineGap) {
+            Heading(title: title, sub: note)
+                .staggerEntrance(index: 0)
+            avatarGrid
+            nameRow()
+                .tvFocusSection()
+            FocusItem(id: "create", model: focus, action: submit) { createButton(focused: $0) }
+                .tvFocusSection()
+        }
+    }
+
+    /// The one-row layouts (``CreateProfileFit/Layout/row``, ``CreateProfileFit/Layout/rowLine``; owner, 2026-12-15; `OneRow`): the
+    /// heading, all avatars in one row scrolling sideways (the focused one kept in view, the cut edges fading over 52 px; ← → wrap at
+    /// the ends), then the name row and Create / Save, or all three on one line; [fit]'s gap between them, centred in the content area
+    /// with the buttons' focus reach. Down from an avatar: Change name; up from the name row: the avatar the focus came from.
+    private func oneRow(_ fit: CreateProfileFit.Fit) -> some View {
+        let back = Self.avatarID(lastAvatar)
+        let n = Avatar.all.count
+        return VStack(spacing: stage.px(fit.gap)) {
+            Heading(title: title, sub: note)
+                .staggerEntrance(index: 0)
+            FocusScroll(axis: .horizontal, fades: FadeEdges(52), bleed: 40) {
+                HStack(alignment: .top, spacing: stage.px(stage.compact ? AvatarGridLayout.compactGap : AvatarGridLayout.wideGap)) {
+                    ForEach(Avatar.all) { a in
+                        var moves: [FocusDirection: AnyHashable] = [.down: AnyHashable(Self.changeNameID)]
+                        let _ = {
+                            if a.index == 0 { moves[.left] = Self.avatarID(n - 1) }
+                            if a.index == n - 1 { moves[.right] = Self.avatarID(0) }
+                        }()
+                        FocusItem(id: Self.avatarID(a.index), model: focus, moves: moves, action: { pick(a.index) }) { focused in
+                            CircleItem(icon: a.icon, label: a.label, big: false, avatar: a, selected: a.index == avatar, diameter: 144, width: 184,
+                                       labelGap: stage.compact ? AvatarGridLayout.labelGap(144 * stage.compactScale) : nil, focused: focused)
+                        }
+                        .staggerEntrance(index: min(a.index + 1, Motion.staggerCap))
+                    }
+                }
+                .glideRingHost(focusScale: 1.16)
+                .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 52))
+            }
+            .scrollClipDisabled()
+            if fit.layout == .rowLine {
+                actionRow(up: back)
+                    .tvFocusSection()
+            } else {
+                // Right from Change name goes on to Create / Save under it, as down does
+                nameRow(moves: [.up: back, .right: AnyHashable("create")])
+                    .tvFocusSection()
+                FocusItem(id: "create", model: focus, moves: [.up: AnyHashable(Self.changeNameID)], action: submit) { createButton(focused: $0) }
+                    .tvFocusSection()
+            }
+        }
+        .entranceScope()
+        // Measured at its full height: a block taller than the area overflows visibly instead of clipping its children
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentAreaPadding(reach: FocusSpacing.pillReach())
     }
 
     /// All avatars in rows. Up and down move to the same column; left at the start of a row and right at its end

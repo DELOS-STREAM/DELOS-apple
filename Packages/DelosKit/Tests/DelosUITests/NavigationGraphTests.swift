@@ -72,7 +72,9 @@ import Testing
         })
         for editing in [false, true] {
             report(await audit(
-                Case(name: "create profile editing=\(editing)", initial: "\(CreateProfileScreen.avatarID(0))", minItems: 18), on: d,
+                Case(name: "create profile editing=\(editing)", initial: "\(CreateProfileScreen.avatarID(0))", minItems: 18,
+                     // One row of avatars that scrolls sideways where two rows do not fit (CreateProfileFit)
+                     scrolled: { $0.hasPrefix("avatar-") }), on: d,
                 build: { _ in FocusModel(initial: CreateProfileScreen.avatarID(0)) }
             ) { fx, focus in
                 CreateProfileScreen(editing: editing, initial: editing ? fx.profiles.current : nil, focus: focus, actions: fx.actions) { _, _ in }
