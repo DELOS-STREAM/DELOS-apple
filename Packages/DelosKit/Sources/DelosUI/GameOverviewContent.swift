@@ -268,15 +268,17 @@ enum OverviewNavigation {
         BundledArtwork.kind(app) == nil && hasDetails
     }
 
-    /// The section line: a focused section scrolls so its top stands this far below the page's top (under the status bar).
-    static let sectionAnchor = 132.0
+    /// Where a section comes to rest under the view's top (Android OverviewHeaderFit.kt `overviewSectionAnchor`): the content
+    /// area's top, the status bar zoomed by the interface size and the rule's 64 px under it, so a heading never sits in the gap
+    /// under the status bar (it rested a fixed 132 px under the top).
+    static func sectionAnchor(_ stage: Stage) -> Double { stage.contentArea(.statusBar, .hintBar).top }
 
     /// Where the page scrolls to for an item of [section] whose top is [sectionTop] and height [sectionHeight] (page
     /// pixels), the item itself at [itemTop]/[itemHeight], in a viewport [viewport] high: the header scrolls the page
-    /// back to its top; a section taller than the viewport reveals the item with a margin; any other puts the section on
-    /// the line. Never past [maximum].
+    /// back to its top; a section taller than the viewport reveals the item with a margin; any other comes to rest [anchor]
+    /// under the view's top (``sectionAnchor(_:)``). Never past [maximum].
     static func scrollTarget(header: Bool, sectionTop: Double, sectionHeight: Double, itemTop: Double, itemHeight: Double,
-                             viewport: Double, maximum: Double, current: Double) -> Double {
+                             viewport: Double, maximum: Double, current: Double, anchor: Double) -> Double {
         if header { return 0 }
         let target: Double
         if sectionHeight > viewport - 260 {
@@ -285,7 +287,7 @@ enum OverviewNavigation {
             else if itemTop + itemHeight + margin > current + viewport { target = itemTop + itemHeight + margin - viewport }
             else { target = current }
         } else {
-            target = sectionTop - sectionAnchor
+            target = sectionTop - anchor
         }
         return min(max(target, 0), max(maximum, 0))
     }
@@ -512,4 +514,29 @@ enum OverviewMotion {
         let width = max(box.width, box.height * a)
         return CGSize(width: width, height: width / a)
     }
+}
+
+/// The game overview's compact sections (Android OverviewHeaderFit.kt `OverviewSize` and its helpers; audit P1 #9, prototype
+/// `build/audit-protos/overview` C), stage px: About stacks its facts card under the summary where the summary would get less than
+/// ``aboutSummaryMin`` beside it; Details keeps two columns while each has ``detailsColumnMin``; Your streaming stacks its three parts
+/// where one would get less than ``streamingPartMin``. The page's own width decides, so 16:9 and every wider page keep today's.
+enum OverviewSize {
+    static let aboutSummaryMin = 640.0
+    static let factsW = 560.0
+    static let factsStackedMax = 760.0
+    static let aboutGap = 56.0
+    static let detailsColumnMin = 380.0
+    static let detailsGap = 64.0
+    static let cardPad = 40.0
+    static let streamingPartMin = 420.0
+    static let streamingGap = 48.0
+
+    /// About: the facts card stacks under the summary when the summary would get less than ``aboutSummaryMin`` beside it.
+    static func aboutStacked(_ width: Double) -> Bool { width - aboutGap - factsW < aboutSummaryMin }
+
+    /// Details: two columns while each keeps ``detailsColumnMin`` inside the card, else one.
+    static func detailsColumns(_ width: Double) -> Int { (width - 2 * cardPad - detailsGap) / 2 >= detailsColumnMin ? 2 : 1 }
+
+    /// Your streaming: its three parts stack when one would get less than ``streamingPartMin``.
+    static func streamingStacked(_ width: Double) -> Bool { (width - 2 * cardPad - 2 * streamingGap) / 3 < streamingPartMin }
 }

@@ -136,11 +136,28 @@ import Testing
 
     @Test func focusedSectionScrollsToItsLine() {
         typealias N = OverviewNavigation
-        #expect(N.scrollTarget(header: true, sectionTop: 0, sectionHeight: 0, itemTop: 0, itemHeight: 0, viewport: 1440, maximum: 5000, current: 800) == 0)
-        #expect(N.scrollTarget(header: false, sectionTop: 1400, sectionHeight: 400, itemTop: 1500, itemHeight: 76, viewport: 1440, maximum: 5000, current: 0) == 1400 - N.sectionAnchor)
+        #expect(N.scrollTarget(header: true, sectionTop: 0, sectionHeight: 0, itemTop: 0, itemHeight: 0, viewport: 1440, maximum: 5000, current: 800, anchor: 168) == 0)
+        #expect(N.scrollTarget(header: false, sectionTop: 1400, sectionHeight: 400, itemTop: 1500, itemHeight: 76, viewport: 1440, maximum: 5000, current: 0, anchor: 176.8) == 1400 - 176.8)
         // A section taller than the viewport reveals the item with a margin instead
-        #expect(N.scrollTarget(header: false, sectionTop: 1400, sectionHeight: 1500, itemTop: 2600, itemHeight: 200, viewport: 1080, maximum: 5000, current: 1300) == 2600 + 200 + 160 - 1080)
-        #expect(N.scrollTarget(header: false, sectionTop: 4900, sectionHeight: 300, itemTop: 4900, itemHeight: 76, viewport: 1080, maximum: 4000, current: 0) == 4000)
+        #expect(N.scrollTarget(header: false, sectionTop: 1400, sectionHeight: 1500, itemTop: 2600, itemHeight: 200, viewport: 1080, maximum: 5000, current: 1300, anchor: 168) == 2600 + 200 + 160 - 1080)
+        #expect(N.scrollTarget(header: false, sectionTop: 4900, sectionHeight: 300, itemTop: 4900, itemHeight: 76, viewport: 1080, maximum: 4000, current: 0, anchor: 168) == 4000)
+    }
+
+    /// Android audit P2 #6: a section rested 132 px under the top, inside the 64 px gap under the status bar at 120 %; it rests at
+    /// the content area's top now, at every interface size.
+    @Test func aSectionRestsAtTheContentAreasTop() {
+        for s in [1.0, 1.2, 1.3] {
+            let stage = Stage(size: CGSize(width: 1920, height: 1080), textScale: s)
+            #expect(abs(OverviewNavigation.sectionAnchor(stage) - ((104 - 10) * s + 64)) < 0.01)
+        }
+    }
+
+    /// Android OverviewHeaderFit's compact sections: the page's width decides, 16:9's page keeps today's sections.
+    @Test func compactSectionsStackOnlyWhereTheyLackRoom() {
+        #expect(!OverviewSize.aboutStacked(1620) && OverviewSize.detailsColumns(1620) == 2 && !OverviewSize.streamingStacked(1620))
+        #expect(OverviewSize.aboutStacked(1100))
+        #expect(OverviewSize.detailsColumns(900) == 1 && OverviewSize.detailsColumns(904) == 2)
+        #expect(OverviewSize.streamingStacked(1400) && !OverviewSize.streamingStacked(1436))
     }
 
     @Test func flightRunsFromTheCardToTheSlot() {

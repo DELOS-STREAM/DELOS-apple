@@ -364,7 +364,8 @@ struct GameOverview: View {
             let itemTop = frame.map { ($0.minY - globalTop + session.scroll) / k } ?? sectionFrame.minY / k
             target = OverviewNavigation.scrollTarget(
                 header: false, sectionTop: sectionFrame.minY / k, sectionHeight: sectionFrame.height / k,
-                itemTop: itemTop, itemHeight: (frame?.height ?? 0) / k, viewport: stage.height, maximum: .infinity, current: session.scroll / k)
+                itemTop: itemTop, itemHeight: (frame?.height ?? 0) / k, viewport: stage.height, maximum: .infinity, current: session.scroll / k,
+                anchor: OverviewNavigation.sectionAnchor(stage))
         } else {
             target = 0
         }
@@ -576,8 +577,15 @@ struct GameOverview: View {
         }
     }
 
+    /// The page's content width (the stage less its 150 px sides).
+    private var pageWidth: Double { stage.width - 300 - stage.safe.leading - stage.safe.trailing }
+
     private func about(_ content: OverviewContent) -> some View {
-        HStack(alignment: .top, spacing: stage.px(56)) {
+        // The facts card stacks under the summary where the summary would get less than 640 beside it (OverviewSize.aboutStacked)
+        let stacked = OverviewSize.aboutStacked(pageWidth)
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(OverviewSize.aboutGap)))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: stage.px(OverviewSize.aboutGap)))
+        return layout {
             VStack(alignment: .leading, spacing: 0) {
                 // The summary and the opened storyline are one text: the focus ring takes both in (owner, 2026-12-14: it framed
                 // the summary alone; GameOverview.kt AboutSection)
@@ -621,7 +629,8 @@ struct GameOverview: View {
                     }
                     .padding(.horizontal, stage.px(40))
                     .padding(.vertical, stage.px(36))
-                    .frame(width: stage.px(560), alignment: .leading)
+                    .frame(width: stacked ? nil : stage.px(OverviewSize.factsW), alignment: .leading)
+                    .frame(maxWidth: stacked ? stage.px(OverviewSize.factsStackedMax) : nil, alignment: .leading)
                     .background(OverviewCard())
                 } action: {}
             }
@@ -654,7 +663,10 @@ struct GameOverview: View {
     private func detailsCard(_ content: OverviewContent) -> some View {
         let candidate = metadata.data(for: session.app)?.candidate
         return OverviewFocusable(id: OverviewNavigation.details, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: stage.px(64), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
+            // Two columns while each keeps 380 inside the card (OverviewSize.detailsColumns)
+            LazyVGrid(columns: OverviewSize.detailsColumns(pageWidth) == 2
+                        ? [GridItem(.flexible(), spacing: stage.px(OverviewSize.detailsGap), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)]
+                        : [GridItem(.flexible(), alignment: .topLeading)],
                       alignment: .leading, spacing: stage.px(30)) {
                 ForEach(content.groups, id: \.kind) { group in
                     VStack(alignment: .leading, spacing: stage.px(12)) {
@@ -715,8 +727,11 @@ struct GameOverview: View {
         let share = OverviewContent.completionShare(streamedSeconds: playtime.totalSeconds, completionSeconds: completion)
         let running = hosts.host(session.hostID).map { $0.runningAppID == session.app.id } ?? false
         let on = session.streamingOn
+        // The three parts stack where one would get less than 420 (OverviewSize.streamingStacked)
+        let layout = OverviewSize.streamingStacked(pageWidth) ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(OverviewSize.streamingGap)))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: stage.px(OverviewSize.streamingGap)))
         return OverviewFocusable(id: OverviewNavigation.streaming, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-            HStack(alignment: .bottom, spacing: stage.px(48)) {
+            layout {
                 VStack(alignment: .leading, spacing: 0) {
                     eyebrow(texts.eyebrowTime, accent: true)
                     HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
