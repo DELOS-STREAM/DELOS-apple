@@ -318,6 +318,11 @@ struct HomeScreen: View {
             launcher.canOpen = { [metadata] app in metadata.hasOverview(app) }
             launcher.isFocused = { [focus] app in focus.focused == AnyHashable(GameLibrary.id(app)) }
             launcher.open = { app, release in openOverview(app, release: release) }
+            // The card at rest as its row lays it now: the flight back reads it in every frame (Android a109add1f)
+            launcher.restMoved = { id in
+                guard let session = overview, session.app.id == id, session.back != nil, let rest = cardFrame(session.app) else { return }
+                session.targets.rest = rest
+            }
         }
         .onAppear { navigator.takeInput(focus) { command in capture(command) } }
         .onDisappear {
@@ -385,9 +390,13 @@ struct HomeScreen: View {
         let session = OverviewSession(hostID: hostID, app: app, coverID: AnyHashable(GameLibrary.id(app)), source: source,
                                       details: metadata.details(for: app))
         session.back = cardFrame(app)
+        // Where the header's cover will be (its fit for this stage and game), so the flight heads there from its first frame
+        session.headerSlot = OverviewMotion.headerSlot(stage, OverviewHeaderMeasure.fit(
+            stage: stage, app: app, content: session.details.map { OverviewContent(details: $0, library: listed, region: Locale.current.region?.identifier) },
+            data: metadata.data(for: app)))
         session.fromOpacity = reducedMotion ? 1 : release?.opacity ?? 1
         let velocity = release.map {
-            OverviewMotion.openVelocity(velocityY: $0.velocityY, from: source, to: OverviewMotion.headerSlot(stage), lift: stage.px(OverviewMotion.arc))
+            OverviewMotion.openVelocity(velocityY: $0.velocityY, from: source, to: session.headerSlot ?? OverviewMotion.headerSlot(stage, .today), lift: stage.px(OverviewMotion.arc))
         } ?? 0
         let apps = LibraryFilter.apply(filters, to: listed) { metadata.data(for: $0) }
         let selectedIndex = apps.firstIndex(where: { $0.id == app.id }) ?? 0
@@ -496,7 +505,7 @@ struct HomeScreen: View {
                 session.flightFrom = art.cachedCard(hostID: hostID, app: session.app, wide: session.wide)
                 if let release, !reducedMotion {
                     let handoff = OverviewMotion.pullHandoff(
-                        slot: OverviewMotion.headerSlot(stage), pull: release.pull, scale: OverviewMotion.pullScale(release.pull / stage.scale),
+                        slot: session.headerSlot ?? OverviewMotion.headerSlot(stage, .today), pull: release.pull, scale: OverviewMotion.pullScale(release.pull / stage.scale),
                         speed: release.speed, card: back)
                     session.flightSlot = handoff.frame
                     velocity = handoff.velocity

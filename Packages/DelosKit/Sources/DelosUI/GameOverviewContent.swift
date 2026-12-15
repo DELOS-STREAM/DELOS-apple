@@ -7,8 +7,10 @@ import Foundation
 /// what the app already knows (streaming time, HowLongToBeat, HDR): every section and row that has nothing to show is left
 /// out, so a game with sparse data looks complete rather than broken.
 struct OverviewContent: Equatable {
+    /// The sections of the page below the header, in order. [glance]: the ratings and the stat row under a compact header
+    /// (``OverviewHeaderFit/compact``), shown by the page, never listed by ``sections``.
     enum Section: String, CaseIterable, Equatable, Sendable {
-        case about, media, details, streaming, links, similar
+        case glance, about, media, details, streaming, links, similar
     }
 
     struct Rating: Equatable {
@@ -230,6 +232,8 @@ enum OverviewNavigation {
     static let facts = "ov-facts"
     static let details = "ov-details"
     static let streaming = "ov-streaming"
+    /// The glance strip's ratings under a compact header (``OverviewHeaderFit/compact``).
+    static let glance = "ov-glance"
     static func media(_ index: Int) -> String { "ov-media-\(index)" }
     static func link(_ index: Int) -> String { "ov-link-\(index)" }
     static func similar(_ index: Int) -> String { "ov-similar-\(index)" }
