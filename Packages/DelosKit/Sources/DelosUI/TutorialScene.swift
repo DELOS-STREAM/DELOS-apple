@@ -98,8 +98,8 @@ struct TutorialScene: View {
             .overlay {
                 HStack(spacing: stage.px(30)) {
                     ForEach(Array(TutorialCovers.hues.prefix(4).enumerated()), id: \.offset) { _, hue in
-                        PlaceholderArt(hue: hue, hue2: hue + 40, icon: Symbols.sportsEsports, title: L("tutorial_game"))
-                            .frame(width: stage.px(HomeCompact.tile * 0.62), height: stage.px(HomeCompact.coverHeight * 0.62))
+                        PlaceholderArt(tutorialCover: hue, scale: TutorialCovers.strip)
+                            .frame(width: stage.px(HomeCompact.tile * TutorialCovers.strip), height: stage.px(HomeCompact.coverHeight * TutorialCovers.strip))
                             .clipShape(RoundedRectangle(cornerRadius: stage.px(18), style: .continuous))
                     }
                 }
@@ -240,7 +240,7 @@ struct TutorialScene: View {
 }
 
 /// Covers at the library's look (placeholder art and the real focus), wired per lesson (`CoverRow`).
-private struct TutorialCovers: View {
+struct TutorialCovers: View {
     let lesson: Tutorial.Lesson
     let flow: TutorialFlow
     let focus: FocusModel
@@ -250,7 +250,10 @@ private struct TutorialCovers: View {
     @Environment(\.stage) private var stage
 
     static let hues = [205.0, 265, 320, 20, 150]
-    private static let scale = 0.78
+    /// The demo covers' sizes: [row] the lessons' cover row, [strip] the small strip behind the menus; fractions of Home's
+    /// full-size cover (Android `TutorialScreen.kt · TutorialCovers`).
+    static let row = 0.78, strip = 0.62
+    private static let scale = row
     private var tile: Double { HomeCompact.tile * Self.scale }
     private var height: Double { HomeCompact.coverHeight * Self.scale }
     private var gap: Double { HomeCompact.coverGap * Self.scale }
@@ -310,7 +313,7 @@ private struct TutorialCovers: View {
             }
         ) { focused in
             ZStack(alignment: .bottom) {
-                PlaceholderArt(hue: Self.hues[i], hue2: Self.hues[i] + 40, icon: Symbols.sportsEsports, title: L("tutorial_game"))
+                PlaceholderArt(tutorialCover: Self.hues[i], scale: Self.scale)
                 if focused && opens && !flow.success {
                     GameInfoHint(kind: ControllerGlyphs.shared.kind, onOpen: { complete() })
                 }
@@ -456,5 +459,15 @@ private struct TutorialDrag: ViewModifier {
             content.gesture(enabled ? gesture : nil)
         }
         #endif
+    }
+}
+
+extension PlaceholderArt {
+    /// A demo cover's placeholder art, its title set as Home's covers set theirs at [scale] (``CoverTitle``): it breaks only
+    /// between words (Android `TutorialScreen.kt · TutorialCover`).
+    init(tutorialCover hue: Double, scale: Double) {
+        let title = CoverTitle.of(scale)
+        self.init(hue: hue, hue2: hue + 40, icon: Symbols.sportsEsports, title: L("tutorial_game"),
+                  titleSize: title.size, titleInset: title.inset, titleBottom: title.bottom, titleFit: title.fit)
     }
 }

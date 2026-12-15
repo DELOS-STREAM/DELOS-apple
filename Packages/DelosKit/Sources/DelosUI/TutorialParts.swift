@@ -351,12 +351,23 @@ struct TutorialChoiceCard: View {
     let badge: String?
     let focused: Bool
     var scale = 1.0
+    /// A compact stage's stacked card: its size and the icon beside the text (``TutorialInputFit/stack(width:icon:cards:scale:)``).
+    var stack: TutorialInputFit.StackCard? = nil
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     /// The card's title and line as Core Text fonts, for the page's fit (Android `choiceTitleStyle` / `choiceNoteStyle`).
     static func titleFont(_ stage: Stage) -> CTFont { DelosFonts.unboundedFont(stage.tpx(48), weight: 700) }
     static func noteFont(_ stage: Stage) -> CTFont { DelosFonts.figtreeFont(stage.tpx(27)) }
+    static func badgeFont(_ stage: Stage) -> CTFont { DelosFonts.figtreeFont(stage.tpx(20), weight: 600) }
+
+    /// The "Connected" badge's size in stage pixels, for the stacked cards' layout (Android `TutorialChoiceBadge`, measured):
+    /// 16 px each side, the 10 px dot, 8 px, the text; 8 px over and under the text.
+    static func badgeSize(_ text: String, _ stage: Stage) -> (width: Double, height: Double) {
+        let font = badgeFont(stage)
+        let line = Double(DelosFonts.height(text, font, width: .greatestFiniteMagnitude)) / stage.scale
+        return (2 * 16 + 10 + 8 + Double(DelosFonts.width(text, font)) / stage.scale, 2 * 8 + max(10, line))
+    }
 
     var body: some View {
         let padding = stage.px(TutorialInputFit.cardPadding * scale)
@@ -367,8 +378,14 @@ struct TutorialChoiceCard: View {
                 RadialGradient(colors: [colors.accent.opacity(0.16).color, .clear], center: UnitPoint(x: 0.25, y: 0.3),
                                startRadius: 0, endRadius: stage.px(stage.compact ? 540 : 400 * scale))
             }
-            SymbolView(symbol: icon, size: stage.compact ? 110 : TutorialInputFit.cardIcon * scale, color: focused ? colors.accent : colors.text2, filled: focused)
-                .padding(padding)
+            if let stack {
+                SymbolView(symbol: icon, size: TutorialInputFit.stackIcon * scale, color: focused ? colors.accent : colors.text2, filled: focused)
+                    .frame(width: stage.px(stack.icon.right - stack.icon.left), height: stage.px(stack.icon.bottom - stack.icon.top))
+                    .offset(x: stage.px(stack.icon.left), y: stage.px(stack.icon.top))
+            } else {
+                SymbolView(symbol: icon, size: TutorialInputFit.cardIcon * scale, color: focused ? colors.accent : colors.text2, filled: focused)
+                    .padding(padding)
+            }
             if let badge {
                 HStack(spacing: stage.px(8)) {
                     Circle().fill(tutorialGreen.color).frame(width: stage.px(10), height: stage.px(10))
@@ -377,10 +394,22 @@ struct TutorialChoiceCard: View {
                 .padding(.horizontal, stage.px(16))
                 .padding(.vertical, stage.px(8))
                 .background(Capsule().fill(tutorialGreen.opacity(0.14).color))
-                .padding(stage.px(44 * scale))
+                .padding(stage.px(TutorialInputFit.badgeInset * scale))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            VStack(alignment: .leading, spacing: stage.px(12)) {
+            if let stack {
+                VStack(alignment: .leading, spacing: stage.px(TutorialInputFit.textGap)) {
+                    Text(title).font(DelosFonts.unbounded(stage.tpx(48), .bold)).foregroundStyle(colors.text.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(note)
+                        .font(DelosFonts.figtree(stage.tpx(27)))
+                        .foregroundStyle(colors.text2.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(width: stage.px(stack.text.right - stack.text.left), alignment: .leading)
+                .offset(x: stage.px(stack.text.left), y: stage.px(stack.text.top))
+            } else {
+            VStack(alignment: .leading, spacing: stage.px(TutorialInputFit.textGap)) {
                 Text(title).font(DelosFonts.unbounded(stage.tpx(48), .bold)).foregroundStyle(colors.text.color)
                 Text(note)
                     .font(DelosFonts.figtree(stage.tpx(27)))
@@ -389,9 +418,10 @@ struct TutorialChoiceCard: View {
             }
             .padding(padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }
         }
-        .frame(width: stage.px(stage.compact ? 760 : TutorialInputFit.cardWidth * scale),
-               height: stage.px(stage.compact ? 300 : TutorialInputFit.cardHeight * scale))
+        .frame(width: stage.px(stack?.width ?? TutorialInputFit.cardWidth * scale),
+               height: stage.px(stack?.height ?? TutorialInputFit.cardHeight * scale))
         .clipShape(shape)
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         .overlay(shape.inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))

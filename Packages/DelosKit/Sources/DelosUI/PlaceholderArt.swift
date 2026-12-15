@@ -40,7 +40,7 @@ struct PlaceholderArt: View {
                 if let title {
                     let full = stage.tpx(titleSize)
                     let fitted = titleFit
-                        ? full * PlaceholderTitle.factor(widest: PlaceholderTitle.widestWord(title, size: full), room: size.width - 2 * stage.px(titleInset))
+                        ? CoverTitle.fitSize(full, room: size.width - 2 * stage.px(titleInset), widest: PlaceholderTitle.widestWord(title, size: full))
                         : full
                     Text(title)
                         .font(DelosFonts.unbounded(fitted))
@@ -76,14 +76,8 @@ struct PlaceholderArt: View {
     }
 }
 
-/// How a small cover's title shrinks so its longest word fits a line (`titleFit` of `PlaceholderArt`).
+/// The longest word of a small cover's title, which ``CoverTitle/fitSize(_:room:widest:)`` fits to a line (`titleFit` of `PlaceholderArt`).
 enum PlaceholderTitle {
-    /// The factor of the full size: 3 % of the room stay free (the word laid out smaller is a pixel or two wider than the
-    /// measurement scaled down), never under 0.4 and never above 1.
-    static func factor(widest: Double, room: Double) -> Double {
-        widest <= 0 ? 1 : min(max((room * 0.97 - 1) / widest, 0.4), 1)
-    }
-
     /// The width of the longest word of [title] set in Unbounded at [size] points on one line.
     static func widestWord(_ title: String, size: Double) -> Double {
         let font = CTFontCreateWithName("Unbounded" as CFString, size, nil)

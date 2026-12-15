@@ -197,10 +197,10 @@ private func game(genres: [Int] = [], themes: [Int] = [], hdr: NativeHDR = .unkn
 
 @Suite struct PlaceholderTitleTests {
     @Test func theTitleShrinksUntilItsLongestWordFitsAndNoFurtherThanTwoFifths() {
-        #expect(PlaceholderTitle.factor(widest: 100, room: 300) == 1)
-        #expect(abs(PlaceholderTitle.factor(widest: 400, room: 200) - (200 * 0.97 - 1) / 400) < 1e-9)
-        #expect(PlaceholderTitle.factor(widest: 1000, room: 100) == 0.4)
-        #expect(PlaceholderTitle.factor(widest: 0, room: 100) == 1)
+        #expect(CoverTitle.fitSize(1, room: 300, widest: 100) == 1)
+        #expect(abs(CoverTitle.fitSize(1, room: 200, widest: 400) - (200 * 0.97 - 1) / 400) < 1e-9)
+        #expect(CoverTitle.fitSize(1, room: 100, widest: 1000) == 0.4)
+        #expect(CoverTitle.fitSize(1, room: 100, widest: 0) == 1)
         #expect(PlaceholderTitle.widestWord("a bb", size: 30) > 0)
     }
 }

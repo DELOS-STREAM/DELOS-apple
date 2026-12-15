@@ -1359,11 +1359,11 @@ extension PlaceholderArt {
     /// their longest word), with the cover's own inset.
     init(cover app: HostApp, hostID: String, wide: Bool, scale s: Double) {
         let art = GameArt(hostID: hostID, app: app)
+        let title = CoverTitle.of(s, wide: wide)
         self.init(
             hue: art.hue, hue2: art.hue2, icon: art.icon,
             glyphSize: (wide ? 420 : 320) * s, glyphRight: (wide ? 40 : -36) * s, glyphTop: wide ? 0.04 : 0.24,
-            title: app.title, titleSize: (wide ? 72 : 34) * min(max(s, wide ? 0.6 : 0.8), 1),
-            titleInset: (wide ? 44 : 26) * s, titleBottom: (wide ? 40 : 26) * s, titleFit: s < 1)
+            title: app.title, titleSize: title.size, titleInset: title.inset, titleBottom: title.bottom, titleFit: title.fit)
     }
 }
 
