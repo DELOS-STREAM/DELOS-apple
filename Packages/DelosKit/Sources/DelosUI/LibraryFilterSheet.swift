@@ -52,6 +52,10 @@ struct LibraryFilterSheet: View {
     @State private var contentHeight = 0.0
     @State private var headerHeight = 0.0
     @State private var footerHeight = 0.0
+    /// The chips' scroll area: where it is, how tall it shows (points) and its frame in the global space.
+    @State private var chipPosition = ScrollPosition(y: 0)
+    @State private var chipScroll = GlideGeometry()
+    @State private var chipViewport = CGRect.zero
 
     /// The compact stage's smaller numbers (`cpx`).
     private var k: Double { stage.compactScale }
@@ -74,7 +78,7 @@ struct LibraryFilterSheet: View {
                 .padding(.horizontal, stage.px(12))
                 .padding(.bottom, stage.px(26 * k))
                 .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { headerHeight = $0 }
-            ScrollViewReader { proxy in
+            ScrollViewReader { _ in
                 ScrollView(.vertical, showsIndicators: false) {
                     ChipGlideHost {
                         VStack(alignment: .leading, spacing: stage.px(LibraryFilterLayout.sectionGap * k)) {
@@ -140,13 +144,16 @@ struct LibraryFilterSheet: View {
                 // What does not fit is cut at the scroll area's edge (the rows keep 12 px at each side for their ring) and fades
                 // where sections go on behind it (`fadeEdges(stage, chipScroll, 20f, 40f)`); only the edge with sections
                 // behind it fades, and the mask reaches far beyond the sides, so no chip, label or ring at rest is dimmed or cut
-                .scrollEdgeFade(.vertical, FadeEdges(start: FadeEdge(solid: 20), end: FadeEdge(solid: 40)))
+                .scrollEdgeFade(.vertical, FadeEdges(start: FadeEdge(solid: LibraryFilterLayout.fadeTop), end: FadeEdge(solid: LibraryFilterLayout.fadeBottom)))
                 .frame(height: min(contentHeight, scrollMax))
-                // The section of the focused chip glides to the middle; read apart, so a move of the focus does not rebuild
-                // every chip of the sheet
+                .scrollPosition($chipPosition)
+                .onScrollGeometryChange(for: GlideGeometry.self) { GlideGeometry($0, axis: .vertical) } action: { _, now in chipScroll = now }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { chipViewport = $0 }
+                // The focused chip keeps its margins from the scroll area's edges, as far as the area's real height allows
+                // (FilterModal.kt `bringMargins`, Fable's audit #17); read apart, so a move of the focus does not rebuild the chips
                 .onFocusChange(focus) { now in
-                    guard let section = LibraryFilterIDs.section(of: now), !focus.pointerMoved else { return }
-                    withAnimation(SettingsScrollMotion.animation(distance: 0)) { proxy.scrollTo("filter-section-\(section)", anchor: .center) }
+                    guard LibraryFilterIDs.section(of: now) != nil, !focus.pointerMoved, let now, let chip = focus.registeredFrames[now] else { return }
+                    bringChipIntoView(chip)
                 }
             }
             footer(active: filters.active)
@@ -258,6 +265,21 @@ struct LibraryFilterSheet: View {
     }
 }
 
+extension LibraryFilterSheet {
+    /// Scrolls the chips so the focused one (its global [chip] frame) keeps ``LibraryFilterLayout/bringMargins(viewport:chip:)``
+    /// from the area's edges, only when it would leave them (``SettingsScrollMotion/target``).
+    fileprivate func bringChipIntoView(_ chip: CGRect) {
+        let k = stage.scale
+        guard chipViewport.height > 0 else { return }
+        let margins = LibraryFilterLayout.bringMargins(viewport: chipViewport.height / k, chip: chip.height / k)
+        let top = chip.minY - chipViewport.minY + chipScroll.offset
+        guard let next = SettingsScrollMotion.target(rowTop: top, rowBottom: top + chip.height, current: chipScroll.offset,
+                                                     viewport: chipViewport.height, maxOffset: chipScroll.maxOffset,
+                                                     before: margins.before * k, after: margins.after * k) else { return }
+        withAnimation(SettingsScrollMotion.animation(distance: abs(next - chipScroll.offset) / k)) { chipPosition.scrollTo(y: next) }
+    }
+}
+
 /// The gaps of the filter sheet, stage pixels (``FocusSpacing``).
 enum LibraryFilterLayout {
     /// The widest chip in any language: "4X" with IGDB's explanation, its icon and its count, about 740 px in Brazilian
@@ -268,6 +290,23 @@ enum LibraryFilterLayout {
     static let chipGap = FocusSpacing.gap(reach: GlideLook.chip.reach(width: chipMaxWidth)).rounded(.up)
     /// Vertical chip clearance also includes the next section's heading, its gap and both rows' padding.
     static let sectionGap = 34.0, headingHeight = 60.0, headingGap = 22.0, chipPadding = 12.0
+
+    /// The chips' scroll area fades its edges this far while chips continue behind them.
+    static let fadeTop = 20.0, fadeBottom = 40.0
+
+    /// The focused chip's distance from the scroll area's edges where it has the room: its section's heading shows above it.
+    static let bringBefore = 150.0, bringAfter = 56.0
+
+    /// The distances a focused chip [chip] high keeps from the top and the bottom of a scroll area [viewport] tall (stage px; Android
+    /// FilterModal.kt `LibraryFilterLayout.bringMargins`): ``bringBefore`` and ``bringAfter`` where they fit with the chip, else less,
+    /// but never into the fades with its ring (the fade and the chip's reach).
+    static func bringMargins(viewport: Double, chip: Double) -> (before: Double, after: Double) {
+        let reach = GlideLook.chip.reach(width: chip)
+        let minBefore = fadeTop + reach
+        let spare = viewport - chip
+        let after = min(bringAfter, max(fadeBottom + reach, spare - minBefore))
+        return (min(max(spare - after, minBefore), bringBefore), after)
+    }
 }
 
 /// A selectable chip (`FilterChip`): filled with the accent while chosen, the flat surface tint otherwise, with its icon and
