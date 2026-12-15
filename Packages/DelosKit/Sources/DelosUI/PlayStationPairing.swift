@@ -30,6 +30,11 @@ import SwiftUI
     var pairingInternetKept: ((Bool) -> Void)?
     private var work: Task<Void, Never>?
     init(step: Step = .find) { self.step = step }
+    /// The PIN step's entry (``PinEntry``) over the model's typed PIN, its pairing and its failure: typing a digit clears the failure.
+    var pinEntry: PinEntry {
+        get { PinEntry(pin: pin, busy: busy, error: error) }
+        set { pin = newValue.pin; error = newValue.error }
+    }
     func cancel() { work?.cancel(); work = nil }
     func back() -> Bool {
         cancel()
@@ -128,38 +133,10 @@ struct PlayStationPairingScreen: View {
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
-        // Android's CenterColumn (PsScreens.kt): on a short compact stage (an iPhone) what is too tall scrolls instead of
-        // squeezing the note to one cut line, as the sign-in step with its internet option did
-        CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) {
-            if model.step == .find || model.step == .account { stepper }
-            switch model.step {
-            case .find: find
-            case .account: account
-            case .pin: pin
-            case .internetSignIn: internetSignIn
-            case .done:
-                Heading(title: L("ps_paired_title", model.pairedConsole?.name ?? model.selected?.name ?? "PlayStation"), sub: L("ps_paired_note"))
-                HStack(spacing: stage.px(48)) {
-                    if let console = model.pairedConsole {
-                        FocusItem(id: "ps-play", model: focus, action: {
-                            onClose()
-                            (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
-                        }) { focused in
-                            PillButton(label: L("ps_play_now"), icon: Symbols.playArrow, primary: true, focused: focused)
-                        }
-                    }
-                    button("ps-done", L("ps_back_to_start"), icon: Symbols.checkCircle, onClose)
-                }
-            }
-            if model.busy { ProgressView().tint(colors.accent.color) }
-            if let error = model.error {
-                Text(error).foregroundStyle(colors.text2.color).font(DelosFonts.figtree(stage.tpx(22)))
-                    .multilineTextAlignment(.center).frame(maxWidth: stage.px(1300))
-            }
+        Group {
+            // The PIN step lays itself out in the content area (PinStepFit); the other steps stand in a centred column
+            if model.step == .pin { pinStep } else { column }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // The column stands in the content area (CenterColumn, PsScreens.kt · PinStep); the sides keep their margins
-        .padding(.horizontal, stage.compact ? 0 : stage.px(model.step == .pin ? 120 : 72))
         // Sony's page fades in and out over the shell like the rest of DELOS (Motion.fade, Theme.Delos.PsSignIn of DELOS for
         // Android), never a sheet sliding up; the same for every PSN sign-in
         .overlay {
@@ -194,16 +171,48 @@ struct PlayStationPairingScreen: View {
             actions.navigator.releaseInput(model)
             if actions.navigator.screenModal === focus { actions.navigator.screenModal = nil }
         }
+        // Digits typed on a keyboard go into the boxes too; Delete erases (PinEntry.key)
         .onKeyPress(phases: [.down, .repeat]) { press in
-            guard model.step == .pin, !model.busy else { return .ignored }
-            if press.key == .delete {
-                model.pin = String(model.pin.dropLast()); return .handled
-            }
-            guard !press.characters.isEmpty, press.characters.utf8.allSatisfy({ (48...57).contains($0) }), model.pin.count < 8 else { return .ignored }
-            model.pin += String(press.characters.prefix(8 - model.pin.count))
-            if model.pin.count == 8 { model.register(store: world.store) }
+            guard model.step == .pin, let next = model.pinEntry.key(characters: press.characters, delete: press.key == .delete) else { return .ignored }
+            model.pinEntry = next
+            if next.complete { model.register(store: world.store) }
             return .handled
         }
+    }
+
+    private var column: some View {
+        // Android's CenterColumn (PsScreens.kt): on a short compact stage (an iPhone) what is too tall scrolls instead of
+        // squeezing the note to one cut line, as the sign-in step with its internet option did
+        CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) {
+            if model.step == .find || model.step == .account { stepper }
+            switch model.step {
+            case .find: find
+            case .account: account
+            case .pin: EmptyView()
+            case .internetSignIn: internetSignIn
+            case .done:
+                Heading(title: L("ps_paired_title", model.pairedConsole?.name ?? model.selected?.name ?? "PlayStation"), sub: L("ps_paired_note"))
+                HStack(spacing: stage.px(48)) {
+                    if let console = model.pairedConsole {
+                        FocusItem(id: "ps-play", model: focus, action: {
+                            onClose()
+                            (launcher ?? PendingPlayStationLauncher(toasts: actions.toasts)).start(console: console)
+                        }) { focused in
+                            PillButton(label: L("ps_play_now"), icon: Symbols.playArrow, primary: true, focused: focused)
+                        }
+                    }
+                    button("ps-done", L("ps_back_to_start"), icon: Symbols.checkCircle, onClose)
+                }
+            }
+            if model.busy { ProgressView().tint(colors.accent.color) }
+            if let error = model.error {
+                Text(error).foregroundStyle(colors.text2.color).font(DelosFonts.figtree(stage.tpx(22)))
+                    .multilineTextAlignment(.center).frame(maxWidth: stage.px(1300))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The column stands in the content area (CenterColumn); the sides keep their margins
+        .padding(.horizontal, stage.compact ? 0 : stage.px(72))
     }
     /// Whether Sony's page opens inside DELOS here (WebKit, not tvOS): only then can a sign-in keep the PSN tokens.
     private static var webSignIn: Bool {
@@ -229,9 +238,12 @@ struct PlayStationPairingScreen: View {
     private var pairInternetOffered: Bool {
         PlayStationPairInternet.offered(platform: Self.webSignIn, ps5: model.selected?.ps5 == true, internetOn: PSNTokenStore.shared.isOn)
     }
-    private var stepper: some View {
+    /// The pairing's three steps (Android `Steps`); [mini]: the compact line, the done and coming steps as discs only.
+    private var stepper: some View { steps() }
+
+    private func steps(mini: Bool = false) -> some View {
         let current = model.step == .find ? 1 : model.step == .account ? 2 : 3
-        return HStack(spacing: stage.px(28)) {
+        return HStack(spacing: stage.px(mini ? 14 : 28)) {
             ForEach(0..<3) { index in
                 let n = index + 1
                 let active = n == current
@@ -243,9 +255,12 @@ struct PlayStationPairingScreen: View {
                         .frame(width: stage.px(42), height: stage.px(42))
                         .background(active ? colors.accent.color : .clear, in: Circle())
                         .overlay(Circle().strokeBorder((active ? colors.accent : colors.line).color, lineWidth: stage.px(1.5)))
-                    Text(L(["ps_step_find", "ps_step_sign_in", "ps_step_pin"][index]))
-                        .font(DelosFonts.figtree(stage.tpx(23)))
-                        .foregroundStyle((active ? colors.text : done ? colors.accent2 : colors.text3).color)
+                    if !mini || active {
+                        Text(L(Self.stepKeys[index]))
+                            .font(DelosFonts.figtree(stage.tpx(23)))
+                            .foregroundStyle((active ? colors.text : done ? colors.accent2 : colors.text3).color)
+                            .fixedSize()
+                    }
                 }
             }
         }
@@ -348,57 +363,192 @@ struct PlayStationPairingScreen: View {
             #endif
         }
     }
-    private var pin: some View {
-        HStack(spacing: stage.px(80)) {
-            VStack(alignment: .leading, spacing: stage.px(26)) {
-                stepper
-                Text(L("ps_pin_eyebrow", model.selected?.name ?? "PlayStation").uppercased())
-                    .font(DelosFonts.figtree(stage.tpx(20), .bold)).foregroundStyle(colors.accent2.color)
-                    .padding(.top, stage.px(18))
-                Text(L("ps_pin_title")).font(DelosFonts.unbounded(stage.tpx(stage.compact ? 40 : 48), .semibold))
-                    .foregroundStyle(colors.text.color)
-                Text(L("ps_pin_note")).font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
-                let digits = Array(model.pin)
-                HStack(spacing: stage.px(14)) {
-                    ForEach(0..<8) { index in
-                        if index == 4 { Color.clear.frame(width: stage.px(14), height: 1) }
-                        let next = index == digits.count && !model.busy
-                        Text(index < digits.count ? String(digits[index]) : "–")
-                            .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
-                            .foregroundStyle((index < digits.count ? colors.text : colors.text3).color)
-                            .frame(width: stage.px(72), height: stage.px(92))
-                            .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: colors.surface2) }
-                            .overlay(RoundedRectangle(cornerRadius: stage.px(18)).strokeBorder(
-                                (next ? colors.accent : colors.line).color, lineWidth: stage.px(next ? 2 : 1)))
+    private static let stepKeys = ["ps_step_find", "ps_step_sign_in", "ps_step_pin"]
+
+    /// The PIN step (Android PsScreens.kt `PinStep`, audit P1 #20): the layout PinStepFit picks from the texts as Core Text measures
+    /// them at the content area's width; the content area (L1–L2) holds the steps, the boxes and the pad.
+    private var pinStep: some View {
+        let side = stage.compact ? Compact.side : 120
+        let width = stage.width - 2 * side - stage.safe.leading - stage.safe.trailing
+        let fit = pinStepFit(width: width, height: stage.contentArea().height, texts: pinTexts(width: width))
+        return Group {
+            switch fit.layout {
+            case .today:
+                HStack(alignment: .center, spacing: stage.px(PinStepSize.todaySplit)) {
+                    VStack(alignment: .leading, spacing: stage.px(PinStepSize.todayGap)) {
+                        steps()
+                        pinEyebrow.padding(.top, stage.px(PinStepSize.eyebrowTop))
+                        pinTitle
+                        pinNote
+                        pinBoxes(grid: false)
+                        pinLine
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    pinPad(columns: 3, fit: fit)
+                }
+            case .oneColumn:
+                // One column (prototype B): the text at full width, the boxes in one row, the pad as two rows of six keys
+                VStack(alignment: .leading, spacing: stage.px(PinStepSize.oneColumnGap)) {
+                    if fit.titleBesideSteps {
+                        HStack(spacing: stage.px(PinStepSize.besideGap)) {
+                            pinTitle.frame(maxWidth: .infinity, alignment: .leading)
+                            steps(mini: true)
+                        }
+                    } else {
+                        steps(mini: true)
+                        pinEyebrow.padding(.top, stage.px(PinStepSize.eyebrowTop))
+                        pinTitle
+                    }
+                    pinNote
+                    HStack(spacing: stage.px(PinStepSize.besideGap)) {
+                        pinBoxes(grid: false)
+                        if fit.lineBeside { pinLine.padding(.top, stage.px(PinStepSize.boxTop)) }
+                    }
+                    if !fit.lineBeside && (model.busy || model.error != nil) { pinLine }
+                    pinPad(columns: 6, fit: fit).frame(maxWidth: .infinity)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            case .scroll:
+                // The pad right, sized to the area; the text scrolls beside it (prototype C), the boxes kept in view
+                HStack(alignment: .center, spacing: stage.px(PinStepSize.scrollSplit)) {
+                    ScrollViewReader { proxy in
+                        ScrollView(.vertical, showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: stage.px(PinStepSize.scrollGap)) {
+                                if !fit.stepsAtEnd { steps(mini: true) }
+                                pinTitle
+                                pinBoxes(grid: fit.boxGrid).id("ps-pin-boxes")
+                                pinLine
+                                pinNote
+                                if fit.stepsAtEnd { steps(mini: true) }
+                                pinEyebrow
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, stage.px(PinStepSize.scrollFade))
+                        }
+                        .scrollEdgeFade(.vertical, FadeEdges(PinStepSize.scrollFade))
+                        .onChange(of: model.pinEntry) { _, _ in withAnimation { proxy.scrollTo("ps-pin-boxes") } }
+                    }
+                    .frame(maxHeight: .infinity)
+                    pinPad(columns: 3, fit: fit)
+                }
+            }
+        }
+        // The content area (L1–L2) holds the steps, the boxes and the pad, centred between the status bar and the hint bar
+        .padding(.leading, stage.px(side + stage.safe.leading))
+        .padding(.trailing, stage.px(side + stage.safe.trailing))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentAreaPadding()
+    }
+
+    private var pinEyebrowText: String { L("ps_pin_eyebrow", model.selected?.name ?? "PlayStation").uppercased() }
+    private var pinLineText: String { model.error ?? L(model.busy ? "ps_pin_pairing" : "ps_pin_hint") }
+    private var pinTitleSize: Double { stage.compact ? 40 : 48 }
+
+    /// The texts as drawn, measured with Core Text for the fit.
+    private func pinTexts(width: Double) -> PinTexts {
+        let k = stage.scale
+        func height(_ text: String, _ font: CTFont, _ w: Double) -> Double {
+            Double(DelosFonts.height(text, font, width: CGFloat(max(w, 1) * k))) / k
+        }
+        func lineWidth(_ text: String, _ font: CTFont) -> Double { Double(DelosFonts.width(text, font)) / k }
+        let stepFont = DelosFonts.figtreeFont(stage.tpx(23))
+        let labels = Self.stepKeys.map { lineWidth(L($0), stepFont) }
+        let title = DelosFonts.unboundedFont(stage.tpx(pinTitleSize), weight: 600)
+        let note = DelosFonts.figtreeFont(stage.tpx(26)), line = DelosFonts.figtreeFont(stage.tpx(22))
+        let titleText = L("ps_pin_title"), noteText = L("ps_pin_note"), lineText = pinLineText
+        return PinTexts(
+            stepsWidth: 3 * (PinStepSize.stepDisc + 12) + labels.reduce(0, +) + 2 * 28,
+            stepsMiniWidth: 3 * PinStepSize.stepDisc + 2 * 14 + 12 + labels[2],
+            eyebrow: height(pinEyebrowText, DelosFonts.figtreeFont(stage.tpx(20), weight: 700), width),
+            title: { height(titleText, title, $0) },
+            note: { height(noteText, note, $0) },
+            line: { height(lineText, line, $0) },
+            status: model.busy || model.error != nil)
+    }
+
+    private var pinEyebrow: some View {
+        Text(pinEyebrowText)
+            .font(DelosFonts.figtree(stage.tpx(20), .bold)).tracking(stage.tpx(20) * 0.08).foregroundStyle(colors.accent2.color)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var pinTitle: some View {
+        Text(L("ps_pin_title")).font(DelosFonts.unbounded(stage.tpx(pinTitleSize), .semibold)).tracking(-stage.tpx(pinTitleSize) * 0.01)
+            .foregroundStyle(colors.text.color).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var pinNote: some View {
+        Text(L("ps_pin_note")).font(DelosFonts.figtree(stage.tpx(26))).foregroundStyle(colors.text2.color)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var pinLine: some View {
+        Text(pinLineText).font(DelosFonts.figtree(stage.tpx(22)))
+            .foregroundStyle((model.error != nil ? colors.text : colors.text3).color)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The eight PIN boxes in two groups of four (one row), or in 2 × 4 ([grid]); the next one to fill is outlined in the accent.
+    private func pinBoxes(grid: Bool) -> some View {
+        let digits = Array(model.pin)
+        func box(_ index: Int) -> some View {
+            let next = index == digits.count && !model.busy
+            return Text(index < digits.count ? String(digits[index]) : "–")
+                .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
+                .foregroundStyle((index < digits.count ? colors.text : colors.text3).color)
+                .frame(width: stage.px(PinStepSize.boxW), height: stage.px(PinStepSize.boxH))
+                .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: colors.surface2) }
+                .overlay(RoundedRectangle(cornerRadius: stage.px(18)).strokeBorder(
+                    (next ? colors.accent : colors.line).color, lineWidth: stage.px(next ? 2 : 1)))
+        }
+        return Group {
+            if grid {
+                VStack(spacing: stage.px(PinStepSize.boxGap)) {
+                    ForEach(0..<2, id: \.self) { row in
+                        HStack(spacing: stage.px(PinStepSize.boxGap)) { ForEach(0..<4, id: \.self) { box(row * 4 + $0) } }
                     }
                 }
-                Text(L(model.busy ? "ps_pin_pairing" : "ps_pin_hint"))
-                    .font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text3.color)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(spacing: stage.px(18)) {
-                ForEach(0..<3) { row in
-                    HStack(spacing: stage.px(18)) { ForEach(1..<4) { column in digit(row * 3 + column) } }
-                }
-                HStack(spacing: stage.px(18)) {
-                    pinKey("ps-clear", label: L("ps_clear"), function: true) { if !model.busy { model.pin = "" } }
-                    digit(0)
-                    pinKey("ps-erase", label: "", symbol: Symbols.backspace, function: true) { if !model.busy { model.pin = String(model.pin.dropLast()) } }
+            } else {
+                HStack(spacing: stage.px(PinStepSize.boxGap)) {
+                    ForEach(0..<8, id: \.self) { index in
+                        if index == 4 { Color.clear.frame(width: stage.px(PinStepSize.boxGap), height: 1) }
+                        box(index)
+                    }
                 }
             }
-            .padding(stage.px(26))
-            .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(36)), tint: colors.surface) }
-            .overlay(RoundedRectangle(cornerRadius: stage.px(36)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
+        .padding(.top, stage.px(PinStepSize.boxTop))
     }
-    private func digit(_ number: Int) -> some View {
-        pinKey("ps-digit-\(number)", label: String(number)) {
-            guard !model.busy, model.pin.count < 8 else { return }
-            model.pin += String(number)
-            if model.pin.count == 8 { model.register(store: world.store) }
+
+    /// The PIN pad (prototype F): 1–9, then Clear, 0 and erase ([columns] 3); or two rows of six, 1–5 Clear and 6–0 erase
+    /// ([columns] 6, the one-column layout). Keys at the fit's size.
+    private func pinPad(columns: Int, fit: PinFit) -> some View {
+        VStack(spacing: stage.px(PinKey.gap)) {
+            ForEach(pinPadKeys(columns: columns), id: \.self) { row in
+                HStack(spacing: stage.px(PinKey.gap)) {
+                    ForEach(Array(row), id: \.self) { key in
+                        switch key {
+                        case "C":
+                            pinKey("ps-clear", label: L("ps_clear"), function: true, fit: fit) { model.pinEntry = model.pinEntry.clear() }
+                        case "⌫":
+                            pinKey("ps-erase", label: "", symbol: Symbols.backspace, function: true, fit: fit) { model.pinEntry = model.pinEntry.erase() }
+                        default:
+                            pinKey("ps-digit-\(key)", label: String(key), fit: fit) {
+                                model.pinEntry = model.pinEntry.type(key)
+                                if model.pinEntry.complete { model.register(store: world.store) }
+                            }
+                        }
+                    }
+                }
+            }
         }
+        .padding(stage.px(PinKey.pad))
+        .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(36)), tint: colors.surface) }
+        .overlay(RoundedRectangle(cornerRadius: stage.px(36)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
     }
-    private func pinKey(_ id: String, label: String, symbol: String? = nil, function: Bool = false, action: @escaping @MainActor @Sendable () -> Void) -> some View {
+
+    private func pinKey(_ id: String, label: String, symbol: String? = nil, function: Bool = false, fit: PinFit,
+                        action: @escaping @MainActor @Sendable () -> Void) -> some View {
         FocusItem(id: id, model: focus, action: action) { focused in
             Group {
                 if let symbol {
@@ -406,11 +556,12 @@ struct PlayStationPairingScreen: View {
                 } else {
                     Text(label).font(DelosFonts.figtree(stage.tpx(function ? 26 : 42), .semibold))
                         .foregroundStyle((focused ? colors.onAccent : colors.text).color)
+                        .lineLimit(1)
                 }
             }
-                .frame(width: stage.px(136), height: stage.px(92))
-                .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: focused ? colors.accent : function ? colors.surface2 : colors.surface3) }
-                .overlay(RoundedRectangle(cornerRadius: stage.px(18)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                .frame(width: stage.px(fit.keyWidth), height: stage.px(fit.keyHeight))
+                .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(PinKey.corner)), tint: focused ? colors.accent : function ? colors.surface2 : colors.surface3) }
+                .overlay(RoundedRectangle(cornerRadius: stage.px(PinKey.corner)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                 // The focused key is the accent fill alone, faded in (Android PinKey: its ring lies inside the key's edge in
                 // the fill's own color); the pill-shaped ring drawn around the rectangular key here looked bent at its ends
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: focused)
