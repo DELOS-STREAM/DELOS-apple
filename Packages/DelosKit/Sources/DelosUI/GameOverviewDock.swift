@@ -3,6 +3,61 @@ import DelosData
 import DelosInput
 import SwiftUI
 
+/// The overview viewer's dock layout (Android `screens/DockFit.kt`; audit P1 #10, owner 2026-12-15: prototype
+/// `build/audit-protos/viewer-dock` variant B "title as caption"). ``Layout/today``: the count and the name in the dock's title
+/// column. ``Layout/caption``: they move into a glass caption at the top left, in Close's row; the dock keeps its height, the seek
+/// row and the centred transport. [muteOnly]: the volume slider folds into Mute (focused, Left / Right change the volume);
+/// [bottom]: the dock's lower edge from the stage's bottom; [closeTop]: Close's top from the stage's top (stage px).
+struct OverviewDockFit: Equatable, Sendable {
+    enum Layout: Equatable, Sendable { case today, caption }
+
+    let layout: Layout
+    let muteOnly: Bool
+    let bottom: Double
+    let closeTop: Double
+
+    /// The least room the name keeps beside the count in the dock (stage px).
+    static let nameMin = 120.0
+
+    /// How far a dock button's focus ring reaches past its unscaled bounds: its 1.08 growth and the ring (stage px).
+    static func ringReach(_ size: Double) -> Double { size * 0.04 + 4 }
+
+    /// Forward's least distance to the sound controls: two focus rings (4 px band, half outside) and the 8 px of clear space.
+    static let forwardGap = 2 * (ringReach(92) + 2) + 8
+
+    /// The distance from Forward (centre + 88, 92 wide) to the sound controls (width − 364) on a stage [width] wide (stage px).
+    static func forwardToSound(_ width: Double) -> Double { (width - 364) - (width / 2 + 180) }
+
+    /// Whether the volume folds into Mute: Mute with its slider would come within ``forwardGap`` of Forward.
+    static func muteOnly(_ width: Double) -> Bool { forwardToSound(width) < forwardGap }
+
+    /// The dock's title column on a stage [width] wide with [items] page dots' worth of media: it ends before the transport.
+    static func titleColumn(_ width: Double, items: Int) -> Double {
+        let dots = 74 + 26 * Double(min(items, OverviewDock.pageDots)) + 28
+        return max(min((width - 128 - 564) / 2 - 74, width / 2 - dots / 2 - 102 - 24 - 172), 0)
+    }
+
+    /// The dock on a stage [stageWidth] wide: today while Forward keeps ``forwardGap`` to the sound ([forwardToSound]) and the name
+    /// keeps [nameMin] beside the count ([nameRoom]); else the caption.
+    static func fit(stageWidth: Double, bottom: Double, closeTop: Double, forwardToSound: Double, nameRoom: Double,
+                    nameMin: Double = nameMin) -> OverviewDockFit {
+        let today = forwardToSound >= forwardGap && nameRoom >= nameMin
+        return OverviewDockFit(layout: today ? .today : .caption, muteOnly: muteOnly(stageWidth), bottom: bottom, closeTop: closeTop)
+    }
+
+    /// The dock's bottom: the content area above the hint bar, Play's ring counted (stage px from the bottom).
+    static func bottom(stageHeight: Double, textScale: Double, safeTop: Double, safeBottom: Double) -> Double {
+        ContentArea(stageHeight: stageHeight, textScale: textScale, safeTop: safeTop, safeBottom: safeBottom, header: .edge,
+                    footer: .hintBar, reach: ringReach(124)).bottom
+    }
+
+    /// Close's top: the content area under the top edge, its focus ring counted (stage px from the top).
+    static func closeTop(stageHeight: Double, textScale: Double, safeTop: Double, safeBottom: Double, closeSize: Double) -> Double {
+        ContentArea(stageHeight: stageHeight, textScale: textScale, safeTop: safeTop, safeBottom: safeBottom, header: .edge,
+                    footer: .edge, reach: ringReach(closeSize)).top
+    }
+}
+
 /// The viewer's dock (variant A): one tall glass panel across the bottom. A video's has the timeline (buffered and played,
 /// the elapsed and the remaining time) over a row of the count and title, the transport centred on the screen and the
 /// sound; a screenshot's has previous, a page indicator and next instead of the timeline and the transport.
@@ -16,6 +71,10 @@ struct OverviewDock: View {
     let go: (Int) -> Void
     /// The viewer's one focus ring: the dock's stops and close share it (``OverviewViewer``).
     let ring: Namespace.ID
+    /// The count and the name stand in the caption beside Close instead of the dock (``OverviewDockFit``).
+    var caption = false
+    /// The volume folds into Mute: Left / Right on Mute change it, a small bar shows above it while it is focused.
+    var muteOnly = false
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(\.reducedMotion) private var reduced
@@ -55,6 +114,7 @@ struct OverviewDock: View {
                 DockGlass(radius: stage.px(46))
                     .frame(width: panelWidth, height: panelHeight)
                 info
+                    .opacity(caption ? 0 : 1)
                     .frame(width: infoWidth, height: stage.px(54), alignment: .leading)
                     .offset(x: -panelWidth / 2 + stage.px(44) + infoWidth / 2, y: -rowY - stage.px(1) + stage.px(27))
                 timeline
@@ -78,7 +138,8 @@ struct OverviewDock: View {
                     .offset(x: (middleWidth - stage.px(76)) / 2, y: -rowY + stage.px(38))
                 sound
                     .videoPart(playable, reduced: reduced)
-                    .offset(x: width / 2 - stage.px(44 + 128), y: -videoRowY + stage.px(36) + (playable ? 0 : stage.px(Self.hiddenDrop)))
+                    // Mute alone keeps the sound's right edge (Android `rect(w - 180, …, 72, 72)`)
+                    .offset(x: width / 2 - stage.px(44 + (muteOnly ? 36 : 128)), y: -videoRowY + stage.px(36) + (playable ? 0 : stage.px(Self.hiddenDrop)))
                     .shownWhen(playable)
             }
             .frame(width: width, height: stage.px(248), alignment: .bottom)
@@ -97,10 +158,10 @@ struct OverviewDock: View {
         switch focus {
         case .timeline: 10
         case .volume: 6
-        case .play: 124 * 0.04 + 4
-        case .back, .forward: 92 * 0.04 + 4
-        case .mute: 72 * 0.04 + 4
-        case .close, .previous, .next: 76 * 0.04 + 4
+        case .play: OverviewDockFit.ringReach(124)
+        case .back, .forward: OverviewDockFit.ringReach(92)
+        case .mute: OverviewDockFit.ringReach(72)
+        case .close, .previous, .next: OverviewDockFit.ringReach(76)
         }
     }
 
@@ -126,19 +187,7 @@ struct OverviewDock: View {
     /// The count in gold and "N / M · title", on one line: the count stays put, only a title too long for the column
     /// scrolls. The new item's count and title replace the old ones at once while the row glides (as on Android, no
     /// crossfade of two titles over each other).
-    private var info: some View {
-        HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
-            Text("\(index + 1)").font(DelosFonts.unbounded(stage.tpx(34), .bold)).foregroundStyle(colors.accent.color).fixedSize()
-            Text(L("overview_viewer_count", media.count, "").trimmingCharacters(in: .whitespaces)).fixedSize()
-            MarqueeLabel(text: title, active: true, bounce: true)
-        }
-        .font(DelosFonts.figtree(stage.tpx(28), .bold)).foregroundStyle(colors.text.color)
-        .monospacedDigit()
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
-        .animation(nil, value: index)
-        .animation(nil, value: title)
-    }
+    private var info: some View { OverviewDockTitle(index: index, count: media.count, title: title) }
 
     /// Back, play and forward; each squashes from its own top edge while it is hidden (Android places them as three parts).
     private var transport: some View {
@@ -210,16 +259,24 @@ struct OverviewDock: View {
         return max(0, min(video, beforePrevious))
     }
 
-    /// Mute (72 px) and the volume slider (170 px), 14 px apart.
+    /// Mute (72 px) and the volume slider (170 px), 14 px apart; Mute alone where the volume folds into it ([muteOnly]), with a
+    /// small volume bar above it while it is focused.
     private var sound: some View {
         HStack(spacing: stage.px(14)) {
             DockButton(symbol: Self.speaker(muted: video.muted, volume: video.volume), size: 72,
                        label: video.muted ? L("overview_hint_unmute") : L("overview_hint_mute"), focused: focused(.mute)) { video.toggleMute() }
                 .stop(.mute, in: ring)
-            // The ring hugs the slider's 36 px middle (Android `OverviewDock.kt:362`: the sound's box from 86 px, 18 px in)
-            DockVolume(video: video, focused: focused(.volume))
-                .frame(width: stage.px(170), height: stage.px(44))
-                .stop(.volume, in: ring, height: stage.px(36))
+                .overlay(alignment: .top) {
+                    if muteOnly && focused(.mute) {
+                        DockVolumePop(video: video).offset(y: -stage.px(58)).allowsHitTesting(false)
+                    }
+                }
+            if !muteOnly {
+                // The ring hugs the slider's 36 px middle (Android `OverviewDock.kt:362`: the sound's box from 86 px, 18 px in)
+                DockVolume(video: video, focused: focused(.volume))
+                    .frame(width: stage.px(170), height: stage.px(44))
+                    .stop(.volume, in: ring, height: stage.px(36))
+            }
         }
     }
 
@@ -518,6 +575,62 @@ struct DockTimeline: View {
         .accessibilityAdjustableAction { direction in
             video.seek(by: direction == .increment ? OverviewViewerControls.seekStep : -OverviewViewerControls.seekStep)
         }
+    }
+}
+
+/// The dock's count in gold and "/ M ·" with the item's name (Android `TitleRow`): in the dock's title column, or in the caption
+/// beside Close (``OverviewDockFit``).
+struct OverviewDockTitle: View {
+    let index: Int
+    let count: Int
+    let title: String
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
+            Text("\(index + 1)").font(DelosFonts.unbounded(stage.tpx(34), .bold)).foregroundStyle(colors.accent.color).fixedSize()
+            Text(Self.count(count)).fixedSize()
+            MarqueeLabel(text: title, active: true, bounce: true)
+        }
+        .font(DelosFonts.figtree(stage.tpx(28), .bold)).foregroundStyle(colors.text.color)
+        .monospacedDigit()
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+        .animation(nil, value: index)
+        .animation(nil, value: title)
+    }
+
+    /// "/ M ·": the count stays put; only a title too long for the column scrolls.
+    static func count(_ count: Int) -> String { L("overview_viewer_count", count, "").trimmingCharacters(in: .whitespaces) }
+
+    /// The count's width before the name (the number, its 10 px gap and "/ M ·"), stage px, measured as drawn.
+    @MainActor static func width(index: Int, count: Int, stage: Stage) -> Double {
+        let number = DelosFonts.width("\(index + 1)", DelosFonts.unboundedFont(stage.tpx(34), weight: 700))
+        let text = DelosFonts.width(Self.count(count), DelosFonts.figtreeFont(stage.tpx(28), weight: 700))
+        return Double(number + text) / stage.scale + 10
+    }
+}
+
+/// Mute-only sound's volume (Android `VolumePop`): a small bar above Mute while it is focused (Left / Right change it), in the
+/// dock's own glass.
+struct DockVolumePop: View {
+    let video: OverviewVideo
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    /// The bar's width, stage px.
+    static let width = 150.0
+
+    var body: some View {
+        let level = video.muted ? 0 : video.volume / 100
+        ZStack(alignment: .leading) {
+            Capsule().fill(Color.white.opacity(0.18)).frame(height: stage.px(8))
+            Capsule().fill(colors.text.color).frame(width: stage.px((Self.width - 36) * level), height: stage.px(8)).opacity(level > 0 ? 1 : 0)
+        }
+        .padding(.horizontal, stage.px(18))
+        .frame(width: stage.px(Self.width), height: stage.px(44))
+        .background { DockGlass(radius: stage.px(22)) }
     }
 }
 

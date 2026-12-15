@@ -139,6 +139,10 @@ struct OverviewViewer: View {
         .onChange(of: scenePhase) { _, now in video.setActive(now == .active) }
         .onChange(of: controls.visible, initial: true) { _, visible in onControlsVisibilityChanged(visible) }
         .onChange(of: reduced, initial: true) { _, now in video.reducedBrowse = now }
+        .onChange(of: stage.width, initial: true) { _, width in
+            controls.muteOnly = OverviewDockFit.muteOnly(width)
+            controls.focus = controls.focus.surviving(playable: video.error == nil && media[index].kind == .video, muteOnly: controls.muteOnly)
+        }
         .task(id: controls.visible) {
             while controls.visible {
                 do { try await Task.sleep(for: controls.remaining()) } catch { return }
@@ -262,8 +266,18 @@ struct OverviewViewer: View {
     }
     #endif
 
+    /// The dock's layout on this stage (``OverviewDockFit``): the title's room from the count as drawn.
+    private var fit: OverviewDockFit {
+        OverviewDockFit.fit(
+            stageWidth: stage.width,
+            bottom: OverviewDockFit.bottom(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top, safeBottom: stage.safe.bottom),
+            closeTop: OverviewDockFit.closeTop(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top,
+                                               safeBottom: stage.safe.bottom, closeSize: 76),
+            forwardToSound: OverviewDockFit.forwardToSound(stage.width),
+            nameRoom: OverviewDockFit.titleColumn(stage.width, items: media.count) - OverviewDockTitle.width(index: index, count: media.count, stage: stage) - 10)
+    }
+
     private func ui(_ item: OverviewContent.Media, target: CGRect) -> some View {
-        let tall = stage.height > 1200
         let rise: AnyTransition = reduced ? .opacity.animation(.easeOut(duration: 0.2)) : .asymmetric(
             insertion: .modifier(active: DockRise(y: 18, opacity: 0), identity: DockRise(y: 0, opacity: 1)).animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.42)),
             removal: .opacity.animation(.timingCurve(0.4, 0, 1, 1, duration: 0.24)))
@@ -276,15 +290,29 @@ struct OverviewViewer: View {
                 .frame(height: stage.px(220))
                 .allowsHitTesting(false)
                 .transition(.opacity.animation(.easeOut(duration: 0.24)))
-            OverviewDock(session: session, media: media, index: index, playable: playable(item), title: name(item), go: go, ring: ring)
+            OverviewDock(session: session, media: media, index: index, playable: playable(item), title: name(item), go: go, ring: ring,
+                         caption: fit.layout == .caption, muteOnly: fit.muteOnly)
                 .padding(.horizontal, stage.px(64))
-                .frame(width: stage.px(stage.width), height: stage.px(stage.height) - stage.px(tall ? 124 : 112), alignment: .bottom)
+                // The dock's bottom is the content area's above the hint bar, Play's ring counted (OverviewDock.kt `dockBottom`)
+                .frame(width: stage.px(stage.width), height: stage.px(stage.height - fit.bottom), alignment: .bottom)
                 .transition(rise)
+            if fit.layout == .caption {
+                // The caption (variant B): the count and the name in a glass pill in Close's row, as wide as the row allows
+                let room = stage.width - 56 - 76 - 24 - 56
+                let need = OverviewDockTitle.width(index: index, count: media.count, stage: stage) + 10
+                    + Double(DelosFonts.width(name(item), DelosFonts.figtreeFont(stage.tpx(28), weight: 700))) / stage.scale + 2 * 30
+                OverviewDockTitle(index: index, count: media.count, title: name(item))
+                    .padding(.horizontal, stage.px(30))
+                    .frame(width: stage.px(min(need, room)), height: stage.px(76), alignment: .leading)
+                    .background { DockGlass(radius: stage.px(38)) }
+                    .padding(.leading, stage.px(56))
+                    .padding(.top, stage.px(fit.closeTop))
+                    .transition(drop)
+            }
             closeButton
-                // At the content area's top (no status bar here: the rule's gap under the edge and the cutout, its focus growth
-                // counted; OverviewDock.kt `closeTop`)
-                .position(x: stage.px(stage.width - 56 - 38),
-                          y: stage.px(stage.contentArea(.edge, .edge, reach: FocusSpacing.reach(size: 76, scale: 1.08, outset: 0, ring: 0, ringScales: true)).top + 38))
+                // At the content area's top (no status bar here: the rule's gap under the edge and the cutout, its focus growth and
+                // ring counted; OverviewDock.kt `dockCloseTop`)
+                .position(x: stage.px(stage.width - 56 - 38), y: stage.px(fit.closeTop + 38))
                 .transition(drop)
             if OverviewDock.ringShown {
                 // One ring for close and the dock, as on Android (`OverviewDock.kt:715`, `OverviewViewer.kt:208-215`): it
@@ -485,7 +513,8 @@ struct OverviewViewer: View {
         let video = session.video
         let controls = video.controls
         let playable = media[index].kind == .video && video.error == nil
-        let rows = OverviewDockFocus.rows(playable: playable)
+        let muteOnly = controls.muteOnly
+        let rows = OverviewDockFocus.rows(playable: playable, muteOnly: muteOnly)
         if !controls.visible || !rows.contains(where: { $0.contains(controls.focus) }) {
             controls.focus = OverviewDockFocus.home(playable: playable)
         }
@@ -502,10 +531,12 @@ struct OverviewViewer: View {
                 video.seek(by: OverviewViewerControls.seekStep * Double(step))
                 controls.seekFlash(step)
             case .volume: video.setVolume(video.volume + Double(10 * step))
-            default: if let next = focus.moved(command, playable: playable) { controls.focus = next }
+            // Mute alone (the volume folded into it): Left / Right change the volume
+            case .mute where muteOnly: video.setVolume((video.muted ? 0 : video.volume) + Double(10 * step))
+            default: if let next = focus.moved(command, playable: playable, muteOnly: muteOnly) { controls.focus = next }
             }
         case .up, .down:
-            if let next = focus.moved(command, playable: playable) { controls.focus = next }
+            if let next = focus.moved(command, playable: playable, muteOnly: muteOnly) { controls.focus = next }
         case .previousTab: browse(-1)
         case .nextTab: browse(1)
         case .accept:
@@ -574,8 +605,8 @@ enum OverviewDockFocus: Hashable, Sendable {
 
     /// The dock's rows, top to bottom: close, then (a video that can play) the timeline and the transport with the sound,
     /// or (anything else) previous and next around the page indicator, which is no stop: only L1 and R1 browse.
-    static func rows(playable: Bool) -> [[OverviewDockFocus]] {
-        playable ? [[.close], [.timeline], [.previous, .back, .play, .forward, .next, .mute, .volume]]
+    static func rows(playable: Bool, muteOnly: Bool = false) -> [[OverviewDockFocus]] {
+        playable ? [[.close], [.timeline], [.previous, .back, .play, .forward, .next, .mute] + (muteOnly ? [] : [.volume])]
             : [[.close], [.previous, .next]]
     }
 
@@ -583,8 +614,9 @@ enum OverviewDockFocus: Hashable, Sendable {
     static func home(playable: Bool) -> OverviewDockFocus { playable ? .timeline : .next }
     /// Keep shared stops in place; a disappearing video stop hands the focus to the nearer edge of the transport: the
     /// timeline and back to previous, play, forward and the sound to next (Android `dockSurviving`, `OverviewDock.kt:98-103`).
-    func surviving(playable: Bool) -> Self {
-        if Self.rows(playable: playable).contains(where: { $0.contains(self) }) { return self }
+    func surviving(playable: Bool, muteOnly: Bool = false) -> Self {
+        if Self.rows(playable: playable, muteOnly: muteOnly).contains(where: { $0.contains(self) }) { return self }
+        if self == .volume && playable { return .mute }
         switch self {
         case .timeline, .back: return .previous
         default: return .next
@@ -594,8 +626,8 @@ enum OverviewDockFocus: Hashable, Sendable {
     /// The stop a direction leads to from [self]; nil: none that way. Up lands on the first stop of the row above; Down
     /// from close lands on the home stop and from the timeline on play (its row's middle, the main control; Android
     /// `dockStep`, `OverviewDock.kt:112-128`).
-    func moved(_ command: MenuCommand, playable: Bool) -> OverviewDockFocus? {
-        let rows = Self.rows(playable: playable)
+    func moved(_ command: MenuCommand, playable: Bool, muteOnly: Bool = false) -> OverviewDockFocus? {
+        let rows = Self.rows(playable: playable, muteOnly: muteOnly)
         guard let r = rows.firstIndex(where: { $0.contains(self) }), let c = rows[r].firstIndex(of: self) else { return nil }
         switch command {
         case .left: return c > 0 ? rows[r][c - 1] : nil
@@ -617,6 +649,8 @@ enum OverviewDockFocus: Hashable, Sendable {
 final class OverviewViewerControls {
     private(set) var visible = true
     var focus = OverviewDockFocus.timeline
+    /// The volume folds into Mute on this stage (``OverviewDockFit/muteOnly(_:)``): Left / Right on Mute change it.
+    var muteOnly = false
     /// The running total of seekStep presses in one direction (B's arc flash); nil: none showing.
     private(set) var flash: SeekFlash?
     /// A video that is paused, ended or not started: the overlay does not hide.
