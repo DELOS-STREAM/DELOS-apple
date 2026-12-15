@@ -156,7 +156,8 @@ struct OverviewDock: View {
     /// clears its 1.08 focus scale.
     static func ringInflate(_ focus: OverviewDockFocus) -> Double {
         switch focus {
-        case .timeline: 10
+        // The timeline has no dock ring: its knob wears it (``DockTimeline``; owner, 2026-12-15)
+        case .timeline: 0
         case .volume: 6
         case .play: OverviewDockFit.ringReach(124)
         case .back, .forward: OverviewDockFit.ringReach(92)
@@ -508,6 +509,8 @@ enum InkGlyph {
 /// 10 to 16 px while it is [focused], dragged or hovered. Dragging seeks where it is let go (the overlay holds
 /// meanwhile); the pointer's hover shows the time under it.
 struct DockTimeline: View {
+    /// The radius of the knob's focus ring, stage px: the 12 px knob, 4 px of air, then the 4 px ring's middle (Android `KNOB_RING`).
+    static let knobRing = 18.0
     let video: OverviewVideo
     var focused = false
     @Environment(\.stage) private var stage
@@ -528,10 +531,22 @@ struct DockTimeline: View {
             }
             .frame(height: stage.px(active ? 16 : 10))
             .overlay(alignment: .leading) {
-                Circle().fill(Color.white)
-                    .shadow(color: .black.opacity(0.35), radius: stage.px(2), y: stage.px(2))
-                    .frame(width: stage.px(24), height: stage.px(24))
-                    .offset(x: w * played - stage.px(12))
+                ZStack {
+                    Circle().fill(Color.white)
+                        .shadow(color: .black.opacity(0.35), radius: stage.px(2), y: stage.px(2))
+                        .frame(width: stage.px(24), height: stage.px(24))
+                    // Focused, the knob alone wears the dock's gold ring (``ViewerDockRing``'s strokes, ``knobRing`` px round), fading
+                    // in over ``Motion/ringIn`` and out over ``Motion/ringOut`` (Android 5454f876e: no ring round the whole bar)
+                    ZStack {
+                        Circle().stroke(colors.accent.color.opacity(0.28), lineWidth: stage.px(14))
+                        Circle().stroke(colors.accent.color, lineWidth: stage.px(4))
+                    }
+                    .frame(width: stage.px(2 * Self.knobRing), height: stage.px(2 * Self.knobRing))
+                    .opacity(focused ? 1 : 0)
+                    .animation(Motion.out(focused ? Motion.ringIn : Motion.ringOut), value: focused)
+                }
+                .frame(width: stage.px(24), height: stage.px(24))
+                .offset(x: w * played - stage.px(12))
             }
             .animation(reduced ? nil : .easeInOut(duration: 0.3), value: active)
             .frame(maxHeight: .infinity)
@@ -707,7 +722,8 @@ struct SeekFlashView: View {
             VStack(spacing: stage.px(6)) {
                 InkSymbol(symbol: d > 0 ? Symbols.playerSeekForward : Symbols.playerSeekBack, size: 48, color: colors.text)
                     .frame(width: stage.px(60), height: stage.px(60))
-                Text("\(flash.total) s")
+                // The signed running total ("+5 s", "−10 s"; Android 1c3ebb447): the sign is added in code, the unit stays
+                Text((d > 0 ? "+" : "\u{2212}") + "\(flash.total) s")
                     .font(DelosFonts.unbounded(stage.tpx(30), .bold))
                     .monospacedDigit()
                     .foregroundStyle(colors.text.color)

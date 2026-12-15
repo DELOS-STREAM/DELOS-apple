@@ -476,17 +476,49 @@ import Testing
         #expect(session.viewer == 1 && session.video.controls.focus == .previous)
         #expect(session.video.videoID == nil && session.video.native == nil)
         OverviewViewer.handle(.previousTab, session: session, media: media)
-        #expect(session.viewer == 0 && session.video.controls.focus == .previous)
-        // Android's dockSurviving: the timeline and back hand the focus to previous, the rest of the video stops to next
+        // Paging onto a video starts its dock on Play (Android 5454f876e, `dockFocus`)
+        #expect(session.viewer == 0 && session.video.controls.focus == .play)
+        // Android's dockFocus on a screenshot: the timeline and back hand the focus to previous, the rest of the video stops to next
         #expect(OverviewDockFocus.timeline.surviving(playable: false) == .previous)
         #expect(OverviewDockFocus.back.surviving(playable: false) == .previous)
         #expect(OverviewDockFocus.play.surviving(playable: false) == .next)
         #expect(OverviewDockFocus.forward.surviving(playable: false) == .next)
         #expect(OverviewDockFocus.volume.surviving(playable: false) == .next)
         #expect(OverviewDockFocus.close.surviving(playable: false) == .close)
-        // Down from close lands on the home stop: next on a screenshot, the timeline on a video
+        // Down from close lands on the home stop on a screenshot (next), on the timeline of a video (a step above Play)
         #expect(OverviewDockFocus.close.moved(.down, playable: false) == .next)
         #expect(OverviewDockFocus.close.moved(.down, playable: true) == .timeline)
+    }
+
+    /// Android OverviewDockTest (5454f876e, f9f67417d): a video starts on Play, Up reaches the timeline and then close; a video's dock
+    /// starts on Play whenever it appears or the viewer pages onto one; Left / Right on a hidden video dock seek at once.
+    @Test func aVideoDockStartsOnPlayAndItsHiddenDockSeeksAtOnce() {
+        #expect(OverviewDockFocus.home(playable: true) == .play)
+        #expect(OverviewDockFocus.play.moved(.up, playable: true) == .timeline)
+        #expect(OverviewDockFocus.timeline.moved(.down, playable: true) == .play)
+        #expect(OverviewDockFocus.timeline.moved(.up, playable: true) == .close)
+        let all: [OverviewDockFocus] = [.close, .timeline, .previous, .back, .play, .forward, .next, .mute, .volume]
+        for focus in all {
+            #expect(focus.dockFocus(playable: true, shown: true) == .play)
+            #expect(focus.dockFocus(playable: true, shown: false) == .play)
+        }
+        #expect(OverviewDockFocus.previous.dockFocus(playable: false, shown: false) == .next)
+        for focus in [OverviewDockFocus.close, .previous, .next] { #expect(focus.dockFocus(playable: false, shown: true) == focus) }
+        #expect(OverviewViewerControls.seeksAtOnce(hidden: true, held: false, video: true))
+        // The dock shows after the first press: the held key's repeats seek on, a new press walks the focus from Play
+        #expect(OverviewViewerControls.seeksAtOnce(hidden: false, held: true, video: true))
+        #expect(!OverviewViewerControls.seeksAtOnce(hidden: false, held: false, video: true))
+        #expect(!OverviewViewerControls.seeksAtOnce(hidden: true, held: false, video: false))
+    }
+
+    @MainActor @Test func aHeldArrowOnTheHiddenDockKeepsSeekingAndANewPressWalks() {
+        let controls = OverviewViewerControls()
+        let start = ContinuousClock.now
+        controls.seekedAtOnce(.right, now: start)
+        // Its repeat (after the pad's repeat delay) is still the held key; the other direction or a later press is not
+        #expect(controls.seekHeld(.right, now: start + .milliseconds(Int(PadRepeat.delay))))
+        #expect(!controls.seekHeld(.left, now: start + .milliseconds(100)))
+        #expect(!controls.seekHeld(.right, now: start + OverviewViewerControls.heldWindow))
     }
 
     @Test func viewerDockFocusAndSeekFlash() {

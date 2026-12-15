@@ -151,7 +151,8 @@ struct OverviewViewer: View {
         }
         .task(id: index) {
             let playable = item.kind == .video && video.error == nil
-            controls.focus = controls.focus.surviving(playable: playable)
+            // A video's dock starts on Play whenever the viewer pages onto a video (Android OverviewViewer.kt `dockFocus`)
+            controls.focus = controls.focus.dockFocus(playable: playable, shown: controls.visible)
             settled = nil
             video.reset(nil)
             controls.onInput()
@@ -314,7 +315,8 @@ struct OverviewViewer: View {
                 // ring counted; OverviewDock.kt `dockCloseTop`)
                 .position(x: stage.px(stage.width - 56 - 38), y: stage.px(fit.closeTop + 38))
                 .transition(drop)
-            if OverviewDock.ringShown {
+            // The focused timeline has none: its knob wears the ring (Android `ringRect`, 5454f876e)
+            if OverviewDock.ringShown, video.controls.focus != .timeline {
                 // One ring for close and the dock, as on Android (`OverviewDock.kt:715`, `OverviewViewer.kt:208-215`): it
                 // sits on the focused stop's place at once, also while the dock morphs (owner, 2026-11-21: it does not glide)
                 ViewerDockRing(inflate: stage.px(OverviewDock.ringInflate(video.controls.focus)))
@@ -472,7 +474,7 @@ struct OverviewViewer: View {
             session.viewerDirection = direction
             video.reset(nil)
             withAnimation(OverviewViewerMotion.animation(reduced: video.reducedBrowse)) {
-                video.controls.focus = video.controls.focus.surviving(playable: media[next].kind == .video)
+                video.controls.focus = video.controls.focus.dockFocus(playable: media[next].kind == .video, shown: video.controls.visible)
                 session.viewer = next
             }
             #if DEBUG && canImport(UIKit)
@@ -505,8 +507,8 @@ struct OverviewViewer: View {
         withAnimation(reduced ? .easeIn(duration: 0.24) : .timingCurve(0.16, 1, 0.3, 1, duration: 0.44)) { zoom = 0 }
     }
 
-    /// A command while the viewer is open, always taken. The dock's focus starts on the timeline of a video (Left and
-    /// Right seek ``OverviewViewerControls/seekStep``, A plays or pauses) or on next; elsewhere the D-pad walks the rows. Y (or M) mutes, L1 and R1 (only
+    /// A command while the viewer is open, always taken. The dock's focus starts on Play of a video (Left and Right on
+    /// the hidden dock or the timeline seek ``OverviewViewerControls/seekStep``, A plays or pauses) or on next; elsewhere the D-pad walks the rows. Y (or M) mutes, L1 and R1 (only
     /// they) browse, B closes. A press while the overlay is hidden shows it with the focus back home, and acts.
     static func handle(_ command: MenuCommand, session: OverviewSession, media: [OverviewContent.Media]) {
         guard let index = session.viewer, media.indices.contains(index) else { return }
@@ -515,6 +517,7 @@ struct OverviewViewer: View {
         let playable = media[index].kind == .video && video.error == nil
         let muteOnly = controls.muteOnly
         let rows = OverviewDockFocus.rows(playable: playable, muteOnly: muteOnly)
+        let hidden = !controls.visible
         if !controls.visible || !rows.contains(where: { $0.contains(controls.focus) }) {
             controls.focus = OverviewDockFocus.home(playable: playable)
         }
@@ -526,6 +529,14 @@ struct OverviewViewer: View {
         switch command {
         case .left, .right:
             let step = command == .left ? -1 : 1
+            // On a hidden video dock Left / Right seek at once, and the key's repeats seek on while the dock shows (Android
+            // f9f67417d, `dockSeeksAtOnce`); a new press on the shown dock walks the focus from Play
+            if OverviewViewerControls.seeksAtOnce(hidden: hidden, held: controls.seekHeld(command), video: playable) {
+                controls.seekedAtOnce(command)
+                video.seek(by: OverviewViewerControls.seekStep * Double(step))
+                controls.seekFlash(step)
+                return
+            }
             switch focus {
             case .timeline:
                 video.seek(by: OverviewViewerControls.seekStep * Double(step))
@@ -610,10 +621,18 @@ enum OverviewDockFocus: Hashable, Sendable {
             : [[.close], [.previous, .next]]
     }
 
-    /// Where the focus starts: the timeline of a video, else next.
-    static func home(playable: Bool) -> OverviewDockFocus { playable ? .timeline : .next }
+    /// Where the focus starts: Play / Pause on a video (owner, 2026-12-15; the timeline is a step Up), else next (Android
+    /// `dockDefault`).
+    static func home(playable: Bool) -> OverviewDockFocus { playable ? .play : .next }
+    /// The focus once the dock shows another item or comes back ([shown]: the dock stays on screen; Android `dockFocus`): a
+    /// video's dock always starts on ``home(playable:)`` (Play), as does a dock coming back; a screenshot's keeps its shared stops
+    /// (``surviving(playable:muteOnly:)``).
+    func dockFocus(playable: Bool, shown: Bool) -> Self {
+        playable || !shown ? Self.home(playable: playable) : surviving(playable: playable)
+    }
+
     /// Keep shared stops in place; a disappearing video stop hands the focus to the nearer edge of the transport: the
-    /// timeline and back to previous, play, forward and the sound to next (Android `dockSurviving`, `OverviewDock.kt:98-103`).
+    /// timeline and back to previous, play, forward and the sound to next (Android `OverviewDock.kt · dockFocus`).
     func surviving(playable: Bool, muteOnly: Bool = false) -> Self {
         if Self.rows(playable: playable, muteOnly: muteOnly).contains(where: { $0.contains(self) }) { return self }
         if self == .volume && playable { return .mute }
@@ -635,7 +654,8 @@ enum OverviewDockFocus: Hashable, Sendable {
         case .up: return r > 0 ? rows[r - 1][0] : nil
         case .down:
             guard r + 1 < rows.count else { return nil }
-            if self == .close { return Self.home(playable: playable) }
+            // From close: the timeline on a video (a step above Play), next on a screenshot
+            if self == .close { return playable ? .timeline : Self.home(playable: false) }
             return rows[r + 1].contains(.play) ? .play : rows[r + 1][0]
         default: return nil
         }
@@ -671,6 +691,27 @@ final class OverviewViewerControls {
 
     /// One seek: the ± buttons, a double tap at a side, Left and Right on the timeline (seconds; owner, 2026-11-21).
     static let seekStep = 5.0
+
+    /// Whether Left / Right on a [video] seeks ``seekStep`` s at once instead of moving the dock's focus: the dock was [hidden]
+    /// when the press came (owner, 2026-12-15), or the key that did so is still [held] (its repeats seek on). Up, Down and A on
+    /// the hidden dock act on its first stop (Play) as on the shown dock (Android `dockSeeksAtOnce`).
+    static func seeksAtOnce(hidden: Bool, held: Bool, video: Bool) -> Bool { video && (hidden || held) }
+
+    /// The direction that seeked at once and when it last did (the menu commands carry no key-up: a held key is the same direction
+    /// again within ``heldWindow``, past the pad's repeat delay).
+    @ObservationIgnored private var seekCommand: MenuCommand?
+    @ObservationIgnored private var seekAt = ContinuousClock.now
+    static let heldWindow = Duration.milliseconds(PadRepeat.delay + 150)
+
+    /// Whether [command] is the held key that seeked at once (its repeat).
+    func seekHeld(_ command: MenuCommand, now: ContinuousClock.Instant = .now) -> Bool {
+        seekCommand == command && now - seekAt < Self.heldWindow
+    }
+
+    func seekedAtOnce(_ command: MenuCommand, now: ContinuousClock.Instant = .now) {
+        seekCommand = command
+        seekAt = now
+    }
 
     /// How long a flash stays and how soon a repeated press adds to it.
     static let flashHold = Duration.milliseconds(900)
