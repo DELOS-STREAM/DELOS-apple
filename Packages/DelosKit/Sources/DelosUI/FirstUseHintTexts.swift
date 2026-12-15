@@ -38,7 +38,13 @@ enum TutorialHardware {
         #elseif os(tvOS)
         false
         #else
-        GCKeyboard.coalesced != nil || GCMouse.current != nil
+        #if DEBUG
+        // The demo's keyboard or pointer input counts one as connected, as its controller input does a pad (the simulator has neither)
+        if UserDefaults.standard.bool(forKey: "DelosDemo"), ["keyboard", "pointer"].contains(UserDefaults.standard.string(forKey: "DelosDemoInput")) {
+            return true
+        }
+        #endif
+        return GCKeyboard.coalesced != nil || GCMouse.current != nil
         #endif
     }
 }

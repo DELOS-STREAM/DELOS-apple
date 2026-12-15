@@ -1,5 +1,6 @@
 #if DEBUG
 import DelosCore
+import DelosData
 import CoreGraphics
 import DelosInput
 import DelosMedia
@@ -24,7 +25,14 @@ struct PlayStationMenuDemo: View {
                 LinearGradient(colors: [.indigo, .black, .blue.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
             StreamMenu(focus: focus, controller: controller, open: true)
-        }.onAppear {
+            // The stream menu's first-use hint as the stream shows it (-DelosHint stream_menu)
+            StreamHintLayers(hints: controller.firstUse, menuOpen: true, menuBusy: controller.menu.isOpen || controller.picker != nil)
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(400))
+            controller.firstUse.menuShown(input: currentTutorialInput(), device: tutorialDevice(StreamSettings()), verdict: controller.gpuVerdict)
+        }
+        .onAppear {
             controller.menuVariant = camera ? .pc : variant
             if variant == .pc {
                 let page = UserDefaults.standard.string(forKey: "DelosTidePage")

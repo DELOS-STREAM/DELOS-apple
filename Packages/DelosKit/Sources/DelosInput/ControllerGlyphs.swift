@@ -238,6 +238,8 @@ public final class ControllerGlyphs {
     /// How many game controllers are connected (the Siri Remote too): what depends on them (the Interface haptics row)
     /// redraws when one comes or goes.
     public private(set) var controllers = 0
+    /// A gamepad is connected now (the demo's pretended one too): the tutorial's Controller card says "Connected" while it is.
+    public private(set) var hasGamepad = false
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var state = InputKindState()
     @ObservationIgnored private var tvChoice = TvGlyphChoice()
@@ -283,6 +285,7 @@ public final class ControllerGlyphs {
     public func debugForce(_ kind: InputKind) {
         debugPad = kind == .controller
         state.controllersChanged(hasGamepad: debugPad || state.hasController)
+        if hasGamepad != state.hasController { hasGamepad = state.hasController }
         state.used(kind)
         evaluate()
     }
@@ -353,6 +356,7 @@ public final class ControllerGlyphs {
         let hasGamepad = pad != nil
         #endif
         state.controllersChanged(hasGamepad: hasGamepad)
+        if hasGamepad != self.hasGamepad { self.hasGamepad = hasGamepad }
         let next = pad?.family ?? .generic
         if next != family { family = next }
         let count = GCController.controllers().count

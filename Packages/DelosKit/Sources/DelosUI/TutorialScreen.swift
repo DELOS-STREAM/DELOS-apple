@@ -600,7 +600,7 @@ private struct TutorialInputPage: View {
 
     private var choices: [Card] {
         let current = currentTutorialInput()
-        let padConnected = ConnectedControllers.hasGamepad
+        let padConnected = ControllerGlyphs.shared.hasGamepad
         return cards.map { input in
             let badge: String? = switch TutorialPlan.presence(input, device, padConnected: padConnected, current: current) {
             case .connected?: L(input == .keyboard ? "tutorial_keyboard_connected" : "tutorial_controller_connected")
@@ -620,14 +620,23 @@ private struct TutorialInputPage: View {
     }
 
     /// The page's layout: the row, the stacked cards, or the brief stacked cards.
-    private enum Layout { case row(TutorialInputFit.Fit), stack(TutorialInputFit.Stack, brief: Bool) }
+    private enum Layout {
+        case row(TutorialInputFit.Fit)
+        /// Short cards side by side, each icon beside its text (TutorialScreen.kt · InputPage `short`): the cards at [scale].
+        case short([TutorialInputFit.StackCard], scale: Double, top: Double)
+        case stack(TutorialInputFit.Stack, brief: Bool)
+    }
 
     private var headingSize: Double { stage.compact ? TutorialInputFit.compactHeading : 82 }
 
     var body: some View {
         let choices = choices
         let layout = layout(choices)
-        let fit: TutorialInputFit.Fit = switch layout { case .row(let f): f; case .stack(let s, _): s.fit }
+        let fit: TutorialInputFit.Fit = switch layout {
+        case .row(let f): f
+        case .short(_, let scale, let top): TutorialInputFit.Fit(card: scale, block: 1, top: top)
+        case .stack(let s, _): s.fit
+        }
         VStack(alignment: stage.compact ? .leading : .center, spacing: 0) {
             TutorialKicker(text: L("tutorial_input_kicker")).tutorialStagger(entrance, 0)
             Text(L("tutorial_input"))
@@ -648,6 +657,9 @@ private struct TutorialInputPage: View {
                 case .row(let f):
                     HStack(spacing: stage.px(TutorialInputFit.gapRow)) { cardViews(choices, scale: f.card, stack: nil, iconShare: f.icon, brief: false) }
                         .padding(.top, stage.px(TutorialInputFit.gapCards))
+                case .short(let cards, let scale, _):
+                    HStack(spacing: stage.px(TutorialInputFit.stackGap)) { cardViews(choices, scale: scale, stack: cards, iconShare: 1, brief: false) }
+                        .padding(.top, stage.px(TutorialInputFit.stackGapCards))
                 case .stack(let s, let brief):
                     VStack(spacing: stage.px(s.gap)) { cardViews(choices, scale: s.fit.card, stack: s.cards, iconShare: 1, brief: brief) }
                         .padding(.top, stage.px(TutorialInputFit.stackGapCards))
@@ -707,6 +719,32 @@ private struct TutorialInputPage: View {
         }
         let icon = TutorialInputFit.stackIcon * stage.textScale
         let badgeSizes = choices.map { $0.badge.map { TutorialChoiceCard.badgeSize($0, stage) } }
+        func texts(_ w: Double, brief: Bool) -> [TutorialInputFit.StackText] {
+            choices.enumerated().map { i, card in
+                TutorialInputFit.StackText(titleWidth: min(width(card.title, titleFont), w), titleHeight: height(card.title, titleFont, width: w),
+                                           noteHeight: brief ? 0 : height(card.note, noteFont, width: w),
+                                           badgeWidth: badgeSizes[i]?.width ?? 0, badgeHeight: badgeSizes[i]?.height ?? 0, brief: brief)
+            }
+        }
+        if !preferStack {
+            // Short rows (three cards on a standard stage, a compact stage too wide for the stack's height): the cards side by side,
+            // each icon beside its text, the padding and icon giving way down to half (TutorialScreen.kt · InputPage `alternate`)
+            let count = Double(choices.count)
+            let cardWidth = min(TutorialInputFit.cardWidth, (areaWidth - (count - 1) * TutorialInputFit.stackGap) / (count + 0.1))
+            let topText = text + TutorialInputFit.gapTitle + TutorialInputFit.gapNote
+            if cardWidth >= 240 {
+                for i in 0...10 {
+                    let scale = 1 - 0.05 * Double(i)
+                    let textWidth = TutorialInputFit.stackTextWidth(width: cardWidth, icon: icon, scale: scale)
+                    guard choices.allSatisfy({ TutorialInputFit.titleFits($0.title, room: textWidth) { width($0, titleFont) } }) else { continue }
+                    let cards = TutorialInputFit.stack(width: cardWidth, icon: icon, cards: texts(textWidth, brief: false), scale: scale, centered: false)
+                    let block = topText + TutorialInputFit.stackGapCards + cards[0].height + 2 * TutorialInputFit.reach(cards[0].height)
+                    if block <= areaHeight {
+                        return .short(cards, scale: scale, top: area.top + (areaHeight - block) / 2)
+                    }
+                }
+            }
+        }
         let stackWidth = TutorialInputFit.stackWidth(stageWidth: stage.width, sides: stage.safe.leading + stage.safe.trailing)
         func stack(brief: Bool) -> TutorialInputFit.Stack {
             TutorialInputFit.stackFit(areaTop: area.top, areaHeight: areaHeight, text: text, width: stackWidth, icon: icon) { w in

@@ -382,13 +382,15 @@ private struct HintScrim: View {
 
     var body: some View {
         Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black.opacity(dim)))
+            // One even-odd path: the whole screen less the anchor's own shape
+            var path = Path(CGRect(origin: .zero, size: size))
             if let anchor {
-                context.blendMode = .destinationOut
                 let rect = CGRect(x: stage.px(anchor.left), y: stage.px(anchor.top), width: stage.px(anchor.width), height: stage.px(anchor.height))
-                context.fill(Path(roundedRect: rect, cornerRadius: stage.px(corner), style: .continuous), with: .color(.black))
+                path.addPath(Path(roundedRect: rect, cornerRadius: stage.px(corner), style: .continuous))
             }
+            context.fill(path, with: .color(.black.opacity(dim)), style: FillStyle(eoFill: true))
         }
+        .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
