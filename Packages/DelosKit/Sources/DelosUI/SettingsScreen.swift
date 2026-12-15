@@ -777,7 +777,7 @@ struct SectionHeading: View {
 }
 
 /// The tabs of Settings (``TabRow``): the stream, audio, controls, appearance, covers, devices and about tabs that exist here.
-private struct SettingsTabs: View {
+struct SettingsTabs: View {
     let selected: SettingsTab
     let focus: FocusModel
     var collapse = false

@@ -54,6 +54,8 @@ import Testing
         // The header's breathing gap over the tabs rests at the focus air (Android `SettingsLayout.HEADER_TABS`, 18 px lower tabs and
         // list than before): these two lose the help's first line under the disc
         "iPhone SE settings 1.1", "iPhone SE playstation 1.1", "iPhone 16 settings 1.3", "iPhone 16 playstation 1.3",
+        // The per-game header's breathing gap over the tabs (Android `GameSettingsLayout.HEAD_TABS`, 16 px lower)
+        "iPhone 16 game 1.2",
     ]
 
     @Test func theNameAndTheHelpShowUnderTheDisc() {

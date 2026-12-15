@@ -53,6 +53,8 @@ struct GameSettingsScreen: View {
     @State private var tab = SettingsTab.stream
     @State private var heroBlur: Int
     @State private var tabsX = 0.0
+    /// Reset all's width (stage px), for the room the chip gives up while it has the focus.
+    @State private var resetWidth = 0.0
     private var rows: [SettingRow] { model.rows(tab, compact: stage.compact) }
     private var focusedRow: SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
 
@@ -98,6 +100,8 @@ struct GameSettingsScreen: View {
                     .frame(maxWidth: .infinity)
                     .tvFocusSection()
                     .offset(y: stage.px(GameSettingsLayout.tabsTop(stage)))
+                    // A TV's focused tab opens the gap under the header (the tab row moves down)
+                    .breathingOffset(GameSettingsLayout.headTabs, beforeLit: false, afterLit: SettingsTabs.hasFocus(focus))
             }
             if compact, SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside {
                 // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
@@ -213,6 +217,9 @@ struct GameSettingsScreen: View {
                    right: stage.width - margin - size - SettingsLayout.searchGap) { tabsX = $0.x }
                 .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
                 .tvFocusSection()
+                // The circle's focus keeps the focus air from the R1 badge: the tabs give way toward the start (SettingsLayout.circleGive)
+                .breathingOffset(SettingsLayout.circleGive(size, gap: SettingsLayout.searchGap), beforeLit: false,
+                                 afterLit: focus.focused == AnyHashable(Self.resetAllID), axis: .horizontal, sign: -1)
             title
                 .frame(width: stage.px(titleWidth), alignment: .leading)
                 .offset(x: stage.px(margin))
@@ -245,14 +252,20 @@ struct GameSettingsScreen: View {
     }
 
     private func header(count: Int) -> some View {
-        HStack(spacing: stage.px(16)) {
+        HStack(spacing: 0) {
             title
                 .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer().frame(width: stage.px(16))
+            // ``GameSettingsLayout/chipToReset`` before Reset all, more while it has the focus: the name gives up the room
             CustomChip(count: count)
+                .padding(.trailing, stage.px(GameSettingsLayout.chipToReset))
+                .breathingSpace(BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: resetWidth, gap: GameSettingsLayout.chipToReset),
+                                beforeLit: false, afterLit: focus.focused == AnyHashable(Self.resetAllID), edge: .trailing)
             if count > 0 {
                 FocusItem(id: Self.resetAllID, model: focus, action: { resetAll() }) { focused in
                     ToolbarPill(label: L("settings_game_reset_all"), icon: Symbols.reset, focused: focused)
                 }
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { resetWidth = $0 / stage.px(1) }
             } else {
                 // Nothing to reset: dimmed and out of the focus
                 ToolbarPill(label: L("settings_game_reset_all"), icon: Symbols.reset, focused: false).opacity(0.4)
@@ -730,14 +743,25 @@ enum GameSettingsLayout {
     /// distances under it (GameSettingsScreen.kt · GameSettingsLayout).
     /// The header's height at interface size 1 is ``headHeight``; it grows where the title block needs more
     /// (``headHeight(_:)``), and the tabs, the list, the panel and the banner move down by as much.
-    static let bannerBelowHead = 184.0, headHeight = 92.0, headToTabs = 100.0
+    static let headHeight = 92.0
+    /// The header over the tab row: a breathing gap (Android `GameSettingsLayout.HEAD_TABS`; docs/DESIGN_SYSTEM.md "Breathing row")
+    /// resting at the focus air under the title block, opening while a TV's tab has the focus (the tab row moves down). Reset all is
+    /// centred on the header, so its focus edge keeps the focus air from the tabs without opening it.
+    static let headTabs = BreathingPair(before: nil, beforeSize: 0, after: TabFocus.look, afterSize: SettingsLayout.tabsHeight, gap: FocusSpacing.air)
+    static let headToTabs = headHeight + headTabs.rest
+    /// The banner reaches this far under the header's top (its art fades out under the tabs, 84 px under their top).
+    static let bannerBelowHead = headToTabs + 84
+    /// The custom-settings chip beside Reset all at rest, a breathing gap along the header: the chip gives way toward the name
+    /// while Reset all has the focus (Android `CHIP_TO_RESET`).
+    static let chipToReset = FocusSpacing.air
     /// The title block: the eyebrow (Figtree at its own line, 1.2 em: figtree.ttf hhea), ``titleGap`` and the game's name (Unbounded).
     static let eyebrowSize = 16.0, eyebrowLine = 1.2, titleGap = 4.0, nameSize = 46.0, nameLine = 1.35
     /// The list's top edge under the header's (its top fade is 14 px) and the padding inside it.
-    static let headToList = 190.0, listInnerTop = 30.0, listX = 132.0
+    /// The list's top edge under the header's (90 px under the tabs' top) and the padding inside it.
+    static let headToList = headToTabs + 90, listInnerTop = 30.0, listX = 132.0
     /// The list spans from ``listX`` to the panel's left edge (38 px short of it): the stage width less this, 1080 at 1920.
     static let listWidthLess = 840.0
-    static let headToPanel = 206.0
+    static let headToPanel = headToTabs + 106
     /// The compact stage: a shorter banner and ONE header row at the content area's top (the name, the 66 px tabs and the Reset all
     /// circle); the list at full width starts where the row ends, its first row ``compactListInnerTop`` further down.
     static let compactBannerBelowHead = 96.0, compactHeadHeight = 88.0, compactListInnerTop = 20.0

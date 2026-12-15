@@ -33,6 +33,11 @@ $$\text{gap} \ge 2 \times \text{reach} + 8\ \text{px}$$
   520 × 0.03 + 4 = 19.6 px, so its neighbours keep 48 px.
 - **twice**: the item that loses the focus and the one that gains it both show it while the focus moves.
 - **8 px** of clear space always stays.
+- **Focus air** (Android DESIGN_SYSTEM L11): the focused item's outer edge also keeps 24 stage px (`FocusSpacing.air`)
+  from a neighbour at rest and from its own label, in every frame of the focus motion. Rows and stacks of controls do not
+  widen their resting gap for it: they breathe (`FocusRow`, `FocusColumn`, `BreathingPair` in `Breathing.swift`), resting
+  at their own gap (never under 24) and opening beside the focused item; a label slides away (`labelSlide`).
+  `BreathingTests` checks the air per frame. Exception: the top navigation pill keeps a constant size (owner, 2026-12-16).
 - **Dense key grids** (a letter picker, a keyboard) may instead not grow on focus and draw the ring inside the key
   (0–2 px in): their reach is 0 and 8 px between keys is enough.
 - A soft glow that fades out (a blurred shadow) is not counted; a ring, a sweep band or any hard edge is.
