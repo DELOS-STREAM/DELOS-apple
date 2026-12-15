@@ -95,11 +95,11 @@ struct PlayStationSettingsScreen: View {
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
                     list.environment(\.rowValueUnder, beside)
-                    if !stage.compact { help.frame(width: stage.px(480)) }
-                    if beside { help.frame(width: stage.px(SettingsFit.panelWidth(stage))) }
+                    if !stage.compact { help().frame(width: stage.px(480)) }
+                    if beside { help(beside: true).frame(width: stage.px(SettingsFit.panelWidth(stage))) }
                 }
                 if stage.compact && !beside {
-                    help.frame(height: stage.px(HelpDockLayout.height(stageHeight: stage.height,
+                    help().frame(height: stage.px(HelpDockLayout.height(stageHeight: stage.height,
                         rowsTop: top, bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
             }
@@ -188,17 +188,22 @@ struct PlayStationSettingsScreen: View {
             compact: stage.compact)
         .frame(maxWidth: .infinity)
     }
-    private var help: some View {
+    /// The help: the compact dock under the list, else the panel beside it (16:9, or a compact stage's beside column, [beside]).
+    private func help(beside: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: stage.px(10)) {
-            if stage.compact {
+            if stage.compact && !beside {
                 CompactHelpDock(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings)
             } else {
-                DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings)
+                // The autosave note at the panel's foot, in its scroll (Android PsSettingsScreen.kt `PsSettingsPanel`)
+                DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
+                                 savedNote: true)
             }
-            HStack(spacing: stage.px(8)) {
-                SymbolView(symbol: Symbols.checkCircle, size: 18, color: colors.text3)
-                Text(L("settings_game_saved_note")).font(DelosFonts.figtree(stage.tpx(17)))
-            }.foregroundStyle(colors.text3.color).padding(.horizontal, stage.px(24))
+            if stage.compact && !beside {
+                HStack(spacing: stage.px(8)) {
+                    SymbolView(symbol: Symbols.checkCircle, size: 18, color: colors.text3)
+                    Text(L("settings_game_saved_note")).font(DelosFonts.figtree(stage.tpx(17)))
+                }.foregroundStyle(colors.text3.color).padding(.horizontal, stage.px(24))
+            }
         }
     }
     private var helpRow: SettingRow {

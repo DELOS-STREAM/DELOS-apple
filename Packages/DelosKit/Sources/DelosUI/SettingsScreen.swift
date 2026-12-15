@@ -1356,66 +1356,144 @@ internal struct CompactHelpDock: View {
     }
 }
 
-/// The glass panel on the right: the focused row's icon on an accent disc, its name and its help (the tab's own when no
-/// row is focused). Long help scrolls by touch.
-internal struct DescriptionPanel: View {
-    let tab: SettingsTab
-    let row: SettingRow?
-    let appearance: Appearance
-    var ambient = AmbientSettings()
+/// The description panel beside a list (Android FamilyLayout.kt `SettingsPanelLayout`; 16:9's 520 px panel, a compact stage's
+/// beside column): ``pad`` inside it (scaled with the stage on a compact one, ``compactPadX`` at its sides), the ``disc`` at the
+/// top, ``gap`` under it and then the ONE area that scrolls: the benchmark's result, the name, the per-game source box, the help,
+/// the chips' legend and the autosave note, in that order.
+enum SettingsPanelLayout {
+    static let pad = 44.0
+    static let compactPadX = 36.0
+    static let disc = 120.0
+    /// Between the panel's blocks.
+    static let gap = 18.0
+    /// How far the scrolling area fades at an edge it continues behind.
+    static let fade = 24.0
+    /// The panel's help rests 3 s before it starts to travel, as before.
+    static let firstPause = SettingsReadingMotion.helpFirstPause
+    /// Above the help, beyond ``gap``: it starts as far under the name (or the source box) as it did.
+    static let helpTop = 24.0
+    /// The least room above the legend and the note; while everything fits they rest at the bottom.
+    static let footGap = 42.0
+
+    /// The scrolling area's height in a panel [panelHeight] high: all of it but the padding and the disc.
+    static func scrollHeight(_ stage: Stage, panelHeight: Double) -> Double {
+        panelHeight - 2 * pad * stage.compactScale - disc * stage.compactScale - gap
+    }
+}
+
+/// The description panel beside a list of Settings, the PlayStation settings and the per-game settings (Android
+/// SettingsScreen.kt `SettingsHelpPanel`). Only the icon disc stays put; [head] (the benchmark's result and the name, the
+/// per-game source box), [help] (the help) and [foot] (the chips' legend, the autosave note) are ONE area under it that scrolls
+/// as a whole, as the compact dock's body does, so a long name, verdict or source box never leaves the help without room. While
+/// everything fits it looks as it always did: [foot] at the panel's bottom, nothing faded.
+struct SettingsHelpPanel<Head: View, Help: View, Foot: View>: View {
+    let icon: String
+    let identity: String
+    @ViewBuilder let head: () -> Head
+    @ViewBuilder let help: () -> Help
+    @ViewBuilder let foot: () -> Foot
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stage.px(18)) {
+        VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) {
             ZStack {
                 Circle().fill(colors.accent.color)
-                SymbolView(symbol: row?.icon ?? tab.icon, size: stage.compact ? 52 : 64, color: colors.onAccent, filled: true)
+                SymbolView(symbol: icon, size: stage.compact ? 52 : 64, color: colors.onAccent, filled: true)
             }
             // On a compact stage (the panel beside the list, SettingsFit.beside) the disc scales with the stage, its glyph is 52
-            .frame(width: stage.cpx(120), height: stage.cpx(120))
-            // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
-            if let note = row?.gpuFit { GpuFitHelp(note: note).padding(.top, stage.px(GpuFitHelp.gap)) }
-            Text(row?.label ?? tab.label)
-                .font(DelosFonts.unbounded(stage.tpx(30)))
-                .foregroundStyle(colors.text.color)
-                .padding(.top, stage.px(8))
-            AutoScrollingHelp(identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? tab.help)") {
-                VStack(alignment: .leading, spacing: stage.px(18)) {
-                    Text(row?.help ?? tab.help)
-                        .font(DelosFonts.figtree(stage.tpx(22)))
-                        .lineSpacing(stage.tpx(22 * 0.45))
-                        .foregroundStyle(colors.text2.color)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if row?.enabled == false {
-                        Text(L("settings_screen_unavailable"))
-                            .font(DelosFonts.figtree(stage.tpx(18)))
-                            .foregroundStyle(colors.text3.color)
+            .frame(width: stage.cpx(SettingsPanelLayout.disc), height: stage.cpx(SettingsPanelLayout.disc))
+            GeometryReader { proxy in
+                AutoScrollingHelp(identity: identity, edgeFade: SettingsPanelLayout.fade, firstPause: SettingsPanelLayout.firstPause) {
+                    // At least the area's height, so the foot rests at the bottom while everything fits and follows the help when it
+                    // does not
+                    VStack(alignment: .leading, spacing: 0) {
+                        VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { head() }
+                        VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { help() }
+                            .padding(.top, stage.px(SettingsPanelLayout.helpTop))
+                        Spacer(minLength: 0)
+                        VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { foot() }
+                            .padding(.top, Foot.self == EmptyView.self ? 0 : stage.px(SettingsPanelLayout.footGap))
                     }
-                    // A row that opens a dialog shows what it holds (`RowValue.Text`) in the accent color
-                    if let text = row?.value.heldText {
-                        Text(text)
-                            .font(DelosFonts.figtree(stage.tpx(22)))
-                            .lineSpacing(stage.tpx(22 * 0.3))
-                            .foregroundStyle(colors.accent.color)
-                    }
-                    HelpExtras(row: row, appearance: appearance, ambient: ambient)
-                    // What the three chips mean: in the help's scroll on a compact stage's narrow panel
-                    if stage.compact, row?.impact != nil { ImpactLegend() }
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .topLeading)
                 }
             }
-            // What the three chips of the focused row mean
-            if !stage.compact, row?.impact != nil { ImpactLegend() }
         }
         // 44 px on every side; the narrow panel beside a compact list scales it with the stage and keeps 36 at the sides
         // (SettingsScreen.kt `settingsPanelPadding`)
-        .padding(.horizontal, stage.compact ? stage.cpx(36) : stage.px(44))
-        .padding(.vertical, stage.cpx(44))
+        .padding(.horizontal, stage.compact ? stage.cpx(SettingsPanelLayout.compactPadX) : stage.px(SettingsPanelLayout.pad))
+        .padding(.vertical, stage.cpx(SettingsPanelLayout.pad))
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
             // The same gentle frosted glass as Android's `backdropBlur(haze, 8, surface)`: a panel
             GlassShape(RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface, role: .panel)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        }
+    }
+}
+
+/// The glass panel on the right (``SettingsHelpPanel``): the focused row's icon on an accent disc, its name and its help (the
+/// tab's own when no row is focused). [savedNote] adds the autosave note at its foot (the PlayStation settings).
+internal struct DescriptionPanel: View {
+    let tab: SettingsTab
+    let row: SettingRow?
+    let appearance: Appearance
+    var ambient = AmbientSettings()
+    var savedNote = false
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        SettingsHelpPanel(icon: row?.icon ?? tab.icon, identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? tab.help)") {
+            // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
+            if let note = row?.gpuFit { GpuFitHelp(note: note).padding(.top, stage.px(GpuFitHelp.gap)) }
+            Text(row?.label ?? tab.label)
+                .font(DelosFonts.unbounded(stage.tpx(30)))
+                .foregroundStyle(colors.text.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, stage.px(8))
+        } help: {
+            Text(row?.help ?? tab.help)
+                .font(DelosFonts.figtree(stage.tpx(22)))
+                .lineSpacing(stage.tpx(22 * 0.45))
+                .foregroundStyle(colors.text2.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if row?.enabled == false {
+                Text(L("settings_screen_unavailable"))
+                    .font(DelosFonts.figtree(stage.tpx(18)))
+                    .foregroundStyle(colors.text3.color)
+            }
+            // A row that opens a dialog shows what it holds (`RowValue.Text`) in the accent color
+            if let text = row?.value.heldText {
+                Text(text)
+                    .font(DelosFonts.figtree(stage.tpx(22)))
+                    .lineSpacing(stage.tpx(22 * 0.3))
+                    .foregroundStyle(colors.accent.color)
+            }
+            HelpExtras(row: row, appearance: appearance, ambient: ambient)
+            // What the three chips mean: right under the help on a compact stage's narrow panel
+            if stage.compact, row?.impact != nil { ImpactLegend() }
+        } foot: {
+            // What the three chips of the focused row mean: at the panel's bottom
+            if !stage.compact, row?.impact != nil { ImpactLegend() }
+            if savedNote { SettingsSavedNote() }
+        }
+    }
+}
+
+/// The autosave note at the foot of the per-game and PlayStation settings' panel ("Changes are saved").
+struct SettingsSavedNote: View {
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        HStack(spacing: stage.px(8)) {
+            SymbolView(symbol: Symbols.checkCircle, size: 20, color: colors.text3)
+            Text(L("settings_game_saved_note"))
+                .font(DelosFonts.figtree(stage.tpx(17)))
+                .foregroundStyle(colors.text3.color)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

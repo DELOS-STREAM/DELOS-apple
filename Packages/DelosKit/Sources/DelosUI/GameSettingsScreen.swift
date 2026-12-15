@@ -582,37 +582,29 @@ private struct GameSettingsPanel: View {
     }
 
     private var panel: some View {
-        VStack(alignment: .leading, spacing: stage.px(18)) {
-            ZStack {
-                Circle().fill(colors.accent.color)
-                SymbolView(symbol: row?.row.icon ?? Symbols.tune, size: 64, color: colors.onAccent, filled: true)
-            }
-            .frame(width: stage.px(120), height: stage.px(120))
+        SettingsHelpPanel(icon: row?.row.icon ?? Symbols.tune, identity: "\(row?.row.id ?? "game"):\(row?.row.help ?? "")") {
             // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
             if let note = row?.row.gpuFit { GpuFitHelp(note: note).padding(.top, stage.px(GpuFitHelp.gap)) }
             Text(row?.row.label ?? L("settings_game_panel_title"))
                 .font(DelosFonts.unbounded(stage.tpx(30)))
                 .foregroundStyle(colors.text.color)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, stage.px(8))
             sourceBox
-            AutoScrollingHelp(identity: "\(row?.row.id ?? "game"):\(row?.row.help ?? "")") {
-                Text(helpText)
-                    .font(DelosFonts.figtree(stage.tpx(22)))
-                    .lineSpacing(stage.tpx(22 * 0.45))
-                    .foregroundStyle(colors.text2.color)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        } help: {
+            Text(helpText)
+                .font(DelosFonts.figtree(stage.tpx(22)))
+                .lineSpacing(stage.tpx(22 * 0.45))
+                .foregroundStyle(colors.text2.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            // A compact stage's narrow panel keeps the chips' legend right under the help
+            if stage.compact, row?.row.impact != nil { ImpactLegend() }
+        } foot: {
             // What the three chips of the focused row mean
-            if row?.row.impact != nil { ImpactLegend() }
+            if !stage.compact, row?.row.impact != nil { ImpactLegend() }
             savedNote
                 .padding(.top, stage.px(10))
-        }
-        .padding(stage.px(44))
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background {
-            // The same gentle frosted glass as the global settings' panel (`SettingsPanelFrame`)
-            GlassShape(RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface, role: .panel)
-                .overlay(RoundedRectangle(cornerRadius: stage.px(34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
     }
 

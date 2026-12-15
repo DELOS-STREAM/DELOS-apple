@@ -139,6 +139,9 @@ struct AutoScrollingHelp<Content: View>: View {
     /// The padding above and below the text, which is also the width of the fades at both ends (stage px).
     var inset = 24.0
     var edgeFade: Double?
+    /// The rest before the first travel: the compact dock's long one (time to read it whole), else 3 s; the description panel
+    /// (``SettingsHelpPanel``) fades its edges like the dock and keeps the 3 s (Android `AutoScrollingHelp.firstPause`).
+    var firstPause: Double?
     var dpad: DpadScroll?
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
@@ -217,7 +220,7 @@ struct AutoScrollingHelp<Content: View>: View {
         .task(id: Run(identity: identity, extent: extent, scale: stage.scale, reduced: reduced, interacting: interacting, touched: touched)) {
             guard dpad == nil, extent.overflow > 0, !reduced, !interacting else { return }
             var pause = touched ? SettingsReadingMotion.helpTouchPause
-                : edgeFade == nil ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.dockFirstPause
+                : firstPause ?? (edgeFade == nil ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.dockFirstPause)
             var down = offset < extent.overflow - 1
             do {
                 while !Task.isCancelled {
