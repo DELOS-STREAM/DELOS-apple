@@ -33,18 +33,39 @@ enum HomeContent: Equatable {
 /// the bottom of the content area (its focused ring ``ScreenInsets/gapBottom`` above the hint glyphs, docs/DESIGN_SYSTEM.md L1), the
 /// info row ``infoRingGap`` above the focused cover's ring, and the title box of up to ``titleBoxMax`` (a 180 px logo with 10 px of
 /// air) centred in the room between the status bar's visible content and the row, at least ``ScreenInsets/gapTop`` from both.
+///
+/// Where that box is lower than the title needs (``titleNeed(_:)``: a low wide stage, a large interface size), the title and the info
+/// row share one band instead (owner, 2026-12-15; prototype `build/layout-protos2/a/p1-home.html`, variant B; ``beside``): the title
+/// left, the info row in its two-line form (the streaming time over the badges) beside it, centred on each other, their block starting
+/// at ``titleTop``. Nothing shrinks; only where the title and the info row stand changes.
 struct HomeLayout: Equatable {
     let titleTop: Double
     let titleBox: Double
     let titleGap: Double
     let infoHeight: Double
     let coverTop: Double
+    let beside: Bool
 
     static let designHeight = 1080.0
     /// The row's padding above the covers (room for the focused cover's growth, ring and glow).
     static let rowPad = 90.0
     static let titleBoxMax = 200.0
     static let logoPad = 10.0
+
+    /// The ink of the title font (Unbounded Bold, the tallest letter's top to the deepest descender of "Hlg") per pixel of its size,
+    /// from the bundled font: H 0.750, l 0.770 over the baseline, g 0.181 under it. The breakpoint uses the font, never the game's
+    /// name, so the layout does not jump while browsing (`TITLE_INK`).
+    static let titleInk = 0.951
+    /// The full-size title's size at interface scale 1 (a name over 13 letters is smaller, still within this).
+    static let titleSize = 84.0
+    /// How far a title line centred on its box sits lower than its ink centred there, per pixel of its size: the line's middle
+    /// (ascent 0.995, descent 0.245) is 0.0805 under the ink's (0.770 / 0.181). Variant B lifts the line by it (`TITLE_INK_SHIFT`).
+    static let titleInkShift = 0.0805
+    /// Variant B: between the title and the info row beside it.
+    static let besideGap = 48.0
+
+    /// What a title box must hold at [scale]: the title font's ink and a logo's ``logoPad`` above and below it.
+    static func titleNeed(_ scale: Double) -> Double { titleInk * titleSize * scale + 2 * logoPad }
     /// The air between the info row and the focused cover's ring (never under ``HomeCompact/gapChips``).
     static let infoRingGap = 44.0
     static let coverHeight = HomeCompact.coverHeight
@@ -70,19 +91,41 @@ struct HomeLayout: Equatable {
         ringTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) - infoRingGap - HomeCompact.blockHeight(scale)
     }
 
+    /// The band of variant B: from the content area's top (``ScreenInsets/gapTop`` under the status bar) to ``infoRingGap`` above the
+    /// focused cover's ring.
+    static func band(scale: Double, safeTop: Double = 0, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
+        ringTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) - infoRingGap
+            - ScreenInsets.headerContent(.statusBar, textScale: scale, safeTop: safeTop) - ScreenInsets.gapTop
+    }
+
     /// The layout at the interface scale [scale]; [safeTop] and [safeBottom] are the display cutout.
     init(scale: Double, safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight, safeBottom: Double = 0) {
         let statusBottom = ScreenInsets.headerContent(.statusBar, textScale: scale, safeTop: safeTop)
         let room = Self.infoTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) - statusBottom
-        // The box keeps its size unless the room is smaller than it and the content area's gap on both sides (L1); a smaller box
-        // shrinks the logo (L7); a room too small for a readable logo needs a layout variant (L6)
-        let box = max(min(Self.titleBoxMax, room - 2 * ScreenInsets.gapTop), 0)
-        let gap = (room - box) / 2
-        titleTop = statusBottom + gap
-        titleBox = box
-        titleGap = gap
-        infoHeight = HomeCompact.blockHeight(scale)
         coverTop = Self.rowTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) + Self.rowPad
+        // The box keeps its size unless the room is smaller than it and the content area's gap on both sides (L1); a smaller box
+        // shrinks the logo (L7). Today's layout stays wherever its box holds the title (L6)
+        let box = max(min(Self.titleBoxMax, room - 2 * ScreenInsets.gapTop), 0)
+        if box >= Self.titleNeed(scale) - 0.01 {
+            let gap = (room - box) / 2
+            titleTop = statusBottom + gap
+            titleBox = box
+            titleGap = gap
+            infoHeight = HomeCompact.blockHeight(scale)
+            beside = false
+            return
+        }
+        // B: the title box as tall as the band (up to titleBoxMax) and centred in it, the two-line info row centred on the box
+        let band = Self.band(scale: scale, safeTop: safeTop, stageHeight: stageHeight, safeBottom: safeBottom)
+        let besideBox = max(min(Self.titleBoxMax, band), 0)
+        let info = HomeCompact.infoHeight(scale: scale, above: true)
+        let boxTop = statusBottom + ScreenInsets.gapTop + (band - besideBox) / 2
+        let top = boxTop - (max(besideBox, info) - besideBox) / 2
+        titleTop = top
+        titleBox = besideBox
+        titleGap = top - statusBottom
+        infoHeight = info
+        beside = true
     }
 }
 
@@ -1116,13 +1159,11 @@ private struct GameInfo: View {
         let completion = data?.completionSeconds.map(CompletionLength.init(seconds:))
         // The colors of the animated background: the cover's, the game background's while those are unknown
         let gameColors = matchGameColors ? art.gameColors(GameArt.key(hostID, app.id)) : nil
-        VStack(alignment: .leading, spacing: 0) {
-            GameTitle(hostID: hostID, app: app, metrics: metrics, width: metrics.infoWidth)
-                .modifier(TitleCrossfade(shown: titleAway, here: false))
-            Spacer().frame(height: stage.px(metrics.titleGap))
-            InfoRow(playtime: playtime, height: metrics.infoHeight,
+        let title = GameTitle(hostID: hostID, app: app, metrics: metrics, width: metrics.infoWidth)
+            .modifier(TitleCrossfade(shown: titleAway, here: false))
+        let info = InfoRow(playtime: playtime, height: metrics.infoHeight,
                     hasFacts: running || hdr != nil || completion != nil || virtualDisplay,
-                    hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove) {
+                    hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove || metrics.beside) {
                 if running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", pcName)) }
                 switch hdr {
                 case .hdr: NativeHDRChip()
@@ -1138,7 +1179,20 @@ private struct GameInfo: View {
                 if !genres.isEmpty { GenrePill(genres: genres, gameColors: gameColors) }
                 if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors) }
             }
-            .frame(maxWidth: stage.px(metrics.infoWidth), alignment: .leading)
+        if metrics.beside {
+            // Variant B (owner, 2026-12-15; HomeStandardInfo.kt · HomeStandard, HomeScreen.kt · GameInfo): the title and, beside it, the
+            // info row's two-line form; the badges take the room up to the covers' end margin (they scroll where they do not fit)
+            HStack(alignment: .center, spacing: stage.px(HomeLayout.besideGap)) {
+                title.fixedSize(horizontal: true, vertical: false)
+                info.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(width: stage.px(max(stage.width - metrics.infoStart - 150 - stage.safe.trailing, 0)), alignment: .leading)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                title
+                Spacer().frame(height: stage.px(metrics.titleGap))
+                info.frame(maxWidth: stage.px(metrics.infoWidth), alignment: .leading)
+            }
         }
     }
 }
@@ -1194,8 +1248,10 @@ private struct GameTitle: View {
                         stops: [.init(color: colors.text.color, location: 0.25),
                                 .init(color: hsl(art.heroHue(key) ?? placeholder.hue2, 70, 58).color, location: 1)],
                         startPoint: .top, endPoint: .bottom))
-                    .padding(.trailing, stage.px(metrics.compact ? HomeCompact.side : 150))
-                    .frame(maxWidth: stage.px(width), alignment: .leading)
+                    // Beside the info row (B) the title's ink is centred on the box and the title is at most a logo's width
+                    .padding(.trailing, metrics.beside ? 0 : stage.px(metrics.compact ? HomeCompact.side : 150))
+                    .frame(maxWidth: stage.px(metrics.beside ? metrics.logoWidth(stageWidth: stage.width) : width), alignment: .leading)
+                    .offset(y: metrics.beside ? -HomeLayout.titleInkShift * stage.tpx(size) : 0)
                     .modifier(TitleEntrance(key: key, reduced: reduceMotion))
             }
         }

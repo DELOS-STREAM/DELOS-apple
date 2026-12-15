@@ -46,6 +46,8 @@ struct HomeMetrics: Equatable {
     let coverTop: Double
     /// The streaming-time block stands above the badges (a very narrow compact stage).
     let blockAbove: Bool
+    /// Variant B (``HomeLayout/beside``): the title and the info row's two-line form side by side.
+    let beside: Bool
     let covers: CoverGeometry
     /// The room above and below the covers for the focus scale, the ring, the pulse and the glow, which the scroll view would cut.
     let rowPad: Double
@@ -72,6 +74,7 @@ struct HomeMetrics: Equatable {
             infoHeight = home.infoHeight
             coverTop = home.coverTop
             blockAbove = home.blockAbove
+            beside = false
             covers = CoverGeometry(scale: home.coverScale, start: HomeCompact.rowStart(home.coverScale))
             rowPad = Self.compactRowPad
             infoStart = HomeCompact.side + stage.safe.leading
@@ -86,6 +89,7 @@ struct HomeMetrics: Equatable {
             infoHeight = layout.infoHeight
             coverTop = layout.coverTop
             blockAbove = false
+            beside = layout.beside
             covers = .standard
             rowPad = Self.standardRowPad
             infoStart = 150 + stage.safe.leading
