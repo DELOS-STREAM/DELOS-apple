@@ -615,8 +615,8 @@ struct SettingsSearchView: View {
             }
             .focusable(false)
             .scrollClipDisabled()
-            .scrollEdgeFade(.vertical, FadeEdges(
-                start: FadeEdge(solid: stage.compact ? SettingsLayout.compactFadeTop : SettingsLayout.fadeTop), end: FadeEdge(solid: 40)))
+            // Alike at the top and the bottom (SettingsLayout.listFade)
+            .scrollEdgeFade(.vertical, FadeEdges(SettingsLayout.listFade(stage.compact)))
             .onChange(of: focus.focused) { _, now in
                 guard let id = now as? String, id.hasPrefix("search-result-"), !focus.pointerMoved else { return }
                 withAnimation(reduceMotion ? nil : SettingsScrollMotion.animation(distance: 0)) { proxy.scrollTo(id) }

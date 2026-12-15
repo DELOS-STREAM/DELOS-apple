@@ -8,7 +8,7 @@ final class SettingsRowFrames {
 }
 
 extension EnvironmentValues {
-    /// Where the rows of a ``settingsListScroll(focus:contains:resetKey:fadeTop:fadeBottom:compact:reveal:)`` list report their frames
+    /// Where the rows of a ``settingsListScroll(focus:contains:resetKey:fade:compact:reveal:)`` list report their frames
     /// in the list's content (see ``View/reportsRowFrame(_:)``).
     @Entry var settingsRowFrames: SettingsRowFrames?
 }
@@ -20,15 +20,14 @@ extension View {
 
     /// The scrolling of a list of settings rows (`SettingRowList` and `rememberMarginBringIntoView` of DELOS for Android), on the
     /// `ScrollView` that holds them: the focused row is kept clear of the faded edges and only scrolls when it would leave
-    /// them, on a critically damped spring (``SettingsScrollMotion``); the top and bottom edges fade only while rows continue
-    /// behind them. [contains] says whether an id is one of the list's rows, [resetKey] scrolls it back to the top when it changes
+    /// them, on a critically damped spring (``SettingsScrollMotion``); the top and bottom edges fade alike ([fade],
+    /// ``SettingsLayout/listFade(_:)``) only while rows continue behind them. [contains] says whether an id is one of the list's rows, [resetKey] scrolls it back to the top when it changes
     /// (another tab), [reveal] brings a row into view once its list is laid out (a result of the search).
     func settingsListScroll(
-        focus: FocusModel, contains: @escaping (String) -> Bool, resetKey: AnyHashable, fadeTop: Double, fadeBottom: Double,
+        focus: FocusModel, contains: @escaping (String) -> Bool, resetKey: AnyHashable, fade: Double,
         compact: Bool, reveal: Binding<String?> = .constant(nil)
     ) -> some View {
-        modifier(SettingsListScroll(
-            focus: focus, contains: contains, resetKey: resetKey, fadeTop: fadeTop, fadeBottom: fadeBottom, compact: compact, reveal: reveal))
+        modifier(SettingsListScroll(focus: focus, contains: contains, resetKey: resetKey, fade: fade, compact: compact, reveal: reveal))
     }
 }
 
@@ -47,8 +46,7 @@ struct SettingsListScroll: ViewModifier {
     let focus: FocusModel
     let contains: (String) -> Bool
     let resetKey: AnyHashable
-    let fadeTop: Double
-    let fadeBottom: Double
+    let fade: Double
     let compact: Bool
     @Binding var reveal: String?
     @State private var position = ScrollPosition(y: 0)
@@ -79,7 +77,7 @@ struct SettingsListScroll: ViewModifier {
             .scrollClipDisabled()
             // The top and bottom edges fade only while rows continue behind them, so the first and the last row's plate are
             // never dimmed; the mask reaches to the sides for the plate's glow
-            .scrollEdgeFade(.vertical, FadeEdges(start: FadeEdge(solid: fadeTop), end: FadeEdge(solid: fadeBottom)))
+            .scrollEdgeFade(.vertical, FadeEdges(fade))
             .environment(\.settingsRowFrames, frames)
             .onDisappear { focus.setUnreachable(nil) }
             .onChange(of: focus.focused) { _, now in
@@ -109,7 +107,7 @@ struct SettingsListScroll: ViewModifier {
         let current = goal ?? metrics.offset
         guard let next = SettingsScrollMotion.target(
             rowTop: frame.minY, rowBottom: frame.maxY, current: current, viewport: metrics.viewport, maxOffset: metrics.maxOffset,
-            before: SettingsScrollMotion.before * scale, after: (compact ? SettingsScrollMotion.compactAfter : SettingsScrollMotion.after) * scale)
+            before: SettingsLayout.listRoom(compact) * scale, after: SettingsLayout.listRoom(compact) * scale)
         else { return }
         goal = next
         if reduced {

@@ -399,8 +399,7 @@ struct DebugInfoScreen: View {
         }
         .settingsListScroll(
             focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(0),
-            fadeTop: stage.compact ? SettingsLayout.compactFadeTop : SettingsLayout.fadeTop,
-            fadeBottom: stage.compact ? SettingsLayout.compactFadeBottom : SettingsLayout.fadeBottom, compact: stage.compact)
+            fade: SettingsLayout.listFade(stage.compact), compact: stage.compact)
         .frame(maxWidth: .infinity)
     }
 }

@@ -212,8 +212,6 @@ enum SettingsScrollMotion {
     static let nearMs = 600.0, farMs = 950.0, nearPx = 90.0, farPx = 700.0
     /// ωt at which a critically damped spring is within 2 % of its target.
     static let settleTurns = 5.83
-    /// The margin above the focused row (the section heading above the first row stays in view) and under it.
-    static let before = 72.0, after = 110.0, compactAfter = 90.0
 
     static func settleMillis(distance: Double) -> Double {
         let t = min(max((distance - nearPx) / (farPx - nearPx), 0), 1)

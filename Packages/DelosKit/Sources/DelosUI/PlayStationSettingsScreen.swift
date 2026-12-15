@@ -183,8 +183,7 @@ struct PlayStationSettingsScreen: View {
         }
         .settingsListScroll(
             focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(tab),
-            fadeTop: stage.compact ? SettingsLayout.compactFadeTop : SettingsLayout.fadeTop,
-            fadeBottom: stage.compact ? SettingsLayout.compactFadeBottom : SettingsLayout.fadeBottom,
+            fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact)
         .frame(maxWidth: .infinity)
     }

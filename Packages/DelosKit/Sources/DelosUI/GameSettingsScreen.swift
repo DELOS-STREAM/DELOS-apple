@@ -322,7 +322,7 @@ struct GameSettingsScreen: View {
         }
         .settingsListScroll(
             focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(current),
-            fadeTop: stage.compact ? SettingsLayout.compactFadeTop : 14, fadeBottom: stage.compact ? SettingsLayout.compactFadeBottom : 70,
+            fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact)
         .frame(maxWidth: .infinity)
     }

@@ -374,8 +374,7 @@ struct SettingsScreen: View {
         }
         .settingsListScroll(
             focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(tab),
-            fadeTop: stage.compact ? SettingsLayout.compactFadeTop : SettingsLayout.fadeTop,
-            fadeBottom: stage.compact ? SettingsLayout.compactFadeBottom : SettingsLayout.fadeBottom,
+            fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
         .frame(maxWidth: .infinity)
     }
@@ -1229,7 +1228,16 @@ enum SettingsLayout {
     /// The compact search circle: the tab row's height scaled, a 64 px target at least.
     static func searchSize(_ stage: Stage) -> Double { max(tabsHeight * stage.compactScale, 64) }
     /// The list's edge fades; the compact list's are shorter, so the focused plate's glow ends above them.
-    static let fadeTop = 14.0, fadeBottom = 90.0, compactFadeTop = 24.0, compactFadeBottom = 40.0
+    /// The fade at both ends of a settings list (Settings and its search results, per-app settings, the PlayStation settings, debug
+    /// info) while rows are scrolled away behind it, the top as the bottom (owner, 2026-12-15: the 90 px bottom looked better than
+    /// the 14 px top; Android `SettingsLayout.listFade`): 90 px on the tall lists, 40 on a compact one.
+    static let listFade = 90.0, compactListFade = 40.0
+    /// The room the focused row keeps to both ends of a settings list: 20 px more than ``listFade`` on the tall lists, 50 more than
+    /// ``compactListFade`` on a compact one, so the row and its plate stay clear of the fade (Android `SettingsLayout.listRoom`).
+    static let listRoom = 110.0, compactListRoom = 90.0
+
+    static func listFade(_ compact: Bool) -> Double { compact ? compactListFade : listFade }
+    static func listRoom(_ compact: Bool) -> Double { compact ? compactListRoom : listRoom }
 
     /// The side margin of the screen: ``titleX`` on every shape but the compact one, where it is the 48 px floor plus the display
     /// cutout, the same at both sides (`SettingsLayout.margin`).

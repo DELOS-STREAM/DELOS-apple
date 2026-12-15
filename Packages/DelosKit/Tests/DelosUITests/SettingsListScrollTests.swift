@@ -34,7 +34,7 @@ import Testing
     /// list scrolled to its end (more room under it than the scroll's margin), the first one where it opened.
     private func walk(_ shell: ShellHarness, _ name: String) async {
         let scale = shell.host.stage.scale
-        let after = (shell.host.stage.compact ? SettingsScrollMotion.compactAfter : SettingsScrollMotion.after) * scale
+        let after = SettingsLayout.listRoom(shell.host.stage.compact) * scale
         guard let first = frame(shell) else { Issue.record("\(name): no focused row"); return }
         #expect(first.row.minY - first.list.minY >= SettingsLayout.sectionHeading * scale - 1, "\(name): the first row opens under its heading")
         var last = first
