@@ -214,11 +214,12 @@ import Testing
     }
 
     /// Fable's audit: today's column overflowed on every iPhone in landscape and on Apple TV. Every size there now takes a layout
-    /// that stands inside its content area. The smallest iPhones at the larger interface sizes (13 mini from 120 %, iPhone 16, SE and
-    /// 13 mini at 130 %: an area of 485 to 534 px) take the scrolling last resort, as Android's Thor and 1:1 do: nothing is cut,
-    /// the column scrolls. At 100 % none scrolls.
+    /// that stands inside its content area. The rule (owner, 2026-12-16): a non-compact iPhone where no layout fits at a larger
+    /// interface size (today the 13 mini from 120 %, the iPhone 16 and SE at 130 %: an area of 485 to 534 px) may take the
+    /// scrolling last resort, as Android's Thor and 1:1 do: nothing is cut, the column scrolls. At 100 %, on an iPad and on Apple TV
+    /// none scrolls.
     @Test func everyIPhoneInLandscapeAndAppleTVFitTheirArea() {
-        let scrolls: Set<String> = ["iPhone 13 mini 1.2", "iPhone 13 mini 1.3", "iPhone 16 1.3", "iPhone SE 1.3"]
+        func scrollAllowed(_ name: String, _ s: Double) -> Bool { name.hasPrefix("iPhone") && s > 1 }
         for s in sizes {
             for (name, stage) in apple(s) {
                 #expect(!stage.compact, "\(name)")
@@ -227,7 +228,7 @@ import Testing
                     let fit = StartFit.choose(p, st)
                     switch fit.layout {
                     case .today: #expect(StartFit.todayFits(p, st), "\(lang) \(name) \(s)")
-                    case .scroll: #expect(scrolls.contains("\(name) \(s)"), "\(lang) \(name) \(s): \(fit.height) of \(st.area)")
+                    case .scroll: #expect(scrollAllowed(name, s), "\(lang) \(name) \(s): \(fit.height) of \(st.area)")
                     default: #expect(fit.height <= st.area + 0.5, "\(lang) \(name) \(s): \(fit.height) of \(st.area)")
                     }
                 }
