@@ -521,6 +521,20 @@ enum OverviewMotion {
 /// ``aboutSummaryMin`` beside it; Details keeps two columns while each has ``detailsColumnMin``; Your streaming stacks its three parts
 /// where one would get less than ``streamingPartMin``. The page's own width decides, so 16:9 and every wider page keep today's.
 enum OverviewSize {
+    static let side = 150.0
+    static let compactSide = 72.0
+    static let coverW = 340.0
+    static let coverH = 510.0
+    static let coverGap = 72.0
+    static let compactCoverGap = 40.0
+    /// The cover's least scale on a compact stage (L7).
+    static let coverMin = 0.45
+    /// C's column never gets narrower than this.
+    static let columnMin = 480.0
+    /// The round App settings button (C2 where the two buttons do not fit side by side).
+    static let roundSettings = 86.0
+    /// The header box: the stage less this, the cue 18 above its bottom.
+    static let headerRoom = 160.0
     static let aboutSummaryMin = 640.0
     static let factsW = 560.0
     static let factsStackedMax = 760.0
@@ -539,4 +553,74 @@ enum OverviewSize {
 
     /// Your streaming: its three parts stack when one would get less than ``streamingPartMin``.
     static func streamingStacked(_ width: Double) -> Bool { (width - 2 * cardPad - 2 * streamingGap) / 3 < streamingPartMin }
+}
+
+/// The game overview's header (Android OverviewHeaderFit.kt; audit P1 #9, owner 2026-12-15: prototype `build/audit-protos/overview`
+/// variant C "essentials first"). ``today``: the cover beside the eyebrow, title, tags, ratings, Play + App settings and the stat row,
+/// 150 px from the sides. ``c``: sides 72; the cover (scaled, L7) beside eyebrow, title, tags and Play + App settings, the whole header
+/// and the cue in the first screen; the ratings and the stat row open the page as the glance strip. ``c2``: the shortest stages; the
+/// tags move to the glance strip too, no cue.
+enum OverviewHeaderLayout: Equatable, Sendable { case today, c, c2 }
+
+/// What the header needs (stage px, as measured): [buttons] Play + App settings with their gap, [ratings] the ratings row,
+/// [titleWord] the title's longest word, [headerToday] today's column height, [columnC] / [columnC2] C's and C2's column height at a
+/// column width, [buttonsRoundSettings] Play + the round App settings, [cue] the cue's room under the header (its gaps included).
+struct OverviewHeaderNeed {
+    var buttons: Double
+    var ratings: Double
+    var titleWord: Double
+    var headerToday: Double
+    var columnC: (Double) -> Double
+    var columnC2: (Double) -> Double
+    var buttonsRoundSettings: Double
+    var cue: Double
+}
+
+/// The header's layout: its [side] margins, the cover's [cover] width × [coverHeight], the [column]'s width, App settings round.
+struct OverviewHeaderFit: Equatable, Sendable {
+    var layout: OverviewHeaderLayout
+    var side: Double
+    var cover: Double
+    var coverHeight: Double
+    var column: Double
+    var roundSettings: Bool
+
+    /// The compact sections (sides 72, About and Your streaming stacked where narrow, pictures × the compact scale) go with C.
+    var compact: Bool { layout != .today }
+
+    static let today = OverviewHeaderFit(layout: .today, side: OverviewSize.side, cover: OverviewSize.coverW, coverHeight: OverviewSize.coverH,
+                                         column: 0, roundSettings: false)
+}
+
+/// The header on a stage [stageWidth] wide in a content area [areaHeight] high (stage px) for [need] (Android OverviewHeaderFit.kt
+/// `overviewHeaderFit` at f1b449c1d): today while its column (the stage less the sides, the cover and the gap) holds the buttons, the
+/// ratings row and the title's longest word and its header fits the area; else C, then C2 (with the round App settings where Play and
+/// App settings do not fit side by side).
+func overviewHeaderFit(stageWidth: Double, areaHeight: Double, need: OverviewHeaderNeed) -> OverviewHeaderFit {
+    typealias S = OverviewSize
+    let todayColumn = stageWidth - 2 * S.side - S.coverW - S.coverGap
+    if todayColumn >= max(need.buttons, need.ratings, need.titleWord) && max(S.coverH, need.headerToday) + need.cue <= areaHeight {
+        var fit = OverviewHeaderFit.today
+        fit.column = todayColumn
+        return fit
+    }
+    let width = stageWidth - 2 * S.compactSide
+    func build(_ layout: OverviewHeaderLayout) -> (fit: OverviewHeaderFit, fits: Bool) {
+        let c2 = layout == .c2
+        let cueRoom = c2 ? 0 : need.cue
+        // The cover: as tall as the first screen allows and the column needs, the column at least as wide as its widest row
+        let most = max(S.coverH * S.coverMin, min(S.coverH, areaHeight - cueRoom))
+        let coverWidth = max(S.coverW * S.coverMin, min(most * S.coverW / S.coverH, width - S.compactCoverGap - max(need.titleWord, need.buttons, S.columnMin)))
+        let column = width - coverWidth - S.compactCoverGap
+        let columnHeight = c2 ? need.columnC2(column) : need.columnC(column)
+        let coverHeight = max(S.coverH * S.coverMin, min(coverWidth * S.coverH / S.coverW, columnHeight))
+        let round = c2 && column < need.buttons
+        let buttonsFit = column >= (round ? need.buttonsRoundSettings : need.buttons)
+        let fits = max(coverHeight, columnHeight) + cueRoom <= areaHeight + 0.5 && buttonsFit
+        return (OverviewHeaderFit(layout: layout, side: S.compactSide, cover: coverHeight * S.coverW / S.coverH, coverHeight: coverHeight,
+                                  column: column, roundSettings: round), fits)
+    }
+    let c = build(.c)
+    if c.fits { return c.fit }
+    return build(.c2).fit
 }
