@@ -387,6 +387,7 @@ struct AgeBadge: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(rating.map { "\($0.organization) \($0.rating)" } ?? L("overview_not_rated"))
                     .font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text.color)
+                    .lineLimit(1).truncationMode(.tail)
                 // At most two lines in at most 520 px, as on Android (GameOverview.kt AgeRatingView): a long list of
                 // descriptors made the ratings row wider than a narrow window (iPhone Duo's outer display)
                 Text(rating.map { $0.descriptors.isEmpty ? L("overview_no_descriptors") : $0.descriptors.joined(separator: ", ") } ?? L("overview_no_age_rating"))
@@ -395,7 +396,69 @@ struct AgeBadge: View {
             }
             .frame(maxWidth: stage.px(520), alignment: .leading)
         }
-        .fixedSize()
+        // Its own width, never more than the ratings row offers (RatingsFlow): the texts end in an ellipsis there
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The header's ratings row (the two rings and the age rating; Android OverviewParts.kt `OverviewRatingsFit`): the items in order,
+/// ``gap`` apart, each at its own width; one that does not fit beside the ones before it starts a new line ``lineGap`` below, so
+/// nothing is squeezed to the room that is left. An item wider than the whole line has a line of its own and its texts end in an
+/// ellipsis.
+enum OverviewRatingsFit {
+    static let gap = 46.0
+    static let lineGap = 24.0
+
+    /// The items of each line, by their [widths] in a row [width] wide with [gap] between neighbours (all in one unit).
+    static func lines(width: Double, widths: [Double], gap: Double = gap) -> [Range<Int>] {
+        var lines: [Range<Int>] = []
+        var start = 0
+        var used = 0.0
+        for i in widths.indices {
+            if i > start && used + gap + widths[i] > width {
+                lines.append(start..<i)
+                start = i
+                used = widths[i]
+            } else {
+                used = i == start ? widths[i] : used + gap + widths[i]
+            }
+        }
+        if !widths.isEmpty { lines.append(start..<widths.count) }
+        return lines
+    }
+}
+
+/// Lays out the ratings in lines as ``OverviewRatingsFit/lines(width:widths:gap:)`` breaks them, each item centred on its
+/// line's height and offered at most the line's width (Android `RatingsFlow`).
+struct RatingsFlow: Layout {
+    var gap: CGFloat
+    var lineGap: CGFloat
+
+    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> (sizes: [CGSize], lines: [Range<Int>], heights: [CGFloat]) {
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil)) }
+        let lines = OverviewRatingsFit.lines(width: Double(width), widths: sizes.map { Double($0.width) }, gap: Double(gap))
+        let heights = lines.map { line in line.map { sizes[$0].height }.max() ?? 0 }
+        return (sizes, lines, heights)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let (sizes, lines, heights) = arrange(width, subviews)
+        let used = lines.map { line in line.reduce(0) { $0 + sizes[$1].width } + gap * CGFloat(max(line.count - 1, 0)) }.max() ?? 0
+        return CGSize(width: min(used, width), height: heights.reduce(0, +) + lineGap * CGFloat(max(lines.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (sizes, lines, heights) = arrange(bounds.width, subviews)
+        var y = bounds.minY
+        for (n, line) in lines.enumerated() {
+            var x = bounds.minX
+            for i in line {
+                subviews[i].place(at: CGPoint(x: x, y: y + (heights[n] - sizes[i].height) / 2), proposal: ProposedViewSize(sizes[i]))
+                x += sizes[i].width + gap
+            }
+            y += heights[n] + lineGap
+        }
     }
 }
 

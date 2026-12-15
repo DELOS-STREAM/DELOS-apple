@@ -431,9 +431,9 @@ struct GameOverview: View {
                     }
                     .modifier(Rise(index: 1, delay: OverviewMotion.headerDelay, shown: session.shown))
                     if let content {
-                        // Wraps on a narrow window (iPhone Duo's outer display beside its camera) instead of pushing the
-                        // whole screen past the window's edges; one row wherever it fits, as before
-                        WrapLayout(spacing: stage.px(46)) {
+                        // The rings and the age rating, each at its own width: what does not fit beside the others goes on the
+                        // next line (Android GameOverview.kt `RatingsFlow`)
+                        RatingsFlow(gap: stage.px(OverviewRatingsFit.gap), lineGap: stage.px(OverviewRatingsFit.lineGap)) {
                             rating(content.critics, label: L("overview_critics"), color: colors.accent, delay: 0,
                                    sub: content.critics.value == nil ? L("overview_no_critics") : LPlural("overview_reviews", content.critics.count, content.critics.count.formatted()))
                             rating(content.players, label: L("overview_players"), color: colors.accent2, delay: OverviewMotion.ratingStagger,
@@ -523,10 +523,12 @@ struct GameOverview: View {
             RatingRing(value: rating.value, size: 104, color: color, active: session.ratingsOn, delay: delay)
             VStack(alignment: .leading, spacing: stage.px(4)) {
                 Text(label).font(DelosFonts.figtree(stage.tpx(22), .bold)).foregroundStyle(colors.text.color)
+                    .lineLimit(1).truncationMode(.tail)
                 Text(sub).font(DelosFonts.figtree(stage.tpx(18))).foregroundStyle(colors.text3.color)
+                    .lineLimit(1).truncationMode(.tail)
             }
         }
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Sections
@@ -728,6 +730,8 @@ struct GameOverview: View {
                 VStack(alignment: .leading, spacing: 0) {
                     eyebrow(texts.eyebrowLast, accent: false)
                     Text(texts.last).font(DelosFonts.unbounded(stage.tpx(40), .bold)).foregroundStyle(colors.text.color)
+                        // One line, an ellipsis where a localized "3 weeks ago" is wider than a third of the card (never cut after a word)
+                        .lineLimit(1).truncationMode(.tail)
                     note(running ? L("overview_running_on", hosts.host(session.hostID)?.name ?? "") : " ")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -735,6 +739,7 @@ struct GameOverview: View {
                     VStack(alignment: .leading, spacing: 0) {
                         eyebrow(L("overview_hltb_all"), accent: false)
                         Text(TagLook.completionText(CompletionLength(seconds: completion))).font(DelosFonts.unbounded(stage.tpx(40), .bold)).foregroundStyle(colors.text.color)
+                            .lineLimit(1).truncationMode(.tail)
                         FillBar(value: share, active: on).padding(.top, stage.px(18))
                         note(L("overview_hltb_share", "\(texts.full.number) \(texts.full.unit)", share))
                     }

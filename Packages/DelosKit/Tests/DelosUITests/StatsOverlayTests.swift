@@ -249,6 +249,21 @@ import Testing
         #expect(!M.compactStatsClearOfMenu(safeTop: 90, headTop: head))
     }
 
+    /// Android CompactStatsMenuTest `fullStatsStayOverTheMenuOnlyWhereTheirHeaderEndsAboveTheTallestCard`. The popover keeps its
+    /// 120 margin on every Apple stage, so the header (46 + 56 x the interface scale, 118.8 at 130 %) ends above the card on all.
+    @Test func fullStatsStayOverTheMenuOnlyWhereTheirHeaderEndsAboveTheTallestCard() {
+        for textScale in scales {
+            for (name, stage) in stages(textScale) {
+                #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: stage.width, textScale: textScale,
+                                                headTop: StreamMenu.headTop(stage)), "\(name) at \(textScale)")
+            }
+        }
+        // A cutout at the top moves the header down with it: on the 16:9 dock at 130 % 1.2 px is all it has
+        let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080), textScale: 1.3))
+        #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(top: 1, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, textScale: 1.3, headTop: head))
+        #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(top: 2, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, textScale: 1.3, headTop: head))
+    }
+
     @Test func theHeadTopFollowsTheDock() {
         // 16:9: tiles at 628, the head's bottom 46 above them, a one-line name (41.4), the gap and the two stacked hints
         #expect(abs(M.dockHeadTop(tilesTop: 628, hintsInRow: false) - (628 - 46 - 163.4)) < 0.01)

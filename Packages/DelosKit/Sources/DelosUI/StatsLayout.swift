@@ -51,6 +51,14 @@ extension StreamMenuLayout {
         return bottom < tallestCardTop(safeTop: safeTop) && bottom < headTop
     }
 
+    /// Whether Full statistics in the top-left corner, rolled up to their header (``statsMenuBox(compact:safe:stageWidth:textScale:)``),
+    /// stay in view over the open stream menu (Android StreamMenuLayout.kt `fullStatsClearOfMenu`): like the Compact notch, only
+    /// where the header ends above the tallest popover card and above the dock's head ([headTop]).
+    static func fullStatsClearOfMenu(safe: EdgeInsets, stageWidth: Double, textScale: Double, headTop: Double) -> Bool {
+        let bottom = statsMenuBox(compact: false, safe: safe, stageWidth: stageWidth, textScale: textScale).bottom
+        return bottom < tallestCardTop(safeTop: safe.top) && bottom < headTop
+    }
+
     /// Where the statistics overlay that stays over the open menu lies on a stage [stageWidth] across with [safe] insets
     /// (Android `statsMenuBox`): the Compact notch across the top, or Full in the top-left corner rolled up to its header,
     /// which grows with the [textScale].
