@@ -1,88 +1,104 @@
 import Testing
 @testable import DelosUI
 
-/// Android's WheelPagingTest (`ui/WheelPages.kt`), ported: one swipe pages exactly once, momentum included.
+/// Android's WheelPagingTest (`ui/WheelPages.kt`, f36bb7b8a), ported: one swipe pages at most once, however many scrolls it sends.
 @Suite struct WheelPagingTests {
+    private static let step = 64.0
+
     private struct Run {
-        var paging = WheelPaging(step: 64)
+        var paging = WheelPaging(step: WheelPagingTests.step)
         var now = 0.0
         var moves: [WheelPaging.Move] = []
 
-        mutating func scroll(_ delta: Double, held: Bool = false, coasting: Bool = false, touch: Int = 0) {
-            moves.append(paging.scroll(delta, held: held, coasting: coasting, touch: touch))
-        }
+        mutating func scroll(_ delta: Double) { moves.append(paging.scroll(delta)) }
 
-        mutating func frames(_ ms: Double, held: Bool = false, coasting: Bool = false, touch: Int = 0) {
+        mutating func frames(_ ms: Double) {
             let end = now + ms
             while now < end {
-                now += 16
-                moves.append(paging.frame(now: now, held: held, coasting: coasting, touch: touch))
+                now += 8
+                moves.append(paging.frame(now: now))
             }
         }
 
-        var pages: [Int] { moves.compactMap { if case .page(let d) = $0 { d } else { nil } } }
+        /// A pause that ends the swipe: ``WheelPaging/quietMs`` from the first frame after its last scroll.
+        mutating func pause() { frames(WheelPaging.quietMs + 16) }
+
+        /// One fast swipe: [count] scrolls of [delta] notches a frame apart.
+        mutating func burst(_ delta: Double, _ count: Int) {
+            for _ in 0..<count {
+                scroll(delta)
+                frames(16)
+            }
+        }
+
+        var pages: [Int] { moves.compactMap { if case .page(let d) = $0, d != 0 { d } else { nil } } }
     }
 
-    @Test func aSwipeAndTheMomentumAfterItPageExactlyOnce() {
+    @Test func aFastSwipeOfManyScrollsPagesExactlyOnce() {
         var run = Run()
-        for _ in 0..<12 {
-            run.scroll(0.15, held: true, touch: 1)
-            run.frames(8, held: true, touch: 1)
+        run.burst(0.4, 80)
+        // A flywheel's whole notches, thinning out towards the end but never pausing for a whole gap
+        for gap in [40.0, 80, 120, 160, 200, WheelPaging.quietMs - 16] {
+            run.scroll(1)
+            run.frames(gap)
         }
-        for _ in 0..<40 {
-            run.scroll(0.3, coasting: true, touch: 1)
-            run.frames(16, coasting: true, touch: 1)
-        }
-        run.frames(300, touch: 1)
+        run.pause()
         #expect(run.pages == [1])
         #expect(!run.paging.active)
     }
 
-    @Test func theRowFollowsASwipeOnlyALittleBeforeItPages() {
+    @Test func aBurstOfWholeNotchesPagesOnce() {
         var run = Run()
-        run.scroll(0.4, held: true, touch: 1)
-        run.scroll(0.4, held: true, touch: 1)
-        #expect(run.moves == [.follow(0.4 * 64 * WheelPaging.follow), .follow(0.8 * 64 * WheelPaging.follow)])
-        run.scroll(0.4, held: true, touch: 1)
-        #expect(run.moves.last == .page(1))
-    }
-
-    @Test func aLiftEndsASwipeThatHasNotPagedYet() {
-        var run = Run()
-        run.scroll(-0.5, held: true, touch: 3)
-        run.frames(500, held: true, touch: 3)
-        #expect(run.pages.isEmpty)
-        run.frames(16, touch: 3)
+        run.burst(-3, 20)
+        run.pause()
         #expect(run.pages == [-1])
     }
 
-    @Test func aTouchTooShortGoesBackToTheItemAtRest() {
+    @Test func twoSwipesApartByThePausePageTwice() {
         var run = Run()
-        run.scroll(0.1, held: true, touch: 1)
-        run.frames(16, touch: 1)
-        #expect(run.pages == [0])
+        run.burst(0.3, 30)
+        run.pause()
+        run.burst(0.3, 30)
+        run.pause()
+        #expect(run.pages == [1, 1])
     }
 
-    @Test func withoutPhasesAPauseEndsASwipeAndItsMomentumMovesNothing() {
+    @Test func aSwipeThatPausesForLessThanTheGapStaysOneSwipe() {
         var run = Run()
-        var delta = 0.3
-        for _ in 0..<60 {
-            run.scroll(delta)
-            run.frames(16)
-            delta *= 0.95
-        }
-        run.frames(200)
+        run.burst(0.3, 30)
+        run.frames(WheelPaging.quietMs - 24)
+        run.burst(0.3, 30)
+        run.pause()
         #expect(run.pages == [1])
-        run.scroll(-0.3)
-        run.frames(200)
-        #expect(run.pages == [1, -1])
     }
 
-    @Test func eachTiltWheelNotchPages() {
+    @Test func scrollNoiseUnderTheThresholdMovesNothingAndTheItemGoesBackToRest() {
+        var run = Run()
+        run.burst(0.1, 3)
+        run.burst(-0.05, 2)
+        run.pause()
+        #expect(run.pages.isEmpty)
+        #expect(run.moves.filter { if case .page = $0 { true } else { false } } == [.page(0)])
+        #expect(!run.paging.active)
+    }
+
+    @Test func theItemFollowsASwipeOnlyALittleBeforeItPages() {
+        var run = Run()
+        run.scroll(0.4)
+        run.scroll(0.4)
+        #expect(run.moves == [.follow(0.4 * Self.step * WheelPaging.follow), .follow(0.8 * Self.step * WheelPaging.follow)])
+        run.scroll(0.4)
+        #expect(run.moves.last == .page(1))
+    }
+
+    @Test func eachTiltWheelNotchAPauseApartPages() {
         var run = Run()
         run.scroll(1)
+        run.pause()
         run.scroll(1)
+        run.pause()
         run.scroll(-1)
+        run.pause()
         #expect(run.pages == [1, 1, -1])
     }
 }
@@ -108,9 +124,11 @@ import Testing
         var follows: [Double] = []
         driver.onPage = { pages.append($0) }
         driver.onFollow = { follows.append($0) }
-        for _ in 0..<12 { driver.scroll(0.15, held: true, coasting: false, touch: 1) }
-        driver.frame(now: 0, held: false, coasting: true, touch: 1)
-        for _ in 0..<40 { driver.scroll(0.3, held: false, coasting: true, touch: 1) }
+        // The fingers, then the momentum after them without a pause: one swipe
+        for i in 0..<52 {
+            driver.scroll(i < 12 ? 0.15 : 0.3)
+            driver.frame(now: Double(i) * 16)
+        }
         #expect(pages == [1])
         #expect(follows.allSatisfy { $0 >= 0 && $0 <= wheelPageStep * WheelPaging.follow })
     }
