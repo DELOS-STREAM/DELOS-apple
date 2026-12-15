@@ -68,9 +68,14 @@ struct InfoRow<Facts: View, Tags: View>: View {
     let hasFacts: Bool
     let hasTags: Bool
     var above = false
+    /// The game the row shows (Home): when it changes the streaming time and the badges fade through (``Motion/infoOut``,
+    /// ``Motion/infoInDelay``, ``Motion/fade``) and the badges glide to their new x on ``geometrySpring``; with reduced motion they only
+    /// fade (InfoBar.kt `badgesX`, HomeScreen.kt `ShownInfo`). Nil: the row just shows its content.
+    var identity: AnyHashable? = nil
     @ViewBuilder let facts: () -> Facts
     @ViewBuilder let tags: () -> Tags
     @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
         let texts = PlaytimeTexts(playtime)
@@ -78,18 +83,32 @@ struct InfoRow<Facts: View, Tags: View>: View {
         Group {
             if above {
                 VStack(alignment: .leading, spacing: stage.px(HomeCompact.blockAboveGap)) {
-                    stat(texts, height: block, scrolls: true)
-                    BadgeStrip(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags)
+                    fading(self.stat(texts, height: block, scrolls: true))
+                    fading(BadgeStrip(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags))
                 }
             } else {
                 HStack(spacing: stage.px(HomeCompact.blockGapX)) {
-                    stat(texts, height: block, scrolls: false)
+                    fading(self.stat(texts, height: block, scrolls: false))
                         .layoutPriority(1)
-                    BadgeStrip(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags)
+                    fading(BadgeStrip(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags))
                 }
             }
         }
         .frame(height: stage.px(height), alignment: .top)
+        // The badges' x follows the stat block's width on the geometry spring; the fades carry their own timing
+        .animation(identity == nil || reduced ? nil : geometrySpring, value: identity)
+    }
+
+    /// [content] fading through when ``identity`` changes: the leaving and the arriving one on top of each other.
+    @ViewBuilder private func fading<V: View>(_ content: V) -> some View {
+        if let identity {
+            ZStack(alignment: .topLeading) {
+                content.id(identity).transition(InfoFade.transition)
+            }
+            .animation(InfoFade.animation, value: identity)
+        } else {
+            content
+        }
     }
 
     /// The widest form of the block that fits; with [scrolls], the short one scrolling when none does (`StreamingTimeBlock`,
@@ -211,5 +230,15 @@ enum StatLines {
     /// Whether [language] (an ISO 639 code, or a localization such as zh-Hans) writes in a script with the taller glyphs.
     static func isTall(_ language: String) -> Bool {
         ["ko", "ja", "zh"].contains(Locale(identifier: language).language.languageCode?.identifier ?? language)
+    }
+}
+
+/// The fade-through of Home's info row (``Motion/infoOut``, ``Motion/infoInDelay``, ``Motion/fade``, on the CSS ease).
+enum InfoFade {
+    static let animation = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
+    static var transition: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000).delay(Motion.infoInDelay / 1000)),
+            removal: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.infoOut / 1000)))
     }
 }

@@ -34,10 +34,12 @@ enum HomeContent: Equatable {
 /// info row ``infoRingGap`` above the focused cover's ring, and the title box of up to ``titleBoxMax`` (a 180 px logo with 10 px of
 /// air) centred in the room between the status bar's visible content and the row, at least ``ScreenInsets/gapTop`` from both.
 ///
-/// Where that box is lower than the title needs (``titleNeed(_:)``: a low wide stage, a large interface size), the title and the info
-/// row share one band instead (owner, 2026-12-15; prototype `build/layout-protos2/a/p1-home.html`, variant B; ``beside``): the title
-/// left, the info row in its two-line form (the streaming time over the badges) beside it, centred on each other, their block starting
-/// at ``titleTop``. Nothing shrinks; only where the title and the info row stand changes.
+/// Where that box is lower than the title needs (``titleNeed(_:)``: a low wide stage, a large interface size), the gap under the title
+/// gives way first (U2, owner 2026-12-15; prototype `build/home-info-proto`; ``inkCentred``): the box grows to what the title needs at its
+/// full size, stays ``ScreenInsets/gapTop`` under the bar, and the gap to the info row shrinks down to ``HomeCompact/gapTitle``; the info
+/// row and the covers stay where they are (16:9 at 120 and 130 %, 20:9 at 100 %). Only where even that floor leaves too little room the
+/// title and the info row share one band (B+, 20:9 at 120 and 130 %; ``beside``): the title left, the info row in its two-line form (the
+/// streaming time over the badges) beside it, centred on each other, their block starting at ``titleTop``. The title never shrinks.
 struct HomeLayout: Equatable {
     let titleTop: Double
     let titleBox: Double
@@ -45,8 +47,25 @@ struct HomeLayout: Equatable {
     let infoHeight: Double
     let coverTop: Double
     let beside: Bool
+    /// U2 and B+: the box is exactly as tall as the title needs, so the text title's ink, not its taller line, is centred on it.
+    let inkCentred: Bool
 
     static let designHeight = 1080.0
+    /// Where the title and the info row start, and how far the title and the badges stay from the right edge: a title over the info
+    /// row has the stage's width less both (1620 on 16:9), so a long name stays whole (`HomeStandard.SIDE`).
+    static let side = 150.0
+    /// The widest a logo gets, and a text title beside the info row (B+; `TITLE_MAX_BESIDE`).
+    static let titleMaxBeside = 900.0
+
+    /// The text title's size at interface scale 1: a name over 13 letters is smaller, over 22 smaller still (a compact stage's set is
+    /// smaller; `HomeStandard.titleSize`).
+    static func titleSize(_ name: String, compact: Bool) -> Double {
+        switch name.count {
+        case 23...: compact ? 44 : 56
+        case 14...: compact ? 50 : 68
+        default: compact ? 60 : titleSize
+        }
+    }
     /// The row's padding above the covers (room for the focused cover's growth, ring and glow).
     static let rowPad = 90.0
     static let titleBoxMax = 200.0
@@ -59,9 +78,9 @@ struct HomeLayout: Equatable {
     /// The full-size title's size at interface scale 1 (a name over 13 letters is smaller, still within this).
     static let titleSize = 84.0
     /// How far a title line centred on its box sits lower than its ink centred there, per pixel of its size: the line's middle
-    /// (ascent 0.995, descent 0.245) is 0.0805 under the ink's (0.770 / 0.181). Variant B lifts the line by it (`TITLE_INK_SHIFT`).
+    /// (ascent 0.995, descent 0.245) is 0.0805 under the ink's (0.770 / 0.181). U2 and B+ lift the line by it (`TITLE_INK_SHIFT`).
     static let titleInkShift = 0.0805
-    /// Variant B: between the title and the info row beside it.
+    /// B+: between the title and the info row beside it.
     static let besideGap = 48.0
 
     /// What a title box must hold at [scale]: the title font's ink and a logo's ``logoPad`` above and below it.
@@ -106,16 +125,29 @@ struct HomeLayout: Equatable {
         // The box keeps its size unless the room is smaller than it and the content area's gap on both sides (L1); a smaller box
         // shrinks the logo (L7). Today's layout stays wherever its box holds the title (L6)
         let box = max(min(Self.titleBoxMax, room - 2 * ScreenInsets.gapTop), 0)
-        if box >= Self.titleNeed(scale) - 0.01 {
+        let need = Self.titleNeed(scale)
+        if box >= need - 0.01 {
             let gap = (room - box) / 2
             titleTop = statusBottom + gap
             titleBox = box
             titleGap = gap
             infoHeight = HomeCompact.blockHeight(scale)
             beside = false
+            inkCentred = false
             return
         }
-        // B: the title box as tall as the band (up to titleBoxMax) and centred in it, the two-line info row centred on the box
+        // U2: the box as tall as the full-size title needs, the content area's gap above it; the gap under it gives way down to its floor
+        let under = room - ScreenInsets.gapTop - need
+        if under >= HomeCompact.gapTitle - 0.01 {
+            titleTop = statusBottom + ScreenInsets.gapTop
+            titleBox = need
+            titleGap = under
+            infoHeight = HomeCompact.blockHeight(scale)
+            beside = false
+            inkCentred = true
+            return
+        }
+        // B+: the title box as tall as the band (up to titleBoxMax) and centred in it, the two-line info row centred on the box
         let band = Self.band(scale: scale, safeTop: safeTop, stageHeight: stageHeight, safeBottom: safeBottom)
         let besideBox = max(min(Self.titleBoxMax, band), 0)
         let info = HomeCompact.infoHeight(scale: scale, above: true)
@@ -126,6 +158,7 @@ struct HomeLayout: Equatable {
         titleGap = top - statusBottom
         infoHeight = info
         beside = true
+        inkCentred = true
     }
 }
 
@@ -1149,6 +1182,7 @@ private struct GameInfo: View {
     @Environment(HomeArt.self) private var art
     @Environment(\.matchGameColors) private var matchGameColors
     @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduceMotion
 
     var body: some View {
         // Up to two genres and two themes: Steam's user tags when the game has them, else IGDB's lists; the facts first
@@ -1163,7 +1197,8 @@ private struct GameInfo: View {
             .modifier(TitleCrossfade(shown: titleAway, here: false))
         let info = InfoRow(playtime: playtime, height: metrics.infoHeight,
                     hasFacts: running || hdr != nil || completion != nil || virtualDisplay,
-                    hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove || metrics.beside) {
+                    hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove || metrics.beside,
+                    identity: GameArt.key(hostID, app.id)) {
                 if running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", pcName)) }
                 switch hdr {
                 case .hdr: NativeHDRChip()
@@ -1182,11 +1217,13 @@ private struct GameInfo: View {
         if metrics.beside {
             // Variant B (owner, 2026-12-15; HomeStandardInfo.kt · HomeStandard, HomeScreen.kt · GameInfo): the title and, beside it, the
             // info row's two-line form; the badges take the room up to the covers' end margin (they scroll where they do not fit)
+            // The title box's width glides with the game on the geometry spring, carrying the info row beside it (not with reduced motion)
             HStack(alignment: .center, spacing: stage.px(HomeLayout.besideGap)) {
                 title.fixedSize(horizontal: true, vertical: false)
                 info.frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: stage.px(max(stage.width - metrics.infoStart - 150 - stage.safe.trailing, 0)), alignment: .leading)
+            .animation(reduceMotion ? nil : geometrySpring, value: GameArt.key(hostID, app.id))
+            .frame(width: stage.px(max(stage.width - metrics.infoStart - HomeLayout.side - stage.safe.trailing, 0)), alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 title
@@ -1238,7 +1275,7 @@ private struct GameTitle: View {
                     .accessibilityLabel(app.title)
                     .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion))
             } else if resolved {
-                let size = metrics.titleSize(length: app.title.count)
+                let size = HomeLayout.titleSize(app.title, compact: metrics.compact)
                 let placeholder = GameArt(hostID: hostID, app: app)
                 Text(app.title)
                     .font(DelosFonts.unbounded(stage.tpx(size), .bold))
@@ -1248,10 +1285,11 @@ private struct GameTitle: View {
                         stops: [.init(color: colors.text.color, location: 0.25),
                                 .init(color: hsl(art.heroHue(key) ?? placeholder.hue2, 70, 58).color, location: 1)],
                         startPoint: .top, endPoint: .bottom))
-                    // Beside the info row (B) the title's ink is centred on the box and the title is at most a logo's width
-                    .padding(.trailing, metrics.beside ? 0 : stage.px(metrics.compact ? HomeCompact.side : 150))
+                    // Beside the info row (B+) and in a box only as tall as the title needs (U2) the title's ink is centred on the box;
+                    // beside, the title is at most a logo's width
+                    .padding(.trailing, metrics.beside ? 0 : stage.px(metrics.compact ? HomeCompact.side : HomeLayout.side))
                     .frame(maxWidth: stage.px(metrics.beside ? metrics.logoWidth(stageWidth: stage.width) : width), alignment: .leading)
-                    .offset(y: metrics.beside ? -HomeLayout.titleInkShift * stage.tpx(size) : 0)
+                    .offset(y: metrics.beside || metrics.inkCentred ? -HomeLayout.titleInkShift * stage.tpx(size) : 0)
                     .modifier(TitleEntrance(key: key, reduced: reduceMotion))
             }
         }

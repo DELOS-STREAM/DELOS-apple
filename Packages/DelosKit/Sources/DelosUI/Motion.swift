@@ -50,6 +50,12 @@ enum Motion {
     static let hoverTint = 0.08
     static let hoverScale = 1.03
     static let fade = 280.0
+    /// Home's info row changing to another game (owner, 2026-12-15; prototype `build/home-info-proto`; Motion.kt `INFO_OUT`,
+    /// `INFO_IN_DELAY`): a fade-through on ``ease``, the old streaming time and badges leave in ``infoOut``, the new ones fade in over
+    /// ``fade`` from ``infoInDelay`` (two texts at half strength would read as one garbled line). What moves (the badges' x, the title
+    /// box's width) follows the geometry spring (``geometrySpring``).
+    static let infoOut = 120.0
+    static let infoInDelay = 80.0
     static let rowFocus = 520.0
     static let popIn = 560.0
     static let cardFadeIn = popIn * 0.6

@@ -48,6 +48,8 @@ struct HomeMetrics: Equatable {
     let blockAbove: Bool
     /// Variant B (``HomeLayout/beside``): the title and the info row's two-line form side by side.
     let beside: Bool
+    /// U2 and B+ (``HomeLayout/inkCentred``): the text title's ink is centred on its box.
+    let inkCentred: Bool
     let covers: CoverGeometry
     /// The room above and below the covers for the focus scale, the ring, the pulse and the glow, which the scroll view would cut.
     let rowPad: Double
@@ -75,6 +77,7 @@ struct HomeMetrics: Equatable {
             coverTop = home.coverTop
             blockAbove = home.blockAbove
             beside = false
+            inkCentred = false
             covers = CoverGeometry(scale: home.coverScale, start: HomeCompact.rowStart(home.coverScale))
             rowPad = Self.compactRowPad
             infoStart = HomeCompact.side + stage.safe.leading
@@ -90,9 +93,10 @@ struct HomeMetrics: Equatable {
             coverTop = layout.coverTop
             blockAbove = false
             beside = layout.beside
+            inkCentred = layout.inkCentred
             covers = .standard
             rowPad = Self.standardRowPad
-            infoStart = 150 + stage.safe.leading
+            infoStart = HomeLayout.side + stage.safe.leading
             infoWidth = 1620
             fadeSolid = RowFade.endSolid
             fadeClear = RowFade.endClear
@@ -103,18 +107,9 @@ struct HomeMetrics: Equatable {
     /// The row's content starts here: the covers' start and the safe area's inset.
     func rowStart(safeLeading: Double) -> Double { covers.start + safeLeading }
 
-    /// The font size of the title as text at [length] characters (`GameInfo` of Android: a compact stage sets it smaller).
-    func titleSize(length: Int) -> Double {
-        switch length {
-        case 23...: compact ? 44 : 56
-        case 14...: compact ? 50 : 68
-        default: compact ? 60 : 84
-        }
-    }
-
     /// The logo's air above and below it in the title box: 10 px, 4 in a box that is only as tall as the title.
     var logoPad: Double { compact && titleBox < 100 ? 4 : HomeLayout.logoPad }
 
     /// The logo's widest.
-    func logoWidth(stageWidth: Double) -> Double { compact ? min(900, stageWidth - 2 * HomeCompact.side) : 900 }
+    func logoWidth(stageWidth: Double) -> Double { compact ? min(HomeLayout.titleMaxBeside, stageWidth - 2 * HomeCompact.side) : HomeLayout.titleMaxBeside }
 }
