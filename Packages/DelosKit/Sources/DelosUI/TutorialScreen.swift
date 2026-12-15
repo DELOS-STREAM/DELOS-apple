@@ -418,17 +418,18 @@ struct TutorialScreen: View {
         }
     }
 
-    /// The hint bar of a page (`TutorialHints`): the lesson's own button and Skip (Y; a tap for a finger).
+    /// The hint bar of a page (`TutorialHints`): the lesson's own button and Skip (Y; a tap for a finger), both essential: a narrow
+    /// bar keeps them (TutorialScreen.kt, 1e86998b5).
     @ViewBuilder private var hints: some View {
-        let skipAll = Hint(button: .pad(.north), label: L("tutorial_skip_all"), tappable: true)
-        let skipOne = Hint(button: .pad(.north), label: L("tutorial_skip"), tappable: true)
+        let skipAll = Hint(button: .pad(.north), label: L("tutorial_skip_all"), tappable: true, keep: .essential)
+        let skipOne = Hint(button: .pad(.north), label: L("tutorial_skip"), tappable: true, keep: .essential)
         let list: [Hint]? = switch flow.page {
         case .intro, .end: nil
         case .input: [Hint(button: .pad(.south), label: L("shell_hint_select")), skipAll]
         case .opening: [Hint(button: .pad(.south), label: L("tutorial_continue")), skipOne]
         case .learn(let lesson):
             (flow.touch ? [] : texts(lesson).glyphs.prefix(1).compactMap { glyph in
-                glyph.role.map { Hint(button: .pad($0), label: texts(lesson).action) }
+                glyph.role.map { Hint(button: .pad($0), label: texts(lesson).action, keep: .essential) }
             }) + [skipOne]
         }
         if let list {
