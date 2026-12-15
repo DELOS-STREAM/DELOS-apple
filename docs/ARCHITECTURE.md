@@ -157,9 +157,26 @@ click activates at once, as its hover has focused the item (`ItemTouch.of`). The
 the first tap.
 
 Every focusable group keeps the focus spacing rule (docs/ENGINEERING_RULES.md, "Focus never touches the neighbour"):
-`FocusSpacing` computes a focused item's reach (growth, ring outset and width, scaled with the item when the ring is drawn
-inside its scale) and the least gap, `2 × reach + 8`; the layouts' gap constants are checked against it by
-`FocusSpacingTests`. A gliding ring (the overview's `OverviewRing`, the chips' `ChipGlideHost`) reads its item's layout
+`FocusSpacing` and `FocusLook` compute a focused item's reach (growth, ring outset and width, scaled with the item when the
+ring is drawn inside its scale) and the least gap, the larger of `2 × reach + 8` and `reach + 24` (the focus air; dense lists
+and key grids keep only `2 × reach + 8`); the layouts' gap constants are checked against it by `FocusSpacingTests`.
+
+The shared patterns (Android docs/DESIGN_SYSTEM.md, "Patterns": one implementation per pattern, the same names) are:
+
+| Pattern | Apple API | Tests |
+|---|---|---|
+| Focus air | `FocusSpacing.air`, `FocusLook.reach/minGap/clearGap/air/peakReach`, `FocusGap` | `FocusSpacingTests` |
+| Breathing row and column | `Breathing.swift`: `FocusRow`, `FocusColumn`, `breathingItem` (applied by `focusLook` and `ChipFocus`), `gapBefore`, `BreathingPair` with `breathingOffset` / `breathingSpace` | `BreathingTests`, `HeaderAirTests` |
+| Label slide-away | `Breathing.labelSlide(air:)`, `View.labelSlide(_:distance:duration:axis:)` | `CompactLayoutTests`, `StartFitTests` |
+| Anchored row inertia, long-press menu at rest | `AnchorRow.swift`: `RowAnchor`, `View.anchoredRow(_:position:)`, `AnchorRow.menuRest` | `AnchorRowTests` |
+| Directional fade-through | `AnyTransition.directionalFadeThrough(travel:distance:)`, `Motion.infoTravel` | `AnchorRowTests` |
+| Unified list fades | `View.scrollEdgeFade(_:_:growth:outset:)` | `SettingsListFadeTests` |
+
+A breathing group rests at its design gap (never under 24) and opens the gaps beside its focused element by
+`Breathing.target` (its edge at the focus spring's top keeps the air): an element signals its look and whether it is lit
+through a preference (it reaches the group through `FocusItem`'s wrappers), each child of the group animates its breath
+(140 ms ease-out open, 420 ms ease-in-out close) into a layout value, and the group's `Layout` places the children shifted
+by `Breathing.shifts` each frame, measuring nothing new. A gliding ring (the overview's `OverviewRing`, the chips' `ChipGlideHost`) reads its item's layout
 bounds outside the item's focus scale and grows them itself, and glides by a carry (`RingGlide`) that runs out on the glide
 curve, computed from the time in the draw: a row that scrolls under the ring takes it along, and nothing is written per frame.
 

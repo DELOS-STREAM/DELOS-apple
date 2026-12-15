@@ -21,7 +21,7 @@ enum StreamDockLayout {
     static let labelGap = 24.0
     /// How far a focused tile's label slides down with its growth (the tile's focus timing, no overshoot): the ring, ``ring``
     /// around the ``tile``, keeps the focus air from it; 18 px (Android StreamMenuLayout.kt `labelFocusShift`).
-    static func labelFocusShift(tile: Double, ring: Double) -> Double { max(0, (ring - tile) / 2 + FocusSpacing.air - labelGap) }
+    static func labelFocusShift(tile: Double, ring: Double) -> Double { Breathing.labelSlide(air: labelGap - (ring - tile) / 2) }
     static let labelFocusShift = labelFocusShift(tile: tile, ring: ring)
     /// The tiles' top lies this far above the stage's bottom edge (1080 − 628).
     static let topFromBottom = 452.0
