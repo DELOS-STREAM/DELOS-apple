@@ -56,7 +56,8 @@ struct Wordmark: View {
 struct Heading: View {
     let title: String
     var sub: String?
-    /// The start screen's smaller greeting (52, compact 42; Android `Heading(small = true)`, owner 2026-12-06).
+    /// The start screen's smaller greeting (44, compact 42; Android `Controls.kt · Heading(small = true)`, owner 2026-12-06 and
+    /// 2026-12-14).
     var small = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -79,7 +80,7 @@ struct Heading: View {
         .multilineTextAlignment(.center)
     }
 
-    private var size: Double { small ? (stage.compact ? 42 : 52) : (stage.compact ? 48 : 64) }
+    private var size: Double { small ? (stage.compact ? 42 : 44) : (stage.compact ? 48 : 64) }
 }
 
 /// A round item with an icon, a label and a status line (`CircleItem` in DELOS for Android): 220 stage pixels wide

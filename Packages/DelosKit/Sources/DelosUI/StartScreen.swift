@@ -324,14 +324,48 @@ struct StartPill<Pill: View>: View {
 }
 
 extension View {
-    /// Both sides of the start screen stand this much above the middle (Android `StartLift`, owner 2026-12-06): the notices
-    /// keep clear of the hint bar, and both sides stay level.
+    /// Both sides of the start screen keep the room of their settings pill's notice free at the content area's bottom (Android
+    /// `DeviceScreens.kt · StartLift`, owner 2026-12-06): the notice hangs under the pill without taking part in the centring, and
+    /// the PC side stands exactly as high, so both stay level. The block is centred in the content area and never scrolls
+    /// (docs/DESIGN_SYSTEM.md L10 of DELOS for Android); a compact stage keeps its own lift.
     func startLift() -> some View { modifier(StartLift()) }
 }
 
 private struct StartLift: ViewModifier {
     @Environment(\.stage) private var stage
-    func body(content: Content) -> some View { content.padding(.bottom, stage.px(stage.compact ? 40 : 96)) }
+    func body(content: Content) -> some View {
+        content
+            .padding(.bottom, stage.px(stage.compact ? StartBlock.compactLift : StartBlock.noticeRoom))
+            // Measured at its full height: a block taller than the area overflows visibly instead of clipping its children
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentAreaPadding()
+    }
+}
+
+/// The start screen's block on a standard stage (docs/DESIGN_SYSTEM.md L10 of DELOS for Android: it never scrolls): the heading
+/// with its status line, the circles and the settings pill, centred in the content area less ``noticeRoom``, with the notice
+/// hanging in that room (`DeviceScreens.kt · StartBlock`).
+enum StartBlock {
+    /// The room kept under the pill for its hanging notice, set on the Odin at 16:9 (2026-12-14) so the heading's glyphs stand
+    /// ``ScreenInsets/gapTop`` under the mode pill: the layout boxes of the heading and the notice reach past their ink, so this is
+    /// more than the notice's 48 px gap and two lines of ink.
+    static let noticeRoom = 116.0
+
+    /// A compact stage's lift (unchanged; L10's compact variant needs an approved prototype).
+    static let compactLift = 40.0
+
+    /// The block's height from the heading's glyph tops to the pill's bottom at interface scale 1, PC tab: measured on the Odin at
+    /// 16:9 (2026-12-14) as 790 from the heading to the notice's bottom, less ``noticeRoom``.
+    static let referenceHeight = 790 - noticeRoom
+
+    /// Where a block [height] high starts on a standard stage with [area]: centred in the area less ``noticeRoom``.
+    static func top(_ area: ContentArea, height: Double = referenceHeight) -> Double {
+        area.top + (area.height - noticeRoom - height) / 2
+    }
+
+    /// Whether the block and its notice fit [area] without scrolling.
+    static func fits(_ area: ContentArea, height: Double = referenceHeight) -> Bool { area.fits(height + noticeRoom) }
 }
 
 /// The root of the interface: background, status bar and the current screen of the ``Navigator``, on the 1920 × 1080
