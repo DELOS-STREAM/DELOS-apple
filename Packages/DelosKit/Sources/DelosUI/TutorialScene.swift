@@ -50,7 +50,7 @@ struct TutorialScene: View {
                                    focused: focused, onStep: { _ in toggleOSC() })
                 }
             }
-        case .psButtons: EmptyView()
+        case .psButtons: PsButtonRows(press: flow.ps, complete: complete)
         case .psTouch: psTouchScene
         }
     }
@@ -251,6 +251,107 @@ struct TutorialScene: View {
             flow.trail.append(drag.location)
             if flow.trail.count > 40 { flow.trail.removeFirst() }
         }, ended: { _ in complete() }))
+    }
+}
+
+/// A handheld's buttons on a PlayStation stream (`PsButtons`, `TutorialScreen.kt:904`): Select (tap: touchpad, hold: Create) and
+/// Guide (hold: PS; Android's handheld holds Back, which Apple's controllers do not report). Each row lights when its press is
+/// tried (``PsButtonsPresses``, timed as the stream times it); all three complete the lesson. A finger on a row presses its button.
+/// On a compact stage the rows narrow to the stage less its reach, or stand in two columns (``LessonFit/psColumns``).
+struct PsButtonRows: View {
+    let press: PsButtonsPresses
+    let complete: @MainActor () -> Void
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    @Environment(\.lessonFit) private var fit
+
+    /// The rows' sizes (stage px): one column of [rowWidth], or two columns with tighter rows (compact, LessonFit;
+    /// `TutorialScreen.kt:891`).
+    static let rowWidth = 780.0, rowGap = 26.0, glyph = 46.0, gridPadX = 22.0, gridPadY = 14.0, gridRowGap = 14.0
+    private static let labels = ["tutorial_ps_select_tap", "tutorial_ps_select_hold", "tutorial_hold_guide_only_try"]
+
+    /// The rows' heights with their labels measured as drawn: one column 780 wide, or two columns at their least width
+    /// (`psButtonsNeed`, `TutorialScreen.kt:537`).
+    static func need(_ stage: Stage) -> SceneNeed {
+        let font = DelosFonts.figtreeFont(stage.tpx(27), weight: 500)
+        let icons = (30.0 + 54.0) * stage.textScale
+        let labels = Self.labels.map { L($0) }
+        func row(_ width: Double, padX: Double, padY: Double, gap: Double) -> [Double] {
+            labels.map { label in
+                let text = max(width - 2 * padX - glyph - 3 * gap - icons, 1 / stage.scale)
+                let h = Double(DelosFonts.height(label, font, width: CGFloat(text * stage.scale))) / stage.scale
+                return max(glyph, 54 * stage.textScale, h) + 2 * padY
+            }
+        }
+        let one = row(rowWidth, padX: 30, padY: 22, gap: 22)
+        let grid = row(LessonSize.psColumnMin, padX: gridPadX, padY: gridPadY, gap: gridRowGap)
+        return LessonSize.psRows(rowsHeight: one.reduce(0, +) + 2 * rowGap, gridHeight: max(grid[0], grid[1]) + LessonSize.psGridGap + grid[2])
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let room = proxy.size.width / stage.scale - 2 * LessonSize.reach
+            Group {
+                if fit.psColumns == 2 {
+                    let column = (min(LessonSize.psGridMax, room) - LessonSize.psGridGap) / 2
+                    VStack(spacing: stage.px(LessonSize.psGridGap)) {
+                        HStack(spacing: stage.px(LessonSize.psGridGap)) {
+                            row(0, .touchpad, column, grid: true)
+                            row(1, .create, column, grid: true)
+                        }
+                        row(2, .ps, column, grid: true)
+                    }
+                } else {
+                    let width = fit.layout == .today ? Self.rowWidth : min(Self.rowWidth, room)
+                    VStack(spacing: stage.px(Self.rowGap)) {
+                        row(0, .touchpad, width, grid: false)
+                        row(1, .create, width, grid: false)
+                        row(2, .ps, width, grid: false)
+                    }
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        // A held button is Create or PS once the hold time passes, while it is still down
+        .task(id: press.selectSince) { await tick(press.selectSince) }
+        .task(id: press.guideSince) { await tick(press.guideSince) }
+        .onChange(of: press.done) { _, done in if done { complete() } }
+    }
+
+    private func tick(_ since: Double?) async {
+        guard let since else { return }
+        try? await Task.sleep(for: .milliseconds(max(since + tutorialHoldMs - tutorialNow(), 0)))
+        if !Task.isCancelled { press.tick(tutorialNow()) }
+    }
+
+    private func row(_ index: Int, _ standIn: PsStandIn, _ width: Double, grid: Bool) -> some View {
+        let lit = press.tried.contains(standIn)
+        let select = standIn != .ps
+        let shape = RoundedRectangle(cornerRadius: stage.px(26), style: .continuous)
+        let result = switch standIn {
+        case .touchpad: Symbols.padDualsenseTouchpad
+        case .create: Symbols.padDualsenseCreate
+        case .ps: Symbols.padDualsensePs
+        }
+        return HStack(spacing: stage.px(grid ? Self.gridRowGap : 22)) {
+            TutorialGlyph(glyph: select ? .menuLeft : .guide, size: Self.glyph)
+            Text(L(Self.labels[index]))
+                .font(DelosFonts.figtree(stage.tpx(27), .medium))
+                .foregroundStyle(colors.text.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            SymbolView(symbol: Symbols.arrowForward, size: 30, color: colors.text3)
+            SymbolView(symbol: result, size: 54, color: lit ? tutorialGreen : colors.accent)
+        }
+        .padding(.horizontal, stage.px(grid ? Self.gridPadX : 30))
+        .padding(.vertical, stage.px(grid ? Self.gridPadY : 22))
+        .frame(width: stage.px(width))
+        .background { GlassShape(shape, tint: colors.surface2) }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder((lit ? tutorialGreen : colors.line).color, lineWidth: stage.px(1.5)))
+        .contentShape(shape)
+        // A finger on a row presses its button, down while the finger is (a tap of Guide goes nowhere; `fingerPress`)
+        .modifier(TutorialDrag(enabled: true, minimumDistance: 0, changed: { _ in press.down(select: select, at: tutorialNow()) },
+                               ended: { _ in press.up(select: select, at: tutorialNow()) }))
     }
 }
 

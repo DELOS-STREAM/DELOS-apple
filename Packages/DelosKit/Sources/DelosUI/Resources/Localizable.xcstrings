@@ -144735,6 +144735,71 @@
         }
       }
     },
+    "tutorial_ps_buttons_apple_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handheld nemá touchpad ani tlačítko Vytvořit. Ve streamu z PlayStation je zastoupí Select a Guide."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Handheld hat weder Touchpad noch Erstellen-Taste. Bei einem PlayStation-Stream übernehmen Select und Guide diese Funktionen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A handheld has no touchpad or Create button. On a PlayStation stream, Select and Guide stand in for them."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una consola portátil no tiene panel táctil ni botón Crear. En un stream de PlayStation, Select y Guide los sustituyen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une console portable n’a ni pavé tactile ni bouton Créer. Dans un stream PlayStation, Select et Guide les remplacent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "携帯ゲーム機にはタッチパッドやクリエイトボタンがありません。PlayStationのストリームでは、セレクトと Guide で代用できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대용 게임기에는 터치패드나 만들기 버튼이 없어요. PlayStation 스트림에서는 셀렉트와 Guide가 대신해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um portátil não tem touchpad nem botão Criar. Em um stream do PlayStation, Select e Guide fazem esse papel."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Портативна консоль не має сенсорної панелі чи кнопки Створити. У стрімі з PlayStation їх замінюють Select і Guide."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掌机没有触摸板或 创建 按键。在 PlayStation 串流中，选择键和 Guide 会代替它们。"
+          }
+        }
+      }
+    },
     "tutorial_ps_buttons_body": {
       "extractionState": "manual",
       "localizations": {
@@ -144866,6 +144931,136 @@
       }
     },
     "tutorial_ps_buttons_try": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyzkoušej všechna tři"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probiere alle drei aus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try all three"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba los tres"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essaie les trois"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3つとも試す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세 가지 모두 해 보기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimente os três"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробуй усі три"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三个都试一下"
+          }
+        }
+      }
+    },
+    "tutorial_ps_select_hold": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podrž Select"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte Select gedrückt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold Select"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsado Select"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintiens Select"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セレクトを長押し"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "셀렉트 길게 누르기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure Select"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утримуй Select"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长按选择键"
+          }
+        }
+      }
+    },
+    "tutorial_ps_select_tap": {
       "extractionState": "manual",
       "localizations": {
         "cs": {

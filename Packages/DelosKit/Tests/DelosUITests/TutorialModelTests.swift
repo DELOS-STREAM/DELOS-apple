@@ -12,8 +12,20 @@ import Testing
         #expect(pages == [
             .input, .opening(.navigate), .learn(.move), .learn(.choose), .learn(.back), .learn(.info), .learn(.options),
             .learn(.side), .learn(.switchTabs), .opening(.play), .learn(.stream), .learn(.holdGuide), .learn(.windowsBack),
-            .learn(.leave), .end,
+            .learn(.leave), .opening(.playStation), .learn(.psButtons), .end,
         ])
+    }
+
+    // Android TutorialPressTest `a PlayStation pad gets no lesson on a handheld's stand-ins`
+    @Test func aPlayStationPadGetsNoLessonOnAHandheldsStandIns() {
+        let pad = Tutorial.pages(touch: false, replay: false, tv: false, shortcut: false, playStationPad: true)
+        #expect(!pad.contains(.learn(.psButtons)))
+        #expect(!pad.contains(.opening(.playStation)))
+        #expect(Tutorial.pages(touch: false, replay: false, tv: false, shortcut: false).contains(.learn(.psButtons)))
+    }
+
+    @Test func appleTVKeepsHomeSoTeachesNoPlayStationButtons() {
+        #expect(!lessons(Tutorial.pages(touch: false, replay: false, tv: true, shortcut: true)).contains(.psButtons))
     }
 
     @Test func replayStartsWithTheIntro() {

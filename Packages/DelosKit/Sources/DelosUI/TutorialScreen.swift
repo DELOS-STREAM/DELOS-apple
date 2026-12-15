@@ -27,6 +27,8 @@ final class TutorialFlow {
     var osc = false
     var drag = 0.0
     var trail: [CGPoint] = []
+    /// The PlayStation buttons lesson's presses (Android `SceneState.ps`).
+    var ps = PsButtonsPresses()
     var pages: [Tutorial.Page]
     /// Each page gets its own token: a delayed step of a page left meanwhile does nothing.
     var token = 0
@@ -58,6 +60,7 @@ final class TutorialFlow {
         stream = false
         guideSent = false
         holdStart = nil
+        ps = PsButtonsPresses()
         launching = false
         picked = nil
         mode = 0
@@ -111,7 +114,8 @@ struct TutorialScreen: View {
         let kind = ControllerGlyphs.shared.kind
         let remote = Self.tv && kind == .controller ? ControllerGlyphs.shared.remote : nil
         let flow = TutorialFlow(touch: kind == .touch || kind == .pointer) { touch in
-            Tutorial.pages(touch: touch, replay: replay, tv: Self.tv, shortcut: !menuButtons.isEmpty, remote: remote)
+            Tutorial.pages(touch: touch, replay: replay, tv: Self.tv, shortcut: !menuButtons.isEmpty, remote: remote,
+                           playStationPad: ControllerGlyphs.shared.family == .dualSense || ControllerGlyphs.shared.family == .dualShock)
         }
         _flow = State(initialValue: flow)
         _buttons = State(initialValue: TutorialButtons(menuButtons: menuButtons))
@@ -136,6 +140,11 @@ struct TutorialScreen: View {
         .onAppear {
             takeInput()
             buttons.onGuide = { down in guide(down) }
+            buttons.onSelect = { down in
+                // A tap is the touchpad, a hold Create, as on the stream (PsButtonRows ticks the hold and completes the lesson)
+                guard flow.lesson == .psButtons else { return }
+                if down { flow.ps.down(select: true, at: tutorialNow()) } else { flow.ps.up(select: true, at: tutorialNow()) }
+            }
             buttons.onShortcut = {
                 if flow.lesson == .stream && !flow.success { flow.stream = true; complete() }
             }
@@ -246,6 +255,8 @@ struct TutorialScreen: View {
             if flow.page != .intro && flow.page != .end { skip() }
             return true
         case .menu:
+            // The PlayStation buttons lesson times Select itself (TutorialButtons.onSelect)
+            if lesson == .psButtons { return true }
             if lesson == .side && !flow.success { flow.side = true; place("side-0"); complete() }
             return true
         case .options:
@@ -280,9 +291,10 @@ struct TutorialScreen: View {
             feedback?.play(.back)
         } else if flow.page == .intro {
             leave()
-        } else if flow.index > (replay ? 1 : 0) {
+        } else if let to = tutorialBackTarget(flow.pages, index: flow.index, replay: replay) {
+            // A chapter card is skipped going back (Android `backTarget`)
             feedback?.play(.back)
-            withAnimation { flow.go(flow.index - 1) }
+            withAnimation { flow.go(to) }
         } else if replay {
             feedback?.play(.back)
             leave()
@@ -291,6 +303,11 @@ struct TutorialScreen: View {
 
     /// Guide went down or up: a tap opens the stream menu, a hold of half a second is Guide.
     private func guide(_ down: Bool) {
+        if flow.lesson == .psButtons {
+            // A hold is the PS button (a tap of Guide does nothing here; Apple's controllers report no Back)
+            if down { flow.ps.down(select: false, at: tutorialNow()) } else { flow.ps.up(select: false, at: tutorialNow()) }
+            return
+        }
         guard let lesson = flow.lesson, lesson == .stream || lesson == .holdGuide, !flow.success else { return }
         if down {
             let start = Date()
@@ -354,7 +371,8 @@ struct TutorialScreen: View {
         return TutorialLessonPage(
             kicker: L("tutorial_step", L(lesson.chapter.titleKey), (siblings.firstIndex(of: lesson) ?? 0) + 1, siblings.count),
             title: L(lesson.titleKey), text: words.body, action: words.action, glyphs: words.glyphs, success: flow.success,
-            position: siblings.firstIndex(of: lesson) ?? 0, count: siblings.count, scene: LessonSize.need(lesson.scene)
+            position: siblings.firstIndex(of: lesson) ?? 0, count: siblings.count,
+            scene: lesson.scene == .psButtons ? PsButtonRows.need(stage) : LessonSize.need(lesson.scene)
         ) {
             ZStack {
                 TutorialScene(lesson: lesson, flow: flow, focus: focus, actions: actions, backGameBar: backGameBar,
@@ -378,6 +396,9 @@ struct TutorialScreen: View {
             return (L(backGameBar ? "tutorial_hold_guide_only_body" : "tutorial_hold_apple_body"), L("tutorial_hold_guide_only_try"), [.guide])
         case .streamTouch:
             return (L("tutorial_stream_touch_apple_body"), L(lesson.actionKey), lesson.glyphs)
+        case .psButtons:
+            // Guide (Home) held is the PS button here, where Android's handheld holds Back
+            return (L("tutorial_ps_buttons_apple_body"), L(lesson.actionKey), lesson.glyphs)
         default:
             return (L(lesson.bodyKey), L(lesson.actionKey), lesson.glyphs)
         }

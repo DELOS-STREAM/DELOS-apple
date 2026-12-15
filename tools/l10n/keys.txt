@@ -1959,6 +1959,8 @@ tutorial_osc_try
 tutorial_ps_buttons_body
 tutorial_ps_buttons_title
 tutorial_ps_buttons_try
+tutorial_ps_select_tap
+tutorial_ps_select_hold
 tutorial_ps_touch_body
 tutorial_ps_touch_title
 tutorial_ps_touch_try

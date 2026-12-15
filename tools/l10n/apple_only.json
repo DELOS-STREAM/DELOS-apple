@@ -646,5 +646,17 @@
     "pt-BR": "Abrir Ajustes",
     "uk": "Відкрити Параметри",
     "zh-Hans": "打开设置"
+  },
+  "tutorial_ps_buttons_apple_body": {
+    "en": "A handheld has no touchpad or Create button. On a PlayStation stream, Select and Guide stand in for them.",
+    "cs": "Handheld nemá touchpad ani tlačítko Vytvořit. Ve streamu z PlayStation je zastoupí Select a Guide.",
+    "de": "Ein Handheld hat weder Touchpad noch Erstellen-Taste. Bei einem PlayStation-Stream übernehmen Select und Guide diese Funktionen.",
+    "es": "Una consola portátil no tiene panel táctil ni botón Crear. En un stream de PlayStation, Select y Guide los sustituyen.",
+    "fr": "Une console portable n’a ni pavé tactile ni bouton Créer. Dans un stream PlayStation, Select et Guide les remplacent.",
+    "ja": "携帯ゲーム機にはタッチパッドやクリエイトボタンがありません。PlayStationのストリームでは、セレクトと Guide で代用できます。",
+    "ko": "휴대용 게임기에는 터치패드나 만들기 버튼이 없어요. PlayStation 스트림에서는 셀렉트와 Guide가 대신해요.",
+    "pt-BR": "Um portátil não tem touchpad nem botão Criar. Em um stream do PlayStation, Select e Guide fazem esse papel.",
+    "uk": "Портативна консоль не має сенсорної панелі чи кнопки Створити. У стрімі з PlayStation їх замінюють Select і Guide.",
+    "zh-Hans": "掌机没有触摸板或 创建 按键。在 PlayStation 串流中，选择键和 Guide 会代替它们。"
   }
 }

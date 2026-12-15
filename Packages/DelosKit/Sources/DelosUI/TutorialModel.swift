@@ -1,5 +1,6 @@
 import DelosInput
 import Foundation
+import Observation
 
 enum Tutorial {
     /// The tutorial's three chapters (owner, 2026-11-24): getting around, playing, the PlayStation's own buttons.
@@ -286,7 +287,8 @@ enum Tutorial {
             case .holdGuide: return [.backButton, .guide]
             case .windowsBack: return [.a]
             case .leave: return [.a]
-            case .psButtons: return [.menuLeft]
+            // Select, and Guide (Home): Apple's controllers report no Back; on a PlayStation stream a held Home is the PS button
+            case .psButtons: return [.menuLeft, .guide]
             case .swipe: return [.tap]
             case .tap: return [.tap]
             case .pull: return [.tap]
@@ -343,13 +345,14 @@ enum Tutorial {
     ///   the stream menu's own buttons set ([shortcut]).
     /// - remote: the Siri Remote is the controller: the lessons for buttons it lacks (the left menu button, R1) are left
     ///   out, as its hints are.
-    /// The PlayStation buttons lesson is not on Apple: a PlayStation stream here sends Select as Create and has no
-    /// tap-and-hold stand-ins for the touchpad and the PS button to teach.
-    static func pages(touch: Bool, replay: Bool, tv: Bool, shortcut: Bool, remote: RemoteKeys? = nil) -> [Page] {
+    /// - playStationPad: the controller is a DualSense or a DualShock 4, which has its own touchpad, Create and PS buttons, so
+    ///   the lesson on a handheld's stand-ins for them (``PlayStationInput``'s Select tap and hold, a held Home) is left out
+    ///   (Android `pages`, b5cb57c48); so is it on Apple TV, where the system keeps Home.
+    static func pages(touch: Bool, replay: Bool, tv: Bool, shortcut: Bool, remote: RemoteKeys? = nil, playStationPad: Bool = false) -> [Page] {
         var result: [Page] = replay ? [.intro, .input] : [.input]
         var chapter: Chapter?
         for lesson in touch ? touchLessons : padLessons {
-            if lesson == .psButtons { continue }
+            if lesson == .psButtons && (playStationPad || tv) { continue }
             if tv && (lesson == .holdGuide || (lesson == .stream && !shortcut)) { continue }
             if let remote, lesson.glyphs.contains(where: { $0.role.map { !remote.shows($0) } ?? false }) { continue }
             if lesson.chapter != chapter {
@@ -360,5 +363,62 @@ enum Tutorial {
         }
         result.append(.end)
         return result
+    }
+}
+/// The page one Back goes to from [index] in [pages], or nil where Back leaves the tutorial or does nothing (the first page). A
+/// chapter card is no stop going backwards: it moves on to its first lesson by itself, so Back from that lesson would come
+/// straight back (Android `backTarget`, b5cb57c48).
+func tutorialBackTarget(_ pages: [Tutorial.Page], index: Int, replay: Bool) -> Int? {
+    let first = replay ? 1 : 0
+    var to = index - 1
+    if to > first, case .opening = pages[to] { to -= 1 }
+    return to >= first ? to : nil
+}
+
+/// How long a press must last to be a hold, as the stream times Guide (``GuideTapHold``) and a handheld's Select
+/// (``PlayStationInput``): milliseconds (Android `TUTORIAL_HOLD_MS`).
+let tutorialHoldMs = 500.0
+
+/// The clock of ``PsButtonsPresses``: uptime in milliseconds (Android `SystemClock.uptimeMillis`).
+func tutorialNow() -> Double { ProcessInfo.processInfo.systemUptime * 1000 }
+
+/// What a handheld's buttons stand in for on a PlayStation stream: Select tapped, Select held, Guide (Home) held.
+enum PsStandIn: CaseIterable, Sendable { case touchpad, create, ps }
+
+/// The PlayStation buttons lesson's presses, timed as the stream times them (Android `PsButtonsPresses`): Select is the touchpad
+/// on a tap and Create from ``tutorialHoldMs`` on (``PlayStationInput``'s handheld Select), Guide the PS button from it on. A hold
+/// counts while the button is still down (``tick(_:)``), as the console gets it. Times are milliseconds of one clock.
+@MainActor
+@Observable
+final class PsButtonsPresses {
+    /// The stand-ins tried so far; the lesson is ``done`` with all of them.
+    private(set) var tried: Set<PsStandIn> = []
+    /// When Select and Guide went down; nil while up.
+    private(set) var selectSince: Double?
+    private(set) var guideSince: Double?
+
+    var done: Bool { tried.count == PsStandIn.allCases.count }
+
+    /// Select ([select]) or Guide went down at [at]; a held button's repeats change nothing.
+    func down(select: Bool, at: Double) {
+        if select { if selectSince == nil { selectSince = at } } else if guideSince == nil { guideSince = at }
+    }
+
+    /// Select ([select]) or Guide came up at [at]. Returns whether it was a tap of Guide (it does nothing on the page); a
+    /// [canceled] press is nothing.
+    @discardableResult
+    func up(select: Bool, at: Double, canceled: Bool = false) -> Bool {
+        let since = select ? selectSince : guideSince
+        if select { selectSince = nil } else { guideSince = nil }
+        guard let since, !canceled else { return false }
+        let held = at - since >= tutorialHoldMs
+        if held { tried.insert(select ? .create : .ps) } else if select { tried.insert(.touchpad) }
+        return !select && !held
+    }
+
+    /// A frame at [now]: a press held long enough is Create or PS already, before it is let go.
+    func tick(_ now: Double) {
+        if let s = selectSince, now - s >= tutorialHoldMs { tried.insert(.create) }
+        if let s = guideSince, now - s >= tutorialHoldMs { tried.insert(.ps) }
     }
 }

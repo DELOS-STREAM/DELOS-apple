@@ -12,10 +12,14 @@ public final class TutorialButtons {
     public var onGuide: (@MainActor (Bool) -> Void)?
     /// The stream menu's buttons were pressed together and let go (``MenuShortcut``).
     public var onShortcut: (@MainActor () -> Void)?
+    /// Select (the left menu button, `buttonOptions`) went down (true) or up (false): the PlayStation buttons lesson times it
+    /// as a handheld's Select on a PlayStation stream is timed (tap: touchpad, hold: Create).
+    public var onSelect: (@MainActor (Bool) -> Void)?
 
     private var shortcut: MenuShortcut
     private var held: [ObjectIdentifier: Set<ShortcutButton>] = [:]
     private var guideDown: Set<ObjectIdentifier> = []
+    private var selectDown: Set<ObjectIdentifier> = []
     private var observers: [NSObjectProtocol] = []
 
     public init(menuButtons: Set<ShortcutButton>) {
@@ -37,6 +41,7 @@ public final class TutorialButtons {
         for controller in GCController.controllers() { controller.extendedGamepad?.valueChangedHandler = nil }
         held.removeAll()
         guideDown.removeAll()
+        selectDown.removeAll()
     }
 
     private func attachAll() {
@@ -55,6 +60,10 @@ public final class TutorialButtons {
         if snapshot.home != guideDown.contains(id) {
             if snapshot.home { guideDown.insert(id) } else { guideDown.remove(id) }
             onGuide?(snapshot.home)
+        }
+        if snapshot.options != selectDown.contains(id) {
+            if snapshot.options { selectDown.insert(id) } else { selectDown.remove(id) }
+            onSelect?(snapshot.options)
         }
         held[id] = ShortcutButton.pressed(snapshot)
         let all = held.values.reduce(into: Set<ShortcutButton>()) { $0.formUnion($1) }
