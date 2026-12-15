@@ -190,12 +190,12 @@ struct TutorialLessonPage<Content: View>: View {
         }
     }
 
-    /// The lit stage with the element at [fit]'s scale; without the try pill the success shows on the stage.
+    /// The lit stage; its element takes [fit]'s scale itself (``EnvironmentValues/lessonFit``); without the try pill the success shows on the stage.
     private func lit(_ fit: LessonFit) -> some View {
         let p = Motion.easeSpring(min(max((entrance * 1100 - 120) / 760, 0), 1))
         return TutorialStageCard(success: success) {
             ZStack(alignment: .bottom) {
-                content().scaleEffect(fit.elementScale).frame(maxWidth: .infinity, maxHeight: .infinity)
+                content().frame(maxWidth: .infinity, maxHeight: .infinity)
                 if fit.layout != .today && success {
                     TutorialChip(icon: Symbols.checkCircle, text: L("tutorial_success"), tint: tutorialGreen)
                         .padding(.bottom, stage.px(20))

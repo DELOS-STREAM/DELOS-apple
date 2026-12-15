@@ -14,6 +14,7 @@ struct TutorialScene: View {
     @State private var windowsBack: Bool?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.lessonFit) private var lessonFit
 
     var body: some View {
         switch lesson.scene {
@@ -167,7 +168,22 @@ struct TutorialScene: View {
     }
 
     private var holdScene: some View {
-        TutorialGameScreen(label: L("tutorial_game")) {
+        GeometryReader { proxy in
+            // Where the game frame would be lower than its least on a compact stage, the ring stands alone (the frame is only scenery;
+            // Android `TutorialScreen.kt:582`)
+            let frame = min(proxy.size.width - 2 * stage.px(24), proxy.size.height * 16 / 9) * 9 / 16 / stage.scale
+            let ringAlone = lessonFit.layout != .today && frame < LessonSize.gameMinHeight
+            if ringAlone {
+                holdContent(ringAlone: true)
+            } else {
+                TutorialGameScreen(label: L("tutorial_game")) { holdContent(ringAlone: false) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .animation(Motion.out(Motion.fade), value: flow.guideSent || flow.success)
+    }
+
+    private func holdContent(ringAlone: Bool) -> some View {
             ZStack {
                 TimelineView(.animation(paused: flow.holdStart == nil)) { timeline in
                     let held = flow.holdStart.map { timeline.date.timeIntervalSince($0) } ?? 0
@@ -176,12 +192,10 @@ struct TutorialScene: View {
                 if flow.guideSent || flow.success {
                     TutorialChip(icon: Symbols.checkCircle, text: L("tutorial_guide_sent"), tint: tutorialGreen)
                         .frame(maxHeight: .infinity, alignment: .top)
-                        .padding(.top, stage.px(40))
+                        .padding(.top, stage.px(ringAlone ? 0 : 40))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .animation(Motion.out(Motion.fade), value: flow.guideSent || flow.success)
     }
 
     private var leaveScene: some View {
@@ -225,8 +239,9 @@ struct TutorialScene: View {
             }
             SymbolView(symbol: Symbols.padDualsenseTouchpad, size: 120, color: colors.text.opacity(0.25))
         }
-        .frame(maxWidth: stage.px(800))
-        .frame(height: stage.px(440))
+        // On a compact stage the pad scales to the lit stage (LessonFit, L7; Android `TutorialScreen.kt:939`)
+        .frame(maxWidth: stage.px(LessonSize.touchpad.width * lessonFit.elementScale))
+        .frame(height: stage.px(LessonSize.touchpad.height * lessonFit.elementScale))
         .clipShape(shape)
         .overlay(shape.strokeBorder(colors.accent.opacity(0.4).color, lineWidth: stage.px(2)))
         .contentShape(shape)
@@ -248,15 +263,18 @@ struct TutorialCovers: View {
     @State private var pull = 0.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.lessonFit) private var fit
 
     static let hues = [205.0, 265, 320, 20, 150]
     /// The demo covers' sizes: [row] the lessons' cover row, [strip] the small strip behind the menus; fractions of Home's
     /// full-size cover (Android `TutorialScreen.kt · TutorialCovers`).
     nonisolated static let row = 0.78, strip = 0.62
-    private static let scale = row
-    private var tile: Double { HomeCompact.tile * Self.scale }
-    private var height: Double { HomeCompact.coverHeight * Self.scale }
-    private var gap: Double { HomeCompact.coverGap * Self.scale }
+    /// On a compact stage the covers scale to the lit stage with their focus reach around them (LessonFit, L7; Android
+    /// `TutorialScreen.kt:649`).
+    private var scale: Double { Self.row * fit.elementScale }
+    private var tile: Double { HomeCompact.tile * scale }
+    private var height: Double { HomeCompact.coverHeight * scale }
+    private var gap: Double { HomeCompact.coverGap * scale }
     private var row: Bool { lesson.scene == .row }
     private var opens: Bool { lesson == .info || lesson == .pull }
 
@@ -266,7 +284,8 @@ struct TutorialCovers: View {
         ZStack {
             // The covers lie over the stage without widening it: the row scrolls inside, cut at the stage's edges
             Color.clear
-                .frame(height: stage.px(height + 180))
+                                // Today 90 above and below; the reach on a compact layout (Android `TutorialScreen.kt:671`)
+                .frame(height: stage.px(height + 2 * (fit.layout == .today ? 90 : LessonSize.reach)))
                 .overlay(alignment: row ? .leading : .center) {
                     HStack(spacing: stage.px(gap)) {
                         ForEach(0..<count, id: \.self) { i in cover(i, selected: selected) }
@@ -313,14 +332,14 @@ struct TutorialCovers: View {
             }
         ) { focused in
             ZStack(alignment: .bottom) {
-                PlaceholderArt(tutorialCover: Self.hues[i], scale: Self.scale)
+                PlaceholderArt(tutorialCover: Self.hues[i], scale: scale)
                 if focused && opens && !flow.success {
                     GameInfoHint(kind: ControllerGlyphs.shared.kind, onOpen: { complete() })
                 }
             }
             .frame(width: stage.px(tile), height: stage.px(height))
-            .clipShape(RoundedRectangle(cornerRadius: stage.px(26 * Self.scale), style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: stage.px(26 * Self.scale + 6), style: .continuous)
+            .clipShape(RoundedRectangle(cornerRadius: stage.px(26 * scale), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: stage.px(26 * scale + 6), style: .continuous)
                 .inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
             .shadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
             .scaleEffect((focused ? HomeCompact.focusScale : 1) * (flow.launching && i == selected ? 1.08 : 1))
