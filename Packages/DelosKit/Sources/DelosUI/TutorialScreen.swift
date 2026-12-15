@@ -666,6 +666,7 @@ private struct TutorialInputPage: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .overlayPreferenceValue(TutorialCardGlows.Key.self) { TutorialCardGlows(cards: $0) }
         }
         .modifier(InputPagePlacement(fit: fit, stage: stage))
         .modifier(TutorialEntrance(value: $entrance))

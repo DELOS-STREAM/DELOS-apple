@@ -3,13 +3,13 @@ import SwiftUI
 /// What a glass surface is for. Each role has one look, so the same kind of element looks the same everywhere
 /// (the conventions are in docs/ARCHITECTURE.md, "Glass").
 enum GlassRole {
-    /// Something to press or to focus: circles, chips, secondary pills, the back button, text fields. Regular glass
+    /// Something to press or to focus: circles, chips, secondary pills, the back button, text fields. Clear glass
     /// that reacts to touch (`interactive`), tinted with the surface token.
     case control
     /// The app's own bars: the top navigation. Regular glass with almost no tint: see-through with a strong refraction,
     /// and it adapts to the background behind it (clear glass would not, and its icons vanished over a bright hero).
     case chrome
-    /// Something to read: cards, panels, toasts, the PIN digits. Regular glass, not interactive, a little more tint
+    /// Something to read: cards, panels, toasts, the PIN digits. Clear glass, not interactive, a little more tint
     /// so text on it keeps its contrast.
     case panel
 }
@@ -52,7 +52,10 @@ struct GlassShape<S: Shape>: View {
     var body: some View {
         ZStack {
             if #available(iOS 26, tvOS 26, macOS 26, *), !flat {
-                Color.clear.glassEffect(glass, in: shape)
+                Color.clear.glassEffect(look.glass, in: shape)
+                // The tint lies over the glass as a plain translucent fill. As the glass's own tint (`Glass.tint`) it turned the
+                // glass into a solid grey plate that showed nothing of the background (owner, 2026-12-15)
+                if let fill = look.fill { shape.fill(fill.color) }
             } else {
                 shape.fill(tint.color)
             }
@@ -60,28 +63,35 @@ struct GlassShape<S: Shape>: View {
     }
 
     @available(iOS 26, tvOS 26, macOS 26, *)
-    private var glass: Glass {
+    private var look: (glass: Glass, fill: RGBA?) {
         // The token's alpha is meant for a flat fill; glass has its own body, so it gets a lighter share of it
+        if overMedia {
+            // Over the stream's video: clear glass tinted with the scrim, the picture showing through
+            return (interactive(Glass.clear.tint(colors.scrim.opacity(tint.alpha * (share ?? 0.85)).color)), nil)
+        }
         var share: Double
         let base: Glass
-        if overMedia {
-            base = .clear
-            share = 0.85
-        } else if role == .chrome {
+        if role == .chrome {
             // Regular glass adapts its shade to what is behind it (clear glass does not), so the icons stay legible
             // over a bright game background; the tint is almost nothing, so it stays see-through
             base = .regular
             share = 0.1
         } else {
-            base = .regular
-            share = role == .panel ? 0.6 : 0.45
+            // Clear glass: the background shows through (its lines stay visible) with the system's lensing and highlights,
+            // and the tint over it gives the text its contrast
+            base = .clear
+            share = role == .panel ? 0.55 : 0.4
         }
-        if let override = self.share, !overMedia { share = override }
-        let tinted = base.tint((overMedia ? colors.scrim : tint).opacity(tint.alpha * share).color)
+        if let override = self.share { share = override }
+        return (interactive(base), share > 0 ? tint.opacity(tint.alpha * share) : nil)
+    }
+
+    @available(iOS 26, tvOS 26, macOS 26, *)
+    private func interactive(_ glass: Glass) -> Glass {
         #if os(iOS)
-        return role == .panel ? tinted : tinted.interactive()
+        role == .panel ? glass : glass.interactive()
         #else
-        return tinted
+        glass
         #endif
     }
 }

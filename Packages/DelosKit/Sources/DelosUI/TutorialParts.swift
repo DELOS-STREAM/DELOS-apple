@@ -274,7 +274,10 @@ private struct TutorialStageCard<Content: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(44), style: .continuous)
         ZStack {
+            // The glass is never clipped: Liquid Glass under a clip renders as a flat grey plate (the backdrop unseen); the pool
+            // and the scene are clipped on their own
             GlassShape(shape, tint: colors.surface.opacity(0.55))
+            ZStack {
             TimelineView(.animation(paused: reduced)) { timeline in
                 let period = StreamDockLayout.breathe * 2 / 1000
                 let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period * 2) / period
@@ -293,8 +296,9 @@ private struct TutorialStageCard<Content: View>: View {
             }
             .allowsHitTesting(false)
             content().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .clipShape(shape)
         }
-        .clipShape(shape)
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         .animation(.easeOut(duration: 0.4), value: success)
     }
@@ -523,10 +527,12 @@ struct TutorialChoiceCard: View {
         let padding = stage.px(TutorialInputFit.cardPadding * scale)
         let shape = RoundedRectangle(cornerRadius: stage.px(TutorialInputFit.cardCorner * scale), style: .continuous)
         ZStack(alignment: .topLeading) {
+            // Never clipped: Liquid Glass under a clip renders as a flat grey plate, the backdrop unseen
             GlassShape(shape, tint: colors.surface)
             if focused {
                 RadialGradient(colors: [colors.accent.opacity(0.16).color, .clear], center: UnitPoint(x: 0.25, y: 0.3),
                                startRadius: 0, endRadius: stage.px(stage.compact ? 540 : 400 * scale))
+                    .clipShape(shape)
             }
             if let stack {
                 SymbolView(symbol: icon, size: TutorialInputFit.stackIcon * scale, color: focused ? colors.accent : colors.text2, filled: focused)
@@ -581,27 +587,66 @@ struct TutorialChoiceCard: View {
         }
         .frame(width: stage.px(stack?.width ?? TutorialInputFit.cardWidth * scale),
                height: stage.px(stack?.height ?? TutorialInputFit.cardHeight * scale))
-        .clipShape(shape)
-        // The focus glow round the card only (`focusEffects`), over the backdrop and outside the card: under it, Liquid Glass
-        // would take the glow's colour in and fill the card with the accent, where Android keeps the card dark and lights only its
-        // ring, a faint pool and the icon
-        .overlay {
-            shape.fill(colors.glow.color)
-                .blur(radius: stage.px(30))
-                .mask {
-                    ZStack {
-                        Rectangle().fill(.black).padding(-stage.px(120))
-                        shape.fill(.black).blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
-                }
-                .opacity(focused ? 1 : 0)
-                .allowsHitTesting(false)
-        }
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         .overlay(shape.inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
+        // Where the page draws this card's focus glow (``TutorialCardGlows``), inside the lift so the glow grows with it
+        .anchorPreference(key: TutorialCardGlows.Key.self, value: .bounds) {
+            [TutorialCardGlows.Card(bounds: $0, corner: TutorialInputFit.cardCorner * scale, focused: focused)]
+        }
         .scaleEffect(focused ? 1.05 : 1)
         .animation(Motion.spring(Motion.focus), value: focused)
+    }
+}
+
+/// The focus glow of "How do you play?"'s cards (`focusEffects` of `TutorialChoiceCard`), drawn by the page over all its cards and
+/// cut away from every card. Liquid Glass lenses what lies under it: a glow under the focused card's own glass filled it with the
+/// accent, and one under a neighbour's glass (the glow fading out of the card the focus leaves, or reaching into the next one)
+/// showed as red and green rings in that card while the focus moved (owner, Mac, 2026-12-15). Over the glass and outside every card,
+/// the glass never sees it, and the cards stay dark as on Android: the ring, a faint pool and the icon.
+struct TutorialCardGlows: View {
+    struct Card: Equatable {
+        let bounds: Anchor<CGRect>
+        let corner: Double
+        let focused: Bool
+    }
+
+    struct Key: PreferenceKey {
+        static let defaultValue: [Card] = []
+        static func reduce(value: inout [Card], nextValue: () -> [Card]) { value.append(contentsOf: nextValue()) }
+    }
+
+    let cards: [Card]
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        GeometryReader { proxy in
+            let frames = cards.map { (rect: proxy[$0.bounds], corner: stage.px($0.corner)) }
+            ForEach(Array(cards.enumerated()), id: \.offset) { i, card in
+                RoundedRectangle(cornerRadius: frames[i].corner, style: .continuous)
+                    .fill(colors.glow.color)
+                    .frame(width: frames[i].rect.width, height: frames[i].rect.height)
+                    .blur(radius: stage.px(30))
+                    .position(x: frames[i].rect.midX, y: frames[i].rect.midY)
+                    .opacity(card.focused ? 1 : 0)
+                    .animation(Motion.spring(Motion.focus), value: card.focused)
+            }
+            .clipShape(OutsideShape(cards: frames, reach: stage.px(120)), style: FillStyle(eoFill: true))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Everything [reach] round the cards but the cards themselves, for an even-odd clip: what lies outside every card.
+private struct OutsideShape: Shape {
+    let cards: [(rect: CGRect, corner: CGFloat)]
+    let reach: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect.insetBy(dx: -reach, dy: -reach))
+        for card in cards { path.addPath(Path(roundedRect: card.rect, cornerRadius: card.corner, style: .continuous)) }
+        return path
     }
 }
 

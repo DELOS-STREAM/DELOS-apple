@@ -1876,10 +1876,14 @@ one role, so the same kind of element looks the same everywhere:
 
 | Role | Elements | Glass |
 |---|---|---|
-| `control` | Circles, chips, secondary pills, the back button, text fields: what can be pressed or focused | Regular, tinted with the surface token at 45 % of its alpha, interactive on iPhone and iPad (it reacts to touch) |
+| `control` | Circles, chips, secondary pills, the back button, text fields: what can be pressed or focused | Clear (the background shows through, with the system's lensing and highlights), tinted with the surface token at 40 % of its alpha, interactive on iPhone and iPad (it reacts to touch) |
 | `chrome` | The top navigation: the app's own bar | Regular, tinted at only 10 %, interactive on iPhone and iPad: see-through and strongly refracting, and it adapts to the background (clear glass does not, and the icons vanished over a bright game background) |
-| `panel` | Cards, panels, the context menu and the dialog, the PIN digits: what is read | Regular, tinted at 60 %, not interactive, for text contrast |
+| `panel` | Cards, panels, the context menu and the dialog, the PIN digits: what is read | Clear, tinted at 55 %, not interactive, for text contrast |
 | over the video (`glassOverMedia`) | The stream menu and anything shown over the stream | Clear (the picture shows through), tinted with the scrim token for contrast |
+
+Regular glass with the token's tint read as a solid dark plate, the background's lines gone: the glass is clear, so the background
+shows through every surface, and the tint alone keeps the text legible. A focus glow is drawn over the glass and outside every
+surface, never under one: glass lenses a glow under it into coloured rings (the tutorial's input cards, `TutorialCardGlows`).
 
 The circles and the profile chip are `control` glass tinted with the token at its whole alpha (`GlassShape(share: 1)`), so they keep
 Android's fill color on the glass material.

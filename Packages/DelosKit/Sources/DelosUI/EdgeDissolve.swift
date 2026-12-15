@@ -200,17 +200,18 @@ private struct EdgeDissolveItem: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if whole { dissolved(content) } else { content }
+        // Outside a dissolving scroll view, no layer at all: a layer effect, even disabled, draws the item into a layer of its
+        // own, and Liquid Glass inside it sees no backdrop and draws a flat grey plate (every focusable glass card and chip,
+        // owner 2026-12-15). Turning the setting on or off makes the items anew (their state goes), a rare change.
+        if whole, let dissolve { dissolved(content, dissolve) } else { content }
     }
 
-    private func dissolved(_ content: Content) -> some View {
-        // One view whether the scroll view dissolves or not (a change of the setting keeps the item's state)
-        let room = dissolve == nil ? 0 : stage.px(room)
+    private func dissolved(_ content: Content, _ dissolve: FadeDissolve) -> some View {
+        let room = stage.px(room)
         return content
             .environment(\.scrollDissolve, nil)
             .padding(room)
             .visualEffect { [dissolve, displayScale] effect, proxy in
-                guard let dissolve else { return effect.dissolved(nil) }
                 let axis = dissolve.axis, horizontal = axis == .horizontal
                 let frame = proxy.frame(in: .scrollView(axis: axis))
                 let viewport = proxy.bounds(of: .scrollView(axis: axis))?.size ?? .zero
