@@ -203,7 +203,8 @@ struct LibraryFilterSheet: View {
     private func footer(active: Bool) -> some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
-            HStack(spacing: stage.px(FocusSpacing.pillGap)) {
+            // The pills breathe apart around the focused one; the row keeps its end (Android FilterModal.kt)
+            FocusRow(gap: 24, anchor: .end) {
                 if active {
                     FocusItem(id: LibraryFilterIDs.reset, model: focus, clickCue: nil, action: onReset) { focused in
                         pill(L("filters_reset"), Symbols.reset, focused: focused, primary: false)

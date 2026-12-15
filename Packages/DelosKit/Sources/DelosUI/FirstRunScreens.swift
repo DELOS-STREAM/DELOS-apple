@@ -51,7 +51,7 @@ struct CreateProfileScreen: View {
         let fit = parts.map { CreateProfileFit.choose($0, fitStage) }
         ZStack {
             switch fit?.layout {
-            case .today: today
+            case .today: today(fit!)
             case .row, .rowLine: oneRow(fit!)
             case nil: EmptyView()
             }
@@ -65,9 +65,9 @@ struct CreateProfileScreen: View {
 
     /// The parts once measured (stage px).
     private var parts: CreateProfileFit.Parts? {
-        guard let heading = measured[.heading], let avatar = measured[.avatar], let name = measured[.name], let create = measured[.create],
-              let actions = measured[.actions] else { return nil }
-        return CreateProfileFit.Parts(heading: heading.height, avatar: avatar.height, name: name.height, nameWidth: name.width,
+        guard let heading = measured[.heading], let title = measured[.title], let avatar = measured[.avatar], let name = measured[.name],
+              let create = measured[.create], let actions = measured[.actions] else { return nil }
+        return CreateProfileFit.Parts(heading: heading.height, title: title.height, avatar: avatar.height, name: name.height, nameWidth: name.width,
                                       create: create.height, actions: actions.height, actionsWidth: actions.width)
     }
 
@@ -75,12 +75,12 @@ struct CreateProfileScreen: View {
         let reach = FocusSpacing.pillReach()
         return CreateProfileFit.Stage(
             compact: stage.compact, compactScale: stage.compactScale,
-            compactRowGap: max(CreateProfileFit.rowGap * stage.compactScale, AvatarGridLayout.rowGap(144 * stage.compactScale)),
+            compactRowGap: CreateProfileFit.rowGap(CreateProfileFit.avatar * stage.compactScale),
             areaToday: stage.contentArea().height, area: stage.contentArea(reach: reach).height,
             width: stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - 2 * reach)
     }
 
-    private enum Part: Hashable { case heading, avatar, name, create, actions }
+    private enum Part: Hashable { case heading, title, avatar, name, create, actions }
 
     /// The parts as drawn, for measuring only (`CreateSlot.PROBE`): the heading, an avatar with its name, the name row, Create / Save
     /// and the one-line row.
@@ -88,9 +88,10 @@ struct CreateProfileScreen: View {
         let first = Avatar.all[0]
         return ZStack(alignment: .topLeading) {
             measure(.heading) { Heading(title: title, sub: note) }
+            measure(.title) { Heading(title: title) }
             measure(.avatar) {
                 CircleItem(icon: first.icon, label: first.label, big: false, avatar: first, selected: false, diameter: 144, width: 184,
-                           labelGap: stage.compact ? AvatarGridLayout.labelGap(144 * stage.compactScale) : nil, focused: false)
+                           labelGap: CircleRowLayout.labelGap(144 * stage.compactScale), focused: false)
             }
             measure(.name) { nameRow(measuring: true) }
             measure(.create) { createButton(focused: false) }
@@ -111,8 +112,9 @@ struct CreateProfileScreen: View {
     private var note: String { editing ? L("firstrun_create_edit_note") : L("firstrun_create_new_note") }
     private var buttonGap: Double { stage.compact ? 44 : 24 }
 
-    private var namePill: some View {
-        ValuePill(label: L("firstrun_create_name_label"), value: name, icon: Symbols.badge, placeholder: L("firstrun_create_name_placeholder"))
+    private func namePill(_ width: Double = CreateProfileFit.namePill) -> some View {
+        ValuePill(label: L("firstrun_create_name_label"), value: name, icon: Symbols.badge, placeholder: L("firstrun_create_name_placeholder"),
+                  width: width)
     }
 
     private func changeButton(focused: Bool) -> some View {
@@ -124,9 +126,10 @@ struct CreateProfileScreen: View {
     }
 
     /// The name as it is (not an input) and the button that opens the dialog; D-pad: avatars, Change name, Create / Save.
-    @ViewBuilder private func nameRow(measuring: Bool = false, moves: [FocusDirection: AnyHashable] = [:]) -> some View {
-        HStack(spacing: stage.px(buttonGap)) {
-            namePill
+    @ViewBuilder private func nameRow(measuring: Bool = false, pill: Double = CreateProfileFit.namePill, moves: [FocusDirection: AnyHashable] = [:]) -> some View {
+        // A breathing row (Android FirstRunScreens.kt): its gaps rest at the focus air at least and open beside the focused button
+        FocusRow(gap: buttonGap) {
+            namePill(pill)
             if measuring {
                 changeButton(focused: false)
             } else {
@@ -135,10 +138,10 @@ struct CreateProfileScreen: View {
         }
     }
 
-    /// The name, Change name and Create / Save on one line (the buttons keep the focus rule's gap).
-    @ViewBuilder private func actionRow(measuring: Bool = false, up: AnyHashable? = nil) -> some View {
-        HStack(spacing: stage.px(max(buttonGap, CreateProfileFit.floor))) {
-            namePill
+    /// The name, Change name and Create / Save on one line (a breathing row).
+    @ViewBuilder private func actionRow(measuring: Bool = false, pill: Double = CreateProfileFit.namePill, up: AnyHashable? = nil) -> some View {
+        FocusRow(gap: buttonGap) {
+            namePill(pill)
             if measuring {
                 changeButton(focused: false)
                 createButton(focused: false)
@@ -151,12 +154,15 @@ struct CreateProfileScreen: View {
 
     /// Today's layout (``CreateProfileFit/Layout/today``): the avatars in rows of eight (a compact stage four, its column scrolling),
     /// the name row and Create / Save, centred.
-    private var today: some View {
-        // Change name and Create, one above the other, keep their focus clear of each other on a compact stage too
-        CenterColumn(gap: CreateProfileFit.designGap, minGap: FocusSpacing.pillLineGap) {
-            Heading(title: title, sub: note)
-                .staggerEntrance(index: 0)
-            avatarGrid
+    private func today(_ fit: CreateProfileFit.Fit) -> some View {
+        // Change name and Create, one above the other, keep their focus air on a compact stage too; above the avatars a focused
+        // avatar's reach and the air from the note (CreateProfileFit.headGap)
+        CenterColumn(gap: fit.gap) {
+            VStack(spacing: stage.px(fit.headGap)) {
+                Heading(title: title, sub: note)
+                    .staggerEntrance(index: 0)
+                avatarGrid
+            }
             nameRow()
                 .tvFocusSection()
             FocusItem(id: "create", model: focus, action: submit) { createButton(focused: $0) }
@@ -172,8 +178,10 @@ struct CreateProfileScreen: View {
         let back = Self.avatarID(lastAvatar)
         let n = Avatar.all.count
         return VStack(spacing: stage.px(fit.gap)) {
-            Heading(title: title, sub: note)
+            // Where no layout fits with the note, the title stays alone (Android `CreateProfileFit.Fit.note`)
+            Heading(title: title, sub: fit.note ? note : nil)
                 .staggerEntrance(index: 0)
+                .padding(.bottom, stage.px(fit.headGap - fit.gap))
             FocusScroll(axis: .horizontal, fades: FadeEdges(52), bleed: 40) {
                 HStack(alignment: .top, spacing: stage.px(stage.compact ? AvatarGridLayout.compactGap : AvatarGridLayout.wideGap)) {
                     ForEach(Avatar.all) { a in
@@ -184,7 +192,7 @@ struct CreateProfileScreen: View {
                         }()
                         FocusItem(id: Self.avatarID(a.index), model: focus, moves: moves, action: { pick(a.index) }) { focused in
                             CircleItem(icon: a.icon, label: a.label, big: false, avatar: a, selected: a.index == avatar, diameter: 144, width: 184,
-                                       labelGap: stage.compact ? AvatarGridLayout.labelGap(144 * stage.compactScale) : nil, focused: focused)
+                                       labelGap: CircleRowLayout.labelGap(144), focused: focused)
                         }
                         .staggerEntrance(index: min(a.index + 1, Motion.staggerCap))
                     }
@@ -194,11 +202,11 @@ struct CreateProfileScreen: View {
             }
             .scrollClipDisabled()
             if fit.layout == .rowLine {
-                actionRow(up: back)
+                actionRow(pill: fit.pill, up: back)
                     .tvFocusSection()
             } else {
                 // Right from Change name goes on to Create / Save under it, as down does
-                nameRow(moves: [.up: back, .right: AnyHashable("create")])
+                nameRow(pill: fit.pill, moves: [.up: back, .right: AnyHashable("create")])
                     .tvFocusSection()
                 FocusItem(id: "create", model: focus, moves: [.up: AnyHashable(Self.changeNameID)], action: submit) { createButton(focused: $0) }
                     .tvFocusSection()
@@ -217,14 +225,15 @@ struct CreateProfileScreen: View {
         let all = Avatar.all
         let rows = stride(from: 0, to: all.count, by: columns).map { Array(all[$0..<min($0 + columns, all.count)]) }
         let k = stage.compactScale
-        let grid = VStack(spacing: stage.px(stage.compact ? AvatarGridLayout.rowGap(144 * k) : 26)) {
+        // The rows keep a focused avatar's reach and the focus air under the names above (CreateProfileFit.rowGap)
+        let grid = VStack(spacing: stage.px(CreateProfileFit.rowGap(CreateProfileFit.avatar * k))) {
             ForEach(rows.indices, id: \.self) { row in
                 HStack(alignment: .top, spacing: stage.px(AvatarGridLayout.columnGap(stage))) {
                     ForEach(rows[row]) { a in
                         FocusItem(id: Self.avatarID(a.index), model: focus, moves: wrap(a.index), action: { pick(a.index) }) { focused in
                             CircleItem(
                                 icon: a.icon, label: a.label, big: false, avatar: a, selected: a.index == avatar,
-                                diameter: 144 * k, width: 184 * k, labelGap: stage.compact ? AvatarGridLayout.labelGap(144 * k) : nil,
+                                diameter: 144 * k, width: 184 * k, labelGap: CircleRowLayout.labelGap(144 * k),
                                 focused: focused
                             )
                         }
@@ -285,8 +294,6 @@ struct CreateProfileScreen: View {
 /// circle's ring clear of its neighbours and of the label under it.
 enum AvatarGridLayout {
     static let cell = 184.0, wideGap = 32.0, compactGap = 24.0
-    /// A focused circle's growth, its ring (5 px gap and 5 px of ring) and the air kept above the next row.
-    static let focusScale = 1.16, ring = 10.0, air = 12.0
 
     static func columnGap(_ stage: Stage) -> Double { stage.compact ? compactGap : wideGap }
 
@@ -298,13 +305,6 @@ enum AvatarGridLayout {
         let fit = Int(((room + gap) / (width + gap)).rounded(.down))
         return min(4, max(fit, 2))
     }
-
-    /// How far a focused circle [side] wide reaches beyond its box: half its growth and the ring.
-    static func focusReach(_ side: Double) -> Double { side * (focusScale - 1) / 2 + ring * focusScale }
-    /// The gap between a circle and its label on a compact stage: the reach and 8 px.
-    static func labelGap(_ side: Double) -> Double { focusReach(side) + 8 }
-    /// The gap between two rows on a compact stage: the reach and ``air``.
-    static func rowGap(_ side: Double) -> Double { focusReach(side) + air }
 }
 
 /// A labelled value that looks like a ``TextPill`` but is not an input (`ValuePill` in DELOS for Android): the text is

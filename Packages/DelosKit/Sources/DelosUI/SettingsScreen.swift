@@ -274,6 +274,12 @@ struct SettingsScreen: View {
                 .frame(maxWidth: .infinity)
                 .tvFocusSection()
                 .offset(y: stage.px(tabsY))
+                // The header breathes (Android SettingsScreen.kt, "Breathing row"): the tab row moves down while the Search pill or a
+                // TV's tab has the focus, and gives way toward the start while the compact search circle has it
+                .breathingOffset(SettingsLayout.headerTabs, beforeLit: !compact && focus.focused == AnyHashable(Self.searchID),
+                                 afterLit: !compact && SettingsTabs.hasFocus(focus))
+                .breathingOffset(SettingsLayout.circleGive(searchSize, gap: SettingsLayout.searchGap), beforeLit: false,
+                                 afterLit: compact && focus.focused == AnyHashable(Self.searchID), axis: .horizontal, sign: -1)
             if compact {
                 // The search is a glass circle flush with the content's right edge, level with the tabs
                 FocusItem(id: Self.searchID, model: focus, clickCue: nil, action: openSearch) { focused in
@@ -781,6 +787,11 @@ private struct SettingsTabs: View {
 
     static func tabID(_ tab: SettingsTab) -> String { "tab-\(tab)" }
 
+    /// Whether one of the tabs has the focus (only on tvOS, where they take it).
+    static func hasFocus(_ focus: FocusModel) -> Bool {
+        (focus.focused?.base as? String)?.hasPrefix("tab-") == true
+    }
+
     var body: some View {
         TabRow(
             tabs: SettingsTab.availableCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }, selected: selected, focus: focus,
@@ -1178,9 +1189,15 @@ enum SettingsLayout {
     static let titleX = 150.0
     /// Under this stage width the labelled tabs do not fit: only the selected tab keeps its label.
     static let fullTabsMinWidth = 1760.0
-    /// From the title's top to the tab row's, and from the tab row's top to the list's (the list's own top padding of 14 px is the
-    /// room to the tabs).
-    static let titleToTabs = 82.0, tabsToList = 106.0
+    /// The header line (the title and the Search pill, 76 px, level with its top) over the tab row: a breathing gap (Android
+    /// `SettingsLayout.HEADER_TABS`; docs/DESIGN_SYSTEM.md "Breathing row"; owner, 2026-12-15, variant A) resting at the focus
+    /// air under the pill and opening while the pill (or a TV's focused tab) has the focus; the tab row moves down, the title
+    /// and the pill stay at the content area's top.
+    static let headerTabs = BreathingPair(before: FocusSpacing.pill, beforeSize: FocusSpacing.pillHeight, after: TabFocus.look,
+                                          afterSize: tabsHeight, gap: FocusSpacing.air)
+    /// From the title's top to the tab row's (the header line and ``headerTabs`` at rest), and from the tab row's top to the
+    /// list's (the list's own top padding of 14 px is the room to the tabs).
+    static let titleToTabs = FocusSpacing.pillHeight + headerTabs.rest, tabsToList = 106.0
     /// A compact stage (small panels) drops the title: the side margin floor, the tab row at the content area's top and the list
     /// this far under it.
     static let compactMargin = Compact.margin, compactTabsToList = 74.0
@@ -1188,24 +1205,20 @@ enum SettingsLayout {
     static let sectionHeading = 44.0
     /// A compact row's height.
     static let compactRow = 80.0
-    /// The tab row's height, the room between its R1 badge and the compact search circle (the circle's focus growth, its ring and
-    /// 12 px), and what the compact search keeps at the right of its field for the count of the results.
-    static let tabsHeight = 66.0, searchGap = 26.0, searchCountRoom = 300.0
-    /// On tvOS the tabs are items of the focus right under the Search pill, which stands level with the title (``FocusSpacing``):
-    /// between the pill's reach (76 px growing by 8 % with its 4 px ring 4 px out, inside its scale: 11.68) and a tab's (66 px
-    /// growing by 6 % with its 3 px ring 3 px out, inside its scale: 8.34) there is the clearance, so the row stands
-    /// ``tvTitleToTabs`` under the title there; the list's first row (``tabsToList`` lower and 14 px of padding) still clears the
-    /// tabs' reach. Elsewhere the tabs are never focused and stand ``titleToTabs`` under the title.
-    static let searchTabsGap = 30.0
-    static let tvTitleToTabs = FocusSpacing.pillHeight + searchTabsGap
-    /// The tab row's distance under the title on a stage that is not compact, on this platform.
-    static var wideTitleToTabs: Double {
-        #if os(tvOS)
-        tvTitleToTabs
-        #else
-        titleToTabs
-        #endif
+    /// The tab row's height, and what the compact search keeps at the right of its field for the count of the results.
+    static let tabsHeight = 66.0, searchCountRoom = 300.0
+    /// Between the R1 badge and the compact search circle (and per game Reset all) at rest (Android `SettingsLayout.SEARCH_GAP`):
+    /// the focus air and what a centred row may overhang its room (half ``TabRowLayout/overhang`` and its rounding). While the
+    /// circle has the focus the row gives way toward the start (``circleGive(_:gap:)``).
+    static let searchGap = FocusSpacing.air + TabRowLayout.overhang / 2 + TabRowLayout.rounding
+    /// How far a tab row whose visible end rests [gap] stage px before a compact circle [size] across slides toward the start
+    /// while the circle has the focus: a breathing gap along the row, so the circle's focus edge keeps the focus air from the R1
+    /// badge in every frame (Android `SettingsLayout.circleGive`).
+    static func circleGive(_ size: Double, gap: Double) -> BreathingPair {
+        BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: size, gap: gap)
     }
+    /// The tab row's distance under the title on a stage that is not compact.
+    static var wideTitleToTabs: Double { titleToTabs }
 
     /// The settings family's content area: the status bar above, the hint bar below.
     static func area(_ stage: Stage) -> ContentArea { stage.contentArea(.statusBar, .hintBar) }

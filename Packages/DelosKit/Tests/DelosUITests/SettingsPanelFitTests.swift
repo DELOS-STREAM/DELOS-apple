@@ -51,6 +51,9 @@ import Testing
         "Pocket Micro game 1.2", "Pocket Micro game 1.3",
         "iPhone SE game 1.1", "iPhone SE game 1.2", "iPhone SE game 1.3", "iPhone SE settings 1.2", "iPhone SE settings 1.3",
         "iPhone SE playstation 1.2", "iPhone SE playstation 1.3", "iPhone 16 game 1.3",
+        // The header's breathing gap over the tabs rests at the focus air (Android `SettingsLayout.HEADER_TABS`, 18 px lower tabs and
+        // list than before): these two lose the help's first line under the disc
+        "iPhone SE settings 1.1", "iPhone SE playstation 1.1", "iPhone 16 settings 1.3", "iPhone 16 playstation 1.3",
     ]
 
     @Test func theNameAndTheHelpShowUnderTheDisc() {

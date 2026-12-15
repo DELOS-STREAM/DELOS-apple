@@ -96,17 +96,21 @@ import Testing
             let reach = C.tile * s * (C.focusScale - 1) / 2 + C.ring * C.focusScale
             #expect(C.coverGap(s) >= 2 * reach + 8 - 0.001)
             #expect(C.coverGap(s) >= 44 * s)
+            // The focused cover's edge keeps the focus air from its neighbour at rest (L11)
+            #expect(C.coverGap(s) - reach >= FocusSpacing.air - 0.001)
         }
-        // The rule's floor is the larger at every scale: 45.6 at 1, 37.35 at 0.5
+        // The rule's floor is the larger at every scale: 45.6 at 1; at 0.5 the ring, which does not shrink with the cover, and the
+        // focus air set it (37.35 before the air: 14.675 reach and 24)
         #expect(close(C.coverGap(1), 45.6, 0.01))
-        #expect(close(C.coverGap(0.5), 37.35, 0.01))
+        #expect(close(C.coverGap(0.5), 38.675, 0.01))
     }
 
     @Test func theNumbersOfTheSixStages() {
         // The width-bound stages (1099, 1051 wide) give the covers' gaps the focus spacing rule's room; the lower ones take the
         // comfortable gaps with the content area's 64 / 56 px to both bars' visible content (HomeCompactLayoutTest: .6991, .6991,
         // .5685)
-        let expected = [0.6404, 0.6991, 0.6991, 0.5685, 0.6079, 0.45]
+        // (the fifth, a width-bound row, gives the focus air its room: .6079 before it)
+        let expected = [0.6404, 0.6991, 0.6991, 0.5685, 0.6073, 0.45]
         for (stage, scale) in zip(stages, expected) {
             #expect(close(C.layout(stageWidth: stage.0, stageHeight: stage.1).coverScale, scale, 0.0005))
         }

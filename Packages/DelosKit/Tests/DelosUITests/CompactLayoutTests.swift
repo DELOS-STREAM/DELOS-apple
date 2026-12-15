@@ -40,10 +40,12 @@ import Testing
     }
 
     @Test func aFocusedCircleKeepsItsRingClearOfTheLabelAndTheNextRow() {
-        // 144 px circle: growth 5.76, ring 11.6
-        #expect(abs(AvatarGridLayout.focusReach(144) - (144 * 0.08 + 11.6)) < 0.001)
-        #expect(AvatarGridLayout.labelGap(144) == AvatarGridLayout.focusReach(144) + 8)
-        #expect(AvatarGridLayout.rowGap(144) == AvatarGridLayout.focusReach(144) + 12)
+        // 144 px circle (Android CircleRowFitTest): growth 11.52, the gliding 5 px band 5 px out; the label rests the reach and 16
+        // under it and the focused one slides 8 further, to the focus air; the next row keeps the reach and the air
+        #expect(abs(CircleRowLayout.reach(144) - (144 * 0.08 + 10)) < 0.001)
+        #expect(CircleRowLayout.labelGap(144) == CircleRowLayout.reach(144) + 16)
+        #expect(CircleRowLayout.labelGap(144) + CircleRowLayout.labelSlide - CircleRowLayout.reach(144) == FocusSpacing.air)
+        #expect(CreateProfileFit.rowGap(144) >= CircleRowLayout.reach(144) + FocusSpacing.air)
     }
 
     @Test func theHelpDockIsAQuarterOfTheStageWhereThereIsRoom() {

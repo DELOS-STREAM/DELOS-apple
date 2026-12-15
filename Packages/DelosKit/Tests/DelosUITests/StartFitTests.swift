@@ -272,9 +272,9 @@ import Testing
                         #expect(abs(ringOuter - reach) < 0.01, "\(id)")
                         let labelGap = CircleRowLayout.labelGap(fit.side)
                         #expect(abs(ringOuter + 16 - labelGap) < 0.01, "\(id)")
-                        let slide = CircleRowLayout.besideSlide(s)
-                        #expect(labelGap + slide - ringOuter >= 24 * s - 0.01, "\(id): focused ring to label")
-                        #expect(labelGap + slide - ringOuter <= max(16, 24 * s) + 0.01, "\(id): the slide is only what the air needs")
+                        // Focused, the label alone slides until it has the focus air from the ring: 24 stage px at every size (L11)
+                        let slide = CircleRowLayout.labelSlide
+                        #expect(abs(labelGap + slide - ringOuter - 24) < 0.01, "\(id): focused ring to label")
                         let gap = CircleRowLayout.gap
                         #expect(slide + reach + 8 <= gap + 0.01, "\(id): the slid label reaches the next circle's ring")
                         let itemSizes = texts.map { fit.side + labelGap + $0 }

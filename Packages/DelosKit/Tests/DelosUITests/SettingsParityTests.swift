@@ -130,25 +130,28 @@ import Testing
     @Test func aFocusedSettingsItemNeverReachesItsNeighbour() {
         // Rows: the plate is the row grown by 1 % a side and the content lifts by 2 %
         let row = FocusSpacing.reach(size: SettingsLayout.rowMaxHeight, scale: 1.02, outset: 0, ring: 0, ringScales: false)
-        #expect(SettingsLayout.rowGap >= FocusSpacing.gap(reach: row))
-        // tvOS tabs side by side, and under the Search pill
-        #expect(TabRowLayout.tvTabGap >= FocusSpacing.focusLookGap(size: TabRowLayout.tabMaxWidth, scale: TabRowLayout.tabScale, ring: TabRowLayout.tabRing))
+        // Rows share one gliding plate: the clear space, not the focus air (Android FocusSpacingTest `dense`)
+        #expect(SettingsLayout.rowGap >= FocusSpacing.clearGap(reach: row))
+        // tvOS tabs side by side rest at the focus air and breathe (BreathingTests); the header over them breathes too
+        #expect(TabRowLayout.tvTabGap >= FocusSpacing.air)
+        #expect(SettingsLayout.titleToTabs - FocusSpacing.pillHeight == SettingsLayout.headerTabs.rest)
         let pill = FocusSpacing.reach(
             size: FocusSpacing.pillHeight, scale: FocusSpacing.pillScale, outset: FocusSpacing.pillRing, ring: FocusSpacing.pillRing, ringScales: true)
         let tab = FocusSpacing.reach(
             size: SettingsLayout.tabsHeight, scale: TabRowLayout.tabScale, outset: TabRowLayout.tabRing, ring: TabRowLayout.tabRing, ringScales: true)
-        #expect(SettingsLayout.searchTabsGap >= pill + tab + FocusSpacing.clearance)
-        #expect(SettingsLayout.tvTitleToTabs - FocusSpacing.pillHeight >= pill + tab + FocusSpacing.clearance)
+        #expect(SettingsLayout.headerTabs.rest + SettingsLayout.headerTabs.opening(1, 1) >= max(pill, tab) + FocusSpacing.air)
         #expect(SettingsLayout.tabsToList + 14 - SettingsLayout.tabsHeight >= 2 * tab + FocusSpacing.clearance)
         // The letter picker: dense keys (no growth, ring inside) reach nothing
-        #expect(LetterPicker.gap >= FocusSpacing.gap(reach: 0))
-        #expect(LetterPicker.compactGap >= FocusSpacing.gap(reach: 0))
+        #expect(LetterPicker.gap >= FocusSpacing.clearGap(reach: 0))
+        #expect(LetterPicker.compactGap >= FocusSpacing.clearGap(reach: 0))
         let circle = FocusSpacing.reach(size: LetterPicker.compactKey, scale: 1.08, outset: 4, ring: 4, ringScales: true)
         #expect(LetterPicker.compactGap >= circle + FocusSpacing.clearance)
-        #expect(LetterPicker.compactCircleGap >= FocusSpacing.gap(reach: circle))
+        #expect(LetterPicker.compactCircles.rest >= FocusSpacing.air)
         let field = FocusSpacing.reach(size: 84, scale: 1.05, outset: 4, ring: 4, ringScales: true)
-        #expect(LetterPicker.fieldGap >= field + FocusSpacing.clearance)
-        #expect(LetterPicker.pillsGap >= pill + FocusSpacing.clearance)
+        // The field over the keys and the keys over the pills breathe: they rest at the focus air at least (BreathingTests checks
+        // every frame)
+        #expect(field > 0 && LetterPicker.fieldToKeys.rest >= FocusSpacing.air)
+        #expect(LetterPicker.keysToPills.rest >= FocusSpacing.air)
         // Nine wide keys fit the picker. Six rows of them, the field and the pills no longer fit the 64 / 56 content area at 1080
         // (DELOS for Android's docs/DESIGN_SYSTEM.md, "Settings family": the 16:9 search keyboard does not fit with six rows of keys)
         #expect(Double(LetterPicker.columns) * LetterPicker.key + Double(LetterPicker.columns - 1) * LetterPicker.gap <= LetterPicker.width)

@@ -16,10 +16,9 @@ import Testing
     }
 
     @Test func theFocusedPillsRingAndGrowthStayClearOfTheNextPill() {
-        // Pills up to 400 px and chips up to 400 px wide keep twice their reach and the clear space between them
-        for width in stride(from: 150.0, through: GlideLook.pillMaxWidth, by: 50) {
-            #expect(FocusSpacing.gap(reach: GlideLook.pill.reach(width: width)) <= GlideLook.pillGap + 0.001, "a pill \(width) px wide")
-        }
+        // Chips up to 400 px wide keep twice their reach and the clear space between them, and the focus air
+        // Pills breathe (BreathingTests); the toolbar's rest is the focus air
+        #expect(ArtworkLayout.toolbarGap == FocusSpacing.air)
         for width in stride(from: 60.0, through: GlideLook.chipMaxWidth, by: 20) {
             #expect(FocusSpacing.gap(reach: GlideLook.chip.reach(width: width)) <= GlideLook.chipGap + 0.001, "a chip \(width) px wide")
         }

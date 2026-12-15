@@ -33,9 +33,6 @@ struct GlideLook: Equatable, Sendable {
     static let chip = GlideLook(scale: 1.05, ring: 3, glow: false)
     /// The toolbar's pills (`PillButton(compact = true)`: scale 1.08, ring 4, the glow of `focusLook`).
     static let pill = GlideLook(scale: 1.08, ring: 4, glow: true)
-    /// The space between neighbouring pills (``FocusSpacing``): twice the reach of a focused pill up to ``pillMaxWidth``
-    /// wide and the clear space.
-    static let pillMaxWidth = 400.0, pillGap = 56.0
     /// The space between neighbouring chips of the Artwork screen, up to ``chipMaxWidth`` wide in any language (the longest,
     /// a sort chip of the strip, is about 370).
     static let chipMaxWidth = 400.0, chipGap = 40.0
@@ -43,6 +40,9 @@ struct GlideLook: Equatable, Sendable {
     /// How far the focused element's ring reaches beyond its own layout bounds on each side (stage px): half of the growth
     /// and the band the ring lies in, which is twice its width.
     func reach(width: Double) -> Double { width * (scale - 1) / 2 + 2 * ring }
+
+    /// The same look as a ``FocusLook``: the ring ``ring`` wide, ``ring`` out around the scaled bounds (Android `ChipFocus.LOOK`).
+    var focusLook: FocusLook { FocusLook(scale: scale, outset: ring, band: ring, ringScales: false) }
 }
 
 extension EnvironmentValues {
@@ -247,6 +247,8 @@ struct ChipFocus: ViewModifier {
                 }
             }
             .zIndex(focused ? 1 : 0)
+            // In a breathing row the gaps beside it open while it is focused (Android focusEffects' breathingItem)
+            .breathingItem(look.focusLook, lit: focused)
     }
 }
 
@@ -418,7 +420,8 @@ struct ArtworkFilterSheet: View {
         let kind = state.tab.kind
         let filters = state.filters
         let shape = RoundedRectangle(cornerRadius: stage.px(40), style: .continuous)
-        VStack(alignment: .leading, spacing: stage.px(GlideLook.pillGap)) {
+        // The header's pills and the options breathe apart (Android ArtworkScreen.kt `FilterSheetLayer`, `ArtworkLayout.SHEET_HEADER`)
+        VStack(alignment: .leading, spacing: stage.px(ArtworkLayout.sheetHeader.rest)) {
             HStack(spacing: stage.px(24)) {
                 Text(L("filters_art_title"))
                     .font(DelosFonts.unbounded(stage.tpx(34)))
@@ -440,7 +443,7 @@ struct ArtworkFilterSheet: View {
                 Spacer(minLength: 0)
                 // Reset and Done share one ring that glides between them, and are far enough apart for it
                 ChipGlideHost(look: .pill) {
-                    HStack(spacing: stage.px(GlideLook.pillGap)) {
+                    FocusRow(gap: 24, anchor: .end) {
                         resetPill(active: filters.active)
                         FocusItem(id: Self.doneID, model: focus, clickCue: .back, action: onClose) { focused in
                             ToolbarPill(label: L("filters_art_done"), icon: Symbols.check, focused: focused, glyph: .north)
@@ -449,6 +452,8 @@ struct ArtworkFilterSheet: View {
                 }
             }
             .padding(.bottom, stage.px(8))
+            .breathingSpace(ArtworkLayout.sheetHeader, beforeLit: focus.focused == AnyHashable(Self.doneID) || focus.focused == AnyHashable(Self.resetID),
+                            afterLit: false, edge: .bottom)
             ChipGlideHost {
                 // Each divider splits one full chip gap between the neighbouring rows.
                 VStack(alignment: .leading, spacing: stage.px(GlideLook.chipGap / 2)) {

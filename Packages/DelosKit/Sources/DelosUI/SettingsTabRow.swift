@@ -41,6 +41,8 @@ struct TabRow<ID: Hashable>: View {
     @Environment(\.reducedMotion) private var reduceMotion
     /// The row's natural width in points.
     @State private var natural = 0.0
+    /// Each tab's width (stage px), for its breath on tvOS.
+    @State private var tabWidths: [ID: Double] = [:]
 
     private var row: some View {
         SelectionPillHost(selected: AnyHashable(selected)) {
@@ -82,11 +84,18 @@ struct TabRow<ID: Hashable>: View {
 
     @ViewBuilder private func tabView(_ tab: TabSpec<ID>) -> some View {
         #if os(tvOS)
+        // A breathing row (Android SettingsScreen.kt `TabPill`): tabs rest the focus air apart and a focused tab's own side room
+        // opens by what its focus edge needs
+        let side = BreathingPair(before: nil, beforeSize: 0, after: TabFocus.look, afterSize: tabWidths[tab.id] ?? 0, gap: TabFocus.tvRest)
+        let lit = focus.focused == AnyHashable(focusID(tab.id))
         FocusItem(id: focusID(tab.id), model: focus, action: { onSelect(tab.id) }) { focused in
             pillView(tab)
                 .focusLook(focused, scale: TabRowLayout.tabScale, ring: TabRowLayout.tabRing, glowBlur: 0, glowY: 0)
         }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { tabWidths[tab.id] = $0 / stage.px(1) }
         .padding(.horizontal, stage.px(TabRowLayout.tvTabGap / 2))
+        .breathingSpace(side, beforeLit: false, afterLit: lit, edge: .leading)
+        .breathingSpace(side, beforeLit: false, afterLit: lit, edge: .trailing)
         #else
         Button { onSelect(tab.id) } label: {
             pillView(tab).contentShape(Capsule())

@@ -301,9 +301,10 @@ enum StatusBarLayout {
     /// A navigation button on a compact stage (64 elsewhere) and the pill's padding.
     static let navButton = 56.0
     static let navPadding = 8.0
-    /// The gap between the navigation's buttons, also on a tight compact bar (``FocusSpacing``): a focused 64 px button
-    /// grows by 12 % (3.84 px a side) and has no ring, so two neighbours need 2 × 3.84 + 8 = 15.68.
-    static let navGap = 16.0
+    /// The gap between the navigation's buttons, also on a tight compact bar (Android `StatusBarLayout.NAV_GAP`): a focused button
+    /// grows to 1.12 and has no ring. The pill never changes size (owner, 2026-12-16; an approved exception to the focus air,
+    /// docs/DESIGN_SYSTEM.md "Focus air"): its buttons stay this far apart and do not breathe.
+    static let navGap = 24.0
     /// The gap between Wi-Fi, battery and clock and the one between the battery and its percentage (normal, tight).
     static let statusGap = 28.0
     static let statusGapTight = 16.0

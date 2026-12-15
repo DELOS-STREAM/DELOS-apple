@@ -58,7 +58,7 @@ import Testing
                     let height = rowHeight(stage)
                     let need: Double = switch fit.mode {
                     case .today: LetterPicker.columnHeight(rows: fit.rows, key: fit.key)
-                    case .beside: LetterPicker.fieldHeight + LetterPicker.fieldGap + fit.keysHeight
+                    case .beside: LetterPicker.fieldHeight + LetterPicker.fieldToKeys.rest + LetterPicker.fieldBreath + fit.keysHeight
                     case .scroll: LetterPicker.columnHeight(rows: fit.rows, key: fit.key) - Double(fit.rows) * (fit.key + LetterPicker.gap) + LetterPicker.gap + fit.keysHeight
                     }
                     #expect(need <= height + 0.5, "\(lang) \(name) \(s) \(fit.mode): \(need) of \(height)")

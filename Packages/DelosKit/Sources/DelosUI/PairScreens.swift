@@ -161,13 +161,12 @@ enum CircleRowLayout {
     /// The widest a label and its status line stand beside their circle (``CircleItem``'s `beside`; the start screen's variants).
     static let besideText = 300.0
 
-    /// The least air between a focused circle's ring and the label beside it, × the interface size.
-    static let besideAir = 24.0
-
-    /// How far the label beside a circle slides right while its circle is focused (owner, 2026-12-15): at rest it stands
-    /// ``labelGap(_:)`` from the circle, ``labelAir`` from where the focused ring will reach; focused, it gets ``besideAir`` × the
-    /// interface size from the ring. Only the focused item's label moves, into the gap after it.
-    static func besideSlide(_ textScale: Double) -> Double { max(0, besideAir * textScale - labelAir) }
+    /// How far a focused circle's label slides away from it, down under the circle or right beside it (Android
+    /// `CircleRowLayout.LABEL_SLIDE`; owner, 2026-12-15, L11, one slide rule for every circle's label): at rest it stands
+    /// ``labelGap(_:)`` from the circle, ``labelAir`` from where the focused ring will reach; focused, it gets the focus air (the
+    /// same at every interface size) from the ring (``Breathing/labelSlide(air:)``). Only the focused item's label moves, drawn
+    /// moved; beside its circle it moves into the gap after it.
+    static let labelSlide = Breathing.labelSlide(air: labelAir)
 
     /// Where a full-size row of [side] px circles with their labels beside them starts: at its anchor the focused circle's ring
     /// reaches out to the DELOS logo's left edge (``StatusBarLayout/edge(textScale:safe:)``; owner, 2026-12-15). The row is centred
@@ -176,9 +175,9 @@ enum CircleRowLayout {
         StatusBarLayout.edge(textScale: textScale, safe: safeLeft) + reach(side)
     }
 
-    /// Where that row ends while it scrolls: the last item's label, slid while focused (``besideSlide(_:)``), at the clock's right edge.
+    /// Where that row ends while it scrolls: the last item's label, slid while focused (``labelSlide``), at the clock's right edge.
     static func besideEnd(_ textScale: Double, safeRight: Double) -> Double {
-        StatusBarLayout.edge(textScale: textScale, safe: safeRight) + besideSlide(textScale)
+        StatusBarLayout.edge(textScale: textScale, safe: safeRight) + labelSlide
     }
 
     /// That row's start fade: the home row's (``RowFade/start``), but never over the focused ring at the logo's edge.

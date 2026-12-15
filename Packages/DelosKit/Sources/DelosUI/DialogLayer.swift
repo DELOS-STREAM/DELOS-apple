@@ -59,7 +59,8 @@ struct DialogLayer: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .staggerEntrance(index: 1, base: Motion.menuDelay)
             if fields {
-                VStack(spacing: stage.px(DialogLayout.fieldGap)) {
+                // The fields breathe apart around the focused one (Android DialogLayer.kt, docs/DESIGN_SYSTEM.md "Breathing row")
+                FocusColumn(gap: DialogLayout.fields.gap) {
                     ForEach(spec.fields.indices, id: \.self) { index in
                         DialogFieldView(
                             field: spec.fields[index], value: $values[index], index: index, typing: $typing, focus: layers.focus,
@@ -74,8 +75,9 @@ struct DialogLayer: View {
         }
         // The last field's focus ring inside the scroll, which cuts there
         .padding(.bottom, stage.px(fields ? DialogLayout.ringRoom : 0))
-        let footer = VStack(spacing: stage.px(DialogLayout.stackGap)) {
-            HStack(spacing: stage.px(FocusSpacing.pillGap)) {
+        // The buttons and the alternative under them breathe apart too
+        let footer = FocusColumn(gap: DialogLayout.alternative.gap) {
+            FocusRow(gap: stage.compact ? Compact.buttonGap : 24) {
                 FocusItem(id: Self.confirmID, model: layers.focus, action: confirm) { focused in
                     PillButton(label: spec.confirm, icon: Symbols.check, primary: true, focused: focused)
                 }
@@ -91,11 +93,14 @@ struct DialogLayer: View {
                 }) { focused in
                     PillButton(label: alternative.label, icon: alternative.icon, focused: focused, compact: true)
                 }
-                .padding(.top, stage.px(8))
                 .staggerEntrance(index: spec.fields.count + 3, base: Motion.menuDelay)
             }
         }
         .padding(.top, stage.px(DialogLayout.footerTop(fields: fields)))
+        // The last field and the buttons breathe apart across the two parts: the footer moves down into the card's padding, the card
+        // keeps its size (Android DialogLayer.kt, placement)
+        .breathingOffset(DialogLayout.buttons, beforeLit: fields && layers.focus.focused == Self.fieldID(spec.fields.count - 1),
+                         afterLit: fields && (layers.focus.focused == Self.confirmID || layers.focus.focused == Self.cancelID))
         // Taller than the content area (a short stage, a large interface), the title, note and fields scroll with faded edges while
         // the buttons stay whole under them (Android DialogLayer.kt, Fable's audit #16)
         DialogStack {
@@ -167,12 +172,17 @@ struct DialogLayer: View {
 enum DialogLayout {
     /// Between the title, the note and the fields.
     static let stackGap = 22.0
-    /// Between two fields, one above the other: ``TextPill``s 84 px high that grow by 5 % with a 4 px ring 4 px out inside
-    /// their scale reach 10.5 px beyond their edge, so 2 · 10.5 + ``FocusSpacing/clearance`` = 29.
-    static let fieldGap = 30.0
-    /// Above the buttons, after the last field (or the note): a ``PillButton`` reaches further than a field, so
-    /// ``FocusSpacing/pillLineGap`` covers both.
-    static let buttonsGap = FocusSpacing.pillLineGap
+    /// A text field's focus look (Android `FIELD_LOOK`): 84 px high, 1.05 with a 4 px ring 4 px out inside its scale.
+    static let fieldLook = FocusLook(scale: 1.05, outset: 4, band: 4)
+    static let fieldHeight = 84.0
+
+    /// The card's breathing gaps at rest (Android `DIALOG_FIELDS`, `DIALOG_BUTTONS`, `DIALOG_ALTERNATIVE`, ui/DialogLayer.kt;
+    /// docs/DESIGN_SYSTEM.md "Breathing row"; their values before the focus air): between its text fields, from the last one
+    /// to the buttons, and from the buttons to the alternative under them (a toolbar-size pill).
+    static let fields = BreathingPair(before: fieldLook, beforeSize: fieldHeight, after: fieldLook, afterSize: fieldHeight, gap: 30)
+    static let buttons = BreathingPair(before: fieldLook, beforeSize: fieldHeight, after: FocusSpacing.pill, afterSize: FocusSpacing.pillHeight, gap: 32)
+    static let alternative = BreathingPair(before: FocusSpacing.pill, beforeSize: FocusSpacing.pillHeight, after: FocusSpacing.pill,
+                                           afterSize: FocusSpacing.pillCompactHeight, gap: 30)
 
     /// How far the scrolling body fades at an edge it continues behind (Android `DialogLayout.FADE`).
     static let fade = 24.0
@@ -184,9 +194,9 @@ enum DialogLayout {
     /// The body's most height when the card's content may be [room] tall and its footer is [footer] tall (any one unit).
     static func bodyRoom(_ room: Double, footer: Double) -> Double { max(room - footer, 0) }
 
-    /// The footer's distance under the body, so the buttons stand where they always did: ``buttonsGap`` under the last field (less
-    /// the ``ringRoom`` the body keeps under it), ``stackGap`` and 8 under a question's note.
-    static func footerTop(fields: Bool) -> Double { fields ? buttonsGap - ringRoom : stackGap + 8 }
+    /// The footer's distance under the body at rest: ``buttons`` under the last field (less the ``ringRoom`` the body keeps under
+    /// it), ``stackGap`` and 8 under a question's note.
+    static func footerTop(fields: Bool) -> Double { fields ? buttons.rest - ringRoom : stackGap + 8 }
 }
 
 /// A dialog card's content (Android `DialogLayer`'s Layout): the buttons first, whole; the title, note and fields get the rest

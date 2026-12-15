@@ -69,15 +69,20 @@ struct ProblemOfferCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             // The buttons keep FocusSpacing's gaps; where Report and Dismiss do not fit side by side in the card (long labels
             // in some languages, a larger interface scale) they stand one above the other
-            VStack(alignment: .leading, spacing: stage.px(FocusSpacing.pillLineGap)) {
+            // They breathe apart around the focused one (Android ProblemOfferCard.kt, docs/DESIGN_SYSTEM.md "Breathing row")
+            VStack(alignment: .leading, spacing: 0) {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: stage.px(FocusSpacing.pillGap)) { answerButtons }
-                    VStack(alignment: .leading, spacing: stage.px(FocusSpacing.pillLineGap)) { answerButtons }
+                    FocusRow(gap: stage.compact ? Compact.buttonGap : 18, anchor: .start) { answerButtons }
+                    FocusColumn(gap: ProblemOfferLayout.rows.gap, alignment: .leading) { answerButtons }
                 }
                 if uploads, DiagnosticsExport.saveFolder != nil {
+                    let focused = offers.focus.focused
                     FocusItem(id: ProblemOffers.saveID, model: offers.focus, action: { onReport(.save) }) { focused in
                         PillButton(label: ReportOutcomeText.saveLabel, icon: Symbols.download, focused: focused)
                     }
+                    .padding(.top, stage.px(ProblemOfferLayout.rows.rest))
+                    .breathingSpace(ProblemOfferLayout.rows, beforeLit: focused == AnyHashable(ProblemOffers.reportID) || focused == AnyHashable(ProblemOffers.dismissID),
+                                    afterLit: focused == AnyHashable(ProblemOffers.saveID), edge: .top)
                 }
             }
             .padding(.top, stage.px(6))
@@ -136,4 +141,11 @@ struct ProblemOfferCard: View {
             return subject
         }
     }
+}
+
+/// The problem card's breathing gap (Android `PROBLEM_ROWS`, ui/ProblemOfferCard.kt): between the row of Report and Dismiss
+/// and the Save to Downloads pill under it at rest (stage px); it opens beside the focused pill.
+enum ProblemOfferLayout {
+    static let rows = BreathingPair(before: FocusSpacing.pill, beforeSize: FocusSpacing.pillHeight, after: FocusSpacing.pill,
+                                    afterSize: FocusSpacing.pillHeight, gap: 32)
 }

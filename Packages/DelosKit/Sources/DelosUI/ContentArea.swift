@@ -11,6 +11,9 @@ enum Compact {
     /// The status bar's and the hint bar's heights at interface scale 1 (the scale zooms both).
     static let statusBar = 104.0
     static let hintBar = 92.0
+    /// The gap between two pill buttons side by side at rest (24 elsewhere): room for touch on a small screen (Android
+    /// `Compact.BUTTON_GAP`, lead 2026-12-15); a breathing ``FocusRow`` opens it beside the focused one.
+    static let buttonGap = 44.0
 }
 
 /// What is above a screen's content: the status bar, or only the top edge (immersive pages: the intro, the tutorial, the

@@ -126,18 +126,18 @@ struct CircleItem: View {
                 // The focused circle's label slides right for the grown ring's air, in step with the circle's growth (the focus
                 // duration with the ease-out, never the spring's overshoot; reduced motion: at once); only its label moves
                 CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit)
-                    .offset(x: focused ? stage.px(CircleRowLayout.besideSlide(stage.textScale)) : 0)
-                    .animation(reduceMotion ? nil : Motion.out(Motion.focus), value: focused)
+                    .labelSlide(focused, distance: CircleRowLayout.labelSlide, axis: .horizontal)
             }
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
             .animation(reduceMotion ? .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000) : Motion.spring(Motion.pillPop), value: selected)
             .accessibilityAddTraits(selected ? .isSelected : [])
         } else {
-            // The focused circle's ring stays off its own label (its growth, the ring and 16 px; owner, 2026-11-29: the fixed 22 px
-            // let the ring almost touch the label, and 8 px still looked tight); small circles off a compact stage keep 14 px
-            VStack(spacing: stage.px(labelGap ?? (side < 176 && !stage.compact ? 14 : AvatarGridLayout.focusReach(side) + 16))) {
+            // The focused circle's ring stays off its own label: the label rests its reach and 16 px under the circle and the focused
+            // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
+            VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
                 CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit)
+                    .labelSlide(focused, distance: CircleRowLayout.labelSlide)
             }
             .frame(width: stage.px(max(width ?? CircleRowLayout.itemWidth, side)))
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))

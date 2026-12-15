@@ -348,8 +348,9 @@ private struct DetailsLayout: View {
                 ok.padding(.top, stage.px(foot))
             }
             .frame(minHeight: fillHeight.map { stage.px($0) })
-        case .pagesFoot:
-            // The note beside OK, the row as wide as the card (at least footMin), inside the area with OK's reach
+        case .pagesFoot, .pagesSmall:
+            // The note beside OK, the row as wide as the card (at least footMin), inside the area with OK's reach; pagesSmall with the
+            // small title
             VStack(spacing: 0) {
                 titleText(start: false)
                 spread
@@ -372,12 +373,17 @@ private struct DetailsLayout: View {
         if fillHeight != nil { Spacer(minLength: 0) }
     }
 
+    /// The title: 56, or in ``DeviceDetailsFit/Layout/pagesSmall`` the small heading's size (42 compact / 44; Android
+    /// `titleStyle(small)`). The paged layouts keep a title wider than the area inside it (it wraps; Czech at 120 / 130 %).
     private func titleText(start: Bool) -> some View {
-        Text(parts.title)
-            .font(DelosFonts.unbounded(stage.tpx(56)))
-            .tracking(-stage.tpx(56) * 0.01)
+        let size = layout == .pagesSmall ? (stage.compact ? 42.0 : 44) : 56
+        return Text(parts.title)
+            .font(DelosFonts.unbounded(stage.tpx(size)))
+            .tracking(-stage.tpx(size) * 0.01)
             .foregroundStyle(colors.text.color)
             .multilineTextAlignment(start ? .leading : .center)
+            .frame(maxWidth: layout.pages ? stage.px(parts.areaWidth) : nil)
+            .fixedSize(horizontal: false, vertical: layout.pages)
             .accessibilityAddTraits(.isHeader)
             .staggerEntrance(index: entrance(0), base: 0, step: DeviceDetailsPage.entranceStep)
     }

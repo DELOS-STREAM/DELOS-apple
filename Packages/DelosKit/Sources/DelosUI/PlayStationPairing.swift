@@ -192,7 +192,9 @@ struct PlayStationPairingScreen: View {
             case .internetSignIn: internetSignIn
             case .done:
                 Heading(title: L("ps_paired_title", model.pairedConsole?.name ?? model.selected?.name ?? "PlayStation"), sub: L("ps_paired_note"))
-                HStack(spacing: stage.px(48)) {
+                // Play now and Back to start breathe apart around the focused one, resting at the focus air (Android PsScreens.kt
+                // `PsPills.DONE_GAP`, a FocusRow)
+                FocusRow(gap: 18) {
                     if let console = model.pairedConsole {
                         FocusItem(id: "ps-play", model: focus, action: {
                             onClose()

@@ -20,7 +20,7 @@ import Testing
 
     /// The one-time-code dialog's body: the title (38, line 1.24), a two-line note (24, line 1.4), two fields and the ring room under them.
     private func body(_ s: Double) -> Double {
-        38 * s * 1.24 + 22 + 2 * 24 * s * 1.4 + 22 + 2 * fieldHeight + DialogLayout.fieldGap + DialogLayout.ringRoom
+        38 * s * 1.24 + 22 + 2 * 24 * s * 1.4 + 22 + 2 * fieldHeight + DialogLayout.fields.rest + DialogLayout.ringRoom
     }
 
     private var footer: Double { DialogLayout.footerTop(fields: true) + FocusSpacing.pillHeight }
@@ -39,8 +39,8 @@ import Testing
     }
 
     @Test func theButtonsStandWhereTheyDidAndNothingScrollsOnSixteenByNine() {
-        // The last field's ring room inside the body and the footer's top make the gap to the buttons the focus rule's, as before
-        #expect(abs(DialogLayout.buttonsGap - DialogLayout.ringRoom - DialogLayout.footerTop(fields: true)) < 0.001)
+        // The last field's ring room inside the body and the footer's top make the gap to the buttons its breathing rest
+        #expect(abs(DialogLayout.buttons.rest - DialogLayout.ringRoom - DialogLayout.footerTop(fields: true)) < 0.001)
         let area = Stage(size: CGSize(width: 1920, height: 1080)).contentArea(.statusBar, .hintBar)
         #expect(body(1) <= DialogLayout.bodyRoom(area.height - 2 * 52, footer: footer))
     }

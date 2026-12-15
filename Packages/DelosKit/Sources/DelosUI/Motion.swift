@@ -13,6 +13,8 @@ enum Motion {
     static let easeIn = CubicBezier(0.5, 0, 0.75, 0)
     /// CSS `ease`: colors and opacities.
     static let ease = CubicBezier.ease
+    /// CSS `ease-in-out` (Android `Motion.EaseInOut`, ui/Motion.kt:41): a breathing gap closing.
+    static let easeInOut = CubicBezier(0.42, 0, 0.58, 1)
 
     /// The online pulse (`.online-ring`, Android's `pulse` and `focusPulse`): one wave every 2.4 s, eased out; 0 as a wave
     /// starts, 1 as it ends. The ring grows with it and fades as `1 - wave`.

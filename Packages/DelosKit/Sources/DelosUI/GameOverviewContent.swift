@@ -603,7 +603,10 @@ struct OverviewHeaderFit: Equatable, Sendable {
 func overviewHeaderFit(stageWidth: Double, areaHeight: Double, need: OverviewHeaderNeed) -> OverviewHeaderFit {
     typealias S = OverviewSize
     let todayColumn = stageWidth - 2 * S.side - S.coverW - S.coverGap
-    if todayColumn >= max(need.buttons, need.ratings, need.titleWord) && max(S.coverH, need.headerToday) + need.cue <= areaHeight {
+    // The column fits with the gaps around the focused buttons open (Android OverviewHeaderFit.kt; today above and below them, in C
+    // and C2 above them, the column's last part)
+    let breath = OverviewSpacing.headerBreath
+    if todayColumn >= max(need.buttons, need.ratings, need.titleWord) && max(S.coverH, need.headerToday + 2 * breath) + need.cue <= areaHeight {
         var fit = OverviewHeaderFit.today
         fit.column = todayColumn
         return fit
@@ -620,7 +623,7 @@ func overviewHeaderFit(stageWidth: Double, areaHeight: Double, need: OverviewHea
         let coverHeight = max(S.coverH * S.coverMin, min(coverWidth * S.coverH / S.coverW, columnHeight))
         let round = c2 && column < need.buttons
         let buttonsFit = column >= (round ? need.buttonsRoundSettings : need.buttons)
-        let fits = max(coverHeight, columnHeight) + cueRoom <= areaHeight + 0.5 && buttonsFit
+        let fits = max(coverHeight, columnHeight + breath) + cueRoom <= areaHeight + 0.5 && buttonsFit
         return (OverviewHeaderFit(layout: layout, side: S.compactSide, cover: coverHeight * S.coverW / S.coverH, coverHeight: coverHeight,
                                   column: column, roundSettings: round), fits)
     }

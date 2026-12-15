@@ -124,19 +124,15 @@ enum HomeCompact {
     /// right of ``side`` and the focused one (with the ring 10 px further out) stands exactly on it.
     static func rowStart(_ scale: Double) -> Double { side + wide * scale * (focusScale - 1) }
 
-    /// The cover scale below which ``coverGap(_:)``'s floor is the larger one (above 1: at every scale).
-    private static let gapFloorScale = (2 * ring * focusScale + FocusSpacing.clearance) / (coverGap - tile * (focusScale - 1))
-
     /// The widest cover scale at which, next to the focused wide first cover, one whole cover and a third of the next one
-    /// end ``peekEdge`` before the stage's right edge: a second game is always clearly there.
+    /// end ``peekEdge`` before the stage's right edge: a second game is always clearly there. ``coverGap(_:)`` is the largest of
+    /// three lines in the scale (the prototype's, twice the reach and the clear space, the reach and the focus air), so the
+    /// row grows with the scale and the widest that fits is the smallest any one line allows.
     static func widthScale(stageWidth: Double) -> Double {
         let room = stageWidth - side - peekEdge
-        let proto = room / (wide * focusScale + 2 * coverGap + tile * 4 / 3)
-        if proto >= gapFloorScale { return proto }
-        // The floor gap is floorGap × scale + floorBase
-        let floorGap = tile * (focusScale - 1)
-        let floorBase = 2 * ring * focusScale + FocusSpacing.clearance
-        return (room - 2 * floorBase) / (wide * focusScale + 2 * floorGap + tile * 4 / 3)
+        func widest(_ slope: Double, _ base: Double) -> Double { (room - 2 * base) / (wide * focusScale + 2 * slope + tile * 4 / 3) }
+        let growth = tile * (focusScale - 1) / 2, ringReach = ring * focusScale
+        return min(widest(coverGap, 0), widest(2 * growth, 2 * ringReach + FocusSpacing.clearance), widest(growth, ringReach + FocusSpacing.air))
     }
 
     /// The layout on a stage [stageWidth] × [stageHeight] at interface scale [scale], [safeTop] and [safeBottom] being the

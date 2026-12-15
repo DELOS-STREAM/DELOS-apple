@@ -461,7 +461,9 @@ struct GameOverview: View {
                 OverviewCover(session: session)
                 // A compact header (C, C2) keeps the eyebrow, the title, the tags (C) and the buttons; the ratings and the stat row
                 // open the page as the glance strip (GameOverview.kt · Header, ``glance(_:)``)
-                VStack(alignment: .leading, spacing: stage.px(24)) {
+                // A breathing column (GameOverview.kt · Header, Patterns): the gaps above and below Play and App settings open while
+                // either has the focus, so the ratings, tags or title above and the stats below keep the focus air; its top stays
+                FocusColumn(gap: OverviewSpacing.headerGap, alignment: .leading) {
                     if let eyebrow = content?.eyebrow {
                         Text(eyebrow.uppercased())
                             .font(DelosFonts.figtree(stage.tpx(15), .bold)).tracking(stage.px(15 * 0.16))
@@ -475,7 +477,8 @@ struct GameOverview: View {
                     if !fit.compact {
                         ratings(content).modifier(Rise(index: 2, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
-                    HStack(spacing: stage.px(OverviewSpacing.buttonGap)) {
+                    // Play and App settings breathe apart around the focused one (OverviewGaps.BUTTONS, resting at the focus air)
+                    FocusRow(OverviewSpacing.buttonLook, gap: OverviewSpacing.buttonsGap, anchor: .start) {
                         OverviewButton(id: OverviewNavigation.play, focus: session.focus, icon: Symbols.playArrow, label: L("overview_play"), primary: true,
                                        active: session.buttonsVisible && session.shown && session.viewer == nil, ringNamespace: buttonRing) {
                             actions.activate(hostID: session.hostID, app: session.app, focus: libraryFocus)
@@ -1055,7 +1058,7 @@ private struct OverviewButton: View {
                 }
             }
             .padding(.horizontal, round ? 0 : stage.px(54))
-            .frame(width: round ? stage.px(OverviewSize.roundSettings) : nil, height: stage.px(86))
+            .frame(width: round ? stage.px(OverviewSize.roundSettings) : nil, height: stage.px(OverviewSpacing.buttonHeight))
             .modifier(RoundButtonLabel(round: round, label: label))
             .background {
                 if primary { Capsule().fill(colors.accent.color) }
@@ -1074,6 +1077,8 @@ private struct OverviewButton: View {
             }
             .animation(.easeOut(duration: 0.24), value: active)
             .modifier(OverviewPillTransform(focused: focused))
+            // Its growth and ring are drawn here, not by focusLook: the breathing row takes its look from here (GameOverview.kt)
+            .breathingItem(OverviewSpacing.buttonLook, lit: focused)
         }
     }
 }
@@ -2002,13 +2007,13 @@ enum OverviewHeaderMeasure {
         let fit = overviewHeaderFit(
             stageWidth: stage.width - stage.safe.leading - stage.safe.trailing, areaHeight: stage.contentArea(.statusBar, .hintBar).height,
             need: OverviewHeaderNeed(
-                buttons: playWidth + OverviewSpacing.buttonGap + settingsWidth,
+                buttons: playWidth + Breathing.rest(OverviewSpacing.buttonsGap) + settingsWidth,
                 ratings: ratings,
                 titleWord: app.title.split(separator: " ").map { width(String($0), titleFont) }.max() ?? 0,
                 headerToday: today,
                 columnC: { 4 + eyebrow + 24 + title($0) + tagsHeight($0) + 24 + 86 },
                 columnC2: { 4 + eyebrow + 24 + title($0) + 24 + 86 },
-                buttonsRoundSettings: playWidth + OverviewSpacing.buttonGap + OverviewSize.roundSettings,
+                buttonsRoundSettings: playWidth + Breathing.rest(OverviewSpacing.buttonsGap) + OverviewSize.roundSettings,
                 cue: 24 + 19 * 1.2 * s + 18 + 24))
         memo?.key = key
         memo?.fit = fit

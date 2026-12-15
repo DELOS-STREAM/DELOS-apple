@@ -179,7 +179,7 @@ extension View {
     /// (nil: transparent, as many pills have it); [glowSpread] is the box-shadow's spread (negative: smaller than the element).
     func focusLook(_ focused: Bool, scale: Double, ring: Double, glowBlur: Double, glowY: Double, corner: Double? = nil, anchor: UnitPoint = .center, sweep: Bool = false,
         glowSpread: Double = 0, gap: Double? = nil) -> some View {
-        modifier(FocusLook(focused: focused, scale: scale, ring: ring, glowBlur: glowBlur, glowY: glowY, corner: corner, anchor: anchor, sweep: sweep,
+        modifier(FocusLookModifier(focused: focused, scale: scale, ring: ring, glowBlur: glowBlur, glowY: glowY, corner: corner, anchor: anchor, sweep: sweep,
                            glowSpread: glowSpread, gap: gap))
     }
 }
@@ -210,7 +210,7 @@ extension Animation {
     }
 }
 
-private struct FocusLook: ViewModifier {
+private struct FocusLookModifier: ViewModifier {
     let focused: Bool
     let scale: Double
     let ring: Double
@@ -294,6 +294,9 @@ private struct FocusLook: ViewModifier {
             .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: scale), anchor: anchor)
             .zIndex(focused ? 1 : 0)
             .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: ScaleState(focused: focused, pressed: pressed))
+            // In a breathing row or column (FocusRow, FocusColumn) the gaps beside it open while it looks focused (Android
+            // ui/Focus.kt · focusEffects' breathingItem)
+            .breathingItem(FocusLook(scale: scale, outset: gap ?? ring, band: ring), lit: focused)
     }
 }
 

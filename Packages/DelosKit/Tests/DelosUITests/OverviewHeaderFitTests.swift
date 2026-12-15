@@ -134,8 +134,9 @@ import Testing
                 if let expected { #expect(f.layout == expected, "\(name) \(s)") }
                 // Apple TV keeps today's header up to 120 %; at 130 % its title-safe content area is too short for it (C)
                 if name == "Apple TV" { #expect(f.layout == (s < 1.3 ? .today : .c), "\(name) \(s)") }
-                // The iPhone 16 Pro Max keeps today's; the narrower iPhones take C
-                if name == "iPhone 16 Pro Max" { #expect(f.layout == .today) }
+                // The iPhone 16 Pro Max keeps today's up to 120 %; at 130 % the room for the buttons' breath (Android
+                // OverviewHeaderFit.kt, `HEADER_BREATH` above and below them) takes it to C; the narrower iPhones take C
+                if name == "iPhone 16 Pro Max" { #expect(f.layout == (s < 1.3 ? .today : .c), "\(name) \(s)") }
                 if name == "iPhone 16" || name == "iPhone SE" { #expect(f.layout == .c, "\(name) \(s)") }
                 switch f.layout {
                 case .today: #expect(max(OverviewSize.coverH, n.headerToday) + n.cue <= area, "\(name) \(s)")
@@ -146,5 +147,30 @@ import Testing
                 }
             }
         }
+    }
+
+    @Test func theButtonsBreatheWithTheFocusAirInEveryFrameAndTheHeaderHasRoomForIt() {
+        // Android OverviewHeaderFitTest: Play or App settings focused (86 px high, the overview button's look) opens the 24 px gaps above
+        // and below them; their lit edge keeps the focus air from the ratings, tags or title above and the stats below in every frame
+        let button = BreathingTests.Case(name: "overview button", look: OverviewSpacing.buttonLook, sizes: [OverviewSpacing.buttonHeight])
+        let above = BreathingPair(before: nil, beforeSize: 0, after: OverviewSpacing.buttonLook, afterSize: OverviewSpacing.buttonHeight, gap: OverviewSpacing.headerGap)
+        let below = BreathingPair(before: OverviewSpacing.buttonLook, beforeSize: OverviewSpacing.buttonHeight, after: nil, afterSize: 0, gap: OverviewSpacing.headerGap)
+        #expect(above.rest == 24)
+        #expect(OverviewSpacing.headerBreath > 0)
+        #expect(BreathingTests.leastAir(above, nil, button) >= FocusSpacing.air - 1e-3)
+        #expect(BreathingTests.leastAir(below, button, nil) >= FocusSpacing.air - 1e-3)
+        // 16:9, Thor and 1:1 at 100 / 120 / 130 %: the open column (today both gaps, C and C2 the one above the buttons) stays above the cue
+        let breath = OverviewSpacing.headerBreath
+        for shape in [standard[0], thor, square] { for s in scales {
+            let f = fit(shape, s)
+            let n = need(s)
+            let a = area(shape, s)
+            let id = "\(shape.width) × \(shape.height) \(s) \(f.layout)"
+            switch f.layout {
+            case .today: #expect(max(OverviewSize.coverH, n.headerToday + 2 * breath) + n.cue <= a, "\(id)")
+            case .c: #expect(max(f.coverHeight, n.columnC(f.column) + breath) + n.cue <= a + 0.5, "\(id)")
+            case .c2: #expect(max(f.coverHeight, n.columnC2(f.column) + breath) <= a + 0.5, "\(id)")
+            }
+        } }
     }
 }

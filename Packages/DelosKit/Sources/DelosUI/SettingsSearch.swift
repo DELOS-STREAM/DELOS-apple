@@ -125,14 +125,24 @@ enum LetterPicker {
     /// Between two compact keys, and from the keys to the Delete / Clear circles: the circle's reach (64 px growing by 8 % with
     /// its 4 px ring 4 px out, inside its scale: 11.2) and the clearance.
     static let compactGap = 26.0
-    /// Between the compact Delete and Clear circles, one above the other: twice the circle's reach and the clearance.
-    static let compactCircleGap = 32.0
-    /// The wide picker's field above the keys: the field's reach (84 px growing by 5 % with its 4 px ring 4 px out, inside its
-    /// scale: 10.5) and the clearance.
-    static let fieldGap = 34.0
-    /// The wide picker's keys above the Space, Delete and Clear pills (Android `KEYS_TO_PILLS`, FocusGap(PILL, 76, 32)): the
-    /// focus rule's gap of two pills' reach and the clearance, 32; the pills stand ``FocusSpacing/pillGap`` apart.
-    static let pillsGap = 32.0
+    /// The search field's focus look (Android `FIELD_LOOK`): 1.05, a 4 px ring 4 px out inside its scale.
+    static let fieldLook = FocusLook(scale: 1.05, outset: 4, band: 4)
+    /// Under the field to the keys (Android `FIELD_TO_KEYS`, `COMPACT_FIELD_TO_KEYS`, SettingsSearchText.kt): the gap breathes, it
+    /// opens under the focused field (docs/DESIGN_SYSTEM.md, "Breathing row"); a key's ring lies inside it, so the keys never
+    /// open it.
+    static let fieldToKeys = BreathingPair(before: fieldLook, beforeSize: fieldHeight, after: nil, afterSize: key, gap: 34)
+    static let compactFieldToKeys = BreathingPair(before: fieldLook, beforeSize: fieldHeight, after: nil, afterSize: compactKey, gap: 29)
+    /// From the last row of keys down to the 76 px Space / Delete / Clear pills (Android `KEYS_TO_PILLS`); it opens over the
+    /// focused pills.
+    static let keysToPills = BreathingPair(before: nil, beforeSize: key, after: FocusSpacing.pill, afterSize: FocusSpacing.pillHeight, gap: 32)
+    /// Between the pills (a breathing ``FocusRow`` resting at the focus air), and between the compact Delete / Clear circles (a
+    /// breathing column; Android `PILL_GAP`, `COMPACT_CIRCLES`).
+    static let pillGap = 14.0
+    static let compactCircles = BreathingPair(before: FocusSpacing.pill, beforeSize: compactKey, after: FocusSpacing.pill, afterSize: compactKey, gap: 31)
+    /// The most the column opens, under the focused field or over the focused pills (never both: the keys stand between them):
+    /// room it keeps for its breath, so it never runs past its area (Android `FIELD_BREATH`, `BREATH_ROOM`).
+    static let fieldBreath = Breathing.target(fieldLook, size: fieldHeight, rest: fieldToKeys.rest)
+    static let breathRoom = max(fieldBreath, Breathing.target(FocusSpacing.pill, size: FocusSpacing.pillHeight, rest: keysToPills.rest))
     /// The faded ends of the compact picker's scrolling layer, and its room above and below the keys.
     static let compactEdge = 24.0, compactRingRoom = 12.0
 
@@ -181,9 +191,10 @@ enum LetterPicker {
     /// The search field's height.
     static let fieldHeight = 84.0
 
-    /// Today's column: the field, [rows] of keys [key] high, the pills and their focus reach.
+    /// Today's column: the field, [rows] of keys [key] high, the pills, their focus reach and the room of the column's breath.
     static func columnHeight(rows: Int, key: Double) -> Double {
-        fieldHeight + fieldGap + Double(rows) * key + Double(rows - 1) * gap + pillsGap + FocusSpacing.pillHeight + FocusSpacing.pillReach()
+        fieldHeight + fieldToKeys.rest + Double(rows) * key + Double(rows - 1) * gap + keysToPills.rest + FocusSpacing.pillHeight
+            + FocusSpacing.pillReach() + breathRoom
     }
 
     /// The picker for [keys] keys in a column [height] stage px high, whose Space key's word and padding are [space] wide.
@@ -195,13 +206,13 @@ enum LetterPicker {
         // Space follows the last letter, or starts a row of its own when the last row has no room for it
         let last = keys - (rows - 1) * columns
         func spaceRow(_ k: Double) -> Bool { last + Int(((max(space, k) + gap) / (k + gap)).rounded(.up)) > columns }
-        func keyFor(_ r: Int) -> Double { ((height - fieldHeight - fieldGap - Double(r - 1) * gap) / Double(r)).rounded(.down) }
+        func keyFor(_ r: Int) -> Double { ((height - fieldHeight - fieldToKeys.rest - fieldBreath - Double(r - 1) * gap) / Double(r)).rounded(.down) }
         var own = spaceRow(key)
         var k = min(key, keyFor(rows + (own ? 1 : 0)))
         own = spaceRow(max(k, minKey))
         k = min(key, keyFor(rows + (own ? 1 : 0)))
         if k >= minKey { return Fit(mode: .beside, key: k, rows: rows + (own ? 1 : 0), visible: rows + (own ? 1 : 0), spaceRow: own) }
-        let box = height - fieldHeight - fieldGap - pillsGap - FocusSpacing.pillHeight - FocusSpacing.pillReach()
+        let box = height - fieldHeight - fieldToKeys.rest - keysToPills.rest - FocusSpacing.pillHeight - FocusSpacing.pillReach() - breathRoom
         let visible = min(max(Int(((box - peek + gap) / (key + gap)).rounded(.down)), 1), rows)
         return Fit(mode: .scroll, key: key, rows: rows, visible: visible, spaceRow: false)
     }
@@ -376,7 +387,7 @@ struct SettingsSearchView: View {
                     switch fit.mode {
                     case .today:
                         field(width: 790)
-                        keyRows(fit).padding(.top, stage.px(LetterPicker.fieldGap))
+                        keyRows(fit).modifier(keysTop)
                         pills
                     case .beside:
                         HStack(spacing: 0) {
@@ -392,14 +403,14 @@ struct SettingsSearchView: View {
                             .accessibilityLabel(L("settings_screen_search_clear"))
                             .padding(.leading, stage.px(LetterPicker.circleGap))
                         }
-                        keyRows(fit).padding(.top, stage.px(LetterPicker.fieldGap))
+                        keyRows(fit).modifier(keysTop)
                     case .scroll:
                         field(width: 790)
                         // The edges fade only while rows are beyond them
                         FocusScroll(axis: .vertical, fades: FadeEdges(LetterPicker.scrollFade)) { keyRows(fit) }
                             .focusable(false)
                             .frame(height: stage.px(fit.keysHeight))
-                            .padding(.top, stage.px(LetterPicker.fieldGap))
+                            .modifier(keysTop)
                         pills
                     }
                 }
@@ -442,8 +453,14 @@ struct SettingsSearchView: View {
         }
     }
 
+    /// The gap under the field breathes: the keys move down while the field has the focus (Android SettingsScreen.kt `keysTop`).
+    private var keysTop: BreathingTop {
+        BreathingTop(pair: LetterPicker.fieldToKeys, beforeLit: focus.focused == AnyHashable(Self.fieldID), afterLit: false)
+    }
+
+    /// The pills breathe apart around the focused one and move down over it (Android SettingsScreen.kt `pills`).
     private var pills: some View {
-        HStack(spacing: stage.px(FocusSpacing.pillGap)) {
+        FocusRow(gap: LetterPicker.pillGap, anchor: .start) {
             FocusItem(id: Self.spaceID, model: focus, action: { type(" ") }) { focused in
                 PillButton(label: L("settings_screen_search_space"), focused: focused)
             }
@@ -454,7 +471,8 @@ struct SettingsSearchView: View {
                 PillButton(label: L("settings_screen_search_clear"), icon: Symbols.clear, focused: focused)
             }
         }
-        .padding(.top, stage.px(LetterPicker.pillsGap))
+        .modifier(BreathingTop(pair: LetterPicker.keysToPills, beforeLit: false,
+                               afterLit: [Self.spaceID, Self.deleteID, Self.clearID].contains { focus.focused == AnyHashable($0) }))
     }
 
     // MARK: Compact
@@ -495,7 +513,7 @@ struct SettingsSearchView: View {
                 .scrollClipDisabled()
                 // Both ends of the scrolling layer always fade, as Android's `fadeMask` does
                 .scrollEdgeFade(.horizontal, FadeEdges(LetterPicker.compactEdge), growth: .always)
-                VStack(spacing: stage.px(LetterPicker.compactCircleGap)) {
+                FocusColumn(gap: LetterPicker.compactCircles.gap) {
                     FocusItem(id: Self.deleteID, model: focus, action: delete) { focused in
                         circle(Symbols.backspace, focused: focused, size: key)
                     }
@@ -506,7 +524,7 @@ struct SettingsSearchView: View {
                     .accessibilityLabel(L("settings_screen_search_clear"))
                 }
             }
-            .padding(.top, stage.px(gap))
+            .modifier(BreathingTop(pair: LetterPicker.compactFieldToKeys, beforeLit: focus.focused == AnyHashable(Self.fieldID), afterLit: false))
             Spacer().frame(height: stage.px(10))
             resultsList.frame(maxHeight: .infinity)
         }
@@ -642,5 +660,20 @@ struct CircleIconButton: View {
             }
             // The pills' ring and glow (a 70 px circle around the centre)
             .focusLook(focused, scale: 1.08, ring: 4, glowBlur: 50, glowY: 18)
+    }
+}
+
+/// A breathing gap above a view: [pair]'s rest and its opening while the element before ([beforeLit]) or after it
+/// ([afterLit]) has the focus (Android `Modifier.breathingSpace(…, before = true)` with the rest as padding).
+struct BreathingTop: ViewModifier {
+    let pair: BreathingPair
+    let beforeLit: Bool
+    let afterLit: Bool
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.top, stage.px(pair.rest))
+            .breathingSpace(pair, beforeLit: beforeLit, afterLit: afterLit, edge: .top)
     }
 }

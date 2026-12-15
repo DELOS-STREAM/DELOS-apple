@@ -299,6 +299,8 @@ private struct ArtworkContent: View, Equatable {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @State private var model: ArtworkModel
+    /// The Search pill's width (stage px), for the room the game chip gives up while it has the focus.
+    @State private var searchWidth = 0.0
 
     init(hostID: String, app: HostApp, focus: FocusModel, navigator: Navigator, actions: ShellActions) {
         self.hostID = hostID
@@ -416,15 +418,25 @@ private struct ArtworkContent: View, Equatable {
     }
 
     private var toolbarRow: some View {
-        HStack(spacing: stage.px(GlideLook.pillGap)) {
+        // The pills breathe apart around the focused one and the row keeps its end; the game chip gives up the room the focused
+        // Search pill opens toward it (Android ArtworkScreen.kt, `ArtworkLayout.TOOLBAR_GAP`, docs/DESIGN_SYSTEM.md "Breathing row")
+        HStack(spacing: stage.px(ArtworkLayout.toolbarGap)) {
             ArtworkGameChip(
                 match: model.match, looking: model.looking, appName: app.title, tab: model.tab,
                 imageCount: model.total ?? (model.filters.active ? nil : model.images?.count))
+                .breathingSpace(BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: searchWidth, gap: ArtworkLayout.toolbarGap),
+                                beforeLit: false, afterLit: focus.focused == AnyHashable(ArtworkScreen.searchID), edge: .trailing)
+            FocusRow(gap: ArtworkLayout.toolbarGap, anchor: .end) { toolbarPills }
+        }
+    }
+
+    @ViewBuilder private var toolbarPills: some View {
             let enabled = actions.artwork.enabled
             FocusItem(id: ArtworkScreen.searchID, model: focus, clickCue: .open, action: { search() }) { focused in
                 ToolbarPill(label: L("artwork_search_other"), icon: Symbols.searchName, focused: focused, glyph: .west)
                     .opacity(enabled ? 1 : 0.4)
             }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { searchWidth = $0 / stage.px(1) }
             .disabled(!enabled)
             let filterEnabled = enabled && model.match != nil
             FocusItem(id: ArtworkScreen.filterID, model: focus, clickCue: nil, action: { openSheet() }) { focused in
@@ -433,7 +445,6 @@ private struct ArtworkContent: View, Equatable {
                     .opacity(filterEnabled ? 1 : 0.4)
             }
             .disabled(!filterEnabled)
-        }
     }
 
     // MARK: Input
@@ -839,7 +850,7 @@ private struct NoImages: View {
                 .foregroundStyle(colors.text3.color)
                 .frame(maxWidth: stage.px(min(820, stage.width - 160)))
             ChipGlideHost(look: .pill) {
-                HStack(spacing: stage.px(GlideLook.pillGap)) {
+                FocusRow(gap: ArtworkLayout.toolbarGap) {
                     FocusItem(id: ArtworkEmpty.resetID, model: focus, clickCue: nil, action: onReset) { focused in
                         ToolbarPill(label: L("filters_art_reset"), icon: Symbols.reset, focused: focused, glyph: ArtworkEmpty.resetGlyph)
                     }

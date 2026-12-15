@@ -22,8 +22,16 @@ import Testing
         #expect(abs(FocusSpacing.reach(size: 400, scale: 1.08, outset: 4, ring: 4, ringScales: true) - (16 + 8.64)) < 1e-9)
         // Growing from the far edge puts all the growth on one side
         #expect(abs(FocusSpacing.reach(size: 100, scale: 1.1, outset: 0, ring: 0, ringScales: false, oneSided: true) - 10) < 1e-9)
-        #expect(FocusSpacing.gap(reach: 0) == FocusSpacing.clearance)
+        // The least gap keeps the focus air from a neighbour at rest; a dense group only the clear space
+        #expect(FocusSpacing.gap(reach: 0) == FocusSpacing.air)
+        #expect(FocusSpacing.clearGap(reach: 0) == FocusSpacing.clearance)
         #expect(abs(FocusSpacing.gap(reach: 19.6) - 47.2) < 1e-9)
+        // Android FocusSpacingTest: a 300 px cover at 1.055 with its 5 px band 5 px out, both inside the scaled layer: 8.25 + 10.55
+        #expect(abs(FocusSpacing.tile.reach(300) - 18.8) < 0.01)
+        #expect(abs(FocusSpacing.tile.minGap(300) - 45.6) < 0.01)
+        // No ring: only the growth; a ring inside the element reaches inward
+        #expect(abs(FocusLook(scale: 1.12).reach(56) - 3.36) < 0.01)
+        #expect(abs(FocusLook(scale: 1, outset: -5, band: 4).reach(60) + 1) < 0.01)
     }
 
     @Test func theOverviewsRowsKeepTheirNeighboursClear() {
@@ -32,14 +40,13 @@ import Testing
         // Similar games' covers are 260 px wide (`SimilarCover.width`)
         #expect(O.similarGap >= gap(260, scale: O.similarScale, outset: 0, ring: O.ring, scales: false))
         #expect(O.linkGap >= gap(O.linkMaxWidth, scale: O.linkScale, outset: 0, ring: O.ring, scales: false))
-        // Play's sweep band and App settings' ring are inside the pill's scale
-        #expect(O.buttonGap >= gap(O.playMaxWidth, scale: O.buttonScale, outset: O.playReachOut, ring: 0, scales: true))
-        #expect(O.buttonGap >= gap(O.settingsMaxWidth, scale: O.buttonScale, outset: O.buttonRingOut, ring: 0, scales: true))
+        // Play and App settings breathe apart, resting at the focus air (BreathingTests checks every frame)
+        #expect(Breathing.rest(O.buttonsGap) == FocusSpacing.air && O.headerBreath > 0)
         // The summary's ring stands out the most above Read the story
         #expect(O.storyGap >= FocusSpacing.gap(reach: O.summaryPad + O.ring))
         #expect(O.storyGap >= gap(O.storyHeight, scale: O.storyScale, outset: 0, ring: O.ring, scales: false))
-        // The carousel's step is one thumbnail and one gap
-        #expect(O.mediaGap == 48 && O.similarGap == 32)
+        // The carousel's step is one thumbnail and one gap; Similar games' 36 keeps the focus air
+        #expect(O.mediaGap == 48 && O.similarGap == 36)
     }
 
     @Test func theDashboardsCoversKeepTheirNeighboursClear() {
@@ -65,9 +72,7 @@ import Testing
 
     @Test func pillsAndChipsKeepTheirNeighboursClear() {
         let F = FocusSpacing.self
-        #expect(F.pillGap >= F.focusLookGap(size: F.pillMaxWidth, scale: F.pillScale, ring: F.pillRing) - 1e-9)
         #expect(F.pillLineGap >= F.focusLookGap(size: F.pillHeight, scale: F.pillScale, ring: F.pillRing) - 1e-9)
-        #expect(GlideLook.pillGap >= least(GlideLook.pill.reach(width: GlideLook.pillMaxWidth)))
         #expect(GlideLook.chipGap >= least(GlideLook.chip.reach(width: GlideLook.chipMaxWidth)))
         #expect(LibraryFilterLayout.chipGap >= least(GlideLook.chip.reach(width: LibraryFilterLayout.chipMaxWidth)))
     }
@@ -75,25 +80,27 @@ import Testing
     @Test func dialogsAndCardsKeepTheirNeighboursClear() {
         let F = FocusSpacing.self
         let pill = F.focusLookGap(size: F.pillHeight, scale: F.pillScale, ring: F.pillRing)
-        #expect(DialogLayout.fieldGap >= F.focusLookGap(size: 84, scale: 1.05, ring: 4))
-        #expect(DialogLayout.buttonsGap >= pill)
-        #expect(StreamResultLayout.detailsGap >= pill)
-        #expect(StreamResultLayout.detailsGap >= F.focusLookGap(size: 56, scale: 1.06, ring: 3))
+        // Dialogs, the stream result and the problem card breathe (BreathingTests checks them in every frame); a CenterColumn's
+        // floor keeps the pill's least gap with the focus air
         #expect(CenterColumnLayout.gap(40, min: F.pillLineGap, Stage(size: CGSize(width: 430, height: 172))) >= pill)
     }
 
     @Test func menusRowsAndBarsKeepTheirNeighboursClear() {
-        // Plates whose ring is inside the row reach nowhere: the clear space alone
-        #expect(ContextMenuLayout.rowGap >= FocusSpacing.gap(reach: 0))
-        #expect(RowPopoverLayout.optionGap >= FocusSpacing.gap(reach: 0))
-        #expect(StreamMenuLayout.rowGap >= FocusSpacing.gap(reach: 0))
-        #expect(StreamMenuLayout.pillGap >= FocusSpacing.gap(reach: 0))
-        #expect(StreamMenuLayout.popoverGapAfterHead >= gap(StreamMenuLayout.popoverHead, scale: 1.06, outset: 0, ring: 0, scales: false))
+        // Lists whose rows share one gliding plate keep the clear space, not the focus air (exempt, owner 2026-12-15; Android
+        // FocusSpacingTest `dense`): plates whose ring is inside the row reach nowhere
+        #expect(ContextMenuLayout.rowGap >= FocusSpacing.clearGap(reach: 0))
+        #expect(RowPopoverLayout.optionGap >= FocusSpacing.clearGap(reach: 0))
+        #expect(StreamMenuLayout.rowGap >= FocusSpacing.clearGap(reach: 0))
+        #expect(StreamMenuLayout.pillGap >= FocusSpacing.clearGap(reach: 0))
+        #expect(StreamMenuLayout.popoverGapAfterHead >= FocusSpacing.clearGap(reach: FocusSpacing.reach(size: StreamMenuLayout.popoverHead, scale: 1.06, outset: 0, ring: 0, ringScales: false)))
         // The settings rows lift by 2 % at the tallest
-        #expect(SettingsLayout.rowGap >= gap(SettingsLayout.rowMaxHeight, scale: 1.02, outset: 0, ring: 0, scales: false))
-        #expect(TabRowLayout.tvTabGap >= FocusSpacing.focusLookGap(size: TabRowLayout.tabMaxWidth, scale: TabRowLayout.tabScale, ring: TabRowLayout.tabRing) - 1e-9)
-        // The top navigation's buttons lift by 12 % and have no ring
-        #expect(StatusBarLayout.navGap >= gap(64, scale: 1.12, outset: 0, ring: 0, scales: false))
+        #expect(SettingsLayout.rowGap >= FocusSpacing.clearGap(reach: FocusSpacing.reach(size: SettingsLayout.rowMaxHeight, scale: 1.02, outset: 0, ring: 0, ringScales: false)))
+        // tvOS tabs rest at the focus air and breathe; a focused tab at the spring's top keeps it
+        for width in [66.0, 160, 280, 420] {
+            #expect(TabFocus.tvRest + Breathing.target(TabFocus.look, size: width, rest: TabFocus.tvRest) - TabFocus.look.peakReach(width) >= FocusSpacing.air - 1e-3)
+        }
+        // The top navigation's buttons stay 24 apart and never breathe: an approved exception to the focus air (owner, 2026-12-16)
+        #expect(StatusBarLayout.navGap == 24)
         // The dock's ring box stands 18 px around a tile
         #expect(StreamDockLayout.gap >= least((StreamDockLayout.ring - StreamDockLayout.tile) / 2))
         // The PC circles' gliding ring is around the grown circle
@@ -104,7 +111,6 @@ import Testing
         let O = OverviewSpacing.self
         #expect(O.linkGap >= gap(O.linkHeight, scale: O.linkScale, outset: 0, ring: O.ring, scales: false))
         // Compact toolbar pills are 52 px high; filter chips are 44 px, or 56 px with library counts.
-        #expect(GlideLook.pillGap >= least(GlideLook.pill.reach(width: 52)))
         #expect(GlideLook.chipGap >= least(GlideLook.chip.reach(width: 44)))
         #expect(LibraryFilterLayout.chipGap >= least(GlideLook.chip.reach(width: 56)))
         for size in [CGSize(width: 1920, height: 1080), CGSize(width: 1080, height: 1920), CGSize(width: 430, height: 172)] {
@@ -115,8 +121,8 @@ import Testing
             #expect(clearance >= least(GlideLook.chip.reach(width: 56)))
         }
         // Tags and age badges are labels inside a focusable group, not independently growing controls.
-        #expect(O.tagGap >= least(0))
-        #expect(O.badgeGap >= least(0))
+        #expect(O.tagGap >= FocusSpacing.clearance)
+        #expect(O.badgeGap >= FocusSpacing.clearance)
     }
 
     #if os(macOS)
@@ -142,9 +148,9 @@ import Testing
     #endif
 
     @Test func denseKeyGridsKeepTheClearSpace() {
-        // No lift, the ring inside the key
-        #expect(KeyboardMetrics.gap >= FocusSpacing.gap(reach: 0))
-        #expect(LetterPicker.gap >= FocusSpacing.gap(reach: 0))
-        #expect(LetterPicker.compactGap >= FocusSpacing.gap(reach: 0))
+        // No lift, the ring inside the key: grids of keys keep the clear space, not the focus air (exempt, owner 2026-12-15)
+        #expect(KeyboardMetrics.gap >= FocusSpacing.clearGap(reach: 0))
+        #expect(LetterPicker.gap >= FocusSpacing.clearGap(reach: 0))
+        #expect(LetterPicker.compactGap >= FocusSpacing.clearGap(reach: 0))
     }
 }

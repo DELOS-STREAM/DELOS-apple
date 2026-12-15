@@ -186,9 +186,15 @@ struct ArtworkGrid: Equatable {
     /// The tile width that [columns] tiles and their gaps fill [width] with.
     static func tileWidth(width: Double, columns: Int) -> Double {
         guard columns > 1 else { return width }
-        // Above the floor a gap is tile × (focusScale − 1) + base
-        let base = 2 * ring * focusScale + FocusSpacing.clearance
-        let byRule = (width - Double(columns - 1) * base) / (Double(columns) + Double(columns - 1) * (focusScale - 1))
+        // The rule's gap is the larger of two lines in the tile (twice the reach and the clear space, the reach and the focus air):
+        // the row is as wide as the larger of the two, so the tile is the smaller of the two that fill the width (Android
+        // FamilyLayout.kt `ArtGridLayout.fitWidth`)
+        let base = ring * focusScale
+        let slope = (focusScale - 1) / 2
+        func filling(_ fixed: Double, _ share: Double) -> Double {
+            (width - Double(columns - 1) * fixed) / (Double(columns) + Double(columns - 1) * share)
+        }
+        let byRule = min(filling(2 * base + FocusSpacing.clearance, 2 * slope), filling(base + FocusSpacing.air, slope))
         return gap(byRule) > minGap ? byRule : (width - Double(columns - 1) * minGap) / Double(columns)
     }
 
@@ -484,4 +490,17 @@ enum TakedownPlaceholder {
         guard !removed.isEmpty else { return images }
         return images.filter { chosen == .image($0.id) || !removed.contains($0.previewURL) }
     }
+}
+
+/// The Artwork screen's breathing gaps (Android `screens/FamilyLayout.kt · ArtworkLayout`; docs/DESIGN_SYSTEM.md "Breathing
+/// row"), stage pixels.
+enum ArtworkLayout {
+    /// The toolbar's pills (compact pills).
+    static let toolbarHeight = 64.0
+    /// Between the game chip and the two toolbar pills, and between the pills, at rest: the focus air; the pills breathe apart
+    /// and the row keeps its end (Android `TOOLBAR_GAP`).
+    static let toolbarGap = FocusSpacing.air
+    /// The filter sheet's header (its pills) over its options at rest (Android `SHEET_HEADER`): it opens under the focused pill.
+    static let sheetHeader = BreathingPair(before: FocusSpacing.pill, beforeSize: toolbarHeight, after: GlideLook.chip.focusLook,
+                                           afterSize: 44, gap: 32)
 }

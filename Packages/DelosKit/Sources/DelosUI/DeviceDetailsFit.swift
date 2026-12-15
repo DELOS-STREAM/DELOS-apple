@@ -16,14 +16,18 @@ enum DeviceDetailsFit {
         case pages
         /// ``pages`` with the note beside OK (a low compact stage).
         case pagesFoot
+        /// ``pagesFoot`` with the small title (``Heading``'s small size, as the benchmark's result slide on the same stage; Android
+        /// `PAGES_SMALL`; owner, 2026-12-15, prototype `build/focus-air-protos/details`, B): Thor's lower screen at 130 %, and a title
+        /// too wide for one line.
+        case pagesSmall
 
-        var pages: Bool { self == .pages || self == .pagesFoot }
+        var pages: Bool { self != .today && self != .side }
     }
 
     /// The title → note gap, and F2's design gaps: heading → table, table → OK.
     static let titleNote = 10.0, head = 30.0, foot = 36.0
 
-    /// The gaps' floors (L4): the heading's own spacing, and above a pill its focus clearance (`2 × reach + 8`).
+    /// The gaps' floors (L4): the heading's own spacing, and above a pill its focus clearance with the focus air (L11, `reach + 24`).
     static let floorHead = 22.0
     static let floorFoot = FocusSpacing.pillMinGap()
 

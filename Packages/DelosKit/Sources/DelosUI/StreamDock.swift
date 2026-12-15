@@ -19,7 +19,10 @@ enum StreamDockLayout {
     static let ringWidth = 4.0
     static let labelSize = 24.0
     static let labelGap = 24.0
-    static let labelFocusShift = 8.0
+    /// How far a focused tile's label slides down with its growth (the tile's focus timing, no overshoot): the ring, ``ring``
+    /// around the ``tile``, keeps the focus air from it; 18 px (Android StreamMenuLayout.kt `labelFocusShift`).
+    static func labelFocusShift(tile: Double, ring: Double) -> Double { max(0, (ring - tile) / 2 + FocusSpacing.air - labelGap) }
+    static let labelFocusShift = labelFocusShift(tile: tile, ring: ring)
     /// The tiles' top lies this far above the stage's bottom edge (1080 − 628).
     static let topFromBottom = 452.0
 
@@ -692,9 +695,10 @@ struct DockTile: View {
                 .frame(width: labelFit.lines == 1 ? nil : stage.px(labelFit.width + 1))
                 .fixedSize(horizontal: labelFit.lines == 1, vertical: true)
                 // Centred on its lines' middle, the first line where a one-line label stands
-                .offset(y: stage.px(D.tile / 2 + D.labelGap + 18 + (focused ? D.labelFocusShift : 0)
+                .offset(y: stage.px(D.tile / 2 + D.labelGap + 18
                     + Double(labelFit.lines - 1) * D.labelSize * stage.textScale * M.labelLineHeight / 2))
-                .animation(reducedMotion ? nil : Motion.spring(Motion.focus), value: focused)
+                // Slides clear of the focused tile's ring on its growth's timing, ease-out (Android StreamMenuBar.kt `TileCell`)
+                .labelSlide(focused, distance: D.labelFocusShift)
                 .animation(.easeOut(duration: Motion.fade / 1000), value: focused)
                 .opacity(label * (1 - Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)) * (labelsHidden ? 0 : dimmed ? M.labelDimmed : 1))
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
