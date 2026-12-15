@@ -44,10 +44,12 @@ struct DialogLayer: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(40), style: .continuous)
-        VStack(spacing: stage.px(DialogLayout.stackGap)) {
+        let fields = !spec.fields.isEmpty
+        let body = VStack(spacing: stage.px(DialogLayout.stackGap)) {
             Text(spec.title)
                 .font(DelosFonts.unbounded(stage.tpx(38)))
                 .foregroundStyle(colors.text.color)
+                .fixedSize(horizontal: false, vertical: true)
                 .staggerEntrance(index: 0, base: Motion.menuDelay)
             Text(spec.note)
                 .font(DelosFonts.figtree(stage.tpx(24)))
@@ -56,7 +58,7 @@ struct DialogLayer: View {
                 .foregroundStyle(colors.text2.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .staggerEntrance(index: 1, base: Motion.menuDelay)
-            if !spec.fields.isEmpty {
+            if fields {
                 VStack(spacing: stage.px(DialogLayout.fieldGap)) {
                     ForEach(spec.fields.indices, id: \.self) { index in
                         DialogFieldView(
@@ -69,6 +71,10 @@ struct DialogLayer: View {
                     }
                 }
             }
+        }
+        // The last field's focus ring inside the scroll, which cuts there
+        .padding(.bottom, stage.px(fields ? DialogLayout.ringRoom : 0))
+        let footer = VStack(spacing: stage.px(DialogLayout.stackGap)) {
             HStack(spacing: stage.px(FocusSpacing.pillGap)) {
                 FocusItem(id: Self.confirmID, model: layers.focus, action: confirm) { focused in
                     PillButton(label: spec.confirm, icon: Symbols.check, primary: true, focused: focused)
@@ -77,7 +83,6 @@ struct DialogLayer: View {
                     PillButton(label: L("common_cancel"), focused: focused)
                 }
             }
-            .padding(.top, stage.px(DialogLayout.buttonsGap - DialogLayout.stackGap))
             .staggerEntrance(index: spec.fields.count + 2, base: Motion.menuDelay)
             if let alternative = spec.alternative {
                 FocusItem(id: Self.alternativeID, model: layers.focus, action: {
@@ -89,6 +94,17 @@ struct DialogLayer: View {
                 .padding(.top, stage.px(8))
                 .staggerEntrance(index: spec.fields.count + 3, base: Motion.menuDelay)
             }
+        }
+        .padding(.top, stage.px(DialogLayout.footerTop(fields: fields)))
+        // Taller than the content area (a short stage, a large interface), the title, note and fields scroll with faded edges while
+        // the buttons stay whole under them (Android DialogLayer.kt, Fable's audit #16)
+        DialogStack {
+            ViewThatFits(in: .vertical) {
+                body
+                FocusScroll(axis: .vertical, fades: FadeEdges(DialogLayout.fade)) { body.frame(maxWidth: .infinity) }
+                    .focusable(false)
+            }
+            footer
         }
         .multilineTextAlignment(.center)
         .padding(stage.px(padding))
@@ -157,6 +173,43 @@ enum DialogLayout {
     /// Above the buttons, after the last field (or the note): a ``PillButton`` reaches further than a field, so
     /// ``FocusSpacing/pillLineGap`` covers both.
     static let buttonsGap = FocusSpacing.pillLineGap
+
+    /// How far the scrolling body fades at an edge it continues behind (Android `DialogLayout.FADE`).
+    static let fade = 24.0
+
+    /// The room under the last field inside the scrolling body for its focus ring (a ``TextPill``'s reach), taken from the gap to
+    /// the buttons.
+    static let ringRoom = FocusSpacing.reach(size: 84, scale: 1.05, outset: 4, ring: 4, ringScales: true)
+
+    /// The body's most height when the card's content may be [room] tall and its footer is [footer] tall (any one unit).
+    static func bodyRoom(_ room: Double, footer: Double) -> Double { max(room - footer, 0) }
+
+    /// The footer's distance under the body, so the buttons stand where they always did: ``buttonsGap`` under the last field (less
+    /// the ``ringRoom`` the body keeps under it), ``stackGap`` and 8 under a question's note.
+    static func footerTop(fields: Bool) -> Double { fields ? buttonsGap - ringRoom : stackGap + 8 }
+}
+
+/// A dialog card's content (Android `DialogLayer`'s Layout): the buttons first, whole; the title, note and fields get the rest
+/// (``DialogLayout/bodyRoom(_:footer:)``) and scroll in it.
+private struct DialogStack: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (body, footer) = sizes(proposal, subviews)
+        return CGSize(width: proposal.width ?? max(body.width, footer.width), height: body.height + footer.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (body, footer) = sizes(proposal, subviews)
+        subviews[0].place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: ProposedViewSize(width: bounds.width, height: body.height))
+        subviews[1].place(at: CGPoint(x: bounds.midX, y: bounds.minY + body.height), anchor: .top,
+                          proposal: ProposedViewSize(width: bounds.width, height: footer.height))
+    }
+
+    private func sizes(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (CGSize, CGSize) {
+        let footer = subviews[1].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        let room = proposal.height.map { CGFloat(DialogLayout.bodyRoom(Double($0), footer: Double(footer.height))) }
+        let body = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: room))
+        return (CGSize(width: body.width, height: min(body.height, room ?? .infinity)), footer)
+    }
 }
 
 /// One field of a dialog: the shared text pill, filling the dialog's width. A on it starts typing.
