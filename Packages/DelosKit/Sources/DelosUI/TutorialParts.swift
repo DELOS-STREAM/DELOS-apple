@@ -79,6 +79,8 @@ struct TutorialLessonPage<Content: View>: View {
     let success: Bool
     let position: Int
     let count: Int
+    /// What the lesson's element needs on the lit stage (``LessonSize/need(_:)``); nil: today's page on every stage.
+    var scene: SceneNeed?
     @ViewBuilder let content: () -> Content
     @State private var entrance = 0.0
     @Environment(\.delosColors) private var colors
@@ -93,19 +95,40 @@ struct TutorialLessonPage<Content: View>: View {
         let area = stage.contentArea(.edge, .pageHintBar)
         Group {
             if stage.compact {
-                VStack(alignment: .leading, spacing: stage.px(36)) {
-                    words
-                    lit.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
+                // Where the element would not get its room, the try pill goes and the element scales (C), else the text stands left
+                // of the stage (A2) (Android TutorialLessonPage, lessonFit; audit P1 #18)
+                let side = Compact.margin + max(stage.safe.leading, stage.safe.trailing)
+                let width = stage.width - 2 * side
+                let fit = compactFit(width: width, height: area.height)
+                Group {
+                    switch fit.layout {
+                    case .today, .c:
+                        VStack(alignment: .leading, spacing: stage.px(LessonSize.gap)) {
+                            words(pill: fit.layout == .today)
+                            lit(fit).frame(maxWidth: .infinity, maxHeight: .infinity)
+                            TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
+                        }
+                    case .a2:
+                        HStack(spacing: stage.px(LessonSize.sideGap)) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                words(pill: false)
+                                Spacer(minLength: 0)
+                                TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
+                            }
+                            .frame(width: stage.px(width * fit.textFraction), alignment: .leading)
+                            .frame(maxHeight: .infinity)
+                            lit(fit).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
                 }
-                .padding(.horizontal, stage.px(Compact.margin + max(stage.safe.leading, stage.safe.trailing)))
+                .padding(.horizontal, stage.px(side))
                 .padding(.top, stage.px(area.top))
                 .padding(.bottom, stage.px(area.bottom))
             } else {
                 ZStack(alignment: .bottomLeading) {
                     HStack(spacing: stage.px(70)) {
-                        words.frame(width: stage.px(700), alignment: .leading)
-                        lit.frame(maxWidth: .infinity).frame(height: stage.px(720))
+                        words(pill: true).frame(width: stage.px(700), alignment: .leading)
+                        lit(.today).frame(maxWidth: .infinity).frame(height: stage.px(720))
                     }
                     .padding(.leading, stage.px(140 + stage.safe.leading))
                     .padding(.trailing, stage.px(110 + stage.safe.trailing))
@@ -123,7 +146,30 @@ struct TutorialLessonPage<Content: View>: View {
         .modifier(TutorialEntrance(value: $entrance))
     }
 
-    private var words: some View {
+    /// The compact page's ``LessonFit`` for its texts measured as drawn (kicker, title, body 16 apart; the try pill 18 under them).
+    private func compactFit(width: Double, height: Double) -> LessonFit {
+        let kickerFont = DelosFonts.figtreeFont(stage.tpx(22), weight: 600)
+        let titleFont = DelosFonts.unboundedFont(stage.tpx(50), weight: 700)
+        let bodyFont = DelosFonts.figtreeFont(stage.tpx(28))
+        func h(_ text: String, _ font: CTFont, _ w: Double) -> Double { Double(DelosFonts.height(text, font, width: CGFloat(w * stage.scale))) / stage.scale }
+        func w(_ text: String, _ font: CTFont) -> Double { Double(DelosFonts.width(text, font)) / stage.scale }
+        let bodyLine = stage.tpx(28) * 0.45 / stage.scale
+        func text(_ w: Double, pill: Bool) -> Double {
+            let body = h(self.text, bodyFont, w)
+            return h(kicker.uppercased(), kickerFont, w) + 16 + h(title, titleFont, w) + 16 + body + bodyLine * max(body / (stage.tpx(28) / stage.scale * 1.25) - 1, 0)
+                + (pill ? 16 + 18 + TutorialTryPill.height(stage) : 0)
+        }
+        let kickerWidth = w(kicker.uppercased(), kickerFont) * 1.24
+        let longest = title.components(separatedBy: " ").max { $0.count < $1.count } ?? ""
+        let wordWidth = w(longest, titleFont)
+        return lessonFit(compact: true, width: width, height: height, text: text(width, pill: true), textNoPill: text(width, pill: false),
+                         progress: TutorialProgress.height, sideText: { fraction in
+            let column = width * fraction
+            return kickerWidth > column || wordWidth > column ? nil : text(column, pill: false)
+        }, scene: scene)
+    }
+
+    private func words(pill: Bool) -> some View {
         VStack(alignment: .leading, spacing: stage.px(stage.compact ? 16 : 24)) {
             TutorialKicker(text: kicker).tutorialStagger(entrance, 0)
             Text(title)
@@ -136,15 +182,29 @@ struct TutorialLessonPage<Content: View>: View {
                 .foregroundStyle(colors.text2.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .tutorialStagger(entrance, 140)
-            TutorialTryPill(glyphs: glyphs, action: action, success: success)
-                .padding(.top, stage.px(18))
-                .tutorialStagger(entrance, 220)
+            if pill {
+                TutorialTryPill(glyphs: glyphs, action: action, success: success)
+                    .padding(.top, stage.px(18))
+                    .tutorialStagger(entrance, 220)
+            }
         }
     }
 
-    private var lit: some View {
+    /// The lit stage with the element at [fit]'s scale; without the try pill the success shows on the stage.
+    private func lit(_ fit: LessonFit) -> some View {
         let p = Motion.easeSpring(min(max((entrance * 1100 - 120) / 760, 0), 1))
-        return TutorialStageCard(success: success, content: content)
+        return TutorialStageCard(success: success) {
+            ZStack(alignment: .bottom) {
+                content().scaleEffect(fit.elementScale).frame(maxWidth: .infinity, maxHeight: .infinity)
+                if fit.layout != .today && success {
+                    TutorialChip(icon: Symbols.checkCircle, text: L("tutorial_success"), tint: tutorialGreen)
+                        .padding(.bottom, stage.px(20))
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(Motion.out(300), value: success)
+            .environment(\.lessonFit, fit)
+        }
             .opacity(min(max(p, 0), 1))
             .scaleEffect(0.9 + 0.1 * p)
     }
@@ -191,6 +251,9 @@ private struct TutorialStageCard<Content: View>: View {
 /// What to try now (`TutorialTryPill`): the button(s) to press, pulsing, and the action; once done a green "Nice!" with a
 /// check, and a ring of sparks bursts from it.
 struct TutorialTryPill: View {
+    /// The pill's height on [stage]: its 16 px paddings round the 56 px glyph or the 30 px line, whichever is taller.
+    static func height(_ stage: Stage) -> Double { 32 + max(56, 30 * 1.2 * stage.textScale) }
+
     let glyphs: [Tutorial.Glyph]
     let action: String
     let success: Bool
@@ -281,6 +344,9 @@ private struct TutorialBurst: View {
 
 /// The chapter's lessons as dots, the current one long (`TutorialProgress`).
 struct TutorialProgress: View {
+    /// The dots' height, stage px.
+    static let height = 8.0
+
     let index: Int
     let count: Int
     @Environment(\.delosColors) private var colors
@@ -739,4 +805,9 @@ struct SuccessCheck: View, Animatable {
         }
         .accessibilityHidden(true)
     }
+}
+
+extension EnvironmentValues {
+    /// The compact lesson page's layout for the scene on its lit stage (Android `LocalLessonFit`).
+    @Entry var lessonFit = LessonFit.today
 }

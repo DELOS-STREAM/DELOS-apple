@@ -252,7 +252,7 @@ struct TutorialCovers: View {
     static let hues = [205.0, 265, 320, 20, 150]
     /// The demo covers' sizes: [row] the lessons' cover row, [strip] the small strip behind the menus; fractions of Home's
     /// full-size cover (Android `TutorialScreen.kt · TutorialCovers`).
-    static let row = 0.78, strip = 0.62
+    nonisolated static let row = 0.78, strip = 0.62
     private static let scale = row
     private var tile: Double { HomeCompact.tile * Self.scale }
     private var height: Double { HomeCompact.coverHeight * Self.scale }

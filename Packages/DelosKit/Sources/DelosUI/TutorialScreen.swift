@@ -354,7 +354,7 @@ struct TutorialScreen: View {
         return TutorialLessonPage(
             kicker: L("tutorial_step", L(lesson.chapter.titleKey), (siblings.firstIndex(of: lesson) ?? 0) + 1, siblings.count),
             title: L(lesson.titleKey), text: words.body, action: words.action, glyphs: words.glyphs, success: flow.success,
-            position: siblings.firstIndex(of: lesson) ?? 0, count: siblings.count
+            position: siblings.firstIndex(of: lesson) ?? 0, count: siblings.count, scene: LessonSize.need(lesson.scene)
         ) {
             ZStack {
                 TutorialScene(lesson: lesson, flow: flow, focus: focus, actions: actions, backGameBar: backGameBar,
