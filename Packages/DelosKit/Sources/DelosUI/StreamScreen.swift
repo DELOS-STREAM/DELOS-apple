@@ -708,9 +708,14 @@ struct StreamContent: View {
         let position = settings.statsPosition
         guard controller.statisticsOverlay == .compact else {
             return position == .topLeft && StreamMenuLayout.fullStatsClearOfMenu(
-                safe: stage.safe, stageWidth: stage.width, textScale: stage.textScale, headTop: StreamMenu.headTop(stage))
+                safe: stage.safe, stageWidth: stage.width, textScale: stage.textScale, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines))
         }
-        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage))
+        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines))
+    }
+
+    /// The lines the stream menu's tile labels take (``DockLabels``), for where its head stands.
+    private var dockLabelLines: Int {
+        DockLabels.lines(controller.capabilities.tiles(for: controller.menuVariant), playStation: controller.menuVariant == .playStation, stage: stage)
     }
 
     /// Where the statistics that stay over the open menu lie, stage pixels; nil while none do (Android

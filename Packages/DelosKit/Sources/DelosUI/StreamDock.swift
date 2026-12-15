@@ -124,28 +124,33 @@ struct StreamMenu: View {
     // MARK: Geometry
 
     /// How far the dock rises so that its caption stays clear of the safe area (the home indicator).
-    static func lift(_ stage: Stage) -> Double {
-        let labelHeight = D.labelSize * stage.textScale * M.labelLineHeight
-        // The caption's top edge below the tiles' top edge (below the label, its gap and 8)
+    /// [labelLines]: the lines the tiles' labels take (``DockLabels/lines(_:playStation:stage:)``).
+    static func lift(_ stage: Stage, labelLines: Int = 1) -> Double {
+        let labelHeight = D.labelSize * stage.textScale * M.labelLineHeight * Double(labelLines)
+        // The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8)
         let captionTop = D.tile + D.labelGap + labelHeight + M.captionGap + 8
         let bottom = stage.height - D.topFromBottom + captionTop + M.captionHeight(textScale: stage.textScale)
         return max(0, bottom - (stage.height - stage.safe.bottom - 16))
     }
 
     /// The tiles' top edge on the stage.
-    static func tilesTop(_ stage: Stage) -> Double { stage.height - D.topFromBottom - lift(stage) }
+    static func tilesTop(_ stage: Stage, labelLines: Int = 1) -> Double { stage.height - D.topFromBottom - lift(stage, labelLines: labelLines) }
 
     /// A low compact stage has no room for the two hints one above the other: side by side there.
     static func hintsInRow(_ stage: Stage) -> Bool { stage.compact && stage.height < 800 }
 
     /// The top edge of the dock's head (the name over the hints) on [stage] (Android `dockHeadTop`).
-    static func headTop(_ stage: Stage) -> Double { M.dockHeadTop(tilesTop: tilesTop(stage), hintsInRow: hintsInRow(stage)) }
+    static func headTop(_ stage: Stage, labelLines: Int = 1) -> Double {
+        M.dockHeadTop(tilesTop: tilesTop(stage, labelLines: labelLines), hintsInRow: hintsInRow(stage))
+    }
 
-    private var labelHeight: Double { D.labelSize * stage.textScale * M.labelLineHeight }
-    /// The caption's top edge below the tiles' top edge (below the label, its gap and 8).
+    /// The lines the labels of this dock's tiles take, with either name of the DELOS Pearl tile (Android `rememberDockLabelLines`).
+    private var labelLines: Int { DockLabels.lines(tiles, playStation: controller.menuVariant == .playStation, stage: stage) }
+    private var labelHeight: Double { D.labelSize * stage.textScale * M.labelLineHeight * Double(labelLines) }
+    /// The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8).
     private var captionTop: Double { D.tile + D.labelGap + labelHeight + M.captionGap + 8 }
-    private var lift: Double { Self.lift(stage) }
-    private var top: Double { Self.tilesTop(stage) }
+    private var lift: Double { Self.lift(stage, labelLines: labelLines) }
+    private var top: Double { Self.tilesTop(stage, labelLines: labelLines) }
 
     private var geometry: DockGeometry { DockGeometry(count: tiles.count, width: stage.width) }
 
@@ -164,7 +169,7 @@ struct StreamMenu: View {
         let shift = popOpen ? M.dockShift : 0
         var others: [StageBox] = []
         if !headHidden(geometry) {
-            others.append(M.dockHeadBox(geometry, tilesTop: top, headTop: Self.headTop(stage), headWidth: headWidth, shift: shift))
+            others.append(M.dockHeadBox(geometry, tilesTop: top, headTop: Self.headTop(stage, labelLines: labelLines), headWidth: headWidth, shift: shift))
         }
         if popOpen {
             let page = controller.menu.shownPage
@@ -379,8 +384,10 @@ struct StreamMenu: View {
         let row = ZStack(alignment: .topLeading) {
             DockRing(index: focusedIndex ?? 0, t: t, exitT: exitT, count: tiles.count)
                 .opacity(focus.focused == AnyHashable(StreamScreenshot.focusID) ? 0 : 1)
+            // One line where the neighbours' labels leave room; else two, at the width the row's fit gave it (DockLabels)
+            let fits = DockLabels.fits(tiles.map { spec($0).label }, stage: stage)
             ForEach(Array(tiles.enumerated()), id: \.element) { index, item in
-                tile(item, index: index, t: t, exitT: exitT, cameraShows: cameraShows)
+                tile(item, index: index, t: t, exitT: exitT, cameraShows: cameraShows, labelFit: fits[index])
                     .offset(x: stage.px(D.tileLeft(index)))
             }
         }
@@ -403,7 +410,7 @@ struct StreamMenu: View {
         return AnyView(row.offset(x: stage.px(geometry.tilesLeft)))
     }
 
-    private func tile(_ item: BarItem, index: Int, t: Double, exitT: Double, cameraShows: Bool) -> some View {
+    private func tile(_ item: BarItem, index: Int, t: Double, exitT: Double, cameraShows: Bool, labelFit: DockLabelFit) -> some View {
         let last = tiles.count - 1
         var moves: [FocusDirection: AnyHashable] = [:]
         // The dock wraps: Right on the last tile goes to the first, Left on the first to the last
@@ -420,7 +427,7 @@ struct StreamMenu: View {
             id: item.id, model: focus, moves: moves, clickCue: works ? cue(item) : nil, action: { activate(item) }
         ) { focused in
             DockTile(
-                spec: spec(item), focused: focused, index: index, count: tiles.count, t: t, exitT: exitT,
+                spec: spec(item), labelFit: labelFit, focused: focused, index: index, count: tiles.count, t: t, exitT: exitT,
                 dimmed: popOpen && !focused, labelsHidden: popOpen && stage.compact && stage.height < 800)
         }
         .onGeometryChange(for: Double.self) { $0.frame(in: .named(Self.space)).midX } action: { x in
@@ -628,6 +635,8 @@ struct DockTile: View {
     }
 
     let spec: Spec
+    /// How the label is set under the tile (``DockLabels``); one line by default.
+    var labelFit = DockLabelFit(width: 0, lines: 1)
     let focused: Bool
     let index: Int
     let count: Int
@@ -676,9 +685,15 @@ struct DockTile: View {
                 .font(DelosFonts.figtree(stage.tpx(D.labelSize), .semibold))
                 .foregroundStyle((focused ? colors.accent : colors.text2).color)
                 .shadow(color: .black.opacity(0.6), radius: stage.px(6), y: stage.px(2))
-                .lineLimit(1)
-                .fixedSize()
-                .offset(y: stage.px(D.tile / 2 + D.labelGap + 18 + (focused ? D.labelFocusShift : 0)))
+                .multilineTextAlignment(.center)
+                .lineLimit(labelFit.lines)
+                .truncationMode(.tail)
+                // A wrapped label's box: its fitted width and a pixel for rounding
+                .frame(width: labelFit.lines == 1 ? nil : stage.px(labelFit.width + 1))
+                .fixedSize(horizontal: labelFit.lines == 1, vertical: true)
+                // Centred on its lines' middle, the first line where a one-line label stands
+                .offset(y: stage.px(D.tile / 2 + D.labelGap + 18 + (focused ? D.labelFocusShift : 0)
+                    + Double(labelFit.lines - 1) * D.labelSize * stage.textScale * M.labelLineHeight / 2))
                 .animation(reducedMotion ? nil : Motion.spring(Motion.focus), value: focused)
                 .animation(.easeOut(duration: Motion.fade / 1000), value: focused)
                 .opacity(label * (1 - Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)) * (labelsHidden ? 0 : dimmed ? M.labelDimmed : 1))

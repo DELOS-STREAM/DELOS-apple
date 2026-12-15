@@ -394,7 +394,9 @@ private struct TutorialDock: View {
         GeometryReader { proxy in
             let scale = min(proxy.size.width / stage.px(natural), 1)
             HStack(spacing: stage.px(D.gap)) {
-                ForEach(Array(Self.items.enumerated()), id: \.offset) { i, item in tile(item, index: i) }
+                // The labels on one line where the neighbours leave room, else two (DockLabels, Android TutorialScreen.kt `ScaledDock`)
+                let fits = DockLabels.fits(Self.items.map { Self.spec($0).label }, stage: stage)
+                ForEach(Array(Self.items.enumerated()), id: \.offset) { i, item in tile(item, index: i, labelFit: fits[i]) }
             }
             .padding(.bottom, stage.px(D.labelGap + D.labelSize + 30))
             .fixedSize()
@@ -405,14 +407,16 @@ private struct TutorialDock: View {
         .padding(.bottom, stage.px(18))
     }
 
-    @ViewBuilder private func tile(_ item: BarItem, index: Int) -> some View {
+    @ViewBuilder private func tile(_ item: BarItem, index: Int, labelFit: DockLabelFit) -> some View {
         let spec = Self.spec(item)
         if let focus {
             FocusItem(id: "dock-\(item.rawValue)", model: focus, action: { onPick(item) }) { focused in
-                DockTile(spec: spec, focused: focused, index: index, count: Self.items.count, t: 10_000, exitT: 0, dimmed: false, labelsHidden: false)
+                DockTile(spec: spec, labelFit: labelFit, focused: focused, index: index, count: Self.items.count, t: 10_000, exitT: 0, dimmed: false,
+                         labelsHidden: false)
             }
         } else {
-            DockTile(spec: spec, focused: false, index: index, count: Self.items.count, t: 10_000, exitT: 0, dimmed: false, labelsHidden: false)
+            DockTile(spec: spec, labelFit: labelFit, focused: false, index: index, count: Self.items.count, t: 10_000, exitT: 0, dimmed: false,
+                     labelsHidden: false)
         }
     }
 

@@ -345,3 +345,113 @@ struct DockGeometry: Equatable, Sendable {
     /// The center of tile [index] in the row's content.
     func tileCenter(_ index: Int) -> Double { (scrolls ? Self.scrollSide : (width - rowWidth) / 2) + StreamDockLayout.tileLeft(index) + StreamDockLayout.tile / 2 }
 }
+
+/// How a tile's label is set under its tile (Android StreamMenuLayout.kt `DockLabelFit`): [width] stage px (at the interface scale)
+/// and [lines]. [broken]: the label had to be narrower than its longest word; it is set at [width] and broken there, with an
+/// ellipsis only where even two lines do not hold it.
+struct DockLabelFit: Equatable, Sendable {
+    let width: Double
+    let lines: Int
+    var broken = false
+}
+
+/// The dock's tile labels (Android `DockLabels`; owner, 2026-12-15: two lines rather than overlapping). Each label is centred on its
+/// tile, one tile pitch from the next; neighbouring labels keep ``clearance`` between them. A label stays on one line where that
+/// holds; where it does not, the widest label that can wrap goes on two lines (between words, after a hyphen, between CJK
+/// characters), until every pair holds; a label that cannot wrap and still does not fit is set narrower and broken.
+enum DockLabels {
+    /// The least gap between two neighbouring labels, stage px.
+    static let clearance = 28.0
+
+    /// The distance between two neighbouring tiles' centres.
+    static let pitch = StreamDockLayout.tile + StreamDockLayout.gap
+
+    /// Kana and punctuation a CJK line does not start with: no break before them.
+    private static let noLineStart: Set<Character> = Set("ーァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ、。，．！？）」』】〕〉》・：；")
+
+    private static func cjk(_ c: Character) -> Bool { (c.unicodeScalars.first?.value ?? 0) >= 0x2E80 }
+
+    /// Where [text] can go on to a second line: after a space, after a hyphen, between CJK characters. Each is (first line, second line).
+    static func breaks(_ text: String) -> [(String, String)] {
+        let chars = Array(text)
+        var result: [(String, String)] = []
+        for i in 1..<max(chars.count, 1) {
+            let before = chars[i - 1], at = chars[i]
+            let head = String(chars[..<i]), tail = String(chars[i...])
+            if before == " " {
+                result.append((String(head.reversed().drop(while: { $0 == " " }).reversed()), tail))
+            } else if at == " " {
+                continue
+            } else if before == "-" {
+                result.append((head, tail))
+            } else if (cjk(before) || cjk(at)) && !noLineStart.contains(at) {
+                result.append((head, tail))
+            }
+        }
+        return result
+    }
+
+    /// The narrowest [text] gets on two lines (its wider line), by [width] of a line; nil where it cannot wrap.
+    static func twoLineWidth(_ text: String, width: (String) -> Double) -> Double? {
+        breaks(text).map { max(width($0.0), width($0.1)) }.min()
+    }
+
+    /// The fit of each label of the row, in order, by its one-line width [oneLine] and its [twoLines] width (nil: it cannot wrap).
+    static func fit(oneLine: [Double], twoLines: [Double?], pitch: Double = pitch, clearance: Double = clearance) -> [DockLabelFit] {
+        var w = oneLine
+        var lines = Array(repeating: 1, count: w.count)
+        var broken = Array(repeating: false, count: w.count)
+        while true {
+            let bad = (0..<max(w.count - 1, 0)).filter { pitch - w[$0] / 2 - w[$0 + 1] / 2 < clearance - 0.001 }
+            if bad.isEmpty { break }
+            let candidates = bad.flatMap { [$0, $0 + 1] }.filter { lines[$0] == 1 && twoLines[$0] != nil && twoLines[$0]! < w[$0] }
+            if let wrap = candidates.max(by: { w[$0] < w[$1] }) {
+                w[wrap] = twoLines[wrap]!
+                lines[wrap] = 2
+                continue
+            }
+            // Nothing left to wrap: the wider of the first pair that does not hold is set as wide as its neighbour leaves it
+            let i = bad[0]
+            let wide = w[i] >= w[i + 1] ? i : i + 1
+            let other = wide == i ? i + 1 : i
+            w[wide] = max(2 * (pitch - clearance) - w[other], pitch - clearance)
+            lines[wide] = 2
+            broken[wide] = true
+        }
+        return w.indices.map { DockLabelFit(width: w[$0], lines: lines[$0], broken: broken[$0]) }
+    }
+
+    /// The lines the row's labels need: the most any of them takes.
+    static func lines(_ fits: [DockLabelFit]) -> Int { fits.map(\.lines).max() ?? 1 }
+
+    /// The label key of [item]'s tile: a console's row has Rest mode for Quit; the DELOS Pearl tile reads Supersampling while the
+    /// stream [supersampling].
+    static func labelKey(_ item: BarItem, playStation: Bool, supersampling: Bool) -> String {
+        switch item {
+        case .resume: "stream_menu_tile_resume"
+        case .keyboard: "stream_menu_tile_keyboard"
+        case .overlay: "stream_menu_tile_overlay"
+        case .brightness: "stream_menu_tile_brightness"
+        case .bitrate: "stream_menu_tile_bitrate"
+        case .upscaler: supersampling ? "stream_menu_tile_supersampling" : "stream_menu_tile_upscaler"
+        case .frameGeneration: "stream_menu_tile_frame_gen"
+        case .more: "stream_menu_tile_more"
+        case .disconnect: "stream_menu_tile_disconnect"
+        case .quit: playStation ? "ps_menu_rest" : "stream_menu_tile_quit"
+        }
+    }
+
+    /// Each of [labels] set under its tile, measured with the label's font (Figtree SemiBold at the label size and the interface scale).
+    @MainActor static func fits(_ labels: [String], stage: Stage) -> [DockLabelFit] {
+        let font = DelosFonts.figtreeFont(stage.tpx(StreamDockLayout.labelSize), weight: 600)
+        let width = { (text: String) in Double(DelosFonts.width(text, font)) / stage.scale }
+        return fit(oneLine: labels.map(width), twoLines: labels.map { twoLineWidth($0, width: width) })
+    }
+
+    /// The lines the labels of a row of [items] take with either name of the DELOS Pearl tile (Upscaler or Supersampling).
+    @MainActor static func lines(_ items: [BarItem], playStation: Bool, stage: Stage) -> Int {
+        [false, true].map { supersampling in
+            lines(fits(items.map { L(labelKey($0, playStation: playStation, supersampling: supersampling)) }, stage: stage))
+        }.max() ?? 1
+    }
+}
