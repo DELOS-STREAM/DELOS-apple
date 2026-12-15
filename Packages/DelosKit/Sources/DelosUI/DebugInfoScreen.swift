@@ -314,7 +314,18 @@ struct DebugInfoScreen: View {
                 .font(DelosFonts.unbounded(stage.tpx(46)))
                 .foregroundStyle(colors.text.color)
                 .offset(x: stage.px(margin + (compact ? 0 : stage.safe.leading)), y: stage.px(top))
-            if compact {
+            if beside {
+                // The details beside the list where the dock leaves fewer than three whole rows; the rows on two lines, without
+                // their inline description (SettingsFit, DebugInfoScreen.kt)
+                HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
+                    list.environment(\.rowValueUnder, true)
+                    DebugDetails(row: focusedRow, compact: false, dpad: detailsScroll).frame(width: stage.px(SettingsFit.panelWidth(stage)))
+                }
+                .padding(.leading, stage.px(margin))
+                .padding(.trailing, stage.px(margin))
+                .padding(.top, stage.px(listTop))
+                .padding(.bottom, stage.px(bottom))
+            } else if compact {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
                     DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll)
@@ -339,6 +350,11 @@ struct DebugInfoScreen: View {
         }
     }
 
+    /// The details stand beside a compact list where the dock leaves fewer than three whole rows (``SettingsFit``).
+    private var beside: Bool {
+        stage.compact && SettingsFit.variant(stage, rowsTop: DebugLayout.compactListTop(stage) + 14 + SettingsLayout.sectionHeading) == .beside
+    }
+
     private var list: some View {
         let rows = rows
         return ScrollView(.vertical, showsIndicators: false) {
@@ -349,7 +365,7 @@ struct DebugInfoScreen: View {
                     }
                     FocusItem(id: row.id, model: focus, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { focused in
                         SettingRowView(
-                            row: row.settingRow, focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
+                            row: row.settingRow(note: !beside), focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
                             onSlide: { value in
                                 focus.focus(AnyHashable(row.id))
                                 lab?.slide(row.id, to: value)
@@ -392,9 +408,12 @@ struct DebugInfoScreen: View {
 extension DebugRow {
     /// The row as the settings draw it: a description of at most 100 characters (Android's limit) is also the line under the
     /// label; every description stays in the panel.
-    var settingRow: SettingRow {
+    var settingRow: SettingRow { settingRow(note: true) }
+
+    /// The row without its inline description where [note] is false (the panel beside a compact list, ``SettingsFit/Variant/beside``).
+    func settingRow(note: Bool) -> SettingRow {
         SettingRow(id: id, tab: .about, section: section.title, icon: icon, label: label, value: value, help: description, enabled: enabled,
-                   note: description.count <= 100 ? description : nil)
+                   note: note && description.count <= 100 ? description : nil)
     }
 }
 

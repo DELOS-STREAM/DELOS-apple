@@ -99,7 +99,22 @@ struct GameSettingsScreen: View {
                     .tvFocusSection()
                     .offset(y: stage.px(headTop + GameSettingsLayout.headToTabs))
             }
-            if compact {
+            if compact, SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside {
+                // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
+                let panelWidth = SettingsFit.panelWidth(stage)
+                list(rows, current: current)
+                    .environment(\.rowValueUnder, true)
+                    .frame(width: stage.px(stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18))
+                    .padding(.leading, stage.px(margin - 18))
+                    .padding(.top, stage.px(listTop))
+                    .padding(.bottom, stage.px(bottom))
+                panel
+                    .frame(width: stage.px(panelWidth))
+                    .padding(.trailing, stage.px(margin))
+                    .padding(.top, stage.px(listTop))
+                    .padding(.bottom, stage.px(bottom))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            } else if compact {
                 list(rows, current: current)
                     .frame(width: stage.px(stage.width - 2 * (margin - 18)))
                     .padding(.leading, stage.px(margin - 18))

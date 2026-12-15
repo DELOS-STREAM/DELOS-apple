@@ -90,12 +90,15 @@ struct PlayStationSettingsScreen: View {
             }
             TabRow(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" }, collapse: stage.compact, left: left, right: stage.width - right) { select($0) }
                 .offset(y: stage.px(SettingsLayout.tabsY(stage)))
+            // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
+            let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
             VStack(spacing: stage.px(16)) {
-                HStack(alignment: .top, spacing: stage.px(36)) {
-                    list
+                HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
+                    list.environment(\.rowValueUnder, beside)
                     if !stage.compact { help.frame(width: stage.px(480)) }
+                    if beside { help.frame(width: stage.px(SettingsFit.panelWidth(stage))) }
                 }
-                if stage.compact {
+                if stage.compact && !beside {
                     help.frame(height: stage.px(HelpDockLayout.height(stageHeight: stage.height,
                         rowsTop: top, bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }

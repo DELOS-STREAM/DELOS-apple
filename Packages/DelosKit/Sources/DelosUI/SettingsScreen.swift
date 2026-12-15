@@ -283,7 +283,19 @@ struct SettingsScreen: View {
                 .offset(
                     x: stage.px(stage.width - right - searchSize),
                     y: stage.px(tabsY + (SettingsLayout.tabsHeight - searchSize) / 2))
-                // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together
+                // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
+                // where the dock leaves fewer than three whole rows the help stands beside the list, the rows on two lines (SettingsFit)
+                if SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside {
+                    HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
+                        list.environment(\.rowValueUnder, true)
+                        DescriptionPanel(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
+                            .frame(width: stage.px(SettingsFit.panelWidth(stage)))
+                    }
+                    .padding(.leading, stage.px(left))
+                    .padding(.trailing, stage.px(right))
+                    .padding(.top, stage.px(listTop))
+                    .padding(.bottom, stage.px(bottom))
+                } else {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
                     CompactHelpDock(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
@@ -295,6 +307,7 @@ struct SettingsScreen: View {
                 .padding(.trailing, stage.px(right))
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
+                }
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
@@ -794,6 +807,16 @@ struct SettingRowView: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
+    @Environment(\.rowValueUnder) private var rowValueUnder
+
+    /// In a narrow list the value goes under the name (``EnvironmentValues/rowValueUnder``); a switch and an action's chevron stay at
+    /// the right (Rows.kt `valueUnder`).
+    private var valueUnder: Bool {
+        switch row.value {
+        case .toggle, .action: false
+        default: rowValueUnder
+        }
+    }
 
     var body: some View {
         if row.attached {
@@ -825,6 +848,8 @@ struct SettingRowView: View {
                         .font(DelosFonts.figtree(stage.tpx(19)))
                         .foregroundStyle(colors.text3.color)
                 }
+                // The value's line 6 px under the name; it keeps its colour rules
+                if valueUnder { value.modifier(Greyed(on: !row.enabled)).padding(.top, stage.px(6 - 4)) }
                 if row.id == "list_frame_generation" || row.id == "checkbox_sgsr" {
                     BetaBadge().padding(.top, stage.px(2))
                 }
@@ -851,7 +876,7 @@ struct SettingRowView: View {
             if row.customLine != nil, let onReset {
                 RowResetButton(focused: focused && row.enabled, onReset: onReset)
             }
-            value.modifier(Greyed(on: !row.enabled))
+            if !valueUnder { value.modifier(Greyed(on: !row.enabled)) }
         }
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
@@ -1240,6 +1265,12 @@ enum HelpDockLayout {
         let threeRows = 3 * rowHeight + 2 * SettingsLayout.rowGap
         return max(min(height(stageHeight: stageHeight), stageHeight - rowsTop - bottom - listGap - threeRows), minHeight)
     }
+
+    /// How many whole rows [rowHeight] high the list above that dock shows from [rowsTop] down (FamilyLayout.kt `wholeRows`).
+    static func wholeRows(stageHeight: Double, rowsTop: Double, bottom: Double, rowHeight: Double) -> Int {
+        let list = stageHeight - rowsTop - bottom - listGap - height(stageHeight: stageHeight, rowsTop: rowsTop, bottom: bottom, rowHeight: rowHeight)
+        return Int(((list + SettingsLayout.rowGap + 0.01) / (rowHeight + SettingsLayout.rowGap)).rounded(.down))
+    }
 }
 
 /// The help under a compact list: the focused row's icon on an accent disc and its name, over the help, which scrolls
@@ -1339,9 +1370,10 @@ internal struct DescriptionPanel: View {
         VStack(alignment: .leading, spacing: stage.px(18)) {
             ZStack {
                 Circle().fill(colors.accent.color)
-                SymbolView(symbol: row?.icon ?? tab.icon, size: 64, color: colors.onAccent, filled: true)
+                SymbolView(symbol: row?.icon ?? tab.icon, size: stage.compact ? 52 : 64, color: colors.onAccent, filled: true)
             }
-            .frame(width: stage.px(120), height: stage.px(120))
+            // On a compact stage (the panel beside the list, SettingsFit.beside) the disc scales with the stage, its glyph is 52
+            .frame(width: stage.cpx(120), height: stage.cpx(120))
             // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
             if let note = row?.gpuFit { GpuFitHelp(note: note).padding(.top, stage.px(GpuFitHelp.gap)) }
             Text(row?.label ?? tab.label)
@@ -1368,12 +1400,17 @@ internal struct DescriptionPanel: View {
                             .foregroundStyle(colors.accent.color)
                     }
                     HelpExtras(row: row, appearance: appearance, ambient: ambient)
+                    // What the three chips mean: in the help's scroll on a compact stage's narrow panel
+                    if stage.compact, row?.impact != nil { ImpactLegend() }
                 }
             }
             // What the three chips of the focused row mean
-            if row?.impact != nil { ImpactLegend() }
+            if !stage.compact, row?.impact != nil { ImpactLegend() }
         }
-        .padding(stage.px(44))
+        // 44 px on every side; the narrow panel beside a compact list scales it with the stage and keeps 36 at the sides
+        // (SettingsScreen.kt `settingsPanelPadding`)
+        .padding(.horizontal, stage.compact ? stage.cpx(36) : stage.px(44))
+        .padding(.vertical, stage.cpx(44))
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
             // The same gentle frosted glass as Android's `backdropBlur(haze, 8, surface)`: a panel
@@ -1532,4 +1569,11 @@ private struct DangerRowTint: View {
         ], startPoint: .leading, endPoint: .trailing))
         .overlay(shape.strokeBorder(tint.opacity(0.45).color, lineWidth: stage.px(1.5)))
     }
+}
+
+extension EnvironmentValues {
+    /// Rows on two lines: a ``SettingRowView`` under this puts its value under its name, so the row fits a narrow list; a switch and an
+    /// action's chevron stay at the right. The settings family sets it while its help panel stands beside a compact list (Android
+    /// `ui/Rows.kt · LocalRowValueUnder`, ``SettingsFit/Variant/beside``).
+    @Entry var rowValueUnder = false
 }
