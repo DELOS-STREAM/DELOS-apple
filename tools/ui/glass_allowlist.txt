@@ -92,8 +92,11 @@ TutorialParts.swift | colors.accent.opacity(0.55) : colors.text.opacity(0.16) | 
 TutorialParts.swift | Capsule().fill(tutorialGreen.opacity(0.14).color) | the Connected badge's tint inside the glass choice card
 TutorialParts.swift | context.fill(circle(r), with: .color(.white.opacity(0.38 * state.alpha))) | the ghost finger's disc, an animated cue, not a surface
 TutorialParts.swift | Color(red: 1, green: 0xD5 / 255, blue: 0x8A / 255).opacity(0)] | a gradient stop of the stand-in game's sun
-TutorialParts.swift | Circle().fill(.black.opacity(0.35)) | the hold ring's dark disc over the stand-in game, as Android draws it
-TutorialScreen.swift | Color.black.opacity(0.4 * open) | the scrim behind the tutorial's side menu
+TutorialParts.swift | Circle().fill(Color.white.opacity(0.3)) | the ghost finger's still disc under reduced motion, a cue, not a surface
+FirstUseHint.swift | context.fill(path, with: .color(.black.opacity(dim)), style: FillStyle(eoFill: true)) | the first-use hint's dim, a scrim with the anchor cut out
+FirstUseHint.swift | Circle().fill(colors.accent2.opacity(0.16).color) | the Tip disc's tint inside the hint's glass
+FirstUseHint.swift | Circle().fill(Color.white.opacity(0.14)) | the Close chip's key disc inside the hint's glass
+FirstUseHint.swift | .background(Capsule().fill(Color.white.opacity(0.08))) | the Close chip's tint inside the hint's glass
 StreamStatsOverlay.swift | shape.fill(.ultraThinMaterial) | Compact notch is frosted glass like Android's blurred notch window (owner, 2026-12-06: Liquid Glass did not suit the notch)
 StreamStatsOverlay.swift | shape.fill(colors.bg.opacity(0.72).color) | Android's 72 % plate over the notch's frosted glass (StatsOverlay.kt CompactStrip)
 StatusDot.swift | Circle().fill(Color.white.opacity(0.1)) | the off dot's faint light on its upper edge, inside the 14 px dot (Android StatusDot)
