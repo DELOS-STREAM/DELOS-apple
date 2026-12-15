@@ -61,7 +61,7 @@ struct StartScreen: View {
         }
     }
 
-    private var initialPC: String { actions.startFocusMemory.pc(hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }.map(\.id)) }
+    private var initialPC: String { actions.startFocusMemory.pc(hosts.startOrder.map(\.id)) }
 
     /// The focus id of a PC's circle.
     static func pcID(_ hostID: String) -> String { "pc-\(hostID)" }
@@ -188,7 +188,7 @@ struct StartScreen: View {
     }
 
     private var circles: some View {
-        let paired = hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }
+        let paired = hosts.startOrder
         return VStack(spacing: stage.px(48)) {
             StartHeading(
                 title: profile.map { L("devices_start_greeting", $0.name) } ?? L("devices_start_welcome"),

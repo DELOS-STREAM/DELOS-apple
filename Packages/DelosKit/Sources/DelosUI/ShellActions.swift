@@ -54,7 +54,7 @@ final class ShellActions {
     let startFocusMemory = StartFocus()
 
     func startFocus() -> String {
-        startFocusMemory.pc(hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }.map(\.id))
+        startFocusMemory.pc(hosts.startOrder.map(\.id))
     }
 
     // MARK: PCs
@@ -557,7 +557,7 @@ final class ShellActions {
     /// paired PC, else the first one, opened through the connect flow as a choice on the start screen is (Shell.kt:872
     /// `devices.connect`): a sleeping PC is woken and waited for, and its library preloads behind the portal.
     func skipBoot() {
-        let paired = hosts.paired.sorted { $0.name.lowercased() < $1.name.lowercased() }
+        let paired = hosts.startOrder
         guard let host = paired.first(where: { $0.reachability == .online }) ?? paired.first else { return }
         let player = Avatar.all.firstIndex { $0.name == "Player" } ?? 0
         _ = profiles.create(name: L("shell_default_profile_name"), avatar: player)

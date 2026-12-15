@@ -21,6 +21,19 @@ import Testing
         return UserDefaults(suiteName: name)!
     }
 
+    /// Android StartOrderTest: the online paired PCs first, then the others, each group by name; unpaired ones are not listed.
+    @Test func onlinePcsComeFirstThenEachGroupByName() throws {
+        let pin = HostPin(certificate: Data([1]), httpsPort: 47984)
+        func pc(_ name: String, _ online: Bool, paired: Bool = true) throws -> HostRecord {
+            var record = try record(id: UUID().uuidString, name: name)
+            if paired { record = record.paired(with: pin) }
+            record.reachability = online ? .online : .offline
+            return record
+        }
+        let pcs = [try pc("attic", false), try pc("Zeta", true), try pc("Living room", false), try pc("gaming", true), try pc("new", true, paired: false)]
+        #expect(HostStore.startOrder(pcs).map(\.name) == ["gaming", "Zeta", "attic", "Living room"])
+    }
+
     @Test func discoverySurvivesOverlappingScreensAndStopsAtLastDeparture() {
         let store = HostStore(defaults: suite())
         store.startDiscovery()

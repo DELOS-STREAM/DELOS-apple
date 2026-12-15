@@ -34,6 +34,18 @@ public final class HostStore {
 
     public var paired: [HostRecord] { hosts.filter { $0.pin != nil } }
 
+    /// The paired PCs as the start screen's PC tab shows them (owner, 2026-12-15; Android PcRepository.kt `startOrder`): the
+    /// online ones first, each group by name.
+    public var startOrder: [HostRecord] { Self.startOrder(hosts) }
+
+    public static func startOrder(_ hosts: [HostRecord]) -> [HostRecord] {
+        hosts.filter { $0.pin != nil }.sorted { a, b in
+            let aOnline = a.reachability == .online, bOnline = b.reachability == .online
+            if aOnline != bOnline { return aOnline }
+            return a.name.lowercased() < b.name.lowercased()
+        }
+    }
+
     public func host(_ id: String) -> HostRecord? { hosts.first { $0.id == id } }
 
     /// The client's key and certificate, created on first use.
