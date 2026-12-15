@@ -246,6 +246,9 @@ enum SettingsSearch {
         // Remove letterboxing: the words a film-like cutscene's bars go by
         case SettingKey.ambientRemoveLetterbox.rawValue:
             "ambilight letterbox pillarbox black bars crop cinematic cutscene widescreen 21:9 4:3"
+        // Edge blur (SettingsSearchAliases.kt:40)
+        case AppearanceForm.edgeBlur:
+            "edge fade dissolve scroll blur"
         case SettingKey.vrr.rawValue:
             "vrr arr adaptive refresh rate freesync g-sync variable"
         // Camera cutout: the words a punch hole, notch or Dynamic Island goes by

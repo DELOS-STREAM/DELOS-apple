@@ -547,7 +547,8 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
             .startLift()
             .entranceScope()
         case .scroll:
-            FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade)) {
+            // The start screen's whole column, as the centred column: the plain fade (Controls.kt:152; whole-screen scroll no)
+            FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
                 blocks.padding(.vertical, stage.px(StartFit.ringRoom)).frame(maxWidth: .infinity)
             }
             .focusable(false)
@@ -674,6 +675,8 @@ public struct DelosRoot: View {
     /// The tab Settings opens with (debug builds: `-DelosSettings <tab>`).
     private let settingsTab: SettingsTab?
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    /// Low Power Mode is on: the edges fade without their blur (``EdgeDissolve``; Android's Battery Saver).
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     #if os(tvOS)
     @Namespace private var focusScope
     @Environment(\.resetFocus) private var resetFocus
@@ -957,6 +960,13 @@ public struct DelosRoot: View {
         }
         .environment(\.playStationLauncher, NavigatorPlayStationLauncher(navigator: navigator))
         .environment(\.reducedMotion, systemReduceMotion || appearance.reducedMotion)
+        // Settings → Appearance → Edge blur, off on Apple TV, in Low Power Mode and with reduced motion (`LocalEdgeBlur`,
+        // ShellHost.kt:100)
+        .environment(\.edgeBlur, EdgeDissolve.sigma(appearance.edgeBlur, lowPower: lowPower,
+                                                    reducedMotion: systemReduceMotion || appearance.reducedMotion))
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
         .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil)
         // Material You colors leave the game's colors out, as on Android
         .environment(\.matchGameColors, appearance.matchGameColors && !colors.materialYou)
@@ -1231,7 +1241,7 @@ public struct DelosRoot: View {
                 .environment(\.delosColors, .playStation)
             }
         case .playStationSettings(let ps5):
-            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, ps5: ps5)
+            PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, ps5: ps5, profileID: profiles.current?.id ?? "", appearance: $appearance)
                 .environment(\.delosColors, .playStation)
         case .playStationInternetSignIn:
             PlayStationInternetSignInScreen(focus: entry.focus, actions: actions) { go { _ = navigator.back() } }
@@ -1240,7 +1250,7 @@ public struct DelosRoot: View {
         case .settings:
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "DelosPlayStationDemo") {
-                    PlayStationSettingsScreen(focus: entry.focus, navigator: navigator)
+                    PlayStationSettingsScreen(focus: entry.focus, navigator: navigator, profileID: profiles.current?.id ?? "", appearance: $appearance)
                         .environment(\.delosColors, .playStation).background(DelosColors.playStation.bg.color)
             } else {
                 SettingsScreen(

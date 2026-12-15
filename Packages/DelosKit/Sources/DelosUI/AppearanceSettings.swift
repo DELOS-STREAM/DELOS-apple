@@ -18,6 +18,9 @@ struct AppearanceForm: Equatable {
     /// (``ControllerCueRumbler/vibrates(_:)``). Without either (an Apple TV with only the Siri Remote, an iPad without a
     /// rumble controller) the Interface haptics row would do nothing, so it is left out.
     var canVibrate = true
+    /// The Edge blur row is shown: not on Apple TV, which always draws the plain fade (NativeSettings.kt:314-316, "A TV always
+    /// draws the plain fade: no row there"; ``EdgeDissolve/offered``).
+    var offersEdgeBlur = EdgeDissolve.offered
 
     static let theme = "ui_dark"
     static let materialYou = "ui_material_you"
@@ -30,12 +33,16 @@ struct AppearanceForm: Equatable {
     static let heroOpacity = "ui_hero_opacity"
     static let scale = "ui_scale"
     static let motion = "ui_reduced_motion"
+    /// Settings → Appearance → Edge blur, one value per profile shared with the PlayStation settings' Appearance tab
+    /// (`EDGE_BLUR_KEY`, PsSettingsLayout.kt:10).
+    static let edgeBlur = "ui_edge_blur"
     static let sounds = "ui_sounds"
     static let haptics = "ui_haptics"
 
     /// The ids of every row this form owns.
     static let ids: Set<String> = [
-        theme, materialYou, palette, matchColors, clock, background, heroBackground, heroBlur, heroOpacity, scale, motion, sounds, haptics,
+        theme, materialYou, palette, matchColors, clock, background, heroBackground, heroBlur, heroOpacity, scale, motion, edgeBlur, sounds,
+        haptics,
     ]
 
     /// The interface scale's slider, in percent.
@@ -55,6 +62,7 @@ struct AppearanceForm: Equatable {
         case .appearance:
             [themeRow] + (offersMaterialYou ? [materialYouRow] : [])
                 + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, scaleRow, motionRow]
+                + (offersEdgeBlur ? [edgeBlurRow] : [])
         }
     }
 
@@ -66,6 +74,15 @@ struct AppearanceForm: Equatable {
     static let motions = [false, true]
 
     static func themeLabel(dark: Bool) -> String { L(dark ? "settings_native_theme_dark" : "settings_native_theme_light") }
+
+    /// Off, Soft, Strong: words only, never the pixels (owner; `EdgeBlur.label`, AppearanceStore.kt:67).
+    static func label(_ blur: EdgeBlur) -> String {
+        switch blur {
+        case .off: L("settings_option_edge_blur_off")
+        case .soft: L("settings_option_edge_blur_soft")
+        case .strong: L("settings_option_edge_blur_strong")
+        }
+    }
 
     static func motionLabel(reduced: Bool) -> String {
         L(reduced ? "settings_native_animations_reduced" : "settings_native_animations_full")
@@ -197,6 +214,16 @@ struct AppearanceForm: Equatable {
                 about: L("settings_native_animations_description")))
     }
 
+    /// Settings → Appearance → Interface → Edge blur (NativeSettings.kt:314-316, `edgeBlurValue` NativeSettings.kt:568-571). The
+    /// help names Apple's off cases (Low Power Mode, reduced animations), not Android's.
+    var edgeBlurRow: SettingRow {
+        let label = Self.label(appearance.edgeBlur)
+        return SettingRow(
+            id: Self.edgeBlur, tab: .appearance, section: interface, icon: Symbols.blurOn, label: L("settings_native_edge_blur_title"),
+            value: .choice(label: label, options: EdgeBlur.allCases.map(Self.label), selected: EdgeBlur.allCases.firstIndex(of: appearance.edgeBlur)),
+            help: L("settings_native_edge_blur_description_apple"))
+    }
+
     private var clockRow: SettingRow {
         let label = Self.label(appearance.clock)
         return SettingRow(
@@ -281,6 +308,7 @@ struct AppearanceForm: Equatable {
         case Self.heroOpacity: slide(Self.heroOpacity, to: appearance.heroOpacity + direction * Self.heroStep)
         case Self.scale: slide(Self.scale, to: appearance.uiScale + direction * Self.scaleStep)
         case Self.motion: appearance.reducedMotion = Self.next(appearance.reducedMotion, in: Self.motions, direction)
+        case Self.edgeBlur where offersEdgeBlur: appearance.edgeBlur = Self.next(appearance.edgeBlur, in: EdgeBlur.allCases, direction)
         case Self.sounds: appearance.sounds.toggle()
         case Self.haptics: appearance.haptics.toggle()
         default: break
@@ -296,6 +324,7 @@ struct AppearanceForm: Equatable {
         case Self.clock: if ClockFormat.allCases.indices.contains(index) { appearance.clock = ClockFormat.allCases[index] }
         case Self.background: if BackgroundKind.allCases.indices.contains(index) { appearance.background = BackgroundKind.allCases[index] }
         case Self.motion: if Self.motions.indices.contains(index) { appearance.reducedMotion = Self.motions[index] }
+        case Self.edgeBlur where offersEdgeBlur: if EdgeBlur.allCases.indices.contains(index) { appearance.edgeBlur = EdgeBlur.allCases[index] }
         default: break
         }
     }

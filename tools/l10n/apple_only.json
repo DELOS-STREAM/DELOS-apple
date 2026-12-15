@@ -658,5 +658,17 @@
     "pt-BR": "Um portátil não tem touchpad nem botão Criar. Em um stream do PlayStation, Select e Guide fazem esse papel.",
     "uk": "Портативна консоль не має сенсорної панелі чи кнопки Створити. У стрімі з PlayStation їх замінюють Select і Guide.",
     "zh-Hans": "掌机没有触摸板或 创建 按键。在 PlayStation 串流中，选择键和 Guide 会代替它们。"
+  },
+  "settings_native_edge_blur_description_apple": {
+    "en": "Rows, lists and menus that continue past their edge blur softly as they fade out. Always off in Low Power Mode and with Animations set to Reduced or the system's Reduce Motion on.",
+    "cs": "Řádky, seznamy a nabídky, které pokračují za svůj okraj, se při mizení jemně rozostří. Vždy vypnuto v režimu nízké spotřeby, s animacemi nastavenými na Omezené nebo se zapnutým systémovým omezením pohybu.",
+    "de": "Zeilen, Listen und Menüs, die über ihren Rand hinausgehen, werden beim Ausblenden sanft unscharf. Immer aus im Stromsparmodus, mit Animationen auf „Reduziert“ oder mit eingeschalteter Systemeinstellung „Bewegung reduzieren“.",
+    "es": "Las filas, listas y menús que continúan más allá de su borde se desenfocan suavemente al desvanecerse. Siempre desactivado en modo de bajo consumo, con Animaciones en Reducidas o con Reducir movimiento del sistema activado.",
+    "fr": "Les rangées, listes et menus qui continuent au-delà de leur bord deviennent doucement flous en s’estompant. Toujours désactivé en mode Économie d’énergie, avec Animations sur Réduites ou avec Réduire les animations du système activé.",
+    "ja": "端の先へ続く行、リスト、メニューは、消えていくときにやわらかくぼけます。低電力モード中、アニメーションが「控えめ」のとき、システムの「視差効果を減らす」がオンのときは常にオフです。",
+    "ko": "가장자리 너머로 이어지는 행, 목록, 메뉴가 사라질 때 부드럽게 흐려집니다. 저전력 모드, 애니메이션이 “줄이기”일 때, 시스템의 동작 줄이기가 켜져 있을 때는 항상 꺼집니다.",
+    "pt-BR": "Linhas, listas e menus que continuam além da borda ficam suavemente desfocados ao sumir. Sempre desativado no Modo de Pouca Energia, com Animações em Reduzidas ou com Reduzir Movimento do sistema ativado.",
+    "uk": "Рядки, списки й меню, що тягнуться за свій край, м’яко розмиваються, зникаючи. Завжди вимкнено в режимі низького живлення, коли анімації «Зменшені» або увімкнено системне зменшення руху.",
+    "zh-Hans": "延伸到边缘之外的行、列表和菜单在淡出时会柔和地变模糊。在低电量模式下、动画设为“减弱”时或开启系统的“减弱动态效果”时始终关闭。"
   }
 }

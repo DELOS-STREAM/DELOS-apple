@@ -43,17 +43,17 @@ import Testing
             ["settings_section_network", "ps_settings_section_internet"],
             ["settings_section_controllers", "settings_section_rumble", "settings_section_motion"],
             ["settings_section_stream_audio"],
-            ["title_ambient_mode"],
+            ["title_ambient_mode", "settings_native_section_interface"],
         ])
         // Picture holds Video scale mode and Camera cutout; Picture-in-Picture sits under Displays
         #expect(PlayStationSettingsScreen.tabSections[1][0].keys == ["list_video_scale_mode", "list_display_cutout"])
         #expect(PlayStationSettingsScreen.tabSections[1][2].keys == ["checkbox_enable_pip"])
         // Enhancement ends as on PC (PsSettingsLogicTest.kt:74-78): DELOS Tide, the device benchmark again, Ignore benchmark limits
         #expect(PlayStationSettingsScreen.tabSections[1][1].keys.suffix(3) == ["list_frame_generation", "gpu_benchmark_run", "checkbox_ignore_gpu_fit"])
-        // The last tab, Appearance as on a PC, holds only Ambient mode
+        // The last tab, Appearance as on a PC, holds Ambient mode and the profile's Edge blur (PsSettingsLogicTest.kt, 695b152d7)
         #expect(PlayStationSettingsScreen.tabKeys[5]
                 == ["checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
-                    "checkbox_ambient_remove_letterbox"])
+                    "checkbox_ambient_remove_letterbox", "ui_edge_blur"])
         #expect(PlayStationSettingsScreen.tabKeys[3] == [
             "seekbar_deadzone", "checkbox_flip_face_buttons", "ps_touchscreen_touchpad",
             "checkbox_enable_rumble", "list_rumble_feel", "controller_rumble_intensity", "checkbox_vibrate_fallback",

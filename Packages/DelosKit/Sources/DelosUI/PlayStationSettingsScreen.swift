@@ -44,13 +44,19 @@ struct PlayStationSettingsScreen: View {
     private let supportsHDR: Bool
     /// A PS5's settings, else a PS4's (#180): each model has its own, and a PS4's hide what it cannot stream.
     private let ps5: Bool
+    /// The profile's appearance, for Appearance → Interface → Edge blur: the profile's one value, shared with Settings →
+    /// Appearance on a PC (PsSettingsScreen.kt:107-113, `edgeBlurValue`); saved under [profileID].
+    @Binding private var appearance: Appearance
+    private let profileID: String
 
     init(focus: FocusModel, navigator: Navigator, ps5: Bool = true, settings: PlayStationSettings? = nil,
-         supportsHDR: Bool = PlayStationStreamTarget.supportsHDR) {
+         supportsHDR: Bool = PlayStationStreamTarget.supportsHDR, profileID: String = "", appearance: Binding<Appearance> = .constant(Appearance())) {
         self.focus = focus
         self.navigator = navigator
         self.ps5 = ps5
         self.supportsHDR = supportsHDR
+        self.profileID = profileID
+        _appearance = appearance
         _store = State(wrappedValue: Store { settings ?? PlayStationSettings(ps5: ps5) })
         if let back = Self.returnTo {
             Self.returnTo = nil
@@ -124,6 +130,7 @@ struct PlayStationSettingsScreen: View {
             else if let first = rows.first { focus.focus(first.id) }
             navigator.takeInput(focus, capture: capture)
         }
+        .onChange(of: appearance) { _, now in if !profileID.isEmpty { AppearanceStore().save(now, profile: profileID) } }
         .onReceive(NotificationCenter.default.publisher(for: PSNTokenStore.changed).receive(on: DispatchQueue.main)) { _ in
             internetPlay = PSNTokenStore.shared.isOn
             psnSignedIn = PSNTokenStore.shared.isSignedIn
@@ -264,6 +271,11 @@ struct PlayStationSettingsScreen: View {
     }
 
     private func pick(_ row: SettingRow, _ index: Int) {
+        if row.id == AppearanceForm.edgeBlur {
+            var form = AppearanceForm(appearance: appearance)
+            form.pick(row.id, option: index)
+            appearance = form.appearance
+        }
         let values = choices(row.id)
         if values.indices.contains(index) { settings.choose(row.id, values[index]) }
         layers?.feedback?.play(.select)
@@ -306,6 +318,11 @@ struct PlayStationSettingsScreen: View {
             Self.returnTo = (tab, row.id)
             layers?.feedback?.play(.select)
             navigator.push(.deviceBenchmark)
+        case .choice where row.id == AppearanceForm.edgeBlur:
+            var form = AppearanceForm(appearance: appearance)
+            guard form.step(row.id, by: direction) else { return }
+            appearance = form.appearance
+            layers?.feedback?.play(.step)
         case .choice(_, _, let selected):
             let values = choices(row.id)
             guard !values.isEmpty else { return }
@@ -446,12 +463,15 @@ struct PlayStationSettingsScreen: View {
         ],
         // Audio
         [Section(titleKey: "settings_section_stream_audio", keys: ["ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone"])],
-        // Appearance: only Ambient mode (DELOS-android #174), the same section as Settings → Appearance on a PC; the values
-        // are the console's own
-        [Section(titleKey: "title_ambient_mode", keys: [
-            "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
-            "checkbox_ambient_remove_letterbox",
-        ])],
+        // Appearance: Ambient mode (DELOS-android #174), the same section as Settings → Appearance on a PC, with the console's own
+        // values; then Interface → Edge blur, the profile's one value (PsSettingsLayout.kt:104-107; no row on Apple TV)
+        [
+            Section(titleKey: "title_ambient_mode", keys: [
+                "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+                "checkbox_ambient_remove_letterbox",
+            ]),
+            Section(titleKey: "settings_native_section_interface", keys: [AppearanceForm.edgeBlur]),
+        ],
     ]
 
     /// Each tab's rows in order.
@@ -534,6 +554,9 @@ struct PlayStationSettingsScreen: View {
 
     private func row(_ key: String) -> SettingRow? {
         switch key {
+        case AppearanceForm.edgeBlur:
+            let form = AppearanceForm(appearance: appearance)
+            return form.offersEdgeBlur ? form.edgeBlurRow : nil
         case "ps_auto_bitrate": return toggle(key, "ps_settings_auto_bitrate_title", "ps_settings_auto_bitrate_description")
         case "ps_unlock_bitrate":
             var row = toggle(key, "ps_settings_unlock_bitrate_title", "ps_settings_unlock_bitrate_description")

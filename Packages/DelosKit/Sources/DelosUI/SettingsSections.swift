@@ -95,7 +95,9 @@ enum SettingsSections {
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
             "checkbox_ambient_remove_letterbox",
         ]),
-        Section(titleKey: "settings_native_section_interface", keys: ["ui_scale", "ui_reduced_motion", "ui_clock", "checkbox_disable_warnings"]),
+        Section(titleKey: "settings_native_section_interface", keys: [
+            "ui_scale", "ui_reduced_motion", "ui_edge_blur", "ui_clock", "checkbox_disable_warnings",
+        ]),
         Section(titleKey: "settings_native_section_steamgriddb", keys: [
             "covers_sgdb_key", "covers_sgdb_phone", "covers_sgdb_auto", "covers_sgdb_missing", "covers_sgdb_refresh", "covers_sgdb_choose",
         ]),

@@ -8,7 +8,7 @@ import Testing
         let form = AppearanceForm(appearance: Appearance())
         #expect(form.rows(.appearance).map(\.id) == [
             "ui_dark", "ui_palette", "ui_match_game_colors", "ui_clock", "ui_background", "ui_hero_background", "ui_hero_blur",
-            "ui_hero_opacity", "ui_scale", "ui_reduced_motion",
+            "ui_hero_opacity", "ui_scale", "ui_reduced_motion", "ui_edge_blur",
         ])
         #expect(form.rows(.audio).map(\.id) == ["ui_sounds"])
         #expect(form.rows(.controls).map(\.id) == ["ui_haptics"])
