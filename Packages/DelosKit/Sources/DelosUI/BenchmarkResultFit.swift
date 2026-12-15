@@ -206,3 +206,26 @@ enum BenchmarkResultFit {
         return (half, half)
     }
 }
+
+/// The running page's column (Android BenchmarkResultFit.kt `BenchmarkRunning`; audit P1 #19, owner 2026-12-15: prototype
+/// `build/audit-protos/benchmark` variant A "orbit scales"): the 500 px orbit with the mark, then the kicker, the step row, the bar and
+/// the percentage ``gaps`` apart. Only the orbit and the mark scale (decorative, L7); texts, bar and gaps keep their size.
+enum BenchmarkRunning {
+    static let orbit = 500.0
+    static let stepRow = 44.0
+    static let bar = 6.0
+    static let minScale = 0.5
+
+    /// Orbit → kicker, kicker → step row, step row → bar, bar → percentage: today's drawn positions on 16:9 (its old offsets made real).
+    static let gaps = [6.0, 22, 28, 14]
+
+    /// Everything in the column but the orbit, for the kicker's, the step row's and the percentage row's measured heights.
+    static func rest(kicker: Double, stepRow: Double, percent: Double) -> Double {
+        kicker + max(self.stepRow, stepRow) + bar + percent + gaps.reduce(0, +)
+    }
+
+    /// The orbit's scale in a content area [areaHeight] high when the rest of the column needs [restHeight] (``rest(kicker:stepRow:percent:)``).
+    static func orbitScale(areaHeight: Double, restHeight: Double) -> Double {
+        min(max((areaHeight - restHeight) / orbit, minScale), 1)
+    }
+}

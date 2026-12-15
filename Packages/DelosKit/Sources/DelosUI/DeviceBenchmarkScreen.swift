@@ -448,19 +448,32 @@ private struct DeviceBenchmarkRunning: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The orbit's scale (prototype A, audit P1 #19): the orbit and the mark give way so the kicker, the step row, the bar and the
+    /// percentage keep their size in the content area (``BenchmarkRunning``); the texts' lines are measured with Core Text.
+    private var orbitScale: Double {
+        let area = stage.contentArea(.edge, .pageHintBar, reach: FocusSpacing.pillReach())
+        func line(_ font: CTFont) -> Double { Double(DelosFonts.height("0", font, width: .greatestFiniteMagnitude)) / stage.scale }
+        let rest = BenchmarkRunning.rest(kicker: line(DelosFonts.figtreeFont(stage.tpx(26), weight: 600)),
+                                         stepRow: line(DelosFonts.figtreeFont(stage.tpx(32), weight: 500)),
+                                         percent: line(DelosFonts.figtreeFont(stage.tpx(22))))
+        return BenchmarkRunning.orbitScale(areaHeight: area.height, restHeight: rest)
+    }
+
     private func page(done: Double, spin: Double, breathe: Double, still: Bool) -> some View {
-        VStack(spacing: 0) {
+        let scale = orbitScale
+        let gaps = BenchmarkRunning.gaps
+        // Real spacing (no drawn offsets): the column measures what it draws
+        return VStack(spacing: 0) {
             ZStack {
                 orbit(spin: spin, still: still, done: done)
-                LogoMark(size: 240).scaleEffect(breathe)
+                LogoMark(size: 240 * scale).scaleEffect(breathe)
             }
-            .frame(width: stage.px(500), height: stage.px(500))
-            .offset(y: stage.px(-40))
+            .frame(width: stage.px(BenchmarkRunning.orbit * scale), height: stage.px(BenchmarkRunning.orbit * scale))
             Text(L("device_benchmark_title").uppercased(with: .current))
                 .font(DelosFonts.figtree(stage.tpx(26), .semibold))
                 .tracking(stage.tpx(26) * 0.32)
                 .foregroundStyle(colors.accent.color)
-                .offset(y: stage.px(-34))
+                .padding(.top, stage.px(gaps[0]))
             HStack(spacing: stage.px(16)) {
                 ToneDot(tone: .busy)
                 Text(label)
@@ -468,8 +481,8 @@ private struct DeviceBenchmarkRunning: View {
                     .foregroundStyle(colors.text.color)
                     .lineLimit(1)
             }
-            .frame(height: stage.px(44))
-            .offset(y: stage.px(-12))
+            .frame(minHeight: stage.px(BenchmarkRunning.stepRow))
+            .padding(.top, stage.px(gaps[1]))
             // A progress track: a flat fill, not glass (docs/ARCHITECTURE.md, "Glass")
             Capsule().fill(colors.surface3.color)
                 .overlay(alignment: .leading) {
@@ -477,8 +490,8 @@ private struct DeviceBenchmarkRunning: View {
                         .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
                         .frame(width: stage.px(640 * done))
                 }
-                .frame(width: stage.px(640), height: stage.px(6))
-                .offset(y: stage.px(16))
+                .frame(width: stage.px(640), height: stage.px(BenchmarkRunning.bar))
+                .padding(.top, stage.px(gaps[2]))
             HStack {
                 Text(L("device_benchmark_percent", Int((done * 100).rounded())))
                 Spacer(minLength: 0)
@@ -487,7 +500,7 @@ private struct DeviceBenchmarkRunning: View {
             .font(DelosFonts.figtree(stage.tpx(22)))
             .foregroundStyle(colors.text3.color)
             .frame(width: stage.px(640))
-            .offset(y: stage.px(30))
+            .padding(.top, stage.px(gaps[3]))
         }
     }
 
