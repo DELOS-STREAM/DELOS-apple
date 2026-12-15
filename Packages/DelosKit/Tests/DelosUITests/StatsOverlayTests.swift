@@ -258,6 +258,13 @@ import Testing
                                                 headTop: StreamMenu.headTop(stage)), "\(name) at \(textScale)")
             }
         }
+        // A compact stage's card reaches 48 px from the top (Android): Full would lie over its back button and title, so it hides
+        let k = Stage.minPointsPerPixel
+        for (w, h) in [(1098.6, 956.8), (1082.5, 721.6)] {
+            let compact = Stage(size: CGSize(width: w * k, height: h * k))
+            #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: compact.width, textScale: 1, headTop: StreamMenu.headTop(compact),
+                                             margin: M.popoverMargin(compact)))
+        }
         // A cutout at the top moves the header down with it: on the 16:9 dock at 130 % 1.2 px is all it has
         let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080), textScale: 1.3))
         #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(top: 1, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, textScale: 1.3, headTop: head))

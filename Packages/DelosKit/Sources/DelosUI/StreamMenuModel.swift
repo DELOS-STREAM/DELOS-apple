@@ -246,6 +246,11 @@ enum StreamMenuLayout {
     /// The card's gap to the left, right and top edges of the stage. It clears the Compact statistics notch at the top edge
     /// (bottom edge 64, ``compactStatsBottom(safeTop:)``) by 56, so the notch can stay over the open menu.
     static let popoverMargin = 120.0
+    /// A compact stage's popover margin (Android `DockGeometry.COMPACT_MARGIN`): its card keeps the room a short stage has.
+    static let compactPopoverMargin = 48.0
+
+    /// The popover's margin on [stage]: the prototype's 120, a compact stage's 48.
+    static func popoverMargin(_ stage: Stage) -> Double { stage.compact ? compactPopoverMargin : popoverMargin }
     static let hiddenScale = 0.86
 
     // The rows

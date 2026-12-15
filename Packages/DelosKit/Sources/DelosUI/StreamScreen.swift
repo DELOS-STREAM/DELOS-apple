@@ -708,9 +708,9 @@ struct StreamContent: View {
         let position = settings.statsPosition
         guard controller.statisticsOverlay == .compact else {
             return position == .topLeft && StreamMenuLayout.fullStatsClearOfMenu(
-                safe: stage.safe, stageWidth: stage.width, textScale: stage.textScale, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines))
+                safe: stage.safe, stageWidth: stage.width, textScale: stage.textScale, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), margin: StreamMenuLayout.popoverMargin(stage))
         }
-        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines))
+        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), margin: StreamMenuLayout.popoverMargin(stage))
     }
 
     /// The lines the stream menu's tile labels take (``DockLabels``), for where its head stands.

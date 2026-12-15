@@ -41,12 +41,12 @@ import Testing
     }
 
     @Test func czechKeepsEveryKeyOnScreenWithKeysOfAtLeastTheTarget() {
-        // Czech on 16:9: the keys beside the field, all six rows shown, never under the 64 px target
+        // Czech on 16:9: 74 / 70 / 66 px keys beside the field (the prototype's numbers), all six rows shown
         let k = Stage.minPointsPerPixel
         let fits = [1.0, 1.2, 1.3].map { fit(51, 3.324, Stage(size: CGSize(width: 1920 * k, height: 1080 * k), textScale: $0)) }
         #expect(fits.allSatisfy { $0.mode == .beside }, "\(fits)")
         #expect(fits.allSatisfy { $0.key >= LetterPicker.minKey })
-        #expect(fits.map(\.key) == fits.map(\.key).sorted(by: >))
+        #expect(fits.map(\.key) == [74, 70, 66])
     }
 
     @Test func everyLayoutFitsItsRow() {

@@ -41,7 +41,7 @@ extension StreamMenuLayout {
 
     /// The top edge of the tallest card a page can have: the popover's margin below the stage's top, or half of it below
     /// the safe area (``maxHeight(stageHeight:lift:top:margin:)``).
-    static func tallestCardTop(safeTop: Double) -> Double { max(popoverMargin, safeTop + popoverMargin / 2) }
+    static func tallestCardTop(safeTop: Double, margin: Double = popoverMargin) -> Double { max(margin, safeTop + margin / 2) }
 
     /// The bottom edge of the Compact statistics notch, which hangs from the stage's safe top (Android `compactStatsBottom`).
     static func compactStatsBottom(safeTop: Double) -> Double { safeTop + statsCompactHeight }
@@ -49,17 +49,17 @@ extension StreamMenuLayout {
     /// Whether the Compact statistics notch stays in view over the open stream menu (Android `compactStatsClearOfMenu`, owner
     /// 2026-12-05/06): only where it touches no part of the menu: it ends above the tallest popover card and above the dock's
     /// head ([headTop]). It hides where it would not fit (a deep cutout at the top).
-    static func compactStatsClearOfMenu(safeTop: Double, headTop: Double) -> Bool {
+    static func compactStatsClearOfMenu(safeTop: Double, headTop: Double, margin: Double = popoverMargin) -> Bool {
         let bottom = compactStatsBottom(safeTop: safeTop)
-        return bottom < tallestCardTop(safeTop: safeTop) && bottom < headTop
+        return bottom < tallestCardTop(safeTop: safeTop, margin: margin) && bottom < headTop
     }
 
     /// Whether Full statistics in the top-left corner, rolled up to their header (``statsMenuBox(compact:safe:stageWidth:textScale:)``),
     /// stay in view over the open stream menu (Android StreamMenuLayout.kt `fullStatsClearOfMenu`): like the Compact notch, only
     /// where the header ends above the tallest popover card and above the dock's head ([headTop]).
-    static func fullStatsClearOfMenu(safe: EdgeInsets, stageWidth: Double, textScale: Double, headTop: Double) -> Bool {
+    static func fullStatsClearOfMenu(safe: EdgeInsets, stageWidth: Double, textScale: Double, headTop: Double, margin: Double = popoverMargin) -> Bool {
         let bottom = statsMenuBox(compact: false, safe: safe, stageWidth: stageWidth, textScale: textScale).bottom
-        return bottom < tallestCardTop(safeTop: safe.top) && bottom < headTop
+        return bottom < tallestCardTop(safeTop: safe.top, margin: margin) && bottom < headTop
     }
 
     /// Where the statistics overlay that stays over the open menu lies on a stage [stageWidth] across with [safe] insets

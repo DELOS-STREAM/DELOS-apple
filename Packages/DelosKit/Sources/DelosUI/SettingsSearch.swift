@@ -130,10 +130,9 @@ enum LetterPicker {
     /// The wide picker's field above the keys: the field's reach (84 px growing by 5 % with its 4 px ring 4 px out, inside its
     /// scale: 10.5) and the clearance.
     static let fieldGap = 34.0
-    /// The wide picker's keys above the Space, Delete and Clear pills: a pill's reach (``FocusSpacing/pillHeight`` growing by
-    /// ``FocusSpacing/pillScale``, its ring inside the scale: 11.68) and the clearance; the pills stand ``FocusSpacing/pillGap``
-    /// apart. Six rows of keys still fit above the hint bar on a 1080 px stage.
-    static let pillsGap = 20.0
+    /// The wide picker's keys above the Space, Delete and Clear pills (Android `KEYS_TO_PILLS`, FocusGap(PILL, 76, 32)): the
+    /// focus rule's gap of two pills' reach and the clearance, 32; the pills stand ``FocusSpacing/pillGap`` apart.
+    static let pillsGap = 32.0
     /// The faded ends of the compact picker's scrolling layer, and its room above and below the keys.
     static let compactEdge = 24.0, compactRingRoom = 12.0
 

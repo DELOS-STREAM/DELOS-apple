@@ -175,7 +175,7 @@ struct StreamMenu: View {
             let page = controller.menu.shownPage
             let place = PopoverPlacement.of(
                 page: page, content: controller.menuContent(page), anchorX: anchorX, stage: stage,
-                maxHeight: M.maxHeight(stageHeight: stage.height, lift: lift, top: stage.safe.top))
+                maxHeight: M.maxHeight(stageHeight: stage.height, lift: lift, top: stage.safe.top, margin: M.popoverMargin(stage)))
             others.append(M.popoverBox(place, cardBottom: stage.height - M.popoverBottom - M.caretHeight - lift))
         }
         if let item = BarItem(id: focus.focused) ?? controller.menu.page.barItem, let center = tileCenters[item] {
@@ -209,7 +209,7 @@ struct StreamMenu: View {
             .disabled(!open)
             StreamPopoverHost(
                 controller: controller, anchorX: anchorX, bottom: stage.height - M.popoverBottom - M.caretHeight - lift,
-                maxHeight: M.maxHeight(stageHeight: stage.height, lift: lift, top: stage.safe.top))
+                maxHeight: M.maxHeight(stageHeight: stage.height, lift: lift, top: stage.safe.top, margin: M.popoverMargin(stage)))
                 .disabled(!open)
             // The popup of a choice or slider row (touch, issue #92), over the dock and the card
             if open, let picker = controller.picker, let row = pickerRow(picker.id) {
@@ -362,7 +362,7 @@ struct StreamMenu: View {
     /// A compact stage's open card lies over the game's name and the hints: they fade out while it does (StreamMenuRoot.kt:344-345).
     private func headHidden(_ geometry: DockGeometry) -> Bool {
         guard stage.compact, popOpen else { return false }
-        let margin = M.popoverMargin + max(stage.safe.leading, stage.safe.trailing)
+        let margin = M.popoverMargin(stage) + max(stage.safe.leading, stage.safe.trailing)
         let width = M.popoverWidth(controller.menu.shownPage, stageWidth: stage.width, margin: margin)
         let left = M.popoverLeft(anchorX: anchorX, width: width, stageWidth: stage.width, margin: margin)
         // The head is at most the title's width (the hints are narrower)

@@ -12,7 +12,7 @@ struct PopoverPlacement: Equatable {
     /// up to [maxHeight] (the Screenshot button keeps clear of it too, ``screenshotButtonShows(_:others:)``).
     static func of(page: MenuPage, content: StreamMenuContent, anchorX: Double, stage: Stage, maxHeight: Double) -> PopoverPlacement {
         typealias M = StreamMenuLayout
-        let margin = M.popoverMargin + max(stage.safe.leading, stage.safe.trailing)
+        let margin = M.popoverMargin(stage) + max(stage.safe.leading, stage.safe.trailing)
         let width = M.popoverWidth(page, stageWidth: stage.width, margin: margin)
         let left = M.popoverLeft(anchorX: anchorX, width: width, stageWidth: stage.width, margin: margin)
         let rows: Int
