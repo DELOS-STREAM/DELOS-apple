@@ -60,7 +60,8 @@ struct GameSettingsScreen: View {
         let compact = stage.compact
         let left = 150 + stage.safe.leading, right = 150 + stage.safe.trailing
         let margin = SettingsLayout.margin(stage)
-        let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
+        let bottom = SettingsLayout.bottom(stage)
+        let headTop = GameSettingsLayout.headTop(stage)
         // GameSettingsScreen.kt:118-139: the shown tab's rows once, and every tab's custom count for its badge.
         // A stored GPU measurement redraws the rows (GpuFitRunner)
         let _ = GpuFitRunner.shared.revision
@@ -71,7 +72,7 @@ struct GameSettingsScreen: View {
         let counts = model.customCounts
         // Compact (GameSettingsScreen.kt:231-246): one header row on a shorter banner, the list at full width under it and the
         // description as a dock under the list
-        let listTop = (compact ? GameSettingsLayout.compactListTop : GameSettingsLayout.listTop) + stage.safe.top
+        let listTop = GameSettingsLayout.listTop(stage)
         let dockHeight = HelpDockLayout.height(
             stageHeight: stage.height, rowsTop: listTop + GameSettingsLayout.innerTop(compact),
             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))
@@ -84,19 +85,19 @@ struct GameSettingsScreen: View {
             if compact {
                 compactHeader(count: count, counts: counts, current: current, margin: margin)
                     .frame(height: stage.px(GameSettingsLayout.compactHeadHeight))
-                    .offset(y: stage.px(GameSettingsLayout.compactHeadTop + stage.safe.top))
+                    .offset(y: stage.px(headTop))
             } else {
                 header(count: count)
                     .frame(height: stage.px(GameSettingsLayout.headHeight))
                     .padding(.leading, stage.px(left))
                     .padding(.trailing, stage.px(right))
-                    .padding(.top, stage.px(GameSettingsLayout.headTop + stage.safe.top))
+                    .padding(.top, stage.px(headTop))
                 // Centred on the stage, like the global settings' tabs
                 tabRow(counts: counts, current: current, left: SettingsLayout.titleX, right: stage.width - SettingsLayout.titleX)
                     .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
                     .frame(maxWidth: .infinity)
                     .tvFocusSection()
-                    .offset(y: stage.px(SettingsLayout.tabsY + stage.safe.top))
+                    .offset(y: stage.px(headTop + GameSettingsLayout.headToTabs))
             }
             if compact {
                 list(rows, current: current)
@@ -119,7 +120,7 @@ struct GameSettingsScreen: View {
                 panel
                     .frame(width: stage.px(520))
                     .padding(.trailing, stage.px(right))
-                    .padding(.top, stage.px(SettingsLayout.listTop + stage.safe.top))
+                    .padding(.top, stage.px(headTop + GameSettingsLayout.headToPanel))
                     .padding(.bottom, stage.px(bottom))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
@@ -715,23 +716,34 @@ struct RowResetButton: View {
 }
 
 /// Where the App settings screen puts its banner, title block, list and panel (`GameSettingsLayout` of DELOS for Android), stage
-/// pixels. The status bar owns y 0 to 104, so nothing starts above ``headTop``; the tabs sit where the global settings' tabs sit
-/// and the first row where its first row sits.
+/// pixels.
 enum GameSettingsLayout {
-    static let bannerHeight = 290.0, compactBannerHeight = 220.0
-    static let headTop = 106.0, headHeight = 92.0
-    /// The list's top edge (its top fade is 14 px) and the padding inside it: the first row starts at 326, like the global list's.
-    static let listTop = 296.0, listInnerTop = 30.0, listX = 132.0
+    /// The header starts at the settings family's top (``SettingsLayout/top(_:)``: the content area under the status bar); the
+    /// banner reaches ``bannerBelowHead`` under it (its art fades out under the tabs), the tabs, the list and the panel keep their
+    /// distances under it (GameSettingsScreen.kt · GameSettingsLayout).
+    static let bannerBelowHead = 184.0, headHeight = 92.0, headToTabs = 100.0
+    /// The list's top edge under the header's (its top fade is 14 px) and the padding inside it.
+    static let headToList = 190.0, listInnerTop = 30.0, listX = 132.0
     /// The list spans from ``listX`` to the panel's left edge (38 px short of it): the stage width less this, 1080 at 1920.
     static let listWidthLess = 840.0
-    /// The compact stage: a shorter banner and ONE header row 20 px under the status bar (the name, the 66 px tabs and the Reset
-    /// all circle); the list at full width starts where the row ends, its first row ``compactListInnerTop`` further down.
-    static let compactHeadTop = 124.0, compactHeadHeight = 88.0, compactListTop = 212.0, compactListInnerTop = 20.0
+    static let headToPanel = 206.0
+    /// The compact stage: a shorter banner and ONE header row at the content area's top (the name, the 66 px tabs and the Reset all
+    /// circle); the list at full width starts where the row ends, its first row ``compactListInnerTop`` further down.
+    static let compactBannerBelowHead = 96.0, compactHeadHeight = 88.0, compactListInnerTop = 20.0
     /// The app's name keeps at least this much of the compact header row; the tabs scroll in the rest.
     static let titleMin = 240.0
 
     /// The padding above the list's first row.
     static func innerTop(_ compact: Bool) -> Double { compact ? compactListInnerTop : listInnerTop }
+
+    /// The header's top: the settings family's.
+    static func headTop(_ stage: Stage) -> Double { SettingsLayout.top(stage) }
+
+    /// The list's top edge: under the header row (compact) or under the header and the tabs.
+    static func listTop(_ stage: Stage) -> Double { headTop(stage) + (stage.compact ? compactHeadHeight : headToList) }
+
+    /// The banner's height: it holds the header (and the tabs on the taller shapes).
+    static func bannerHeight(_ stage: Stage) -> Double { headTop(stage) + (stage.compact ? compactBannerBelowHead : bannerBelowHead) }
 }
 
 /// The banner (`GameBanner`): the app's artwork blurred like the app's background (the hero, else the cover, else the PC's box
@@ -753,7 +765,7 @@ private struct GameBanner: View {
 
     var body: some View {
         let placeholder = GameArt(hostID: hostID, app: app)
-        let height = stage.compact ? GameSettingsLayout.compactBannerHeight : GameSettingsLayout.bannerHeight
+        let height = GameSettingsLayout.bannerHeight(stage)
         let heroStageHeight = Self.bannerStageHeight(stageWidth: stage.width, stageHeight: stage.height)
         let area = HeroArea.of(stageWidth: stage.width, stageHeight: heroStageHeight)
         ZStack(alignment: .top) {

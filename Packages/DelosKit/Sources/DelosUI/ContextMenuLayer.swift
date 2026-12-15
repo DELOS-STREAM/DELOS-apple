@@ -28,10 +28,12 @@ struct ContextMenuLayer: View {
 
     private typealias L = ContextMenuLayout
 
-    // The card keeps clear of the safe area too (on Apple TV the overscan margins, 60 and 90 points)
+    // The card keeps clear of the safe area too (on Apple TV the overscan margins, 60 and 90 points); it stays in the content area,
+    // clear of the status bar and the hint bar (it says what A and B do here); a menu taller than that scrolls inside the card
     private var marginX: Double { (stage.compact ? L.compactMargin : L.marginX) + max(stage.safe.leading, stage.safe.trailing) }
-    private var marginY: Double { (stage.compact ? L.compactMargin : L.marginY) + stage.safe.top }
-    private var marginBottom: Double { (stage.compact ? L.compactMargin : L.marginY) + stage.safe.bottom }
+    private var area: ContentArea { L.area(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top, safeBottom: stage.safe.bottom) }
+    private var marginY: Double { area.top }
+    private var marginBottom: Double { area.bottom }
 
     private var stageAnchor: CGRect? {
         anchor.map {

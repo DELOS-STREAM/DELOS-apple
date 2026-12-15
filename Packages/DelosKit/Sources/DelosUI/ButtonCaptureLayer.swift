@@ -49,6 +49,9 @@ struct ButtonCaptureLayer: View {
             // A tap on the card cancels too (Android's tap handler covers the whole layer)
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
+            // The card is centred in the content area, clear of the status bar and the hint bar (ButtonCapture.kt, L1–L2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentAreaPadding()
         }
     }
 }

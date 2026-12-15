@@ -8,6 +8,9 @@ import Testing
     typealias L = ContextMenuLayout
     let reach = ContextMenuLayout.tipGap + ContextMenuLayout.caretDepth
     let stageW = 1920.0, stageH = 1080.0
+    /// The content area's limits at 1080 (docs/DESIGN_SYSTEM.md L1): the bars' visible content and the rule's gaps.
+    var top: Double { L.area(stageHeight: stageH).top }
+    var bottom: Double { L.area(stageHeight: stageH).bottom }
 
     @Test func aTileOnTheLeftGetsTheCardOnItsRightWithTheCaretOnTheCardsLeftPointingAtIt() {
         let tile = CGRect(x: 125, y: 300, width: 300, height: 450)
@@ -30,10 +33,10 @@ import Testing
 
     @Test func theCardStaysInsideTheVerticalMarginsAndTheCaretKeepsPointingAtTheTile() {
         let high = placeContextMenu(anchor: CGRect(x: 125, y: 0, width: 300, height: 100), w: 560, h: 400, below: false, stageW: stageW, stageH: stageH)
-        #expect(high.y == L.marginY)
+        #expect(high.y == top)
         #expect(high.caret == L.caretInset)
         let low = placeContextMenu(anchor: CGRect(x: 125, y: 900, width: 300, height: 150), w: 560, h: 400, below: false, stageW: stageW, stageH: stageH)
-        #expect(low.y == 1080 - L.marginY - 400)
+        #expect(low.y == 1080 - bottom - 400)
         #expect(low.caret == 400 - L.caretInset)
     }
 
@@ -76,14 +79,14 @@ import Testing
     @Test func aBelowCardThatFitsNeitherWayIsPulledIntoTheMarginsUnderTheElement() {
         let p = placeContextMenu(anchor: CGRect(x: 800, y: 150, width: 200, height: 800), w: 500, h: 700, below: true, stageW: stageW, stageH: stageH)
         #expect(p.side == .top)
-        #expect(p.y == 1080 - L.marginY - 700)
+        #expect(p.y == 1080 - bottom - 700)
     }
 
     @Test func anUnderOnlyCardStaysUnderItsElementInsteadOfCoveringTheHeadingAbove() {
         let pc = CGRect(x: 800, y: 700, width: 200, height: 200)
         let p = placeContextMenu(anchor: pc, w: 500, h: 300, below: true, stageW: stageW, stageH: stageH, underOnly: true)
         #expect(p.side == .top)
-        #expect(p.y == 1080 - L.marginY - 300)
+        #expect(p.y == 1080 - bottom - 300)
     }
 
     @Test func aCrampedBelowCardGoesBesideItsElementWhenAsked() {
@@ -107,9 +110,26 @@ import Testing
     }
 
     @Test func theTallestCardFillsTheSpaceBetweenTheMargins() {
-        #expect(L.maxHeight(stageHeight: 1080) == 840)
-        let p = placeContextMenu(anchor: CGRect(x: 125, y: 400, width: 300, height: 200), w: 560, h: L.maxHeight(stageHeight: 1080), below: false, stageW: stageW, stageH: stageH)
-        #expect(p.y == L.marginY)
+        #expect(L.maxHeight(stageHeight: 1080, marginY: top, marginBottom: bottom) == 1080 - top - bottom)
+        let p = placeContextMenu(
+            anchor: CGRect(x: 125, y: 400, width: 300, height: 200), w: 560, h: L.maxHeight(stageHeight: 1080, marginY: top, marginBottom: bottom),
+            below: false, stageW: stageW, stageH: stageH)
+        #expect(p.y == top)
+    }
+
+    @Test func aCompactStagesCardStaysInTheContentArea() {
+        for scale in [1.0, 1.15, 1.3] {
+            let area = L.area(stageHeight: 1051, textScale: scale)
+            #expect(abs(area.bottom - ((Compact.hintBar - ScreenInsets.hintBarInset) * scale + ScreenInsets.gapBottom)) < 0.001)
+            #expect(abs(area.top - ((Compact.statusBar - ScreenInsets.statusBarInset) * scale + ScreenInsets.gapTop)) < 0.001)
+        }
+        #expect(L.area(stageHeight: 1080, safeBottom: 20).bottom == (Compact.hintBar - ScreenInsets.hintBarInset) + 20 + ScreenInsets.gapBottom)
+    }
+
+    @Test func theOtherShapesTakeTheContentAreaByDefault() {
+        let anchor = CGRect(x: 125, y: 400, width: 300, height: 200)
+        #expect(placeContextMenu(anchor: anchor, w: 500, h: 600, below: false, stageW: stageW, stageH: stageH)
+            == placeContextMenu(anchor: anchor, w: 500, h: 600, below: false, stageW: stageW, stageH: stageH, marginX: L.marginX, marginY: top, marginBottom: bottom))
     }
 
     private let leaf = MenuItem(icon: "a", label: "Leaf")

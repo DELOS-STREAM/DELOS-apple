@@ -113,6 +113,8 @@ struct DialogLayer: View {
         .offset(y: lift)
         .animation(.easeOut(duration: 0.25), value: keyboardTop)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Centred in the content area, clear of the status bar and the hint bar (DialogLayer.kt, docs/DESIGN_SYSTEM.md L1–L2)
+        .contentAreaPadding()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { layerFrame = $0 }
         .onChange(of: typing != nil) { _, now in navigator.textEditing(now) }
         .onChange(of: navigator.isEditingText) { _, now in if !now { typing = nil } }

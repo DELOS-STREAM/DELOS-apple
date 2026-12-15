@@ -43,8 +43,6 @@ struct DeviceBenchmarkScreen: View {
 
     static let continueID = "bench-continue"
     static let againID = "bench-again"
-    /// Where the result's page dots stand below the top of the screen.
-    private static let slidesTop = 40.0
     /// How far a slide reaches below its place, so its buttons' focus ring and glow (offset 30, blur 80, the press's 1.6×) stay whole
     /// while the slide fades; the buttons stay where they are (DeviceBenchmarkScreen.kt `SLIDE_OVERFLOW`).
     private static let slideOverflow = 150.0
@@ -94,16 +92,16 @@ struct DeviceBenchmarkScreen: View {
                         .padding(.bottom, -stage.px(Self.slideOverflow))
                         .padding(.top, stage.px(22))
                     }
-                    .padding(.top, stage.px(Self.slidesTop))
                     .frame(maxHeight: .infinity, alignment: .top)
                 case .cannot: DeviceBenchmarkCannot(focus: focus, onContinue: leave)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.bottom, stage.px(110))
-            HintBar(hints: ShellHints.adapt(hints, to: ControllerGlyphs.shared.kind, remote: ControllerGlyphs.shared.remote),
-                    note: note) { _ in back() }
-                .padding(.bottom, stage.px(24))
+            // The content area (L1–L3): the top edge above, the page's own hint bar below, the buttons' focus ring counted (owner,
+            // 2026-12-14: Run again stood against the hints; DeviceBenchmarkScreen.kt `contentArea(EDGE, PAGE_HINT_BAR, reach)`)
+            .contentAreaPadding(.edge, .pageHintBar, reach: FocusSpacing.pillReach())
+            PageHintBar(hints: ShellHints.adapt(hints, to: ControllerGlyphs.shared.kind, remote: ControllerGlyphs.shared.remote),
+                        note: note) { _ in back() }
         }
         .entranceScope()
         .onAppear {

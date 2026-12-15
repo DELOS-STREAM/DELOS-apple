@@ -1,30 +1,29 @@
 import SwiftUI
 
-/// The numbers of a centered column on a compact stage (`CenterColumn` of DELOS for Android): the status bar and the hint
-/// bar above and below it (which the interface scale zooms) stay clear, the sides keep the compact margin and the
-/// scrolling column's cut edges fade over ``fade``.
+/// The numbers of a centred column (`CenterColumn` of DELOS for Android, `ui/Controls.kt`): it stands in the content area
+/// (``Stage/contentArea(_:_:reach:)``); on a compact stage the sides keep the compact margin and the scrolling column's cut edges
+/// fade over ``fade``.
 enum CenterColumnLayout {
-    static let statusBar = 104.0, hintBar = 92.0, margin = 48.0, fade = 48.0, scrollPad = 24.0
-
-    /// Stage pixels kept clear above and below the column; none on a stage that is not compact.
-    static func clearance(_ stage: Stage) -> (top: Double, bottom: Double) {
-        guard stage.compact else { return (0, 0) }
-        return (statusBar * stage.textScale + stage.safe.top, hintBar * stage.textScale + stage.safe.bottom)
-    }
+    /// The fade at a cut edge (`CENTER_FADE`) and the room inside the scrolling column above its first and under its last element,
+    /// for a focused element's growth and ring (`CENTER_RING_ROOM`).
+    static let fade = Compact.margin, scrollPad = 24.0
 
     /// Stage pixels kept clear at each side.
     static func side(_ stage: Stage) -> Double {
-        stage.compact ? margin + max(stage.safe.leading, stage.safe.trailing) : 0
+        stage.compact ? Compact.margin + max(stage.safe.leading, stage.safe.trailing) : 0
     }
 
     /// The column's gap in stage pixels: [gap] times the compact scale, at least [min].
     static func gap(_ gap: Double, min: Double, _ stage: Stage) -> Double { max(gap * stage.compactScale, min) }
 }
 
-/// `.center-col`: a column in the middle of the stage whose [gap] shrinks on a compact stage, never below [minGap] (the
-/// least gap focusable items one above the other need, ``FocusSpacing``). What is too tall for the room (the avatar picker
-/// on an iPhone, large text) scrolls instead of running under the bars, and the focused item is kept in view with room for
-/// its ring and glow; the cut edges fade while there is more beyond them.
+/// `.center-col`: a centred column in the content area (docs/DESIGN_SYSTEM.md L1–L2 of DELOS for Android: clear of the status and
+/// hint bars, which the interface scale zooms, by the rule's gap). Standard shapes show the whole column at once, never a scrolling
+/// one, with its original spacing (owner, 2026-12-14; the start screens never scroll, L10): a block taller than the area overflows
+/// visibly instead of clipping its children. A compact stage scales [gap] with the stage, never below [minGap] (the least gap
+/// focusable items one above the other need, ``FocusSpacing``), and what is too tall for the area (the avatar picker on an iPhone,
+/// large text) scrolls: the focused item is kept in view with room for its ring and glow, and the cut edges fade while there is
+/// more beyond them (Android `Controls.kt · CenterColumn`).
 struct CenterColumn<Content: View>: View {
     let gap: Double
     var minGap = 0.0
@@ -32,20 +31,26 @@ struct CenterColumn<Content: View>: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        let clear = CenterColumnLayout.clearance(stage)
-        let column = VStack(spacing: stage.px(CenterColumnLayout.gap(gap, min: minGap, stage)), content: content)
-            .frame(maxWidth: .infinity)
-            .entranceScope()
-        ViewThatFits(in: .vertical) {
-            column
-            FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade)) {
-                column.padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
+        if stage.compact {
+            let column = VStack(spacing: stage.px(CenterColumnLayout.gap(gap, min: minGap, stage)), content: content)
+                .frame(maxWidth: .infinity)
+                .entranceScope()
+            ViewThatFits(in: .vertical) {
+                column
+                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade)) {
+                    column.padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
+                }
+                .focusable(false)
             }
-            .focusable(false)
+            .padding(.horizontal, stage.px(CenterColumnLayout.side(stage)))
+            .contentAreaPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            VStack(spacing: stage.px(max(gap, minGap)), content: content)
+                .fixedSize(horizontal: false, vertical: true)
+                .entranceScope()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentAreaPadding()
         }
-        .padding(.top, stage.px(clear.top))
-        .padding(.bottom, stage.px(clear.bottom))
-        .padding(.horizontal, stage.px(CenterColumnLayout.side(stage)))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

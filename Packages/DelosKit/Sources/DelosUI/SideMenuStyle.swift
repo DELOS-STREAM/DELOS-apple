@@ -59,12 +59,15 @@ struct SideMenuStyle: Equatable, Sendable {
         inset + max(stage.safe.leading, stage.safe.top, stage.safe.bottom)
     }
 
-    /// The gap in stage pixels between the panel's edge and its content: the edge panel's content keeps clear of the
-    /// safe area, the box is inside it already.
+    /// The gap in stage pixels between the panel's edge and its content: the edge panel covers the status bar and the hint bar,
+    /// so its content keeps the content area's gap from the edges it reaches, the safe area included (Layers.kt · SideMenuLayer,
+    /// docs/DESIGN_SYSTEM.md L1–L2); the box is inside the safe area already.
     func contentInsets(_ stage: Stage) -> EdgeInsets {
         switch kind {
-        case .edge: EdgeInsets(top: 48 + stage.safe.top, leading: 40 + stage.safe.leading, bottom: 48, trailing: 40)
-        case .box: EdgeInsets(top: 40, leading: 40, bottom: 40, trailing: 40)
+        case .edge:
+            let area = stage.contentArea(.edge, .edge)
+            return EdgeInsets(top: area.top, leading: 40 + stage.safe.leading, bottom: area.bottom, trailing: 40)
+        case .box: return EdgeInsets(top: 40, leading: 40, bottom: 40, trailing: 40)
         }
     }
 

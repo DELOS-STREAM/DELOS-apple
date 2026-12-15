@@ -28,10 +28,11 @@ enum HomeContent: Equatable {
     }
 }
 
-/// Where the 16:9 home's title box, info row and covers stand, stage pixels (`HomeStandard` of DELOS for Android; the
-/// wide and tall stages share its numbers). The covers' row starts at ``rowTop`` (moving up with the interface scale),
-/// the info row ``infoRingGap`` above the focused cover's ring, and the title box (a 180 px logo with 10 px of air)
-/// is centred in the room between the status bar and the info row.
+/// Where the 16:9 home's title box, info row and covers stand, stage pixels (`HomeStandardInfo.kt · HomeStandard` of DELOS for
+/// Android; the wide and tall stages share its numbers), interface scale [scale] zooming the texts and the bars: the covers' row at
+/// the bottom of the content area (its focused ring ``ScreenInsets/gapBottom`` above the hint glyphs, docs/DESIGN_SYSTEM.md L1), the
+/// info row ``infoRingGap`` above the focused cover's ring, and the title box of up to ``titleBoxMax`` (a 180 px logo with 10 px of
+/// air) centred in the room between the status bar's visible content and the row, at least ``ScreenInsets/gapTop`` from both.
 struct HomeLayout: Equatable {
     let titleTop: Double
     let titleBox: Double
@@ -39,37 +40,49 @@ struct HomeLayout: Equatable {
     let infoHeight: Double
     let coverTop: Double
 
-    /// Where the row starts on a 1080 px high stage, and so how far its covers end above the stage's bottom: the row
-    /// keeps that distance from the bottom edge on every stage height (owner: the row is always at the bottom, with the
-    /// same margin; room above it grows on a taller stage, and the space below is kept for what a down arrow will show).
-    static let rowTop = 430.0
     static let designHeight = 1080.0
+    /// The row's padding above the covers (room for the focused cover's growth, ring and glow).
     static let rowPad = 90.0
-    static let rowShift = 92.0
     static let titleBoxMax = 200.0
     static let logoPad = 10.0
+    /// The air between the info row and the focused cover's ring (never under ``HomeCompact/gapChips``).
     static let infoRingGap = 44.0
-    /// `HomeCompact`'s numbers the standard layout uses.
-    static let statusBar = 104.0, gapStatus = 16.0, infoRowHeight = 44.0, coverHeight = 450.0, focusScale = 1.055, ring = 10.0
+    static let coverHeight = HomeCompact.coverHeight
 
-    static func ringReach(_ height: Double) -> Double { height * (focusScale - 1) / 2 + ring * focusScale }
+    static func ringReach(_ height: Double) -> Double { HomeCompact.ringReach(height) }
 
-    /// The layout at the interface scale [scale]; [safeTop] is the display cutout.
-    init(scale: Double, safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight) {
-        let rowTop = Self.rowTop + (stageHeight - Self.designHeight) - (scale - 1) * Self.rowShift
-        let ringTop = rowTop + Self.rowPad - Self.ringReach(Self.coverHeight)
-        let infoHeight = Self.infoRowHeight * scale
-        let infoTop = ringTop - Self.infoRingGap - infoHeight
-        let statusBottom = safeTop + Self.statusBar * scale
-        let room = infoTop - statusBottom
-        // The box keeps its size unless the room is smaller than it and the two least gaps
-        let box = max(min(Self.titleBoxMax, room - 2 * Self.gapStatus), 0)
+    /// The row keeps its distance from the bottom of the stage on every stage height (owner's rule, 2026-11-16: the row is always
+    /// at the bottom with the same margin): the focused cover's ring ends at the content area's bottom, which the hint bar, the
+    /// interface scale and the cutout ([safeBottom]) move. On a taller stage (a 4:3 tablet is 1920 × 1440) the room above it grows
+    /// and the title is centred in it.
+    static func rowTop(scale: Double, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
+        stageHeight - ScreenInsets.footerContent(.hintBar, textScale: scale, safeBottom: safeBottom) - ScreenInsets.gapBottom
+            - ringReach(coverHeight) - coverHeight - rowPad
+    }
+
+    /// Where the focused cover's ring begins (its growth and the 10 px ring included).
+    static func ringTop(scale: Double, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
+        rowTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) + rowPad - ringReach(coverHeight)
+    }
+
+    /// Where the info row begins.
+    static func infoTop(scale: Double, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
+        ringTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) - infoRingGap - HomeCompact.blockHeight(scale)
+    }
+
+    /// The layout at the interface scale [scale]; [safeTop] and [safeBottom] are the display cutout.
+    init(scale: Double, safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight, safeBottom: Double = 0) {
+        let statusBottom = ScreenInsets.headerContent(.statusBar, textScale: scale, safeTop: safeTop)
+        let room = Self.infoTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) - statusBottom
+        // The box keeps its size unless the room is smaller than it and the content area's gap on both sides (L1); a smaller box
+        // shrinks the logo (L7); a room too small for a readable logo needs a layout variant (L6)
+        let box = max(min(Self.titleBoxMax, room - 2 * ScreenInsets.gapTop), 0)
         let gap = (room - box) / 2
         titleTop = statusBottom + gap
         titleBox = box
         titleGap = gap
-        self.infoHeight = infoHeight
-        coverTop = rowTop + Self.rowPad
+        infoHeight = HomeCompact.blockHeight(scale)
+        coverTop = Self.rowTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) + Self.rowPad
     }
 }
 
@@ -523,6 +536,8 @@ struct HomeScreen: View {
                 state: LibraryFilterState(filters: choices, games: games, matching: matching), focus: sheetFocus,
                 onEdit: { $0(&draft.filters) }, onReset: resetChoices, onConfirm: confirmSheet)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Centred in the content area, clear of the status bar and the hint bar (FilterModal.kt, L1–L2)
+                .contentAreaPadding()
                 .transition(popTransition)
         }
     }

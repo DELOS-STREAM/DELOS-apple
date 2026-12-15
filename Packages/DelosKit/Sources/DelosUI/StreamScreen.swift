@@ -884,8 +884,12 @@ private struct StreamResultLayer: View {
                     }
                 }
             }
-            .padding(.horizontal, stage.px(48))
+            .padding(.horizontal, stage.px(Compact.margin))
             .animation(.easeOut(duration: 0.25), value: expanded)
+            // The result is centred in the content area: the shell's hint bar stays visible under the scrim (StreamResultLayer.kt,
+            // L1–L3, the buttons' rings counted)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentAreaPadding(reach: FocusSpacing.pillReach())
         }
         .onAppear { focus.focus("result-retry") }
     }

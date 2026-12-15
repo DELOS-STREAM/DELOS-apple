@@ -84,7 +84,13 @@ struct TutorialLessonPage<Content: View>: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    /// A lesson page on a taller stage: the room its progress takes under the text and the lit stage (the progress and the gap above
+    /// it; TutorialParts.kt `LESSON_PROGRESS_ROOM`).
+    static var lessonProgressRoom: Double { 54 }
+
     var body: some View {
+        // The content area (L1–L2): no status bar above, the page's own hint bar below (TutorialParts.kt · TutorialLessonPage)
+        let area = stage.contentArea(.edge, .pageHintBar)
         Group {
             if stage.compact {
                 VStack(alignment: .leading, spacing: stage.px(36)) {
@@ -92,8 +98,9 @@ struct TutorialLessonPage<Content: View>: View {
                     lit.frame(maxWidth: .infinity, maxHeight: .infinity)
                     TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
                 }
-                .padding(.horizontal, stage.px(48 + max(stage.safe.leading, stage.safe.trailing)))
-                .padding(.vertical, stage.px(110))
+                .padding(.horizontal, stage.px(Compact.margin + max(stage.safe.leading, stage.safe.trailing)))
+                .padding(.top, stage.px(area.top))
+                .padding(.bottom, stage.px(area.bottom))
             } else {
                 ZStack(alignment: .bottomLeading) {
                     HStack(spacing: stage.px(70)) {
@@ -102,13 +109,14 @@ struct TutorialLessonPage<Content: View>: View {
                     }
                     .padding(.leading, stage.px(140 + stage.safe.leading))
                     .padding(.trailing, stage.px(110 + stage.safe.trailing))
-                    .padding(.top, stage.px(120))
-                    .padding(.bottom, stage.px(150))
+                    // The progress stands at the area's bottom, the text and the lit stage above it
+                    .padding(.top, stage.px(area.top))
+                    .padding(.bottom, stage.px(area.bottom + Self.lessonProgressRoom))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     TutorialProgress(index: position, count: count)
                         .tutorialStagger(entrance, 300, rise: 0)
                         .padding(.leading, stage.px(140 + stage.safe.leading))
-                        .padding(.bottom, stage.px(96))
+                        .padding(.bottom, stage.px(area.bottom))
                 }
             }
         }

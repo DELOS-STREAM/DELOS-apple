@@ -42,6 +42,8 @@ struct PsModelLayer: View {
                 .onTapGesture {}
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Centred in the content area, clear of the status bar and the hint bar (PsModelCard.kt, L1–L2)
+        .contentAreaPadding()
     }
 
     private func tile(ps5: Bool) -> some View {

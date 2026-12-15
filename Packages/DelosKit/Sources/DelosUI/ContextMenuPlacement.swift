@@ -23,15 +23,21 @@ enum ContextMenuLayout {
     /// element with its 10 px focus ring).
     static let tipGap = -5.0
 
-    /// The card keeps the stream popover's margin from the top and bottom of the stage, and a smaller one from its sides.
-    static let marginY = 120.0
+    /// The card keeps this far from the stage's sides; a compact stage ``compactMargin`` (its stage is too small for 60).
     static let marginX = 60.0
-    /// A compact stage keeps the card this far from the top and the sides.
-    static let compactMargin = 48.0
+    static let compactMargin = Compact.margin
 
-    /// The tallest card: the stage's height between the two vertical margins.
-    static func maxHeight(stageHeight: Double, marginY: Double = marginY, marginBottom: Double? = nil) -> Double {
-        stageHeight - marginY - (marginBottom ?? marginY)
+    /// The card's top and bottom limits: the content area (docs/DESIGN_SYSTEM.md L1–L2 of DELOS for Android;
+    /// `ContextMenuPlacement.kt · ContextMenuLayout.area`) of a stage [stageHeight] high at interface scale [textScale] with the cutout
+    /// [safeTop] / [safeBottom]: the rule's gap under the status bar and above the hint bar (which shows what A and B do in the menu).
+    /// A taller menu scrolls inside the card.
+    static func area(stageHeight: Double, textScale: Double = 1, safeTop: Double = 0, safeBottom: Double = 0) -> ContentArea {
+        ContentArea(stageHeight: stageHeight, textScale: textScale, safeTop: safeTop, safeBottom: safeBottom, header: .statusBar, footer: .hintBar)
+    }
+
+    /// The tallest card: the stage's height between its top limit [marginY] and its bottom one [marginBottom].
+    static func maxHeight(stageHeight: Double, marginY: Double, marginBottom: Double) -> Double {
+        stageHeight - marginY - marginBottom
     }
 
     /// Where a card without an element to point at sits.
@@ -69,11 +75,12 @@ private func clamp(_ value: Double, _ low: Double, _ high: Double) -> Double { m
 /// element as on DELOS for Android, whose 16:9 stage never has the room above.
 func placeContextMenu(
     anchor: CGRect?, w: Double, h: Double, below: Bool, stageW: Double, stageH: Double,
-    marginX: Double = ContextMenuLayout.marginX, marginY: Double = ContextMenuLayout.marginY, marginBottom: Double? = nil,
+    marginX: Double = ContextMenuLayout.marginX, marginY: Double? = nil, marginBottom: Double? = nil,
     besideWhenCramped: Bool = false, underOnly: Bool = false
 ) -> MenuPlacement {
     typealias L = ContextMenuLayout
-    let bottomLimit = stageH - (marginBottom ?? marginY)
+    let marginY = marginY ?? ContextMenuLayout.area(stageHeight: stageH).top
+    let bottomLimit = stageH - (marginBottom ?? ContextMenuLayout.area(stageHeight: stageH).bottom)
     guard let anchor else {
         let x = clamp(L.fallbackX, marginX, stageW - marginX - w)
         let y = clamp(L.fallbackY, marginY, bottomLimit - h)

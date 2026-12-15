@@ -288,23 +288,25 @@ private func near(_ a: Double, _ b: Double, _ tolerance: Double = 0.001) -> Bool
         #expect(p.card.maxX <= tiny.width - G.sideMargin + 0.001)
     }
 
-    @Test func theCardStaysInsideTheMarginsAboveAndBelow() {
+    @Test func theCardStaysInTheContentArea() {
+        let area = ContextMenuLayout.area(stageHeight: stage.height)
         let high = G.options(row: CGRect(x: 150, y: 100, width: 1050, height: 92), count: 4, stage: stage).placement
-        #expect(near(high.card.minY, G.topMargin))
+        #expect(near(high.card.minY, area.top))
         // The row's middle (146) is above the card's reach: the caret goes as high as it may, never onto a rounded corner
         #expect(near(high.tip.y, high.card.minY + G.caretMinInset))
         let low = G.slider(row: CGRect(x: 150, y: 990, width: 1050, height: 92), stage: stage)
-        #expect(near(low.card.maxY, stage.height - G.bottomMargin))
+        #expect(near(low.card.maxY, stage.height - area.bottom))
         #expect(low.tip.y >= low.card.minY + G.caretMinInset)
         #expect(low.tip.y <= low.card.maxY - G.caretMinInset + 0.001)
     }
 
     @Test func aLongListIsCutToTheRoomAndScrolls() {
         let o = G.options(row: row, count: 40, stage: stage)
-        let room = stage.height - G.topMargin - G.bottomMargin
+        let area = ContextMenuLayout.area(stageHeight: stage.height)
+        let room = stage.height - area.top - area.bottom
         #expect(near(o.placement.card.height, room))
         #expect(near(o.list, room - G.chrome))
-        #expect(near(o.placement.card.minY, G.topMargin))
+        #expect(near(o.placement.card.minY, area.top))
         #expect(o.list < G.listHeight(count: 40))
     }
 

@@ -21,13 +21,6 @@ import Testing
         #expect(tiny.compactScale == Stage.minCompactScale)
     }
 
-    @Test func aCenteredColumnKeepsClearOfTheBarsOnlyWhenCompact() {
-        let wide = CenterColumnLayout.clearance(stage(1920, 1080))
-        #expect(wide.top == 0 && wide.bottom == 0)
-        let phone = CenterColumnLayout.clearance(stage(390, 844))
-        #expect(phone.top == 104 && phone.bottom == 92)
-    }
-
     @Test func aCenteredColumnsGapShrinksOnlyToItsFloor() {
         #expect(CenterColumnLayout.gap(40, min: FocusSpacing.pillLineGap, stage(1920, 1080)) == 40)
         // At the lowest compact scale 40 px would be 24.8: Change name and Create keep the pills' gap
@@ -68,8 +61,10 @@ import Testing
     @Test func settingsKeepsItsMarginsAndBottom() {
         #expect(SettingsLayout.margin(stage(1920, 1080)) == 150)
         #expect(SettingsLayout.margin(stage(390, 844)) == 48)
-        #expect(SettingsLayout.bottom(scale: 1) == 96)
-        #expect(abs(SettingsLayout.bottom(scale: 1.3) - (96 + 0.3 * 92)) < 0.0001)
+        // The content area's bottom (FamilyLayoutTest): 56 above the hint glyphs, which the interface scale zooms
+        #expect(SettingsLayout.bottom(stage(1920, 1080)) == (Compact.hintBar - ScreenInsets.hintBarInset) + ScreenInsets.gapBottom)
+        let zoomed = Stage(size: CGSize(width: 1920, height: 1080), textScale: 1.3)
+        #expect(abs(SettingsLayout.bottom(zoomed) - ((Compact.hintBar - ScreenInsets.hintBarInset) * 1.3 + ScreenInsets.gapBottom)) < 0.0001)
     }
 
     @Test func theNavigationWrapsAtItsEnds() {

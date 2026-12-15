@@ -37,7 +37,9 @@ struct ShellProgressPill: View {
         }
         .animation(.easeOut(duration: 0.4), value: shown != nil)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .padding(.bottom, stage.px(118))
+        // At the content area's bottom: the rule's gap above the hint bar, which grows with the interface scale and stands on the
+        // cutout (ArtworkProgressBar.kt)
+        .contentAreaPadding()
         .allowsHitTesting(false)
     }
 

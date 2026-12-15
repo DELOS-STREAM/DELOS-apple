@@ -69,7 +69,8 @@ import Testing
         let frame = style.frame(s)
         #expect(frame.minX == 0 && frame.minY == 0 && frame.height == s.height)
         #expect(frame.width == 680 + s.safe.leading)
-        #expect(style.contentInsets(s).leading == 40 + s.safe.leading && style.contentInsets(s).top == 48 + s.safe.top)
+        #expect(style.contentInsets(s).leading == 40 + s.safe.leading && style.contentInsets(s).top == ScreenInsets.gapTop + s.safe.top
+                && style.contentInsets(s).bottom == ScreenInsets.gapBottom + s.safe.bottom)
     }
 
     @Test func theBoxFloatsWithTheSameGapOnThreeSidesMeasuredOnTheScreen() {

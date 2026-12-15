@@ -81,15 +81,15 @@ struct PlayStationSettingsScreen: View {
         let margin = SettingsLayout.margin(stage)
         let left = stage.compact ? margin : margin + stage.safe.leading
         let right = stage.compact ? margin : margin + stage.safe.trailing
-        let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
-        let top = (stage.compact ? SettingsLayout.compactListTop : SettingsLayout.listTop) + stage.safe.top
+        let bottom = SettingsLayout.bottom(stage)
+        let top = SettingsLayout.listTop(stage)
         ZStack(alignment: .topLeading) {
             if !stage.compact {
                 Text(L("settings_screen_title")).font(DelosFonts.unbounded(stage.tpx(46))).foregroundStyle(colors.text.color)
-                    .offset(x: stage.px(left), y: stage.px(124 + stage.safe.top))
+                    .offset(x: stage.px(left), y: stage.px(SettingsLayout.top(stage)))
             }
             TabRow(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" }, collapse: stage.compact, left: left, right: stage.width - right) { select($0) }
-                .offset(y: stage.px((stage.compact ? SettingsLayout.compactTabsY : SettingsLayout.wideTabsY) + stage.safe.top))
+                .offset(y: stage.px(SettingsLayout.tabsY(stage)))
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(36)) {
                     list

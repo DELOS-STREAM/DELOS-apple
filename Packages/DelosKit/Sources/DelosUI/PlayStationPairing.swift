@@ -158,8 +158,8 @@ struct PlayStationPairingScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // A compact stage's column keeps clear of the bars itself
-        .padding(.horizontal, stage.compact ? 0 : stage.px(model.step == .pin ? 120 : 72)).padding(.vertical, stage.compact ? 0 : stage.px(120))
+        // The column stands in the content area (CenterColumn, PsScreens.kt · PinStep); the sides keep their margins
+        .padding(.horizontal, stage.compact ? 0 : stage.px(model.step == .pin ? 120 : 72))
         // Sony's page fades in and out over the shell like the rest of DELOS (Motion.fade, Theme.Delos.PsSignIn of DELOS for
         // Android), never a sheet sliding up; the same for every PSN sign-in
         .overlay {

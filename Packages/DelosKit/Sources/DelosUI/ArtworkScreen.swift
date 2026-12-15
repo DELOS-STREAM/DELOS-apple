@@ -269,8 +269,8 @@ private struct BuiltInArtworkScreen: View {
         }
         .padding(.leading, stage.px(150) + stage.safe.leading)
         .padding(.trailing, stage.px(150) + stage.safe.trailing)
-        .padding(.top, stage.px(92) + stage.safe.top)
-        .padding(.bottom, stage.px(110))
+        .padding(.top, stage.px(SettingsLayout.area(stage).top))
+        .padding(.bottom, stage.px(SettingsLayout.bottom(stage) + FocusSpacing.pillReach()))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(BuiltInHintSync(focus: focus, navigator: navigator))
         .onAppear { focus.focus(Self.backID) }
@@ -315,10 +315,13 @@ private struct ArtworkContent: View, Equatable {
 
     var body: some View {
         let left = 150 + stage.safe.leading, right = 150 + stage.safe.trailing
-        let top = stage.safe.top
-        // The grid and the info strip share the room from the grid's top down to 110 px above the stage's foot; the strip is as
-        // high as its content needs (at least 84 px) and the grid takes the rest
-        let lowerHeight = stage.height - 110 - (324 + top)
+        // The header starts at the settings family's top (SettingsLayout.top, the content area under the status bar); the tabs, the
+        // toolbar, the strip and the grid keep their distances under it (FamilyLayout.kt · ArtworkLayout). The grid and the info strip
+        // share the room from the grid's top down to the content area's bottom; the strip is as high as its content needs (at least
+        // 84 px) and the grid takes the rest
+        // How far every part moves from its place under a 104 px header top (the offsets below are the 1080 layout's)
+        let top = SettingsLayout.top(stage) - 104
+        let lowerHeight = stage.height - SettingsLayout.bottom(stage) - (324 + top)
         let filters = model.filters
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 0) {

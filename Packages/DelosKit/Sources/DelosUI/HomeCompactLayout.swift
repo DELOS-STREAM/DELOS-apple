@@ -43,11 +43,13 @@ enum HomeCompact {
     static let focusScale = 1.055
     static let ring = 10.0
 
-    /// `Compact.SIDE`, `STATUS_BAR` and `HINT_BAR`: the screen's side margin and the bars' heights.
-    static let side = 72.0, statusBar = 104.0, hintBar = 92.0
+    /// `Compact.SIDE`: the screen's side margin.
+    static let side = Compact.side
 
-    /// The least gaps: status bar to title, title to the info row, info row to the focused cover's ring, ring to hint bar.
-    static let gapStatus = 16.0, gapTitle = 16.0, gapChips = 24.0, gapHint = 28.0
+    /// The least gaps: status bar to title, title to the info row, info row to the focused cover's ring, ring to hint bar. The two
+    /// at the bars are the content area's (``ScreenInsets/gapTop`` and ``ScreenInsets/gapBottom`` from the bars' visible content,
+    /// docs/DESIGN_SYSTEM.md L1 of DELOS for Android; HomeCompactLayout.kt `GAP_STATUS` / `GAP_HINT`) and never give way.
+    static let gapStatus = ScreenInsets.gapTop, gapTitle = 16.0, gapChips = 24.0, gapHint = ScreenInsets.gapBottom
 
     /// The air between the block and the first badge, and the least visible room of the badges beside the block.
     static let blockGapX = 30.0, minBadgesWidth = 160.0
@@ -66,7 +68,7 @@ enum HomeCompact {
     static let chipPadding = 12.0, chipLine = 23.0
 
     /// The gaps above and under the covers that a stage with room to spare gives them before the covers grow further.
-    static let comfortChips = 40.0, comfortHint = 44.0
+    static let comfortChips = 40.0, comfortHint = gapHint
 
     /// A cover is at most this share of the stage's height; it takes what the comfortable gaps leave and is never under
     /// ``floorScale`` (where that does not fit the gaps give way to their least).
@@ -143,8 +145,9 @@ enum HomeCompact {
     /// widens the title box (up to ``titleBoxMax``) and is shared between the gaps by ``shareStatus`` : ``shareChips`` :
     /// ``shareHint``.
     static func layout(stageWidth: Double, stageHeight: Double, scale: Double = 1, safeTop: Double = 0, safeBottom: Double = 0) -> HomeCompactLayout {
-        let statusBottom = safeTop + statusBar * scale
-        let hintTop = stageHeight - safeBottom - hintBar * scale
+        // The bars' visible content, which the gaps are measured from
+        let statusBottom = ScreenInsets.headerContent(.statusBar, textScale: scale, safeTop: safeTop)
+        let hintTop = stageHeight - ScreenInsets.footerContent(.hintBar, textScale: scale, safeBottom: safeBottom)
         let room = hintTop - statusBottom
         let above = blockAbove(areaWidth: stageWidth - 2 * side, scale: scale)
         let info = infoHeight(scale: scale, above: above)
@@ -174,18 +177,16 @@ enum HomeCompact {
             chipsGap += left * shareChips / shares
             hintGap += left * shareHint / shares
         } else if left < 0 {
-            // Not even the floor fits: the gaps give way, the one above the hint bar first, then the two round the title
-            // together, then the one above the covers
+            // Not even the floor fits (a tiny stage at a large interface scale): the gaps inside the block give way, the one under
+            // the title first, then the one above the covers. The gaps to the bars stay (L1): what still does not fit needs a layout
+            // variant (L6)
             var over = -left
             func give(_ gap: Double) -> Double {
                 let cut = min(over, gap)
                 over -= cut
                 return gap - cut
             }
-            hintGap = give(hintGap)
-            let pair = give(statusGap + titleGap) / 2
-            statusGap = pair
-            titleGap = pair
+            titleGap = give(titleGap)
             chipsGap = give(chipsGap)
         }
         let titleTop = statusBottom + statusGap

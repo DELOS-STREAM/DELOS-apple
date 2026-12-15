@@ -29,6 +29,15 @@ enum FocusSpacing {
     /// wide in any language that grow by 8 % with a 4 px ring 4 px out, inside their scale.
     static let pillScale = 1.08, pillRing = 4.0, pillHeight = 76.0, pillMaxWidth = 400.0
     static let pillGap = 58.0, pillLineGap = 32.0
+
+    /// How far a focused ``PillButton`` [size] long on the axis reaches past its edge (Android `FocusSpacing.PILL.reach`): 11.68 for
+    /// a 76 px pill's height.
+    static func pillReach(_ size: Double = pillHeight) -> Double {
+        reach(size: size, scale: pillScale, outset: pillRing, ring: pillRing, ringScales: true)
+    }
+
+    /// The least gap between two pills, the longer [size] on the axis (Android `FocusSpacing.PILL.minGap`).
+    static func pillMinGap(_ size: Double = pillHeight) -> Double { gap(reach: pillReach(size)) }
 }
 
 /// The gaps between the overview's focusable siblings (``FocusSpacing``), stage pixels. The overview's ring

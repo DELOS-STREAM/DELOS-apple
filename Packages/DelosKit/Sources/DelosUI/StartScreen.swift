@@ -583,7 +583,6 @@ public struct DelosRoot: View {
                 if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview {} else {
                     ShellHintBar(
                         hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
-                        libraryRow: showsLibraryRow,
                         // The only tappable hint is the library's Filter: the screen's own Y
                         onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
                     // The overview's viewer is edge to edge: its hints hide with its overlay after ~3 s without input

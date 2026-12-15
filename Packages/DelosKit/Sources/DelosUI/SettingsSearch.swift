@@ -260,13 +260,13 @@ struct SettingsSearchView: View {
         let margin = SettingsLayout.margin(stage)
         let left = compact ? margin : margin + stage.safe.leading
         let right = compact ? margin : margin + stage.safe.trailing
-        let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
+        let bottom = SettingsLayout.bottom(stage)
         Group {
             if compact { compactBody } else { wideBody }
         }
         .padding(.leading, stage.px(left))
         .padding(.trailing, stage.px(right))
-        .padding(.top, stage.px((compact ? SettingsLayout.compactTabsY : 130) + stage.safe.top))
+        .padding(.top, stage.px(SettingsLayout.top(stage)))
         .padding(.bottom, stage.px(bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: typing) { _, now in navigator.textEditing(now) }

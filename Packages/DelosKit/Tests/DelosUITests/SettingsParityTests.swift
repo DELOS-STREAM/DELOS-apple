@@ -138,7 +138,8 @@ import Testing
         let tab = FocusSpacing.reach(
             size: SettingsLayout.tabsHeight, scale: TabRowLayout.tabScale, outset: TabRowLayout.tabRing, ring: TabRowLayout.tabRing, ringScales: true)
         #expect(SettingsLayout.searchTabsGap >= pill + tab + FocusSpacing.clearance)
-        #expect(SettingsLayout.listTop + 14 - (SettingsLayout.tvTabsY + SettingsLayout.tabsHeight) >= 2 * tab + FocusSpacing.clearance)
+        #expect(SettingsLayout.tvTitleToTabs - FocusSpacing.pillHeight >= pill + tab + FocusSpacing.clearance)
+        #expect(SettingsLayout.tabsToList + 14 - SettingsLayout.tabsHeight >= 2 * tab + FocusSpacing.clearance)
         // The letter picker: dense keys (no growth, ring inside) reach nothing
         #expect(LetterPicker.gap >= FocusSpacing.gap(reach: 0))
         #expect(LetterPicker.compactGap >= FocusSpacing.gap(reach: 0))
@@ -148,10 +149,9 @@ import Testing
         let field = FocusSpacing.reach(size: 84, scale: 1.05, outset: 4, ring: 4, ringScales: true)
         #expect(LetterPicker.fieldGap >= field + FocusSpacing.clearance)
         #expect(LetterPicker.pillsGap >= pill + FocusSpacing.clearance)
-        // Nine wide keys fit the picker; six rows of them, the field and the pills fit above the hint bar at 1080
+        // Nine wide keys fit the picker. Six rows of them, the field and the pills no longer fit the 64 / 56 content area at 1080
+        // (DELOS for Android's docs/DESIGN_SYSTEM.md, "Settings family": the 16:9 search keyboard does not fit with six rows of keys)
         #expect(Double(LetterPicker.columns) * LetterPicker.key + Double(LetterPicker.columns - 1) * LetterPicker.gap <= LetterPicker.width)
-        let column = 84 + LetterPicker.fieldGap + 6 * LetterPicker.key + 5 * LetterPicker.gap + LetterPicker.pillsGap + FocusSpacing.pillHeight
-        #expect(column <= 1080 - 130 - SettingsLayout.bottom(scale: 1) - 129.44)
     }
 
     @Test func everyWordOfTheQueryMustMatchInAnyOrder() {

@@ -304,7 +304,9 @@ struct GameOverview: View {
             }
             .padding(.leading, stage.px(side))
             .padding(.trailing, stage.px(150 + stage.safe.trailing))
-            .padding(.bottom, stage.px(220))
+            // The last line scrolls up into the content area, clear of the hint bar (80 px more than the area's
+            // bottom; GameOverview.kt `END_ROOM`)
+            .padding(.bottom, stage.px(stage.contentArea().bottom + 80))
             .frame(maxWidth: .infinity, alignment: .leading)
             // Touch shows its focus too: a first tap only focuses (focus-first), and the ring says so
             .overviewRingHost(session.ring, hidden: session.viewer != nil || !session.shown)
@@ -482,7 +484,8 @@ struct GameOverview: View {
                 .padding(.top, stage.px(4))
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.top, stage.px(150))
+            // The header starts at the content area's top, clear of the status bar by the rule's gap (GameOverview.kt · Header, L1)
+            .padding(.top, stage.px(stage.contentArea().top))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // The cue names the page's main sections: About · Media · Details · Similar games
             let cue = content?.sections.compactMap { section -> String? in
@@ -1748,7 +1751,7 @@ extension OverviewMotion {
 
     /// The header cover's slot (where the flight lands), points.
     static func headerSlot(_ stage: Stage) -> CGRect {
-        CGRect(x: stage.px(150 + stage.safe.leading), y: stage.px(150), width: stage.px(340), height: stage.px(510))
+        CGRect(x: stage.px(150 + stage.safe.leading), y: stage.px(stage.contentArea().top), width: stage.px(340), height: stage.px(510))
     }
 
     /// The swiped cover's opacity at [share] of its rubber band: whole up to half of it, then down to 70 % at its top.

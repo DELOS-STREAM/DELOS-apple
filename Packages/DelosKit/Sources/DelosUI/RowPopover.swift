@@ -141,8 +141,10 @@ struct RowPopover: View {
             let usable = keyboardTop.map { min(proxy.size.height, max($0 - layerFrame.minY, 0)) } ?? proxy.size.height
             let size = CGSize(width: proxy.size.width / unit, height: usable / unit)
             let rowRect = CGRect(x: anchor.minX / unit, y: anchor.minY / unit, width: anchor.width / unit, height: anchor.height / unit)
-            let top = RowPopoverLayout.topMargin + stage.safe.top
-            let bottom = RowPopoverLayout.bottomMargin + stage.safe.bottom
+            // In the content area: clear of the status bar and the hint bar by the rule's gap (RowPicker.kt · PickerSheet)
+            let area = ContextMenuLayout.area(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)
+            let top = area.top
+            let bottom = area.bottom
             let side = RowPopoverLayout.sideMargin + max(stage.safe.leading, stage.safe.trailing)
             let layout = layout(row: rowRect, size: size, top: top, bottom: bottom, side: side)
             let place = layout.placement

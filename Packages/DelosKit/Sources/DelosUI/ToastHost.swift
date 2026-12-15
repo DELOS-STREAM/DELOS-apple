@@ -120,7 +120,8 @@ private final class ToastStage {
 private func toastNow() -> Double { Date.timeIntervalSinceReferenceDate * 1000 }
 
 /// The console toast (`ToastHost` of DELOS for Android; docs/gui/MOTION_AND_COLORS.md, "Toasts"): one card at the top
-/// right, 112 stage pixels from the top and 44 from the right edge. A newer toast replaces the one on the stage: the old
+/// right, ``topGap`` under the status bar zoomed by the interface scale (it belongs to the header, not to the content) and 44
+/// from the right edge. A newer toast replaces the one on the stage: the old
 /// card leaves at once, the new one enters ``Motion/rowDelay`` later. A toast leaves its duration after it started to
 /// enter (the gold line along the bottom edge shows what is left); one with an action runs it on a tap or Y. The card
 /// never takes the focus.
@@ -128,6 +129,9 @@ struct ToastHost: View {
     let toasts: Toasts
     @State private var stage = ToastStage()
     @Environment(\.stage) private var stagePx
+
+    /// A toast stands this far under the status bar.
+    static let topGap = 8.0
 
     private struct Key: Equatable {
         let id: Int?
@@ -147,8 +151,9 @@ struct ToastHost: View {
                 }
             }
         }
-        .padding(.top, stagePx.px(112 + stagePx.safe.top))
-        .padding(.trailing, stagePx.px((stagePx.compact ? 48 : 44) + stagePx.safe.trailing))
+        // Under the header: the status bar zoomed by the interface scale, below the cutout (ToastHost.kt `TOAST_TOP_GAP`)
+        .padding(.top, stagePx.px(ScreenInsets.header(.statusBar, textScale: stagePx.textScale, safeTop: stagePx.safe.top) + Self.topGap))
+        .padding(.trailing, stagePx.px((stagePx.compact ? Compact.margin : 44) + stagePx.safe.trailing))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .onChange(of: toasts.current?.id, initial: true) { _, _ in
             if let toast = toasts.current { ToastAnnouncement(toast).post() }

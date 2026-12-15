@@ -87,7 +87,10 @@ import Testing
         shell.press(.accept)
         #expect(shell.navigator.current == .settings)
         await shell.waitFor(SettingsScreen.initialFocus)
-        // From the first row Up reaches the navigation; Right goes on to Profile
+        // From the first row Up reaches the Search pill, level with the title at the content area's top (SettingsLayout.top), then
+        // the navigation; Right goes on to Profile
+        shell.press(.up)
+        #expect(shell.focused == "settings-search")
         shell.press(.up)
         #expect(shell.focused == "nav-settings")
         shell.press(.right)

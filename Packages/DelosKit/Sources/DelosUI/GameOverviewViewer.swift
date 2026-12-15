@@ -281,7 +281,10 @@ struct OverviewViewer: View {
                 .frame(width: stage.px(stage.width), height: stage.px(stage.height) - stage.px(tall ? 124 : 112), alignment: .bottom)
                 .transition(rise)
             closeButton
-                .position(x: stage.px(stage.width - 56 - 38), y: stage.px(40 + 38))
+                // At the content area's top (no status bar here: the rule's gap under the edge and the cutout, its focus growth
+                // counted; OverviewDock.kt `closeTop`)
+                .position(x: stage.px(stage.width - 56 - 38),
+                          y: stage.px(stage.contentArea(.edge, .edge, reach: FocusSpacing.reach(size: 76, scale: 1.08, outset: 0, ring: 0, ringScales: true)).top + 38))
                 .transition(drop)
             if OverviewDock.ringShown {
                 // One ring for close and the dock, as on Android (`OverviewDock.kt:715`, `OverviewViewer.kt:208-215`): it

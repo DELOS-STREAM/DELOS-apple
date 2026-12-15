@@ -304,23 +304,27 @@ struct DebugInfoScreen: View {
     private var content: some View {
         let compact = stage.compact
         let margin = compact ? SettingsLayout.margin(stage) : 150
-        let bottom = (compact ? SettingsLayout.bottom(scale: stage.textScale) : 110) + stage.safe.bottom
+        // The settings family's limits: the title at the content area's top, the list and the details above its bottom
+        // (DebugInfoScreen.kt · DebugLayout)
+        let top = SettingsLayout.area(stage).top
+        let bottom = SettingsLayout.bottom(stage)
+        let listTop = compact ? DebugLayout.compactListTop(stage) : top + DebugLayout.titleToList
         return ZStack(alignment: .topLeading) {
             Text(L("debug_title"))
                 .font(DelosFonts.unbounded(stage.tpx(46)))
                 .foregroundStyle(colors.text.color)
-                .offset(x: stage.px(margin + (compact ? 0 : stage.safe.leading)), y: stage.px((compact ? 108 : 124) + stage.safe.top))
+                .offset(x: stage.px(margin + (compact ? 0 : stage.safe.leading)), y: stage.px(top))
             if compact {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
                     DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll)
                         .frame(height: stage.px(HelpDockLayout.height(
-                            stageHeight: stage.height, rowsTop: 184 + stage.safe.top + 14 + SettingsLayout.sectionHeading,
+                            stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
                 .padding(.leading, stage.px(margin))
                 .padding(.trailing, stage.px(margin))
-                .padding(.top, stage.px(184 + stage.safe.top))
+                .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
@@ -329,7 +333,7 @@ struct DebugInfoScreen: View {
                 }
                 .padding(.leading, stage.px(margin + stage.safe.leading))
                 .padding(.trailing, stage.px(margin + stage.safe.trailing))
-                .padding(.top, stage.px(230 + stage.safe.top))
+                .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             }
         }
@@ -483,4 +487,13 @@ private struct DebugDetails: View {
             }
         }
     }
+}
+
+/// Where Debug info puts its list under the title, which starts at the settings family's content area top
+/// (``SettingsLayout/area(_:)``; DebugInfoScreen.kt · DebugLayout).
+enum DebugLayout {
+    static let titleToList = 106.0, compactTitleToList = 76.0
+
+    /// The compact list's top edge.
+    static func compactListTop(_ stage: Stage) -> Double { SettingsLayout.area(stage).top + compactTitleToList }
 }

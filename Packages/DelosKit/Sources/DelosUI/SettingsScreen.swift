@@ -238,7 +238,10 @@ struct SettingsScreen: View {
         let compact = stage.compact
         let left = compact ? SettingsLayout.margin(stage) : SettingsLayout.margin(stage) + stage.safe.leading
         let right = compact ? SettingsLayout.margin(stage) : SettingsLayout.margin(stage) + stage.safe.trailing
-        let bottom = SettingsLayout.bottom(scale: stage.textScale) + stage.safe.bottom
+        let bottom = SettingsLayout.bottom(stage)
+        let top = SettingsLayout.top(stage)
+        let tabsY = SettingsLayout.tabsY(stage)
+        let listTop = SettingsLayout.listTop(stage)
         let searchSize = SettingsLayout.searchSize(stage)
         return ZStack(alignment: .topLeading) {
             // A compact stage drops the title: the status bar and the selected tab say where this is
@@ -246,12 +249,13 @@ struct SettingsScreen: View {
                 Text(L("settings_screen_title"))
                     .font(DelosFonts.unbounded(stage.tpx(46)))
                     .foregroundStyle(colors.text.color)
-                    .offset(x: stage.px(left), y: stage.px(124 + stage.safe.top))
-                // Kept the same distance from the right edge as at 1920 (x 1530), so a wider or narrower stage moves it with the edge
+                    .offset(x: stage.px(left), y: stage.px(top))
+                // Kept the same distance from the right edge as at 1920 (x 1530), so a wider or narrower stage moves it with the edge;
+                // level with the title
                 FocusItem(id: Self.searchID, model: focus, clickCue: nil, action: openSearch) { focused in
                     PillButton(label: L("settings_screen_search"), icon: Symbols.search, focused: focused)
                 }
-                .offset(x: stage.px(stage.width - 390 - stage.safe.trailing), y: stage.px(SettingsLayout.searchY + stage.safe.top))
+                .offset(x: stage.px(stage.width - 390 - stage.safe.trailing), y: stage.px(top))
             }
             SettingsTabs(
                 selected: tab, focus: focus, collapse: compact || stage.width < SettingsLayout.fullTabsMinWidth,
@@ -269,7 +273,7 @@ struct SettingsScreen: View {
                 .frame(height: stage.targetPx(66))
                 .frame(maxWidth: .infinity)
                 .tvFocusSection()
-                .offset(y: stage.px((compact ? SettingsLayout.compactTabsY : SettingsLayout.wideTabsY) + stage.safe.top))
+                .offset(y: stage.px(tabsY))
             if compact {
                 // The search is a glass circle flush with the content's right edge, level with the tabs
                 FocusItem(id: Self.searchID, model: focus, clickCue: nil, action: openSearch) { focused in
@@ -278,18 +282,18 @@ struct SettingsScreen: View {
                 .accessibilityLabel(L("settings_screen_search"))
                 .offset(
                     x: stage.px(stage.width - right - searchSize),
-                    y: stage.px(SettingsLayout.compactTabsY + (SettingsLayout.tabsHeight - searchSize) / 2 + stage.safe.top))
+                    y: stage.px(tabsY + (SettingsLayout.tabsHeight - searchSize) / 2))
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
                     CompactHelpDock(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
                         .frame(height: stage.px(HelpDockLayout.height(
-                            stageHeight: stage.height, rowsTop: SettingsLayout.compactListTop + stage.safe.top + 14 + SettingsLayout.sectionHeading,
+                            stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
-                .padding(.top, stage.px(SettingsLayout.compactListTop + stage.safe.top))
+                .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
@@ -299,7 +303,7 @@ struct SettingsScreen: View {
                 }
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
-                .padding(.top, stage.px(SettingsLayout.listTop + stage.safe.top))
+                .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             }
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
@@ -1143,13 +1147,19 @@ private struct SettingSlider: View {
     }
 }
 
-/// What the settings screen places, in stage pixels (`SettingsLayout` of DELOS for Android).
+/// Where the settings screens put their title, tab row and list; the per-game screen reuses it 1:1. The vertical limits are the
+/// content area's (docs/DESIGN_SYSTEM.md L1–L2 of DELOS for Android; `SettingsScreen.kt · SettingsLayout`): the title (compact: the
+/// tab row) starts at its top, the list and the panel end at its bottom.
 enum SettingsLayout {
-    static let titleX = 150.0, tabsY = 206.0, listTop = 312.0
+    static let titleX = 150.0
     /// Under this stage width the labelled tabs do not fit: only the selected tab keeps its label.
     static let fullTabsMinWidth = 1760.0
-    /// A compact stage: the side margin floor, the tab row 24 px under the status bar and the list under it.
-    static let compactMargin = 48.0, compactTabsY = 128.0, compactListTop = 202.0
+    /// From the title's top to the tab row's, and from the tab row's top to the list's (the list's own top padding of 14 px is the
+    /// room to the tabs).
+    static let titleToTabs = 82.0, tabsToList = 106.0
+    /// A compact stage (small panels) drops the title: the side margin floor, the tab row at the content area's top and the list
+    /// this far under it.
+    static let compactMargin = Compact.margin, compactTabsToList = 74.0
     /// What a section's heading takes above its first row.
     static let sectionHeading = 44.0
     /// A compact row's height.
@@ -1157,24 +1167,34 @@ enum SettingsLayout {
     /// The tab row's height, the room between its R1 badge and the compact search circle (the circle's focus growth, its ring and
     /// 12 px), and what the compact search keeps at the right of its field for the count of the results.
     static let tabsHeight = 66.0, searchGap = 26.0, searchCountRoom = 300.0
-    /// The Search pill's top: centred with the title between the status bar and the tabs (owner, 2026-11-29: at 122 it sat
-    /// right on the tab row, over the About tab when the row is collapsed).
-    static let searchY = 108.0
-    /// On tvOS the tabs are items of the focus right under the Search pill (``FocusSpacing``): between the pill's reach
-    /// (76 px growing by 8 % with its 4 px ring 4 px out, inside its scale: 11.68) and a tab's (66 px growing by 6 % with its
-    /// 3 px ring 3 px out, inside its scale: 8.34) there is the clearance, so the row comes down to ``tvTabsY`` there; the
-    /// list's first row (at ``listTop`` and 14 px of padding) still clears the tabs' reach. Elsewhere the tabs are never
-    /// focused and stay at ``tabsY``.
+    /// On tvOS the tabs are items of the focus right under the Search pill, which stands level with the title (``FocusSpacing``):
+    /// between the pill's reach (76 px growing by 8 % with its 4 px ring 4 px out, inside its scale: 11.68) and a tab's (66 px
+    /// growing by 6 % with its 3 px ring 3 px out, inside its scale: 8.34) there is the clearance, so the row stands
+    /// ``tvTitleToTabs`` under the title there; the list's first row (``tabsToList`` lower and 14 px of padding) still clears the
+    /// tabs' reach. Elsewhere the tabs are never focused and stand ``titleToTabs`` under the title.
     static let searchTabsGap = 30.0
-    static let tvTabsY = searchY + FocusSpacing.pillHeight + searchTabsGap
-    /// Where the tab row of a stage that is not compact goes on this platform.
-    static var wideTabsY: Double {
+    static let tvTitleToTabs = FocusSpacing.pillHeight + searchTabsGap
+    /// The tab row's distance under the title on a stage that is not compact, on this platform.
+    static var wideTitleToTabs: Double {
         #if os(tvOS)
-        tvTabsY
+        tvTitleToTabs
         #else
-        tabsY
+        titleToTabs
         #endif
     }
+
+    /// The settings family's content area: the status bar above, the hint bar below.
+    static func area(_ stage: Stage) -> ContentArea { stage.contentArea(.statusBar, .hintBar) }
+
+    /// The top of the title, level with the Search pill (and of the compact tab row, which has no title above it). The header holds
+    /// focusable pills (Search, Reset all, the compact circles, the tabs on a TV), so their focus reach is counted too (L3).
+    static func top(_ stage: Stage) -> Double { area(stage).top + FocusSpacing.pillReach() }
+
+    /// The tab row's top: under the title, or at the content area's top on a compact stage.
+    static func tabsY(_ stage: Stage) -> Double { top(stage) + (stage.compact ? 0 : wideTitleToTabs) }
+
+    /// The list's top edge.
+    static func listTop(_ stage: Stage) -> Double { tabsY(stage) + (stage.compact ? compactTabsToList : tabsToList) }
     /// The gap between two rows of a settings list (Settings, the per-app settings, the debug info, the search's results, the
     /// side menu), ``FocusSpacing``: the focused row's plate is the row grown by 1 % on every side
     /// (``SettingsPlateGeometry``) and its content lifts by 2 %, for rows up to ``rowMaxHeight`` (impact chips, or a note on
@@ -1194,8 +1214,8 @@ enum SettingsLayout {
     /// its scaled padding when that is more. The dock under the list leaves room for three of them (`SettingsLayout.tallRow`).
     static func tallRow(_ stage: Stage) -> Double { max(120 * stage.compactScale, 64.2 * stage.textScale + 28 * stage.compactScale) }
 
-    /// The room kept free at the bottom for the hint bar, which grows with the interface scale ([scale]: 1 = 100 %).
-    static func bottom(scale: Double) -> Double { 96 + (scale - 1) * 92 }
+    /// The room kept free at the bottom: the content area's bottom limit (the hint bar, the cutout and the gap).
+    static func bottom(_ stage: Stage) -> Double { area(stage).bottom }
 }
 
 /// The help dock under a compact settings list (`HelpDockLayout` of DELOS for Android).

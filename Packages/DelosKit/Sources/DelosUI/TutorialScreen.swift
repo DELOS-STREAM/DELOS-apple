@@ -432,8 +432,9 @@ struct TutorialScreen: View {
             }) + [skipOne]
         }
         if let list {
-            HintBar(hints: ShellHints.adapt(list, to: ControllerGlyphs.shared.kind, remote: ControllerGlyphs.shared.remote)) { _ in skip() }
-                .padding(.bottom, stage.px(24))
+            // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.pageHintBar holds its height (TutorialScreen.kt
+            // · TutorialHints)
+            PageHintBar(hints: ShellHints.adapt(list, to: ControllerGlyphs.shared.kind, remote: ControllerGlyphs.shared.remote)) { _ in skip() }
         }
     }
 }
@@ -496,8 +497,8 @@ private struct InputPage: View {
         .modifier(TutorialEntrance(value: $entrance))
     }
 
-    /// The fit of the content area (Android `InputPage`'s SubcomposeLayout): no status bar here, the hint bar (24 + 92 + the
-    /// safe area) below, ``CenterColumnLayout/margin`` clear of both. Text is measured with Core Text at its drawn size.
+    /// The fit of the content area (Android `InputPage`'s SubcomposeLayout, `TutorialScreen.kt · InputPage`): no status bar here,
+    /// the page's own hint bar below (``Stage/contentArea(_:_:reach:)``, L1–L2). Text is measured with Core Text at its drawn size.
     private func fitted() -> TutorialInputFit.Fit {
         let unit = stage.scale
         func height(_ text: String, _ font: CTFont, width: Double) -> Double {
@@ -509,9 +510,8 @@ private struct InputPage: View {
             + height(L("tutorial_input_note"), DelosFonts.figtreeFont(stage.tpx(30)), width: noteWidth)
         let cards = [(L("tutorial_controller"), L("tutorial_controller_note"))] + (showsTouch ? [(L("tutorial_touch"), L("tutorial_touch_note"))] : [])
         let titleFont = TutorialChoiceCard.titleFont(stage), noteFont = TutorialChoiceCard.noteFont(stage)
-        let top = stage.safe.top + CenterColumnLayout.margin
-        let bottom = 24 + 92 + stage.safe.bottom + CenterColumnLayout.margin
-        return TutorialInputFit.fit(areaTop: top, areaHeight: stage.height - top - bottom, text: text) { width in
+        let area = stage.contentArea(.edge, .pageHintBar)
+        return TutorialInputFit.fit(areaTop: area.top, areaHeight: stage.height - area.top - area.bottom, text: text) { width in
             cards.map { height($0.0, titleFont, width: width) + 12 + height($0.1, noteFont, width: width) }.max() ?? 0
         }
     }
@@ -532,12 +532,11 @@ private struct InputPagePlacement: ViewModifier {
                 .padding(.top, stage.px(fit.top))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
+            // Centred in the content area (L1–L2): no status bar above, the page's own hint bar below (TutorialScreen.kt · InputPage)
             content
-                .padding(.top, stage.px(40))
-                // Clear of the hint bar
-                .padding(.bottom, stage.px(130))
-                .padding(.horizontal, stage.px(48))
+                .padding(.horizontal, stage.px(Compact.margin))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentAreaPadding(.edge, .pageHintBar)
         }
     }
 }

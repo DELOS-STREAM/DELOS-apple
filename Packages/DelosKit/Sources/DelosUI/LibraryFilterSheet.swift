@@ -64,8 +64,8 @@ struct LibraryFilterSheet: View {
         let genreCounts = LibraryFilter.genreCounts(games)
         let themeCounts = LibraryFilter.themeCounts(games)
         let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
-        // 820 at 1080: a taller stage gives the chips more room, a shorter one less (the compact one keeps clear of the bars)
-        let maxHeight = max(stage.height - (stage.compact ? 220 : 260), 0)
+        // The content area's height (FilterModal.kt, L1–L2): a taller stage gives the chips more room, a shorter one less
+        let maxHeight = stage.contentArea().height
         // The header, the footer and the panel's padding stay; the chips scroll in what is left (points)
         let chrome = headerHeight + footerHeight + stage.px(44 * k) + stage.px(44)
         let scrollMax = max(stage.px(maxHeight) - chrome, 0)
@@ -157,7 +157,7 @@ struct LibraryFilterSheet: View {
         .padding(.horizontal, stage.px(40))
         .padding(.top, stage.px(44 * k))
         .padding(.bottom, stage.px(44))
-        .frame(width: stage.px(stage.compact ? stage.width - 2 * 48 : min(1240, stage.width - 60)))
+        .frame(width: stage.px(stage.compact ? stage.width - 2 * Compact.margin : min(1240, stage.width - 60)))
         .background {
             GlassShape(shape, tint: colors.surface3, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))

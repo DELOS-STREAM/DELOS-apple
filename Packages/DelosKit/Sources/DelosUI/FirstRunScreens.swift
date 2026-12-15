@@ -148,7 +148,7 @@ enum AvatarGridLayout {
     static func columns(_ stage: Stage) -> Int {
         // A stage that is not compact keeps the eight columns and scrolls sideways when they do not fit (`ScrollRow`)
         guard stage.compact else { return 8 }
-        let room = stage.width - 2 * (CenterColumnLayout.margin + max(stage.safe.leading, stage.safe.trailing))
+        let room = stage.width - 2 * CenterColumnLayout.side(stage)
         let gap = columnGap(stage), width = cell * stage.compactScale
         let fit = Int(((room + gap) / (width + gap)).rounded(.down))
         return min(4, max(fit, 2))

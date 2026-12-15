@@ -137,8 +137,8 @@ struct DeviceDetailsScreen: View {
     var body: some View {
         DeviceDetailsPage(title: L("device_details_title"), note: L("device_details_note"), details: details, focus: focus, onOk: onOk)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, stage.px(96))
-            .padding(.bottom, stage.px(110))
+            // Centred in the content area (L1–L3), the OK button's focus ring counted (DeviceDetailsScreen.kt)
+            .contentAreaPadding(reach: FocusSpacing.pillReach())
             .entranceScope()
             .onAppear { focus.focus(AnyHashable(DeviceDetailsPage.okID)) }
     }
