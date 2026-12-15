@@ -18,6 +18,8 @@ enum TutorialInputFit {
     static let cardCorner = 40.0
     static let cardPadding = 48.0
     static let cardIcon = 150.0
+    /// The least a side-by-side card's icon gives way to its text at card scale 1: half its size at interface size 1.
+    static let cardIconMin = cardIcon / 2
 
     /// Heading under the kicker, note under the heading, cards under the note.
     static let gapTitle = 18.0
@@ -33,11 +35,14 @@ enum TutorialInputFit {
     static let focusRing = 10.0
     static func reach(_ size: Double) -> Double { (focusScale - 1) * size / 2 + focusScale * focusRing }
 
-    /// [card] scales the cards and their icons; [block] the whole block; [top] is where the block starts.
+    /// [card] scales the cards and their icons; [block] the whole block; [top] is where the block starts; [icon] is the side-by-side
+    /// card's icon at card scale 1 as a share of its full size (``cardIcon`` × the interface size), under 1 where the card's text
+    /// needs the room.
     struct Fit: Equatable {
         let card: Double
         let block: Double
         let top: Double
+        var icon = 1.0
     }
 
     /// The block's height at card scale [card]: [text] is the kicker, heading and note together, without their gaps.
@@ -46,9 +51,12 @@ enum TutorialInputFit {
     }
 
     /// The fit for a content area from [areaTop], [areaHeight] tall. [cardText] is the tallest card's title and note at a text
-    /// width (the card's inner width); it grows as the width shrinks, so the icon gap shrinks with the card scale.
-    static func fit(areaTop: Double, areaHeight: Double, text: Double, cardText: (Double) -> Double) -> Fit {
-        func gap(_ card: Double) -> Double { (cardHeight - 2 * cardPadding - cardIcon) * card - cardText((cardWidth - 2 * cardPadding) * card) }
+    /// width (the card's inner width); it grows as the width shrinks, so the icon gap shrinks with the card scale. [icon] is the icon
+    /// as drawn at card scale 1 (``cardIcon`` × the interface size): where the full-size card's text comes within ``iconGap`` of it,
+    /// it gives way first, down to ``cardIconMin`` (Android TutorialInputFit.kt, Fable's audit #5).
+    static func fit(areaTop: Double, areaHeight: Double, text: Double, icon: Double, cardText: (Double) -> Double) -> Fit {
+        let glyph = max(min(icon, cardHeight - 2 * cardPadding - cardText(cardWidth - 2 * cardPadding) - iconGap), min(icon, cardIconMin))
+        func gap(_ card: Double) -> Double { (cardHeight - 2 * cardPadding - glyph) * card - cardText((cardWidth - 2 * cardPadding) * card) }
         // The block grows linearly with the card scale: the ring's fixed part plus the card and its growth per unit of scale
         let ring = reach(0)
         var card = min((areaHeight - text - gapTitle - gapNote - gapCards - ring) / (cardHeight + reach(cardHeight) - ring), 1)
@@ -61,7 +69,9 @@ enum TutorialInputFit {
             }
             card = high
         }
-        return place(areaTop: areaTop, areaHeight: areaHeight, height: blockHeight(text: text, card: card), card: card)
+        var fit = place(areaTop: areaTop, areaHeight: areaHeight, height: blockHeight(text: text, card: card), card: card)
+        fit.icon = glyph / icon
+        return fit
     }
 
     /// A block [height] tall centred in the area, scaled down as a whole where it is taller.

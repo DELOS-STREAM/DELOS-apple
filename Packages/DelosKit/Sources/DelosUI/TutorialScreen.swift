@@ -482,13 +482,13 @@ private struct InputPage: View {
             layout {
                 FocusItem(id: "input-pad", model: focus, action: { onPick(false) }) { focused in
                     TutorialChoiceCard(title: L("tutorial_controller"), note: L("tutorial_controller_note"), icon: ControllerGlyphs.shared.remote?.deviceIcon ?? Symbols.sportsEsports,
-                                       badge: badge, focused: focused, scale: fit.card, stack: stack?.cards[0])
+                                       badge: badge, focused: focused, scale: fit.card, stack: stack?.cards[0], iconShare: fit.icon)
                 }
                 .tutorialStagger(entrance, 260, rise: 60)
                 if showsTouch {
                     FocusItem(id: "input-touch", model: focus, action: { onPick(true) }) { focused in
                         TutorialChoiceCard(title: L("tutorial_touch"), note: L("tutorial_touch_note"), icon: Symbols.touchApp, badge: nil,
-                                           focused: focused, scale: fit.card, stack: stack?.cards[1])
+                                           focused: focused, scale: fit.card, stack: stack?.cards[1], iconShare: fit.icon)
                     }
                     .tutorialStagger(entrance, 360, rise: 60)
                 }
@@ -540,7 +540,9 @@ private struct InputPage: View {
         let cards = [(L("tutorial_controller"), L("tutorial_controller_note"))] + (showsTouch ? [(L("tutorial_touch"), L("tutorial_touch_note"))] : [])
         let titleFont = TutorialChoiceCard.titleFont(stage), noteFont = TutorialChoiceCard.noteFont(stage)
         let area = stage.contentArea(.edge, .pageHintBar)
-        return TutorialInputFit.fit(areaTop: area.top, areaHeight: stage.height - area.top - area.bottom, text: text) { width in
+        // The icon is a glyph: it grows with the interface size like text
+        return TutorialInputFit.fit(areaTop: area.top, areaHeight: stage.height - area.top - area.bottom, text: text,
+                                    icon: TutorialInputFit.cardIcon * stage.textScale) { width in
             cards.map { height($0.0, titleFont, width: width) + TutorialInputFit.textGap + height($0.1, noteFont, width: width) }.max() ?? 0
         }
     }

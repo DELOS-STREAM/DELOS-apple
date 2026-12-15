@@ -353,6 +353,8 @@ struct TutorialChoiceCard: View {
     var scale = 1.0
     /// A compact stage's stacked card: its size and the icon beside the text (``TutorialInputFit/stack(width:icon:cards:scale:)``).
     var stack: TutorialInputFit.StackCard? = nil
+    /// The side-by-side icon's share of its full size where the card's text needs its room (``TutorialInputFit/Fit/icon``).
+    var iconShare = 1.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -383,7 +385,7 @@ struct TutorialChoiceCard: View {
                     .frame(width: stage.px(stack.icon.right - stack.icon.left), height: stage.px(stack.icon.bottom - stack.icon.top))
                     .offset(x: stage.px(stack.icon.left), y: stage.px(stack.icon.top))
             } else {
-                SymbolView(symbol: icon, size: TutorialInputFit.cardIcon * scale, color: focused ? colors.accent : colors.text2, filled: focused)
+                SymbolView(symbol: icon, size: TutorialInputFit.cardIcon * scale * iconShare, color: focused ? colors.accent : colors.text2, filled: focused)
                     .padding(padding)
             }
             if let badge {
