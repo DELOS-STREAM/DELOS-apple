@@ -106,7 +106,10 @@ private final class FakeBackend: PointerLockBackend {
     private let leftControl = 0xE0, leftShift = 0xE1, leftOption = 0xE2, rightControl = 0xE4, rightShift = 0xE5
     private let rightOption = 0xE6
 
-    @Test func mWithControlOptionAndShiftCompletesTheChord() {
+    // Android StreamMenuKeyboardTest `Ctrl Shift M opens the menu`, `the old Ctrl Alt Shift M still opens it`
+    @Test func mWithControlAndShiftCompletesTheChordOptionToo() {
+        #expect(MenuKeyShortcut.completesChord(usage: 0x10, held: [leftControl, leftShift]))
+        #expect(MenuKeyShortcut.completesChord(usage: 0x10, held: [rightControl, rightShift]))
         #expect(MenuKeyShortcut.completesChord(usage: 0x10, held: [leftControl, leftOption, leftShift]))
         #expect(MenuKeyShortcut.completesChord(usage: 0x10, held: [rightControl, rightOption, rightShift]))
         #expect(MenuKeyShortcut.completesChord(usage: 0x10, held: [leftControl, rightOption, leftShift, 0x04]))
@@ -116,12 +119,14 @@ private final class FakeBackend: PointerLockBackend {
 
     @Test func anIncompleteChordOrAnotherKeyDoesNot() {
         #expect(!MenuKeyShortcut.completesChord(usage: 0x10, held: []))
+        // AltGr is Control + Option on European layouts: without Shift it is typing
         #expect(!MenuKeyShortcut.completesChord(usage: 0x10, held: [leftControl, leftOption]))
-        #expect(!MenuKeyShortcut.completesChord(usage: 0x10, held: [leftControl, leftShift]))
         #expect(!MenuKeyShortcut.completesChord(usage: 0x10, held: [leftOption, leftShift]))
-        #expect(!MenuKeyShortcut.completesChord(usage: 0x11, held: [leftControl, leftOption, leftShift]))
-        // The Command key (0xE3) is the PC's Windows key and no part of the chord
+        #expect(!MenuKeyShortcut.completesChord(usage: 0x10, held: [leftShift]))
+        #expect(!MenuKeyShortcut.completesChord(usage: 0x11, held: [leftControl, leftShift]))
+        // The Command key (0xE3) is the PC's Windows key: never with it
         #expect(!MenuKeyShortcut.completesChord(usage: 0x10, held: [0xE3, leftOption, leftShift]))
+        #expect(!MenuKeyShortcut.completesChord(usage: 0x10, held: [leftControl, leftShift, 0xE3]))
     }
 }
 
