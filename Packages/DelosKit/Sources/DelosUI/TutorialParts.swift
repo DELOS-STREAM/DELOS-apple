@@ -582,9 +582,24 @@ struct TutorialChoiceCard: View {
         .frame(width: stage.px(stack?.width ?? TutorialInputFit.cardWidth * scale),
                height: stage.px(stack?.height ?? TutorialInputFit.cardHeight * scale))
         .clipShape(shape)
+        // The focus glow round the card only (`focusEffects`), over the backdrop and outside the card: under it, Liquid Glass
+        // would take the glow's colour in and fill the card with the accent, where Android keeps the card dark and lights only its
+        // ring, a faint pool and the icon
+        .overlay {
+            shape.fill(colors.glow.color)
+                .blur(radius: stage.px(30))
+                .mask {
+                    ZStack {
+                        Rectangle().fill(.black).padding(-stage.px(120))
+                        shape.fill(.black).blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
+                }
+                .opacity(focused ? 1 : 0)
+                .allowsHitTesting(false)
+        }
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         .overlay(shape.inset(by: -stage.px(6)).stroke(colors.accent.color, lineWidth: stage.px(4)).opacity(focused ? 1 : 0))
-        .shadow(color: focused ? colors.glow.color : .clear, radius: stage.px(30))
         .scaleEffect(focused ? 1.05 : 1)
         .animation(Motion.spring(Motion.focus), value: focused)
     }
