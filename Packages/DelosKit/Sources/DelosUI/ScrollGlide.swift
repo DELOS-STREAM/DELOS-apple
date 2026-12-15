@@ -147,6 +147,10 @@ final class ScrollGlide: NSObject {
 
     var isGliding: Bool { link != nil }
 
+    /// Points the running glide still has to go (positive: forward): where the scroll view comes to rest, relative to where the
+    /// glide has put it (Android `FocusScroller.remaining`).
+    var remaining: Double { link == nil ? 0 : spring.remaining }
+
     /// Whether the player scrolls the scroll view in [phase]: a finger drags or flicks it, or the trackpad's two fingers or a
     /// wheel move it with their momentum. The player's scroll owns the scroll view: the glide stops for it.
     nonisolated static func isPlayers(_ phase: ScrollPhase) -> Bool {

@@ -941,7 +941,7 @@ struct GameOverview: View {
             .padding(.horizontal, stage.px(side))
             .padding(.vertical, stage.px(24))
         }
-        .scrollPosition($similarPosition)
+        .anchoredRow(similarRow, position: $similarPosition)
         .scrollClipDisabled()
         .overviewAnchorRow()
         .padding(.horizontal, -stage.px(side))
@@ -949,11 +949,12 @@ struct GameOverview: View {
             guard kind != .pointer, kind != .touch, !session.focus.pointerMoved,
                   let id = now as? String, id.hasPrefix("ov-similar-"),
                   let index = Int(id.dropFirst("ov-similar-".count)) else { return }
-            OverviewAnchorRow.step(position: $similarPosition, x: stage.px(Double(index) * (SimilarCover.width * layout.pictureScale(stage) + OverviewSpacing.similarGap)), reduced: reduced)
+            similarRow.anchor(at: stage.px(Double(index) * (SimilarCover.width * layout.pictureScale(stage) + OverviewSpacing.similarGap)), unit: stage.scale, reduced: reduced)
         }
     }
 
     @State private var similarPosition = ScrollPosition(x: 0)
+    @State private var similarRow = RowAnchor()
 
     private var credit: some View {
         HStack(spacing: stage.px(10)) {
@@ -1465,6 +1466,7 @@ private struct OverviewCarousel: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.overviewLayout) private var layout
     @State private var position = ScrollPosition(x: 0)
+    @State private var row = RowAnchor()
 
     var body: some View {
         let side = layout.side + stage.safe.leading
@@ -1487,7 +1489,7 @@ private struct OverviewCarousel: View {
             .padding(.top, stage.px(24))
             .padding(.bottom, stage.px(30))
         }
-        .scrollPosition($position)
+        .anchoredRow(row, position: $position)
         .scrollClipDisabled()
         .overviewAnchorRow()
         .padding(.horizontal, -stage.px(side))
@@ -1508,10 +1510,10 @@ private struct OverviewCarousel: View {
         }
     }
 
-    /// The focused thumbnail glides to the row's start (150 px in, the previous one peeking into the fade), as the
-    /// dashboard's covers do; the row clamps at its end.
+    /// The focused thumbnail glides to the row's start (150 px in, the previous one peeking into the fade) as an anchored row
+    /// (``RowAnchor``), as the dashboard's covers do; the row aims no further than its end.
     private func reveal(_ index: Int, animated: Bool = true) {
-        OverviewAnchorRow.step(position: $position, x: stage.px(Double(index) * (OverviewSpacing.mediaWidth * layout.pictureScale(stage) + OverviewSpacing.mediaGap)), reduced: reduced || !animated)
+        row.anchor(at: stage.px(Double(index) * (OverviewSpacing.mediaWidth * layout.pictureScale(stage) + OverviewSpacing.mediaGap)), unit: stage.scale, reduced: reduced || !animated)
     }
 
     private func thumb(_ item: OverviewContent.Media, tall: Bool) -> some View {
@@ -1921,16 +1923,6 @@ extension OverviewMotion {
     static func swipeOpacity(_ share: Double) -> Double {
         let u = min(max((share - 0.5) / 0.5, 0), 1)
         return 1 - 0.3 * u * u * (3 - 2 * u)
-    }
-}
-
-/// The overview's horizontal rows (Screenshots and videos, Similar games) move like the dashboard's covers: each step of
-/// the arrows or the D-pad glides the focused item to the row's start (its content inset, 150 px) in 200 ms
-/// (`cubic-bezier(.33, 1, .68, 1)`), the row clamping at its end; the ends fade as the dashboard's row's do.
-enum OverviewAnchorRow {
-    @MainActor static func step(position: Binding<ScrollPosition>, x: Double, reduced: Bool) {
-        if reduced { position.wrappedValue.scrollTo(x: x) }
-        else { withAnimation(.timingCurve(0.33, 1, 0.68, 1, duration: 0.2)) { position.wrappedValue.scrollTo(x: x) } }
     }
 }
 

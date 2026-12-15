@@ -613,6 +613,8 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     @State private var pressed = false
     @State private var release: Task<Void, Never>?
     @Environment(\.modalFocus) private var modalFocus
+    /// The anchored row the item sits in (a long press opens its menu where the item comes to rest).
+    @Environment(\.anchoredRow) private var anchoredRow
     @State private var activation = PendingFocusActivation()
     /// This drawing of the item in the model's registry (``FocusModel/unregister(_:owner:)``).
     @State private var owner = FocusOwner()
@@ -802,6 +804,8 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { geometry in
                 model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip,
                                owner: ObjectIdentifier(owner), action: pressAction)
+                // What the item's anchored row still glides at this layout, which this frame is of (a long press's menu)
+                anchoredRow?.laidOut(AnyHashable(id))
             }
             .onDisappear { activation.cancel(); model.unregister(AnyHashable(id), owner: ObjectIdentifier(owner)) }
             .contentShape(Rectangle())
@@ -853,7 +857,29 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
                 model.focus(key)
                 if hadFocus {
                     layers?.openContextMenu(of: model)
+                } else if let row = anchoredRow {
+                    // In an anchored row the focus glides the item to its place (RowAnchor): the menu opens at once where the item
+                    // will rest, its frame at the last layout moved back by what the row still glides from there, and the item lands
+                    // under it (Android Focus.kt focusEffects, AnchorRow.menuRest); menuSettleMax only guards a step that never comes
+                    let before = row.steps
+                    Task { @MainActor in
+                        let clock = ContinuousClock(), end = clock.now + AnchorRow.menuSettleMax
+                        var frames = 0
+                        while true {
+                            let laid = row.laid[key]
+                            let rest = AnchorRow.menuRest(asked: row.steps > before, laidOut: (laid?.steps ?? 0) > before,
+                                                          restAtLayout: laid?.rest ?? 0, restNow: row.remaining, frames: frames)
+                            if rest != nil || clock.now >= end {
+                                guard model.focused == key else { return }
+                                layers?.openContextMenu(of: model, shift: -(rest ?? 0))
+                                return
+                            }
+                            try? await Task.sleep(for: .milliseconds(16))
+                            frames += 1
+                        }
+                    }
                 } else {
+                    // A list's margin scroll: the menu opens once the item stands still (at most 0.9 s, 4 still frames)
                     Task { @MainActor in
                         await model.settled(key)
                         guard model.focused == key else { return }

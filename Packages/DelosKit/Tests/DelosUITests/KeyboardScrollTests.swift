@@ -169,8 +169,9 @@ final class LibraryRow {
         return positions
     }
 
+    /// A TV's anchored-row step (``AnchorRow/tvPace``; off a TV the rows take the filter's ``GlideSpring/Pace/list``).
     @Test func aStepOfTheLibraryEasesInAndLandsExactlyWithinItsSettleTime() {
-        let positions = run(LibraryScroll.pace, distance: 400, seconds: 0.5)
+        let positions = run(AnchorRow.tvPace, distance: 400, seconds: 0.5)
         // It starts from rest: the first frame moves under 2 % of the step, and nothing ever goes back or beyond
         #expect(positions[0] > 0 && positions[0] < 8)
         #expect(zip(positions, positions.dropFirst()).allSatisfy { $0 <= $1 })
@@ -184,7 +185,7 @@ final class LibraryRow {
     @Test func aHeldArrowIsOneGlideWithoutAStopAtAnyStep() {
         // The press, then a repeat every 50 ms, each one cover (400 points) further
         let repeats = (1...10).map { (0.05 * Double($0), 400.0) }
-        var spring = GlideSpring(pace: LibraryScroll.pace)
+        var spring = GlideSpring(pace: AnchorRow.tvPace)
         spring.retarget(distance: 400)
         var position = 0.0, target = 400.0, moves: [Double] = []
         for frame in 0..<72 {

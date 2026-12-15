@@ -72,6 +72,8 @@ struct InfoRow<Facts: View, Tags: View>: View {
     /// ``Motion/infoInDelay``, ``Motion/fade``) and the badges glide to their new x on ``geometrySpring``; with reduced motion they only
     /// fade (InfoBar.kt `badgesX`, HomeScreen.kt `ShownInfo`). Nil: the row just shows its content.
     var identity: AnyHashable? = nil
+    /// Which way the change slides (``Motion/infoTravel(from:to:slides:)``; 0: the fade alone).
+    var travel = 0
     @ViewBuilder let facts: () -> Facts
     @ViewBuilder let tags: () -> Tags
     @Environment(\.stage) private var stage
@@ -103,7 +105,7 @@ struct InfoRow<Facts: View, Tags: View>: View {
     @ViewBuilder private func fading<V: View>(_ content: V) -> some View {
         if let identity {
             ZStack(alignment: .topLeading) {
-                content.id(identity).transition(InfoFade.transition)
+                content.id(identity).transition(.directionalFadeThrough(travel: travel, distance: stage.px(Motion.infoSlide)))
             }
             .animation(InfoFade.animation, value: identity)
         } else {
@@ -236,9 +238,21 @@ enum StatLines {
 /// The fade-through of Home's info row (``Motion/infoOut``, ``Motion/infoInDelay``, ``Motion/fade``, on the CSS ease).
 enum InfoFade {
     static let animation = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
-    static var transition: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000).delay(Motion.infoInDelay / 1000)),
-            removal: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.infoOut / 1000)))
+}
+
+extension AnyTransition {
+    /// Directional fade-through (docs/DESIGN_SYSTEM.md Patterns; Android `ui/MotionKit.kt · directionalFadeThrough`): the old
+    /// content fades out in ``Motion/infoOut`` while sliding [distance] points against the move, the new one fades in over
+    /// ``Motion/fade`` after ``Motion/infoInDelay`` while arriving from the side the focus went to over ``Motion/titleIn`` on
+    /// ``Motion/titleEase``. [travel]: ``Motion/infoTravel(from:to:slides:)``; 0 is the fade alone.
+    static func directionalFadeThrough(travel: Int, distance: Double) -> AnyTransition {
+        let ease = { (ms: Double) in Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000) }
+        let fadeIn = AnyTransition.opacity.animation(ease(Motion.fade).delay(Motion.infoInDelay / 1000))
+        let fadeOut = AnyTransition.opacity.animation(ease(Motion.infoOut))
+        guard travel != 0 else { return .asymmetric(insertion: fadeIn, removal: fadeOut) }
+        let slide = distance * Double(travel)
+        let slideIn = AnyTransition.offset(x: slide).animation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.titleIn / 1000))
+        let slideOut = AnyTransition.offset(x: -slide).animation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.infoOut / 1000))
+        return .asymmetric(insertion: fadeIn.combined(with: slideIn), removal: fadeOut.combined(with: slideOut))
     }
 }

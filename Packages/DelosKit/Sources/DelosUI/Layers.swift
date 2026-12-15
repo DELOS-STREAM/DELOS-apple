@@ -113,11 +113,12 @@ final class Layers {
 
     var isOpen: Bool { layer != nil }
 
-    /// Opens the context menu of the focused item of [model] at its frame; false when it has none.
+    /// Opens the context menu of the focused item of [model] at its frame; false when it has none. [shift]: points the item's
+    /// frame moves along the row before it rests (a long press in an anchored row, ``AnchorRow/menuRest``).
     @discardableResult
-    func openContextMenu(of model: FocusModel) -> Bool {
+    func openContextMenu(of model: FocusModel, shift: Double = 0) -> Bool {
         guard let (menu, frame) = model.contextMenu() else { return false }
-        open(.context(menu, anchor: frame), focus: Self.rowID(menu.initialRow))
+        open(.context(menu, anchor: frame.offsetBy(dx: shift, dy: 0)), focus: Self.rowID(menu.initialRow))
         return true
     }
 

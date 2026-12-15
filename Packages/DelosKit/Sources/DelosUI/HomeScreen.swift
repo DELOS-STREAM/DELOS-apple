@@ -845,12 +845,6 @@ enum LibraryScroll {
         guard let old else { return .place(to: new) }
         return LibraryWrap.isWrap(from: old, to: new, count: count) ? .wrap : .follow(to: new)
     }
-
-    /// The row's glide (``ScrollGlide``): a critically damped spring that settles within 2 % in 250 ms. Android's row
-    /// restarts a 200 ms ease-out (`FastScroll`) at every step, which starts at full speed; this one is retargeted by every
-    /// step and keeps the row's speed, so a single press eases in and out over about the same time (90 % after 167 ms,
-    /// Android's after 107 ms) and the steps of a held arrow join into one glide at a steady pace instead of a hop per step.
-    static let pace = GlideSpring.Pace.fixed(settle: 0.25)
 }
 
 /// The covers of a state of the context menu: the ones beside the focused cover idle slightly muted
@@ -893,9 +887,11 @@ struct GameLibrary: View {
     @Environment(\.overviewDescent) private var descent
     @State private var position = ScrollPosition(edge: .leading)
     /// The glide of the focus steps (the wrap is an animation of its own).
-    @State private var follow = ScrollGlide(pace: LibraryScroll.pace)
+    @State private var follow = RowAnchor()
     /// Where the focused game stood, for the one that takes its place when it disappears.
     @State private var lastIndex = 0
+    /// Which way Home's title and info row slide for the focused game (``Motion/infoTravel(from:to:slides:)``).
+    @State private var infoTravel = 0
     /// The row faded out for a moment while a long wrap jumps close to the other end.
     @State private var rowAlpha = 1.0
     /// The overshoot at the end of a wrap, stage pixels.
@@ -925,7 +921,7 @@ struct GameLibrary: View {
             GameInfo(hostID: hostID, app: focused, pcName: host?.name ?? "", running: running == focused.id,
                      virtualDisplay: VirtualDisplayChip.shows(app: focused, support: host?.virtualDisplay),
                      playtime: actions.playtime(hostID: hostID, appID: focused.id), metrics: metrics,
-                     titleAway: descent.active)
+                     titleAway: descent.active, travel: infoTravel)
                 .padding(.leading, stage.px(metrics.infoStart))
                 .padding(.top, stage.px(metrics.titleTop))
                 // Behind an open context menu the info block dims to 40 %
@@ -951,7 +947,9 @@ struct GameLibrary: View {
             // scroll view by themselves, on top of the focus (owner's iPad with a Magic Keyboard: a crawl, then the
             // focus ran off the screen); the content switches the scroll view's own keyboard scrolling off
             .focusable(false)
-            .scrollGlide(follow, axis: .horizontal, position: $position)
+            // The anchored row (AnchorRow.swift, Android RowAnchor): the focus steps glide on the library filter's spring and a
+            // long-pressed cover opens its menu where it will rest
+            .anchoredRow(follow, position: $position)
             // The ends fade where covers go on behind them, so the first and the last cover's ring and glow stay whole; the
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
@@ -972,6 +970,12 @@ struct GameLibrary: View {
             #endif
             .onChange(of: focusedIndex) { old, now in
                 guard let now else { return }
+                // Which way the title and the info row slide: along the focus's move, not with reduced motion or on a TV
+                #if os(tvOS)
+                infoTravel = 0
+                #else
+                infoTravel = Motion.infoTravel(from: old ?? -1, to: now, slides: !reduceMotion)
+                #endif
                 lastIndex = now
                 actions.rememberHomeGame(hostID: hostID, appID: apps[now].id)
                 // One focus step, one scroll target: this is the only thing that scrolls the row besides the player's own
@@ -993,7 +997,7 @@ struct GameLibrary: View {
                     if reduceMotion {
                         scroll(to: index, animation: nil)
                     } else {
-                        follow.glide(to: stage.px(HomeMetrics(stage: stage).covers.itemStart(index)), unit: stage.scale)
+                        follow.anchor(at: stage.px(HomeMetrics(stage: stage).covers.itemStart(index)), unit: stage.scale, reduced: false)
                     }
                 }
             }
@@ -1041,7 +1045,7 @@ struct GameLibrary: View {
     /// Scrolls the row so cover [index] stands at its start on [animation] (the wrap's), or at once with reduced motion or no
     /// [animation]; a glide of the focus steps stops.
     private func scroll(to index: Int, animation: Animation?) {
-        follow.stop()
+        follow.glide.stop()
         let x = stage.px(HomeMetrics(stage: stage).covers.itemStart(index))
         if let animation, !reduceMotion {
             withAnimation(animation) { position.scrollTo(x: x) }
@@ -1187,6 +1191,8 @@ private struct GameInfo: View {
     let metrics: HomeMetrics
     /// The overview is open: the title fades out here and the overview's fades in (``TitleCrossfade``), and back.
     let titleAway: Bool
+    /// Which way the title and the info row slide as the game changes (``Motion/infoTravel(from:to:slides:)``).
+    var travel = 0
     @Environment(GameMetadataModel.self) private var metadata
     @Environment(HomeArt.self) private var art
     @Environment(\.matchGameColors) private var matchGameColors
@@ -1202,12 +1208,12 @@ private struct GameInfo: View {
         let completion = data?.completionSeconds.map(CompletionLength.init(seconds:))
         // The colors of the animated background: the cover's, the game background's while those are unknown
         let gameColors = matchGameColors ? art.gameColors(GameArt.key(hostID, app.id)) : nil
-        let title = GameTitle(hostID: hostID, app: app, metrics: metrics, width: metrics.infoWidth)
+        let title = GameTitle(hostID: hostID, app: app, metrics: metrics, width: metrics.infoWidth, travel: travel)
             .modifier(TitleCrossfade(shown: titleAway, here: false))
         let info = InfoRow(playtime: playtime, height: metrics.infoHeight,
                     hasFacts: running || hdr != nil || completion != nil || virtualDisplay,
                     hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove || metrics.beside,
-                    identity: GameArt.key(hostID, app.id)) {
+                    identity: GameArt.key(hostID, app.id), travel: travel) {
                 if running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", pcName)) }
                 switch hdr {
                 case .hdr: NativeHDRChip()
@@ -1259,6 +1265,8 @@ private struct GameTitle: View {
     let app: HostApp
     let metrics: HomeMetrics
     let width: Double
+    /// The side it enters from (``Motion/infoTravel(from:to:slides:)``; 0: from the right, as always).
+    var travel = 0
     @Environment(HomeArt.self) private var art
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1282,7 +1290,7 @@ private struct GameTitle: View {
                 LogoArt(logo: logo, animation: animation, box: box, playing: artMotion)
                     .accessibilityElement()
                     .accessibilityLabel(app.title)
-                    .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion))
+                    .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion, travel: travel))
             } else if resolved {
                 let size = HomeLayout.titleSize(app.title, compact: metrics.compact)
                 let placeholder = GameArt(hostID: hostID, app: app)
@@ -1299,7 +1307,7 @@ private struct GameTitle: View {
                     .padding(.trailing, metrics.beside ? 0 : stage.px(metrics.compact ? HomeCompact.side : HomeLayout.side))
                     .frame(maxWidth: stage.px(metrics.beside ? metrics.logoWidth(stageWidth: stage.width) : width), alignment: .leading)
                     .offset(y: metrics.beside || metrics.inkCentred ? -HomeLayout.titleInkShift * stage.tpx(size) : 0)
-                    .modifier(TitleEntrance(key: key, reduced: reduceMotion))
+                    .modifier(TitleEntrance(key: key, reduced: reduceMotion, travel: travel))
             }
         }
         .frame(height: stage.px(metrics.titleBox), alignment: .leading)
@@ -1356,12 +1364,14 @@ struct LogoArt: View {
 private struct TitleEntrance: ViewModifier {
     let key: String
     let reduced: Bool
+    /// From the side the focus moved to, like the info row; from the right when it is not known (the first title) and on a TV.
+    var travel = 0
     @State private var progress = 0.0
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
         content
-            .modifier(TitleEntranceEffect(progress: progress, distance: stage.px(32)))
+            .modifier(TitleEntranceEffect(progress: progress, distance: stage.px(Motion.infoSlide) * Double(travel == 0 ? 1 : travel)))
             .onAppear(perform: run)
             .onChange(of: key) { _, _ in run() }
     }
@@ -1372,7 +1382,7 @@ private struct TitleEntrance: ViewModifier {
             return
         }
         progress = 0
-        withAnimation(.timingCurve(0.3, 0, 0.2, 1, duration: 0.8)) { progress = 1 }
+        withAnimation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.titleIn / 1000)) { progress = 1 }
     }
 }
 
