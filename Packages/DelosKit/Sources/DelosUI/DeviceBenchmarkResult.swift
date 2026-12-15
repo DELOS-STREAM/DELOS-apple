@@ -643,6 +643,8 @@ private struct ResultScrollTable: View {
                     }
                 }
                 .padding(.horizontal, stage.px(Self.bleed))
+                // The result rows dissolve in the faded edges (``EdgeDissolve``)
+                .edgeDissolveItem()
             }
             .scrollPosition($position)
             .onScrollGeometryChange(for: Double.self) { max(0, $0.contentOffset.y) } action: { _, value in
@@ -704,10 +706,14 @@ extension View {
 private struct PagerClip: ViewModifier {
     let turn: PagerTurn
     @Environment(\.stage) private var stage
+    @Environment(\.edgeBlur) private var edgeBlur
 
     func body(content: Content) -> some View {
+        let fade = FadeEdge(solid: stage.px(pagerEdgeFade) * turn.moving)
         content
             .clipped()
+            // The turning pages dissolve in the faded edges (``EdgeDissolve``; the benchmark pager's `edgeFade`, 14f620dbf)
+            .edgeDissolve(.fixed(.horizontal, start: fade, end: fade, edgeBlur: edgeBlur, stage: stage))
             .mask {
                 GeometryReader { proxy in
                     let fade = stage.px(pagerEdgeFade) * turn.moving

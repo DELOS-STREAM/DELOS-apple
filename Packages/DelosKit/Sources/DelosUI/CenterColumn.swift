@@ -37,7 +37,8 @@ struct CenterColumn<Content: View>: View {
                 .entranceScope()
             ViewThatFits(in: .vertical) {
                 column
-                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade)) {
+                // The content area's column: the plain fade (Controls.kt:152, `dissolve = false`; whole-screen scroll no)
+                FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
                     column.padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
                 }
                 .focusable(false)

@@ -138,6 +138,8 @@ struct LibraryFilterSheet: View {
                         .padding(.top, stage.px(24 * k))
                         .padding(.bottom, stage.px(48 * k))
                         .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { contentHeight = $0 }
+                        // The sections, labels and chips dissolve in the faded edges as one (``EdgeDissolve``)
+                        .edgeDissolveItem(room: EdgeDissolve.focusRoom)
                     }
                     .focusDrivenScroll()
                 }

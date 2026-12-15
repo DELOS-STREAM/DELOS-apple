@@ -773,6 +773,8 @@ struct SectionHeading: View {
             .padding(.leading, stage.px(26))
             .padding(.top, stage.px(topPadding))
             .padding(.bottom, stage.px(2))
+            // A heading in a list's faded edge dissolves with the rows (``EdgeDissolve``)
+            .edgeDissolveItem()
     }
 }
 

@@ -635,7 +635,8 @@ private struct ArtworkGridView: View {
                 // are all there is
                 if empty?.showsFirstChoice ?? true {
                     // The top and bottom edges fade where tiles go on behind them
-                    FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: 30), end: FadeEdge(solid: 70))) {
+                    // Many tiles may be longer than a GPU texture: each tile dissolves on its own (``EdgeDissolve``)
+                    FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: 30), end: FadeEdge(solid: 70)), dissolvesWhole: false) {
                         VStack(alignment: .leading, spacing: stage.px(layout.gapY)) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                                 HStack(spacing: stage.px(layout.gapX)) {

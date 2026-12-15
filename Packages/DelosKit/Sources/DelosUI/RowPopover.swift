@@ -252,6 +252,8 @@ private struct OptionsList: View {
                         }
                     }
                     .padding(.vertical, stage.px(L.listRoom))
+                    // The menu's options dissolve in its faded edges as one (``EdgeDissolve``)
+                    .edgeDissolveItem(room: EdgeDissolve.focusRoom)
                     .focusDrivenScroll()
                 }
                 .focusable(false)

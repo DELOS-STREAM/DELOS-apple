@@ -15,6 +15,23 @@ public enum ClockFormat: String, CaseIterable, Codable, Sendable {
     case system, h12, h24
 }
 
+/// Settings → Appearance → Edge blur (owner, 2026-12-15; `EdgeBlur`, AppearanceStore.kt:57-68 of DELOS for Android): how
+/// strongly a scrolling edge's content blurs as it fades out (`EdgeDissolve` in DelosUI). [sigma] is the blur at the fade's
+/// outer end in stage pixels (Gaussian σ); ``off`` draws the plain fade. The row shows the words only, never the numbers (owner).
+public enum EdgeBlur: String, CaseIterable, Codable, Sendable {
+    // Android's stored names (`ui_edge_blur`: OFF, SOFT, STRONG), lower-cased as the other appearance values
+    case off, soft, strong
+
+    /// Stage pixels of blur where the fade is clear: 0, 8, 16 (AppearanceStore.kt:63-65).
+    public var sigma: Double {
+        switch self {
+        case .off: 0
+        case .soft: 8
+        case .strong: 16
+        }
+    }
+}
+
 /// Settings → Appearance. The defaults are the first-run look of DELOS for Android (owner, 2026-11-16): DELOS palette,
 /// dark theme, Contour background, game colors and game backgrounds on (blur 5, opacity 80 %), interface scale 100 %.
 public struct Appearance: Codable, Equatable, Sendable {
@@ -35,6 +52,8 @@ public struct Appearance: Codable, Equatable, Sendable {
     /// Interface scale in percent, 100...130.
     public var uiScale = 100 { didSet { uiScale = min(max(uiScale, 100), 130) } }
     public var reducedMotion = false
+    /// Settings → Appearance → Edge blur; Soft by default (AppearanceStore.kt:99).
+    public var edgeBlur = EdgeBlur.soft
     public var sounds = true
     public var haptics = true
 
@@ -65,6 +84,7 @@ public struct Appearance: Codable, Equatable, Sendable {
         heroOpacity = min(max(value(.heroOpacity, d.heroOpacity), 0), 100)
         uiScale = min(max(value(.uiScale, d.uiScale), 100), 130)
         reducedMotion = value(.reducedMotion, d.reducedMotion)
+        edgeBlur = value(.edgeBlur, d.edgeBlur)
         sounds = value(.sounds, d.sounds)
         haptics = value(.haptics, d.haptics)
     }

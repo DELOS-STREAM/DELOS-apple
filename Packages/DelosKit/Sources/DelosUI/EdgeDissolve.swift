@@ -1,0 +1,253 @@
+import DelosData
+import SwiftUI
+
+/// Edge dissolve (owner, 2026-12-15; `EdgeDissolve`, EdgeDissolve.kt:50-109 of DELOS for Android; prototype F1 "ideal"): an
+/// edge of an element inside the screen (a row, list, panel, card, menu or box) that fades because content goes on behind it
+/// (``EdgeFadeMask``) also blurs that content, the blur growing pixel by pixel from nothing where the fade starts to the
+/// ``EnvironmentValues/edgeBlur`` stage pixels (Gaussian σ; Settings → Appearance → Edge blur) where it ends. Inside elements
+/// yes, whole-screen scroll no: a fade of the whole screen or content area (the game overview's page, a centred content
+/// column) and a picture fading into the page pass `dissolve: false`. Only the faded strips are blurred: the element's own
+/// pixels, never the rest of it and never what lies behind it.
+///
+/// How it is drawn: SwiftUI's `layerEffect` with the stitchable Metal shader `delosEdgeDissolve` (EdgeDissolve.metal), twice,
+/// across and then along the fade: Android's `DissolveBackend.SHADER` on every Apple system (iOS, iPadOS and macOS alike, not
+/// the system's own scroll edge effect, which differs by version). The plain fade on Apple TV, in Low Power Mode and with
+/// reduced motion (the profile's Animations or the system's Reduce Motion), as Android's TV, Battery Saver and reduced motion.
+/// A row at rest is not drawn again: the effect runs when its content changes (a scroll, an animation).
+enum EdgeDissolve {
+    /// The kernel's reach: 3 σ on each side (`EdgeDissolve.REACH`).
+    static let reach = 3.0
+    /// The shader's most taps on each side of a pixel (`EdgeDissolve.TAPS`, the loop bound in EdgeDissolve.metal).
+    static let taps = 96
+    /// The layer a dissolving ``FocusItem`` keeps around itself, stage pixels: its focus ring, glow and scale-up.
+    static let focusRoom = 60.0
+
+    /// The device can draw the dissolve, so Settings offers its row: everywhere but Apple TV (a TV always draws the plain
+    /// fade, NativeSettings.kt:314; docs/gui/PERFORMANCE.md of DELOS for Android).
+    static var offered: Bool {
+        #if os(tvOS)
+        false
+        #else
+        true
+        #endif
+    }
+
+    /// The blur this interface draws at a fade's outer end, stage pixels (0: the plain fade): the profile's [setting], unless
+    /// the device cannot ([offered]), Low Power Mode is on or motion is reduced (`EdgeFadeNode.sigma`, EdgeDissolve.kt:308-319,
+    /// and `dissolveDeviceBlock`, EdgeDissolveEffects.android.kt:37-44).
+    static func sigma(_ setting: EdgeBlur, offered: Bool = offered, lowPower: Bool, reducedMotion: Bool) -> Double {
+        guard offered, !lowPower, !reducedMotion else { return 0 }
+        return setting.sigma
+    }
+}
+
+extension EnvironmentValues {
+    /// The edge blur of this interface in stage pixels at a fade's outer end, 0 for the plain fade (`LocalEdgeBlur`,
+    /// EdgeDissolve.kt:116): ``EdgeDissolve/sigma(_:offered:lowPower:reducedMotion:)`` of the profile's appearance, set by
+    /// ``DelosRoot``.
+    @Entry var edgeBlur = EdgeDissolve.offered ? EdgeBlur.soft.sigma : 0
+}
+
+/// The fade's zones in points from each edge (`FadeZones`, EdgeDissolve.kt:163).
+struct FadeZones: Equatable {
+    var startClear: Double
+    var startSolid: Double
+    var endSolid: Double
+    var endClear: Double
+}
+
+/// One strip of a dissolving edge along the fade's axis, points from the element's start (`DissolveStrip`, EdgeDissolve.kt:165-170):
+/// the content it needs covers [layerFrom] to [layerTo] (the zone and the kernel's reach inwards), its output is drawn from
+/// [drawFrom] to [drawTo] (the zone, never the reach), and from [layerFrom] the effect starts at [inner] (σ 0) and is whole at
+/// [outer].
+struct DissolveStrip: Equatable {
+    var layerFrom: Int
+    var layerTo: Int
+    var drawFrom: Double
+    var drawTo: Double
+    var inner: Double
+    var outer: Double
+
+    /// The strip for the shader, in points from the element's start: (drawFrom, drawTo, inner, outer).
+    var shaderValue: Shader.Argument {
+        .float4(drawFrom, drawTo, Double(layerFrom) + inner, Double(layerFrom) + outer)
+    }
+
+    /// No strip: the shader draws nothing of its own there.
+    static let none = Shader.Argument.float4(0, 0, 0, 1)
+}
+
+extension EdgeDissolve {
+    /// The strip of one edge ([start] or end) of an element [length] long whose effect runs from [rampFrom] from that edge (σ 0)
+    /// to [rampTo] (whole), drawn from [clear] to [rampFrom] from the edge, with [reach] of content inwards for the kernel. Nil
+    /// when there is less than a pixel to dissolve (`dissolveStrip`, EdgeDissolve.kt:177-186).
+    static func strip(start: Bool, rampFrom: Double, rampTo: Double, clear: Double, length: Double, reach: Double) -> DissolveStrip? {
+        if rampFrom - clear < 1 || length < 1 { return nil }
+        let end = Int(length.rounded(.up))
+        if start {
+            return DissolveStrip(layerFrom: 0, layerTo: min(end, Int((rampFrom + reach).rounded(.up))), drawFrom: clear, drawTo: rampFrom,
+                                 inner: rampFrom, outer: rampTo)
+        }
+        let from = max(0, Int((length - rampFrom - reach).rounded(.down)))
+        return DissolveStrip(layerFrom: from, layerTo: end, drawFrom: length - rampFrom, drawTo: length - clear,
+                             inner: length - rampFrom - Double(from), outer: length - rampTo - Double(from))
+    }
+
+    /// The fade's zones as the dissolve uses them: each edge's opaque end at most half of [length] (the two never overlap), its
+    /// clear end inside that (`dissolveZones`, EdgeDissolve.kt:192-198).
+    static func zones(_ z: FadeZones, length: Double) -> FadeZones {
+        let half = length / 2
+        let ss = max(min(z.startSolid, half), 0), es = max(min(z.endSolid, half), 0)
+        return FadeZones(startClear: min(max(z.startClear, 0), ss), startSolid: ss, endSolid: es, endClear: min(max(z.endClear, 0), es))
+    }
+
+    /// The two strips of an element [length] long whose fades lie at [zones], for a blur of [sigma] (points): the start's and the
+    /// end's, each nil when it has less than a pixel to dissolve (`drawDissolved`, EdgeDissolve.kt:321-334).
+    static func strips(_ zones: FadeZones, length: Double, sigma: Double) -> (start: DissolveStrip?, end: DissolveStrip?) {
+        let z = Self.zones(zones, length: length)
+        let reach = (Self.reach * sigma).rounded(.up)
+        return (strip(start: true, rampFrom: z.startSolid, rampTo: z.startClear, clear: z.startClear, length: length, reach: reach),
+                strip(start: false, rampFrom: z.endSolid, rampTo: z.endClear, clear: z.endClear, length: length, reach: reach))
+    }
+}
+
+/// A fade that dissolves: its edges at full length ([start], [end], points), how far each has grown ([strength], 0 to 1), the room
+/// its mask has beyond the element along the axis ([bleed], points) and the blur at the outer end ([sigma], points).
+struct FadeDissolve: Equatable {
+    var axis: Axis
+    var start: FadeEdge
+    var end: FadeEdge
+    var strengthStart: Double
+    var strengthEnd: Double
+    var bleed = 0.0
+    var sigma: Double
+
+    /// A fade that is always whole ([start], [end] in points; `fadeMask`'s fixed zones), dissolving by the interface's
+    /// [edgeBlur] (stage pixels); nil for the plain fade.
+    static func fixed(_ axis: Axis, start: FadeEdge, end: FadeEdge, edgeBlur: Double, stage: Stage) -> FadeDissolve? {
+        edgeBlur > 0 ? FadeDissolve(axis: axis, start: start, end: end, strengthStart: 1, strengthEnd: 1, sigma: stage.px(edgeBlur)) : nil
+    }
+
+    /// The fade's zones from the element's ends, where ``EdgeFadeMath/stops(length:bleed:start:end:strength:)`` puts its mask:
+    /// an edge grows out of the bleed with its strength.
+    var zones: FadeZones {
+        FadeZones(startClear: (bleed + start.clear) * strengthStart - bleed, startSolid: (bleed + start.solid) * strengthStart - bleed,
+                  endSolid: (bleed + end.solid) * strengthEnd - bleed, endClear: (bleed + end.clear) * strengthEnd - bleed)
+    }
+
+    /// The two passes over a layer that starts [origin] points before the element along the axis, an element [length] long, at
+    /// [pixel] points per device pixel; nil when neither edge has a strip (``EdgeDissolve/strips(_:length:sigma:)``) or
+    /// [overlaps] says the layer lies outside both.
+    func passes(length: Double, origin: Double, pixel: Double, overlaps: (DissolveStrip) -> Bool = { _ in true })
+        -> (across: Shader, along: Shader, reach: Double)?
+    {
+        guard sigma > 0 else { return nil }
+        let strips = EdgeDissolve.strips(zones, length: length, sigma: sigma)
+        guard strips.start.map(overlaps) == true || strips.end.map(overlaps) == true else { return nil }
+        let horizontal = axis == .horizontal
+        func pass(_ dir: CGPoint) -> Shader {
+            ShaderLibrary.bundle(.module).delosEdgeDissolve(
+                .float2(dir), .float(horizontal ? 0 : 1), .float(origin), strips.start?.shaderValue ?? DissolveStrip.none,
+                strips.end?.shaderValue ?? DissolveStrip.none, .float(sigma), .float(pixel))
+        }
+        return (pass(horizontal ? CGPoint(x: 0, y: 1) : CGPoint(x: 1, y: 0)), pass(horizontal ? CGPoint(x: 1, y: 0) : CGPoint(x: 0, y: 1)),
+                (EdgeDissolve.reach * sigma).rounded(.up))
+    }
+}
+
+extension EnvironmentValues {
+    /// The dissolving fade of the scroll view these items lie in (``View/scrollEdgeFade(_:_:growth:bleed:outset:dissolve:)``),
+    /// which each item applies to itself (``View/edgeDissolveItem(room:)``): a layer effect cannot draw a scroll view itself
+    /// (AppKit and UIKit draw it) nor its whole content (a long row exceeds a GPU texture). Nil outside such a scroll view and
+    /// inside an item that dissolves already.
+    @Entry var scrollDissolve: FadeDissolve?
+}
+
+/// The dissolve of an element's faded strips drawn on the element itself (``EdgeDissolve``): its content blurred by
+/// `delosEdgeDissolve` across and then along the axis. The layer reaches [along] beyond the element along the axis and [across]
+/// beyond its sides, so a ring, glow or scale-up there is kept. Nothing is drawn again, and no layer is made, without a strip.
+private struct EdgeDissolveEffect: ViewModifier {
+    let fade: FadeDissolve?
+    var along = 0.0
+    var across = 0.0
+    @Environment(\.displayScale) private var displayScale
+
+    func body(content: Content) -> some View {
+        let horizontal = fade?.axis == .horizontal
+        content
+            .padding(horizontal ? .horizontal : .vertical, along)
+            .padding(horizontal ? .vertical : .horizontal, across)
+            .visualEffect { [fade, along, displayScale] effect, proxy in
+                let length = Double(horizontal ? proxy.size.width : proxy.size.height) - 2 * along
+                let passes = fade?.passes(length: length, origin: along, pixel: 1 / max(displayScale, 1))
+                return effect.dissolved(passes)
+            }
+            .padding(horizontal ? .horizontal : .vertical, -along)
+            .padding(horizontal ? .vertical : .horizontal, -across)
+    }
+}
+
+/// One item of a dissolving scroll view (``EnvironmentValues/scrollDissolve``): where it overlaps a faded strip of the scroll view
+/// it is blurred as that part of the scroll view would be, its position in the scroll view read while it scrolls (no layout).
+/// [room] stage pixels of layer around it keep its ring and glow.
+private struct EdgeDissolveItem: ViewModifier {
+    let room: Double
+    /// False: this view does not dissolve, its focusable items do (fixed for each use).
+    let whole: Bool
+    @Environment(\.scrollDissolve) private var dissolve
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.stage) private var stage
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if whole { dissolved(content) } else { content }
+    }
+
+    private func dissolved(_ content: Content) -> some View {
+        // One view whether the scroll view dissolves or not (a change of the setting keeps the item's state)
+        let room = dissolve == nil ? 0 : stage.px(room)
+        return content
+            .environment(\.scrollDissolve, nil)
+            .padding(room)
+            .visualEffect { [dissolve, displayScale] effect, proxy in
+                guard let dissolve else { return effect.dissolved(nil) }
+                let axis = dissolve.axis, horizontal = axis == .horizontal
+                let frame = proxy.frame(in: .scrollView(axis: axis))
+                let viewport = proxy.bounds(of: .scrollView(axis: axis))?.size ?? .zero
+                let from = Double(horizontal ? frame.minX : frame.minY), to = Double(horizontal ? frame.maxX : frame.maxY)
+                let passes = dissolve.passes(length: Double(horizontal ? viewport.width : viewport.height), origin: -from,
+                                             pixel: 1 / max(displayScale, 1)) { strip in
+                    to > strip.drawFrom && from < strip.drawTo
+                }
+                return effect.dissolved(passes)
+            }
+            .padding(-room)
+    }
+}
+
+private extension VisualEffect {
+    /// The two passes of the dissolve, or nothing ([passes] nil: no layer).
+    func dissolved(_ passes: (across: Shader, along: Shader, reach: Double)?) -> some VisualEffect {
+        let reach = passes?.reach ?? 0, offset = CGSize(width: reach, height: reach)
+        let idle = ShaderLibrary.bundle(.module).delosEdgeDissolve(
+            .float2(0, 0), .float(0), .float(0), DissolveStrip.none, DissolveStrip.none, .float(0), .float(1))
+        return layerEffect(passes?.across ?? idle, maxSampleOffset: offset, isEnabled: passes != nil)
+            .layerEffect(passes?.along ?? idle, maxSampleOffset: offset, isEnabled: passes != nil)
+    }
+}
+
+extension View {
+    /// Dissolves the faded strips of this element (``EdgeDissolve``) with [fade], the layer reaching [along] and [across] points
+    /// beyond it; nil: the plain fade, the same view (its state kept).
+    func edgeDissolve(_ fade: FadeDissolve?, along: Double = 0, across: Double = 0) -> some View {
+        modifier(EdgeDissolveEffect(fade: fade, along: along, across: across))
+    }
+
+    /// This item of a dissolving scroll view blurs where it lies in the scroll view's faded strips (``EnvironmentValues/scrollDissolve``;
+    /// nothing elsewhere), with [room] stage pixels of layer around it for its ring and glow. ``FocusItem`` does it for every focusable
+    /// item (``EdgeDissolve/focusRoom``); content that is not one (a help text, a dialog's note) does it on its own. [whole] false leaves it to the focusable items
+    /// inside.
+    func edgeDissolveItem(room: Double = 0, whole: Bool = true) -> some View {
+        modifier(EdgeDissolveItem(room: room, whole: whole))
+    }
+}

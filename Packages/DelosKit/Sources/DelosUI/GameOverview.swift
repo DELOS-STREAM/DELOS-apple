@@ -1172,6 +1172,8 @@ struct StoryReveal: ViewModifier, Animatable {
     var open: Double
     let fade: Double
     @State private var full = 0.0
+    @Environment(\.edgeBlur) private var edgeBlur
+    @Environment(\.stage) private var stage
 
     nonisolated var animatableData: Double {
         get { open }
@@ -1185,6 +1187,8 @@ struct StoryReveal: ViewModifier, Animatable {
             .onGeometryChange(for: Double.self) { $0.size.height } action: { full = $0 }
             .frame(height: shown, alignment: .top)
             .clipped()
+            // The story box: the text going on below dissolves in the faded edge (``EdgeDissolve``; the storyline's `edgeFade`)
+            .edgeDissolve(.fixed(.vertical, start: .none, end: FadeEdge(solid: edge), edgeBlur: edgeBlur, stage: stage))
             .mask(alignment: .top) {
                 VStack(spacing: 0) {
                     Rectangle()

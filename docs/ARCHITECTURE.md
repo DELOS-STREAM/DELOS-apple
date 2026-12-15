@@ -171,6 +171,7 @@ The shared patterns (Android docs/DESIGN_SYSTEM.md, "Patterns": one implementati
 | Anchored row inertia, long-press menu at rest | `AnchorRow.swift`: `RowAnchor`, `View.anchoredRow(_:position:)`, `AnchorRow.menuRest` | `AnchorRowTests` |
 | Directional fade-through | `AnyTransition.directionalFadeThrough(travel:distance:)`, `Motion.infoTravel` | `AnchorRowTests` |
 | Unified list fades | `View.scrollEdgeFade(_:_:growth:outset:)` | `SettingsListFadeTests` |
+| Edge dissolve | `EdgeDissolve.swift` + `EdgeDissolve.metal`: `EdgeFadeMask(dissolve:)`, `scrollEdgeFade(dissolve:)`, `View.edgeDissolveItem(room:whole:)`, `View.edgeDissolve(_:)` | `EdgeDissolveTests`, `EdgeDissolveSceneTests`, `AppearanceTests` |
 
 A breathing group rests at its design gap (never under 24) and opens the gaps beside its focused element by
 `Breathing.target` (its edge at the focus spring's top keeps the air): an element signals its look and whether it is lit
@@ -2788,6 +2789,27 @@ left and 260 px with a 20 px clear strip at the right (72 px on a compact stage)
 tab rows 40, menus 34, the filter sheet's sections 20/40, the centered column 48, the side menu 16/40 inside its 56 px
 glow room, the stream menu's rows 26/64 and its dock 80, the circle rows 40 and the avatars 52 with a 40 px bleed, the
 artwork grid 30/70, the marquee 28/36 and the badges 40. Artwork's toolbar and filter strip do not scroll and have none.
+
+### Edge dissolve
+
+An edge that fades also blurs what fades (Android `EdgeDissolve.kt`, owner 2026-12-15): σ grows pixel by pixel from 0 where
+the fade starts to the Edge blur strength where it is clear (Settings → Appearance → Interface → Edge blur, per profile, also
+on the PlayStation settings' Appearance tab: Off, Soft 8 px, Strong 16 px). Only the faded strips of the element's own pixels
+blur; the background behind stays sharp. The shader `delosEdgeDissolve` is Android's `EdgeDissolve.SHADER` in Metal, run
+twice through SwiftUI's `layerEffect` (across, then along the fade): one tap per device pixel out to 3σ, at most 96 a side.
+It is the same on every OS version; the system's scroll edge effect (iOS 26, soft or hard only) is not used.
+
+Inside elements yes, whole-screen scroll no: rows, lists, menus, dialogs, the context menu, help panels, the story box, the
+stats ticker and the benchmark pager dissolve; the centred content column (`CenterColumn`, the start screen's scroll), the game
+overview's page and pictures fading into the page (the per-game banner) keep the plain fade (`dissolve: false`).
+
+A layer effect cannot draw a scroll view (AppKit and UIKit draw it) nor a long scroll content (more than a GPU texture), so
+`scrollEdgeFade` hands the fade to its content (`EnvironmentValues.scrollDissolve`) and each item dissolves itself where it
+lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`), and content that is
+not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
+short content as one (the artwork grid, which may be long, per tile). An item outside the strips gets no layer, and a layer
+is drawn again only when its content changes (a scroll, an animation), not at rest. Off, Apple TV, Low Power Mode and
+reduced motion (the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`).
 
 ## Strings
 

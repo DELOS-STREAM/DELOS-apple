@@ -33,4 +33,39 @@ import Testing
         #expect(store.load(profile: "a").palette == .mint)
         #expect(store.load(profile: "b") == Appearance())
     }
+
+    /// Settings → Appearance → Edge blur (EdgeBlurSettingTest.kt `aChoiceIsSavedInTheProfileAndReadAtTheNextStart`): what the
+    /// row writes is in the profile's record, a new start reads it.
+    @Test func anEdgeBlurChoiceIsSavedInTheProfileAndReadAtTheNextStart() {
+        let suite = "delos.tests.\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        var a = Appearance()
+        #expect(a.edgeBlur == .soft)
+        a.edgeBlur = .strong
+        AppearanceStore(suiteName: suite).save(a, profile: "a")
+        #expect(AppearanceStore(suiteName: suite).load(profile: "a").edgeBlur == .strong)
+        a.edgeBlur = .off
+        AppearanceStore(suiteName: suite).save(a, profile: "a")
+        #expect(AppearanceStore(suiteName: suite).load(profile: "a").edgeBlur == .off)
+    }
+
+    /// EdgeBlurSettingTest.kt `switchingProfilesReadsEachOnesOwnChoice`: another profile keeps its own (the default, Soft).
+    @Test func eachProfileReadsItsOwnEdgeBlur() {
+        let suite = "delos.tests.\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let store = AppearanceStore(suiteName: suite)
+        var first = Appearance()
+        first.edgeBlur = .off
+        store.save(first, profile: "first")
+        #expect(store.load(profile: "second").edgeBlur == .soft)
+        #expect(store.load(profile: "first").edgeBlur == .off)
+    }
+
+    /// The strengths in stage pixels (AppearanceStore.kt:63-65), and a stored value from an older version without the setting
+    /// reads Soft.
+    @Test func edgeBlurStrengthsAndTheirDefault() throws {
+        #expect(EdgeBlur.allCases.map(\.sigma) == [0, 8, 16])
+        let old = try JSONDecoder().decode(Appearance.self, from: Data(#"{"dark":true}"#.utf8))
+        #expect(old.edgeBlur == .soft)
+    }
 }

@@ -171,6 +171,8 @@ struct AutoScrollingHelp<Content: View>: View {
         ScrollView(.vertical, showsIndicators: false) {
             content()
                 .padding(.vertical, stage.px(edgeFade == nil ? inset : 0))
+                // The help text dissolves in the faded edges (``EdgeDissolve``)
+                .edgeDissolveItem()
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: Double.self) { max(0, $0.contentOffset.y) } action: { _, value in offset = value }

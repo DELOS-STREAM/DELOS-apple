@@ -500,6 +500,8 @@ private struct StatsRow<Content: View>: View {
     @State private var window: CGFloat = 0
     @State private var dragging = false
     @State private var clock = StatsRowClock()
+    @Environment(\.edgeBlur) private var edgeBlur
+    @Environment(\.stage) private var stage
 
     /// The most times a second the row moves: a step of about 1.8 stage px at its speed, not every refresh of the display.
     static var frameRate: Double { 30 }
@@ -524,6 +526,9 @@ private struct StatsRow<Content: View>: View {
             .onDisappear { clock.run(false, rate: Self.frameRate) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { window = $0 }
         .clipped()
+        // The running readings dissolve in the faded ends (``EdgeDissolve``; the stats ticker's `edgeFade`, 14f620dbf)
+        .edgeDissolve(.fixed(.horizontal, start: FadeEdge(solid: runs ? fade : 0), end: FadeEdge(solid: runs ? fade : 0),
+                             edgeBlur: edgeBlur, stage: stage))
         .mask {
             if runs {
                 GeometryReader { box in

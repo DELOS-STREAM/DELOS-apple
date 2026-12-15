@@ -495,6 +495,12 @@ struct FocusScroll<Content: View>: View {
     var fades = FadeEdges.row
     var bleed = 0.0
     var outset = 400.0
+    /// The items dissolve in the faded edges (``EdgeDissolve``); false for a whole-screen or content-area column (inside elements
+    /// yes, whole-screen scroll no).
+    var dissolve = true
+    /// The content dissolves as one (a menu, a dialog, a short row: its dividers and texts too); false for content that may be
+    /// longer than a GPU texture (a grid of many tiles), whose focusable items then dissolve each on its own.
+    var dissolvesWhole = true
     /// Where the focused item's start rests, stage pixels from the viewport's start (the home row's anchor, Android
     /// `AnchorBringIntoView`); nil centres it.
     var anchor: Double?
@@ -507,9 +513,13 @@ struct FocusScroll<Content: View>: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView(axis == .horizontal ? .horizontal : .vertical, showsIndicators: false) { content().focusDrivenScroll() }
+            ScrollView(axis == .horizontal ? .horizontal : .vertical, showsIndicators: false) {
+                content()
+                    .edgeDissolveItem(room: dissolvesWhole ? EdgeDissolve.focusRoom : 0, whole: dissolvesWhole)
+                    .focusDrivenScroll()
+            }
                 .scrollGlide(glide, axis: axis, position: $position)
-                .scrollEdgeFade(axis, fades, bleed: bleed, outset: outset)
+                .scrollEdgeFade(axis, fades, bleed: bleed, outset: outset, dissolve: dissolve)
                 .environment(\.focusReveal, reveal)
                 .onAppear {
                     let glide = glide, horizontal = axis == .horizontal, unit = stage.scale, anchor = anchor
@@ -801,6 +811,8 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
         let item = content(focused)
             // Every item's press, the same squeeze whatever its own focus look (docs/ARCHITECTURE.md, "Press and hover")
             .pressLook(pressed)
+            // In a scroll view's faded edge the item dissolves (``EdgeDissolve``; Apple TV keeps the plain fade)
+            .edgeDissolveItem(room: EdgeDissolve.focusRoom)
             .onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { geometry in
                 model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip,
                                owner: ObjectIdentifier(owner), action: pressAction)

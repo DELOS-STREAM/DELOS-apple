@@ -426,6 +426,8 @@ struct PlayStationPairingScreen: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.bottom, stage.px(PinStepSize.scrollFade))
+                            // The steps, the boxes and the notes dissolve in the faded edges (``EdgeDissolve``)
+                            .edgeDissolveItem()
                         }
                         .scrollEdgeFade(.vertical, FadeEdges(PinStepSize.scrollFade))
                         .onChange(of: model.pinEntry) { _, _ in withAnimation { proxy.scrollTo("ps-pin-boxes") } }
