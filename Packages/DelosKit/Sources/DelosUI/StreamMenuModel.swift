@@ -429,6 +429,51 @@ enum DockLabels {
     /// The lines the row's labels need: the most any of them takes.
     static func lines(_ fits: [DockLabelFit]) -> Int { fits.map(\.lines).max() ?? 1 }
 
+    /// The two lines of a [broken] label set [width] wide (Android: `Hyphens.Auto` on a label narrower than its longest word). SwiftUI
+    /// cannot hyphenate, so the label is laid out here: words go on the first line while they fit; the word that does not fit on a line
+    /// of its own is split at the last hyphenation point of [locale] (`CFStringGetHyphenationLocationBeforeIndex`) whose head and a
+    /// hyphen still fit, the hyphen drawn at the end of the first line; a language without hyphenation data, CJK and a word without a
+    /// point that fits are broken between characters, without a hyphen. [width] measures a line, in [width]'s units.
+    static func hyphenated(_ text: String, width: Double, locale: Locale, measure: (String) -> Double) -> [String] {
+        let words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        var first = ""
+        for (i, word) in words.enumerated() {
+            let joined = first.isEmpty ? word : first + " " + word
+            if measure(joined) <= width + 0.01 {
+                first = joined
+                continue
+            }
+            let rest = words[(i + 1)...].joined(separator: " ")
+            // A word that fits a line of its own goes on to the second line whole
+            if !first.isEmpty && measure(word) <= width + 0.01 { return [first, ([word] + words[(i + 1)...]).joined(separator: " ")] }
+            let lead = first.isEmpty ? "" : first + " "
+            let (head, tail) = split(word, room: { measure(lead + $0) <= width + 0.01 }, locale: locale)
+            return [lead + head, [tail, rest].filter { !$0.isEmpty }.joined(separator: " ")]
+        }
+        return [first]
+    }
+
+    /// [word] split where its head fits ([fits]): at a hyphenation point with a hyphen drawn, else between characters.
+    private static func split(_ word: String, room fits: (String) -> Bool, locale: Locale) -> (String, String) {
+        let chars = Array(word)
+        let string = word as NSString
+        if !chars.contains(where: cjk), CFStringIsHyphenationAvailableForLocale(locale as CFLocale) {
+            var index = CFIndex(string.length)
+            while index > 0 {
+                let at = CFStringGetHyphenationLocationBeforeIndex(word as CFString, index, CFRange(location: 0, length: string.length),
+                                                                   0, locale as CFLocale, nil)
+                guard at != kCFNotFound, at > 0 else { break }
+                let head = string.substring(to: at)
+                if fits(head + "-") { return (head + "-", string.substring(from: at)) }
+                index = at
+            }
+        }
+        // No hyphenation point fits: between characters (CJK, a language without hyphenation data, a very narrow box)
+        var cut = 1
+        while cut < chars.count - 1, fits(String(chars[..<(cut + 1)])) { cut += 1 }
+        return (String(chars[..<cut]), String(chars[cut...]))
+    }
+
     /// The label key of [item]'s tile: a console's row has Rest mode for Quit; the DELOS Pearl tile reads Supersampling while the
     /// stream [supersampling].
     static func labelKey(_ item: BarItem, playStation: Bool, supersampling: Bool) -> String {

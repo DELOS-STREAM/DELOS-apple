@@ -123,4 +123,46 @@ import Testing
         #expect(DockLabels.breaks("Frame-gen").map { "\($0.0)|\($0.1)" } == ["Frame-|gen"])
         #expect(DockLabels.breaks("スーパー").allSatisfy { $0.1.first != "ー" })
     }
+
+    /// A broken label is laid out on its two lines with a hyphen at a hyphenation point of its language (Android `Hyphens.Auto`): each
+    /// line fits the label's width, and the lines give back the label. In every language at every size; Japanese and Chinese break
+    /// between characters, without a hyphen.
+    @Test func aBrokenLabelIsHyphenatedOnTwoLinesThatFitItsWidth() {
+        var broken = 0
+        for language in languages {
+            let locale = Locale(identifier: language)
+            for ts in scales {
+                for (name, items, ps, supersampling) in rows() {
+                    let labels = labels(items, ps: ps, supersampling: supersampling, language)
+                    let width = { (text: String) in self.em(text) * StreamDockLayout.labelSize * ts }
+                    let fits = DockLabels.fit(oneLine: labels.map(width), twoLines: labels.map { DockLabels.twoLineWidth($0, width: width) })
+                    for (label, fit) in zip(labels, fits) where fit.broken {
+                        broken += 1
+                        let lines = DockLabels.hyphenated(label, width: fit.width, locale: locale, measure: width)
+                        let at = "\(language) at \(ts), \(name): \(label) → \(lines)"
+                        #expect(lines.count == 2, "\(at)")
+                        #expect(width(lines[0]) <= fit.width + 0.01, "\(at)")
+                        let hyphen = lines[0].hasSuffix("-") && !label.hasPrefix(lines[0])
+                        let back = (hyphen ? String(lines[0].dropLast()) : lines[0]) + lines[1]
+                        #expect(back.replacingOccurrences(of: " ", with: "") == label.replacingOccurrences(of: " ", with: ""), "\(at)")
+                        if ["ja", "zh-Hans"].contains(language) { #expect(!hyphen, "\(at)") }
+                    }
+                }
+            }
+        }
+        #expect(broken > 0)
+    }
+
+    @Test func supermuestreoBreaksAtASpanishHyphenationPoint() {
+        // Spanish at 120 %, beside "Gen. fotogramas": the fitted width holds "Super-", not the whole word; a hyphen ends the first line
+        let w = { (text: String) in self.em(text) * StreamDockLayout.labelSize * 1.2 }
+        let ss = ["Bitrate", "Supermuestreo", "Gen. fotogramas", "Más"]
+        let fit = DockLabels.fit(oneLine: ss.map(w), twoLines: ss.map { DockLabels.twoLineWidth($0, width: w) })[1]
+        let lines = DockLabels.hyphenated("Supermuestreo", width: fit.width, locale: Locale(identifier: "es"), measure: w)
+        #expect(lines[0].hasSuffix("-") && lines[0].count > 2, "\(lines)")
+        #expect(String(lines[0].dropLast()) + lines[1] == "Supermuestreo")
+        // A language without a point that fits, or CJK: between characters, no hyphen
+        let cjk = DockLabels.hyphenated("超级采样超级采样", width: 3 * StreamDockLayout.labelSize, locale: Locale(identifier: "zh-Hans"), measure: w)
+        #expect(cjk.count == 2 && !cjk[0].hasSuffix("-") && cjk.joined() == "超级采样超级采样")
+    }
 }

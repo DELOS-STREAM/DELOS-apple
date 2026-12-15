@@ -640,6 +640,14 @@ struct DockTile: View {
     let spec: Spec
     /// How the label is set under the tile (``DockLabels``); one line by default.
     var labelFit = DockLabelFit(width: 0, lines: 1)
+
+    /// The label's two lines when it is ``DockLabelFit/broken``, hyphenated in the app's language.
+    private var brokenLabel: String {
+        let font = DelosFonts.figtreeFont(stage.tpx(D.labelSize), weight: 600)
+        return DockLabels.hyphenated(spec.label, width: labelFit.width, locale: Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en")) {
+            Double(DelosFonts.width($0, font)) / stage.scale
+        }.joined(separator: "\n")
+    }
     let focused: Bool
     let index: Int
     let count: Int
@@ -684,7 +692,8 @@ struct DockTile: View {
                 .offset(y: stage.px(entrance.rise))
                 .opacity(entrance.opacity * (dimmed ? M.tileDimmed : 1))
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
-            Text(spec.label)
+            // A label narrower than its longest word is laid out with a hyphen at a hyphenation point (DockLabels.hyphenated)
+            Text(labelFit.broken ? brokenLabel : spec.label)
                 .font(DelosFonts.figtree(stage.tpx(D.labelSize), .semibold))
                 .foregroundStyle((focused ? colors.accent : colors.text2).color)
                 .shadow(color: .black.opacity(0.6), radius: stage.px(6), y: stage.px(2))
