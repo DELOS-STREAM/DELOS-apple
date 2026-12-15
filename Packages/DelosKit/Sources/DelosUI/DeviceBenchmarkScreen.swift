@@ -29,6 +29,13 @@ struct DeviceBenchmarkScreen: View {
     @State private var shownFps = 60
     /// The result's slide: 0 the result, 1 the device it ran on (F2).
     @State private var slide = 0
+    /// What the result shows that the hint bar names: its SDR | HDR switch (X), its scrolling groups (D-pad ↑ / ↓), its pages
+    /// (D-pad ← →) (DeviceBenchmarkScreen.kt `controls`).
+    @State private var controls = ResultControls.none
+    /// The range a one-range table shows (HDR or SDR), the pager's page and C2's D-pad scroll.
+    @State private var hdr = false
+    @State private var page = 0
+    @State private var resultScroll = DpadScroll()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
 
@@ -55,7 +62,13 @@ struct DeviceBenchmarkScreen: View {
                     DeviceBenchmarkRunning(ring: ring, label: label, secondsLeft: secondsLeft) {
                         guard let outcome = finished else { return }
                         finished = nil
-                        shownFps = DeviceBenchmarkDone.ownFps(outcome)
+                        shownFps = DeviceBenchmarkResultSlide.ownFps(outcome)
+                        // The range a one-range table shows: the own setting's first (HDR when the profile streams HDR); the pager
+                        // opens on the own size
+                        hdr = outcome.plan.own?.tenBit == true
+                        page = BenchmarkResultFit.firstPage(
+                            own: DeviceBenchmarkResultSlide.rows(outcome, shown: shownFps).firstIndex { $0.own } ?? -1,
+                            count: DeviceBenchmarkResultSlide.rows(outcome, shown: shownFps).count)
                         phase = .done(outcome)
                         place(Self.againID)
                     }
@@ -73,11 +86,21 @@ struct DeviceBenchmarkScreen: View {
                                         title: L("device_details_your_device"), note: L("device_details_benchmark_note"),
                                         details: DeviceDetails.read(), focus: focus, onOk: leave, fill: true)
                                 } else {
-                                    DeviceBenchmarkDone(outcome: outcome, shown: shownFps, focus: focus, onFrameRate: { rate in
-                                        guard rate != shownFps else { return }
-                                        shownFps = rate
-                                        actions.feedback?.play(.tab)
-                                    }, onAgain: { runKey += 1 })
+                                    DeviceBenchmarkResultSlide(
+                                        outcome: outcome, shown: shownFps, hdr: hdr, page: page, focus: focus, scroll: resultScroll,
+                                        onShown: { rate in
+                                            guard rate != shownFps else { return }
+                                            shownFps = rate
+                                            actions.feedback?.play(.tab)
+                                        },
+                                        onRange: { next in
+                                            guard next != hdr else { return }
+                                            hdr = next
+                                            actions.feedback?.play(.tab)
+                                        },
+                                        onPage: turnPage,
+                                        onControls: { controls = $0 },
+                                        onAgain: { runKey += 1 })
                                 }
                             }
                             // The buttons stand on the slide's bottom edge: the fading slide reaches past it, so nothing bounded
@@ -203,15 +226,40 @@ struct DeviceBenchmarkScreen: View {
         case .previousSubTab, .nextSubTab:
             if slide == 0 { stepFrameRate(command == .nextSubTab ? 1 : -1) }
             return true
-        case .menu, .options, .toastAction, .mute: return true
-        case .up, .down, .left, .right, .accept: return false
+        case .options:
+            // X switches the one-range table between SDR and HDR (DeviceBenchmarkScreen.kt `onScreenX`)
+            if slide == 0, controls.rangeSwitch {
+                hdr.toggle()
+                actions.feedback?.play(.tab)
+            }
+            return true
+        case .menu, .toastAction, .mute: return true
+        case .up, .down:
+            // C2's groups scroll while Run again keeps the focus; a press they cannot scroll further passes on (DpadScroll.kt)
+            guard slide == 0, controls.scroll, focus.focused == AnyHashable(Self.againID) else { return false }
+            return resultScroll.step(direction: command == .down ? 1 : -1, scale: stage.scale)
+        case .left, .right:
+            // The pager turns while Run again keeps the focus; past either end the press passes on (`dpadPages`)
+            guard slide == 0, controls.pages, focus.focused == AnyHashable(Self.againID), case .done(let outcome) = phase,
+                  let next = BenchmarkResultFit.turn(page, by: command == .right ? 1 : -1,
+                                                     count: DeviceBenchmarkResultSlide.rows(outcome, shown: shownFps).count) else { return false }
+            turnPage(next)
+            return true
+        case .accept: return false
         }
+    }
+
+    /// The pager's page [next] (an arrow, D-pad ← →): it stays while the frame rate changes.
+    private func turnPage(_ next: Int) {
+        guard next != page else { return }
+        page = next
+        actions.feedback?.play(.tab)
     }
 
     /// L2 / R2 on the result: the previous or the next frame rate, stopping at the ends (DeviceBenchmarkScreen.kt:319-325).
     private func stepFrameRate(_ direction: Int) {
         guard case .done(let outcome) = phase else { return }
-        let rates = DeviceBenchmarkDone.frameRates(outcome)
+        let rates = DeviceBenchmarkResultSlide.frameRates(outcome)
         let index = min(max((rates.firstIndex(of: shownFps) ?? 0) + direction, 0), rates.count - 1)
         guard rates[index] != shownFps else { return }
         shownFps = rates[index]
@@ -224,9 +272,16 @@ struct DeviceBenchmarkScreen: View {
         case .running: [skip]
         case .done where slide == 1:
             [Hint(button: .pad(.leftShoulder), label: L("device_benchmark_results")), Hint(button: .pad(.south), label: L("device_details_ok"))]
-        case .done: [Hint(button: .pair(.leftTrigger, .rightTrigger), label: L("device_benchmark_frame_rate")),
-                     Hint(button: .pad(.rightShoulder), label: L("device_details_your_device")),
-                     Hint(button: .pad(.south), label: L("shell_hint_select"), keep: .redundant), skip]
+        case .done:
+            [Hint(button: .pair(.leftTrigger, .rightTrigger), label: L("device_benchmark_frame_rate")),
+             Hint(button: .pad(.rightShoulder), label: L("device_details_your_device"))]
+            // Only while the result shows one range with its switch, scrolls its groups (C2) or pages its sizes (2A, 2A2)
+            + (controls.rangeSwitch ? [Hint(button: .pad(.west), label: L("device_benchmark_sdr_short") + " / " + L("device_benchmark_hdr_short"))] : []) // l10n-ignore: a separator
+            + (controls.scroll ? [Hint(button: .pad(.dpad), label: L("device_benchmark_scroll"))] : [])
+            // No horizontal D-pad glyph on Apple yet: the two arrows of the adjust cue (Android `Glyph.DPAD_HORIZONTAL` → ARROWS)
+            + (controls.pages ? [Hint(button: .adjust, label: L("device_benchmark_size"))] : [])
+            // The focused button shows its A: the first hint a narrow bar leaves out
+            + [Hint(button: .pad(.south), label: L("shell_hint_select"), keep: .redundant), skip]
         case .cannot: [Hint(button: .pad(.south), label: L("device_benchmark_continue"))]
         }
     }
@@ -461,221 +516,6 @@ private struct DeviceBenchmarkRunning: View {
             let at = CGPoint(x: center.x + cos(head) * r, y: center.y + sin(head) * r)
             dot(at, 16 * k, accent2.opacity(0.25))
             dot(at, 6 * k, RGBA(red: 1, green: 1, blue: 1))
-        }
-    }
-}
-
-/// The result's first slide, under the page dots (F2, in place of the mark): "Benchmark done", the stream it was measured for, the
-/// frame rate tabs (L2 / R2), a glass table per size, HDR and heat, and Run again; R1 is the device slide (DeviceBenchmarkScreen.kt
-/// `ResultSlide`).
-private struct DeviceBenchmarkDone: View {
-    let outcome: DeviceBenchmarkOutcome
-    /// The frame rate the result is shown for (one of ``frameRates(_:)``).
-    let shown: Int
-    let focus: FocusModel
-    let onFrameRate: (Int) -> Void
-    let onAgain: () -> Void
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    /// The profile's frame rate (a stream that never chose one is measured as 60 fps).
-    static func ownFps(_ outcome: DeviceBenchmarkOutcome) -> Int { Int((outcome.stream?.fps ?? DeviceBenchmarkLook.defaultFPS).rounded()) }
-
-    /// The frame rates the result offers (``DeviceBenchmark/frameRates(own:refreshHz:)``).
-    static func frameRates(_ outcome: DeviceBenchmarkOutcome) -> [Int] {
-        DeviceBenchmark.frameRates(own: ownFps(outcome), refreshHz: outcome.display.refreshHz)
-    }
-
-    private var fps: Double { Double(shown) }
-    private var multiplier: Int { max(2, outcome.stream?.frameGenerationMultiplier ?? 2) }
-
-    var body: some View {
-        let store = GpuFitStore()
-        let refresh = outcome.display.refreshHz
-        let rates = Self.frameRates(outcome)
-        let own = Self.ownFps(outcome)
-        let rows = DeviceBenchmark.rows(outcome.plan, costs: outcome.result.costs, fps: fps, refreshHz: refresh, multiplier: multiplier,
-                                        choices: rates) { store.base(tenBit: $0) }
-        let note = L("device_benchmark_done_note", shown, Int(refresh.rounded()), String(format: "%.1f", locale: .current, 1000 / fps))
-        // Every size in SDR and, when measured, HDR (owner, 2026-12-14, prototype E1: SDR above HDR in each cell)
-        let twoRanges = rows.contains { $0.hdr != nil }
-        // Wider than the prototype's 300 + 3 × 270 (room for the size and its "Your setting" tag); two ranges per cell take a tag
-        // each: wider result columns, the size column as narrow as its tag allows; narrower result columns on a compact stage
-        // (DeviceBenchmarkScreen.kt:310-316)
-        let first = twoRanges ? 300.0 : 380.0
-        let column = min(twoRanges ? 320 : 290, (stage.width - 2 * HomeCompact.side - 80 - first) / 3)
-        let step = DeviceBenchmarkLook.entranceStep
-        // The heading, the table and the buttons spread over the slide's height, like the device slide's (DeviceDetailsPage fill)
-        VStack(spacing: 0) {
-          VStack(spacing: 0) {
-            Text(L("device_benchmark_done"))
-                .font(DelosFonts.unbounded(stage.tpx(56)))
-                .tracking(-stage.tpx(56) * 0.01)
-                .foregroundStyle(colors.text.color)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .staggerEntrance(index: 0, base: 0, step: step)
-            Text(shown == own ? note : note + " " + L("device_benchmark_your_fps", own))
-                .font(DelosFonts.figtree(stage.tpx(24)))
-                .foregroundStyle(colors.text2.color)
-                .multilineTextAlignment(.center)
-                .padding(.top, stage.px(10))
-                .staggerEntrance(index: 1, base: 0, step: step)
-            // The settings' tab row with L2 / R2 badges and the gliding selection (owner, 2026-12-14: the same look as everywhere else)
-            TabRow(tabs: rates.map { TabSpec(id: $0, icon: nil, label: L("device_benchmark_fps", $0)) }, selected: shown, focus: focus,
-                   focusID: { "bench-fps-\($0)" }, left: 0, right: stage.width, buttons: (.leftTrigger, .rightTrigger)) { onFrameRate($0) }
-                .padding(.top, stage.px(22))
-                .staggerEntrance(index: 2, base: 0, step: step)
-          }
-          Spacer(minLength: stage.px(22))
-          VStack(spacing: 0) {
-            table(rows, first: first, column: column, twoRanges: twoRanges)
-                .staggerEntrance(index: 2, base: 0, step: step)
-            HStack(spacing: stage.px(40)) {
-                let heat = outcome.result.heat
-                if heat <= DeviceBenchmark.heatHolds {
-                    extra(.ok, L("device_benchmark_heat_holds"))
-                } else {
-                    extra(.warn, L("device_benchmark_heat_slower", Int(((heat - 1) * 100).rounded())))
-                }
-            }
-            .padding(.top, stage.px(22))
-            .staggerEntrance(index: 3, base: 0, step: step)
-          }
-          Spacer(minLength: stage.px(36))
-            HStack(spacing: stage.px(24)) {
-                // No button glyph in the pills (owner, 2026-12-14): the hint bar names A and B; no Continue, R1 is the device slide
-                FocusItem(id: DeviceBenchmarkScreen.againID, model: focus, action: onAgain) { focused in
-                    PillButton(label: L("device_benchmark_again"), icon: Symbols.refresh, focused: focused)
-                }
-            }
-            .tvFocusSection()
-            .popEntrance(index: 4, base: 0, step: step)
-        }
-        .frame(maxHeight: .infinity)
-    }
-
-    private func table(_ rows: [DeviceBenchmark.Row], first: Double, column: Double, twoRanges: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
-        let head = DelosFonts.figtree(stage.tpx(22), .semibold)
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Text(L("device_benchmark_stream_size")).font(head).foregroundStyle(colors.text2.color)
-                    .frame(width: stage.px(first), alignment: .leading)
-                ForEach([(Symbols.delosPearl, "title_sgsr"), (Symbols.delosTide, "title_frame_generation"), (Symbols.upscaler, "device_benchmark_both")],
-                        id: \.1) { icon, name in
-                    HStack(spacing: stage.px(14)) {
-                        SymbolView(symbol: icon, size: 28, color: colors.accent2)
-                        Text(L(name)).font(head).foregroundStyle(colors.text2.color).lineLimit(1)
-                    }
-                    .frame(width: stage.px(column), alignment: .leading)
-                }
-            }
-            .frame(height: stage.px(58))
-            ForEach(rows, id: \.size.key) { row in
-                Rectangle().fill(colors.line.color).frame(width: stage.px(first + 3 * column), height: stage.px(1))
-                HStack(spacing: 0) {
-                    // The own tag under the size (owner, 2026-12-14: beside it, it was squeezed against the first result)
-                    VStack(alignment: .leading, spacing: stage.px(6)) {
-                        Text(verbatim: "\(row.size.streamWidth) × \(row.size.streamHeight)")
-                            .font(DelosFonts.figtree(stage.tpx(26), .semibold))
-                            .foregroundStyle(colors.text.color)
-                            .lineLimit(1)
-                            .fixedSize()
-                        if row.own {
-                            let own = L("device_benchmark_your_setting")
-                            // The own row names its range when the table shows both
-                            tag(twoRanges && outcome.plan.own?.tenBit == true ? own + " · " + L("device_benchmark_hdr_short") : own) // l10n-ignore: a separator
-                        }
-                    }
-                    .frame(width: stage.px(first), alignment: .leading)
-                    if let hdr = row.hdr {
-                        ForEach(0..<3, id: \.self) { index in
-                            let (sdr, high) = [(row.pearl, hdr.pearl), (row.tide, hdr.tide), (row.both, hdr.both)][index]
-                            VStack(alignment: .leading, spacing: stage.px(8)) {
-                                ForEach([("device_benchmark_sdr_short", sdr), ("device_benchmark_hdr_short", high)], id: \.0) { range, value in
-                                    HStack(spacing: stage.px(10)) {
-                                        tag(L(range), small: true)
-                                        cell(value, width: column - Self.rangeTag - 10, small: true)
-                                    }
-                                }
-                            }
-                            .frame(width: stage.px(column), alignment: .leading)
-                        }
-                    } else {
-                        ForEach([row.pearl, row.tide, row.both].indices, id: \.self) { index in
-                            cell([row.pearl, row.tide, row.both][index], width: column)
-                        }
-                    }
-                }
-                .frame(height: stage.px(twoRanges ? 104 : 80))
-            }
-        }
-        .padding(.horizontal, stage.px(40))
-        .padding(.vertical, stage.px(16))
-        .background {
-            GlassShape(shape, tint: colors.surface, role: .panel)
-                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        }
-    }
-
-    /// The SDR / HDR tag's least width in a two-range cell (it grows to fit its text; DeviceBenchmarkScreen.kt:392 `RANGE_TAG`).
-    private static let rangeTag = 52.0
-
-    /// A small pill tag (the own size's "Your setting", a cell's SDR / HDR; DeviceBenchmarkScreen.kt:395-401 `Tag`): nested in the
-    /// glass card, a flat fill, not glass in glass.
-    private func tag(_ text: String, small: Bool = false) -> some View {
-        Text(text)
-            .font(DelosFonts.figtree(stage.tpx(16), .semibold))
-            .foregroundStyle(colors.text2.color)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, stage.px(small ? 8 : 12))
-            .padding(.vertical, stage.px(3))
-            .frame(minWidth: small ? stage.px(Self.rangeTag) : nil)
-            .background(Capsule().fill(colors.surface3.color))
-    }
-
-    /// One result: its dot, its word in the dot's colour and the milliseconds, smaller in a two-range cell
-    /// (DeviceBenchmarkScreen.kt:403-420 `ResultCell`).
-    private func cell(_ cell: DeviceBenchmark.Cell, width: Double, small: Bool = false) -> some View {
-        let tone = cell.fit.tone
-        return HStack(spacing: stage.px(small ? 10 : 14)) {
-            ToneDot(tone: tone)
-            Text(word(cell)).font(DelosFonts.figtree(stage.tpx(small ? 21 : 24), .medium)).foregroundStyle(tone.color.color).lineLimit(1)
-                .fixedSize()
-            if let ms = cell.ms, cell.fit != .tooSlow || cell.maxFps == nil {
-                Text(L("device_benchmark_ms", String(format: "%.1f", locale: .current, ms)))
-                    .font(DelosFonts.figtree(stage.tpx(small ? 17 : 19)))
-                    .foregroundStyle(colors.text3.color)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            // What helps: the highest frame rate offered where it fits
-            if let max = cell.maxFps {
-                Text(L("device_benchmark_max_fps", max))
-                    .font(DelosFonts.figtree(stage.tpx(small ? 17 : 19), .semibold))
-                    .foregroundStyle(colors.text2.color)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-        }
-        .frame(width: stage.px(width), alignment: .leading)
-    }
-
-    private func extra(_ tone: StatusTone, _ text: String) -> some View {
-        HStack(spacing: stage.px(12)) {
-            ToneDot(tone: tone)
-            Text(text).font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text2.color)
-        }
-    }
-
-    private func word(_ cell: DeviceBenchmark.Cell) -> String {
-        if cell.ms == nil { return L("device_benchmark_no_room") }
-        return switch cell.fit {
-        case .fits: L("device_benchmark_fits")
-        case .edge: L("device_benchmark_edge")
-        case .tooSlow: L("device_benchmark_too_slow")
         }
     }
 }

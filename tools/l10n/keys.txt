@@ -2158,7 +2158,6 @@ device_benchmark_skip
 device_benchmark_continue
 device_benchmark_again
 device_benchmark_note_running
-device_benchmark_note_done
 device_benchmark_done
 device_benchmark_done_note
 device_benchmark_stream_size
@@ -2178,6 +2177,9 @@ device_benchmark_fps
 device_benchmark_results
 device_benchmark_max_fps
 device_benchmark_your_fps
+device_benchmark_scroll
+device_benchmark_size
+device_benchmark_budget
 
 # Device details: Settings → About and the device benchmark's second slide (DeviceDetailsScreen.swift)
 device_details_title

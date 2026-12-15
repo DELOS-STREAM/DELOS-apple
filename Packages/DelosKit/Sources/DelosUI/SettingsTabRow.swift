@@ -32,6 +32,9 @@ struct TabRow<ID: Hashable>: View {
     /// The buttons that switch the tabs, named by the badges at the row's ends: L1 / R1, or L2 / R2 for a second row of tabs
     /// (the device benchmark's frame rate, ``MenuCommand/previousSubTab``).
     var buttons = (previous: GlyphRole.leftShoulder, next: GlyphRole.rightShoulder)
+    /// The row at its natural width where its parent puts it, not placed on the stage (the device benchmark's frame rates in a
+    /// heading or beside the title; Android `FrameRateTabs`, a `TabRow` in a box as wide as its tabs).
+    var inline = false
     let onSelect: (ID) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -54,6 +57,10 @@ struct TabRow<ID: Hashable>: View {
     }
 
     var body: some View {
+        if inline { row } else { placed }
+    }
+
+    @ViewBuilder private var placed: some View {
         // Exactly centred on the stage, or flush with the right edge; a row wider than the room between the edges scrolls in it
         let placement = TabRowLayout.place(
             stageWidth: stage.width, rowWidth: natural / stage.scale, outset: ShoulderLabel.outset, left: left, right: right, centred: centred, spill: !stage.compact)
