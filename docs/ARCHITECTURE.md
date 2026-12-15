@@ -2648,7 +2648,9 @@ pointer, touch) and, for a controller, the glyph family (`PadFamily`). The hint 
   default on Apple TV; a gamepad connecting is the choice, a press of the Siri Remote (its micro gamepad,
   `physicalInputProfile`) turns the hints back to the remote, a press of the gamepad again (`TvGlyphChoice`). The
   simulator reports its remote as a gamepad; `-DelosDemoInput remote` shows the remote's keys there.
-- **Key map** (`MenuInput.keyCommand`, the keys are positions, HID usages, the same on every layout): the arrows move;
+- **Key map** (`MenuInput.keyCommand`, the keys are positions, HID usages, the same on every layout): the arrows move, and
+  W A S D too while no text field is typed in (Android's shell keys); on the Mac the keys come from the window's AppKit key
+  events (`AppKitKeys`, from `MacAppDelegate`'s key monitor), elsewhere from `GCKeyboard`;
   Return, Enter and Space are A (start, select, change; in the library filter Space toggles a chip and Return on a chip
   applies the choices, `MenuInput.fromReturn`, `Navigator.commandFromReturn`); Esc is B (back, close); Tab is the left menu button (the side
   menu, and Tab or Esc closes it); O and the PC keyboard's menu key are the right menu button and X (the context menu,

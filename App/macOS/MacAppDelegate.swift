@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import DelosInput
 import DelosUI
 
 /// What only the Mac app needs: quitting leaves a running stream first, and keys the interface does not use make no
@@ -12,8 +13,10 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         // The game keyboard (GameController) reads the keys itself; AppKit would beep for each one nobody handles.
         // Keys with Command, Control or Option (menu shortcuts, Full Keyboard Access, VoiceOver commands), keys typed
         // into a text field and keys for a sheet or panel are left alone.
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            Self.passes(modifiers: event.modifierFlags) ? event : nil
+        // The interface's own keys (arrows, W A S D, Return, Escape...) are read here, from AppKit (`AppKitKeys`).
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
+            MainActor.assumeIsolated { AppKitKeys.dispatch(event) }
+            return event.type == .keyUp || Self.passes(modifiers: event.modifierFlags) ? event : nil
         }
     }
 

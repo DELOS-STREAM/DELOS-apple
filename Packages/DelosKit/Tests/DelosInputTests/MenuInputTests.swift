@@ -24,7 +24,16 @@ import Testing
         #expect(MenuInput.keyCommand(.returnOrEnter) == .accept)
         #expect(MenuInput.keyCommand(.escape) == .back)
         #expect(MenuInput.keyCommand(.application) == .options)
-        #expect(MenuInput.keyCommand(.keyA) == nil)
+        #expect(MenuInput.keyCommand(.keyQ) == nil)
+    }
+
+    @Test func wasdMovesAsTheArrowsDoButNotWhileTyping() {
+        #expect(MenuInput.keyCommand(.keyW) == .up)
+        #expect(MenuInput.keyCommand(.keyA) == .left)
+        #expect(MenuInput.keyCommand(.keyS) == .down)
+        #expect(MenuInput.keyCommand(.keyD) == .right)
+        #expect(MenuInput.keyCommand(.keyW, typing: true) == nil)
+        #expect(MenuInput.keyCommand(.keyD, modified: true) == nil)
     }
 
     @Test func everyShellButtonHasAKey() {

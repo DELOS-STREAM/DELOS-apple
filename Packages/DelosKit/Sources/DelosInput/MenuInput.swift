@@ -136,9 +136,58 @@ public final class MenuInput {
         observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.forgetDown() }
         })
+        Self.appKitKeys = self
         #endif
         attachAll()
     }
+
+    #if os(macOS)
+    /// The input the Mac's key events go to (``appKitKey(_:)``), set by ``start()``.
+    public private(set) static weak var appKitKeys: MenuInput?
+
+    /// A key event of the Mac's window (the app's key monitor, `MacAppDelegate`): the Mac's menu keys come from AppKit, not from
+    /// GameController's keyboard, whose handler stayed silent on the Mac (owner, 2026-12-15: no arrow or WASD moved the focus).
+    /// Its own repeats are ignored (the repeats are this class's), a key with Command, Control or Option is not ours.
+    public func appKitKey(_ event: NSEvent) {
+        guard let key = Self.keyCode(event.keyCode) else { return }
+        let source = AnyHashable("appkit-\(event.keyCode)")
+        switch event.type {
+        case .keyUp: lift(source)
+        case .keyDown:
+            guard !event.isARepeat else { return }
+            let modified = !event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+            guard let command = Self.keyCommand(key, typing: typing, modified: modified), emits(command) else { return }
+            press(command, from: source, input: .keyboard, fromReturn: key == .returnOrEnter || key == .keypadEnter)
+        default: break
+        }
+    }
+
+    /// The key (HID usage) of an AppKit virtual key code, for the keys ``keyCommand(_:typing:modified:)`` maps.
+    nonisolated static func keyCode(_ code: UInt16) -> GCKeyCode? {
+        switch code {
+        case 126: .upArrow
+        case 125: .downArrow
+        case 123: .leftArrow
+        case 124: .rightArrow
+        case 36: .returnOrEnter
+        case 76: .keypadEnter
+        case 49: .spacebar
+        case 53: .escape
+        case 48: .tab
+        case 110: .application
+        case 31: .keyO
+        case 3: .keyF
+        case 46: .keyM
+        case 33: .openBracket
+        case 30: .closeBracket
+        case 13: .keyW
+        case 0: .keyA
+        case 1: .keyS
+        case 2: .keyD
+        default: nil
+        }
+    }
+    #endif
 
     private func attachAll() {
         GCController.controllers().forEach(attach)
@@ -339,6 +388,10 @@ public final class MenuInput {
     }
 
     private func attach(_ keyboard: GCKeyboard) {
+        #if os(macOS)
+        // The Mac's keys come from AppKit (``appKitKey(_:)``)
+        return
+        #else
         let id = ObjectIdentifier(keyboard)
         keyboard.keyboardInput?.keyChangedHandler = { [weak self] input, _, key, pressed in
             // A key with Command, Control or Option is a shortcut of the system or of the menu bar (Command-Tab), not ours
@@ -352,6 +405,7 @@ public final class MenuInput {
                 self.press(command, from: source, input: .keyboard, fromReturn: key == .returnOrEnter || key == .keypadEnter, device: id)
             }
         }
+        #endif
     }
 
     /// The shell's keys (docs/ARCHITECTURE.md, "Input kind and the hints"): the arrows move, Return, Enter and Space are A,
@@ -372,6 +426,11 @@ public final class MenuInput {
         }
         guard !typing else { return nil }
         switch key {
+        // W A S D move as the arrows do (Android's shell keys), except while a text field is typed in
+        case .keyW: return .up
+        case .keyA: return .left
+        case .keyS: return .down
+        case .keyD: return .right
         case .application, .keyO: return .options
         case .tab: return .menu
         case .keyF: return .toastAction
@@ -399,3 +458,15 @@ public enum ConnectedControllers {
     /// Whether a game controller with a full gamepad is connected (the Siri Remote is a micro gamepad).
     public static var hasGamepad: Bool { GCController.controllers().contains { $0.extendedGamepad != nil } }
 }
+
+#if os(macOS)
+/// The Mac window's key events, from the app's key monitor (`MacAppDelegate`), to what reads keys in the interface: the shell's
+/// commands (``MenuInput``) and the tutorial's held F and stream menu chord (``TutorialButtons``).
+@MainActor
+public enum AppKitKeys {
+    public static func dispatch(_ event: NSEvent) {
+        MenuInput.appKitKeys?.appKitKey(event)
+        TutorialButtons.active?.appKitKey(event)
+    }
+}
+#endif

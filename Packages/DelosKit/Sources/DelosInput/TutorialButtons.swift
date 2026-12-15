@@ -1,5 +1,8 @@
 import Foundation
 import GameController
+#if os(macOS)
+import AppKit
+#endif
 
 /// The tutorial's stream lessons read what the shell's commands do not carry (`handleKey` of DELOS for Android's
 /// `TutorialScreen.kt:323`): the Guide (Home) button going down and up, and the stream menu's own buttons held together.
@@ -38,17 +41,47 @@ public final class TutorialButtons {
             MainActor.assumeIsolated { self?.attachKeyboard() }
         })
         attachAll()
+        #if os(macOS)
+        Self.active = self
+        #else
         attachKeyboard()
+        #endif
     }
+
+    #if os(macOS)
+    /// The tutorial listening now: the Mac's keys reach it from AppKit (``AppKitKeys``), as ``MenuInput``'s do.
+    public private(set) static weak var active: TutorialButtons?
+
+    /// A key event of the Mac's window: F (Y's key) down and up, and Control-Shift-M (``MenuKeyShortcut``).
+    func appKitKey(_ event: NSEvent) {
+        let id = ObjectIdentifier(Self.self)
+        switch (event.type, event.keyCode) {
+        case (.keyDown, 3) where !event.isARepeat && event.modifierFlags.isDisjoint(with: [.command, .control, .option]): y(true, from: id)
+        case (.keyUp, 3): y(false, from: id)
+        case (.keyDown, 46) where !event.isARepeat:
+            let flags = event.modifierFlags
+            var held: Set<Int> = []
+            if flags.contains(.control) { held.insert(0xE0) }
+            if flags.contains(.shift) { held.insert(0xE1) }
+            if flags.contains(.command) { held.insert(0xE3) }
+            if MenuKeyShortcut.completesChord(usage: MenuKeyShortcut.chordKey, held: held) { onKeyboardMenu?() }
+        default: break
+        }
+    }
+    #endif
 
     public func stop() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         for controller in GCController.controllers() { controller.extendedGamepad?.valueChangedHandler = nil }
+        #if os(macOS)
+        if Self.active === self { Self.active = nil }
+        #else
         if let keyboard = GCKeyboard.coalesced?.keyboardInput {
             keyboard.button(forKeyCode: .keyF)?.pressedChangedHandler = nil
             keyboard.button(forKeyCode: .keyM)?.pressedChangedHandler = nil
         }
+        #endif
         held.removeAll()
         guideDown.removeAll()
         yDown.removeAll()
