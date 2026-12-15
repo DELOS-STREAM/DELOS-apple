@@ -49,6 +49,8 @@ struct KeyGrid: Sendable {
     /// The key at which the controller focus starts (and the one it falls back to): Q.
     static let firstKey = KeyCode.character("Q")
     static let standard = KeyGrid(rows: FullKeyboardKeys.rows)
+    /// The seven rows of a compact stage (``KeyboardArrangement/sevenRows``).
+    static let sevenRows = KeyGrid(rows: FullKeyboardKeys.sevenRows)
 
     func key(_ pos: KeyPos) -> KeyDef { rows[pos.row][pos.col] }
 
@@ -344,12 +346,19 @@ enum KeyboardAlign: Sendable {
     }
 }
 
-/// The measures of the keyboard in stage pixels (1080 high).
+/// The measures of the keyboard in stage pixels (``metrics(screenWidth:prefs:dpPerPx:)`` and ``KeyboardFit``): the [arrangement] of its
+/// rows and, where ``KeyboardFit`` laid them out with floors, each key's track width with its margins ([tracks], by row); nil: the keys
+/// share each row by their weights (FullKeyboardState.kt `KeyboardMetrics`).
 struct KeyboardMetrics: Equatable, Sendable {
     let bodyWidth: Double
     let keyHeight: Double
+    var arrangement = KeyboardArrangement.sixRows
+    var tracks: [[Double]]?
 
+    /// The rows of the custom size, whose bar height the setting gives.
     static let rows = 6.0
+    /// The most rows an arrangement has (``KeyboardArrangement/sevenRows``).
+    static let maxRows = 7
     /// The gap between two keys, across and down (``FocusSpacing``, dense key grid): a key does not grow and its ring is
     /// drawn inside it, so the clearance is enough.
     static let gap = FocusSpacing.clearance
@@ -368,7 +377,10 @@ struct KeyboardMetrics: Equatable, Sendable {
     static let fullWidthDp = 1000
 
     var fontSize: Double { keyHeight * Self.fontPerKey }
-    var barHeight: Double { Self.topPad + Self.rows * keyHeight + (Self.rows - 1) * Self.gap + Self.bottomPad }
+    var barHeight: Double {
+        let rows = Double(arrangement.rows.count)
+        return Self.topPad + rows * keyHeight + (rows - 1) * Self.gap + Self.bottomPad
+    }
     /// Room above the bar for the popup of the top row.
     var popupRoom: Double { keyHeight * 1.2 }
 

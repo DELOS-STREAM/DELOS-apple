@@ -86,7 +86,17 @@ final class FullKeyboardState {
     /// Whether a game controller is connected when the keyboard opens: it then starts in the controller's mode.
     @ObservationIgnored var hasController: @MainActor () -> Bool
     @ObservationIgnored private let clock: any KeyboardClock
-    @ObservationIgnored private let grid = KeyGrid.standard
+    /// The rows the keys are in now, as ``KeyboardFit`` arranged them for the window (``arrange(_:)``).
+    private(set) var arrangement = KeyboardArrangement.sixRows
+    var grid: KeyGrid { arrangement.grid }
+
+    /// The keys move to [next]'s rows (the window changed); the focus stays on its key (FullKeyboardState.kt `arrange`).
+    func arrange(_ next: KeyboardArrangement) {
+        guard next != arrangement else { return }
+        let code = focus.map { grid.key($0).code }
+        arrangement = next
+        if let code, let pos = grid.find(code) { focusAt(pos) }
+    }
     @ObservationIgnored private var latch = ModifierLatch()
     @ObservationIgnored private var analog = DirectionalRepeater()
     @ObservationIgnored private var dpad = DpadTracker()

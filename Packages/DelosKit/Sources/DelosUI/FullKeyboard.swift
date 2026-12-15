@@ -118,8 +118,9 @@ struct FullKeyboardLayer: View {
 
     var body: some View {
         let insets = (leading: Double(stage.safe.leading), trailing: Double(stage.safe.trailing))
-        let metrics = KeyboardMetrics.metrics(
-            screenWidth: stage.width - insets.leading - insets.trailing, prefs: state.prefs, dpPerPx: stage.scale)
+        // A compact stage takes the 16:9 key, in seven rows where six do not fit (KeyboardFit, variant C)
+        let metrics = KeyboardFit.metrics(stage: stage, screenWidth: stage.width - insets.leading - insets.trailing, prefs: state.prefs,
+                                          measure: KeyboardFit.measureLegend)
         let palette = KeyboardPalette(colors)
         let height = metrics.popupRoom + metrics.barHeight
         VStack(spacing: 0) {
@@ -138,6 +139,7 @@ struct FullKeyboardLayer: View {
             .frame(height: stage.px(height))
         }
         .onChange(of: state.open, initial: true) { _, open in shown = open }
+        .onChange(of: metrics.arrangement, initial: true) { _, arrangement in state.arrange(arrangement) }
         // The ring appears when the keys are in, then follows them
         .task(id: state.open) {
             guard state.open else { return }
@@ -213,7 +215,20 @@ struct KeyLayout {
     let keyHeight: Double
 
     init(metrics: KeyboardMetrics) {
-        spans = KeyGrid.standard.rows.map { KeyGrid.layoutSpans($0, width: metrics.bodyWidth) }
+        let rows = metrics.arrangement.rows
+        if let tracks = metrics.tracks {
+            // Where KeyboardFit laid the rows out with floors: each key's track, its margins inside it
+            spans = zip(rows, tracks).map { row, widths in
+                var x = 0.0
+                return zip(row, widths).map { key, track in
+                    let span = KeySpan(start: x + (key.marginStart ? KeyboardMetrics.sep : 0), end: x + track - (key.marginEnd ? KeyboardMetrics.sep : 0))
+                    x += track + KeyboardMetrics.gap
+                    return span
+                }
+            }
+        } else {
+            spans = rows.map { KeyGrid.layoutSpans($0, width: metrics.bodyWidth) }
+        }
         keyHeight = metrics.keyHeight
     }
 
@@ -238,7 +253,7 @@ private struct KeyRows: View {
 
     var body: some View {
         let layout = KeyLayout(metrics: metrics)
-        let grid = KeyGrid.standard
+        let grid = metrics.arrangement.grid
         ZStack(alignment: .topLeading) {
             ForEach(grid.rows.indices, id: \.self) { r in
                 ZStack(alignment: .topLeading) {
@@ -278,7 +293,7 @@ private struct KeyRows: View {
     private func ring(_ layout: KeyLayout) -> some View {
         if let focus = state.focus {
             let frame = layout.frame(focus)
-            let focusedPressed = state.focusVisible && state.pressed.contains(KeyGrid.standard.key(focus).code)
+            let focusedPressed = state.focusVisible && state.pressed.contains(state.grid.key(focus).code)
             let (dx, dy): (Double, Double) = switch state.nudgeDirection {
             case .left: (-1, 0)
             case .right: (1, 0)
@@ -391,7 +406,7 @@ private struct FullKeyCap: View {
         case .hide:
             VStack(spacing: stage.px(fontSize * 0.1)) {
                 SymbolView(symbol: Symbols.close, size: fontSize * 1.05, color: pressed ? content : palette.hideIcon, filled: focused)
-                Text(verbatim: "HIDE") // l10n-ignore: a key legend, like Android's
+                Text(verbatim: KeyboardFit.hideLabel)
                     .font(DelosFonts.figtree(stage.tpx(fontSize * 0.52), .bold))
                     .tracking(stage.tpx(fontSize * 0.52) * 0.1)
                     .foregroundStyle(content.color)
@@ -468,7 +483,7 @@ private struct KeyPopupLayer: View {
     static let fadeMs = 75.0
 
     var body: some View {
-        if let popup = state.popup, let pos = KeyGrid.standard.find(popup.code) {
+        if let popup = state.popup, let pos = state.grid.find(popup.code) {
             let on = state.popupOn
             let key = KeyLayout(metrics: metrics).frame(pos)
             // The rows' box: inside the side padding, aligned in the room the setting gives it

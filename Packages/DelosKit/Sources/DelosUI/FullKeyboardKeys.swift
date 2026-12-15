@@ -154,4 +154,22 @@ enum FullKeyboardKeys {
          key(KeyCode.pageUp, "PgUp", 98, small: true), key(KeyCode.pageDown, "PgDn", 98, small: true),
          key(KeyCode.left, "\u{2190}", 100), key(KeyCode.down, "\u{2193}", 100), key(KeyCode.right, "\u{2192}", 100)],
     ]
+
+    /// The same 80 keys in seven rows, for a compact stage where the function row does not fit (``KeyboardFit``, variant C of the
+    /// layout prototype; FullKeyboardKeys.kt `sevenRows`): the function row's halves stacked, Esc F1–F6 Ins Del over F7–F12 Home End
+    /// PgUp PgDn (Home takes the margin Ins has in its row), then rows 2–5 as they are, and the bottom row without Home…PgDn: Ctrl
+    /// Win Alt Space ← ↓ →. Weights stay.
+    static let sevenRows: [[KeyDef]] = {
+        let function = rows[0]
+        let bottom = rows[5]
+        let navigation = bottom.filter(\.small)
+        var home = navigation[0]
+        home.marginStart = true
+        return [
+            Array(function.prefix(7)) + Array(function.suffix(2)),
+            Array(function[7..<13]) + [home] + Array(navigation.dropFirst()),
+            rows[1], rows[2], rows[3], rows[4],
+            bottom.filter { !$0.small },
+        ]
+    }()
 }
