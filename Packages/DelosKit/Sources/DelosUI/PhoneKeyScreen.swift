@@ -202,9 +202,10 @@ struct PhoneKeyView: View {
 
     private var waiting: some View {
         let stacked = stage.width < 1412
-        return CenterColumn(gap: 36) {
-            // A smaller title than the shared Heading: the QR code and the steps are the point of this screen
-            VStack(spacing: stage.px(14)) {
+        return CenterColumn(gap: PhoneKeyLayout.gap) {
+            // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps
+            // it clear of the status bar (docs/DESIGN_SYSTEM.md L2 of DELOS for Android: no inset of its own)
+            VStack(spacing: stage.px(PhoneKeyLayout.headGap)) {
                 Text(L("phone_key_title"))
                     .font(DelosFonts.unbounded(stage.tpx(42)))
                     .foregroundStyle(colors.text.color)
@@ -214,7 +215,6 @@ struct PhoneKeyView: View {
                     .frame(maxWidth: stage.px(1100))
             }
             .multilineTextAlignment(.center)
-            .padding(.top, stage.px(56))
             .staggerEntrance(index: 0)
             if stacked {
                 VStack(spacing: stage.px(32)) { cards(url: session.receiver?.url) }
@@ -231,15 +231,17 @@ struct PhoneKeyView: View {
     @ViewBuilder private func cards(url: String?) -> some View {
         PhoneKeyQRCard(url: url, active: session.liveCode)
         let card = RoundedRectangle(cornerRadius: stage.px(32), style: .continuous)
-        VStack(alignment: .leading, spacing: stage.px(26)) {
+        VStack(alignment: .leading, spacing: stage.px(PhoneKeyLayout.stepGap)) {
             PhoneKeyStep(number: 1, text: L("phone_key_step_open"), url: url)
             PhoneKeyStep(number: 2, text: L("phone_key_step_paste"))
             PhoneKeyStep(number: 3, text: L("phone_key_step_save"))
         }
-        .padding(.horizontal, stage.px(52))
-        .padding(.vertical, stage.px(44))
-        // As tall as the QR card beside it
-        .frame(width: stage.px(900), height: stage.px(360), alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, stage.px(PhoneKeyLayout.stepsPadH))
+        .padding(.vertical, stage.px(PhoneKeyLayout.stepsPadV))
+        // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
+        .frame(width: stage.px(PhoneKeyLayout.stepsWidth), alignment: .leading)
+        .frame(minHeight: stage.px(PhoneKeyLayout.qr))
         .background {
             GlassShape(card, tint: colors.surface, role: .panel)
                 .overlay(card.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -318,7 +320,7 @@ private struct PhoneKeyQRCard: View {
             context.fill(path, with: .color(.black))
         }
         .padding(stage.px(26))
-        .frame(width: stage.px(360), height: stage.px(360))
+        .frame(width: stage.px(PhoneKeyLayout.qr), height: stage.px(PhoneKeyLayout.qr))
         .background(Color(red: 0xF4 / 255, green: 0xF1 / 255, blue: 0xEA / 255))
         .clipShape(RoundedRectangle(cornerRadius: stage.px(32), style: .continuous))
         .opacity(active ? 1 : 0.25)
@@ -362,5 +364,26 @@ private struct PhoneKeyStep: View {
             }
             .padding(.top, stage.px(6))
         }
+    }
+}
+
+/// The phone key screen's column on a full-size stage (Android PhoneKeyScreen.kt `PhoneKeyLayout`, stage pixels): the title and its
+/// note, the QR card beside the steps card, the status lines and the pill, ``gap`` apart, centred in the content area. The steps
+/// card is at least as tall as the QR card and grows with its steps (``stepsHeight(_:)``); nothing in it is cut.
+enum PhoneKeyLayout {
+    static let gap = 36.0
+    static let headGap = 14.0
+    static let qr = 360.0
+    static let stepsWidth = 900.0
+    static let stepsPadH = 52.0
+    static let stepsPadV = 44.0
+    static let stepGap = 26.0
+
+    /// The steps card's height for steps [steps] tall together (their gaps included).
+    static func stepsHeight(_ steps: Double) -> Double { max(qr, steps + 2 * stepsPadV) }
+
+    /// The column's height: the title and note [head] tall, the cards with steps [steps] tall, the status lines [status] tall and the pill.
+    static func blockHeight(head: Double, steps: Double, status: Double) -> Double {
+        head + gap + stepsHeight(steps) + gap + status + gap + FocusSpacing.pillHeight
     }
 }
