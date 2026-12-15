@@ -84,11 +84,11 @@ struct GameSettingsScreen: View {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
             if compact {
                 compactHeader(count: count, counts: counts, current: current, margin: margin)
-                    .frame(height: stage.px(GameSettingsLayout.compactHeadHeight))
+                    .frame(height: stage.px(GameSettingsLayout.headHeight(stage)))
                     .offset(y: stage.px(headTop))
             } else {
                 header(count: count)
-                    .frame(height: stage.px(GameSettingsLayout.headHeight))
+                    .frame(height: stage.px(GameSettingsLayout.headHeight(stage)))
                     .padding(.leading, stage.px(left))
                     .padding(.trailing, stage.px(right))
                     .padding(.top, stage.px(headTop))
@@ -97,7 +97,7 @@ struct GameSettingsScreen: View {
                     .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
                     .frame(maxWidth: .infinity)
                     .tvFocusSection()
-                    .offset(y: stage.px(headTop + GameSettingsLayout.headToTabs))
+                    .offset(y: stage.px(GameSettingsLayout.tabsTop(stage)))
             }
             if compact, SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside {
                 // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
@@ -135,7 +135,7 @@ struct GameSettingsScreen: View {
                 panel
                     .frame(width: stage.px(520))
                     .padding(.trailing, stage.px(right))
-                    .padding(.top, stage.px(headTop + GameSettingsLayout.headToPanel))
+                    .padding(.top, stage.px(GameSettingsLayout.panelTop(stage)))
                     .padding(.bottom, stage.px(bottom))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
@@ -264,15 +264,15 @@ struct GameSettingsScreen: View {
     /// the text legible on a bright game background.
     private var title: some View {
         let shadow = colors.dark ? Color.black.opacity(0.5) : .clear
-        return VStack(alignment: .leading, spacing: stage.px(4)) {
+        return VStack(alignment: .leading, spacing: stage.px(GameSettingsLayout.titleGap)) {
             Text(L("settings_game_eyebrow", hosts.host(hostID)?.name ?? "").uppercased(with: .current))
-                .font(DelosFonts.figtree(stage.tpx(16), .bold))
-                .tracking(stage.tpx(16) * 0.14)
+                .font(DelosFonts.figtree(stage.tpx(GameSettingsLayout.eyebrowSize), .bold))
+                .tracking(stage.tpx(GameSettingsLayout.eyebrowSize) * 0.14)
                 .foregroundStyle(colors.accent2.color)
                 .lineLimit(1)
                 .shadow(color: shadow, radius: stage.px(12), y: stage.px(3))
             MarqueeLabel(text: app.title, active: true)
-                .font(DelosFonts.unbounded(stage.tpx(46)))
+                .font(DelosFonts.unbounded(stage.tpx(GameSettingsLayout.nameSize)))
                 .foregroundStyle(colors.text.color)
                 .shadow(color: shadow, radius: stage.px(12), y: stage.px(3))
         }
@@ -736,7 +736,11 @@ enum GameSettingsLayout {
     /// The header starts at the settings family's top (``SettingsLayout/top(_:)``: the content area under the status bar); the
     /// banner reaches ``bannerBelowHead`` under it (its art fades out under the tabs), the tabs, the list and the panel keep their
     /// distances under it (GameSettingsScreen.kt · GameSettingsLayout).
+    /// The header's height at interface size 1 is ``headHeight``; it grows where the title block needs more
+    /// (``headHeight(_:)``), and the tabs, the list, the panel and the banner move down by as much.
     static let bannerBelowHead = 184.0, headHeight = 92.0, headToTabs = 100.0
+    /// The title block: the eyebrow (Figtree at its own line, 1.2 em: figtree.ttf hhea), ``titleGap`` and the game's name (Unbounded).
+    static let eyebrowSize = 16.0, eyebrowLine = 1.2, titleGap = 4.0, nameSize = 46.0, nameLine = 1.35
     /// The list's top edge under the header's (its top fade is 14 px) and the padding inside it.
     static let headToList = 190.0, listInnerTop = 30.0, listX = 132.0
     /// The list spans from ``listX`` to the panel's left edge (38 px short of it): the stage width less this, 1080 at 1920.
@@ -754,11 +758,31 @@ enum GameSettingsLayout {
     /// The header's top: the settings family's.
     static func headTop(_ stage: Stage) -> Double { SettingsLayout.top(stage) }
 
+    /// The title block's height: the eyebrow's line, the gap and the name's line, both lines zoomed with the interface size
+    /// (Android `GameSettingsLayout.titleHeight`; here at the sizes ``Stage/tpx(_:)`` really draws, Apple TV's smallest text included).
+    static func titleHeight(_ stage: Stage) -> Double {
+        stage.textStagePx(eyebrowSize) * eyebrowLine + stage.textStagePx(nameSize) * nameLine + titleGap
+    }
+
+    /// The header's height: ``headHeight`` (compact ``compactHeadHeight``) or the title block's where that is taller.
+    static func headHeight(_ stage: Stage) -> Double { max(stage.compact ? compactHeadHeight : headHeight, titleHeight(stage)) }
+
+    /// How far the header grew past its base height; the tabs, the list, the panel and the banner move down by as much.
+    private static func growth(_ stage: Stage) -> Double { headHeight(stage) - (stage.compact ? compactHeadHeight : headHeight) }
+
+    /// The tab row's top on the taller shapes (compact: the tabs are in the header row).
+    static func tabsTop(_ stage: Stage) -> Double { headTop(stage) + headToTabs + growth(stage) }
+
+    /// The 520 px panel's top on the taller shapes.
+    static func panelTop(_ stage: Stage) -> Double { headTop(stage) + headToPanel + growth(stage) }
+
     /// The list's top edge: under the header row (compact) or under the header and the tabs.
-    static func listTop(_ stage: Stage) -> Double { headTop(stage) + (stage.compact ? compactHeadHeight : headToList) }
+    static func listTop(_ stage: Stage) -> Double { headTop(stage) + growth(stage) + (stage.compact ? compactHeadHeight : headToList) }
 
     /// The banner's height: it holds the header (and the tabs on the taller shapes).
-    static func bannerHeight(_ stage: Stage) -> Double { headTop(stage) + (stage.compact ? compactBannerBelowHead : bannerBelowHead) }
+    static func bannerHeight(_ stage: Stage) -> Double {
+        headTop(stage) + growth(stage) + (stage.compact ? compactBannerBelowHead : bannerBelowHead)
+    }
 }
 
 /// The banner (`GameBanner`): the app's artwork blurred like the app's background (the hero, else the cover, else the PC's box

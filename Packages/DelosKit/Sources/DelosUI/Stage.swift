@@ -148,6 +148,10 @@ public struct Stage: Equatable, Sendable {
     /// A text or icon size in stage pixels, in points, at the interface scale (Android's `tpx`).
     public func tpx(_ value: Double) -> CGFloat { CGFloat(max(value * scale * textScale, minimumText)) }
 
+    /// A text size in stage pixels at the interface scale, as ``tpx(_:)`` draws it (the platform's smallest text size
+    /// included): what a fit counts for a line of that text.
+    public func textStagePx(_ value: Double) -> Double { max(value * textScale, minimumText / scale) }
+
     /// The stage of a bar zoomed as a whole by [uiScale] (Android's `ZoomedBar`, the prototype's CSS zoom): a stage pixel
     /// is [uiScale] times larger, so the bar has as many stage pixels across as the zoomed bar really has room for; text
     /// inside keeps its size relative to the bar (``textScale`` 1). The layout family stays the window's.
