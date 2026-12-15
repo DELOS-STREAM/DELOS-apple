@@ -138,23 +138,116 @@ enum CircleRowLayout {
     /// The gap between two circles (``FocusSpacing``): a focused 220 px circle grows by 17.6 a side and its ring reaches
     /// 10 beyond that, so two neighbours need 2 × 27.6 + 8 = 63.2.
     static let gap = 64.0
+
+    /// A circle and a big one (Devices, Pair a PC) at the prototype's size.
+    static let circle = 176.0, bigCircle = 220.0
+
+    /// How far a focused circle [side] px across reaches past its edge: its growth to ``focusScale`` and the gliding ring, a 5 px
+    /// band 5 px outside its scaled bounds (Android `CircleRowLayout.LOOK.reach`).
+    static func reach(_ side: Double) -> Double {
+        FocusSpacing.reach(size: side, scale: focusScale, outset: ringGap, ring: ring, ringScales: false)
+    }
+
+    /// The gap between a circle and its label: the focused circle's reach and ``labelAir`` (Android `CircleRowLayout.labelGap`).
+    static func labelGap(_ side: Double) -> Double { reach(side) + labelAir }
+    static let labelAir = 16.0
+
+    /// An item's width on a full-size stage (the big circle's), which its label wraps in: at most ``labelLines`` lines broken
+    /// between words, an ellipsis only where even they do not hold it (Fable's audit, 2026-12-15: one clipped line lost "PC" of
+    /// "Spárovat nové PC" at 120 %).
+    static let itemWidth = 220.0
+    static let labelLines = 2
+
+    /// The widest a label and its status line stand beside their circle (``CircleItem``'s `beside`; the start screen's variants).
+    static let besideText = 300.0
+
+    /// The least air between a focused circle's ring and the label beside it, × the interface size.
+    static let besideAir = 24.0
+
+    /// How far the label beside a circle slides right while its circle is focused (owner, 2026-12-15): at rest it stands
+    /// ``labelGap(_:)`` from the circle, ``labelAir`` from where the focused ring will reach; focused, it gets ``besideAir`` × the
+    /// interface size from the ring. Only the focused item's label moves, into the gap after it.
+    static func besideSlide(_ textScale: Double) -> Double { max(0, besideAir * textScale - labelAir) }
+
+    /// Where a full-size row of [side] px circles with their labels beside them starts: at its anchor the focused circle's ring
+    /// reaches out to the DELOS logo's left edge (``StatusBarLayout/edge(textScale:safe:)``; owner, 2026-12-15). The row is centred
+    /// while it fits with this room at both ends.
+    static func besideStart(_ textScale: Double, safeLeft: Double, side: Double) -> Double {
+        StatusBarLayout.edge(textScale: textScale, safe: safeLeft) + reach(side)
+    }
+
+    /// Where that row ends while it scrolls: the last item's label, slid while focused (``besideSlide(_:)``), at the clock's right edge.
+    static func besideEnd(_ textScale: Double, safeRight: Double) -> Double {
+        StatusBarLayout.edge(textScale: textScale, safe: safeRight) + besideSlide(textScale)
+    }
+
+    /// That row's start fade: the home row's (``RowFade/start``), but never over the focused ring at the logo's edge.
+    static func besideStartFade(_ textScale: Double, safeLeft: Double) -> Double {
+        min(RowFade.start, StatusBarLayout.edge(textScale: textScale, safe: safeLeft))
+    }
+
+    /// The air above and below a compact stage's row of circles (the ring next to the headline).
+    static let ringAir = 16.0
+
+    /// The room a scrolling row keeps for a focused circle's glow on every side (the glow of the largest circle).
+    static let glowRoom = 84.0
 }
 
-/// A row of circles in the middle of the stage; it scrolls sideways when they do not fit.
+/// A row of circles in the middle of the stage; it scrolls sideways when they do not fit (Android `Circles`). Items whose labels
+/// stand beside their circles of [beside] px are centred on the row's middle line; on a full-size stage they are a ``BesideRow``.
 struct CircleRow<Content: View>: View {
+    var beside: Double? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
 
     var body: some View {
-        // The 40 px around the circles keep the ring and glow of the first and last from being cut where the row scrolls; they
-        // take no room in the layout (Android's scroll area gives them back: `bleed`), so the heading keeps its distance
-        let row = HStack(alignment: .top, spacing: stage.px(CircleRowLayout.gap)) { content() }.padding(stage.px(40)).padding(-stage.px(40))
-            // One focus ring glides between the circles
-            .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
+        if let beside, !stage.compact {
+            BesideRow(side: beside, content: content)
+                .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
+        } else {
+            // The 40 px around the circles keep the ring and glow of the first and last from being cut where the row scrolls; they
+            // take no room in the layout (Android's scroll area gives them back: `bleed`), so the heading keeps its distance
+            let row = HStack(alignment: beside == nil ? .top : .center, spacing: stage.px(CircleRowLayout.gap)) { content() }
+                .padding(stage.px(40)).padding(-stage.px(40))
+                // One focus ring glides between the circles
+                .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
+            ViewThatFits(in: .horizontal) {
+                row
+                // The cut edges fade over 40 px where circles go on behind them; the mask reaches over the glow room
+                FocusScroll(axis: .horizontal, fades: FadeEdges(40), bleed: 40) { row }.scrollClipDisabled().focusable(false)
+            }
+        }
+    }
+}
+
+/// A full-size row of circles [side] px with their labels beside them (Android `BesideRow`; the start screen's variants, owner
+/// 2026-12-15): centred while it fits between the status bar's ends, else it scrolls like the home row: the focused circle glides
+/// to the anchor, where its focus ring's outer edge lines up with the DELOS logo's left edge, and at the end the last item's label
+/// rests at the clock's right edge (``CircleRowLayout/besideStart(_:safeLeft:side:)``, ``CircleRowLayout/besideEnd(_:safeRight:)``).
+/// The ends fade with the home row's widths, the start one never over the focused ring; the glow room above and below is never cut.
+struct BesideRow<Content: View>: View {
+    let side: Double
+    @ViewBuilder let content: () -> Content
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let c = CircleRowLayout.self
+        let start = c.besideStart(stage.textScale, safeLeft: stage.safe.leading, side: side)
+        let end = c.besideEnd(stage.textScale, safeRight: stage.safe.trailing)
+        let row = HStack(alignment: .center, spacing: stage.px(c.gap)) { content() }
         ViewThatFits(in: .horizontal) {
-            row
-            // The cut edges fade over 40 px where circles go on behind them; the mask reaches over the glow room
-            FocusScroll(axis: .horizontal, fades: FadeEdges(40), bleed: 40) { row }.scrollClipDisabled().focusable(false)
+            // While it fits, the row keeps the start's room at both ends, so it stays centred
+            row.padding(.horizontal, stage.px(start))
+            FocusScroll(axis: .horizontal,
+                        fades: FadeEdges(start: FadeEdge(solid: c.besideStartFade(stage.textScale, safeLeft: stage.safe.leading)),
+                                         end: FadeEdge(solid: RowFade.endSolid, clear: RowFade.endClear)),
+                        anchor: start) {
+                row.padding(.leading, stage.px(start)).padding(.trailing, stage.px(end))
+                    .padding(.vertical, stage.px(c.glowRoom))
+            }
+            .padding(.vertical, -stage.px(c.glowRoom))
+            .scrollClipDisabled()
+            .focusable(false)
         }
     }
 }

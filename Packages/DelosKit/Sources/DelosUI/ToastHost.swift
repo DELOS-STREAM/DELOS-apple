@@ -379,17 +379,3 @@ private extension View {
         return opacity(appear).offset(y: reduced ? 0 : Motion.rise * unit * (1 - appear))
     }
 }
-
-/// Proposes at most [max] points of width to its content and takes the width the content needs: the toast is as wide as
-/// its widest line.
-private struct CappedWidth: Layout {
-    let max: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        subviews.first?.sizeThatFits(ProposedViewSize(width: min(proposal.width ?? max, max), height: nil)) ?? .zero
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
-    }
-}

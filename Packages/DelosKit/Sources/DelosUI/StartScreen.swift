@@ -89,7 +89,10 @@ struct StartScreen: View {
                     TabSpec(id: true, icon: Symbols.playstationMark, label: L("ps_mode_playstation"))
                 ], selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
                        left: 0, right: stage.width, onSelect: pickWorld)
-                    .padding(.top, stage.px(stage.safe.top + (stage.compact ? 116 : 19)))
+                    // On the status bar's line (zoomed by the interface scale); on a compact stage it is the content's first row,
+                    // where the settings' tab row stands (Android StartScreen `PsModeSwitch(y)`)
+                    .padding(.top, stage.px(stage.compact ? SettingsLayout.tabsY(stage)
+                        : stage.safe.top + (Compact.statusBar * stage.textScale - SettingsLayout.tabsHeight) / 2))
             }
             if let profile, pairing == nil {
                 FocusItem(
@@ -137,7 +140,7 @@ struct StartScreen: View {
                         .offset(x: -(position ?? 0) * width)
                 }
                 if position != nil || playStation.active {
-                    PlayStationStartContent(focus: focus, profileName: profile?.name, actions: actions) {
+                    PlayStationStartContent(focus: focus, profileName: profile?.name, defaultPC: defaultPC, actions: actions) {
                         pairing = PlayStationPairing()
                     }
                     .frame(width: width, height: proxy.size.height)
@@ -187,45 +190,57 @@ struct StartScreen: View {
         }
     }
 
+    /// The PC side's texts (Android `pcStartSide`): the paired PCs (online first) and "Pair a new PC".
+    static func pcSide(_ paired: [HostRecord], defaultPC: String?) -> StartSide {
+        StartSide(
+            sub: paired.isEmpty ? L("devices_start_pair_note") : L("devices_start_choose_note"),
+            items: paired.map { host in
+                StartItem(label: host.name, meta: status(host, isDefault: host.id == defaultPC),
+                          metaDot: host.reachability == .online ? .onlineGreen : nil)
+            } + [StartItem(label: L("devices_pair_new"), meta: L("devices_pair_new_meta"))],
+            pill: L("devices_pc_settings"), notice: L("devices_start_notice"))
+    }
+
+    /// The start screen's heading on both sides.
+    static func title(_ name: String?) -> String { name.map { L("devices_start_greeting", $0) } ?? L("devices_start_welcome") }
+
     private var circles: some View {
         let paired = hosts.startOrder
-        return VStack(spacing: stage.px(48)) {
-            StartHeading(
-                title: profile.map { L("devices_start_greeting", $0.name) } ?? L("devices_start_welcome"),
-                sub: paired.isEmpty ? L("devices_start_pair_note") : L("devices_start_choose_note")
-            )
-            CircleRow {
+        let pcSide = Self.pcSide(paired, defaultPC: defaultPC)
+        return StartColumn(title: Self.title(profile?.name), sides: [pcSide, PlayStationStartContent.side(playStation)]) { plan in
+            StartHeading(title: Self.title(profile?.name), sub: pcSide.sub, statusRoom: plan.fit.statusRoom)
+        } circles: { plan in
+            CircleRow(beside: plan.beside) {
                 ForEach(Array(paired.enumerated()), id: \.element.id) { index, host in
+                    let item = pcSide.items[index]
                     FocusItem(id: Self.pcID(host.id), model: focus, menu: { actions.startMenu(host.id) }, action: { onPC(host) }) { focused in
                         CircleItem(
-                            icon: Symbols.desktopWindows, label: host.name, meta: Self.status(host, isDefault: host.id == defaultPC),
-                            metaDot: host.reachability == .online ? .onlineGreen : nil, selected: host.id == defaultPC, focused: focused
+                            icon: Symbols.desktopWindows, label: item.label, meta: item.meta, metaDot: item.metaDot,
+                            selected: host.id == defaultPC, labelGap: CircleRowLayout.labelGap(plan.fit.side),
+                            beside: plan.fit.beside, scale: plan.scale, focused: focused
                         )
                     }
                     .staggerEntrance(index: min(index + 1, Motion.staggerCap))
                 }
                 FocusItem(id: "pair", model: focus, action: onPair) { focused in
                     CircleItem(
-                        icon: Symbols.addDevice,
-                        label: L("devices_pair_new"),
-                        meta: L("devices_pair_new_meta"),
-                        focused: focused
+                        icon: Symbols.addDevice, label: pcSide.items.last!.label, meta: pcSide.items.last!.meta,
+                        labelGap: CircleRowLayout.labelGap(plan.fit.side), beside: plan.fit.beside, scale: plan.scale, focused: focused
                     )
                 }
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }
+        } pill: { plan in
             // Under the circles, as the PlayStation side's settings (#179): the profile's settings for every PC, with a word
             // about DELOS and a thank-you under it (StartPill)
-            StartPill(notice: L("devices_start_notice"), place: min(paired.count + 2, Motion.staggerCap)) {
+            StartPill(notice: pcSide.notice, place: min(paired.count + 2, Motion.staggerCap), plan: plan) {
                 FocusItem(id: StartFocus.pcSettings, model: focus, action: {
                     actions.navigator.openFromNavigation(.settings, focus: SettingsScreen.initialFocus)
                 }) { focused in
-                    PillButton(label: L("devices_pc_settings"), icon: Symbols.settings, focused: focused)
+                    PillButton(label: pcSide.pill, icon: Symbols.settings, focused: focused)
                 }
             }
         }
-        .startLift()
-        .entranceScope()
     }
 }
 
@@ -270,64 +285,104 @@ final class StartFocus {
     }
 }
 
-/// The start screen's smaller heading with the room of one status line under it (Android `StartHeading`), on both sides, so
-/// they keep the heading, circles and pill level (#179). The PlayStation side shows internet play's state there (owner,
-/// 2026-12-12); the PC side, and a PlayStation side without a PS5, leave it empty. A [status] that wraps on a narrow stage hangs
-/// into the gap below without moving the circles.
+/// The start screen's smaller heading with the room of a status line under it (Android `StartHeading`), on both sides, so they
+/// keep the heading, circles and pill level (#179). The PlayStation side shows internet play's state there (owner, 2026-12-12); the
+/// PC side, and a PlayStation side without a PS5, leave it empty. Today's layout keeps one line's room and a [status] that wraps
+/// hangs into the gap below; the variants give it the measured [statusRoom] of the taller side (``StartFit``).
 struct StartHeading<Status: View>: View {
     let title: String
     let sub: String
+    var statusRoom = StartFit.statusLine
     @ViewBuilder var status: () -> Status
     @Environment(\.stage) private var stage
 
     var body: some View {
-        VStack(spacing: stage.px(16)) {
+        VStack(spacing: stage.px(StartFit.statusGap)) {
             Heading(title: title, sub: sub, small: true)
                 // The places run top-down and left to right, as Android composes them: the headline, the circles, the pill
                 .staggerEntrance(index: 0)
-            // The line's room: one line of 20 px text (Android START_STATUS_LINE 28)
-            Color.clear.frame(height: stage.px(28))
+            Color.clear.frame(height: stage.px(statusRoom))
                 .overlay(alignment: .top) { status().fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
 
 extension StartHeading where Status == EmptyView {
-    init(title: String, sub: String) { self.init(title: title, sub: sub) { EmptyView() } }
+    init(title: String, sub: String, statusRoom: Double = StartFit.statusLine) {
+        self.init(title: title, sub: sub, statusRoom: statusRoom) { EmptyView() }
+    }
 }
 
-/// A start screen side's settings pill with its quiet [notice] under it (Android `StartPill`): the pill pops in after the
-/// circles (`popEntrance`: fade, growth from ``Motion/popFromScale``, a small spring past its size), the notice rises in on its
-/// own after it, and it hangs below the pill without taking part in the column's centring, so both sides stay level (#179).
-struct StartPill<Pill: View>: View {
-    let notice: String
-    let place: Int
-    @ViewBuilder let pill: () -> Pill
+/// The start screen's notice: quiet 18 px text, centred under the pill or start-aligned beside it (Android `startNoticeStyle`).
+struct StartNotice: View {
+    let text: String
+    var leading = false
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
     var body: some View {
-        pill()
-            .popEntrance(index: place)
-            .overlay(alignment: .bottom) {
-                Text(notice)
-                    .font(DelosFonts.figtree(stage.tpx(18)))
-                    .lineSpacing(stage.tpx(18 * (1.4 - 1.2)))
-                    .foregroundStyle(colors.text3.color).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(width: stage.px(1200))
-                    .alignmentGuide(.bottom) { $0[.top] - stage.px(48) }
+        Text(text)
+            .font(DelosFonts.figtree(stage.tpx(18)))
+            .lineSpacing(stage.tpx(18 * (1.4 - 1.2)))
+            .foregroundStyle(colors.text3.color)
+            .multilineTextAlignment(leading ? .leading : .center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A start screen side's settings pill with its quiet [notice] (Android `StartPill`): the pill pops in after the circles
+/// (`popEntrance`: fade, growth from ``Motion/popFromScale``, a small spring past its size), the notice rises in on its own after
+/// it. Today's layout: on a standard stage the notice hangs below the pill without taking part in the column's centring; a compact
+/// stage's column holds it (``StartBlock/pillExtent(_:notice:gap:compact:)``). A variant keeps the taller side's notice room under
+/// the pill, or stands the notice beside it (``StartFit/Fit/noticeBeside``), so both sides stay level (#179).
+struct StartPill<Pill: View>: View {
+    let notice: String
+    let place: Int
+    var plan: StartPlan?
+    @ViewBuilder let pill: () -> Pill
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let fit = plan?.fit
+        if let plan, fit?.noticeBeside == true {
+            // The pill and the notice's lines on one line, the pill on their middle
+            HStack(alignment: .center, spacing: stage.px(StartFit.noticeBesideGap)) {
+                pill().popEntrance(index: place)
+                StartNotice(text: notice, leading: true)
+                    .frame(width: stage.px(plan.noticeWidth), alignment: .leading)
+                    .staggerEntrance(index: min(place + 1, Motion.staggerCap))
+            }
+            .frame(minHeight: stage.px(max(FocusSpacing.pillHeight, plan.noticeBeside)))
+        } else if fit == nil || (fit?.layout == .today && !stage.compact) {
+            pill()
+                .popEntrance(index: place)
+                .overlay(alignment: .bottom) {
+                    StartNotice(text: notice)
+                        .frame(width: stage.px(StartBlock.noticeWidth))
+                        .alignmentGuide(.bottom) { $0[.top] - stage.px(StartBlock.noticeGap) }
+                        .staggerEntrance(index: min(place + 1, Motion.staggerCap))
+                        .allowsHitTesting(false)
+                }
+        } else {
+            // In the column: a compact stage's today holds the notice, a variant keeps the taller side's room for it
+            VStack(spacing: stage.px(StartBlock.noticeGap)) {
+                pill().popEntrance(index: place)
+                CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: notice) }
                     .staggerEntrance(index: min(place + 1, Motion.staggerCap))
                     .allowsHitTesting(false)
             }
+            .frame(height: fit?.layout == .today ? nil : stage.px(FocusSpacing.pillHeight + StartBlock.noticeGap + (plan?.notice ?? 0)),
+                   alignment: .top)
+        }
     }
 }
 
 extension View {
     /// Both sides of the start screen keep the room of their settings pill's notice free at the content area's bottom (Android
     /// `DeviceScreens.kt · StartLift`, owner 2026-12-06): the notice hangs under the pill without taking part in the centring, and
-    /// the PC side stands exactly as high, so both stay level. The block is centred in the content area and never scrolls
-    /// (docs/DESIGN_SYSTEM.md L10 of DELOS for Android); a compact stage keeps its own lift.
+    /// the PC side stands exactly as high, so both stay level. The block is centred in the content area; a compact stage keeps its
+    /// own lift, and its column starts under the PC | PlayStation switch, which stands where the settings' tab row does
+    /// (``StartBlock/compactInset(_:)``).
     func startLift() -> some View { modifier(StartLift()) }
 }
 
@@ -339,6 +394,7 @@ private struct StartLift: ViewModifier {
             // Measured at its full height: a block taller than the area overflows visibly instead of clipping its children
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.top, stage.px(stage.compact ? StartBlock.compactInset(stage) : 0))
             .contentAreaPadding()
     }
 }
@@ -352,12 +408,38 @@ enum StartBlock {
     /// more than the notice's 48 px gap and two lines of ink.
     static let noticeRoom = 116.0
 
-    /// A compact stage's lift (unchanged; L10's compact variant needs an approved prototype).
+    /// A compact stage's lift under today's column (the variants of ``StartFit`` keep the whole area).
     static let compactLift = 40.0
+
+    /// The notice's distance under the pill, and the widest it is there.
+    static let noticeGap = 48.0
+    static let noticeWidth = 1200.0
+
+    /// Where a compact stage's column starts under its content area's top: under the PC | PlayStation switch, which stands
+    /// ``SettingsLayout/tabsHeight`` high at ``SettingsLayout/tabsY(_:)`` (the settings' tab row).
+    static func compactInset(_ stage: Stage) -> Double {
+        SettingsLayout.tabsY(stage) + SettingsLayout.tabsHeight - SettingsLayout.area(stage).top
+    }
+
+    /// The height the pill [pill] high reports to its column: a standard stage's notice hangs in ``noticeRoom`` outside the
+    /// centring; a compact stage's column must hold the notice [notice] high [gap] (``noticeGap``) under it.
+    static func pillExtent(_ pill: Double, notice: Double, gap: Double, compact: Bool) -> Double { compact ? pill + gap + notice : pill }
 
     /// The block's height from the heading's glyph tops to the pill's bottom at interface scale 1, PC tab: measured on the Odin at
     /// 16:9 (2026-12-14) as 790 from the heading to the notice's bottom, less ``noticeRoom``.
     static let referenceHeight = 790 - noticeRoom
+
+    /// One line of a circle's label (Figtree 26 at its 1.2 line height), at interface scale 1.
+    static let labelLine = 26 * 1.2
+
+    /// The parts of ``referenceHeight`` that zoom with the interface size: the heading (Unbounded 44, line 1.24), its note (26,
+    /// line 1.4), one line of the circles' label and the two lines their status keeps (20, line 1.2).
+    private static let scaled = 44 * 1.24 + 26 * 1.4 + labelLine + 2 * 20 * 1.2
+
+    /// The block's height at interface scale [textScale] with the circles' longest label on [labelLines] lines.
+    static func height(_ textScale: Double, labelLines: Int = 1) -> Double {
+        referenceHeight + (textScale - 1) * scaled + Double(labelLines - 1) * labelLine * textScale
+    }
 
     /// Where a block [height] high starts on a standard stage with [area]: centred in the area less ``noticeRoom``.
     static func top(_ area: ContentArea, height: Double = referenceHeight) -> Double {
@@ -366,6 +448,185 @@ enum StartBlock {
 
     /// Whether the block and its notice fit [area] without scrolling.
     static func fits(_ area: ContentArea, height: Double = referenceHeight) -> Bool { area.fits(height + noticeRoom) }
+}
+
+/// One item of a start screen side, as it is measured: its [label] and status line ([meta] with its [metaDot]).
+struct StartItem: Equatable {
+    let label: String
+    let meta: String?
+    var metaDot: RGBA?
+}
+
+/// A start screen side's texts (the PC or the PlayStation side; Android `StartSide`): its heading's [sub], its [items] (the last is
+/// "Pair a new PC" / "Add console"), its settings [pill], its [notice] and whether its heading has the internet play line
+/// ([internetPlay]: its state). Both sides' are measured together (``StartColumn``).
+struct StartSide: Equatable {
+    let sub: String
+    let items: [StartItem]
+    let pill: String
+    let notice: String
+    var internetPlay: Bool?
+}
+
+/// The layout ``StartColumn`` chose ([fit]) and what its parts need: the notice's room under the pill ([notice]) and beside it
+/// ([noticeBeside], [noticeWidth] wide), the taller side's each (Android `StartPlan`).
+struct StartPlan: Equatable {
+    let fit: StartFit.Fit
+    let notice: Double
+    let noticeBeside: Double
+    let noticeWidth: Double
+
+    /// The circles' scale: today's 220 px circle on this stage or a variant's beside its label (Android `StartPlan.scale`).
+    var scale: Double { fit.side / CircleRowLayout.bigCircle }
+
+    /// The circles' side when their labels stand beside them, else nil.
+    var beside: Double? { fit.beside ? fit.side : nil }
+}
+
+/// A start screen side's column (Android `StartColumn`; docs/DESIGN_SYSTEM.md L10; owner, 2026-12-15, prototype
+/// `build/audit-protos/start`, variant B): the [heading], the [circles] and the [pill], in the layout ``StartFit`` picks from both
+/// [sides]' parts measured as drawn, so the PC and the PlayStation side always take the same one and stand level (#179). Today's
+/// centred column where it fits; else the labels beside the circles in a column centred in the content area (a compact stage:
+/// under the PC | PlayStation switch), which never scrolls; the last resort scrolls.
+struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
+    let title: String
+    let sides: [StartSide]
+    @ViewBuilder let heading: (StartPlan) -> HeadingView
+    @ViewBuilder let circles: (StartPlan) -> CirclesView
+    @ViewBuilder let pill: (StartPlan) -> PillView
+    @State private var measured: [Part: CGSize] = [:]
+    @Environment(\.stage) private var stage
+
+    private enum Part: Hashable { case heading, status, below, beside, pill, notice, noticeBeside }
+
+    var body: some View {
+        ZStack {
+            if let plan { shown(plan) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false) }
+    }
+
+    /// The room a compact stage keeps above its column for the PC | PlayStation switch.
+    private var inset: Double { stage.compact ? StartBlock.compactInset(stage) : 0 }
+
+    /// The content's width: the stage less its 72 px sides (a compact stage's column keeps 48 px more inside them).
+    private var width: Double {
+        stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - (stage.compact ? 2 * Compact.margin : 0)
+    }
+
+    private var noticeWidth: Double { StartFit.noticeWidth(width, pill: Double(measured[.pill]?.width ?? 0)) }
+
+    /// The layout once the parts are measured.
+    private var plan: StartPlan? {
+        guard let heading = measured[.heading], let status = measured[.status], let below = measured[.below],
+              let beside = measured[.beside], let notice = measured[.notice], let noticeBeside = measured[.noticeBeside],
+              measured[.pill] != nil else { return nil }
+        let parts = StartFit.Parts(heading: Double(heading.height), status: Double(status.height), below: Double(below.height), beside: Double(beside.height),
+                                   notice: Double(notice.height), noticeBeside: Double(noticeBeside.height))
+        let fit = StartFit.choose(parts, StartFit.Stage(compact: stage.compact, compactScale: stage.compactScale,
+                                                        area: SettingsLayout.area(stage).height, inset: inset))
+        return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth)
+    }
+
+    @ViewBuilder private func shown(_ plan: StartPlan) -> some View {
+        let fit = plan.fit
+        let under = stage.px(inset > 0 ? inset + StartFit.switchGap : 0)
+        let blocks = VStack(spacing: 0) {
+            heading(plan)
+            circles(plan).padding(.top, stage.px(fit.gapTop)).padding(.bottom, stage.px(fit.gapPill))
+            pill(plan)
+        }
+        switch fit.layout {
+        case .today:
+            VStack(spacing: stage.px(fit.gapTop)) {
+                heading(plan)
+                circles(plan)
+                pill(plan)
+            }
+            .startLift()
+            .entranceScope()
+        case .scroll:
+            FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade)) {
+                blocks.padding(.vertical, stage.px(StartFit.ringRoom)).frame(maxWidth: .infinity)
+            }
+            .focusable(false)
+            .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 0))
+            .padding(.top, under)
+            .contentAreaPadding()
+            .entranceScope()
+        case .beside, .besideSmall, .besideNotice:
+            // Its headline and circles enter one after the other; measured at its full height, it never scrolls
+            blocks
+                .fixedSize(horizontal: false, vertical: true)
+                // A compact stage keeps its 48 px margins
+                .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 0))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, under)
+                .contentAreaPadding()
+                .entranceScope()
+        }
+    }
+
+    /// The parts as drawn, the taller (wider) of both sides' each: never shown, so never seen or focused.
+    private var probes: some View {
+        let items = sides.flatMap(\.items)
+        return ZStack(alignment: .topLeading) {
+            measure(.heading) {
+                ZStack(alignment: .top) { ForEach(sides.indices, id: \.self) { Heading(title: title, sub: sides[$0].sub, small: true) } }
+                    .frame(width: stage.px(stage.width))
+            }
+            measure(.status) {
+                ZStack(alignment: .top) {
+                    ForEach(sides.indices, id: \.self) { i in
+                        if let on = sides[i].internetPlay { PlayStationInternetLine(on: on) }
+                    }
+                }
+                .frame(width: stage.px(stage.width - 2 * Compact.side))
+            }
+            measure(.below) {
+                ZStack(alignment: .top) {
+                    ForEach(items.indices, id: \.self) { i in
+                        CircleItemText(label: items[i].label, meta: items[i].meta, metaDot: items[i].metaDot, big: true)
+                    }
+                }
+                .frame(width: stage.px(CircleRowLayout.itemWidth))
+            }
+            measure(.beside) {
+                ZStack(alignment: .topLeading) {
+                    ForEach(items.indices, id: \.self) { i in
+                        CircleItemText(label: items[i].label, meta: items[i].meta, metaDot: items[i].metaDot, big: true, beside: true)
+                    }
+                }
+            }
+            measure(.pill, wide: true) {
+                ZStack { ForEach(sides.indices, id: \.self) { PillButton(label: sides[$0].pill, icon: Symbols.settings, focused: false) } }
+            }
+            measure(.notice) {
+                ZStack(alignment: .top) {
+                    ForEach(sides.indices, id: \.self) { i in
+                        CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: sides[i].notice) }
+                    }
+                }
+                .frame(width: stage.px(width))
+            }
+            measure(.noticeBeside) {
+                ZStack(alignment: .top) {
+                    ForEach(sides.indices, id: \.self) { StartNotice(text: sides[$0].notice, leading: true) }
+                }
+                .frame(width: stage.px(noticeWidth))
+            }
+        }
+    }
+
+    private func measure(_ part: Part, wide: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
+        let k = stage.scale
+        return content()
+            .fixedSize(horizontal: wide, vertical: true)
+            .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width / k, height: $0.size.height / k) } action: {
+                measured[part] = $0
+            }
+    }
 }
 
 /// The root of the interface: background, status bar and the current screen of the ``Navigator``, on the 1920 × 1080

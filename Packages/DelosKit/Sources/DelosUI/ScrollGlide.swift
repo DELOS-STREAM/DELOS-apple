@@ -115,6 +115,12 @@ struct GlideGeometry: Equatable {
     func centering(itemStart: Double, itemEnd: Double, viewStart: Double, viewEnd: Double) -> Double {
         min(max(offset + (itemStart + itemEnd) / 2 - (viewStart + viewEnd) / 2, 0), maxOffset)
     }
+
+    /// The offset that puts an item's start [itemStart] at [viewStart] (an anchor inside the viewport; the same coordinates,
+    /// measured at this offset), kept within the content.
+    func anchoring(itemStart: Double, viewStart: Double) -> Double {
+        min(max(offset + itemStart - viewStart, 0), maxOffset)
+    }
 }
 
 /// Moves a scroll view along a ``GlideSpring``, one frame at a time on a display link that asks for up to 120 frames a

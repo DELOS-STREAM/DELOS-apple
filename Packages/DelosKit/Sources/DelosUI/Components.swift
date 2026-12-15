@@ -102,6 +102,12 @@ struct CircleItem: View {
     var width: Double?
     /// The gap between the circle and its label, stage pixels (a compact stage's: the focused ring's reach and more).
     var labelGap: Double?
+    /// The label and the status line stand start-aligned beside the circle instead of under it (the start screen's variants,
+    /// ``StartFit``); the circle is [diameter] across and its icon and badge scale with it (Android `CircleItem(beside, scale)`).
+    var beside = false
+    /// The factor of the circle, its icon, badge and spacing (the item's width and its labels keep their size); nil: 1 (Android
+    /// `CircleItem(scale)`; the start screen gives its fit's circle).
+    var scale: Double?
     let focused: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -110,56 +116,125 @@ struct CircleItem: View {
     @Environment(\.glideRing) private var glide
 
     var body: some View {
-        let side = diameter ?? (big ? 220.0 : 176.0)
-        let iconSize = big ? 96.0 : 76.0
+        let k = scale ?? 1
+        let side = diameter ?? (big ? CircleRowLayout.bigCircle : CircleRowLayout.circle) * k
+        let iconSize = (big ? 96.0 : 76.0) * k
         let lit = focused || selected
-        // The focused circle's ring stays off its own label (its growth, the ring and 16 px; owner, 2026-11-29: the fixed 22 px
-        // let the ring almost touch the label, and 8 px still looked tight); small circles off a compact stage keep 14 px
-        VStack(spacing: stage.px(labelGap ?? (side < 176 && !stage.compact ? 14 : AvatarGridLayout.focusReach(side) + 16))) {
-            ZStack {
-                if let avatar {
-                    AvatarBadge(avatar: avatar, size: side, iconSize: iconSize)
-                } else {
-                    // `glass(colors.surface2)` on Android: the surface token over a blurred background; here Liquid Glass tinted
-                    // with the token at its whole alpha, so the disc keeps Android's color
-                    GlassShape(Circle(), tint: colors.surface2, share: 1)
-                        .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-                    SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused)
-                }
+        if beside {
+            HStack(alignment: .center, spacing: stage.px(CircleRowLayout.labelGap(side))) {
+                circle(side: side, iconSize: iconSize, badgeScale: k)
+                // The focused circle's label slides right for the grown ring's air, in step with the circle's growth (the focus
+                // duration with the ease-out, never the spring's overshoot; reduced motion: at once); only its label moves
+                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: true, lit: lit)
+                    .offset(x: focused ? stage.px(CircleRowLayout.besideSlide(stage.textScale)) : 0)
+                    .animation(reduceMotion ? nil : Motion.out(Motion.focus), value: focused)
             }
-            .frame(width: stage.px(side), height: stage.px(side))
-            .background {
-                if glide == nil {
-                    // Ring: 5 px wide, 5 px outside the circle, the gap in the background color
-                    ZStack {
-                        Circle().strokeBorder(colors.bg.color, lineWidth: stage.px(5)).padding(-stage.px(5))
-                        Circle().strokeBorder(colors.accent.color, lineWidth: stage.px(5)).padding(-stage.px(10))
+            .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
+            .animation(reduceMotion ? .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000) : Motion.spring(Motion.pillPop), value: selected)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        } else {
+            // The focused circle's ring stays off its own label (its growth, the ring and 16 px; owner, 2026-11-29: the fixed 22 px
+            // let the ring almost touch the label, and 8 px still looked tight); small circles off a compact stage keep 14 px
+            VStack(spacing: stage.px(labelGap ?? (side < 176 && !stage.compact ? 14 : AvatarGridLayout.focusReach(side) + 16))) {
+                circle(side: side, iconSize: iconSize, badgeScale: k)
+                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit)
+            }
+            .frame(width: stage.px(max(width ?? CircleRowLayout.itemWidth, side)))
+            .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
+            .animation(reduceMotion ? .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000) : Motion.spring(Motion.pillPop), value: selected)
+            // The check badge: the default PC, the chosen avatar
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+    }
+
+    private func circle(side: Double, iconSize: Double, badgeScale: Double) -> some View {
+        ZStack {
+            if let avatar {
+                AvatarBadge(avatar: avatar, size: side, iconSize: iconSize)
+            } else {
+                // `glass(colors.surface2)` on Android: the surface token over a blurred background; here Liquid Glass tinted
+                // with the token at its whole alpha, so the disc keeps Android's color
+                GlassShape(Circle(), tint: colors.surface2, share: 1)
+                    .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused)
+            }
+        }
+        .frame(width: stage.px(side), height: stage.px(side))
+        .background {
+            if glide == nil {
+                // Ring: 5 px wide, 5 px outside the circle, the gap in the background color
+                ZStack {
+                    Circle().strokeBorder(colors.bg.color, lineWidth: stage.px(5)).padding(-stage.px(5))
+                    Circle().strokeBorder(colors.accent.color, lineWidth: stage.px(5)).padding(-stage.px(10))
+                }
+                .opacity(focused ? 1 : 0)
+            }
+        }
+        .background { if pulse { PulseRing(side: side) } }
+        // The glow of a round element, `FocusGlow(26, 70, -16)`: centered on the circle, not moved down
+        .background {
+            GlowDisc(radius: stage.px(side / 2), spread: -stage.px(16), blur: stage.px(70), color: colors.glow)
+                .opacity(focused ? 1 : 0)
+        }
+        .animation(.focusRing(focused: focused), value: focused)
+        .overlay(alignment: .topLeading) { if selected { checkBadge(side: side, scale: badgeScale) } }
+        .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: 1.16))
+        .zIndex(focused ? 1 : 0)
+        // One ring glides between the circles of a row (`GlideRingHost`); a lone circle draws its own. The target is the
+        // circle's layout box: a view outside the scale, as a geometry reading inside it would include the growth
+        .background { Color.clear.frame(width: stage.px(side), height: stage.px(side)).glideTarget(focused: focused) }
+    }
+
+    /// `.circle::before`: a 52 px circle in the secondary color with a check, centered on the circle's edge at the top
+    /// right (45°), above the focus ring. It pops in when the circle becomes the selected one.
+    private func checkBadge(side: Double, scale: Double) -> some View {
+        let edge = side / 2 * (1 - 0.70710677)
+        let badge = 52.0 * scale
+        return ZStack {
+            Circle().fill(colors.accent2.color)
+            SymbolView(symbol: Symbols.check, size: 26 * scale, color: colors.onAccent)
+        }
+        .frame(width: stage.px(badge), height: stage.px(badge))
+        .offset(x: stage.px(side - edge - badge / 2), y: stage.px(edge - badge / 2))
+        .transition(reduceMotion ? .opacity : .scale(scale: Motion.popFromPill).combined(with: .opacity))
+    }
+}
+
+/// A ``CircleItem``'s label and status line ([meta] with its [metaDot]; Android `CircleItemText`): under the circle, centred in
+/// the item's width, or [beside] it, start-aligned and at most ``CircleRowLayout/besideText`` wide. [lit]: focused or selected.
+/// Also measured as it is drawn by the start screen's fit (``StartFit``).
+struct CircleItemText: View {
+    let label: String
+    var meta: String?
+    var metaDot: RGBA?
+    var big = true
+    var beside = false
+    var lit = false
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduceMotion
+
+    var body: some View {
+        if beside {
+            CappedWidth(max: stage.px(CircleRowLayout.besideText)) {
+                VStack(alignment: .leading, spacing: stage.px(8)) {
+                    labelText.multilineTextAlignment(.leading).lineLimit(CircleRowLayout.labelLines).truncationMode(.tail)
+                    if let meta {
+                        HStack(alignment: .center, spacing: stage.px(8)) {
+                            if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)) }
+                            Text(meta)
+                                .font(DelosFonts.figtree(stage.tpx(20)))
+                                .foregroundStyle(colors.text3.color)
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(2).truncationMode(.tail)
+                        }
                     }
-                    .opacity(focused ? 1 : 0)
                 }
             }
-            .background { if pulse { PulseRing(side: side) } }
-            // The glow of a round element, `FocusGlow(26, 70, -16)`: centered on the circle, not moved down
-            .background {
-                GlowDisc(radius: stage.px(side / 2), spread: -stage.px(16), blur: stage.px(70), color: colors.glow)
-                    .opacity(focused ? 1 : 0)
-            }
-            .animation(.focusRing(focused: focused), value: focused)
-            .overlay(alignment: .topLeading) { if selected { checkBadge(side: side) } }
-            .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: 1.16))
-            .zIndex(focused ? 1 : 0)
-            // One ring glides between the circles of a row (`GlideRingHost`); a lone circle draws its own. The target is the
-            // circle's layout box: a view outside the scale, as a geometry reading inside it would include the growth
-            .background { Color.clear.frame(width: stage.px(side), height: stage.px(side)).glideTarget(focused: focused) }
+        } else {
             VStack(spacing: stage.px(8)) {
-                Text(label)
-                    .font(DelosFonts.figtree(stage.tpx(26), .semibold))
-                    .foregroundStyle(colors.text.color)
-                    .opacity(lit ? 1 : 0.55)
-                    .offset(y: lit ? 0 : -stage.px(6))
-                    // `lit`: 420 ms ease-out, not the focus spring
-                    .animation(reduceMotion ? nil : Motion.out(Motion.focus), value: lit)
-                    .lineLimit(1)
+                // Full size: two lines broken between words, an ellipsis where even they are too short (Android CircleItemText)
+                labelText.multilineTextAlignment(.center).lineLimit(stage.compact ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
                 if let meta {
                     HStack(alignment: .top, spacing: stage.px(8)) {
                         // On the first line's middle, also when two lines are reserved
@@ -174,25 +249,32 @@ struct CircleItem: View {
                 }
             }
         }
-        .frame(width: stage.px(max(width ?? 220, side)))
-        .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: CirclePress(focused: focused, pressed: pressed))
-        .animation(reduceMotion ? .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000) : Motion.spring(Motion.pillPop), value: selected)
-        // The check badge: the default PC, the chosen avatar
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// `.circle::before`: a 52 px circle in the secondary color with a check, centered on the circle's edge at the top
-    /// right (45°), above the focus ring. It pops in when the circle becomes the selected one.
-    private func checkBadge(side: Double) -> some View {
-        let edge = side / 2 * (1 - 0.70710677)
-        let badge = 52.0
-        return ZStack {
-            Circle().fill(colors.accent2.color)
-            SymbolView(symbol: Symbols.check, size: 26, color: colors.onAccent)
-        }
-        .frame(width: stage.px(badge), height: stage.px(badge))
-        .offset(x: stage.px(side - edge - badge / 2), y: stage.px(edge - badge / 2))
-        .transition(reduceMotion ? .opacity : .scale(scale: Motion.popFromPill).combined(with: .opacity))
+    private var labelText: some View {
+        Text(label)
+            .font(DelosFonts.figtree(stage.tpx(26), .semibold))
+            .foregroundStyle(colors.text.color)
+            .opacity(lit ? 1 : 0.55)
+            .offset(y: lit ? 0 : -stage.px(6))
+            // `lit`: 420 ms ease-out, not the focus spring
+            .animation(reduceMotion ? nil : Motion.out(Motion.focus), value: lit)
+    }
+}
+
+/// Offers its content at most [max] points across, so a text wraps there and the content is as wide as it needs up to that
+/// (Compose's `widthIn(max)`; SwiftUI's `frame(maxWidth:)` passes an unbounded proposal on, so the text would not wrap in a row
+/// that scrolls).
+struct CappedWidth: Layout {
+    let max: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = Swift.min(proposal.width ?? .infinity, max)
+        return subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
 

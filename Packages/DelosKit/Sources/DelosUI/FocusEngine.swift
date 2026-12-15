@@ -495,6 +495,9 @@ struct FocusScroll<Content: View>: View {
     var fades = FadeEdges.row
     var bleed = 0.0
     var outset = 400.0
+    /// Where the focused item's start rests, stage pixels from the viewport's start (the home row's anchor, Android
+    /// `AnchorBringIntoView`); nil centres it.
+    var anchor: Double?
     @ViewBuilder let content: () -> Content
     @State private var reveal = FocusReveal()
     @State private var glide = ScrollGlide(pace: .list)
@@ -509,14 +512,26 @@ struct FocusScroll<Content: View>: View {
                 .scrollEdgeFade(axis, fades, bleed: bleed, outset: outset)
                 .environment(\.focusReveal, reveal)
                 .onAppear {
-                    let glide = glide, horizontal = axis == .horizontal, unit = stage.scale
+                    let glide = glide, horizontal = axis == .horizontal, unit = stage.scale, anchor = anchor
                     reveal.attach { id, frame, animated in
                         guard animated, !reducedMotion, let frame else {
                             glide.stop()
-                            proxy.scrollTo(id, anchor: .center)
+                            if let anchor, let frame {
+                                glide.jump(to: glide.geometry.anchoring(
+                                    itemStart: horizontal ? frame.minX : frame.minY,
+                                    viewStart: (horizontal ? glide.viewport.minX : glide.viewport.minY) + anchor * unit))
+                            } else {
+                                proxy.scrollTo(id, anchor: .center)
+                            }
                             return
                         }
                         let view = glide.viewport
+                        if let anchor {
+                            glide.glide(to: glide.geometry.anchoring(
+                                itemStart: horizontal ? frame.minX : frame.minY,
+                                viewStart: (horizontal ? view.minX : view.minY) + anchor * unit), unit: unit)
+                            return
+                        }
                         glide.glide(
                             to: horizontal
                                 ? glide.geometry.centering(itemStart: frame.minX, itemEnd: frame.maxX, viewStart: view.minX, viewEnd: view.maxX)
