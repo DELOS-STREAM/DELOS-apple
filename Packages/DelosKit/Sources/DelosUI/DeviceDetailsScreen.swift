@@ -1,54 +1,18 @@
 import DelosData
 import SwiftUI
 
-/// The rows of ``DeviceDetails`` in the benchmark result's glass table: icon and label in text2, the value beside them
-/// (DeviceDetailsScreen.kt `DeviceDetailsTable`; prototype `f.html`, variant F2).
-struct DeviceDetailsTable: View {
-    let details: DeviceDetails
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
+/// The device page's table: the label column and the value column, as in the prototype (the values narrower on a compact stage),
+/// the card's padding (DeviceDetailsScreen.kt `LABEL_COLUMN`, `VALUE_COLUMN`, `CARD_PADDING_X`, `CARD_PADDING_Y`).
+enum DeviceDetailsTable {
+    static let labelColumn = 320.0, valueColumn = 620.0, cardPaddingX = 40.0, cardPaddingY = 8.0
 
-    /// The label column and the value column, as in the prototype; the values narrower on a compact stage.
-    private static let labelColumn = 320.0, valueColumn = 620.0
+    /// The value column on [stage]: ``valueColumn``, narrower where the stage is.
+    static func value(_ stage: Stage) -> Double { min(valueColumn, stage.width - 2 * Compact.side - 2 * cardPaddingX - labelColumn) }
 
-    var body: some View {
-        let rows = details.rows(.localized)
-        let value = min(Self.valueColumn, stage.width - 2 * HomeCompact.side - 80 - Self.labelColumn)
-        let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, entry in
-                if index > 0 {
-                    Rectangle().fill(colors.line.color).frame(width: stage.px(Self.labelColumn + value), height: stage.px(1))
-                }
-                HStack(spacing: 0) {
-                    HStack(spacing: stage.px(14)) {
-                        SymbolView(symbol: Self.icon(entry.row), size: 28, color: colors.accent2)
-                        Text(L(Self.label(entry.row)))
-                            .font(DelosFonts.figtree(stage.tpx(22), .semibold))
-                            .foregroundStyle(colors.text2.color)
-                            .lineLimit(1)
-                    }
-                    .frame(width: stage.px(Self.labelColumn), alignment: .leading)
-                    Text(verbatim: entry.value)
-                        .font(DelosFonts.figtree(stage.tpx(25), .medium))
-                        .foregroundStyle(colors.text.color)
-                        .lineLimit(2)
-                        .frame(width: stage.px(value), alignment: .leading)
-                }
-                .padding(.vertical, stage.px(8))
-                .frame(minHeight: stage.px(74))
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .padding(.horizontal, stage.px(40))
-        .padding(.vertical, stage.px(8))
-        .background {
-            GlassShape(shape, tint: colors.surface, role: .panel)
-                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        }
-    }
+    /// The card's width on [stage].
+    static func card(_ stage: Stage) -> Double { 2 * cardPaddingX + labelColumn + value(stage) }
 
-    private static func label(_ row: DeviceDetails.Row) -> String {
+    static func label(_ row: DeviceDetails.Row) -> String {
         switch row {
         case .device: "device_details_device"
         case .platform: "device_details_platform"
@@ -61,7 +25,7 @@ struct DeviceDetailsTable: View {
     }
 
     /// The prototype's icons: a device, a stack, a chip, an image, a terminal, a monitor and a database (DeviceDetailsScreen.kt `icon`).
-    private static func icon(_ row: DeviceDetails.Row) -> String {
+    static func icon(_ row: DeviceDetails.Row) -> String {
         switch row {
         case .device: Symbols.deviceModel
         case .platform: Symbols.upscalerMode
@@ -74,72 +38,415 @@ struct DeviceDetailsTable: View {
     }
 }
 
-/// The device page (owner, 2026-12-14, prototype F2; DeviceDetailsScreen.kt `DeviceDetailsPage`): `title`, `note`, the table of
-/// `details` and OK, centred. The device benchmark's second slide and Settings → About → Device details show it alike; `first` is the
-/// entrance index of the title.
+/// The pages of the device page's table and whether it shows them (``DeviceDetailsFit``), for its host: the hint bar names D-pad ← →
+/// (Browse) while [paged], and the host turns the pages while OK keeps the focus (DeviceDetailsScreen.kt `onPages`, `dpadPages`).
+@MainActor @Observable final class DeviceDetailsPages {
+    var page = 0
+    var count = 1
+    var paged = false
+
+    /// The page [by] pages on, or false when there is none (the press passes on to the focus).
+    func turn(by: Int) -> Bool {
+        guard paged, let next = BenchmarkResultFit.turn(page, by: by, count: count) else { return false }
+        page = next
+        return true
+    }
+}
+
+/// One row of the table: the accent2 icon and the label in text2, the value beside them (at most two lines) (`DetailsRow`).
+private struct DetailsRow: View {
+    let row: DeviceDetails.Row
+    let text: String
+    let value: Double
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: stage.px(14)) {
+                SymbolView(symbol: DeviceDetailsTable.icon(row), size: 28, color: colors.accent2)
+                Text(L(DeviceDetailsTable.label(row)))
+                    .font(DelosFonts.figtree(stage.tpx(22), .semibold))
+                    .foregroundStyle(colors.text2.color)
+                    .lineLimit(1)
+            }
+            .frame(width: stage.px(DeviceDetailsTable.labelColumn), alignment: .leading)
+            Text(verbatim: text)
+                .font(DelosFonts.figtree(stage.tpx(25), .medium))
+                .foregroundStyle(colors.text.color)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: stage.px(value), alignment: .leading)
+        }
+        .padding(.vertical, stage.px(8))
+        .frame(minHeight: stage.px(74))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The line between two rows, as wide as the table.
+private struct DetailsRowLine: View {
+    let value: Double
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        Rectangle().fill(colors.line.color).frame(width: stage.px(DeviceDetailsTable.labelColumn + value), height: stage.px(1))
+    }
+}
+
+extension View {
+    /// The result's glass card around the table or the pager (`detailsCard`).
+    fileprivate func detailsCard() -> some View { modifier(DetailsCard()) }
+}
+
+private struct DetailsCard: ViewModifier {
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
+        content
+            .padding(.horizontal, stage.px(DeviceDetailsTable.cardPaddingX))
+            .padding(.vertical, stage.px(DeviceDetailsTable.cardPaddingY))
+            .background {
+                GlassShape(shape, tint: colors.surface, role: .panel)
+                    .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            }
+    }
+}
+
+/// The [rows] in the benchmark result's glass table (`DetailsTable`).
+private struct DetailsTable: View {
+    let rows: [(row: DeviceDetails.Row, value: String)]
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let value = DeviceDetailsTable.value(stage)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, entry in
+                if index > 0 { DetailsRowLine(value: value) }
+                DetailsRow(row: entry.row, text: entry.value, value: value)
+            }
+        }
+        .detailsCard()
+    }
+}
+
+/// The table in pages of ``DeviceDetailsFit/pageRows`` rows in the same card (owner, 2026-12-15; prototype `p2-device.html`, A on a
+/// compact stage; `DetailsPager`): a strip at its top (the benchmark pager's arrows around a position bar per page, ``PagerCorner``)
+/// and, clipped to one page, the pages side by side, as high as the fullest one, moved to [page] on the geometry spring and fading at
+/// the clip's sides and page by page while they turn (``PagerTurn``). [onPage] nil: laid out only to be measured.
+private struct DetailsPager: View {
+    let rows: [(row: DeviceDetails.Row, value: String)]
+    let page: Int
+    let onPage: ((Int) -> Void)?
+    @Environment(\.reducedMotion) private var reduced
+
+    var body: some View {
+        DetailsPagerCard(at: Double(page), rows: rows, page: page, onPage: onPage)
+            .animation(reduced || onPage == nil ? nil : geometrySpring, value: page)
+    }
+}
+
+/// The pager card at [at], the page the spring has reached.
+private struct DetailsPagerCard: View, Animatable {
+    var at: Double
+    let rows: [(row: DeviceDetails.Row, value: String)]
+    let page: Int
+    let onPage: ((Int) -> Void)?
+    @Environment(\.stage) private var stage
+
+    nonisolated var animatableData: Double {
+        get { at }
+        set { at = newValue }
+    }
+
+    var body: some View {
+        let value = DeviceDetailsTable.value(stage)
+        let width = DeviceDetailsTable.labelColumn + value
+        let pages = stride(from: 0, to: rows.count, by: DeviceDetailsFit.pageRows).map { Array(rows[$0..<min($0 + DeviceDetailsFit.pageRows, rows.count)]) }
+        let turn = PagerTurn(at: at, rest: Double(page))
+        VStack(alignment: .leading, spacing: 0) {
+            if pages.count > 1 {
+                PagerCorner(count: pages.count, page: page, onPage: onPage)
+                    .frame(width: stage.px(width), height: stage.px(DeviceDetailsFit.strip))
+                DetailsRowLine(value: value)
+            }
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(pages.enumerated()), id: \.offset) { i, shown in
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(shown.enumerated()), id: \.offset) { index, entry in
+                            if index > 0 { DetailsRowLine(value: value) }
+                            DetailsRow(row: entry.row, text: entry.value, value: value)
+                        }
+                    }
+                    .frame(width: stage.px(width), alignment: .topLeading)
+                    .opacity(turn.alpha(i))
+                }
+            }
+            .fixedSize()
+            .offset(x: -stage.px(turn.at * width))
+            .frame(width: stage.px(width), alignment: .topLeading)
+            .pagerClip(turn)
+        }
+        .detailsCard()
+    }
+}
+
+/// The device page (owner, 2026-12-14, prototype F2; DeviceDetailsScreen.kt `DeviceDetailsPage`): [title], [note], the table of
+/// [details] and OK. The device benchmark's second slide and Settings → About → Device details show it alike; [first] is the entrance
+/// index of the title; [fill]: the heading, the table and OK spread over the whole height (the benchmark's device slide, as tall as
+/// its result slide).
+///
+/// Its layout is the first of ``DeviceDetailsFit/Layout`` that fits the page's area (owner, 2026-12-15; prototype `p2-device.html`,
+/// A): F2 where it fits, else the heading beside the table, else the table in pages (D-pad ← → while OK keeps the focus, [pages]),
+/// else the pages with the note beside OK. Each is laid out as it would be shown and measured hidden.
 struct DeviceDetailsPage: View {
     let title: String
     let note: String
     let details: DeviceDetails
     let focus: FocusModel
+    let pages: DeviceDetailsPages
     let onOk: () -> Void
     var first = 0
-    /// The heading, the table and OK spread over the whole height (the benchmark's device slide, as tall as its result slide).
     var fill = false
-    @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @State private var needs: [DeviceDetailsFit.Layout: CGSize] = [:]
+    @State private var titleWidth: Double?
 
     static let okID = "details-ok"
     /// The parts rise in one after another, 80 ms apart, like the benchmark result.
-    private static let entranceStep = 80.0
+    static let entranceStep = 80.0
 
     var body: some View {
-        let step = Self.entranceStep
-        VStack(spacing: 0) {
-          VStack(spacing: 0) {
-            Text(title)
-                .font(DelosFonts.unbounded(stage.tpx(56)))
-                .tracking(-stage.tpx(56) * 0.01)
-                .foregroundStyle(colors.text.color)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .staggerEntrance(index: first, base: 0, step: step)
-            Text(note)
-                .font(DelosFonts.figtree(stage.tpx(24)))
-                .foregroundStyle(colors.text2.color)
-                .multilineTextAlignment(.center)
-                .padding(.top, stage.px(10))
-                .staggerEntrance(index: first + 1, base: 0, step: step)
-          }
-            if fill { Spacer(minLength: 0) }
-            DeviceDetailsTable(details: details)
-                .padding(.top, stage.px(30))
-                .staggerEntrance(index: first + 2, base: 0, step: step)
-            if fill { Spacer(minLength: 0) }
-            FocusItem(id: Self.okID, model: focus, action: onOk) { focused in
+        let rows = details.rows(.localized).map { (row: $0.row, value: $0.value) }
+        GeometryReader { proxy in
+            let k = stage.scale
+            let areaWidth = proxy.size.width / k - 2 * Compact.side - stage.safe.leading - stage.safe.trailing
+            let height = proxy.size.height / k
+            let parts = DetailsParts(title: title, note: note, rows: rows, headWidth: max(DeviceDetailsFit.headMin, titleWidth ?? 0),
+                                     areaWidth: areaWidth, reach: FocusSpacing.pillReach(), first: first)
+            let list = DeviceDetailsFit.Layout.allCases.compactMap { layout in
+                needs[layout].map { DeviceDetailsFit.Need(layout: layout, width: $0.width, height: $0.height) }
+            }
+            let need = titleWidth != nil && list.count == DeviceDetailsFit.Layout.allCases.count
+                ? DeviceDetailsFit.choose(list, width: areaWidth, height: height) : nil
+            let gaps = need.map { $0.layout.pages ? DeviceDetailsFit.gaps(need: $0.height, height: height) : (head: DeviceDetailsFit.head, foot: DeviceDetailsFit.foot) }
+            ZStack {
+                if let need, let gaps {
+                    DetailsLayout(layout: need.layout, parts: parts, head: gaps.head, foot: gaps.foot, fillHeight: fill ? height : nil,
+                                  page: pages.page, onPage: turn, onOk: onOk, focus: focus)
+                }
+            }
+            // Centred in the area; when nothing fits it runs past it, never squeezed
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .background(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    Text(title).font(DelosFonts.unbounded(stage.tpx(56))).fixedSize()
+                        .onGeometryChange(for: Double.self) { $0.size.width / k } action: { titleWidth = $0 }
+                    ForEach(DeviceDetailsFit.Layout.allCases, id: \.self) { layout in
+                        DetailsLayout(layout: layout, parts: parts, head: layout.pages ? DeviceDetailsFit.floorHead : DeviceDetailsFit.head,
+                                      foot: layout.pages ? DeviceDetailsFit.floorFoot : DeviceDetailsFit.foot, fillHeight: nil, page: 0,
+                                      onPage: { _ in }, onOk: onOk, focus: nil)
+                            .fixedSize()
+                            .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width / k, height: $0.size.height / k) } action: {
+                                needs[layout] = $0
+                            }
+                    }
+                }
+                .hidden()
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+            }
+            .onChange(of: need?.layout, initial: true) { _, layout in
+                pages.count = DeviceDetailsFit.pageCount(rows.count)
+                pages.paged = (layout?.pages ?? false) && pages.count > 1
+                if pages.page >= pages.count { pages.page = 0 }
+            }
+        }
+        .onDisappear { pages.paged = false }
+    }
+
+    private func turn(_ next: Int) {
+        guard next != pages.page else { return }
+        pages.page = next
+    }
+}
+
+/// What every layout of the device page shows: [rows], the heading column's [headWidth] (``DeviceDetailsFit/Layout/side``), the
+/// content area's [areaWidth] and OK's focus [reach] (`DetailsParts`).
+private struct DetailsParts {
+    let title: String
+    let note: String
+    let rows: [(row: DeviceDetails.Row, value: String)]
+    let headWidth: Double
+    let areaWidth: Double
+    let reach: Double
+    let first: Int
+}
+
+/// The device page as [layout] builds it (`DetailsLayout`), [head] between the heading and the table and [foot] above OK's row;
+/// [fillHeight]: at least that high, its parts spread over it. [focus] nil: laid out only to be measured (no focus, no entrance, the
+/// pager standing still).
+private struct DetailsLayout: View {
+    let layout: DeviceDetailsFit.Layout
+    let parts: DetailsParts
+    let head: Double
+    let foot: Double
+    let fillHeight: Double?
+    let page: Int
+    let onPage: (Int) -> Void
+    let onOk: () -> Void
+    let focus: FocusModel?
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    private var measuring: Bool { focus == nil }
+    private func entrance(_ index: Int) -> Int? { measuring ? nil : parts.first + index }
+
+    var body: some View {
+        switch layout {
+        case .today:
+            VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    titleText(start: false)
+                    noteText(start: false).padding(.top, stage.px(DeviceDetailsFit.titleNote))
+                }
+                spread
+                table.padding(.top, stage.px(head))
+                spread
+                ok.padding(.top, stage.px(foot))
+            }
+            .frame(minHeight: fillHeight.map { stage.px($0) })
+        case .side:
+            // The heading as a start-aligned column (the note wrapping in it, OK under it) left of the unchanged table, centred on
+            // each other
+            HStack(alignment: .center, spacing: stage.px(DeviceDetailsFit.sideGap)) {
+                VStack(alignment: .leading, spacing: 0) {
+                    titleText(start: true)
+                    noteText(start: true).padding(.top, stage.px(DeviceDetailsFit.titleNote))
+                    ok.padding(.top, stage.px(foot))
+                }
+                .frame(width: stage.px(parts.headWidth), alignment: .leading)
+                table
+            }
+            .frame(minHeight: fillHeight.map { stage.px($0) })
+        case .pages:
+            VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    titleText(start: false)
+                    // The note wraps inside the content area
+                    noteText(start: false)
+                        .frame(maxWidth: stage.px(parts.areaWidth))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, stage.px(DeviceDetailsFit.titleNote))
+                }
+                spread
+                table.padding(.top, stage.px(head))
+                spread
+                ok.padding(.top, stage.px(foot))
+            }
+            .frame(minHeight: fillHeight.map { stage.px($0) })
+        case .pagesFoot:
+            // The note beside OK, the row as wide as the card (at least footMin), inside the area with OK's reach
+            VStack(spacing: 0) {
+                titleText(start: false)
+                spread
+                table.padding(.top, stage.px(head))
+                spread
+                HStack(spacing: stage.px(DeviceDetailsFit.footGap)) {
+                    noteText(start: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ok
+                }
+                .frame(width: stage.px(DeviceDetailsFit.footWidth(area: parts.areaWidth, card: DeviceDetailsTable.card(stage), reach: parts.reach)))
+                .padding(.top, stage.px(foot))
+            }
+            .frame(minHeight: fillHeight.map { stage.px($0) })
+        }
+    }
+
+    /// The room that spreads the parts over the page's height when it fills it.
+    @ViewBuilder private var spread: some View {
+        if fillHeight != nil { Spacer(minLength: 0) }
+    }
+
+    private func titleText(start: Bool) -> some View {
+        Text(parts.title)
+            .font(DelosFonts.unbounded(stage.tpx(56)))
+            .tracking(-stage.tpx(56) * 0.01)
+            .foregroundStyle(colors.text.color)
+            .multilineTextAlignment(start ? .leading : .center)
+            .accessibilityAddTraits(.isHeader)
+            .staggerEntrance(index: entrance(0), base: 0, step: DeviceDetailsPage.entranceStep)
+    }
+
+    private func noteText(start: Bool) -> some View {
+        Text(parts.note)
+            .font(DelosFonts.figtree(stage.tpx(24)))
+            .foregroundStyle(colors.text2.color)
+            .multilineTextAlignment(start ? .leading : .center)
+            .staggerEntrance(index: entrance(1), base: 0, step: DeviceDetailsPage.entranceStep)
+    }
+
+    @ViewBuilder private var table: some View {
+        Group {
+            if layout.pages {
+                DetailsPager(rows: parts.rows, page: page, onPage: measuring ? nil : onPage)
+            } else {
+                DetailsTable(rows: parts.rows)
+            }
+        }
+        .staggerEntrance(index: entrance(2), base: 0, step: DeviceDetailsPage.entranceStep)
+    }
+
+    /// OK; the pages turn with D-pad ← → while it keeps the focus (the host's ``DeviceDetailsPages``).
+    @ViewBuilder private var ok: some View {
+        if let focus {
+            FocusItem(id: DeviceDetailsPage.okID, model: focus, action: onOk) { focused in
                 PillButton(label: L("device_details_ok"), icon: Symbols.check, primary: true, focused: focused)
             }
-            .padding(.top, stage.px(36))
-            .popEntrance(index: first + 3, base: 0, step: step)
+            .popEntrance(index: parts.first + 3, base: 0, step: DeviceDetailsPage.entranceStep)
+        } else {
+            PillButton(label: L("device_details_ok"), icon: Symbols.check, primary: true, focused: false)
         }
-        .frame(maxHeight: fill ? .infinity : nil)
     }
 }
 
 /// Settings → About → Device details (DeviceDetailsScreen.kt `DeviceDetailsScreen`): the device page alone; OK and B go back to its
-/// row in Settings.
+/// row in Settings. D-pad ← → turn its pages while OK keeps the focus; the hint bar then names them (Browse).
 struct DeviceDetailsScreen: View {
     let focus: FocusModel
     let onOk: () -> Void
     @State private var details = DeviceDetails.read()
+    @State private var pages = DeviceDetailsPages()
+    @State private var owner = InputOwner()
+    @Environment(Navigator.self) private var navigator
     @Environment(\.stage) private var stage
 
+    private final class InputOwner {}
+
     var body: some View {
-        DeviceDetailsPage(title: L("device_details_title"), note: L("device_details_note"), details: details, focus: focus, onOk: onOk)
+        DeviceDetailsPage(title: L("device_details_title"), note: L("device_details_note"), details: details, focus: focus, pages: pages, onOk: onOk)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Centred in the content area (L1–L3), the OK button's focus ring counted (DeviceDetailsScreen.kt)
             .contentAreaPadding(reach: FocusSpacing.pillReach())
             .entranceScope()
-            .onAppear { focus.focus(AnyHashable(DeviceDetailsPage.okID)) }
+            .onAppear {
+                focus.focus(AnyHashable(DeviceDetailsPage.okID))
+                navigator.takeInput(owner) { command in
+                    guard focus.focused == AnyHashable(DeviceDetailsPage.okID) else { return false }
+                    switch command {
+                    case .left: return pages.turn(by: -1)
+                    case .right: return pages.turn(by: 1)
+                    default: return false
+                    }
+                }
+            }
+            .onDisappear { navigator.releaseInput(owner) }
+            .onChange(of: pages.paged, initial: true) { _, paged in
+                navigator.setHints(ScreenHints(deviceDetailsPages: paged), from: owner)
+            }
     }
 }

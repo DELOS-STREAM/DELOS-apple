@@ -31,6 +31,9 @@ struct ScreenHints: Equatable, Sendable {
     var overviewViewerControlsVisible = true
     /// Console pairing is an in-screen flow of Start, with Select and Back rather than Connect and Menu.
     var playStationPairing = false
+    /// Settings → About → Device details shows its facts in pages (``DeviceDetailsFit``): the hint bar names D-pad ← → (ShellState.kt
+    /// `deviceDetailsPages`).
+    var deviceDetailsPages = false
 }
 
 /// The button hints of the shell (`hints` in DELOS for Android's `Shell.kt`, the prototype's `updateHints`): by screen and
@@ -177,7 +180,10 @@ enum ShellHints {
         case .phoneKey: return [select, back]
         case .tutorial: return [] // Each page draws its own input-aware hints
         case .deviceBenchmark: return [] // The page owns its hints and its note
-        case .deviceDetails: return [hint(.south, L("device_details_ok")), back]
+        case .deviceDetails:
+            // No horizontal D-pad glyph on Apple yet: the two arrows of the adjust cue (Android `Glyph.DPAD_HORIZONTAL` → ARROWS)
+            return (c.screenHints.deviceDetailsPages ? [Hint(button: .adjust, label: L("overview_hint_browse"))] : [])
+                + [hint(.south, L("device_details_ok")), back]
         case .artwork:
             if c.screenHints.artworkBuiltIn { return [hint(.south, L("shell_hint_back")), back] }
             if c.screenHints.sheetOpen {

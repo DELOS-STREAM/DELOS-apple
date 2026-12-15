@@ -36,6 +36,8 @@ struct DeviceBenchmarkScreen: View {
     @State private var hdr = false
     @State private var page = 0
     @State private var resultScroll = DpadScroll()
+    /// The device slide's pages (DeviceDetailsFit, D-pad ← → while OK keeps the focus).
+    @State private var devicePages = DeviceDetailsPages()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
 
@@ -84,7 +86,7 @@ struct DeviceBenchmarkScreen: View {
                                 if slide == 1 {
                                     DeviceDetailsPage(
                                         title: L("device_details_your_device"), note: L("device_details_benchmark_note"),
-                                        details: DeviceDetails.read(), focus: focus, onOk: leave, fill: true)
+                                        details: DeviceDetails.read(), focus: focus, pages: devicePages, onOk: leave, fill: true)
                                 } else {
                                     DeviceBenchmarkResultSlide(
                                         outcome: outcome, shown: shownFps, hdr: hdr, page: page, focus: focus, scroll: resultScroll,
@@ -239,6 +241,12 @@ struct DeviceBenchmarkScreen: View {
             guard slide == 0, controls.scroll, focus.focused == AnyHashable(Self.againID) else { return false }
             return resultScroll.step(direction: command == .down ? 1 : -1, scale: stage.scale)
         case .left, .right:
+            // The device slide's pages turn while OK keeps the focus
+            if slide == 1 {
+                guard focus.focused == AnyHashable(DeviceDetailsPage.okID), devicePages.turn(by: command == .right ? 1 : -1) else { return false }
+                actions.feedback?.play(.tab)
+                return true
+            }
             // The pager turns while Run again keeps the focus; past either end the press passes on (`dpadPages`)
             guard slide == 0, controls.pages, focus.focused == AnyHashable(Self.againID), case .done(let outcome) = phase,
                   let next = BenchmarkResultFit.turn(page, by: command == .right ? 1 : -1,
@@ -271,7 +279,9 @@ struct DeviceBenchmarkScreen: View {
         return switch phase {
         case .running: [skip]
         case .done where slide == 1:
-            [Hint(button: .pad(.leftShoulder), label: L("device_benchmark_results")), Hint(button: .pad(.south), label: L("device_details_ok"))]
+            [Hint(button: .pad(.leftShoulder), label: L("device_benchmark_results"))]
+            + (devicePages.paged ? [Hint(button: .adjust, label: L("overview_hint_browse"))] : [])
+            + [Hint(button: .pad(.south), label: L("device_details_ok"))]
         case .done:
             [Hint(button: .pair(.leftTrigger, .rightTrigger), label: L("device_benchmark_frame_rate")),
              Hint(button: .pad(.rightShoulder), label: L("device_details_your_device"))]
