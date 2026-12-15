@@ -128,6 +128,8 @@ final class StreamController {
     /// The popover of the stream menu: which page is open and what has the focus in it.
     let menu = StreamMenuState()
     let screenshot = StreamScreenshot()
+    /// The stream's first-use hints and the stream menu's (``StreamFirstUseHints``).
+    let firstUse = StreamFirstUseHints()
     /// The live bitrate of the stream (the Bitrate page's Apply, ``applyBitrate(_:)``).
     let bitrate = StreamBitrate()
     /// What this device can do for the menu's tiles and pages (the brightness needs a device to set it on).

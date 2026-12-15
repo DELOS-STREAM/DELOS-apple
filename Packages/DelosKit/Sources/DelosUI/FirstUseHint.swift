@@ -1,0 +1,395 @@
+import DelosInput
+import SwiftUI
+
+/// Text that names buttons (``GlyphText``; Android `ui/GlyphText.kt · GlyphTextView`): each `{TOKEN}` drawn as its glyph for the input in
+/// use (a keyboard's key cap, a touch player's tap, a TV remote's key), inline at the text's size, each `**word**` bold. A glyph is as
+/// tall as the text's capitals and a little more (``GlyphText/glyphEm``), centred on the text, with 4 px of air on each side.
+struct GlyphTextView: View {
+    let text: String
+    /// The text's size and weight (stage px, zoomed with the interface size), its color and its line height in em.
+    let size: Double
+    var weight: Font.Weight = .regular
+    var color: RGBA
+    var lineHeight = 1.35
+    var alignment: TextAlignment = .leading
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        // Read so a change of the input in use draws the glyphs again
+        let glyphs = ControllerGlyphs.shared
+        let key = "\(glyphs.kind)|\(glyphs.family)|\(String(describing: glyphs.remote))"
+        let points = stage.tpx(size)
+        let line = DelosFonts.figtree(points, weight)
+        let bold = DelosFonts.figtree(points, .bold)
+        let parts = GlyphText.parse(text)
+        var out = Text(verbatim: "")
+        for part in parts {
+            switch part {
+            case .plain(let s): out = out + Text(verbatim: s).font(line)
+            case .bold(let s): out = out + Text(verbatim: s).font(bold)
+            case .button(let button):
+                if let image = image(button, points: points, key: key) {
+                    // Centred on the capitals (≈ .7 em): the image's middle at .35 em over the baseline
+                    let height = image.size.height
+                    out = out + Text(Image(decorative: image.cgImage, scale: displayScale)).baselineOffset(points * 0.35 - height / 2)
+                }
+            }
+        }
+        return out
+            .foregroundStyle(color.color)
+            .lineSpacing(points * max(lineHeight - 1.2, 0))
+            .multilineTextAlignment(alignment)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(GlyphText.plain(text))
+    }
+
+    /// The glyph drawn once per input, size and colors (``GlyphButton`` rendered to an image, so it flows with the text).
+    private func image(_ button: HintButton, points: Double, key: String) -> RenderedGlyph? {
+        let ink = GlyphText.glyphEm * points / stage.scale
+        let cacheKey = "\(key)|\(button)|\(ink)|\(colors.text)|\(colors.bg)|\(displayScale)"
+        if let hit = GlyphTextCache.images[cacheKey] { return hit }
+        let view = GlyphButton(button: button, size: ink)
+            .padding(.horizontal, stage.px(4))
+            .environment(\.stage, stage)
+            .environment(\.delosColors, colors)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = displayScale
+        guard let cg = renderer.cgImage else { return nil }
+        let rendered = RenderedGlyph(cgImage: cg, size: CGSize(width: Double(cg.width) / displayScale, height: Double(cg.height) / displayScale))
+        GlyphTextCache.images[cacheKey] = rendered
+        return rendered
+    }
+}
+
+/// A glyph rendered for ``GlyphTextView``: its bitmap and its size in points.
+struct RenderedGlyph {
+    let cgImage: CGImage
+    let size: CGSize
+}
+
+@MainActor private enum GlyphTextCache {
+    static var images: [String: RenderedGlyph] = [:]
+}
+
+/// Alternatives of chords as glyphs (`FirstUseHint.kt · GlyphAlternatives`): "+" inside a chord, "/" between alternatives.
+struct GlyphAlternatives: View {
+    let alternatives: [[HintButton]]
+    let size: Double
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        HStack(spacing: stage.px(6)) {
+            ForEach(Array(alternatives.enumerated()), id: \.offset) { i, chord in
+                if i > 0 { sign("/") }
+                ForEach(Array(chord.enumerated()), id: \.offset) { j, glyph in
+                    if j > 0 { sign("+") }
+                    GlyphButton(button: glyph, size: size)
+                }
+            }
+        }
+    }
+
+    private func sign(_ text: String) -> some View {
+        Text(verbatim: text).font(DelosFonts.figtree(stage.tpx(size * 0.7))).foregroundStyle(colors.text3.color)
+    }
+}
+
+/// The hint's outline (owner, 2026-12-15/16; `FirstUseHint.kt · HintCaretShape`): always the full pill (both ends fully round), and with a
+/// caret the caret is part of the one contour, so the glass, the fill and the border all follow the same line. [caret] in points: down
+/// from the lower edge at its x, or from the start end's apex; [tip] the caret's height in points.
+struct HintOutline: Shape {
+    var caret: HintCaret?
+    var tip: Double
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard let caret else { return Path(roundedRect: rect, cornerRadius: rect.height / 2, style: .circular) }
+        let w = rect.width, h = rect.height
+        switch caret.side {
+        case .down:
+            for command in HintCaretOutline.commands(width: w, height: h, corner: .greatestFiniteMagnitude, caretX: caret.at, tip: tip) {
+                switch command {
+                case .move(let x, let y): path.move(to: CGPoint(x: x, y: y))
+                case .line(let x, let y): path.addLine(to: CGPoint(x: x, y: y))
+                case .quad(let cx, let cy, let x, let y): path.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: cx, y: cy))
+                }
+            }
+        case .start:
+            // A pill with its caret coming out of the round start end's apex: the end has no straight edge, so the tail grows out of the
+            // arc and rejoins it
+            let r = h / 2, cx = tip + r
+            let half = min(tip, r * 0.8)
+            let a = asin(half / r)
+            let round = tip * 0.25
+            path.move(to: CGPoint(x: cx, y: 0))
+            path.addLine(to: CGPoint(x: w - r, y: 0))
+            path.addArc(center: CGPoint(x: w - r, y: r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+            path.addLine(to: CGPoint(x: cx, y: h))
+            path.addArc(center: CGPoint(x: cx, y: r), radius: r, startAngle: .degrees(90), endAngle: .radians(.pi - a), clockwise: false)
+            path.addQuadCurve(to: CGPoint(x: round, y: r + round), control: CGPoint(x: tip * 0.55, y: r + half * 0.55))
+            path.addQuadCurve(to: CGPoint(x: round, y: r - round), control: CGPoint(x: 0, y: r))
+            path.addQuadCurve(to: CGPoint(x: cx - r * cos(a), y: r - half), control: CGPoint(x: tip * 0.55, y: r - half * 0.55))
+            path.addArc(center: CGPoint(x: cx, y: r), radius: r, startAngle: .radians(.pi + a), endAngle: .degrees(270), clockwise: false)
+        }
+        path.closeSubpath()
+        return path.offsetBy(dx: rect.minX, dy: rect.minY)
+    }
+}
+
+/// Liquid glass (owner, 2026-12-16; `FirstUseHint.kt · Modifier.liquidGlass`): what lies under it blurred live (Apple's Liquid Glass, the
+/// platform's own backdrop blur, ``GlassShape``) under a translucent gradient (hsl 220 30 % 30 % at .42 → hsl 222 28 % 16 % at .5), a light
+/// edge inside its top (white .22), a white .16 and an accent2 .14 rim.
+struct LiquidGlass<S: Shape>: View {
+    let shape: S
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    static var top: RGBA { hsl(220, 30, 30) }
+    static var bottom: RGBA { hsl(222, 28, 16) }
+
+    var body: some View {
+        let w = stage.px(1)
+        ZStack {
+            GlassShape(shape, tint: Self.bottom, role: .panel, share: 0)
+            shape.fill(LinearGradient(colors: [Self.top.opacity(0.42).color, Self.bottom.opacity(0.5).color], startPoint: .top, endPoint: .bottom))
+            // The top light: the outline stroked with a gradient that fades within 3 px, smooth at any corner
+            shape.stroke(LinearGradient(stops: [.init(color: .white.opacity(0.22), location: 0), .init(color: .clear, location: 1)],
+                                        startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)), lineWidth: 2 * w)
+                .mask(VStack(spacing: 0) { Rectangle().frame(height: 3 * w); Spacer(minLength: 0) })
+            shape.stroke(Color.white.opacity(0.16), lineWidth: w)
+            shape.stroke(colors.accent2.opacity(0.14).color, lineWidth: w)
+        }
+    }
+}
+
+/// The first-use hint (`FirstUseHint.kt · FirstUseHintCard`; docs/DESIGN_SYSTEM.md "First-use hint"): one full glass pill with the accent2
+/// Tip disc centred on the text, the TIP kicker, the text, rows and a note for a card, its Close chip under the text (B, a remote's Back,
+/// an X disc for a finger), and the controls that do it at its end. It never takes the focus and blocks no input but B; it has no timer.
+/// [caret] in stage px from the hint's start (down) or top (start).
+struct FirstUseHintCard: View {
+    let content: HintContent
+    var caret: HintCaret?
+    let onClose: @MainActor () -> Void
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let down = caret?.side == .down ? HintSize.caret / 2 : 0
+        let side = caret?.side == .start ? HintSize.caret / 2 : 0
+        let shape = HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2))
+        // The full pill's round ends need more air than the prototype's card corners: the Tip disc and the end glyphs keep clear of the arc
+        let card = content.isCard
+        HStack(alignment: .center, spacing: stage.px(20)) {
+            ZStack {
+                Circle().fill(colors.accent2.opacity(0.16).color)
+                SymbolView(symbol: content.icon, size: 30, color: colors.accent2, filled: true)
+            }
+            .frame(width: stage.px(56), height: stage.px(56))
+            VStack(alignment: .leading, spacing: stage.px(4)) {
+                Text(L("hint_tip").uppercased())
+                    .font(DelosFonts.figtree(stage.tpx(16), .bold))
+                    .tracking(stage.tpx(16) * 0.2)
+                    .foregroundStyle(colors.accent2.color)
+                GlyphTextView(text: content.text, size: 25, weight: .medium, color: colors.text)
+                if !content.rows.isEmpty {
+                    VStack(alignment: .leading, spacing: stage.px(10)) {
+                        ForEach(Array(content.rows.enumerated()), id: \.offset) { _, row in HintRowLine(row: row) }
+                    }
+                    .padding(.top, stage.px(10))
+                }
+                if let note = content.note {
+                    Text(note)
+                        .font(DelosFonts.figtree(stage.tpx(21)))
+                        .lineSpacing(stage.tpx(21) * 0.15)
+                        .foregroundStyle(colors.text2.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, stage.px(4))
+                }
+                HintCloseChip(onClose: onClose).padding(.top, stage.px(10))
+            }
+            .layoutPriority(1)
+            if !content.glyphs.isEmpty { GlyphAlternatives(alternatives: content.glyphs, size: 30) }
+        }
+        .padding(.leading, stage.px((card ? 44 : 30) + side))
+        .padding(.trailing, stage.px(card ? 56 : 44))
+        .padding(.top, stage.px(card ? 26 : 18))
+        .padding(.bottom, stage.px((card ? 28 : 18) + down))
+        .background(LiquidGlass(shape: shape))
+        .contentShape(shape)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// A line of a hint card (`HintRowLine`): its glyphs or icon, the text, and "→ result".
+private struct HintRowLine: View {
+    let row: HintRow
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        HStack(spacing: stage.px(14)) {
+            if !row.glyphs.isEmpty { GlyphAlternatives(alternatives: row.glyphs, size: 28) }
+            if let icon = row.icon { SymbolView(symbol: icon, size: 30, color: colors.accent, filled: true) }
+            GlyphTextView(text: row.text, size: 21, weight: .medium, color: colors.text2, lineHeight: 1.2)
+                .layoutPriority(1)
+            if let result = row.result {
+                Text(verbatim: "\u{2192}").font(DelosFonts.figtree(stage.tpx(22), .medium)).foregroundStyle(colors.text3.color)
+                Text(result).font(DelosFonts.figtree(stage.tpx(21), .bold)).foregroundStyle(colors.text.color)
+            }
+        }
+    }
+}
+
+/// The hint's Close chip (`HintCloseChip`): the input's close control (B; a TV remote's Back; a small X disc for a finger or the
+/// pointer) and "Close"; a tap or a click presses it.
+private struct HintCloseChip: View {
+    let onClose: @MainActor () -> Void
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let kind = ControllerGlyphs.shared.kind
+        Button { onClose() } label: {
+            HStack(spacing: stage.px(8)) {
+                if kind != .touch && kind != .pointer {
+                    GlyphButton(button: .pad(.east), size: 24)
+                } else {
+                    ZStack {
+                        Circle().fill(Color.white.opacity(0.14))
+                        SymbolView(symbol: Symbols.close, size: 14, color: colors.text)
+                    }
+                    .frame(width: stage.px(24), height: stage.px(24))
+                }
+                Text(L("hint_close")).font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.text.color)
+            }
+            .padding(.leading, stage.px(6))
+            .padding(.trailing, stage.px(14))
+            .padding(.vertical, stage.px(5))
+            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        #if os(tvOS)
+        .focusable(false)
+        #endif
+    }
+}
+
+/// The hint over a screen (`FirstUseHint.kt · FirstUseHintLayer`): [content] placed by [place] in the content area under [header] and
+/// over [footer], over an even dim ([dim]: .45 over the shell, .25 over a running stream) with only the anchor lit, cut to its own shape
+/// (no halo). The dim only fades; the card alone pops and rises. Passive: it takes no focus, and a tap reaches only its Close chip.
+struct FirstUseHintLayer: View {
+    let content: HintContent?
+    let place: HintPlace?
+    var header: ScreenHeader = .statusBar
+    var footer: ScreenFooter = .hintBar
+    var dim = HintSize.dim
+    /// The glass's outline in this layer's points once placed (the stream menu blurs itself under it).
+    var onGlass: ((Path?) -> Void)?
+    let onClose: @MainActor () -> Void
+    @State private var shown: (content: HintContent, place: HintPlace)?
+    @Environment(\.reducedMotion) private var reduced
+
+    var body: some View {
+        ZStack {
+            if let shown {
+                HintPlacement(content: shown.content, place: shown.place, header: header, footer: footer, dim: dim, onGlass: onGlass, onClose: onClose)
+                    .transition(.opacity.animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(Motion.fade)))
+            }
+        }
+        .onAppear { update() }
+        .onChange(of: content) { update() }
+        .onChange(of: place) { update() }
+    }
+
+    private func update() {
+        if let content, let place {
+            if shown == nil { withAnimation(Motion.out(Motion.fade)) { shown = (content, place) } } else { shown = (content, place) }
+        } else if shown != nil {
+            withAnimation(.timingCurve(0.5, 0, 0.75, 0, duration: Motion.exit / 1000)) { shown = nil }
+            onGlass?(nil)
+        }
+    }
+}
+
+/// Lays the hint out by [place] with ``HintLayout`` over the dim (`HintPlacement`): measured once drawn, the caret pointing at the
+/// anchor's middle (down when it stands over the anchor, to the start when beside it).
+private struct HintPlacement: View {
+    let content: HintContent
+    let place: HintPlace
+    let header: ScreenHeader
+    let footer: ScreenFooter
+    let dim: Double
+    let onGlass: ((Path?) -> Void)?
+    let onClose: @MainActor () -> Void
+    @State private var size: CGSize?
+    @State private var popped = false
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
+
+    var body: some View {
+        let area = stage.contentArea(header, footer)
+        let anchor = place.anchor
+        let besideWidth: Double? = if case .aboveEnd = place { HintLayout.besideWidth(anchor, stageWidth: stage.width, safeRight: stage.safe.trailing) } else { nil }
+        let beside = besideWidth != nil
+        let width = besideWidth ?? HintLayout.width(place, stageWidth: stage.width, safeLeft: stage.safe.leading, safeRight: stage.safe.trailing)
+        let maxWidth = min(width, content.isCard ? HintSize.cardMaxWidth : HintSize.maxWidth)
+        let measured = size.map { (Double($0.width) / stage.scale, Double($0.height) / stage.scale) }
+        let box = measured.map { m in
+            HintLayout.place(place, stageWidth: stage.width, areaTop: area.top, areaBottom: stage.height - area.bottom,
+                             safeLeft: stage.safe.leading, safeRight: stage.safe.trailing, hintWidth: m.0, hintHeight: m.1)
+        }
+        let caretSide: HintCaret.Side? = anchor == nil ? nil : beside ? .start : .down
+        let caret: HintCaret? = caretSide.map { side in
+            guard let box, let anchor else { return HintCaret(side: side, at: 0) }
+            return side == .start ? HintCaret(side: .start, at: anchor.midY - box.top) : HintCaret(side: .down, at: anchor.midX - box.left)
+        }
+        ZStack(alignment: .topLeading) {
+            HintScrim(dim: dim, anchor: anchor, corner: place.corner)
+            FirstUseHintCard(content: content, caret: caret, onClose: onClose)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                .frame(maxWidth: stage.px(maxWidth), alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .scaleEffect(popped || reduced ? 1 : 0.96)
+                .offset(y: popped || reduced ? 0 : stage.px(Motion.rise))
+                .offset(x: stage.px(box?.left ?? 0), y: stage.px(box?.top ?? 0))
+                .opacity(box == nil ? 0 : 1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: box) { _, box in
+            guard let box, let onGlass else { return }
+            let rect = CGRect(x: stage.px(box.left), y: stage.px(box.top), width: stage.px(box.width), height: stage.px(box.height))
+            onGlass(HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2)).path(in: rect))
+        }
+        .onChange(of: box != nil) { _, placed in
+            guard placed, !popped else { return }
+            withAnimation(Motion.spring(Motion.pillPop)) { popped = true }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// The dim round a hint (`HintScrim`): [dim] black over the whole screen, the hint drawn on top of it (no undimmed frame round the hint,
+/// the same on every screen), and its [anchor] cut out exactly to its own shape ([corner]), no halo round it.
+private struct HintScrim: View {
+    let dim: Double
+    let anchor: HintBox?
+    let corner: Double
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black.opacity(dim)))
+            if let anchor {
+                context.blendMode = .destinationOut
+                let rect = CGRect(x: stage.px(anchor.left), y: stage.px(anchor.top), width: stage.px(anchor.width), height: stage.px(anchor.height))
+                context.fill(Path(roundedRect: rect, cornerRadius: stage.px(corner), style: .continuous), with: .color(.black))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

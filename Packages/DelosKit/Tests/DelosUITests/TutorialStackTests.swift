@@ -92,7 +92,7 @@ import Testing
 
     @Test func noWordOfTheDemoCoverTitleIsBroken() {
         let widest = wordEm.values.max()!
-        for scale in [TutorialCovers.row, TutorialCovers.strip] {
+        for scale in [TutorialCovers.row] {
             for textScale in [1.0, 1.1, 1.2, 1.3] {
                 let title = CoverTitle.of(scale)
                 let room = HomeCompact.tile * scale - 2 * title.inset

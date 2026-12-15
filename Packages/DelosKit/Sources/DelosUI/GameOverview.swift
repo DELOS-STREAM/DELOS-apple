@@ -281,6 +281,13 @@ struct GameOverview: View {
     @Environment(\.openURL) private var openURL
     @Namespace private var buttonRing
     @State private var headerMemo = OverviewHeaderMemo()
+    /// Game info's first-use hint (owner, 2026-12-16; GameOverview.kt:500): over the cue once the page has opened; scrolling down is
+    /// what it teaches. The cue as drawn (global points).
+    @State private var firstUse = FirstUseHintState(.gameInfo)
+    @State private var cueRect: CGRect?
+
+    /// The cue still shows: the page is scrolled less than 160 px (GameOverview.kt `cueVisible`).
+    private var cueVisible: Bool { session.scroll < stage.px(160) }
 
     /// The page's fade at the bottom (distances from the bottom edge, stage px): solid until 60 px from the edge; on a compact layout
     /// until the content area's bottom, clear at the hint glyphs' top, so nothing runs behind the hint labels (GameOverview.kt
@@ -315,6 +322,13 @@ struct GameOverview: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.overviewLayout, fit)
+        // Always over the cue it points at, on every stage: its text says "below" (owner, 2026-12-15: it may cover the buttons, it closes)
+        .firstUseHint(firstUse, host: actions.hints, ready: session.landed && cueRect != nil, content: FirstUseHintTexts.gameInfo(),
+                      place: cueRect.flatMap { rect in
+                          cueVisible && session.viewer == nil && !actions.layers.isOpen && session.phase != .closing
+                              ? .above(HintBox(rect, scale: stage.scale)) : nil
+                      })
+        .onChange(of: cueVisible) { _, visible in if !visible { firstUse.finish() } }
         // The header cover's slot as laid out now: the flight lands there, also when the details changed the layout meanwhile
         .onChange(of: OverviewMotion.headerSlot(stage, fit), initial: true) { _, slot in session.headerSlot = slot }
         .task(id: session.shown) {
@@ -518,6 +532,10 @@ struct GameOverview: View {
                 }
                 .padding(.bottom, stage.px(18))
                 .modifier(Rise(index: 5, delay: OverviewMotion.cueDelay, shown: session.shown))
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+                    // The cue's own row, without the padding under it
+                    cueRect = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: max(rect.height - stage.px(18), 0))
+                }
             }
         }
         .frame(height: stage.px(stage.height - OverviewSize.headerRoom))

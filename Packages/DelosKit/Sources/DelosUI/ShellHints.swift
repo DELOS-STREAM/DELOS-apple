@@ -75,7 +75,9 @@ enum ShellHints {
     ///   hint too (a key is pressed, not the pill); X and the right menu button are both O, so it shows once.
     nonisolated static func adapt(_ hints: [Hint], to kind: InputKind, remote: RemoteKeys? = nil) -> [Hint] {
         func map(_ hint: Hint, _ button: HintButton?) -> Hint? {
-            button.map { Hint(button: $0, label: hint.label, shortLabel: hint.shortLabel, keep: hint.keep) }
+            button.map {
+                Hint(button: $0, label: hint.label, shortLabel: hint.shortLabel, keep: hint.keep, pill: hint.pill, focused: hint.focused, hold: hint.hold)
+            }
         }
         switch kind {
         case .controller:
@@ -89,10 +91,10 @@ enum ShellHints {
             }
         case .touch:
             // A tappable hint (Filter) stays: it is the control on the screen, as a glass pill with its symbol
-            return hints.compactMap { $0.tappable ? $0 : map($0, $0.button == .pad(.south) ? .tap : nil) }
+            return hints.compactMap { $0.tappable || $0.pill ? $0 : map($0, $0.button == .pad(.south) ? .tap : nil) }
         case .pointer:
             return hints.compactMap { hint -> Hint? in
-                if hint.tappable { return hint }
+                if hint.tappable || hint.pill { return hint }
                 switch hint.button {
                 case .pad(.south): return map(hint, .click)
                 case .pad(.menuRight): return map(hint, .secondaryClick)

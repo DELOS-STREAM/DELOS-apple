@@ -58,116 +58,140 @@ struct TutorialKicker: View {
     }
 }
 
-/// A lesson's glyph: the controller's button, or the finger's tap (`Glyph` of the lessons).
-struct TutorialGlyph: View {
-    let glyph: Tutorial.Glyph
-    var size = 48.0
-
-    var body: some View {
-        if let role = glyph.role { GlyphButton(button: .pad(role), size: size) } else { GlyphButton(button: .tap, size: size) }
-    }
-}
-
-/// One lesson (`TutorialLessonPage`): what it teaches at the left (kicker, title, two sentences, the try pill), the real
-/// element on its lit stage at the right. A compact stage stacks them; [progress] is the dots of the chapter's lessons.
+/// One lesson (`TutorialParts.kt · TutorialLessonPage`): what it teaches (kicker, title, text, the try pill with the step "1 / 2" of a
+/// two-step lesson, the reserved Continue line), the real element on its lit stage, the progress dots. The layout comes from the
+/// content area (L1-L2) by the variant chain (L6): a standard stage puts the text column (700, wider while the text is taller than the
+/// area: ``standardLessonFit(width:height:textAt:scene:compactChain:)``) left of the lit stage; a compact stage, or a standard one whose
+/// text fits no column, stacks them (``lessonFit(compact:width:height:text:textNoPill:progress:sideText:scene:)``: the try pill goes
+/// where it leaves the element no room, the hint bar names the action and "Nice!" shows on the stage; else the text stands left of the
+/// stage). Text never shrinks (L5).
 struct TutorialLessonPage<Content: View>: View {
     let kicker: String
     let title: String
+    /// The lesson's text, its buttons as `{TOKEN}`s and its bold words in `**` (``GlyphText``).
     let text: String
     let action: String
-    let glyphs: [Tutorial.Glyph]
+    let glyphs: [[HintButton]]
+    /// "1 / 2" of a lesson of two steps; nil for one step.
+    let step: String?
     let success: Bool
     let position: Int
     let count: Int
-    /// What the lesson's element needs on the lit stage (``LessonSize/need(_:)``); nil: today's page on every stage.
+    /// What the lesson's element needs on the lit stage (``LessonSize/need(_:)``).
     var scene: SceneNeed?
+    /// Continue shows under the text (rule 1, no dead end).
+    var continueShown = false
+    /// Every step's glyphs, action and step label: the try pill of each is measured, so the page never moves between steps.
+    var fitActions: [(glyphs: [[HintButton]], action: String, step: String?)] = []
+    /// Whether the try pill shows (else the hint bar names the action).
+    var onTryPill: (Bool) -> Void = { _ in }
     @ViewBuilder let content: () -> Content
     @State private var entrance = 0.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
-    /// A lesson page on a taller stage: the room its progress takes under the text and the lit stage (the progress and the gap above
-    /// it; TutorialParts.kt `LESSON_PROGRESS_ROOM`).
-    static var lessonProgressRoom: Double { 54 }
-
     var body: some View {
-        // The content area (L1–L2): no status bar above, the page's own hint bar below (TutorialParts.kt · TutorialLessonPage)
+        // The content area (L1–L2): no status bar above, the page's own hint bar below
         let area = stage.contentArea(.edge, .pageHintBar)
+        let margin = stage.compact ? Compact.margin : 0
+        let width = stage.width - 2 * margin - stage.safe.leading - stage.safe.trailing
+        let fit = fit(width: width, height: area.height)
+        // The compact chain in a column [stacked] wide (a standard stage's fallback keeps Compact.margin at its sides)
+        let stacked = stage.compact ? width : width - 2 * Compact.margin
+        let inset = stage.compact || fit.layout == .side ? 0 : Compact.margin
         Group {
-            if stage.compact {
-                // Where the element would not get its room, the try pill goes and the element scales (C), else the text stands left
-                // of the stage (A2) (Android TutorialLessonPage, lessonFit; audit P1 #18)
-                let side = Compact.margin + max(stage.safe.leading, stage.safe.trailing)
-                let width = stage.width - 2 * side
-                let fit = compactFit(width: width, height: area.height)
-                Group {
-                    switch fit.layout {
-                    case .today, .c:
-                        VStack(alignment: .leading, spacing: stage.px(LessonSize.gap)) {
-                            words(pill: fit.layout == .today)
-                            lit(fit).frame(maxWidth: .infinity, maxHeight: .infinity)
-                            TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
-                        }
-                    case .a2:
-                        HStack(spacing: stage.px(LessonSize.sideGap)) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                words(pill: false)
-                                Spacer(minLength: 0)
-                                TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
-                            }
-                            .frame(width: stage.px(width * fit.textFraction), alignment: .leading)
-                            .frame(maxHeight: .infinity)
-                            lit(fit).frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
-                    }
-                }
-                .padding(.horizontal, stage.px(side))
-                .padding(.top, stage.px(area.top))
-                .padding(.bottom, stage.px(area.bottom))
-            } else {
+            switch fit.layout {
+            case .side:
+                // A standard stage: the text column and the lit stage side by side, the progress at the area's bottom
                 ZStack(alignment: .bottomLeading) {
-                    HStack(spacing: stage.px(70)) {
-                        words(pill: true).frame(width: stage.px(700), alignment: .leading)
-                        lit(.today).frame(maxWidth: .infinity).frame(height: stage.px(720))
+                    HStack(spacing: stage.px(LessonSize.sideBetween)) {
+                        words(pill: fit.pill).frame(width: stage.px(fit.textWidth), alignment: .leading)
+                        lit(fit).frame(maxWidth: .infinity).frame(height: stage.px(min(LessonSize.litHeight, area.height - LessonSize.progressRoom)))
                     }
-                    .padding(.leading, stage.px(140 + stage.safe.leading))
-                    .padding(.trailing, stage.px(110 + stage.safe.trailing))
-                    // The progress stands at the area's bottom, the text and the lit stage above it
-                    .padding(.top, stage.px(area.top))
-                    .padding(.bottom, stage.px(area.bottom + Self.lessonProgressRoom))
+                    .padding(.leading, stage.px(LessonSize.sideStart))
+                    .padding(.trailing, stage.px(LessonSize.sideEnd))
+                    .padding(.bottom, stage.px(LessonSize.progressRoom))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     TutorialProgress(index: position, count: count)
                         .tutorialStagger(entrance, 300, rise: 0)
-                        .padding(.leading, stage.px(140 + stage.safe.leading))
-                        .padding(.bottom, stage.px(area.bottom))
+                        .padding(.leading, stage.px(LessonSize.sideStart))
                 }
+            case .today, .c:
+                VStack(alignment: .leading, spacing: stage.px(LessonSize.gap)) {
+                    words(pill: fit.pill)
+                    lit(fit).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
+                }
+                .padding(.horizontal, stage.px(inset))
+            case .a2:
+                // Side by side (A2): the text and the progress left, the lit stage right
+                HStack(spacing: stage.px(LessonSize.sideGap)) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        words(pill: false)
+                        Spacer(minLength: 0)
+                        TutorialProgress(index: position, count: count).tutorialStagger(entrance, 300, rise: 0)
+                    }
+                    .frame(width: stage.px(stacked * fit.textFraction), alignment: .leading)
+                    .frame(maxHeight: .infinity)
+                    lit(fit).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding(.horizontal, stage.px(inset))
             }
         }
+        .padding(.leading, stage.px(margin + stage.safe.leading))
+        .padding(.trailing, stage.px(margin + stage.safe.trailing))
+        .padding(.top, stage.px(area.top))
+        .padding(.bottom, stage.px(area.bottom))
         .modifier(TutorialEntrance(value: $entrance))
+        .onChange(of: fit.pill, initial: true) { _, pill in onTryPill(pill) }
     }
 
-    /// The compact page's ``LessonFit`` for its texts measured as drawn (kicker, title, body 16 apart; the try pill 18 under them).
-    private func compactFit(width: Double, height: Double) -> LessonFit {
+    // MARK: Fit
+
+    /// The text column's height at [width] (stage px), with the try pill ([pill]: the tallest of every step's) or without it, as drawn:
+    /// kicker, title, text 16 apart on a compact stage (24 on a standard one), the try pill 18 under them, the Continue line.
+    private func textHeight(_ width: Double, pill: Bool) -> Double {
+        let compact = stage.compact
         let kickerFont = DelosFonts.figtreeFont(stage.tpx(22), weight: 600)
-        let titleFont = DelosFonts.unboundedFont(stage.tpx(50), weight: 700)
-        let bodyFont = DelosFonts.figtreeFont(stage.tpx(28))
-        func h(_ text: String, _ font: CTFont, _ w: Double) -> Double { Double(DelosFonts.height(text, font, width: CGFloat(w * stage.scale))) / stage.scale }
-        func w(_ text: String, _ font: CTFont) -> Double { Double(DelosFonts.width(text, font)) / stage.scale }
-        let bodyLine = stage.tpx(28) * 0.45 / stage.scale
-        func text(_ w: Double, pill: Bool) -> Double {
-            let body = h(self.text, bodyFont, w)
-            return h(kicker.uppercased(), kickerFont, w) + 16 + h(title, titleFont, w) + 16 + body + bodyLine * max(body / (stage.tpx(28) / stage.scale * 1.25) - 1, 0)
-                + (pill ? 16 + 18 + TutorialTryPill.height(stage) : 0)
+        let titleFont = DelosFonts.unboundedFont(stage.tpx(compact ? 50 : 68), weight: 700)
+        let bodySize = compact ? 28.0 : 31.0
+        let bodyFont = DelosFonts.figtreeFont(stage.tpx(bodySize))
+        let gap = compact ? 16.0 : 24.0
+        func h(_ text: String, _ font: CTFont, line: Double? = nil) -> Double {
+            let raw = Double(DelosFonts.height(text, font, width: CGFloat(width * stage.scale))) / stage.scale
+            guard let line else { return raw }
+            // Lines of [line] em: the drawn text's line spacing on top of the font's own (≈ 1.2 em)
+            let single = Double(DelosFonts.height("Hg", font, width: .greatestFiniteMagnitude)) / stage.scale
+            let lines = max((raw / max(single, 1)).rounded(), 1)
+            return lines * single + (lines - 1) * stage.tpx(bodySize) / stage.scale * max(line - 1.2, 0)
         }
-        let kickerWidth = w(kicker.uppercased(), kickerFont) * 1.24
-        let longest = title.components(separatedBy: " ").max { $0.count < $1.count } ?? ""
-        let wordWidth = w(longest, titleFont)
-        return lessonFit(compact: true, width: width, height: height, text: text(width, pill: true), textNoPill: text(width, pill: false),
-                         progress: TutorialProgress.height, sideText: { fraction in
-            let column = width * fraction
-            return kickerWidth > column || wordWidth > column ? nil : text(column, pill: false)
-        }, scene: scene)
+        // A glyph token counts as the inline glyph's width: about two capitals
+        let body = GlyphText.plain(text) { _ in "MM" }
+        let actions = fitActions.isEmpty ? [(glyphs: glyphs, action: action, step: step)] : fitActions
+        let pillHeight = pill ? gap + 18 + (actions.map { TutorialTryPill.height(stage, glyphs: $0.glyphs, action: $0.action, step: $0.step, width: width) }.max() ?? 0) : 0
+        return h(kicker.uppercased(), kickerFont) + gap + h(title, titleFont) + gap + h(body, bodyFont, line: 1.45) + pillHeight
+            + gap + TutorialText.continueGap + max(TutorialText.continueGlyph, TutorialText.continueSize * 1.2 * stage.textScale)
     }
+
+    /// The page's layout (TutorialParts.kt · TutorialLessonPage's SubcomposeLayout): the standard chain, else the compact chain.
+    private func fit(width: Double, height: Double) -> LessonFit {
+        let stacked = stage.compact ? width : width - 2 * Compact.margin
+        let kickerWidth = Double(DelosFonts.width(kicker.uppercased(), DelosFonts.figtreeFont(stage.tpx(22), weight: 600))) / stage.scale * 1.24
+        let titleFont = DelosFonts.unboundedFont(stage.tpx(stage.compact ? 50 : 68), weight: 700)
+        let longest = title.components(separatedBy: " ").max { $0.count < $1.count } ?? ""
+        let wordWidth = Double(DelosFonts.width(longest, titleFont)) / stage.scale
+        func compactChain() -> LessonFit {
+            lessonFit(compact: true, width: stacked, height: height, text: textHeight(stacked, pill: true), textNoPill: textHeight(stacked, pill: false),
+                      progress: TutorialProgress.height, sideText: { fraction in
+                let column = stacked * fraction
+                return kickerWidth > column || wordWidth > column ? nil : textHeight(column, pill: false)
+            }, scene: scene ?? LessonSize.covers)
+        }
+        if stage.compact { return compactChain() }
+        return standardLessonFit(width: width, height: height, textAt: { textHeight($0, pill: $1) }, scene: scene, compactChain: compactChain)
+    }
+
+    // MARK: Parts
 
     private func words(pill: Bool) -> some View {
         VStack(alignment: .leading, spacing: stage.px(stage.compact ? 16 : 24)) {
@@ -175,18 +199,17 @@ struct TutorialLessonPage<Content: View>: View {
             Text(title)
                 .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 50 : 68), .bold))
                 .foregroundStyle(colors.text.color)
-                .tutorialStagger(entrance, 70)
-            Text(text)
-                .font(DelosFonts.figtree(stage.tpx(stage.compact ? 28 : 31)))
-                .lineSpacing(stage.tpx((stage.compact ? 28 : 31) * 0.45))
-                .foregroundStyle(colors.text2.color)
                 .fixedSize(horizontal: false, vertical: true)
+                .tutorialStagger(entrance, 70)
+            GlyphTextView(text: text, size: stage.compact ? 28 : 31, color: colors.text2, lineHeight: 1.45)
                 .tutorialStagger(entrance, 140)
             if pill {
-                TutorialTryPill(glyphs: glyphs, action: action, success: success)
+                TutorialTryPill(glyphs: glyphs, action: action, step: step, success: success)
                     .padding(.top, stage.px(18))
                     .tutorialStagger(entrance, 220)
             }
+            // Its room is kept from the start, so the page never moves when Continue appears (L1: the text stays in the content area)
+            TutorialContinueLine(shown: continueShown && !success)
         }
     }
 
@@ -196,7 +219,7 @@ struct TutorialLessonPage<Content: View>: View {
         return TutorialStageCard(success: success) {
             ZStack(alignment: .bottom) {
                 content().frame(maxWidth: .infinity, maxHeight: .infinity)
-                if fit.layout != .today && success {
+                if !fit.pill && success {
                     TutorialChip(icon: Symbols.checkCircle, text: L("tutorial_success"), tint: tutorialGreen)
                         .padding(.bottom, stage.px(20))
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -207,6 +230,35 @@ struct TutorialLessonPage<Content: View>: View {
         }
             .opacity(min(max(p, 0), 1))
             .scaleEffect(0.9 + 0.1 * p)
+    }
+}
+
+/// The lesson text's sizes, also measured by the fit: the Continue line under it (TutorialParts.kt `TutorialText`).
+enum TutorialText {
+    static let continueGap = 14.0
+    static let continueGlyph = 26.0
+    static let continueSize = 22.0
+}
+
+/// "A Continue" under the text once a step offers it (rule 1, no dead end; TutorialParts.kt `TutorialContinueLine`); the hint bar names
+/// it too. Its room is always there.
+private struct TutorialContinueLine: View {
+    let shown: Bool
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let kind = ControllerGlyphs.shared.kind
+        HStack(spacing: stage.px(14)) {
+            GlyphButton(button: kind == .touch ? .tap : kind == .pointer ? .click : .pad(.south), size: TutorialText.continueGlyph)
+            Text(L("tutorial_continue"))
+                .font(DelosFonts.figtree(stage.tpx(TutorialText.continueSize), .medium))
+                .foregroundStyle(colors.text3.color)
+        }
+        .padding(.top, stage.px(TutorialText.continueGap))
+        .opacity(shown ? 1 : 0)
+        .animation(.easeOut(duration: Motion.fade / 1000), value: shown)
+        .accessibilityHidden(!shown)
     }
 }
 
@@ -248,42 +300,90 @@ private struct TutorialStageCard<Content: View>: View {
     }
 }
 
-/// What to try now (`TutorialTryPill`): the button(s) to press, pulsing, and the action; once done a green "Nice!" with a
-/// check, and a ring of sparks bursts from it.
+/// What to try now (`TutorialParts.kt · TutorialTryPill`): the controls to press, pulsing ("/" between alternatives, "+" inside a
+/// chord), the action and, in a lesson of two steps, which one ([step]). The glyphs and the label on one line where they fit; else the
+/// glyphs over the label, which takes at most two balanced lines (never a lone last word, ``TryPill/balancedWidth(_:max:lines:)``).
+/// When the step is done it turns into a green "Nice!" with a check, and a ring of sparks bursts from it.
 struct TutorialTryPill: View {
-    /// The pill's height on [stage]: its 16 px paddings round the 56 px glyph or the 30 px line, whichever is taller.
-    static func height(_ stage: Stage) -> Double { 32 + max(56, 30 * 1.2 * stage.textScale) }
-
-    let glyphs: [Tutorial.Glyph]
+    let glyphs: [[HintButton]]
     let action: String
+    var step: String?
     let success: Bool
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
+    /// The label's font, the glyphs' size and the signs' width (stage px), also measured by the page's fit.
+    static func labelFont(_ stage: Stage) -> CTFont { DelosFonts.figtreeFont(stage.tpx(30), weight: 600) }
+    static func stepFont(_ stage: Stage) -> CTFont { DelosFonts.figtreeFont(stage.tpx(20), weight: 600) }
+    static let glyph = 48.0
+
+    /// The glyph row's width: 48 px a glyph, a sign between them, 16 apart.
+    static func glyphsWidth(_ glyphs: [[HintButton]], _ stage: Stage) -> Double {
+        let count = glyphs.reduce(0) { $0 + $1.count }
+        let signs = glyphs.reduce(0) { $0 + max($1.count - 1, 0) } + max(glyphs.count - 1, 0)
+        let sign = Double(DelosFonts.width("/", DelosFonts.figtreeFont(stage.tpx(30)))) / stage.scale
+        return Double(count) * glyph + Double(signs) * sign + Double(max(count + signs - 1, 0)) * 16
+    }
+
+    /// The pill's height in a text column [width] wide (stage px): its 16 px paddings round one line, or round the glyphs over the label.
+    static func height(_ stage: Stage, glyphs: [[HintButton]], action: String, step: String?, width: Double) -> Double {
+        let inner = min(TryPill.maxWidth, width) - 52
+        let font = labelFont(stage)
+        let oneLine = Double(DelosFonts.width(action, font)) / stage.scale
+        let stepWidth = step.map { Double(DelosFonts.width($0, stepFont(stage))) / stage.scale + 16 } ?? 0
+        let row = glyphsWidth(glyphs, stage)
+        let line = Double(DelosFonts.height("Hg", font, width: .greatestFiniteMagnitude)) / stage.scale
+        if row + 16 + oneLine + stepWidth <= inner { return 32 + max(glyph, line) }
+        let label = Double(DelosFonts.height(action, font, width: CGFloat((inner - stepWidth) * stage.scale))) / stage.scale
+        return 32 + glyph + 8 + min(label, 2 * line)
+    }
+
     var body: some View {
         let tint = success ? tutorialGreen : colors.accent
         let shape = Capsule()
-        HStack(spacing: stage.px(16)) {
-            if success {
-                SymbolView(symbol: Symbols.checkCircle, size: 56, color: tint, filled: true)
-            } else {
-                ForEach(Array(glyphs.enumerated()), id: \.offset) { i, glyph in
-                    if i > 0 {
-                        Text(verbatim: "/").font(DelosFonts.figtree(stage.tpx(30))).foregroundStyle(colors.text3.color)
-                    }
-                    TutorialPulsingGlyph(glyph: glyph, offset: Double(i) * 300)
-                }
-            }
-            Text(success ? L("tutorial_success") : action)
+        let label = success ? L("tutorial_success") : action
+        let font = Self.labelFont(stage)
+        let inner = TryPill.maxWidth - 52
+        let stepWidth = !success ? step.map { Double(DelosFonts.width($0, Self.stepFont(stage))) / stage.scale + 16 } ?? 0 : 0
+        let oneLine = Double(DelosFonts.width(label, font)) / stage.scale
+        let row = success ? 56 : Self.glyphsWidth(glyphs, stage)
+        let inline = row + 16 + oneLine + stepWidth <= inner
+        let textWidth = inline ? oneLine : TryPill.balancedWidth(label, max: inner - stepWidth) { w in
+            let lineHeight = Double(DelosFonts.height("Hg", font, width: .greatestFiniteMagnitude))
+            return Int((Double(DelosFonts.height(label, font, width: CGFloat(w * stage.scale))) / max(lineHeight, 1)).rounded())
+        }
+        let text = HStack(spacing: stage.px(16)) {
+            Text(label)
                 .font(DelosFonts.figtree(stage.tpx(30), .semibold))
                 .foregroundStyle((success ? tint : colors.text).color)
+                .lineLimit(2)
+                .frame(width: stage.px(textWidth + 1), alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
+            if !success, let step {
+                Text(step).font(DelosFonts.figtree(stage.tpx(20), .semibold)).foregroundStyle(colors.text3.color).lineLimit(1).fixedSize()
+            }
+        }
+        let layout = inline ? AnyLayout(HStackLayout(spacing: stage.px(16))) : AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(8)))
+        layout {
+            HStack(spacing: stage.px(16)) {
+                if success {
+                    SymbolView(symbol: Symbols.checkCircle, size: 56, color: tint, filled: true)
+                } else {
+                    ForEach(Array(glyphs.enumerated()), id: \.offset) { i, chord in
+                        if i > 0 { sign("/") }
+                        ForEach(Array(chord.enumerated()), id: \.offset) { j, glyph in
+                            if j > 0 { sign("+") }
+                            TutorialPulsingGlyph(glyph: glyph, offset: Double(i) * 300)
+                        }
+                    }
+                }
+            }
+            text
         }
         .padding(.leading, stage.px(20))
         .padding(.trailing, stage.px(32))
         .padding(.vertical, stage.px(16))
-        .frame(maxWidth: stage.px(700), alignment: .leading)
         .background(GlassShape(shape, tint: tint.opacity(0.12)))
         .overlay(shape.strokeBorder(tint.opacity(0.45).color, lineWidth: stage.px(1.5)))
         .fixedSize()
@@ -292,11 +392,33 @@ struct TutorialTryPill: View {
         .animation(reduced ? nil : Motion.spring(420), value: success)
         .overlay(alignment: .leading) { if success && !reduced { TutorialBurst() } }
     }
+
+    private func sign(_ text: String) -> some View {
+        Text(verbatim: text).font(DelosFonts.figtree(stage.tpx(30))).foregroundStyle(colors.text3.color)
+    }
+}
+
+/// The try pill's sizes and its label's balanced break (TutorialParts.kt `TryPill`).
+enum TryPill {
+    static let maxWidth = 700.0
+
+    /// The narrowest width up to [max] at which [label] still takes no more lines than at [max] ([lines] measures it), so two lines
+    /// come out balanced and no word stands alone on the last one.
+    static func balancedWidth(_ label: String, max: Double, lines: (Double) -> Int) -> Double {
+        let target = lines(max)
+        if target <= 1 { return max }
+        var low = 1.0, high = max
+        while high - low > 1 {
+            let mid = ((low + high) / 2).rounded(.down)
+            if lines(mid) <= target { high = mid } else { low = mid }
+        }
+        return high
+    }
 }
 
 /// A button glyph that breathes, as if pressed again and again (`PulsingGlyph`): down in 120 ms, back in 260 ms, then rest.
 private struct TutorialPulsingGlyph: View {
-    let glyph: Tutorial.Glyph
+    let glyph: HintButton
     let offset: Double
     @Environment(\.reducedMotion) private var reduced
 
@@ -305,7 +427,7 @@ private struct TutorialPulsingGlyph: View {
             let ms = timeline.date.timeIntervalSinceReferenceDate * 1000 - offset
             let press = reduced ? 1 : ms.truncatingRemainder(dividingBy: 1400) / 1400
             let down = press < 0.1 ? press / 0.1 : press < 0.3 ? 1 - (press - 0.1) / 0.2 : 0
-            TutorialGlyph(glyph: glyph).scaleEffect(1 - 0.14 * down)
+            GlyphButton(button: glyph, size: TutorialTryPill.glyph).scaleEffect(1 - 0.14 * down)
         }
     }
 }
@@ -342,7 +464,7 @@ private struct TutorialBurst: View {
     }
 }
 
-/// The chapter's lessons as dots, the current one long (`TutorialProgress`).
+/// The lessons as dots, the current one long (`TutorialProgress`).
 struct TutorialProgress: View {
     /// The dots' height, stage px.
     static let height = 8.0
@@ -364,50 +486,6 @@ struct TutorialProgress: View {
     }
 }
 
-/// A chapter's title card (`TutorialChapterCard`): its number big and faint behind, the title, one line and how many lessons.
-struct TutorialChapterCard: View {
-    let chapter: Tutorial.Chapter
-    let lessons: Int
-    @State private var entrance = 0.0
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        ZStack {
-            let p = Motion.easeOut(min(entrance, 1))
-            Text(verbatim: "\(chapter.number)")
-                .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 420 : 620), .bold))
-                .foregroundStyle(colors.accent.color)
-                .opacity(0.09 * p)
-                .scaleEffect(1.25 - 0.25 * p)
-                .accessibilityHidden(true)
-            VStack(spacing: stage.px(22)) {
-                TutorialKicker(text: L("tutorial_chapter_label", chapter.number)).tutorialStagger(entrance, 80)
-                Text(L(chapter.titleKey))
-                    .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 72 : 104), .bold))
-                    .foregroundStyle(colors.text.color)
-                    .multilineTextAlignment(.center)
-                    .tutorialStagger(entrance, 160, rise: 50)
-                Text(L(chapter.noteKey))
-                    .font(DelosFonts.figtree(stage.tpx(34)))
-                    .lineSpacing(stage.tpx(34 * 0.4))
-                    .foregroundStyle(colors.text2.color)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: stage.px(1100))
-                    .tutorialStagger(entrance, 260)
-                Text(LPlural("tutorial_chapter_lessons", lessons))
-                    .font(DelosFonts.figtree(stage.tpx(24), .medium))
-                    .foregroundStyle(colors.text3.color)
-                    .padding(.top, stage.px(18))
-                    .tutorialStagger(entrance, 360)
-            }
-            .padding(.horizontal, stage.px(48))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .modifier(TutorialEntrance(value: $entrance))
-    }
-}
-
 /// A big choice card of "How do you play?" (`TutorialChoiceCard`): a large icon, the title and one line; the usual focus.
 /// [scale] shrinks the card, its corner, padding and icon to fit a short stage (``TutorialInputFit``); its text keeps its size.
 struct TutorialChoiceCard: View {
@@ -421,11 +499,15 @@ struct TutorialChoiceCard: View {
     var stack: TutorialInputFit.StackCard? = nil
     /// The side-by-side icon's share of its full size where the card's text needs its room (``TutorialInputFit/Fit/icon``).
     var iconShare = 1.0
+    /// The brief card: the title alone, no note (``TutorialInputFit/StackText/brief``).
+    var brief = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     /// The card's title and line as Core Text fonts, for the page's fit (Android `choiceTitleStyle` / `choiceNoteStyle`).
-    static func titleFont(_ stage: Stage) -> CTFont { DelosFonts.unboundedFont(stage.tpx(48), weight: 700) }
+    static func titleFont(_ stage: Stage) -> CTFont { DelosFonts.unboundedFont(stage.tpx(titleSize(stage)), weight: 700) }
+    /// One calm line, a step under the page heading (owner, 2026-12-15; `choiceTitleStyle`).
+    static func titleSize(_ stage: Stage) -> Double { stage.compact ? TutorialInputFit.compactTitle : TutorialInputFit.title }
     static func noteFont(_ stage: Stage) -> CTFont { DelosFonts.figtreeFont(stage.tpx(27)) }
     static func badgeFont(_ stage: Stage) -> CTFont { DelosFonts.figtreeFont(stage.tpx(20), weight: 600) }
 
@@ -455,34 +537,43 @@ struct TutorialChoiceCard: View {
                     .padding(padding)
             }
             if let badge {
-                HStack(spacing: stage.px(8)) {
+                let chip = HStack(spacing: stage.px(8)) {
                     Circle().fill(tutorialGreen.color).frame(width: stage.px(10), height: stage.px(10))
                     Text(badge).font(DelosFonts.figtree(stage.tpx(20), .semibold)).foregroundStyle(tutorialGreen.color)
                 }
                 .padding(.horizontal, stage.px(16))
                 .padding(.vertical, stage.px(8))
                 .background(Capsule().fill(tutorialGreen.opacity(0.14).color))
-                .padding(stage.px(TutorialInputFit.badgeInset * scale))
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .fixedSize()
+                if let at = stack?.badge {
+                    // Where the stacked card's layout put it: on the title's line, or in the top right corner
+                    chip.offset(x: stage.px(at.left), y: stage.px(at.top))
+                } else {
+                    chip.padding(stage.px(TutorialInputFit.badgeInset * scale)).frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
             if let stack {
                 VStack(alignment: .leading, spacing: stage.px(TutorialInputFit.textGap)) {
-                    Text(title).font(DelosFonts.unbounded(stage.tpx(48), .bold)).foregroundStyle(colors.text.color)
+                    Text(title).font(DelosFonts.unbounded(stage.tpx(Self.titleSize(stage)), .bold)).foregroundStyle(colors.text.color)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(note)
-                        .font(DelosFonts.figtree(stage.tpx(27)))
-                        .foregroundStyle(colors.text2.color)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !brief {
+                        Text(note)
+                            .font(DelosFonts.figtree(stage.tpx(27)))
+                            .foregroundStyle(colors.text2.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(width: stage.px(stack.text.right - stack.text.left), alignment: .leading)
                 .offset(x: stage.px(stack.text.left), y: stage.px(stack.text.top))
             } else {
             VStack(alignment: .leading, spacing: stage.px(TutorialInputFit.textGap)) {
-                Text(title).font(DelosFonts.unbounded(stage.tpx(48), .bold)).foregroundStyle(colors.text.color)
-                Text(note)
-                    .font(DelosFonts.figtree(stage.tpx(27)))
-                    .foregroundStyle(colors.text2.color)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(title).font(DelosFonts.unbounded(stage.tpx(Self.titleSize(stage)), .bold)).foregroundStyle(colors.text.color)
+                if !brief {
+                    Text(note)
+                        .font(DelosFonts.figtree(stage.tpx(27)))
+                        .foregroundStyle(colors.text2.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -499,16 +590,75 @@ struct TutorialChoiceCard: View {
     }
 }
 
+/// The gestures the ghost finger can show, each a loop of [cycleMs], and the still symbol reduced motion shows instead
+/// (TutorialParts.kt `GhostPath`).
+enum GhostPath: Sendable, Hashable {
+    case swipeLeft, doubleTap, pullUp, hold, swipeUpBottom
+
+    var cycleMs: Int {
+        switch self {
+        case .swipeLeft, .doubleTap, .pullUp: 2200
+        case .hold: 2600
+        case .swipeUpBottom: 2400
+        }
+    }
+
+    var still: String {
+        switch self {
+        case .swipeLeft: Symbols.arrowBack
+        case .doubleTap, .hold: Symbols.touchApp
+        case .pullUp, .swipeUpBottom: Symbols.swipeUp
+        }
+    }
+
+    /// Where the finger is at [t] (0 to 1 of the cycle) in stage pixels from the stage's middle, how visible, how far it presses and
+    /// how full its hold ring is (`GhostPath.at`).
+    func at(_ t: Double) -> GhostState {
+        func ease(_ x: Double) -> Double { Motion.easeOut(min(max(x, 0), 1)) }
+        func fade(_ from: Double, _ to: Double) -> Double {
+            if t < from { return 0 }
+            if t < from + 0.08 { return (t - from) / 0.08 }
+            if t < to - 0.08 { return 1 }
+            if t < to { return (to - t) / 0.08 }
+            return 0
+        }
+        func down(_ from: Double, _ to: Double) -> Double { t >= from && t <= to ? 1 : 0 }
+        switch self {
+        case .swipeLeft: return GhostState(x: 220 - 440 * ease((t - 0.15) / 0.5), y: 40, alpha: fade(0.05, 0.8), press: down(0.12, 0.7))
+        case .doubleTap: return GhostState(x: 0, y: 40, alpha: fade(0.05, 0.8), press: max(down(0.25, 0.32), down(0.45, 0.52)))
+        case .pullUp: return GhostState(x: 0, y: 120 - 240 * ease((t - 0.2) / 0.45), alpha: fade(0.05, 0.8), press: down(0.15, 0.68))
+        case .hold:
+            return GhostState(x: 0, y: 40, alpha: fade(0.05, 0.85), press: down(0.15, 0.75), hold: t > 0.75 ? 0 : min(max((t - 0.15) / 0.45, 0), 1))
+        case .swipeUpBottom: return GhostState(x: 0, y: 300 - 260 * ease((t - 0.2) / 0.45), alpha: fade(0.05, 0.8), press: down(0.15, 0.68))
+        }
+    }
+}
+
+struct GhostState: Equatable {
+    let x: Double, y: Double, alpha: Double
+    var press = 0.0
+    var hold = 0.0
+}
+
 /// A finger showing the gesture before the player tries it (`GhostFinger`): a soft disc moving along [path] from the stage's
-/// middle, with a ring that fills while it holds. Loops until the lesson is done.
+/// middle, with a ring that fills while it holds. Loops until the step is done; with reduced motion the gesture as a still symbol
+/// (the gesture is never only described).
 struct TutorialGhostFinger: View {
-    let path: Tutorial.GhostPath
+    let path: GhostPath
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
-        if !reduced {
+        if reduced {
+            ZStack {
+                Circle().fill(Color.white.opacity(0.3))
+                SymbolView(symbol: path.still, size: 40, color: RGBA(red: 1, green: 1, blue: 1), filled: true)
+            }
+            .frame(width: stage.px(64), height: stage.px(64))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        } else {
             TimelineView(.animation) { timeline in
                 let cycle = Double(path.cycleMs) / 1000
                 let state = path.at(timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle) / cycle)
@@ -607,41 +757,6 @@ struct TutorialChip: View {
     }
 }
 
-/// A glass panel holding a scene's rows (`Panel`).
-struct TutorialPanel<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: stage.px(30), style: .continuous)
-        VStack(spacing: stage.px(8)) { content() }
-            .padding(stage.px(24))
-            .frame(maxWidth: stage.px(820))
-            .padding(.horizontal, stage.px(32))
-            .background(GlassShape(shape, tint: colors.surface2))
-            .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-    }
-}
-
-/// The ring that fills while Guide is held, around the button (`HoldRing`).
-struct TutorialHoldRing: View {
-    let hold: Double
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        let w = stage.px(8)
-        ZStack {
-            Circle().fill(.black.opacity(0.35))
-            Circle().inset(by: w).stroke(.white.opacity(0.25), lineWidth: w)
-            Circle().inset(by: w).trim(from: 0, to: hold).rotation(.degrees(-90)).stroke(colors.accent.color, lineWidth: w)
-            GlyphButton(button: .pad(.guide), size: 44)
-        }
-        .frame(width: stage.px(170), height: stage.px(170))
-    }
-}
-
 /// The end's one button (`TutorialStartButton`): the game overview's primary capsule with its focus ring.
 struct TutorialStartButton: View {
     let label: String
@@ -669,12 +784,25 @@ struct TutorialStartButton: View {
     }
 }
 
-/// The end (`EndPage`): a ring drawn round a check with sparks, then "Pair your first device" and Let's start (a replay:
-/// "That's everything" and Done). When the device benchmark follows ([benchmarkNext], owner 2026-12-14; TutorialScreen.kt:880-906):
-/// "One last step", "Let's test your device" and Start the benchmark.
+/// The end page's texts (TutorialScreen.kt `EndKind`): the benchmark next, a replay's "That's everything", a returning player's with
+/// devices, or pairing.
+enum TutorialEndKind: Sendable, Hashable {
+    case benchmark, done, pair
+
+    /// The kind for [run] (TutorialScreen.kt `endKind`): the device benchmark next; a replay, or a returning player with a device
+    /// paired: done; else pairing.
+    static func of(_ run: TutorialRun, benchmarkNext: Bool, paired: Bool) -> TutorialEndKind {
+        if benchmarkNext { return .benchmark }
+        if run == .replay || (run == .returning && paired) { return .done }
+        return .pair
+    }
+}
+
+/// The end (`EndPage`): a ring drawn round a check, sparks, and by [kind]: "Let's test your device" and Start the benchmark (owner
+/// 2026-12-14), "That's everything" and Done (a replay, or a returning player with a device paired), or "Pair your first device" and
+/// Let's start.
 struct TutorialEndPage: View {
-    let replay: Bool
-    var benchmarkNext = false
+    let kind: TutorialEndKind
     let focus: FocusModel
     let onDone: @MainActor () -> Void
     @State private var entrance = 0.0
@@ -683,15 +811,49 @@ struct TutorialEndPage: View {
 
     static let doneID = "tutorial-done"
 
-    private var kicker: String { L(replay ? "tutorial_end_replay_kicker" : benchmarkNext ? "tutorial_end_benchmark_kicker" : "tutorial_end_kicker") }
-    private var title: String { L(replay ? "tutorial_end_replay" : benchmarkNext ? "tutorial_end_benchmark" : "tutorial_end") }
-    private var note: String { L(replay ? "tutorial_end_replay_note" : benchmarkNext ? "tutorial_end_benchmark_note" : "tutorial_end_note") }
+    private var buttonLabel: String {
+        switch kind {
+        case .done: L("shell_hint_done")
+        case .benchmark: L("tutorial_start_benchmark")
+        case .pair: L("tutorial_start")
+        }
+    }
+
+    private var buttonIcon: String {
+        switch kind {
+        case .done: Symbols.check
+        case .benchmark: Symbols.speed
+        case .pair: Symbols.playArrow
+        }
+    }
+
+    private var kicker: String {
+        switch kind {
+        case .done: L("tutorial_end_replay_kicker")
+        case .benchmark: L("tutorial_end_benchmark_kicker")
+        case .pair: L("tutorial_end_kicker")
+        }
+    }
+    private var title: String {
+        switch kind {
+        case .done: L("tutorial_end_replay")
+        case .benchmark: L("tutorial_end_benchmark")
+        case .pair: L("tutorial_end")
+        }
+    }
+    private var note: String {
+        switch kind {
+        case .done: L("tutorial_end_replay_note")
+        case .benchmark: L("tutorial_end_benchmark_note")
+        case .pair: L("tutorial_end_note")
+        }
+    }
 
     var body: some View {
         // The content area under and over the edges (Android EndPage, audit P1 #22); on a compact stage the Start button's ring
         // counted in place of its 44 px room; the note no wider than the area
         let room = stage.compact ? 0 : EndSize.buttonRoom
-        let area = stage.contentArea(.edge, .edge, reach: stage.compact ? EndSize.buttonReach : 0)
+        let area = stage.contentArea(.edge, .pageHintBar, reach: stage.compact ? EndSize.buttonReach : 0)
         let side = stage.compact ? Compact.margin : 0
         let width = stage.width - 2 * side - stage.safe.leading - stage.safe.trailing
         let noteWidth = min(EndSize.noteMax, width)
@@ -731,8 +893,7 @@ struct TutorialEndPage: View {
                 .padding(.top, stage.px(EndSize.noteGap * f))
                 .tutorialStagger(entrance, 560)
             FocusItem(id: Self.doneID, model: focus, action: onDone) { focused in
-                TutorialStartButton(label: L(replay ? "shell_hint_done" : benchmarkNext ? "tutorial_start_benchmark" : "tutorial_start"),
-                                    icon: replay ? Symbols.check : benchmarkNext ? Symbols.speed : Symbols.playArrow, focused: focused, room: room)
+                TutorialStartButton(label: buttonLabel, icon: buttonIcon, focused: focused, room: room)
             }
             .padding(.top, stage.px(small ? EndSize.buttonGapSmall : max(EndSize.buttonGapMin, EndSize.buttonGap * f)))
             .tutorialStagger(entrance, 680, rise: 30)

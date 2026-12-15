@@ -101,7 +101,8 @@ struct HintBar: View {
     /// with its symbol before its label (a button, and it looks like one) that takes touches while no controller is the input
     /// (``ControllerGlyphs/kind``), and fades into the hint when one is.
     @ViewBuilder private func cell(_ hint: Hint, _ detail: HintDetail) -> some View {
-        let pill = hint.tappable && ControllerGlyphs.shared.kind != .controller
+        // A pill hint is one whatever the input (a TV remote's focusable Skip the tutorial, Bars.kt `HintCell`)
+        let pill = hint.pill || (hint.tappable && ControllerGlyphs.shared.kind != .controller)
         let label = detail == .short ? hint.shortLabel ?? hint.label : hint.label
         Group {
             if pill && detail != .bare {
@@ -121,12 +122,21 @@ struct HintBar: View {
                             .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                     }
                     .contentShape(Capsule())
+                    // FocusSpacing.pill's ring while the hint has the focus: 4 px out, 4 px wide, the pill grown
+                    .overlay {
+                        Capsule().inset(by: -stage.px(FocusSpacing.pillRing))
+                            .stroke(colors.accent.color, lineWidth: stage.px(FocusSpacing.pillRing))
+                            .opacity(hint.focused ? 1 : 0)
+                    }
+                    .scaleEffect(hint.focused ? FocusSpacing.pillScale : 1)
+                    .animation(Motion.spring(Motion.focus), value: hint.focused)
                 }
                 .pressButton()
                 .transition(.opacity.combined(with: .scale(scale: Motion.popFromScale)))
             } else {
                 HStack(spacing: stage.px(12)) {
                     GlyphButton(button: hint.button)
+                        .overlay { if let hold = hint.hold { HoldRing(progress: hold) } }
                     if detail != .bare {
                         Text(label)
                             .font(DelosFonts.figtree(stage.tpx(21)))
@@ -140,6 +150,25 @@ struct HintBar: View {
         }
         .animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(Motion.rowIn), value: pill)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The ring round a held button's glyph (Bars.kt `HoldRing`): it fills clockwise with the hold ([progress], 0 to 1), 52 px across, 3 wide.
+private struct HoldRing: View {
+    let progress: Double
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let w = stage.px(3)
+        Circle()
+            .inset(by: w / 2)
+            .trim(from: 0, to: min(max(progress, 0), 1))
+            .rotation(.degrees(-90))
+            .stroke(colors.accent.color, lineWidth: w)
+            .frame(width: stage.px(52), height: stage.px(52))
+            .opacity(progress > 0 ? 1 : 0)
+            .allowsHitTesting(false)
     }
 }
 

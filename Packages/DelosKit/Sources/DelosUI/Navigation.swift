@@ -44,9 +44,10 @@ public enum Screen: Hashable, Sendable {
     case debugInfo
     /// The SteamGridDB key from a phone by a QR code (`Screen.PhoneKey`: Settings → Covers → Scan QR code).
     case phoneKey
-    /// The controls tutorial (`Screen.Tutorial`): after the first profile, or again from Settings → About ([replay]: with the
-    /// welcome film first, ending back where it was opened).
-    case tutorial(replay: Bool)
+    /// The controls tutorial (`Screen.Tutorial`): after the first profile ([TutorialRun/first]), once for a player who saw an older
+    /// tutorial ([TutorialRun/returning]: the app opens on it, with the welcome film first), or again from Settings → About
+    /// ([TutorialRun/replay]: with the welcome film first, ending back where it was opened).
+    case tutorial(run: TutorialRun)
     /// The device benchmark (owner, 2026-12-14; Android `Screen.DeviceBenchmark`, ShellState.kt:72-76): after the tutorial, at a
     /// start when this benchmark revision has not run yet, or from Settings. Continue and B go back.
     case deviceBenchmark

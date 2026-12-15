@@ -14,6 +14,25 @@ import Foundation
 /// by ``stackFit(areaTop:areaHeight:text:width:icon:measure:)``.
 enum TutorialInputFit {
     static let cardWidth = 560.0
+    /// The choice cards' title: one calm line, a step under the page heading (owner, 2026-12-15: the 48 titles were needlessly big).
+    static let title = 36.0
+    static let compactTitle = 30.0
+    static let compactHeading = 48.0
+    /// How much of the note the side header measures: its first 14 characters (`INTRO_MEASURE`).
+    static let introMeasure = 14
+
+    /// A square stage (within 5 %) keeps the cards stacked under the heading (`preferStack`).
+    static func preferStack(width: Double, height: Double) -> Bool { width >= height * 0.95 && width <= height * 1.05 }
+
+    /// The side header holds its heading, kicker and the note's first characters (`headerFits`).
+    static func headerFits(room: Double, headingWidth: Double, kickerWidth: Double, introMeasure: Double) -> Bool {
+        room >= max(headingWidth, kickerWidth, introMeasure)
+    }
+
+    /// As in CoverTitle, the widest whole word determines a layout's least title width (`titleFits`).
+    static func titleFits(_ title: String, room: Double, wordWidth: (String) -> Double) -> Bool {
+        title.split(separator: " ").allSatisfy { wordWidth(String($0)) <= room }
+    }
     static let cardHeight = 440.0
     static let cardCorner = 40.0
     static let cardPadding = 48.0
@@ -96,6 +115,8 @@ enum TutorialInputFit {
     static let stackIcon = 110.0
     static let stackGapCards = 50.0
     static let stackGap = 48.0
+    static let sideGap = 64.0
+    static let scrollFade = 40.0
 
     /// The stacked cards' smallest scale: their padding stays at least ``iconGap``, the gap between neighbouring blocks.
     static let stackMinScale = iconGap / cardPadding
@@ -114,7 +135,9 @@ enum TutorialInputFit {
     /// height and its badge's size (0 × 0 without one).
     struct StackText: Equatable {
         var titleWidth: Double, titleHeight: Double, noteHeight: Double, badgeWidth = 0.0, badgeHeight = 0.0
-        var height: Double { titleHeight + textGap + noteHeight }
+        /// The brief card: the title alone, no note.
+        var brief = false
+        var height: Double { titleHeight + (brief ? 0 : textGap + noteHeight) }
     }
 
     /// A stacked card [width] × [height] and its parts; the title and the note start at [text]'s left and top, [text] as wide as they wrap.
@@ -139,47 +162,76 @@ enum TutorialInputFit {
     /// The width a stacked card [width] wide leaves its text beside an [icon] that size at card scale [scale].
     static func stackTextWidth(width: Double, icon: Double, scale: Double) -> Double { width - 2 * cardPadding * scale - icon * scale - iconGap }
 
-    /// The stacked cards [width] wide at card [scale] (padding, icon, badge inset) with an [icon] that size at scale 1: the icon and
-    /// the text side by side, ``iconGap`` apart and centred on each other, at each card's bottom; where the text would come within
-    /// ``iconGap`` of the badge, it goes that gap below the badge. Both cards are as tall as the taller one needs.
-    static func stack(width: Double, icon: Double, cards: [StackText], scale: Double = 1) -> [StackCard] {
+    /// The stacked cards [width] wide at card [scale] (padding, icon, badge inset) with an [icon] that size at scale 1
+    /// (TutorialInputFit.kt `stack`): the icon and the text side by side, ``iconGap`` apart. [centered] (stacked under each other): the
+    /// icon and the text block centred in the card, the "Connected" badge on the title's line at the right where the title leaves room
+    /// for it, else in the card's top right corner with the block under it only where the title would run into it; all cards as tall as
+    /// the tallest. Not [centered] (beside a heading): every card puts its title on the same line under the badge line, its icon
+    /// centred on that line.
+    static func stack(width: Double, icon: Double, cards: [StackText], scale: Double = 1, centered: Bool = true) -> [StackCard] {
         let pad = cardPadding * scale, glyph = icon * scale, inset = badgeInset * scale
         let textLeft = pad + glyph + iconGap
-        func layout(_ card: StackText, _ height: Double) -> StackCard {
-            let row = max(glyph, card.height)
-            let rowTop = height - pad - row
-            let textTop = rowTop + (row - card.height) / 2
-            let iconTop = rowTop + (row - glyph) / 2
+        let tallest = cards.map { max(glyph, $0.height) }.max() ?? 0
+        let top = centered ? pad : cards.map { $0.badgeWidth > 0 ? max(pad, inset + $0.badgeHeight + iconGap) : pad }.max() ?? pad
+        func inline(_ card: StackText) -> Bool {
+            card.badgeWidth <= 0 || (textLeft + card.titleWidth + iconGap <= width - pad - card.badgeWidth
+                && (card.brief || (card.titleHeight - card.badgeHeight) / 2 + textGap >= iconGap))
+        }
+        func corner(_ card: StackText) -> Bounds {
+            Bounds(left: width - inset - card.badgeWidth, top: inset, right: width - inset, bottom: inset + card.badgeHeight)
+        }
+        func crowds(_ card: StackText, _ textTop: Double) -> Bool {
+            !inline(card) && !Bounds(left: textLeft, top: textTop, right: textLeft + card.titleWidth, bottom: textTop + card.titleHeight)
+                .clear(corner(card), gap: iconGap)
+        }
+        func height(_ card: StackText) -> Double {
+            let centred = pad + max(glyph, card.height) + pad
+            let textTop = (centred - card.height) / 2
+            return crowds(card, textTop) ? max(centred, inset + card.badgeHeight + iconGap + card.height + pad) : centred
+        }
+        func parts(_ card: StackText, height: Double, textTop: Double, iconTop: Double, badge: Bounds?) -> StackCard {
             let title = Bounds(left: textLeft, top: textTop, right: textLeft + card.titleWidth, bottom: textTop + card.titleHeight)
-            let noteTop = title.bottom + textGap
+            let noteTop = title.bottom + (card.brief ? 0 : textGap)
             let note = Bounds(left: textLeft, top: noteTop, right: width - pad, bottom: noteTop + card.noteHeight)
-            let badge = card.badgeWidth > 0
-                ? Bounds(left: width - inset - card.badgeWidth, top: inset, right: width - inset, bottom: inset + card.badgeHeight) : nil
             return StackCard(width: width, height: height, icon: Bounds(left: pad, top: iconTop, right: pad + glyph, bottom: iconTop + glyph),
                              text: Bounds(left: textLeft, top: textTop, right: width - pad, bottom: textTop + card.height),
                              title: title, note: note, badge: badge)
         }
-        let height = cards.map { card in
-            let row = max(glyph, card.height)
-            // The row right under the top padding, unless its text would crowd the badge there: then the text starts the gap below it
-            let high = layout(card, pad + row + pad)
-            let rowTop: Double
-            if let badge = high.badge, !(high.title.clear(badge, gap: iconGap) && high.note.clear(badge, gap: iconGap)) {
-                rowTop = max(pad, badge.bottom + iconGap - (row - card.height) / 2)
-            } else {
-                rowTop = pad
+        if centered {
+            let h = cards.map(height).max() ?? 0
+            return cards.map { card in
+                let centredTop = (h - card.height) / 2
+                let textTop = crowds(card, centredTop) ? max(centredTop, inset + card.badgeHeight + iconGap) : centredTop
+                let badge: Bounds? = card.badgeWidth <= 0 ? nil : inline(card)
+                    ? Bounds(left: width - pad - card.badgeWidth, top: textTop + (card.titleHeight - card.badgeHeight) / 2,
+                             right: width - pad, bottom: textTop + (card.titleHeight + card.badgeHeight) / 2)
+                    : corner(card)
+                return parts(card, height: h, textTop: textTop, iconTop: (h - glyph) / 2, badge: badge)
             }
-            return rowTop + row + pad
-        }.max() ?? 0
-        return cards.map { layout($0, height) }
+        }
+        let h = top + tallest + pad
+        return cards.map { card in
+            parts(card, height: h, textTop: top, iconTop: max(top, top + card.titleHeight / 2 - glyph / 2),
+                  badge: card.badgeWidth > 0 ? corner(card) : nil)
+        }
     }
 
     /// The gap between the stacked cards [height] tall: ``stackGap``, or more where the focused card's reach needs it (L4).
     static func stackGap(_ height: Double) -> Double { max(stackGap, minGap(height)) }
 
-    /// The stacked block's height: the text [text] tall without its gaps over two cards [card] tall, the focused one's reach included.
-    static func stackHeight(text: Double, card: Double) -> Double {
-        text + gapTitle + gapNote + stackGapCards + 2 * card + stackGap(card) + reach(card)
+    /// The stacked block's height: the text [text] tall without its gaps over [count] cards [card] tall, the focused one's reach
+    /// included.
+    static func stackHeight(text: Double, card: Double, count: Int = 2) -> Double {
+        text + gapTitle + gapNote + stackGapCards + Double(count) * card + Double(count - 1) * stackGap(card) + reach(card)
+    }
+
+    /// The gap between side-by-side cards.
+    static let gapRow = 64.0
+
+    /// Whether [count] cards side by side at card scale [card] fit a content area [width] wide, the focused one's reach included; where
+    /// they do not (three cards on a narrow stage, L6), the cards stack (``stackFit(areaTop:areaHeight:text:width:icon:measure:)``).
+    static func rowFits(count: Int, card: Double, width: Double) -> Bool {
+        Double(count) * cardWidth * card + Double(count - 1) * gapRow + 2 * reach(cardHeight * card) <= width
     }
 
     /// The stacked cards [width] wide with an [icon] that size, fitted to a content area from [areaTop], [areaHeight] tall under the
@@ -190,7 +242,7 @@ enum TutorialInputFit {
         func at(_ scale: Double) -> [StackCard] {
             stack(width: width, icon: icon, cards: measure(stackTextWidth(width: width, icon: icon, scale: scale)), scale: scale)
         }
-        func fits(_ cards: [StackCard]) -> Bool { stackHeight(text: text, card: cards[0].height) <= areaHeight }
+        func fits(_ cards: [StackCard]) -> Bool { stackHeight(text: text, card: cards[0].height, count: cards.count) <= areaHeight }
         var scale = 1.0
         var cards = at(1)
         if !fits(cards) {
@@ -205,6 +257,6 @@ enum TutorialInputFit {
             scale = low
             cards = at(scale)
         }
-        return Stack(cards: cards, fit: place(areaTop: areaTop, areaHeight: areaHeight, height: stackHeight(text: text, card: cards[0].height), card: scale))
+        return Stack(cards: cards, fit: place(areaTop: areaTop, areaHeight: areaHeight, height: stackHeight(text: text, card: cards[0].height, count: cards.count), card: scale))
     }
 }

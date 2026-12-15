@@ -5,6 +5,10 @@ import SwiftUI
 /// (``MenuInput/keyCommand(_:typing:modified:)``, docs/ARCHITECTURE.md, "Input kind and the hints").
 enum KeyCap: Hashable, Sendable {
     case returnKey, space, escape, tab, letterF, letterO, leftBracket, rightBracket, arrows
+    /// The tutorial's and the hints' keys (Android `InputCap` ARROW_DOWN, SCROLL_DOWN, LETTER_M and the Mac modifiers, `Bars.kt:632`).
+    case arrowDown, scrollDown, letterM, control, option, shift, command
+    /// The stream menu's shortcut as one cap of the hint bar (Android `Glyph.Key(StreamMenuKeyboard.legend())`): ⌃ ⇧ M.
+    case streamMenu
 
     /// The key that does what the controller's [button] does; nil for one no key has (the guide, the sticks).
     static func of(_ button: HintButton) -> KeyCap? {
@@ -16,9 +20,10 @@ enum KeyCap: Hashable, Sendable {
         case .pad(.menuLeft): .tab
         case .pad(.leftShoulder): .leftBracket
         case .pad(.rightShoulder): .rightBracket
-        case .adjust: .arrows
+        case .adjust, .dpadHorizontal: .arrows
+        case .dpadDown: .arrowDown
         case .key(let cap): cap
-        case .pad, .tap, .click, .secondaryClick, .pair: nil
+        case .pad, .tap, .click, .secondaryClick, .pair, .icon: nil
         }
     }
 
@@ -34,6 +39,14 @@ enum KeyCap: Hashable, Sendable {
         case .leftBracket: [Symbols.macLeftBracket]
         case .rightBracket: [Symbols.macRightBracket]
         case .arrows: [Symbols.macArrowLeft, Symbols.macArrowRight]
+        case .arrowDown: [Symbols.macArrowDown]
+        case .scrollDown: [Symbols.macMouseScrollDown]
+        case .letterM: [Symbols.macLetterM]
+        case .control: [Symbols.macControl]
+        case .option: [Symbols.macOption]
+        case .shift: [Symbols.macShift]
+        case .command: [Symbols.macCommand]
+        case .streamMenu: StreamMenuKeyboard.modifiers.flatMap { KeyNames.cap($0).symbols } + KeyCap.letterM.symbols
         }
     }
 }
@@ -50,6 +63,10 @@ enum HintButton: Hashable, Sendable {
     case key(KeyCap)
     /// Two buttons that share one label (L1 and R1: browse), each drawn as itself.
     case pair(GlyphRole, GlyphRole)
+    /// Down and left-right on the D-pad (Android `Glyph.DPAD_DOWN`, `DPAD_HORIZONTAL`): drawn in the outline cut, the pressed arm filled.
+    case dpadDown, dpadHorizontal
+    /// A symbol on a disc (Android `Glyph.Icon`): the device's Back arrow, a finger's gesture.
+    case icon(String)
 }
 
 /// A hint of the hint bar (`Hint` of DELOS for Android's `shell/ui/Bars.kt`). `shortLabel` is the label a cramped (compact)
@@ -67,6 +84,13 @@ struct Hint: Hashable, Sendable {
     /// toggles a chip and Return applies the choices.
     var key: KeyCap? = nil
     var keep: HintKeep? = nil
+    /// Always a pill, whatever the input (a TV remote's focusable Skip the tutorial), with the focus ring while [focused] (Android
+    /// `Hint.pill`, `Hint.focused`).
+    var pill = false
+    var focused = false
+    /// A button that does this when held: the ring round its glyph fills with the hold, 0 to 1 (Skip the tutorial on a held Y); nil:
+    /// no hold (Android `Hint.hold`).
+    var hold: Double? = nil
 }
 
 /// Sizes for complete controller caps and the unchanged non-controller hints.
@@ -82,6 +106,17 @@ enum GlyphLook {
 /// Resolves physical button positions to the shared font's complete controller caps.
 /// Kept in DelosUI so DelosInput has no dependency on the font or its generated symbols.
 enum ControllerFontGlyph {
+    /// The D-pad pressed down ([down]) or left-right in the outline cut (`ControllerGlyphs.kt:142-154`): the Joy-Con caps have no
+    /// left-right cut, the neutral pad stands in.
+    static func dpad(down: Bool, family: PadFamily) -> String {
+        switch family {
+        case .generic, .xbox: down ? Symbols.padXboxDpadDown : Symbols.padXboxDpadHorizontal
+        case .dualSense: down ? Symbols.padDualsenseDpadDown : Symbols.padDualsenseDpadHorizontal
+        case .dualShock: down ? Symbols.padDualshock4DpadDown : Symbols.padDualshock4DpadHorizontal
+        case .nintendo: down ? Symbols.padJoyconDpadDown : Symbols.padJoyconDpadNeutral
+        }
+    }
+
     static func symbol(_ role: GlyphRole, family: PadFamily) -> String {
         switch family {
         case .generic:
@@ -206,6 +241,10 @@ struct GlyphButton: View {
                     fontCap(ControllerFontGlyph.symbol(role, family: ControllerGlyphs.shared.family), side: side)
                         .frame(width: side, height: side)
                 }
+            case .dpadDown, .dpadHorizontal:
+                // The pressed D-pad reads better in the outline cut, where the pressed arm is the filled one (Bars.kt `GlyphButton`)
+                fontCap(ControllerFontGlyph.dpad(down: shown == .dpadDown, family: ControllerGlyphs.shared.family), side: side, filled: false)
+                    .frame(width: side, height: side)
             case .key(let cap):
                 HStack(spacing: stage.px(4 * k)) {
                     ForEach(cap.symbols, id: \.self) { fontCap($0, side: side) }
@@ -237,9 +276,9 @@ struct GlyphButton: View {
 
     /// A complete cap of the shared font (a controller's button, a key, the trackpad), the ink of a disc's height; a key
     /// cap wider than tall (Return, Tab) keeps its width.
-    private func fontCap(_ symbol: String, side: CGFloat) -> some View {
+    private func fontCap(_ symbol: String, side: CGFloat, filled: Bool = true) -> some View {
         Text(symbol)
-            .font(DelosFonts.symbol(stage.px(GlyphLook.controllerEm(for: size)), filled: true))
+            .font(DelosFonts.symbol(stage.px(GlyphLook.controllerEm(for: size)), filled: filled))
             .foregroundStyle((disc ?? colors.text).color)
             .fixedSize()
             .frame(minWidth: side, minHeight: side)
@@ -249,7 +288,8 @@ struct GlyphButton: View {
         switch button {
         case .tap: SymbolView(symbol: Symbols.touchApp, size: GlyphLook.icon * GlyphLook.tapScale * k, color: ink, filled: true)
         case .adjust: SymbolView(symbol: Symbols.swapHoriz, size: GlyphLook.icon * GlyphLook.adjustScale * k, color: ink, filled: true)
-        case .pad, .key, .click, .secondaryClick, .pair: EmptyView()
+        case .icon(let symbol): SymbolView(symbol: symbol, size: GlyphLook.icon * k, color: ink, filled: true)
+        case .pad, .key, .click, .secondaryClick, .pair, .dpadDown, .dpadHorizontal: EmptyView()
         }
     }
 }

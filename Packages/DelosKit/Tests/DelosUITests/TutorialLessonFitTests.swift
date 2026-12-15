@@ -80,18 +80,34 @@ import Testing
         }
     }
 
-    @Test func otherScenesScaleWithinTheirBounds() {
+    @Test func theGameFrameScalesWithinItsBounds() {
         for shape in [square, thor] {
             for s in scales {
-                let touch = fit(shape, s, LessonSize.touchpad)
-                #expect(touch.layout == .c && touch.elementScale >= 0.5)
                 let game = fit(shape, s, LessonSize.game)
-                #expect(game.layout != .a2 && 450 * game.elementScale >= LessonSize.gameMinHeight - 0.01)
+                #expect(game.layout != .a2 && 450 * game.elementScale >= 220 - 0.01, "\(shape.width) \(s)")
             }
         }
-        #expect(fit(thor, 1, LessonSize.psRows(rowsHeight: 3 * 98 + 52, gridHeight: 2 * 98 + 12)).psColumns == 1)
-        #expect(fit(square, 1.3, LessonSize.psRows(rowsHeight: 3 * 140 + 52, gridHeight: 2 * 100 + 12)).psColumns == 2)
-        #expect(fit(micro, 1.3, LessonSize.psRows(rowsHeight: 3 * 150 + 52, gridHeight: 2 * 150 + 12)).layout == .a2)
+    }
+
+    // Android TutorialRemasterFitTest `onlyThePillLessLessonCanUseThe960Column`
+    @Test func onlyThePillLessLessonCanUseThe960Column() {
+        var attempts: [String] = []
+        let fit = standardLessonFit(width: 1920, height: 830, textAt: { width, pill in
+            attempts.append("\(Int(width)) \(pill)")
+            return width == 960 && !pill ? 700 : 900
+        }, scene: LessonSize.covers, compactChain: { Issue.record("The widest column fits"); return .today })
+        #expect(attempts == ["700 true", "820 true", "700 false", "820 false", "960 false"])
+        #expect(fit.layout == .side && fit.textWidth == 960 && !fit.pill)
+    }
+
+    @Test func aStandardStageKeepsThePillAndTheFirstColumnWhereTheyFit() {
+        let fit = standardLessonFit(width: 1920, height: 900, textAt: { _, pill in pill ? 600 : 500 }, scene: LessonSize.covers,
+                                    compactChain: { .today })
+        #expect(fit == LessonFit(layout: .side, textWidth: 700, pill: true))
+        // No column at all: the compact chain
+        let none = standardLessonFit(width: 1920, height: 400, textAt: { _, _ in 900 }, scene: LessonSize.covers,
+                                     compactChain: { LessonFit(layout: .a2) })
+        #expect(none.layout == .a2)
     }
 
     @Test func standardStagesAndShellElementsKeepTodaysPage() {

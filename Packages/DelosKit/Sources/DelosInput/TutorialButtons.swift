@@ -12,14 +12,16 @@ public final class TutorialButtons {
     public var onGuide: (@MainActor (Bool) -> Void)?
     /// The stream menu's buttons were pressed together and let go (``MenuShortcut``).
     public var onShortcut: (@MainActor () -> Void)?
-    /// Select (the left menu button, `buttonOptions`) went down (true) or up (false): the PlayStation buttons lesson times it
-    /// as a handheld's Select on a PlayStation stream is timed (tap: touchpad, hold: Create).
-    public var onSelect: (@MainActor (Bool) -> Void)?
+    /// Y (a pad's north button) or the keyboard's F went down (true) or up (false): a tap skips a page, a hold the tutorial
+    /// (`TutorialScreen.kt · handleKey`, KEYCODE_BUTTON_Y with its down and up times).
+    public var onY: (@MainActor (Bool) -> Void)?
+    /// The keyboard's stream menu shortcut, Control-Shift-M (``MenuKeyShortcut/completesChord(usage:held:)``), went down.
+    public var onKeyboardMenu: (@MainActor () -> Void)?
 
     private var shortcut: MenuShortcut
     private var held: [ObjectIdentifier: Set<ShortcutButton>] = [:]
     private var guideDown: Set<ObjectIdentifier> = []
-    private var selectDown: Set<ObjectIdentifier> = []
+    private var yDown: Set<ObjectIdentifier> = []
     private var observers: [NSObjectProtocol] = []
 
     public init(menuButtons: Set<ShortcutButton>) {
@@ -32,16 +34,47 @@ public final class TutorialButtons {
         observers.append(NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.attachAll() }
         })
+        observers.append(NotificationCenter.default.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.attachKeyboard() }
+        })
         attachAll()
+        attachKeyboard()
     }
 
     public func stop() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         for controller in GCController.controllers() { controller.extendedGamepad?.valueChangedHandler = nil }
+        if let keyboard = GCKeyboard.coalesced?.keyboardInput {
+            keyboard.button(forKeyCode: .keyF)?.pressedChangedHandler = nil
+            keyboard.button(forKeyCode: .keyM)?.pressedChangedHandler = nil
+        }
         held.removeAll()
         guideDown.removeAll()
-        selectDown.removeAll()
+        yDown.removeAll()
+    }
+
+    /// The keyboard's F (Y's key) and M of the stream menu's shortcut, through their own per-key handlers, so ``MenuInput``'s
+    /// keyboard handler keeps working next to them.
+    private func attachKeyboard() {
+        guard let keyboard = GCKeyboard.coalesced, let input = keyboard.keyboardInput else { return }
+        let id = ObjectIdentifier(keyboard)
+        input.button(forKeyCode: .keyF)?.pressedChangedHandler = { [weak self] _, _, pressed in
+            MainActor.assumeIsolated { self?.y(pressed, from: id) }
+        }
+        input.button(forKeyCode: .keyM)?.pressedChangedHandler = { [weak self] _, _, pressed in
+            let held = Set([GCKeyCode.leftControl, .rightControl, .leftShift, .rightShift, .leftAlt, .rightAlt, .leftGUI, .rightGUI]
+                .filter { input.button(forKeyCode: $0)?.isPressed == true }.map { Int($0.rawValue) })
+            MainActor.assumeIsolated {
+                if pressed, MenuKeyShortcut.completesChord(usage: MenuKeyShortcut.chordKey, held: held) { self?.onKeyboardMenu?() }
+            }
+        }
+    }
+
+    private func y(_ pressed: Bool, from id: ObjectIdentifier) {
+        guard pressed != yDown.contains(id) else { return }
+        if pressed { yDown.insert(id) } else { yDown.remove(id) }
+        onY?(pressed)
     }
 
     private func attachAll() {
@@ -61,10 +94,7 @@ public final class TutorialButtons {
             if snapshot.home { guideDown.insert(id) } else { guideDown.remove(id) }
             onGuide?(snapshot.home)
         }
-        if snapshot.options != selectDown.contains(id) {
-            if snapshot.options { selectDown.insert(id) } else { selectDown.remove(id) }
-            onSelect?(snapshot.options)
-        }
+        y(snapshot.y, from: id)
         held[id] = ShortcutButton.pressed(snapshot)
         let all = held.values.reduce(into: Set<ShortcutButton>()) { $0.formUnion($1) }
         if shortcut.update(all).open { onShortcut?() }

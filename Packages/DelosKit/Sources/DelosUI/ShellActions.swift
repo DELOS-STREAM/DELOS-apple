@@ -21,6 +21,8 @@ final class ShellActions {
     let gameSettings = GameSettingsStore()
     /// The games started, for the Apple TV Top Shelf, and the signatures of DELOS's own launch links.
     let recent: RecentGamesRecorder
+    /// The first-use hint over the screen (Home, Game info), drawn by the root over the screen and closed first by B.
+    let hints = FirstUseHintHost()
 
     init(navigator: Navigator, hosts: HostStore, profiles: ProfileStore, toasts: Toasts, layers: Layers, artwork: ArtworkStore,
          metadata: GameMetadataModel, recent: RecentGamesRecorder = RecentGamesRecorder()) {
@@ -511,26 +513,34 @@ final class ShellActions {
         _ = profiles.create(name: name, avatar: avatar)
         toasts.show(L("shell_welcome", name), icon: Symbols.wavingHand, kind: .success)
         let fromBoot = navigator.stack.contains { $0.screen == .boot }
-        go { if fromBoot { navigator.reset(to: .tutorial(replay: false), focus: nil) } else { navigator.back() } }
+        go { if fromBoot { navigator.reset(to: .tutorial(run: .first), focus: nil) } else { navigator.back() } }
     }
 
-    /// The tutorial's Let's start or Done (`TutorialScreen`'s `onDone` in `Shell.kt`): it is seen; the first run goes on to
-    /// pairing, unless PCs are paired already (then to the start screen); a replay returns where it was opened.
-    func tutorialDone(replay: Bool) {
+    /// The tutorial's Let's start or Done (`TutorialScreen`'s `onDone` in `Shell.kt:942`): it is seen; a replay returns where it was
+    /// opened; the first run and a returning player (1.7.0's tutorial shown once to existing players, owner 2026-12-16) go on to the start
+    /// screen, and pair first where nothing is paired yet; the profile and the paired devices stay as they are.
+    func tutorialDone(run: TutorialRun) {
         TutorialStore.markSeen()
-        if replay {
+        if run == .replay {
             go { if navigator.canGoBack { navigator.back() } else { navigator.reset(to: .start, focus: startFocus()) } }
             return
         }
         let landing = FirstRunLanding.after(fromBoot: true, pairedPCs: !hosts.paired.isEmpty)
-        // The first launch measures the device before pairing (owner, 2026-12-14; Shell.kt:935-937): the benchmark lies over
-        // where the first run goes next, and Continue or B goes there
+        // The device is measured before pairing (owner, 2026-12-14; Shell.kt:953) where this benchmark has not run yet: the benchmark
+        // lies over where the run goes next, and Continue or B goes there
         let benchmark = Self.deviceBenchmarkDue
         go {
             navigator.reset(to: .start, focus: startFocus())
             if landing == .pair { navigator.push(.pair, focus: PairPCScreen.firstFocus(hosts.hosts)) }
             if benchmark { navigator.push(.deviceBenchmark) }
         }
+    }
+
+    /// Back on the tutorial's intro, or on the first page of a replay (`TutorialScreen`'s `leave`): it is seen; a replay returns where
+    /// it was opened, a returning player goes on to the start screen.
+    func tutorialLeft(run: TutorialRun) {
+        TutorialStore.markSeen()
+        go { if run == .replay && navigator.canGoBack { navigator.back() } else { navigator.reset(to: .start, focus: startFocus()) } }
     }
 
     /// Whether this device should be offered the device benchmark (Shell.kt:1337-1339 `deviceBenchmarkDue`): it has not run or
@@ -550,7 +560,7 @@ final class ShellActions {
     /// Settings → About → Replay the welcome (`about_welcome`): the welcome film, then the tutorial. Profiles and paired PCs
     /// are kept; finishing returns to Settings.
     func replayWelcome() {
-        go { navigator.push(.tutorial(replay: true), focus: nil) }
+        go { navigator.push(.tutorial(run: .replay), focus: nil) }
     }
 
     /// "Skip to home" on the boot screen (shown only when PCs are paired already): a default profile, then the first online

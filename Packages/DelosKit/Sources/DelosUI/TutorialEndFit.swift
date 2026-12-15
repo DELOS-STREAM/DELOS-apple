@@ -1,8 +1,7 @@
 import Foundation
 
 /// The tutorial's end page (Android TutorialLessonFit.kt `endPageFit`; audit P1 #22, prototype `build/audit-protos/tutorial` A with
-/// fallback C): ``EndLayout/a`` the check and gaps × the compact scale, the check shrinking down to 100 where the block is too tall;
-/// ``EndLayout/c`` the 64 px check in the kicker's row.
+/// fallback C): ``EndLayout/a`` the check and gaps × the compact scale; ``EndLayout/c`` the 64 px check in the kicker's row.
 enum EndLayout: Equatable, Sendable { case a, c }
 
 /// The end page's layout, its check's size and the factor of its gaps (stage px).
@@ -14,7 +13,6 @@ struct EndFit: Equatable, Sendable {
 
 enum EndSize {
     static let check = 200.0
-    static let checkMin = 100.0
     static let checkSmall = 64.0
     static let kickerGap = 40.0
     static let titleGap = 20.0
@@ -22,7 +20,7 @@ enum EndSize {
     static let buttonGap = 60.0
     static let buttonGapMin = 32.0
     static let buttonGapSmall = 40.0
-    static let smallRowGap = 14.0
+    static let smallRowGap = 20.0
     static let noteMax = 1100.0
     /// The Start button's capsule; on a compact stage its focus reach (``buttonReach``) is the content area's, elsewhere it keeps
     /// today's room round it (``buttonRoom``).
@@ -32,24 +30,30 @@ enum EndSize {
 }
 
 /// The end page in a content area [height] high (stage px) at [compactScale] (1 on standard stages), for the measured [kicker],
-/// [title] and [note] heights and the button's [buttonRoom] on each side.
+/// [title] and [note] heights and the button's [buttonRoom] on each side: A with the check and gaps × [compactScale]; otherwise the
+/// 64 px check in the kicker row (TutorialLessonFit.kt `endPageFit`).
 func endPageFit(height: Double, compactScale: Double, kicker: Double, title: Double, note: Double, buttonRoom: Double) -> EndFit {
+    let normal = EndFit(layout: .a, check: EndSize.check * compactScale, gapScale: compactScale)
+    return endPageHeight(normal, kicker: kicker, title: title, note: note, buttonRoom: buttonRoom) <= height
+        ? normal : EndFit(layout: .c, check: EndSize.checkSmall, gapScale: 1)
+}
+
+/// The end page's height in [fit] (TutorialLessonFit.kt `endPageHeight`).
+func endPageHeight(_ fit: EndFit, kicker: Double, title: Double, note: Double, buttonRoom: Double) -> Double {
     typealias S = EndSize
-    let f = compactScale
-    let rest = S.kickerGap * f + kicker + S.titleGap * f + title + S.noteGap * f + note + max(S.buttonGapMin, S.buttonGap * f) + S.button
-        + 2 * buttonRoom
-    let check = S.check * f
-    if check + rest <= height { return EndFit(layout: .a, check: check, gapScale: f) }
-    let smaller = max(S.checkMin, height - rest)
-    if smaller + rest <= height + 0.5 { return EndFit(layout: .a, check: smaller, gapScale: f) }
-    return EndFit(layout: .c, check: S.checkSmall, gapScale: 1)
+    let f = fit.gapScale
+    let small = fit.layout == .c
+    let mark = small ? max(kicker, fit.check) : fit.check + S.kickerGap * f + kicker
+    let buttonGap = small ? S.buttonGapSmall : max(S.buttonGapMin, S.buttonGap * f)
+    return mark + S.titleGap * f + title + S.noteGap * f + note + buttonGap + S.button + 2 * buttonRoom
 }
 
 /// A compact tutorial lesson page's layout (Android TutorialLessonFit.kt; audit P1 #18, owner 2026-12-15: prototype
 /// `build/audit-protos/tutorial` variant C with fallback A2). ``today``: the text with the try pill over the lit stage, the element at
 /// its own size. ``c``: stacked without the try pill ("Nice!" shows as a chip on the stage), the element scaled to the stage. ``a2``:
-/// the text left (no try pill), the lit stage right.
-enum LessonLayout: Equatable, Sendable { case today, c, a2 }
+/// the text left (no try pill), the lit stage right. ``side``: a standard stage's page, the text column (``LessonFit/textWidth``, with or
+/// without the try pill) left of the 720 px lit stage (``standardLessonFit(width:height:textAt:scene:compactChain:)``).
+enum LessonLayout: Equatable, Sendable { case today, c, a2, side }
 
 /// The chosen layout: [textFraction] the text column's share of the width (A2), [elementScale] the element's scale (L7, 1 at its own
 /// size), [psColumns] the PlayStation rows in one or two columns.
@@ -58,6 +62,19 @@ struct LessonFit: Equatable, Sendable {
     var textFraction = 0.0
     var elementScale = 1.0
     var psColumns = 1
+    /// A standard stage's text column (``LessonSize/textWidths``) and whether the try pill shows.
+    var textWidth = LessonSize.textWidths[0]
+    var pill: Bool
+
+    init(layout: LessonLayout, textFraction: Double = 0, elementScale: Double = 1, psColumns: Int = 1, textWidth: Double = LessonSize.textWidths[0],
+         pill: Bool? = nil) {
+        self.layout = layout
+        self.textFraction = textFraction
+        self.elementScale = elementScale
+        self.psColumns = psColumns
+        self.textWidth = textWidth
+        self.pill = pill ?? (layout == .today)
+    }
 
     static let today = LessonFit(layout: .today)
 }
@@ -90,6 +107,17 @@ struct SceneNeed: Equatable, Sendable {
 }
 
 enum LessonSize {
+    /// A standard stage's text column, tried in order (L6): today's 700, then wider while the text is taller than the area.
+    static let textWidths = [700.0, 820.0]
+    static let widestText = 960.0
+    /// A standard stage's lit stage at its tallest, and the room under the text and the stage for the progress dots.
+    static let litHeight = 720.0
+    static let progressRoom = 54.0
+    /// A standard stage's page: 140 px before the text, 70 between it and the lit stage, 110 after it.
+    static let sideStart = 140.0
+    static let sideBetween = 70.0
+    static let sideEnd = 110.0
+
     /// Between the text, the lit stage and the progress (stacked).
     static let gap = 36.0
     /// Between the text column and the lit stage (side by side).
@@ -101,31 +129,14 @@ enum LessonSize {
     /// The cover lessons: Home's cover at ``TutorialCovers/row``, down to 0.5 of Home's; today 90 px above and below.
     static let covers = SceneNeed(width: 0, height: HomeCompact.coverHeight * TutorialCovers.row, minScale: 0.5 / TutorialCovers.row,
                                   todayExtra: 2 * 90 - 2 * reach)
-    /// The DualSense touchpad, down to half its size.
-    static let touchpad = SceneNeed(width: 800, height: 440, minScale: 0.5)
     /// The game frame (16:9), at least 220 high.
     static let game = SceneNeed(width: 800, height: 450, minScale: 220.0 / 450)
-    /// The hold lesson's game frame; where it would be lower than ``game``'s least, the 170 px ring stands alone.
-    static let hold = SceneNeed(width: 800, height: 450, minScale: 170.0 / 450)
-    /// The game frame's least height: under it the hold lesson shows its ring alone.
-    static let gameMinHeight = 220.0
-    /// The PlayStation rows: 780 wide in one column, [rowsHeight] high; two columns (each ≥ 380) [gridHeight] high.
-    static func psRows(rowsHeight: Double, gridHeight: Double) -> SceneNeed {
-        SceneNeed(width: 780, height: rowsHeight, minScale: 1, twoColumns: [SceneNeed(width: 2 * psColumnMin + psGridGap, height: gridHeight, minScale: 1)])
-    }
-    static let psColumnMin = 380.0
-    static let psGridGap = 12.0
-    static let psGridMax = 980.0
 
-    /// The need of [scene] (Android TutorialScreen.kt `sceneNeed`); nil: the shell's own element, today's page. The PlayStation
-    /// buttons' rows are measured by their page.
-    static func need(_ scene: Tutorial.Scene) -> SceneNeed? {
-        switch scene {
-        case .row, .cover: covers
+    /// What [lesson]'s element needs on its lit stage (TutorialScreen.kt `sceneNeed`).
+    static func need(_ lesson: LessonId) -> SceneNeed {
+        switch lesson {
+        case .move, .back, .info: covers
         case .stream, .leave: game
-        case .hold: hold
-        case .psTouch: touchpad
-        default: nil
         }
     }
 }
@@ -149,6 +160,31 @@ func lessonFit(compact: Bool, width: Double, height: Double, text: Double, textN
         last = LessonFit(layout: .a2, textFraction: fraction, elementScale: placed?.scale ?? scene.minScale, psColumns: placed?.columns ?? 1)
         if placed != nil && side + LessonSize.gap + progress <= height, let last { return last }
     }
-    // Nothing fits (the PlayStation rows on the smallest stages at 130 %): the widest stage, the element clipped in it
+    // Nothing fits (the smallest stages at 130 %): the widest stage, the element clipped in it
     return last ?? LessonFit(layout: .a2, textFraction: LessonSize.fractions.last!, elementScale: scene.minScale)
+}
+
+/// A standard stage's lesson page in a content area [width] × [height] (stage px, the area under the edge and over the page's hint
+/// bar; TutorialLessonFit.kt `standardLessonFit`): the text column at the first of ``LessonSize/textWidths`` where its text ([textAt]:
+/// the height at a width, with or without the try pill) fits over the progress, the try pill kept while it fits, and the lit stage beside
+/// it holds the [scene]'s element; where no column fits (a long text at 130 %), the compact chain ([compactChain], stacked or side by
+/// side without the pill). Text never shrinks (L5).
+func standardLessonFit(width: Double, height: Double, textAt: (Double, Bool) -> Double, scene: SceneNeed?,
+                       compactChain: () -> LessonFit) -> LessonFit {
+    let room = height - LessonSize.progressRoom
+    for pill in [true, false] {
+        for column in pill ? LessonSize.textWidths : LessonSize.textWidths + [LessonSize.widestText] {
+            if textAt(column, pill) > room { continue }
+            let litWidth = width - LessonSize.sideStart - LessonSize.sideBetween - LessonSize.sideEnd - column
+            let placed: (scale: Double, columns: Int)
+            if let scene {
+                guard let fits = scene.place(in: litWidth, min(LessonSize.litHeight, room)) else { continue }
+                placed = fits
+            } else {
+                placed = (1, 1)
+            }
+            return LessonFit(layout: .side, elementScale: placed.scale, psColumns: placed.columns, textWidth: column, pill: pill)
+        }
+    }
+    return compactChain()
 }

@@ -49,6 +49,14 @@ struct WelcomeIntro: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.bottom, stage.px(30))
+                // The version, in the info pill of Home's chips, in the bottom right corner 48 px inside the safe area; it rises in with
+                // the prompt (owner, 2026-12-15; WelcomeIntro.kt:177)
+                InfoChip(icon: Symbols.version, label: AboutSetting.version)
+                    .modifier(IntroRise(time: time, start: IntroTimeline.prompt, rise: stage.px(14)))
+                    .padding(.trailing, stage.px(48 + stage.safe.trailing))
+                    .padding(.bottom, stage.px(48 + stage.safe.bottom))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .allowsHitTesting(false)
             }
             .coordinateSpace(name: "welcome-film")
             .contentShape(Rectangle())

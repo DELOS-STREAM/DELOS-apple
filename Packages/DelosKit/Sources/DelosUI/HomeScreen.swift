@@ -897,6 +897,10 @@ struct GameLibrary: View {
     /// The overshoot at the end of a wrap, stage pixels.
     @State private var rowBounce = 0.0
     @State private var wrap: Task<Void, Never>?
+    /// Home's first-use hint (owner, 2026-12-16; HomeScreen.kt:525): beside the focused cover, the cover lit with it; Game info or the
+    /// game's options end it.
+    @State private var firstUse = FirstUseHintState(.home)
+    @State private var hintAnchor = HomeHintAnchor()
 
     static let focusScale = CoverGeometry.focusScale
 
@@ -1010,6 +1014,13 @@ struct GameLibrary: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .environment(\.homeHintAnchor, hintAnchor)
+        .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty && hintAnchor.rect != nil, content: FirstUseHintTexts.home(),
+                      place: hintAnchor.rect.flatMap { rect in
+                          descent.active || layers.isOpen || actions.connection.isActive ? nil
+                              : .aboveEnd(HintBox(rect, scale: stage.scale), corner: hintAnchor.corner / stage.scale)
+                      })
+        .onChange(of: descent.active || menuOpen) { _, now in if now { firstUse.finish() } }
         // The covers register after the screen shows, and the model would take whichever comes first: the game that had
         // the focus when the library was left (or was remembered from the last time), else the first one, takes it,
         // and the row opens scrolled to it
@@ -1455,6 +1466,7 @@ private struct Cover: View {
     /// Some of the cover is on screen.
     @State private var visible = false
     @AppStorage("overview.touchLiftShown") private var touchLiftShown = false
+    @Environment(\.homeHintAnchor) private var hintAnchor
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
     @State private var cueLift = 0.0
@@ -1548,6 +1560,16 @@ private struct Cover: View {
             .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.5), value: hint)
         }
         .frame(width: stage.px(width), height: stage.px(geometry.height))
+        // The focused cover as drawn (its focus growth from its middle, the wide one's from its end), for the first-use hint's light
+        // and caret: measured, never computed from the row (HomeScreen.kt:666)
+        .onGeometryChange(for: CGRect?.self) { proxy in
+            guard focused else { return nil }
+            let frame = proxy.frame(in: .global), s = CoverGeometry.focusScale
+            let w = frame.width * s, h = frame.height * s
+            return CGRect(x: wide ? frame.maxX - w : frame.midX - w / 2, y: frame.midY - h / 2, width: w, height: h)
+        } action: { rect in
+            if let rect, let hintAnchor { hintAnchor.rect = rect; hintAnchor.corner = stage.px(geometry.corner * CoverGeometry.focusScale) }
+        }
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .clipShape(shape)
         // The online pulse of the start screen, around the selected game (`focusPulse`), inside the scaled layer
@@ -1612,6 +1634,18 @@ private struct Cover: View {
         shown = box
         art.analyzeCover(key, cover ?? box)
     }
+}
+
+/// Where Home's focused cover is drawn (global points) and its corner (points), for the first-use hint.
+@MainActor
+@Observable
+final class HomeHintAnchor {
+    var rect: CGRect?
+    var corner = 0.0
+}
+
+extension EnvironmentValues {
+    @Entry var homeHintAnchor: HomeHintAnchor?
 }
 
 /// The online pulse (`focusPulse`, `.online-ring`) of a rounded element: a 2 px outline in the third accent starts just

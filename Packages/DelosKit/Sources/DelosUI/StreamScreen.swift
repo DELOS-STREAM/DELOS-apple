@@ -304,6 +304,16 @@ struct StreamScreen: View {
                 picker.capture(command, navigator: navigator, feedback: layers?.feedback, close: { controller.closePicker() })
                 return true
             }
+            // A first-use hint: B closes it first and does nothing else, not the menu's Back, never the game's B (`StreamHints.onKey`,
+            // StreamMenuRoot.kt:539)
+            if navigator.commandRepeat == 0, controller.phase == .streaming {
+                if controller.menuOpen, controller.firstUse.menuHint != nil, !controller.menu.isOpen, command == .back {
+                    layers?.feedback?.play(.back)
+                    controller.firstUse.endMenuHint()
+                    return true
+                }
+                if !controller.menuOpen, controller.firstUse.close(on: command, fromRemote: navigator.commandFromRemote) { return true }
+            }
             return Self.capture(command, controller: controller, focus: navigator.focus, fromRemote: navigator.commandFromRemote, feedback: layers?.feedback,
                 repeatCount: navigator.commandRepeat)
         }
@@ -585,6 +595,8 @@ struct StreamContent: View {
                 if let notice = controller.connectionNotice {
                     StreamConnectionNotice(text: notice)
                 }
+                StreamHintLayers(hints: controller.firstUse, menuOpen: controller.menuOpen && dockShown,
+                                 menuBusy: controller.menu.isOpen || controller.picker != nil)
             case .leaving, .ended:
                 if exitScene, let exitPortal, let leavingSince {
                     StreamExitScene(portal: exitPortal, since: leavingSince, reducedMotion: reducedMotion, focus: focus)
@@ -623,6 +635,8 @@ struct StreamContent: View {
             if !line.isEmpty { director?.stage(line) }
         }
         .onChange(of: controller.menuOpen) { _, open in
+            // The first stream's hint has done its job; the menu's own shows 400 ms after it opened (StreamMenuRoot.kt:512)
+            if open { controller.firstUse.menuOpened() } else { controller.firstUse.menuClosed() }
             // Full rolls up to its header while the menu is open (Android `StreamStatsPanel.roll`)
             statsMotion.roll(!open, reduced: reducedMotion)
             unmount?.cancel()
@@ -643,6 +657,22 @@ struct StreamContent: View {
                 statsArrived = true
             }
         }
+        // The first picture shows: a second later the stream's first-use hints that are due (StreamHints.streamStarted)
+        .task(id: statsArrived) {
+            guard statsArrived else { return }
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, controller.phase == .streaming, !controller.menuOpen else { return }
+            controller.firstUse.streamStarted(input: currentTutorialInput(), device: tutorialDevice(settings),
+                                              playStation: controller.menuVariant == .playStation)
+        }
+        .task(id: controller.menuOpen) {
+            guard controller.menuOpen else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, controller.menuOpen else { return }
+            controller.firstUse.menuShown(input: currentTutorialInput(), device: tutorialDevice(settings), verdict: controller.gpuVerdict)
+        }
+        // Opening Upscaler is what the menu's hint teaches
+        .onChange(of: controller.menu.page) { _, page in if page == .upscaler { controller.firstUse.endMenuHint() } }
         // The overlay appears and goes with its animation while it is on, the stream has arrived and, with the menu open,
         // where it stays over the menu (Android `StreamStatsPanel.wanted`)
         .onChange(of: statsWanted, initial: true) { _, wanted in statsMotion.present(wanted, reduced: reducedMotion) }

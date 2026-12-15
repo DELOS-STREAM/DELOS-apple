@@ -191,6 +191,11 @@ final class ShellRouter {
         navigator.commandRepeat = repeatCount
         navigator.commandFromRemote = fromRemote
         navigator.commandFromReturn = input?.fromReturn ?? false
+        // A first-use hint: B closes it first and does nothing else, no Back and no closing of a menu (`HintKeys`, owner 2026-12-16)
+        if repeatCount == 0, actions.hints.close(on: command, fromRemote: fromRemote) {
+            feedback?.play(.back)
+            return
+        }
         if let sideMenu {
             // The side menu takes every command while it is open
             switch command {

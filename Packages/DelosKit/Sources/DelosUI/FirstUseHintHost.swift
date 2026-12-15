@@ -1,0 +1,93 @@
+import DelosInput
+import Observation
+import SwiftUI
+
+/// The first-use hint a screen shows over itself (`FirstUseHintHost.kt · ShellHint`): what it says, where, and what closing it does.
+struct ShellHint {
+    let kind: HintKind
+    let content: HintContent
+    let place: HintPlace
+    let close: @MainActor () -> Void
+}
+
+/// The shell's first-use hint (Android `ShellState.hint`): the root draws it over the screen, under the toast, and B closes it first
+/// (``ShellRouter/route(_:repeatCount:fromRemote:)``).
+@MainActor
+@Observable
+final class FirstUseHintHost {
+    private(set) var hint: ShellHint?
+
+    #if DEBUG
+    /// Debug screenshots only (`-DelosHint home`): the hint shown whatever the store says (Android `FirstUseHintPreview`).
+    static let preview: HintKind? = UserDefaults.standard.string(forKey: "DelosHint").flatMap(HintKind.init(rawValue:))
+    #else
+    static let preview: HintKind? = nil
+    #endif
+
+    func show(_ hint: ShellHint) { self.hint = hint }
+
+    /// [kind]'s hint goes for now (its screen left, or its anchor is hidden), without ending it.
+    func hide(_ kind: HintKind) {
+        if hint?.kind == kind { hint = nil }
+    }
+
+    /// A command while the hint shows (``FirstUseHints/key(_:fromRemote:backIsAction:)``): true when it closed the hint and must go no
+    /// further.
+    func close(on command: MenuCommand, fromRemote: Bool) -> Bool {
+        guard let hint, FirstUseHints.key(command, fromRemote: fromRemote, backIsAction: hint.content.backIsAction) == .close else { return false }
+        hint.close()
+        return true
+    }
+}
+
+/// A screen's first-use hint of one kind (`FirstUseHintHost.kt · FirstUseHint`): [shown] while it is on the screen; ``finish()`` when the
+/// player did what it teaches (or closed it).
+@MainActor
+@Observable
+final class FirstUseHintState {
+    let kind: HintKind
+    private(set) var shown = false
+    @ObservationIgnored private var decided = false
+
+    init(_ kind: HintKind) { self.kind = kind }
+
+    /// The screen is ready (its element laid out): the hint shows if the store lets it (``FirstUseHints``), counted as one showing.
+    func ready() {
+        guard !decided else { return }
+        decided = true
+        let forced = FirstUseHintHost.preview == kind
+        guard forced || FirstUseHintStore.shows(kind) else { return }
+        if !forced { FirstUseHintStore.shown(kind) }
+        shown = true
+    }
+
+    /// The feature was used (or the hint closed): the hint goes and never comes back.
+    func finish() {
+        guard shown else { return }
+        shown = false
+        if FirstUseHintHost.preview != kind { FirstUseHintStore.finish(kind) }
+    }
+}
+
+extension View {
+    /// Shows [state]'s hint through [host] once [ready], with [content] at [place] while both are set (nil hides it for now without
+    /// ending it; `rememberFirstUseHint`). It goes with the screen.
+    func firstUseHint(_ state: FirstUseHintState, host: FirstUseHintHost, ready: Bool, content: @autoclosure () -> HintContent?,
+                      place: HintPlace?) -> some View {
+        let shown = state.shown ? content() : nil
+        return onChange(of: ready, initial: true) { _, now in if now { state.ready() } }
+            .onChange(of: FirstUseHintSync(content: shown, place: place), initial: true) { _, sync in
+                if let content = sync.content, let place = sync.place {
+                    host.show(ShellHint(kind: state.kind, content: content, place: place) { state.finish() })
+                } else {
+                    host.hide(state.kind)
+                }
+            }
+            .onDisappear { host.hide(state.kind) }
+    }
+}
+
+private struct FirstUseHintSync: Equatable {
+    let content: HintContent?
+    let place: HintPlace?
+}

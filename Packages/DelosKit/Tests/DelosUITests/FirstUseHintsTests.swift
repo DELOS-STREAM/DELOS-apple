@@ -1,0 +1,216 @@
+import CoreGraphics
+import DelosInput
+import Foundation
+import Testing
+@testable import DelosUI
+
+/// The first-use hints' rules (owner, 2026-12-16; Android `FirstUseHintsTest`): a hint has no timer, it stays until its feature is used or
+/// it is closed, and either ends it for good; B closes a hint first and does nothing else, unless Back is what the hint teaches.
+@MainActor
+@Suite struct FirstUseHintsTests {
+    @Test func aHintShowsUntilItEndsAndAtMostThreeTimesWhenItNeverDoes() {
+        #expect(FirstUseHints.eligible(done: false, showings: 0))
+        #expect(FirstUseHints.eligible(done: false, showings: FirstUseHints.maxShowings - 1))
+        #expect(!FirstUseHints.eligible(done: false, showings: FirstUseHints.maxShowings))
+        // Used or closed: never again
+        #expect(!FirstUseHints.eligible(done: true, showings: 0))
+    }
+
+    @Test func bAndEscapeCloseTheHintAndNothingElse() {
+        for backIsAction in [false, true] {
+            // B and Escape are both MenuCommand.back from a controller or a keyboard
+            #expect(FirstUseHints.key(.back, fromRemote: false, backIsAction: backIsAction) == .close)
+        }
+    }
+
+    @Test func aRemotesBackClosesItTooUnlessBackIsWhatItTeaches() {
+        #expect(FirstUseHints.key(.back, fromRemote: true, backIsAction: false) == .close)
+        // A TV remote's stream hint: Back opens the stream menu, which ends the hint
+        #expect(FirstUseHints.key(.back, fromRemote: true, backIsAction: true) == .act)
+    }
+
+    @Test func otherCommandsPassOnToTheScreenOrTheGame() {
+        for command in [MenuCommand.accept, .down, .options, .toastAction, .menu] {
+            #expect(FirstUseHints.key(command, fromRemote: false, backIsAction: false) == .pass)
+        }
+    }
+
+    @Test func theStoreCountsShowingsAndEndsForGood() throws {
+        let defaults = try #require(UserDefaults(suiteName: "FirstUseHintsTests-\(UUID().uuidString)"))
+        #expect(FirstUseHintStore.shows(.home, defaults))
+        for _ in 0..<FirstUseHints.maxShowings { FirstUseHintStore.shown(.home, defaults) }
+        #expect(!FirstUseHintStore.shows(.home, defaults))
+        #expect(FirstUseHintStore.shows(.gameInfo, defaults))
+        FirstUseHintStore.finish(.gameInfo, defaults)
+        #expect(!FirstUseHintStore.shows(.gameInfo, defaults))
+        // Replaying the tutorial shows them all again
+        FirstUseHintStore.resetAll(defaults)
+        #expect(FirstUseHintStore.shows(.home, defaults) && FirstUseHintStore.shows(.gameInfo, defaults))
+    }
+
+    @Test func aHintStateShowsOnceReadyAndFinishesForGood() throws {
+        FirstUseHintStore.resetAll()
+        defer { FirstUseHintStore.resetAll() }
+        let state = FirstUseHintState(.streamMenu)
+        #expect(!state.shown)
+        state.ready()
+        #expect(state.shown)
+        state.finish()
+        #expect(!state.shown && !FirstUseHintStore.shows(.streamMenu))
+        // A screen asking again does not bring it back
+        let again = FirstUseHintState(.streamMenu)
+        again.ready()
+        #expect(!again.shown)
+    }
+
+    @Test func theHostsHintClosesOnBAndOnlyItsOwnKindHidesIt() {
+        let host = FirstUseHintHost()
+        var closed = 0
+        host.show(ShellHint(kind: .home, content: HintContent(text: "x"), place: .bottom) { closed += 1 })
+        host.hide(.gameInfo)
+        #expect(host.hint?.kind == .home)
+        #expect(!host.close(on: .accept, fromRemote: false))
+        #expect(host.close(on: .back, fromRemote: false))
+        #expect(closed == 1)
+        host.hide(.home)
+        #expect(host.hint == nil)
+    }
+}
+
+/// Where the hints stand and how their caret is drawn (Android `TutorialRemasterFitTest`): every hint stays in its content area and off
+/// its anchor, on 16:9, Thor and 1:1 at 100 / 120 / 130 %; the caret is one outline inside the hint.
+@Suite struct HintLayoutTests {
+    private let shapes: [(name: String, width: Double, height: Double)] = [("16:9", 1920, 1080), ("Thor", 1098.6, 956.8), ("1:1", 1050.7, 1050.7)]
+
+    @Test func everyHintStaysInItsContentAreaAndOffItsAnchor() {
+        for shape in shapes {
+            for s in [1.0, 1.2, 1.3] {
+                let area = ContentArea(stageHeight: shape.height, textScale: s, safeTop: 0, safeBottom: 0, header: .statusBar, footer: .hintBar)
+                let bottom = shape.height - area.bottom
+                // A focused cover at the row's start (Home), the stream menu's Upscaler tile, the Game info cue
+                let anchors = [HintBox(left: 150, top: bottom - 360, right: 450, bottom: bottom),
+                               HintBox(left: shape.width / 2 - 75, top: bottom - 150, right: shape.width / 2 + 75, bottom: bottom),
+                               HintBox(left: shape.width / 2 - 200, top: bottom - 40, right: shape.width / 2 + 200, bottom: bottom)]
+                for anchor in anchors {
+                    for place in [HintPlace.bottom, .topStart, .aboveEnd(anchor), .above(anchor)] {
+                        let width = min(HintLayout.width(place, stageWidth: shape.width, safeLeft: 0, safeRight: 0), HintSize.maxWidth)
+                        let height = (2 * 25 * 1.35 + 16 * 1.2 + 34) * s + 36 + HintSize.caret / 2
+                        let box = HintLayout.place(place, stageWidth: shape.width, areaTop: area.top, areaBottom: bottom, safeLeft: 0, safeRight: 0,
+                                                   hintWidth: width, hintHeight: height)
+                        let at = "\(shape.name) \(Int(s * 100)) % \(place)"
+                        #expect(box.left >= HintSize.side - 0.01 && box.right <= shape.width - HintSize.side + 0.01, "\(at)")
+                        #expect(box.top >= area.top - 0.01 && box.bottom <= bottom + 0.01, "\(at)")
+                        if case .bottom = place { continue }
+                        if case .topStart = place { continue }
+                        #expect(!box.overlaps(anchor), "\(at) over its anchor")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func homesHintStandsBesideTheCoverWhereThereIsRoom() {
+        let cover = HintBox(left: 150, top: 500, right: 450, bottom: 860)
+        let width = HintLayout.besideWidth(cover, stageWidth: 1920, safeRight: 0)
+        #expect(width == HintSize.homeWidth)
+        let box = HintLayout.place(.aboveEnd(cover), stageWidth: 1920, areaTop: 100, areaBottom: 980, safeLeft: 0, safeRight: 0,
+                                   hintWidth: width!, hintHeight: 200)
+        #expect(box.left == cover.right + HintSize.anchorGap)
+        #expect(abs(box.midY - cover.midY) < 0.01)
+        // A narrow stage leaves no room beside it: over it
+        #expect(HintLayout.besideWidth(HintBox(left: 300, top: 500, right: 700, bottom: 860), stageWidth: 1050, safeRight: 0) == nil)
+    }
+
+    @Test func theCaretIsOneOutlineInsideTheHint() {
+        for caret in [-50.0, 0, 120, 400, 2000] {
+            let commands = HintCaretOutline.commands(width: 800, height: 140, corner: 34, caretX: caret, tip: 11)
+            #expect(commands.filter { if case .move = $0 { true } else { false } }.count == 1, "one contour")
+            let points = commands.flatMap { command -> [(Double, Double)] in
+                switch command {
+                case .move(let x, let y), .line(let x, let y): [(x, y)]
+                case .quad(let cx, let cy, let x, let y): [(cx, cy), (x, y)]
+                }
+            }
+            #expect(points.allSatisfy { (0...800).contains($0.0) && (0...140).contains($0.1) })
+            // The tail's tip reaches the bottom away from the corners
+            let tip = points.max { $0.1 < $1.1 }!
+            #expect((34...766).contains(tip.0), "caret \(caret) tip \(tip.0)")
+        }
+    }
+
+    @Test func aButtonTokenIsItsGlyphAndAWordInStarsIsBold() {
+        let parts = GlyphText.parse("{DOWN} on a game: Game info. {B} always goes back, **touch and hold**.")
+        #expect(parts.first == .button(.dpadDown))
+        #expect(parts.contains(.button(.pad(.east))))
+        #expect(parts.contains(.bold("touch and hold")))
+        #expect(!GlyphText.plain("{B} goes back").contains("{"))
+        // An unknown token stays as written
+        #expect(GlyphText.parse("{NOPE}") == [.plain("{NOPE}")])
+    }
+
+    @Test func everyTokenInTheHintAndLessonTextsIsKnown() {
+        // Every {TOKEN} of the tutorial's and the hints' strings is a glyph (a stray token would show as written)
+        let keys = ["hint_home_pad", "hint_home_ps", "hint_home_keys", "hint_home_remote", "hint_game_info_pad", "hint_game_info_keys",
+                    "hint_game_info_remote", "hint_stream_xbox", "hint_stream_remote", "hint_guide_xbox", "tutorial_move_body_pad",
+                    "tutorial_back_body", "tutorial_info_body_pad", "tutorial_stream_body_xbox", "tutorial_stream_body_remote"]
+        for key in keys {
+            #expect(!GlyphText.parse(L(key)).contains { if case .plain(let s) = $0 { s.contains("{") } else { false } }, "\(key)")
+        }
+    }
+
+    @Test func theTryPillLabelBreaksIntoBalancedLines() {
+        // A label of 10 words, each 10 px with 1 px spaces: at 60 px it takes two lines; the balanced width is the narrowest that keeps two
+        let words = 10
+        func lines(_ width: Double) -> Int { Int((Double(words) * 11 / width).rounded(.up)) }
+        let balanced = TryPill.balancedWidth("x", max: 60) { lines($0) }
+        #expect(lines(balanced) == lines(60))
+        #expect(lines(balanced - 1) > lines(60))
+        // One line stays as wide as it is offered
+        #expect(TryPill.balancedWidth("x", max: 200) { _ in 1 } == 200)
+    }
+}
+
+/// The stream menu's keyboard shortcut (owner, 2026-12-16: Control-Shift-M everywhere, the old chord kept) and the key-name table
+/// (Android `StreamMenuKeyboardTest`), and the tutorial's version (`TutorialStartTest`).
+@MainActor
+@Suite struct StreamMenuKeyboardTests {
+    @Test func theLabelFollowsThePlatformsKeyNames() {
+        #expect(StreamMenuKeyboard.label(.pc) == "Ctrl+Shift+M")
+        #expect(StreamMenuKeyboard.label(.mac) == "Control-Shift-M (\u{2303}\u{21E7}M)")
+        #expect(StreamMenuKeyboard.label() == StreamMenuKeyboard.label(.mac))
+    }
+
+    @Test func namesAndCapsComeFromOneTablePerPlatform() {
+        #expect(ModifierKey.allCases.map { KeyNames.name($0, .pc) } == ["Ctrl", "Alt", "Shift", "Win"])
+        #expect(ModifierKey.allCases.map { KeyNames.name($0, .mac) } == ["Control", "Option", "Shift", "Command"])
+        #expect(StreamMenuKeyboard.caps() == [.key(.control), .key(.shift), .key(.letterM)])
+    }
+
+    @Test func aHintBarNamesTheShortcutAsOneKeyLegend() {
+        #expect(StreamMenuKeyboard.legend(.pc) == "Ctrl+Shift+M")
+        #expect(StreamMenuKeyboard.legend(.mac) == "\u{2303}\u{21E7}M")
+        #expect(KeyCap.streamMenu.symbols.count == 3)
+    }
+
+    @Test func theVersionADeviceHasSeen() {
+        #expect(TutorialStore.versionOf(stored: 0, legacySeen: false) == 0)
+        #expect(TutorialStore.versionOf(stored: 0, legacySeen: true) == 1)
+        #expect(TutorialStore.versionOf(stored: 2, legacySeen: false) == 2)
+        #expect(TutorialStore.versionOf(stored: 2, legacySeen: true) == 2)
+    }
+
+    /// 1.7.0's tutorial (owner, 2026-12-16): a player who finished or skipped the first one sees the new one once.
+    @Test func anUpgradeFromTheFirstTutorialShowsTheNewOneOnce() throws {
+        let defaults = try #require(UserDefaults(suiteName: "TutorialStore-\(UUID().uuidString)"))
+        defaults.set(true, forKey: TutorialStore.key)
+        #expect(!TutorialStore.seen(defaults))
+        #expect(TutorialStore.shouldShow(seen: TutorialStore.seen(defaults), hasProfiles: true, deferForStream: false))
+        TutorialStore.markSeen(defaults)
+        #expect(TutorialStore.seen(defaults))
+        #expect(!TutorialStore.shouldShow(seen: TutorialStore.seen(defaults), hasProfiles: true, deferForStream: false))
+        // A fresh install keeps the first run's own flow (intro, profile, tutorial)
+        #expect(!TutorialStore.shouldShow(seen: false, hasProfiles: false, deferForStream: false))
+        // A start that opens a stream link keeps its own flow
+        #expect(!TutorialStore.shouldShow(seen: false, hasProfiles: true, deferForStream: true))
+    }
+}

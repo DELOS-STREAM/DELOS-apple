@@ -1,0 +1,93 @@
+import DelosData
+import DelosInput
+import Observation
+import SwiftUI
+
+/// The stream's first-use hints (owner, 2026-12-16; Android `StreamHints.android.kt`, `StreamMenuRoot.kt:506`): a second after the
+/// first picture, how the input in hand opens the stream menu (bottom centre) and, on a PlayStation stream, its PS, touchpad and Create
+/// buttons (top start); and the stream menu's own on its first openings (over the Upscaler tile). Each stays until its feature is used
+/// (the stream menu opened, the Upscaler page opened) or it is closed: B, Escape, or the remote's Back where Back is not what it teaches,
+/// which then never reaches the game.
+@MainActor
+@Observable
+final class StreamFirstUseHints {
+    /// The stream's hints shown now, the newest last.
+    private(set) var shown: [(kind: HintKind, content: HintContent)] = []
+    /// The stream menu's hint while it shows (nil: none, or gone for this opening).
+    private(set) var menuHint: HintContent?
+    /// The Upscaler tile as laid out (global points), the menu hint's anchor.
+    var upscalerFrame: CGRect?
+
+    /// The first picture shows: the hints that are due appear (`StreamHints.show`).
+    func streamStarted(input: TutorialInput, device: TutorialDevice, playStation: Bool) {
+        var due: [(kind: HintKind, content: HintContent)] = []
+        if shows(.stream), let content = FirstUseHintTexts.stream(input, device) { due.append((.stream, content)) }
+        if playStation, shows(.playStation), let content = FirstUseHintTexts.playStation(input, device) { due.append((.playStation, content)) }
+        for hint in due where FirstUseHintHost.preview != hint.kind { FirstUseHintStore.shown(hint.kind) }
+        shown.append(contentsOf: due)
+    }
+
+    private func shows(_ kind: HintKind) -> Bool { FirstUseHintHost.preview == kind || FirstUseHintStore.shows(kind) }
+
+    /// [kind] ended: its feature was used, or it was closed.
+    func finish(_ kind: HintKind) {
+        guard shown.contains(where: { $0.kind == kind }) else { return }
+        shown.removeAll { $0.kind == kind }
+        if FirstUseHintHost.preview != kind { FirstUseHintStore.finish(kind) }
+    }
+
+    /// The stream menu opened: the first stream's hint has done its job.
+    func menuOpened() { finish(.stream) }
+
+    /// A command of the stream while the menu is closed: B (and the remote's Back where it is not the hint's lesson) closes the newest
+    /// hint and goes no further (`StreamHints.onKey`).
+    func close(on command: MenuCommand, fromRemote: Bool) -> Bool {
+        guard let newest = shown.last,
+              FirstUseHints.key(command, fromRemote: fromRemote, backIsAction: newest.content.backIsAction) == .close else { return false }
+        finish(newest.kind)
+        return true
+    }
+
+    /// The menu has opened (400 ms ago): its hint shows if the store lets it, Hold for Guide and DELOS Pearl's verdict.
+    func menuShown(input: TutorialInput, device: TutorialDevice, verdict: GpuVerdict?) {
+        guard shows(.streamMenu), let content = FirstUseHintTexts.streamMenu(input, device, verdict: verdict) else { return }
+        if FirstUseHintHost.preview != .streamMenu { FirstUseHintStore.shown(.streamMenu) }
+        menuHint = content
+    }
+
+    /// The menu closed: its hint goes for now (it comes back at the next opening, up to ``FirstUseHints/maxShowings`` times).
+    func menuClosed() { menuHint = nil }
+
+    /// Upscaler opened or the hint closed (B): it ends for good.
+    func endMenuHint() {
+        guard menuHint != nil else { return }
+        menuHint = nil
+        if FirstUseHintHost.preview != .streamMenu { FirstUseHintStore.finish(.streamMenu) }
+    }
+}
+
+/// The stream's hints over the picture (`StreamHints.Hints`) and the stream menu's over the menu (`StreamMenuRoot`'s
+/// `FirstUseHintLayer`). Over the picture the glass blurs the stream itself (Android's own small window with a background blur), with
+/// no dim; over the menu the even stream dim and the Upscaler tile lit.
+struct StreamHintLayers: View {
+    let hints: StreamFirstUseHints
+    let menuOpen: Bool
+    /// The popover or a row's picker is up: the menu's hint waits.
+    let menuBusy: Bool
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        ZStack {
+            if !menuOpen {
+                ForEach(hints.shown, id: \.kind) { hint in
+                    FirstUseHintLayer(content: hint.content, place: hint.kind == .playStation ? .topStart : .bottom, header: .edge, footer: .edge,
+                                      dim: 0) { hints.finish(hint.kind) }
+                }
+            }
+            // Over the Upscaler tile it points at, on every stage (placement by context); the bottom where the tile is not there
+            FirstUseHintLayer(content: menuOpen && !menuBusy ? hints.menuHint : nil,
+                              place: hints.upscalerFrame.map { .above(HintBox($0, scale: stage.scale), corner: StreamDockLayout.tileRadius) } ?? .bottom,
+                              header: .edge, footer: .edge, dim: HintSize.dimStream) { hints.endMenuHint() }
+        }
+    }
+}

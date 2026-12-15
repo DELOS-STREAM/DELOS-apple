@@ -721,9 +721,9 @@ public struct DelosRoot: View {
         _actions = State(initialValue: actions)
         _router = State(initialValue: ShellRouter(navigator: navigator, layers: layers, toasts: toasts, actions: actions))
         if !profiles.isFirstRun && TutorialStore.shouldShow(seen: TutorialStore.seen(), hasProfiles: true, deferForStream: links.pending != nil) {
-            // Someone with profiles who has not seen the tutorial: the welcome film and the tutorial, then the start screen
-            navigator.reset(to: .start, focus: actions.startFocus())
-            navigator.push(.tutorial(replay: true))
+            // A returning player's tutorial (with its intro) is the first screen, profile creation skipped: opening on the start screen
+            // and moving on showed the animated background before the intro's film (owner, 2026-12-15; ShellActivity.android.kt:178)
+            navigator.reset(to: .tutorial(run: .returning), focus: nil)
         } else if !profiles.isFirstRun && !WelcomeIntroStore.needsIntro() {
             navigator.reset(to: .start, focus: actions.startFocus())
             // A start that has not run this benchmark revision opens on the device benchmark, over the start screen (owner,
@@ -760,7 +760,8 @@ public struct DelosRoot: View {
         switch defaults.string(forKey: "DelosScreen") {
         case "intro": navigator.reset(to: .boot, focus: "begin")
         case "create": navigator.push(.createProfile(editing: false), focus: CreateProfileScreen.avatarID(0))
-        case "tutorial" where !profiles.isFirstRun: navigator.push(.tutorial(replay: false))
+        case "tutorial" where !profiles.isFirstRun: navigator.push(.tutorial(run: .first))
+        case "tutorial-returning" where !profiles.isFirstRun: navigator.reset(to: .tutorial(run: .returning), focus: nil)
         case "benchmark" where !profiles.isFirstRun: navigator.push(.deviceBenchmark)
         case "profile" where !profiles.isFirstRun: navigator.openFromNavigation(.profile, focus: "change-avatar")
         default: break
@@ -887,6 +888,8 @@ public struct DelosRoot: View {
                     .opacity(navigator.screenHints.overviewViewer != nil && !navigator.screenHints.overviewViewerControlsVisible ? 0 : 1)
                     .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewerControlsVisible)
                 }
+                // The first-use hint (owner, 2026-12-16): over the screen, under the toast; B closes it first (ShellRouter)
+                FirstUseHintLayer(content: actions.hints.hint?.content, place: actions.hints.hint?.place) { actions.hints.hint?.close() }
                 ZStack {
                     if let portal = actions.connection.portal {
                         PortalOverlay(portal: portal, burst: actions.connection.burst, focus: router.portalFocus, onCancel: { actions.connection.cancel() })
@@ -1271,8 +1274,8 @@ public struct DelosRoot: View {
                 profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions)
         case .phoneKey:
             PhoneKeyScreen(focus: entry.focus, artwork: actions.artwork, toasts: toasts, onBack: { go { navigator.back() } })
-        case .tutorial(let replay):
-            TutorialScreen(replay: replay, focus: entry.focus, actions: actions, appearance: appearance, playback: introPlayback)
+        case .tutorial(let run):
+            TutorialScreen(run: run, focus: entry.focus, actions: actions, appearance: appearance, playback: introPlayback)
         case .deviceBenchmark:
             DeviceBenchmarkScreen(focus: entry.focus, navigator: navigator, actions: actions)
         case .deviceDetails:

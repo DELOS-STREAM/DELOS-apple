@@ -443,30 +443,6 @@
     "uk": "Екран",
     "zh-Hans": "显示"
   },
-  "tutorial_stream_apple_body": {
-    "en": "While you play, tap Guide to open the stream menu: keyboard, performance overlay, bitrate, upscaler and more. The game doesn’t get the press.",
-    "cs": "Během hraní klepni na Guide a otevře se menu streamu: klávesnice, překryv výkonu, datový tok, upscaler a další. Hra stisk nedostane.",
-    "de": "Tippe beim Spielen auf Guide, um das Stream-Menü zu öffnen: Tastatur, Leistungsanzeige, Bitrate, Upscaler und mehr. Das Spiel bekommt den Druck nicht.",
-    "es": "Mientras juegas, toca Guide para abrir el menú de la transmisión: teclado, superposición de rendimiento, tasa de bits, escalador y más. El juego no recibe la pulsación.",
-    "fr": "Pendant que tu joues, appuie brièvement sur Guide pour ouvrir le menu du stream : clavier, overlay de performances, débit, upscaler et plus. Le jeu ne reçoit pas l’appui.",
-    "ja": "プレイ中に Guide をタップするとストリームメニューが開きます：キーボード、パフォーマンス表示、ビットレート、アップスケーラーなど。ゲームにはこの入力は送られません。",
-    "ko": "플레이 중 Guide를 탭하면 스트림 메뉴가 열립니다: 키보드, 성능 오버레이, 비트레이트, 업스케일러 등. 게임에는 이 입력이 전달되지 않습니다.",
-    "pt-BR": "Enquanto joga, toque em Guide para abrir o menu da transmissão: teclado, sobreposição de desempenho, taxa de bits, upscaler e mais. O jogo não recebe o toque.",
-    "uk": "Під час гри натисни Guide, щоб відкрити меню трансляції: клавіатура, накладка продуктивності, бітрейт, апскейлер тощо. Гра цього натискання не отримає.",
-    "zh-Hans": "游戏时轻按 Guide 即可打开串流菜单：键盘、性能叠加层、码率、超分辨率等。游戏不会收到这次按键。"
-  },
-  "tutorial_hold_apple_body": {
-    "en": "Hold Guide for half a second and your PC gets the Guide button: the Steam overlay or the Game Bar.",
-    "cs": "Podrž Guide půl vteřiny a tvoje PC dostane tlačítko Guide: překryv Steamu nebo Herní panel.",
-    "de": "Halte Guide eine halbe Sekunde gedrückt, dann bekommt dein PC die Guide-Taste: das Steam-Overlay oder die Game Bar.",
-    "es": "Mantén Guide medio segundo y tu PC recibe el botón Guide: la superposición de Steam o la Game Bar.",
-    "fr": "Maintiens Guide une demi-seconde et ton PC reçoit le bouton Guide : l’overlay Steam ou la Game Bar.",
-    "ja": "Guide を0.5秒長押しすると、PC に Guide ボタンが送られます：Steam オーバーレイまたは Game Bar。",
-    "ko": "Guide를 0.5초 동안 누르고 있으면 PC가 Guide 버튼을 받습니다: Steam 오버레이 또는 Game Bar.",
-    "pt-BR": "Segure Guide por meio segundo e o seu PC recebe o botão Guide: a sobreposição do Steam ou a Game Bar.",
-    "uk": "Утримуй Guide пів секунди, і твій ПК отримає кнопку Guide: оверлей Steam або Game Bar.",
-    "zh-Hans": "按住 Guide 半秒，电脑就会收到 Guide 键：Steam 叠加界面或 Game Bar。"
-  },
   "tutorial_stream_buttons_body": {
     "en": "While you play, press %1$@ together, then release the buttons to open the stream menu: keyboard, performance overlay, bitrate and more.",
     "cs": "Během hraní stiskni %1$@ současně a pak tlačítka pusť, otevře se menu streamu: klávesnice, překryv výkonu, datový tok a další.",
@@ -478,18 +454,6 @@
     "pt-BR": "Enquanto joga, pressione %1$@ juntos e solte os botões para abrir o menu da transmissão: teclado, sobreposição de desempenho, taxa de bits e mais.",
     "uk": "Під час гри натисни %1$@ разом, а потім відпусти кнопки, щоб відкрити меню трансляції: клавіатура, накладка продуктивності, бітрейт тощо.",
     "zh-Hans": "游戏时同时按下 %1$@，然后松开按键，即可打开串流菜单：键盘、性能叠加层、码率等。"
-  },
-  "tutorial_stream_touch_apple_body": {
-    "en": "While you play, swipe up from the bottom edge of the screen to open the stream menu.",
-    "cs": "Během hraní přejeď prstem nahoru od spodního okraje obrazovky a otevře se menu streamu.",
-    "de": "Wische beim Spielen vom unteren Bildschirmrand nach oben, um das Stream-Menü zu öffnen.",
-    "es": "Mientras juegas, desliza hacia arriba desde el borde inferior de la pantalla para abrir el menú de la transmisión.",
-    "fr": "Pendant que tu joues, balaie vers le haut depuis le bord inférieur de l’écran pour ouvrir le menu du stream.",
-    "ja": "プレイ中に画面の下端から上にスワイプすると、ストリームメニューが開きます。",
-    "ko": "플레이 중 화면 아래쪽 가장자리에서 위로 스와이프하면 스트림 메뉴가 열립니다.",
-    "pt-BR": "Enquanto joga, deslize para cima a partir da borda inferior da tela para abrir o menu da transmissão.",
-    "uk": "Під час гри проведи вгору від нижнього краю екрана, щоб відкрити меню трансляції.",
-    "zh-Hans": "游戏时从屏幕底部边缘向上轻扫，即可打开串流菜单。"
   },
   "stats_overlay_audio_delay": {
     "en": "Audio delay",
@@ -646,18 +610,6 @@
     "pt-BR": "Abrir Ajustes",
     "uk": "Відкрити Параметри",
     "zh-Hans": "打开设置"
-  },
-  "tutorial_ps_buttons_apple_body": {
-    "en": "A handheld has no touchpad or Create button. On a PlayStation stream, Select and Guide stand in for them.",
-    "cs": "Handheld nemá touchpad ani tlačítko Vytvořit. Ve streamu z PlayStation je zastoupí Select a Guide.",
-    "de": "Ein Handheld hat weder Touchpad noch Erstellen-Taste. Bei einem PlayStation-Stream übernehmen Select und Guide diese Funktionen.",
-    "es": "Una consola portátil no tiene panel táctil ni botón Crear. En un stream de PlayStation, Select y Guide los sustituyen.",
-    "fr": "Une console portable n’a ni pavé tactile ni bouton Créer. Dans un stream PlayStation, Select et Guide les remplacent.",
-    "ja": "携帯ゲーム機にはタッチパッドやクリエイトボタンがありません。PlayStationのストリームでは、セレクトと Guide で代用できます。",
-    "ko": "휴대용 게임기에는 터치패드나 만들기 버튼이 없어요. PlayStation 스트림에서는 셀렉트와 Guide가 대신해요.",
-    "pt-BR": "Um portátil não tem touchpad nem botão Criar. Em um stream do PlayStation, Select e Guide fazem esse papel.",
-    "uk": "Портативна консоль не має сенсорної панелі чи кнопки Створити. У стрімі з PlayStation їх замінюють Select і Guide.",
-    "zh-Hans": "掌机没有触摸板或 创建 按键。在 PlayStation 串流中，选择键和 Guide 会代替它们。"
   },
   "settings_native_edge_blur_description_apple": {
     "en": "Rows, lists and menus that continue past their edge blur softly as they fade out. Always off in Low Power Mode and with Animations set to Reduced or the system's Reduce Motion on.",
