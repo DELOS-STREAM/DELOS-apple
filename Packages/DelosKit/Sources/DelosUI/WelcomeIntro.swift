@@ -1,5 +1,27 @@
 import DelosData
+import DelosInput
 import SwiftUI
+
+/// What the welcome asks for to begin (Android `WelcomePrompt`, owner 2026-12-16: a TV said "Press A or tap the screen"): a TV, or a
+/// device without a touch screen, only its input's press; a touch screen with no controller in use only the tap; with one, both.
+enum WelcomePrompt: Equatable {
+    case press, tap, both
+
+    static func of(tv: Bool, touchscreen: Bool, kind: InputKind) -> WelcomePrompt {
+        if tv || !touchscreen { return .press }
+        return kind == .touch ? .tap : .both
+    }
+
+    /// A's glyph for [kind] (Android `Glyph.forKind`): the pad's (a TV remote's key drawn by ``GlyphButton``), Return, the click, the tap.
+    static func pressButton(_ kind: InputKind) -> HintButton {
+        switch kind {
+        case .controller: .pad(.south)
+        case .keyboard: KeyCap.of(.pad(.south)).map { .key($0) } ?? .pad(.south)
+        case .pointer: .click
+        case .touch: .tap
+        }
+    }
+}
 
 /// One continuous film: gathering dust on black, the ring, the opening wave, then the welcome and prompt.
 struct WelcomeIntro: View {
@@ -117,10 +139,26 @@ struct WelcomeIntro: View {
                 .modifier(IntroRise(time: time, start: IntroTimeline.tagline, rise: stage.px(18)))
             FocusItem(id: "begin", model: focus, clickCue: nil, action: begin) { _ in
             HStack(spacing: stage.px(14)) {
-                GlyphButton(button: .pad(.south), size: 46)
-                Text(L("tutorial_press_a"))
-                GlyphButton(button: .tap, size: 46)
-                Text(L("tutorial_tap_screen"))
+                let kind = ControllerGlyphs.shared.kind
+                switch WelcomePrompt.of(tv: TutorialHardware.tv, touchscreen: TutorialHardware.touchscreen, kind: kind) {
+                case .both:
+                    GlyphButton(button: .pad(.south), size: 46)
+                    Text(L("tutorial_press_a"))
+                    GlyphButton(button: .tap, size: 46)
+                    Text(L("tutorial_tap_screen"))
+                case .tap:
+                    GlyphButton(button: .tap, size: 46)
+                    Text(L("welcome_tap_begin"))
+                case .press:
+                    // "Press [OK] to begin": the glyph where the language puts its key; the remote's key, Return or the click as the
+                    // input is (WelcomeIntro.kt)
+                    let parts = L("welcome_press_begin", "\u{0}").components(separatedBy: "\u{0}")
+                    let before = parts.first?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let after = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : ""
+                    if !before.isEmpty { Text(before) }
+                    GlyphButton(button: WelcomePrompt.pressButton(kind), size: 46)
+                    if !after.isEmpty { Text(after) }
+                }
             }
             .font(DelosFonts.figtree(stage.tpx(28), .medium))
             .foregroundStyle(colors.text2.color)

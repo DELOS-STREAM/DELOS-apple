@@ -231,6 +231,14 @@ struct TutorialCovers: View {
             .animation(Motion.spring(Motion.focus), value: focused)
         }
         .focusingOnFirstTap()
+        #if os(tvOS)
+        // The Siri Remote's Down (a click or a swipe, the simulator's virtual remote too) goes to the focus engine, which has nothing
+        // below the cover; the router forwards only Left and Right, so Down never reached the lesson (owner, 2026-12-16). Down on the
+        // cover is Game info in its step, as a controller's Down is (TutorialScreen.handle)
+        .onMoveCommand { direction in
+            if direction == .down { openInfo() }
+        }
+        #endif
         // A finger pulls Game info up from the cover, as on Home
         .modifier(TutorialDrag(enabled: goal == .info && input == .touch, minimumDistance: 10, simultaneous: true, changed: { d in
             pull = min(d.translation.height, 0) * 0.5
