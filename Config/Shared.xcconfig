@@ -38,6 +38,9 @@ INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
 // The Kishi driver's file name in this configuration (KishiDriver.xcconfig names it after its bundle id); the app's
 // Embed Kishi driver phase copies it into SystemExtensions
 DELOS_KISHI_DRIVER = $(PRODUCT_BUNDLE_IDENTIFIER).kishidriver.dext
+// NO leaves the driver out: its DriverKit and USB entitlements work in development builds, but TestFlight and the App Store
+// need Apple's approval of them first (requested 2026-12-16). A TestFlight archive passes DELOS_EMBED_KISHI_DRIVER=NO until then.
+DELOS_EMBED_KISHI_DRIVER = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 // The full-screen and status bar keys are iOS and iPadOS keys; the Apple TV build does not carry them
