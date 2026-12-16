@@ -410,6 +410,9 @@ private struct ResultTitle: View {
             .tracking(-stage.tpx(size) * 0.01)
             .foregroundStyle(colors.text.color)
             .multilineTextAlignment(start ? .leading : .center)
+            // Its own width, never a truncated "hoto…": while the slides moved under a finger the title flickered between its
+            // whole width and a narrower proposal (owner, 2026-12-16, iPhone 14 Pro Max). The layout choice keeps the room for it.
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityAddTraits(.isHeader)
     }
 }
