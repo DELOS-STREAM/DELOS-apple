@@ -78,9 +78,10 @@ struct GlassShape<S: Shape>: View {
             share = 0.1
         } else {
             // Clear glass: the background shows through (its lines stay visible) with the system's lensing and highlights,
-            // and the tint over it gives the text its contrast
+            // and the tint over it gives the text its contrast (owner, 2026-12-16: 0.55 / 0.4 left the text hard to read; the
+            // lensing stays, only the tint is denser)
             base = .clear
-            share = role == .panel ? 0.55 : 0.4
+            share = role == .panel ? 0.85 : 0.65
         }
         if let override = self.share { share = override }
         return (interactive(base), share > 0 ? tint.opacity(tint.alpha * share) : nil)
