@@ -322,7 +322,9 @@ struct DockGlass: View {
 
     var body: some View {
         GlassShape(RoundedRectangle(cornerRadius: radius, style: .continuous),
-                   tint: RGBA(red: 10 / 255, green: 16 / 255, blue: 32 / 255, alpha: 0.20), role: .panel, share: 1)
+                   // 0.5, not Android's 0.20: Android blurs the picture under its dock 40 px, clear Liquid Glass hardly does, and
+                   // over a bright screenshot the dock's text could not be read (owner's iPhone, 2026-12-16)
+                   tint: RGBA(red: 10 / 255, green: 16 / 255, blue: 32 / 255, alpha: 0.5), role: .panel, share: 1)
             .environment(\.colorScheme, .dark)
     }
 }
