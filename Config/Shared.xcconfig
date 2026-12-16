@@ -33,6 +33,11 @@ INFOPLIST_KEY_NSLocalNetworkUsageDescription = DELOS uses the local network to f
 INFOPLIST_KEY_NSMicrophoneUsageDescription = DELOS uses the microphone for voice chat on your PlayStation when you turn it on in the PlayStation settings.
 INFOPLIST_KEY_CFBundleDisplayName = DELOS
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.games
+// Only standard encryption (TLS, the stream's AES), exempt from export documentation; the same answer Moonlight for iOS gives (its commit fc08a7ee)
+INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
+// The Kishi driver's file name in this configuration (KishiDriver.xcconfig names it after its bundle id); the app's
+// Embed Kishi driver phase copies it into SystemExtensions
+DELOS_KISHI_DRIVER = $(PRODUCT_BUNDLE_IDENTIFIER).kishidriver.dext
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 // The full-screen and status bar keys are iOS and iPadOS keys; the Apple TV build does not carry them

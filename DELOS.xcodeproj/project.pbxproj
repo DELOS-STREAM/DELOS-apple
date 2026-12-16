@@ -10,7 +10,6 @@
 		D00000000000000000042001 /* DelosUI in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000043001 /* DelosUI */; };
 		D00000000000000000042002 /* DelosShelf in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000043002 /* DelosShelf */; };
 		D00000000000000000042003 /* DELOSTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D00000000000000000041005 /* DELOSTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		D00000000000000000042004 /* DELOSKishiDriver.dext in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = D00000000000000000041008 /* DELOSKishiDriver.dext */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -40,17 +39,6 @@
 				D00000000000000000042003 /* DELOSTopShelf.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		D00000000000000000054002 /* Embed System Extensions */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "$(SYSTEM_EXTENSIONS_FOLDER_PATH)";
-			dstSubfolderSpec = 16;
-			files = (
-				D00000000000000000042004 /* DELOSKishiDriver.dext in Embed System Extensions */,
-			);
-			name = "Embed System Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -145,7 +133,7 @@
 				D00000000000000000046001 /* Frameworks */,
 				D00000000000000000052001 /* Resources */,
 				D00000000000000000054001 /* Embed Foundation Extensions */,
-				D00000000000000000054002 /* Embed System Extensions */,
+				D00000000000000000054003 /* Embed Kishi driver */,
 			);
 			buildRules = (
 			);
@@ -265,6 +253,30 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		D00000000000000000054003 /* Embed Kishi driver */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/../$(CONFIGURATION)-driverkit/$(DELOS_KISHI_DRIVER)",
+			);
+			name = "Embed Kishi driver";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(SYSTEM_EXTENSIONS_FOLDER_PATH)/$(DELOS_KISHI_DRIVER)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The Kishi driver (target DELOSKishiDriver) goes into the iPhone and iPad app's SystemExtensions folder. A copy phase\n# cannot do it: the dext is named after its bundle id, which differs between Debug and Release, and Xcode names an\n# embedded product from its Debug settings, so a Release build or archive looked for the .debug dext (2026-12-16).\n# DELOS_KISHI_DRIVER (Shared.xcconfig) is the dext's name in this configuration; the dext keeps its own signature.\ncase \"$PLATFORM_NAME\" in iphoneos|iphonesimulator) ;; *) exit 0 ;; esac\nsrc=\"$BUILT_PRODUCTS_DIR/../$CONFIGURATION-driverkit/$DELOS_KISHI_DRIVER\"\ndst=\"$TARGET_BUILD_DIR/$SYSTEM_EXTENSIONS_FOLDER_PATH/$DELOS_KISHI_DRIVER\"\n[ -d \"$src\" ] || { echo \"error: the Kishi driver $src was not built\"; exit 1; }\nrm -rf \"$dst\"\nmkdir -p \"$(dirname \"$dst\")\"\nditto \"$src\" \"$dst\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		D00000000000000000053001 /* Sources */ = {
