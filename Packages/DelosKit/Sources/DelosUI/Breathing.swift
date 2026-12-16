@@ -356,15 +356,23 @@ private struct BreathingLayout: Layout {
 
     private func spaces(_ plan: BreathingPlan) -> [Double] { plan.rests.map { ($0 * unit).rounded(.up) } }
 
+    /// The children's sizes: a column offers each its own width, so a child that wraps (the overview's ratings, a tag flow) is
+    /// measured at the lines it is drawn in. Measured unbounded, the ratings counted one line, were placed at that line's width,
+    /// wrapped the age badge to a second line in placement and ran under Play (owner's Mac, 2026-12-16).
+    private func measure(_ subviews: Subviews, width: CGFloat?) -> [CGSize] {
+        let offer = horizontal || width == nil || !(width?.isFinite ?? false) ? ProposedViewSize.unspecified : ProposedViewSize(width: width, height: nil)
+        return subviews.map { $0.sizeThatFits(offer) }
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let sizes = measure(subviews, width: proposal.width)
         let main = (horizontal ? sizes.map(\.width) : sizes.map(\.height)).reduce(0, +) + spaces(plan(sizes, subviews)).reduce(0, +)
         let cross = (horizontal ? sizes.map(\.height) : sizes.map(\.width)).max() ?? 0
         return horizontal ? CGSize(width: main, height: cross) : CGSize(width: cross, height: main)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let sizes = measure(subviews, width: bounds.width)
         // Read here, in placement: a frame of the breath places the children again
         let plan = plan(sizes, subviews)
         let spaces = spaces(plan)

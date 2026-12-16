@@ -435,7 +435,13 @@ struct RatingsFlow: Layout {
     var lineGap: CGFloat
 
     private func arrange(_ width: CGFloat, _ subviews: Subviews) -> (sizes: [CGSize], lines: [Range<Int>], heights: [CGFloat]) {
-        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil)) }
+        // Each item at its own (ideal) size, capped at the row: the same lines whatever width the flow is measured and then placed
+        // at. Offered the row's width, an item measured differently in measuring and in placing, the flow counted one line and
+        // drew two, and the age badge ran under Play (owner's Mac and iPad, 2026-12-16)
+        let sizes = subviews.map { s -> CGSize in
+            let ideal = s.sizeThatFits(.unspecified)
+            return width.isFinite && ideal.width > width ? s.sizeThatFits(ProposedViewSize(width: width, height: nil)) : ideal
+        }
         let lines = OverviewRatingsFit.lines(width: Double(width), widths: sizes.map { Double($0.width) }, gap: Double(gap))
         let heights = lines.map { line in line.map { sizes[$0].height }.max() ?? 0 }
         return (sizes, lines, heights)
