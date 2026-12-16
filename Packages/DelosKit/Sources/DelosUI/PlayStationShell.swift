@@ -166,11 +166,14 @@ enum WorldSwipe {
         return raw
     }
 
-    /// The page a swipe let go at [position] settles on: the nearer one, or where a fling carries it: a finger still moving
-    /// fast enough to cover half a page more ([predictedDx]) settles on the page in its direction (left: PlayStation).
-    static func target(position: Double, predictedDx: Double, width: Double) -> Bool {
-        if width > 0, abs(predictedDx) > width / 2 { return predictedDx < 0 }
-        return position >= 0.5
+    /// The page (true: PlayStation) a swipe that began on [from] and was let go at [position] settles on (Android
+    /// `StartWorldSwipe.target`): a flick whose coast ([predictedDx], about half a second of motion) covers 0.15 of a page goes its
+    /// way (Android: 0.3 of a page a second); otherwise a drag of a fifth of a page turns it and a shorter one goes back
+    /// (owner, 2026-12-16: half a page was far too much).
+    static func target(from: Bool, position: Double, predictedDx: Double, width: Double) -> Bool {
+        if width > 0, abs(predictedDx) > width * 0.15 { return predictedDx < 0 }
+        let moved = position - (from ? 1 : 0)
+        return abs(moved) >= 0.2 - 1e-9 ? moved > 0 : from
     }
 }
 

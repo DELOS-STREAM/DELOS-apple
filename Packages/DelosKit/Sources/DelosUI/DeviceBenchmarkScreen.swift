@@ -92,7 +92,7 @@ struct DeviceBenchmarkScreen: View {
                         // The two slides lie side by side and `slidePosition` (in slides: 0 the result, 1 the device) places them.
                         // Touch drags it with the finger like the start screen's PC | PlayStation swipe (owner, 2026-12-16; Android
                         // DeviceBenchmarkScreen.kt `DonePage`), rubber-banded past the ends, and a let-go swipe settles by
-                        // WorldSwipe.target (half a slide or a flick); L1 / R1 and the dots glide it on the gallery's 260 ms curve.
+                        // WorldSwipe.target (a fifth of a slide or a flick); L1 / R1 and the dots glide it on the gallery's 260 ms curve.
                         ZStack(alignment: .top) {
                             ForEach(0..<DeviceBenchmarkSlideDots.count, id: \.self) { index in
                                 // Only the slides in view: the one shown, and its neighbour while the slides move
@@ -164,7 +164,7 @@ struct DeviceBenchmarkScreen: View {
             }
             .onEnded { value in
                 guard slideDragging else { return }
-                let target = WorldSwipe.target(position: slidePosition, predictedDx: value.predictedEndTranslation.width - value.translation.width, width: slideWidth) ? 1 : 0
+                let target = WorldSwipe.target(from: slide == 1, position: slidePosition, predictedDx: value.predictedEndTranslation.width - value.translation.width, width: slideWidth) ? 1 : 0
                 slideDragging = false
                 withAnimation(reducedMotion ? .easeOut(duration: 0.1) : target == slide ? .spring(response: 0.35, dampingFraction: 0.85) : .timingCurve(0.2, 0, 0, 1, duration: 0.26)) {
                     slidePosition = Double(target)

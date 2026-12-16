@@ -785,7 +785,8 @@ private struct ResultPagerCard: View, Animatable {
             .frame(minHeight: stage.px(56))
             if table.twoRanges {
                 PagerRow(fit: fit, count: count, turn: turn, vertical: 0) {
-                    EmptyView()
+                    // A real view: an EmptyView drops its frame, so the first column took no width and SDR / HDR slid one column left
+                    Color.clear.frame(height: 0)
                 } cell: { _ in
                     HStack(spacing: 0) {
                         ForEach(ranges, id: \.self) { ResultTag(text: $0, small: true).frame(width: stage.px(fit.column), alignment: .leading) }

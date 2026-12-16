@@ -168,7 +168,7 @@ struct StartScreen: View {
             .onEnded { value in
                 swipeRefused = false
                 guard let position = playStation.swipe, !swipeSettling else { return }
-                settleSwipe(to: WorldSwipe.target(position: position,
+                settleSwipe(to: WorldSwipe.target(from: playStation.active, position: position,
                                                   predictedDx: value.predictedEndTranslation.width - value.translation.width, width: width))
             }
     }
