@@ -11,8 +11,9 @@ import SwiftUI
 ///
 /// How it is drawn: SwiftUI's `layerEffect` with the stitchable Metal shader `delosEdgeDissolve` (EdgeDissolve.metal), twice,
 /// across and then along the fade: Android's `DissolveBackend.SHADER` on every Apple system (iOS, iPadOS and macOS alike, not
-/// the system's own scroll edge effect, which differs by version). The plain fade on Apple TV, in Low Power Mode and with
-/// reduced motion (the profile's Animations or the system's Reduce Motion), as Android's TV, Battery Saver and reduced motion.
+/// the system's own scroll edge effect, which differs by version), Apple TV included: Android's TV draws the plain fade because
+/// its boxes are slow, an Apple TV is not (owner, 2026-12-16). The plain fade in Low Power Mode and with reduced motion (the
+/// profile's Animations or the system's Reduce Motion), as Android's Battery Saver and reduced motion.
 /// A row at rest is not drawn again: the effect runs when its content changes (a scroll, an animation).
 enum EdgeDissolve {
     /// The kernel's reach: 3 σ on each side (`EdgeDissolve.REACH`).
@@ -22,30 +23,20 @@ enum EdgeDissolve {
     /// The layer a dissolving ``FocusItem`` keeps around itself, stage pixels: its focus ring, glow and scale-up.
     static let focusRoom = 60.0
 
-    /// The device can draw the dissolve, so Settings offers its row: everywhere but Apple TV (a TV always draws the plain
-    /// fade, NativeSettings.kt:314; docs/gui/PERFORMANCE.md of DELOS for Android).
-    static var offered: Bool {
-        #if os(tvOS)
-        false
-        #else
-        true
-        #endif
-    }
-
     /// The blur this interface draws at a fade's outer end, stage pixels (0: the plain fade): the profile's [setting], unless
-    /// the device cannot ([offered]), Low Power Mode is on or motion is reduced (`EdgeFadeNode.sigma`, EdgeDissolve.kt:308-319,
-    /// and `dissolveDeviceBlock`, EdgeDissolveEffects.android.kt:37-44).
-    static func sigma(_ setting: EdgeBlur, offered: Bool = offered, lowPower: Bool, reducedMotion: Bool) -> Double {
-        guard offered, !lowPower, !reducedMotion else { return 0 }
+    /// Low Power Mode is on or motion is reduced (`EdgeFadeNode.sigma`, EdgeDissolve.kt:308-319, and `dissolveDeviceBlock`,
+    /// EdgeDissolveEffects.android.kt:37-44; Android's TV block is not ported).
+    static func sigma(_ setting: EdgeBlur, lowPower: Bool, reducedMotion: Bool) -> Double {
+        guard !lowPower, !reducedMotion else { return 0 }
         return setting.sigma
     }
 }
 
 extension EnvironmentValues {
     /// The edge blur of this interface in stage pixels at a fade's outer end, 0 for the plain fade (`LocalEdgeBlur`,
-    /// EdgeDissolve.kt:116): ``EdgeDissolve/sigma(_:offered:lowPower:reducedMotion:)`` of the profile's appearance, set by
+    /// EdgeDissolve.kt:116): ``EdgeDissolve/sigma(_:lowPower:reducedMotion:)`` of the profile's appearance, set by
     /// ``DelosRoot``.
-    @Entry var edgeBlur = EdgeDissolve.offered ? EdgeBlur.soft.sigma : 0
+    @Entry var edgeBlur = EdgeBlur.soft.sigma
 }
 
 /// The fade's zones in points from each edge (`FadeZones`, EdgeDissolve.kt:163).

@@ -1,7 +1,7 @@
 import Testing
 @testable import DelosUI
 
-/// Anchored rows (Android `AnchorRowTest`): a held arrow glides on the library filter's spring (``GlideSpring/Pace/list``) without
+/// Anchored rows (Android `AnchorRowTest`): a held arrow glides on the library filter's spring (``GlideSpring``) without
 /// stopping and lands exactly on the anchor, the glide aims no further than the row's end (``ScrollGlide/glide(to:unit:)`` clamps
 /// its target), and a long press's menu opens where the cover will rest (``AnchorRow/menuRest(asked:laidOut:restAtLayout:restNow:frames:)``).
 @Suite struct AnchorRowTests {
@@ -10,7 +10,7 @@ import Testing
     private struct FakeRow {
         let gap: Double, items: Int, end: Double
         var position = 0.0
-        var spring = GlideSpring(pace: .list)
+        var spring = GlideSpring()
 
         mutating func anchor(_ index: Int) {
             let target = min(max(Double(index) * gap, 0), end)

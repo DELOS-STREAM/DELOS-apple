@@ -963,8 +963,7 @@ public struct DelosRoot: View {
         }
         .environment(\.playStationLauncher, NavigatorPlayStationLauncher(navigator: navigator))
         .environment(\.reducedMotion, systemReduceMotion || appearance.reducedMotion)
-        // Settings → Appearance → Edge blur, off on Apple TV, in Low Power Mode and with reduced motion (`LocalEdgeBlur`,
-        // ShellHost.kt:100)
+        // Settings → Appearance → Edge blur, off in Low Power Mode and with reduced motion (`LocalEdgeBlur`, ShellHost.kt:100)
         .environment(\.edgeBlur, EdgeDissolve.sigma(appearance.edgeBlur, lowPower: lowPower,
                                                     reducedMotion: systemReduceMotion || appearance.reducedMotion))
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in

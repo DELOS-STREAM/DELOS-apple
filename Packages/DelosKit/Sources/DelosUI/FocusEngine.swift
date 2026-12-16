@@ -506,7 +506,7 @@ struct FocusScroll<Content: View>: View {
     var anchor: Double?
     @ViewBuilder let content: () -> Content
     @State private var reveal = FocusReveal()
-    @State private var glide = ScrollGlide(pace: .list)
+    @State private var glide = ScrollGlide()
     @State private var position = ScrollPosition()
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.stage) private var stage
@@ -811,7 +811,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
         let item = content(focused)
             // Every item's press, the same squeeze whatever its own focus look (docs/ARCHITECTURE.md, "Press and hover")
             .pressLook(pressed)
-            // In a scroll view's faded edge the item dissolves (``EdgeDissolve``; Apple TV keeps the plain fade)
+            // In a scroll view's faded edge the item dissolves (``EdgeDissolve``)
             .edgeDissolveItem(room: EdgeDissolve.focusRoom)
             .onGeometryChange(for: FocusItemGeometry.self) { FocusItemGeometry($0) } action: { geometry in
                 model.register(AnyHashable(id), frame: geometry.frame, moves: moves, menu: menu, cue: clickCue, clip: geometry.clip,

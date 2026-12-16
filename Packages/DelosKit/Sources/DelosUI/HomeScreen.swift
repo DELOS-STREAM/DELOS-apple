@@ -974,12 +974,8 @@ struct GameLibrary: View {
             #endif
             .onChange(of: focusedIndex) { old, now in
                 guard let now else { return }
-                // Which way the title and the info row slide: along the focus's move, not with reduced motion or on a TV
-                #if os(tvOS)
-                infoTravel = 0
-                #else
+                // Which way the title and the info row slide: along the focus's move, not with reduced motion
                 infoTravel = Motion.infoTravel(from: old ?? -1, to: now, slides: !reduceMotion)
-                #endif
                 lastIndex = now
                 actions.rememberHomeGame(hostID: hostID, appID: apps[now].id)
                 // One focus step, one scroll target: this is the only thing that scrolls the row besides the player's own
@@ -1375,7 +1371,7 @@ struct LogoArt: View {
 private struct TitleEntrance: ViewModifier {
     let key: String
     let reduced: Bool
-    /// From the side the focus moved to, like the info row; from the right when it is not known (the first title) and on a TV.
+    /// From the side the focus moved to, like the info row; from the right when it is not known (the first title).
     var travel = 0
     @State private var progress = 0.0
     @Environment(\.stage) private var stage

@@ -5,27 +5,15 @@ import SwiftUI
 /// the previous item peeks in through the start fade; at the end the row stops by itself with the last item resting before
 /// the end padding.
 ///
-/// Off a TV the glide is the library filter's spring (``GlideSpring/Pace/list``, Android `ListScrollDriver` through
-/// `FocusScroller`; owner, 2026-12-15): a step adds its distance to what the running glide still has to go and keeps its
-/// speed, so holding an arrow glides on at a steady pace and slows down softly at the last item; ``ScrollGlide`` aims no
-/// further than the row's end (Android `AnchorRow.aim`), so it lands there instead of stopping hard. A TV keeps the short
-/// step (Android `AnchorRow.Glide`, 200 ms; Apple's spring settling in 250 ms keeps the row's speed across steps).
+/// The glide is the library filter's spring (``GlideSpring``'s lists' pace, Android `ListScrollDriver` through `FocusScroller`;
+/// owner, 2026-12-15): a step adds its distance to what the running glide still has to go and keeps its speed, so holding an
+/// arrow glides on at a steady pace and slows down softly at the last item; ``ScrollGlide`` aims no further than the row's end
+/// (Android `AnchorRow.aim`), so it lands there instead of stopping hard. Apple TV glides the same: Android's TV keeps the short
+/// `AnchorRow.Glide` step for its slow boxes, which an Apple TV is not (owner, 2026-12-16).
 ///
 /// Android's `AnchorRow.reach` (5f9b7dffc: a step to an item a lazy row has not laid out) has no Apple counterpart: every
 /// Apple anchored row targets its items by their computed place, laid out or not.
 enum AnchorRow {
-    /// A TV's focus step: settles within 2 % in 250 ms.
-    static let tvPace = GlideSpring.Pace.fixed(settle: 0.25)
-
-    /// The focus steps' spring: the filter's off a TV, ``tvPace`` on one.
-    static var pace: GlideSpring.Pace {
-        #if os(tvOS)
-        tvPace
-        #else
-        .list
-        #endif
-    }
-
     /// How far (points, forward positive) the row still glides past where a long-pressed item of it is drawn now, so its
     /// context menu opens at once where the item comes to rest (its frame moved back by that); nil: wait a frame (Android
     /// `AnchorRow.menuRest`). [asked]: the row has taken the press's focus step; [laidOut]: the item has been laid out since,
@@ -50,7 +38,7 @@ enum AnchorRow {
 /// steps it has taken, so a long press can tell that its own step has been taken (``View/anchoredRow(_:)``).
 @MainActor
 final class RowAnchor {
-    let glide = ScrollGlide(pace: AnchorRow.pace)
+    let glide = ScrollGlide()
 
     /// Focus steps taken so far (``anchor(at:unit:reduced:)`` calls).
     private(set) var steps = 0

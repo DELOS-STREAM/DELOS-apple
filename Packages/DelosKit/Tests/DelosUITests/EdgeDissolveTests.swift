@@ -80,15 +80,14 @@ import Testing
         #expect(EdgeDissolve.strips(fade.zones, length: 688, sigma: 8).start == nil)
     }
 
-    /// Off, Apple TV, Low Power Mode and reduced motion draw the plain fade (`EdgeFadeNode.sigma`, `dissolveDeviceBlock`); Soft and
-    /// Strong are 8 and 16 stage px.
+    /// Off, Low Power Mode and reduced motion draw the plain fade (`EdgeFadeNode.sigma`, `dissolveDeviceBlock`; Android's TV
+    /// block is not ported, owner 2026-12-16); Soft and Strong are 8 and 16 stage px.
     @Test func theDissolveIsOffWhereAndroidsIs() {
-        #expect(EdgeDissolve.sigma(.soft, offered: true, lowPower: false, reducedMotion: false) == 8)
-        #expect(EdgeDissolve.sigma(.strong, offered: true, lowPower: false, reducedMotion: false) == 16)
-        #expect(EdgeDissolve.sigma(.off, offered: true, lowPower: false, reducedMotion: false) == 0)
-        #expect(EdgeDissolve.sigma(.strong, offered: false, lowPower: false, reducedMotion: false) == 0)
-        #expect(EdgeDissolve.sigma(.strong, offered: true, lowPower: true, reducedMotion: false) == 0)
-        #expect(EdgeDissolve.sigma(.strong, offered: true, lowPower: false, reducedMotion: true) == 0)
+        #expect(EdgeDissolve.sigma(.soft, lowPower: false, reducedMotion: false) == 8)
+        #expect(EdgeDissolve.sigma(.strong, lowPower: false, reducedMotion: false) == 16)
+        #expect(EdgeDissolve.sigma(.off, lowPower: false, reducedMotion: false) == 0)
+        #expect(EdgeDissolve.sigma(.strong, lowPower: true, reducedMotion: false) == 0)
+        #expect(EdgeDissolve.sigma(.strong, lowPower: false, reducedMotion: true) == 0)
     }
 }
 

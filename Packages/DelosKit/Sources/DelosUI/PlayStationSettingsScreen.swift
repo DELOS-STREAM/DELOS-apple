@@ -554,9 +554,7 @@ struct PlayStationSettingsScreen: View {
 
     private func row(_ key: String) -> SettingRow? {
         switch key {
-        case AppearanceForm.edgeBlur:
-            let form = AppearanceForm(appearance: appearance)
-            return form.offersEdgeBlur ? form.edgeBlurRow : nil
+        case AppearanceForm.edgeBlur: return AppearanceForm(appearance: appearance).edgeBlurRow
         case "ps_auto_bitrate": return toggle(key, "ps_settings_auto_bitrate_title", "ps_settings_auto_bitrate_description")
         case "ps_unlock_bitrate":
             var row = toggle(key, "ps_settings_unlock_bitrate_title", "ps_settings_unlock_bitrate_description")

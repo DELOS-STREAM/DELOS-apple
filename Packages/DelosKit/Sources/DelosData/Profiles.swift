@@ -157,10 +157,6 @@ public final class ProfileStore {
             onScreenControls.copy(from: current.id, into: profile.id)
             startups.save(startups.load(profile: current.id), profile: profile.id)
             specialKeys.copy(from: current.id, to: profile.id)
-        } else {
-            #if os(tvOS)
-            appearance.save(.televisionDefaults, profile: profile.id)
-            #endif
         }
         save(Profiles(all: profiles.all + [profile], currentID: profile.id))
         return profile

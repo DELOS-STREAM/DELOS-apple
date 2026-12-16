@@ -9,7 +9,8 @@ import SwiftUI
 /// with OK. L1 / R1 (or a dot) move between the slides, L2 / R2 the result's frame rate; B (Menu on the Siri Remote) skips from
 /// either slide (a run in progress stops); OK and B go back where the page was opened from. Once shown, the start does not offer it
 /// again for this benchmark revision. The page moves little while measuring, so it costs the measured chip next to nothing;
-/// Apple TV or reduced motion shows it still (no motes, no breath).
+/// reduced motion shows it still (no motes, no breath). Apple TV moves as the iPad does (Android's TV keeps it still for its slow
+/// boxes; owner, 2026-12-16).
 struct DeviceBenchmarkScreen: View {
     let focus: FocusModel
     let navigator: Navigator
@@ -305,14 +306,7 @@ struct DeviceBenchmarkScreen: View {
     }
 }
 
-/// Apple TV shows the page still, as Android's TV does (DeviceBenchmarkScreen.kt:156).
 private enum DeviceBenchmarkLook {
-    #if os(tvOS)
-    static let tv = true
-    #else
-    static let tv = false
-    #endif
-
     /// The orbit's radius in the 500 px box, as in the prototype (DeviceBenchmarkScreen.kt:150 `RING_R`).
     static let ringRadius = 226.0
     /// The mark's slow breath and the motes' turn (the prototype's `--d-breathe` and 9 to 25 s orbits).
@@ -367,7 +361,7 @@ final class RingSteps {
         return move.position(date.timeIntervalSince(start))
     }
 
-    /// Moves the ring to each new target until the task is cancelled; `still` (reduced motion, Apple TV) jumps there. `onFull`
+    /// Moves the ring to each new target until the task is cancelled; `still` (reduced motion) jumps there. `onFull`
     /// runs once the ring has reached 1.
     func drive(still: Bool, onFull: @MainActor () -> Void) async {
         while !Task.isCancelled {
@@ -437,7 +431,7 @@ private struct DeviceBenchmarkRunning: View {
     @Environment(\.reducedMotion) private var reducedMotion
 
     var body: some View {
-        let still = reducedMotion || DeviceBenchmarkLook.tv
+        let still = reducedMotion
         TimelineView(.animation(paused: still)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let spin = still ? 0 : (t / DeviceBenchmarkLook.moteTurnSeconds).truncatingRemainder(dividingBy: 1) * 360

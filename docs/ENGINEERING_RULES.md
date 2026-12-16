@@ -18,6 +18,13 @@ app and is shared with Android. It is changed in its own repository first, then 
 
 iOS 18, iPadOS 18, tvOS 18, macOS 15.
 
+## Port a performance reduction only where the limit exists
+
+DELOS for Android lowers its look on slow hardware (Android TV boxes: the plain fade instead of the edge dissolve, no
+slides, a still benchmark page, a light first profile). Those reductions were once ported to Apple TV, which has no such
+limit, and the owner had to ask for the full look back (2026-12-16). Port a performance reduction only where the Apple
+device has the same limit; a platform being a TV is not a reason by itself.
+
 ## Focus never touches the neighbour
 
 A focused item's ring, glow and lift never touch or overlap the next item, on every screen and every platform: cards,

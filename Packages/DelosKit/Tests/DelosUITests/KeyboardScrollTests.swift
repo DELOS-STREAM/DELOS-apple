@@ -157,55 +157,8 @@ final class LibraryRow {
 /// The glide of a focus-driven scroll (R2-15): SwiftUI's animated scroll started every new target from rest after a frame
 /// without movement, so a held arrow hopped one cover per step at 20 Hz. The glide's spring keeps its speed.
 @Suite struct GlideSpringTests {
-    /// The positions of a glide over [distance] from rest, stepped at 120 Hz for [seconds].
-    private func run(_ pace: GlideSpring.Pace, distance: Double, seconds: Double) -> [Double] {
-        var spring = GlideSpring(pace: pace)
-        spring.retarget(distance: distance)
-        var position = 0.0, positions: [Double] = []
-        for _ in 0..<Int(seconds * 120) {
-            position += spring.step(1.0 / 120)
-            positions.append(position)
-        }
-        return positions
-    }
-
-    /// A TV's anchored-row step (``AnchorRow/tvPace``; off a TV the rows take the filter's ``GlideSpring/Pace/list``).
-    @Test func aStepOfTheLibraryEasesInAndLandsExactlyWithinItsSettleTime() {
-        let positions = run(AnchorRow.tvPace, distance: 400, seconds: 0.5)
-        // It starts from rest: the first frame moves under 2 % of the step, and nothing ever goes back or beyond
-        #expect(positions[0] > 0 && positions[0] < 8)
-        #expect(zip(positions, positions.dropFirst()).allSatisfy { $0 <= $1 })
-        #expect(positions.allSatisfy { $0 <= 400 })
-        // About Android's 200 ms ease-out: 90 % after 167 ms, within 2 % at 250 ms, landed exactly by 400 ms
-        #expect(abs(positions[19] - 360) < 8)
-        #expect(positions[29] > 391)
-        #expect(abs(positions[47] - 400) < 1e-9)
-    }
-
-    @Test func aHeldArrowIsOneGlideWithoutAStopAtAnyStep() {
-        // The press, then a repeat every 50 ms, each one cover (400 points) further
-        let repeats = (1...10).map { (0.05 * Double($0), 400.0) }
-        var spring = GlideSpring(pace: AnchorRow.tvPace)
-        spring.retarget(distance: 400)
-        var position = 0.0, target = 400.0, moves: [Double] = []
-        for frame in 0..<72 {
-            let time = Double(frame) / 120
-            if let step = repeats.first(where: { abs($0.0 - time) < 1e-9 }) {
-                target += step.1
-                spring.retarget(distance: target - position)
-            }
-            let move = spring.step(1.0 / 120)
-            position += move
-            moves.append(move)
-        }
-        // Every frame of the hold moves the row forward; past the first frames the speed stays within a narrow band
-        #expect(moves.prefix(66).allSatisfy { $0 > 0 })
-        let steady = moves[24..<60]
-        #expect(steady.max()! / steady.min()! < 1.6)
-    }
-
     @Test func aRetargetKeepsTheSpeed() {
-        var spring = GlideSpring(pace: .list)
+        var spring = GlideSpring()
         spring.retarget(distance: 300)
         for _ in 0..<6 { _ = spring.step(1.0 / 120) }
         let before = spring.step(1.0 / 120)
@@ -216,7 +169,7 @@ final class LibraryRow {
     }
 
     @Test func aFastRetargetCloseByBrakesInsteadOfOvershooting() {
-        var spring = GlideSpring(pace: .list)
+        var spring = GlideSpring()
         spring.retarget(distance: 600)
         for _ in 0..<20 { _ = spring.step(1.0 / 120) }
         // A new target just ahead while the glide is fast

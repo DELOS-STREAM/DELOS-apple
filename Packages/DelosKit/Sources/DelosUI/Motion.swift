@@ -61,7 +61,8 @@ enum Motion {
     /// Along with that fade-through the info row and the title slide ``infoSlide`` stage pixels in the direction of the move
     /// (owner, 2026-12-15; Motion.kt `INFO_SLIDE`, `TITLE_IN`, `TitleEase`): to the next cover the old row leaves sliding left and
     /// the new one (and the title) arrive from the right, to the previous one mirrored (``infoTravel(from:to:slides:)``); on
-    /// ``titleEase``, the title's own entrance curve (it settles over ``titleIn``). Reduced motion and a TV keep the fade only.
+    /// ``titleEase``, the title's own entrance curve (it settles over ``titleIn``). Reduced motion keeps the fade only; Apple TV
+    /// slides as the iPad does (Android's TV keeps the fade for its slow boxes; owner, 2026-12-16).
     static let infoSlide = 32.0
     static let titleIn = 800.0
     /// The title's and the info row's slide: ease-out without overshoot, a long soft landing.
@@ -69,7 +70,7 @@ enum Motion {
 
     /// Which way Home's title and info row slide when the focus goes from cover [from] to cover [to] (their places in the row; -1:
     /// unknown): 1 the new one comes in from the right (a cover further on), -1 from the left, 0 no slide (the same cover, an
-    /// unknown one, or no [slides]: reduced motion, a TV) (Motion.kt `infoTravel`).
+    /// unknown one, or no [slides]: reduced motion) (Motion.kt `infoTravel`).
     static func infoTravel(from: Int, to: Int, slides: Bool) -> Int {
         !slides || from < 0 || to < 0 ? 0 : (to > from ? 1 : to < from ? -1 : 0)
     }

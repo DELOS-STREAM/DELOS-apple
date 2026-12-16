@@ -1778,6 +1778,7 @@ One code base; the differences are in `FocusItem`, the root's commands, the stag
 | Stream | Menu and Play/Pause reach the app only through a focused view, so the loader and the running stream hold the focus on an invisible item. Play/Pause opens the stream menu; so does Menu when no game controller is connected (a controller's Menu is Start for the PC); either closes it. A controller's X that the system also reports as Play/Pause goes to the PC only (`MenuInput.playPause`). `GameInput` is unchanged |
 | Safe area | `Stage.safe` is at least the title-safe area, 60 points above and below and 90 at the sides (the system's own is 60 and 80). 1080p and 4K Apple TVs both give 1920 × 1080 points, so one stage pixel is one point |
 | Text | `Stage.minimumText` (24 points on tvOS) is the floor of `tpx`: the captions of the handheld design (16 to 23 px) are raised to it. A deviation from Android that the owner may veto |
+| Look and motion | The full look of the iPad (owner, 2026-12-16: Apple TV hardware does not need Android TV's reductions): the edge dissolve and its Settings row, Home's title and info row sliding with the focus, the library row's glide, the device benchmark's motes and breath, and a first profile with the default appearance (animated background, hero blur, animations on). Android's TV reductions exist for slow TV boxes (Android docs/gui/PERFORMANCE.md) and are not ported |
 | Status bar | No touch back button; a wired connection shows no Wi-Fi icon |
 | Storage (decision L7) | Hosts, profiles, per-profile settings, default PC, playtimes and played games are in `UserDefaults` on every platform, which is the one store tvOS keeps (Apple allows 500 KB; a heavy use of 6 profiles, 4 PCs and 80 apps each measures about 217 KB, `StorageMirrorTests`). The planned file store with a mirror was never built, so nothing needs mirroring. Files are caches: the images and, on tvOS, the artwork matches (`Caches/artwork-matches`). The client identity is in the Keychain |
 | Info.plist | `NSLocalNetworkUsageDescription` and `NSBonjourServices` apply; `UIRequiresFullScreen` and `UIStatusBarHidden` are iOS-only settings (`[sdk=iphone*]`) |
@@ -2770,10 +2771,10 @@ The row moves by one scroll target per focus step (`LibraryScroll`), glided by `
 the `ScrollPosition` without an animation every frame. Every step retargets it and the speed carries over: a single press
 eases in and out, a held arrow or a quick series of presses is one steady glide. SwiftUI's own animated scroll could not
 do this: each new target started from rest after a frame without movement, so a held arrow hopped one cover in 50 ms and
-stood still, and a fast tapper's presses alternated between a glide and a hop (the old `ScrollPace`). The library's spring
-settles in 250 ms (90 % after 167 ms; Android restarts a 200 ms ease-out, `FastScroll`, at every step); the rows that
-follow the focus (`FocusScroll`: chips, pills, menus, the dock, avatars, centred on the focused item) and the settings
-lists use the lists' pace (`SettingsScrollMotion`: 600 to 950 ms by distance, braking a fast retarget close by). A touch
+stood still, and a fast tapper's presses alternated between a glide and a hop (the old `ScrollPace`). The library's row
+(`AnchorRow`, owner 2026-12-15), the rows that follow the focus (`FocusScroll`: chips, pills, menus, the dock, avatars,
+centred on the focused item) and the settings lists all use the lists' pace (`SettingsScrollMotion`: 600 to 950 ms by
+distance, braking a fast retarget close by), on Apple TV too (Android's TV keeps a 200 ms step for its slow boxes). A touch
 that drags the scroll view stops the glide; the wrap round the row and the filter sheet's sections keep their SwiftUI
 animations. A focus step redraws only the two items whose focus changed (`FocusModel.isFocused`, one observable flag per
 item; a view that reads `focused` itself is redrawn at every step), the covers are an equatable view of their own
@@ -2814,8 +2815,10 @@ A layer effect cannot draw a scroll view (AppKit and UIKit draw it) nor a long s
 lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`), and content that is
 not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
 short content as one (the artwork grid, which may be long, per tile). An item outside the strips gets no layer, and a layer
-is drawn again only when its content changes (a scroll, an animation), not at rest. Off, Apple TV, Low Power Mode and
-reduced motion (the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`).
+is drawn again only when its content changes (a scroll, an animation), not at rest. Off, Low Power Mode and reduced motion
+(the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`). Apple TV dissolves and
+offers the Edge blur row as the iPad does: Android's TV keeps the plain fade because its boxes are slow, an Apple TV is not
+(owner, 2026-12-16).
 
 ## Strings
 

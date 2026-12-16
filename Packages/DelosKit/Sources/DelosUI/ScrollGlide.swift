@@ -8,17 +8,10 @@ import AppKit
 /// distance still to go and the speed it closes at, stepped frame by frame. A new target changes the distance and keeps the
 /// speed, so the steps of a held arrow join into one glide at a steady pace; SwiftUI's own animated scroll starts every
 /// new target from rest after a frame without movement, which a held arrow turns into a hop per step (R2-15). Critically
-/// damped: it never overshoots. Distances are points; the settle times are in stage pixels ([unit] points each).
+/// damped: it never overshoots. Distances are points; the settle times are in stage pixels ([unit] points each). Every
+/// focus-driven list and row has the lists' pace: a step of a row settles in 600 ms, a jump of 700 px or more in 950 ms
+/// (``SettingsScrollMotion``).
 struct GlideSpring: Equatable {
-    enum Pace: Equatable {
-        /// Settles within 2 % in [settle] seconds, whatever the distance (the library row).
-        case fixed(settle: Double)
-        /// The focus-driven lists: a step of a row settles in 600 ms, a jump of 700 px or more in 950 ms
-        /// (``SettingsScrollMotion``).
-        case list
-    }
-
-    let pace: Pace
     /// Points per stage pixel.
     var unit: Double
     /// The points still to go (positive: forward).
@@ -36,8 +29,7 @@ struct GlideSpring: Equatable {
     /// A long frame (a hitch) advances the spring by at most this much, seconds.
     static let maxFrame = 0.05
 
-    init(pace: Pace, unit: Double = 1) {
-        self.pace = pace
+    init(unit: Double = 1) {
         self.unit = unit
     }
 
@@ -56,12 +48,7 @@ struct GlideSpring: Equatable {
     /// The rate ω (1/s) for [distance] stage pixels still to go at [speed] stage pixels a second toward the target: the
     /// pace's, or for a retarget that arrives fast and close `speed / distance`, so the speed it has cannot overshoot.
     func omega(distance: Double, speed: Double) -> Double {
-        let settle: Double
-        switch pace {
-        case .fixed(let seconds): settle = seconds
-        case .list: settle = SettingsScrollMotion.settleMillis(distance: distance) / 1000
-        }
-        let base = Self.settleTurns / settle
+        let base = Self.settleTurns / (SettingsScrollMotion.settleMillis(distance: distance) / 1000)
         guard distance >= 0.5, speed > 0 else { return base }
         return max(base, min(speed / distance, Self.maxOmega))
     }
@@ -141,8 +128,8 @@ final class ScrollGlide: NSObject {
     /// The scroll view's frame in the global space, for centering an item reported there.
     var viewport = CGRect.zero
 
-    init(pace: GlideSpring.Pace) {
-        spring = GlideSpring(pace: pace)
+    override init() {
+        spring = GlideSpring()
     }
 
     var isGliding: Bool { link != nil }

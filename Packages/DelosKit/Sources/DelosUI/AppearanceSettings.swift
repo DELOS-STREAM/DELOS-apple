@@ -18,9 +18,6 @@ struct AppearanceForm: Equatable {
     /// (``ControllerCueRumbler/vibrates(_:)``). Without either (an Apple TV with only the Siri Remote, an iPad without a
     /// rumble controller) the Interface haptics row would do nothing, so it is left out.
     var canVibrate = true
-    /// The Edge blur row is shown: not on Apple TV, which always draws the plain fade (NativeSettings.kt:314-316, "A TV always
-    /// draws the plain fade: no row there"; ``EdgeDissolve/offered``).
-    var offersEdgeBlur = EdgeDissolve.offered
 
     static let theme = "ui_dark"
     static let materialYou = "ui_material_you"
@@ -61,8 +58,8 @@ struct AppearanceForm: Equatable {
         case .controls: canVibrate ? [hapticsRow] : []
         case .appearance:
             [themeRow] + (offersMaterialYou ? [materialYouRow] : [])
-                + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, scaleRow, motionRow]
-                + (offersEdgeBlur ? [edgeBlurRow] : [])
+                + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, scaleRow, motionRow,
+                   edgeBlurRow]
         }
     }
 
@@ -308,7 +305,7 @@ struct AppearanceForm: Equatable {
         case Self.heroOpacity: slide(Self.heroOpacity, to: appearance.heroOpacity + direction * Self.heroStep)
         case Self.scale: slide(Self.scale, to: appearance.uiScale + direction * Self.scaleStep)
         case Self.motion: appearance.reducedMotion = Self.next(appearance.reducedMotion, in: Self.motions, direction)
-        case Self.edgeBlur where offersEdgeBlur: appearance.edgeBlur = Self.next(appearance.edgeBlur, in: EdgeBlur.allCases, direction)
+        case Self.edgeBlur: appearance.edgeBlur = Self.next(appearance.edgeBlur, in: EdgeBlur.allCases, direction)
         case Self.sounds: appearance.sounds.toggle()
         case Self.haptics: appearance.haptics.toggle()
         default: break
@@ -324,7 +321,7 @@ struct AppearanceForm: Equatable {
         case Self.clock: if ClockFormat.allCases.indices.contains(index) { appearance.clock = ClockFormat.allCases[index] }
         case Self.background: if BackgroundKind.allCases.indices.contains(index) { appearance.background = BackgroundKind.allCases[index] }
         case Self.motion: if Self.motions.indices.contains(index) { appearance.reducedMotion = Self.motions[index] }
-        case Self.edgeBlur where offersEdgeBlur: if EdgeBlur.allCases.indices.contains(index) { appearance.edgeBlur = EdgeBlur.allCases[index] }
+        case Self.edgeBlur: if EdgeBlur.allCases.indices.contains(index) { appearance.edgeBlur = EdgeBlur.allCases[index] }
         default: break
         }
     }

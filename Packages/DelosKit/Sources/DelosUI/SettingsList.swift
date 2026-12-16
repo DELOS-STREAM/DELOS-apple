@@ -50,7 +50,7 @@ struct SettingsListScroll: ViewModifier {
     let compact: Bool
     @Binding var reveal: String?
     @State private var position = ScrollPosition(y: 0)
-    @State private var glide = ScrollGlide(pace: .list)
+    @State private var glide = ScrollGlide()
     @State private var metrics = SettingsScrollMetrics()
     /// Where the list is scrolling to (nil: at rest): a new focus is judged against it, not against where the spring is now.
     @State private var goal: Double?
