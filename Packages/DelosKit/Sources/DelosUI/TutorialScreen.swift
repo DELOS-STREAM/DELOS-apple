@@ -212,6 +212,8 @@ struct TutorialScreen: View {
 
     /// The next step of the lesson, or the next page.
     private func advance() {
+        // The game's menu the options step opened belongs to the lesson and goes with it (Android: the lesson state's menu)
+        if flow.lesson.menu { actions.layers.close() }
         let steps = flow.text?.steps ?? []
         if flow.lesson.step < steps.count - 1 {
             let state = flow.lesson

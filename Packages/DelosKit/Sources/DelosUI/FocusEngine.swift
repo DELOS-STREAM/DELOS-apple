@@ -609,6 +609,9 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     let id: ID
     let model: FocusModel
     let moves: [FocusDirection: AnyHashable]
+    /// The item's context menu. It may come and go while the item is shown (the tutorial's options step), so the body never
+    /// branches on it: two branches would be two drawings with one ``owner``, and the branch leaving would unregister the item
+    /// the other had just registered (``FocusModel/unregister(_:owner:)``).
     let menu: (@MainActor () -> ContextMenu?)?
     let action: @MainActor () -> Void
     let tap: (@MainActor (_ wasFocused: Bool) -> Void)?
@@ -792,15 +795,12 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .modifier(accessibility)
             .environment(\.pressed, pressed)
             .id(id)
-        if menu != nil {
-            // A long press on the Siri Remote's touch surface opens the context menu, as Play/Pause does at the root
-            item.onLongPressGesture(minimumDuration: 0.6) {
-                model.focus(AnyHashable(id))
-                layers?.openContextMenu(of: model)
-            }
-        } else {
-            item
-        }
+        // A long press on the Siri Remote's touch surface opens the context menu, as Play/Pause does at the root (an optional
+        // gesture, not a branch: ``menu``)
+        item.gesture(menu == nil ? nil : LongPressGesture(minimumDuration: 0.6).onEnded { _ in
+            model.focus(AnyHashable(id))
+            layers?.openContextMenu(of: model)
+        })
     }
     #else
     public var body: some View {
@@ -861,46 +861,46 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .modifier(accessibility)
             .environment(\.pressed, pressed)
             .id(id)
-        if menu != nil {
-            // A long press is the touch way to the context menu; simultaneous, so a scroll view around still scrolls. An item
-            // that had no focus is scrolled into view first: the menu opens where the item comes to rest.
-            item.simultaneousGesture(LongPressGesture(minimumDuration: ItemTouch.menuHold).onEnded { _ in
-                let key = AnyHashable(id), hadFocus = model.focused == key
-                model.focus(key)
-                if hadFocus {
-                    layers?.openContextMenu(of: model)
-                } else if let row = anchoredRow {
-                    // In an anchored row the focus glides the item to its place (RowAnchor): the menu opens at once where the item
-                    // will rest, its frame at the last layout moved back by what the row still glides from there, and the item lands
-                    // under it (Android Focus.kt focusEffects, AnchorRow.menuRest); menuSettleMax only guards a step that never comes
-                    let before = row.steps
-                    Task { @MainActor in
-                        let clock = ContinuousClock(), end = clock.now + AnchorRow.menuSettleMax
-                        var frames = 0
-                        while true {
-                            let laid = row.laid[key]
-                            let rest = AnchorRow.menuRest(asked: row.steps > before, laidOut: (laid?.steps ?? 0) > before,
-                                                          restAtLayout: laid?.rest ?? 0, restNow: row.remaining, frames: frames)
-                            if rest != nil || clock.now >= end {
-                                guard model.focused == key else { return }
-                                layers?.openContextMenu(of: model, shift: -(rest ?? 0))
-                                return
-                            }
-                            try? await Task.sleep(for: .milliseconds(16))
-                            frames += 1
-                        }
-                    }
-                } else {
-                    // A list's margin scroll: the menu opens once the item stands still (at most 0.9 s, 4 still frames)
-                    Task { @MainActor in
-                        await model.settled(key)
+        // A long press is the touch way to the context menu; simultaneous, so a scroll view around still scrolls (an optional
+        // gesture, not a branch: ``menu``)
+        item.simultaneousGesture(menu == nil ? nil : LongPressGesture(minimumDuration: ItemTouch.menuHold).onEnded { _ in menuHeld() })
+    }
+
+    /// The long press on the item ended: its context menu opens. An item that had no focus is scrolled into view first: the
+    /// menu opens where the item comes to rest.
+    private func menuHeld() {
+        let key = AnyHashable(id), hadFocus = model.focused == key
+        model.focus(key)
+        if hadFocus {
+            layers?.openContextMenu(of: model)
+        } else if let row = anchoredRow {
+            // In an anchored row the focus glides the item to its place (RowAnchor): the menu opens at once where the item
+            // will rest, its frame at the last layout moved back by what the row still glides from there, and the item lands
+            // under it (Android Focus.kt focusEffects, AnchorRow.menuRest); menuSettleMax only guards a step that never comes
+            let before = row.steps
+            Task { @MainActor in
+                let clock = ContinuousClock(), end = clock.now + AnchorRow.menuSettleMax
+                var frames = 0
+                while true {
+                    let laid = row.laid[key]
+                    let rest = AnchorRow.menuRest(asked: row.steps > before, laidOut: (laid?.steps ?? 0) > before,
+                                                  restAtLayout: laid?.rest ?? 0, restNow: row.remaining, frames: frames)
+                    if rest != nil || clock.now >= end {
                         guard model.focused == key else { return }
-                        layers?.openContextMenu(of: model)
+                        layers?.openContextMenu(of: model, shift: -(rest ?? 0))
+                        return
                     }
+                    try? await Task.sleep(for: .milliseconds(16))
+                    frames += 1
                 }
-            })
+            }
         } else {
-            item
+            // A list's margin scroll: the menu opens once the item stands still (at most 0.9 s, 4 still frames)
+            Task { @MainActor in
+                await model.settled(key)
+                guard model.focused == key else { return }
+                layers?.openContextMenu(of: model)
+            }
         }
     }
 
@@ -958,7 +958,8 @@ final class PendingFocusActivation {
 
 /// What VoiceOver sees of a ``FocusItem``: one button made of the item's texts (icons are hidden, an icon-only item labels
 /// itself), whose activation is A, so a settings row that a first tap only focuses changes at once. An item with a
-/// context menu offers it as a named action; an item that holds a text field keeps the field reachable.
+/// context menu offers it as a named action; an item that holds a text field keeps the field reachable. The menu's action is
+/// offered inside one drawing, not as a branch: an item whose menu comes or goes keeps its registration (``FocusItem/menu``).
 private struct FocusItemAccessibility: ViewModifier {
     let field: Bool
     let menu: Bool
@@ -968,10 +969,10 @@ private struct FocusItemAccessibility: ViewModifier {
     func body(content: Content) -> some View {
         if field {
             content.accessibilityElement(children: .contain)
-        } else if menu {
-            button(content).accessibilityAction(named: L("shell_hint_menu")) { openMenu() }
         } else {
-            button(content)
+            button(content).accessibilityActions {
+                if menu { Button(L("shell_hint_menu")) { openMenu() } }
+            }
         }
     }
 
