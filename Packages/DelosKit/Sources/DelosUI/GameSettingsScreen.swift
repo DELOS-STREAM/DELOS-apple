@@ -110,6 +110,7 @@ struct GameSettingsScreen: View {
                     .environment(\.rowValueUnder, true)
                     .frame(width: stage.px(stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18))
                     .padding(.leading, stage.px(margin - 18))
+                    .tvFocusSection(alignment: .leading)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 panel
@@ -122,6 +123,7 @@ struct GameSettingsScreen: View {
                 list(rows, current: current)
                     .frame(width: stage.px(stage.width - 2 * (margin - 18)))
                     .padding(.leading, stage.px(margin - 18))
+                    .tvFocusSection(alignment: .leading)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom + dockHeight + HelpDockLayout.listGap))
                 panel
@@ -134,6 +136,9 @@ struct GameSettingsScreen: View {
                 list(rows, current: current)
                     .frame(width: stage.px(stage.width - GameSettingsLayout.listWidthLess - stage.safe.leading - stage.safe.trailing))
                     .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
+                    // tvOS: the list's focus section spans the stage, under the help too, so Down from any tab lands on its
+                    // nearest row (as in Settings)
+                    .tvFocusSection(alignment: .leading)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 panel

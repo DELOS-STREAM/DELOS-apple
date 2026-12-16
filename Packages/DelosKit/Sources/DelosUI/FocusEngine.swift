@@ -234,11 +234,16 @@ public final class FocusModel {
 
     /// Makes [items] a group that gives the focus back to the item of it that had the focus last whenever the focus enters
     /// it from outside by a direction (the library row: Down from the top navigation returns to the cover the focus went
-    /// up from, not to the cover under the button). Calling it again replaces the group's items.
-    func restoreFocus(in group: AnyHashable, items: [AnyHashable]) {
+    /// up from, not to the cover under the button). Calling it again replaces the group's items. [entry]: the item the focus
+    /// enters on while none of the group's items has had it yet (a TV's tab row: its first tab, Android's row-first rule).
+    func restoreFocus(in group: AnyHashable, items: [AnyHashable], entry: AnyHashable? = nil) {
         groups = groups.filter { $0.value != group }
         for item in items { groups[item] = group }
-        if let focused, groups[focused] == group { lastInGroup[group] = focused }
+        if let focused, groups[focused] == group {
+            lastInGroup[group] = focused
+        } else if let entry, groups[entry] == group, lastInGroup[group].map({ groups[$0] != group }) ?? true {
+            lastInGroup[group] = entry
+        }
     }
 
     /// Where a move of the focus from [from] to [target] lands: the last focused item of [target]'s restoring group when the

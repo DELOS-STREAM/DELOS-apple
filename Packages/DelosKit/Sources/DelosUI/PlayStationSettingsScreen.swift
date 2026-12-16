@@ -94,7 +94,9 @@ struct PlayStationSettingsScreen: View {
                 Text(L("settings_screen_title")).font(DelosFonts.unbounded(stage.tpx(46))).foregroundStyle(colors.text.color)
                     .offset(x: stage.px(left), y: stage.px(SettingsLayout.top(stage)))
             }
+            // tvOS: the tabs and the list below are each a focus section across the stage, so Up and Down always find the other
             TabRow(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" }, collapse: stage.compact, left: left, right: stage.width - right) { select($0) }
+                .tvFocusSection()
                 .offset(y: stage.px(SettingsLayout.tabsY(stage)))
             // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
             let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
@@ -110,6 +112,7 @@ struct PlayStationSettingsScreen: View {
                 }
             }
             .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
+            .tvFocusSection(alignment: .leading)
             .offset(x: stage.px(left), y: stage.px(top))
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
