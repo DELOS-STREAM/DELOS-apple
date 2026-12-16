@@ -61,6 +61,9 @@ struct DeviceBenchmarkScreen: View {
     /// while the slide fades; the buttons stay where they are (DeviceBenchmarkScreen.kt `SLIDE_OVERFLOW`).
     private static let slideOverflow = 150.0
 
+    /// Whether the result shows (its slides take a touch drag anywhere on the screen).
+    private var isDone: Bool { if case .done = phase { true } else { false } }
+
     var body: some View {
         ZStack {
             Group {
@@ -133,27 +136,6 @@ struct DeviceBenchmarkScreen: View {
                                 slidePosition = Double(next)
                             }
                         }
-                        #if os(iOS)
-                        .simultaneousGesture(DragGesture(minimumDistance: 20)
-                            .onChanged { value in
-                                let dx = value.translation.width, dy = value.translation.height
-                                guard slideDragging || abs(dx) > abs(dy) else { return }
-                                slideDragging = true
-                                slidePosition = WorldSwipe.position(from: slide == 1, dx: dx, width: slideWidth)
-                            }
-                            .onEnded { value in
-                                guard slideDragging else { return }
-                                let target = WorldSwipe.target(position: slidePosition, predictedDx: value.predictedEndTranslation.width - value.translation.width, width: slideWidth) ? 1 : 0
-                                slideDragging = false
-                                withAnimation(reducedMotion ? .easeOut(duration: 0.1) : target == slide ? .spring(response: 0.35, dampingFraction: 0.85) : .timingCurve(0.2, 0, 0, 1, duration: 0.26)) {
-                                    slidePosition = Double(target)
-                                }
-                                if target != slide {
-                                    show(target)
-                                    actions.feedback?.play(.tab)
-                                }
-                            })
-                        #endif
                         // The slides' room below takes no place: the buttons end where they did
                         .padding(.bottom, -stage.px(Self.slideOverflow))
                         .padding(.top, stage.px(22))
@@ -169,6 +151,30 @@ struct DeviceBenchmarkScreen: View {
             PageHintBar(hints: ShellHints.adapt(hints, to: ControllerGlyphs.shared.kind, remote: ControllerGlyphs.shared.remote),
                         note: note) { _ in back() }
         }
+        #if os(iOS)
+        // The whole screen drags the result's slides (owner, 2026-12-16: not only the slide boxes; the empty background too, by
+        // its content shape); while measuring or on the Cannot page only the children see the touch
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 20)
+            .onChanged { value in
+                let dx = value.translation.width, dy = value.translation.height
+                guard isDone, slideDragging || abs(dx) > abs(dy) else { return }
+                slideDragging = true
+                slidePosition = WorldSwipe.position(from: slide == 1, dx: dx, width: slideWidth)
+            }
+            .onEnded { value in
+                guard slideDragging else { return }
+                let target = WorldSwipe.target(position: slidePosition, predictedDx: value.predictedEndTranslation.width - value.translation.width, width: slideWidth) ? 1 : 0
+                slideDragging = false
+                withAnimation(reducedMotion ? .easeOut(duration: 0.1) : target == slide ? .spring(response: 0.35, dampingFraction: 0.85) : .timingCurve(0.2, 0, 0, 1, duration: 0.26)) {
+                    slidePosition = Double(target)
+                }
+                if target != slide {
+                    show(target)
+                    actions.feedback?.play(.tab)
+                }
+            }, including: isDone ? .all : .subviews)
+        #endif
         .entranceScope()
         .onAppear {
             GpuFitStore().markDeviceBenchmarkSeen()
