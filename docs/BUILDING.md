@@ -131,3 +131,43 @@ build use the keychain item (Always Allow); running from Xcode with the team of 
 identity. The entitlements are in `Config/DELOS-macOS.entitlements` (sandbox, network client and server for the stream
 and Bonjour); the ad-hoc copy adds `Config/DELOS-macOS-adhoc.entitlements`' library-validation exception, since an
 ad-hoc signature has no team and the hardened runtime would not load the app's own `OpenSSL.framework`.
+
+## Releases: TestFlight and the Mac disk image
+
+Only the owner's Mac releases (the owner signs every release, as on Android). One command each:
+
+| What | Command | Result |
+|---|---|---|
+| iPhone, iPad and Apple TV to TestFlight | `sh tools/release-testflight.sh` | both builds uploaded to App Store Connect; the ipas stay in `~/Releases/DELOS-apple-<build>/` |
+| Mac disk image | `sh tools/release-mac.sh <version>` | `~/Releases/DELOS-<version>/DELOS-<version>-mac.dmg`, Developer ID signed, notarized, stapled, Gatekeeper accepted |
+
+**Build number.** Every upload of one version needs a new `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`: the release's
+`MAJOR*10000 + MINOR*100 + PATCH` (10700), then 10700.1, 10700.2 for later builds of the same version.
+
+**One-time setup on the owner's Mac** (done 2026-12-16; certificates valid to 2028):
+- *Apple Distribution* and *Developer ID Application* certificates in the login keychain. Xcode cannot create them for this team
+  (it shows the Account Holder as Admin and refuses), so they come from the web: a CSR made with openssl
+  (`~/Releases/developer-id/`, private key kept there), the certificate made at developer.apple.com → Certificates, then
+  imported into the keychain together with the key.
+- An App Store Connect API key (Users and Access → Integrations → Team Keys, App Manager): its `.p8` in
+  `~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8` and `~/.appstoreconnect/delos.env` with `ASC_KEY_ID` and `ASC_ISSUER_ID`.
+- notarytool credentials in the keychain under the profile `DELOS-notary` (`xcrun notarytool store-credentials`).
+- dmgbuild (`pip install dmgbuild`, or `DMGBUILD=` pointing at it).
+
+**What went wrong, and why the scripts work around it:**
+- *Upload from Xcode or `-exportArchive` with `destination upload` fails* ("Unexpected nil property at path:
+  'Actor/relationships/providerId'"), a fault of the Xcode account for this team. The scripts upload with the API key
+  (`xcrun altool --upload-package`), which does not use the Xcode account. Transporter works too, but by hand.
+- *App Store Connect rejects the signature (90035):* codesign writes the Š of "MICHAL ŠALATI" decomposed into the default designated
+  requirement while the certificate holds it composed, so the signature does not satisfy its own requirement.
+  `tools/resign-ipa.sh` signs every framework, extension and the app again with a requirement on the team id (OU).
+- *Rejected with 90179* (the provisioning profile names another certificate): the export must use the local Apple
+  Distribution certificate (`signingCertificate` in the export options), not Xcode's cloud signing, so the profile and the
+  re-signature use the same certificate.
+- *tvOS archive asks for a development profile* (no registered Apple TV): the tvOS archive is unsigned
+  (`CODE_SIGNING_ALLOWED=NO`); the export signs it for distribution.
+- *Release archive copied the missing `.debug` Kishi driver:* the driver is embedded by a script phase (`Embed Kishi driver`),
+  not a copy phase. *TestFlight refuses the driver's DriverKit entitlements* until Apple approves them (request 62JGPA4H8M,
+  DELOS-apple#89): archives pass `DELOS_EMBED_KISHI_DRIVER=NO` until then.
+- *Hiding the app's `.app` extension in the DMG* adds a FinderInfo attribute that the strict signature check rejects: the app
+  goes into the DMG unchanged. Finder windows can always be resized: the DMG background runs on to 1440 x 900 pt.
