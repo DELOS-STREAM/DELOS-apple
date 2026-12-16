@@ -180,12 +180,22 @@ struct GameSettingsScreen: View {
         }
     }
 
-    /// Another tab: the focus goes to its first row, unless the tab was chosen on the tab itself (tvOS).
-    private func select(_ next: SettingsTab, sound: Cue, keepFocus: Bool = false) {
-        guard next != tab else { return }
-        actions.feedback?.play(.tab)
-        tab = next
-        if !keepFocus, let first = model.rows(next).first { focus.focus(AnyHashable(first.id)) }
+    /// Another tab: the focus goes to its first row. [intoRows]: the tab was chosen on the tab itself, so the focus moves
+    /// silently into the rows: a new tab's first row, the already selected tab's remembered row (Android `selectTab`).
+    private func select(_ next: SettingsTab, sound: Cue, intoRows: Bool = false) {
+        let rows = model.rows(next)
+        var target = rows.first?.id
+        if next != tab {
+            actions.feedback?.play(.tab)
+            tab = next
+        } else if intoRows {
+            if let lastRow, rows.contains(where: { $0.id == lastRow }) { target = lastRow }
+        } else {
+            return
+        }
+        guard let target else { return }
+        if intoRows { actions.feedback?.silenceNextFocus() }
+        focus.focus(AnyHashable(target))
     }
 
     // MARK: Header
@@ -199,13 +209,8 @@ struct GameSettingsScreen: View {
             }, selected: current,
             focus: focus, focusID: { "game-tab-\($0)" }, collapse: stage.compact, left: left, right: right, onPlace: onPlace
         ) { next in
-            // A touch or a click on a tab moves the focus to its first row, as in Settings (Android `selectTab`); on
-            // tvOS the tab itself is focusable and keeps the focus
-            #if os(tvOS)
-            select(next, sound: .select, keepFocus: true)
-            #else
-            select(next, sound: .select)
-            #endif
+            // Choosing a tab moves the focus silently into its rows, as in Settings (Android `selectTab`)
+            select(next, sound: .select, intoRows: true)
         }
     }
 

@@ -262,12 +262,12 @@ struct SettingsScreen: View {
                 left: compact ? left : SettingsLayout.titleX,
                 right: compact ? stage.width - right - searchSize - SettingsLayout.searchGap : stage.width - SettingsLayout.titleX
             ) { next in
-                // A touch or a click on a tab moves the focus to its first row (Android `selectTab`); on tvOS the tab itself
-                // is focusable and keeps the focus, and its own click already sounded
+                // Choosing a tab moves the focus silently to its first row (Android `selectTab`), the same tab's too;
+                // on tvOS the tab's own click already sounded
                 #if os(tvOS)
-                select(next, sound: nil, keepFocus: true)
+                select(next, sound: nil, intoRows: true)
                 #else
-                select(next, sound: .tab)
+                select(next, sound: .tab, intoRows: true)
                 #endif
             }
                 .frame(height: stage.targetPx(66))
@@ -665,13 +665,19 @@ struct SettingsScreen: View {
         withAnimation(.easeOut(duration: 0.2)) { popup = nil }
     }
 
-    /// [keepFocus]: the tab was chosen on the tab itself (tvOS), so the focus stays there. [sound]: nil when the tab's own
+    /// Another tab: the focus goes to its first row. [intoRows]: the tab was chosen on the tab itself, so the focus moves
+    /// silently into its first row, the already selected tab's too (Android `selectTab`). [sound]: nil when the tab's own
     /// click has sounded already.
-    private func select(_ next: SettingsTab, sound: Cue?, keepFocus: Bool = false) {
-        guard next != tab else { return }
-        if let sound { feedback?.play(sound) }
-        tab = next
-        if !keepFocus, let first = rows.first { focus.focus(AnyHashable(first.id)) }
+    private func select(_ next: SettingsTab, sound: Cue?, intoRows: Bool = false) {
+        if next != tab {
+            if let sound { feedback?.play(sound) }
+            tab = next
+        } else if !intoRows {
+            return
+        }
+        guard let first = rows.first else { return }
+        if intoRows { feedback?.silenceNextFocus() }
+        focus.focus(AnyHashable(first.id))
     }
 
     // MARK: Search
