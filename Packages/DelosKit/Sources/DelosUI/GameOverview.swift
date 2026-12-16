@@ -957,12 +957,14 @@ struct GameOverview: View {
                 }
             }
             .padding(.horizontal, stage.px(side))
-            .padding(.vertical, stage.px(24))
         }
         .anchoredRow(similarRow, position: $similarPosition)
         .scrollClipDisabled()
         .overviewAnchorRow()
         .padding(.horizontal, -stage.px(side))
+        // The focus growth's and the ring's room lies outside the scroll view (its clip is off): the wheel scrolls the row only
+        // over its covers, anywhere else the page
+        .padding(.vertical, stage.px(24))
         .onChange(of: session.focus.focused) { _, now in
             guard kind != .pointer, kind != .touch, !session.focus.pointerMoved,
                   let id = now as? String, id.hasPrefix("ov-similar-"),
@@ -1508,13 +1510,15 @@ private struct OverviewCarousel: View {
                 }
             }
             .padding(.horizontal, stage.px(side))
-            .padding(.top, stage.px(24))
-            .padding(.bottom, stage.px(30))
         }
         .anchoredRow(row, position: $position)
         .scrollClipDisabled()
         .overviewAnchorRow()
         .padding(.horizontal, -stage.px(side))
+        // The focus growth's and the ring's room lies outside the scroll view (its clip is off): the wheel scrolls the row only
+        // over its thumbnails, anywhere else the page
+        .padding(.top, stage.px(24))
+        .padding(.bottom, stage.px(30))
         .onChange(of: session.focus.focused) { _, now in
             guard ControllerGlyphs.shared.kind != .pointer, ControllerGlyphs.shared.kind != .touch, !session.focus.pointerMoved else { return }
             guard let id = now as? String, id.hasPrefix("ov-media-"), let index = Int(id.dropFirst("ov-media-".count)) else { return }

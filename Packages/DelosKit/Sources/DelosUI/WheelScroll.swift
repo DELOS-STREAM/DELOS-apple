@@ -114,6 +114,9 @@ private final class WheelScrollView: NSView {
     private var expected = 0.0
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
+    /// When the last notch this took came and whether it was sideways (Shift): what a spin goes on with.
+    private var lastNotch: CFTimeInterval = 0
+    private var lastSideways = false
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -166,41 +169,57 @@ private final class WheelScrollView: NSView {
         let delta = sideways ? wheel.dx : wheel.dy
         let lines = wheel.points ? delta / Motion.wheelLine : delta
         guard lines != 0 else { return false }
-        var target: NSScrollView?
-        var down = !sideways
-        // The scroll views under the pointer, nearest first: those hit testing finds, else those whose frame holds the pointer
-        // (SwiftUI's hosting view takes the hit over a scroll view whose content draws outside its clip, the home screen's cover
-        // row, so hit testing alone found none there)
-        var hit: [NSScrollView] = []
-        var view = content.hitTest(content.convert(location, from: nil))
-        while let current = view {
-            if let scroll = current as? NSScrollView { hit.append(scroll) }
-            view = current.superview
+        let now = CACurrentMediaTime()
+        // A spin goes on where it began (a browser's wheel latching): while its notches follow one another
+        // (a pause of ``Motion/wheelBoostReset`` starts a new one) and its spring still moves that scroll view, a row the page
+        // brings under the pointer does not take the rest of the page's spin
+        let found: (scroll: NSScrollView, vertical: Bool)?
+        if let latched = scrollView, link != nil, sideways == lastSideways, now - lastNotch < Motion.wheelBoostReset,
+           abs(Self.offset(latched, vertical: vertical) - expected) <= 2 {
+            found = (latched, vertical)
+        } else {
+            found = Self.target(at: location, in: content, sideways: sideways)
         }
-        for scroll in hit.isEmpty ? Self.scrollViews(under: location, in: content) : hit {
-            // A scroll view scrolls along its longer axis only: the home screen's cover row is a little taller than its clip
-            // (the focus ring's room) but scrolls sideways, so its few vertical points are no vertical scroll
-            let along = Self.limit(scroll, vertical: !sideways), across = Self.limit(scroll, vertical: sideways)
-            if along > 0.5 && along >= across {
-                target = scroll
-                break
-            }
-            // A plain wheel over a row that only scrolls sideways (the home screen's covers) scrolls it sideways (owner,
-            // 2026-12-14: a mouse has no sideways wheel). Only a row at least half the window wide: a small sideways scroller
-            // inside a list (a running text) must not take the list's wheel
-            if !sideways, across > 0.5, across > along, scroll.frame.width >= content.bounds.width / 2 {
-                target = scroll
-                down = false
-                break
-            }
-        }
-        guard let target else { return false }
+        guard let found else { return false }
+        let target = found.scroll, down = found.vertical
+        lastNotch = now
+        lastSideways = sideways
         if target !== scrollView || vertical != down || link == nil || abs(Self.offset(target, vertical: down) - expected) > 2 {
             begin(target, vertical: down)
         }
         // A positive delta scrolls back towards the content's start (the system's direction setting is in it already)
-        spring.add(lines: -lines * boost.notch(-lines, at: CACurrentMediaTime()), limit: Self.limit(target, vertical: vertical))
+        spring.add(lines: -lines * boost.notch(-lines, at: now), limit: Self.limit(target, vertical: vertical))
         return true
+    }
+
+    /// The scroll view a notch at [location] (window coordinates) moves and whether along its vertical axis: one the content
+    /// scrolls along, nearest the pointer first.
+    private static func target(at location: NSPoint, in content: NSView, sideways: Bool) -> (scroll: NSScrollView, vertical: Bool)? {
+        // The scroll views under the pointer, nearest first, by where they are, not by hit testing alone: SwiftUI's hosting view
+        // takes the hit over a scroll view whose content draws outside its clip (the home screen's cover row: none found there),
+        // a row whose clip is off is hit far above and below it (Game info's carousel, owner 2026-12-16: the wheel scrolled it
+        // sideways over the heading above it), and a row nested in the page is now and then missed over its items. So: the
+        // scroll views hit testing finds whose own frame holds the pointer, the nearest first, after those nested in the nearest
+        // of them whose frame holds the pointer; with none hit, those of the window whose frame holds it. A row scrolls only
+        // over its items, anywhere else the page.
+        var hit: [NSScrollView] = []
+        var view = content.hitTest(content.convert(location, from: nil))
+        while let current = view {
+            if let scroll = current as? NSScrollView, scroll.convert(scroll.bounds, to: nil).contains(location) { hit.append(scroll) }
+            view = current.superview
+        }
+        let nested = hit.first?.documentView.map { scrollViews(under: location, in: $0) } ?? []
+        for scroll in hit.isEmpty ? scrollViews(under: location, in: content) : nested + hit {
+            // A scroll view scrolls along its longer axis only: the home screen's cover row is a little taller than its clip
+            // (the focus ring's room) but scrolls sideways, so its few vertical points are no vertical scroll
+            let along = limit(scroll, vertical: !sideways), across = limit(scroll, vertical: sideways)
+            if along > 0.5 && along >= across { return (scroll, !sideways) }
+            // A plain wheel over a row that only scrolls sideways (the home screen's covers) scrolls it sideways (owner,
+            // 2026-12-14: a mouse has no sideways wheel). Only a row at least half the window wide: a small sideways scroller
+            // inside a list (a running text) must not take the list's wheel
+            if !sideways, across > 0.5, across > along, scroll.frame.width >= content.bounds.width / 2 { return (scroll, false) }
+        }
+        return nil
     }
 
     /// The visible scroll views of [root] whose frame holds [location] (window coordinates), the smallest first.
