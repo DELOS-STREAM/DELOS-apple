@@ -10,7 +10,9 @@ import Foundation
 /// all (red: Settings greys the option out and turns it off unless the benchmark's limits are ignored). DELOS Pearl: the base
 /// (each shown frame's presentation) and one Pearl picture. DELOS Tide: the base on every refresh the game frame spans, Pearl's
 /// picture when Pearl runs, the first generated frame of the pair and every further step. Tide has no room at all when a game
-/// frame spans fewer than two refreshes (60 fps on 90 Hz).
+/// frame spans fewer than two refreshes (60 fps on 90 Hz). A chip that slows down under sustained load (owner, 2026-12-16: the
+/// fanless iPad Pro M5 halves its GPU speed after about 20 s flat out) is judged at both speeds (``fit(full:slowed:)``): green only
+/// when the work fits once slowed (``Slowdown``), red only when it does not fit even at full speed, yellow between.
 public enum GpuFit {
     /// The share of a game frame the measured work may take and still fit (green; GpuFit.java:27 `FITS_LOAD`).
     public static let fitsLoad = 0.8
@@ -23,9 +25,14 @@ public enum GpuFit {
         case fits, edge, tooSlow
     }
 
-    /// The level of a `load` (the work's share of a game frame).
-    public static func fit(_ load: Double) -> Fit {
-        load <= fitsLoad ? .fits : load <= limitLoad ? .edge : .tooSlow
+    /// The level of a `load` (the work's share of a game frame) on a chip that keeps its speed.
+    public static func fit(_ load: Double) -> Fit { fit(full: load, slowed: load) }
+
+    /// The level of some work whose share of a game frame is `full` at the chip's full speed and `slowed` once it slowed down under
+    /// sustained load: it fits when it fits slowed, it is too slow when it does not fit even at full speed, on the edge between
+    /// (GpuFit.java `fit(float, float)`).
+    public static func fit(full: Double, slowed: Double) -> Fit {
+        slowed <= fitsLoad ? .fits : full <= limitLoad ? .edge : .tooSlow
     }
 
     /// What a step of a benchmark of several sizes is doing, for its progress (GpuFit.java:42 `Step`).
@@ -36,21 +43,66 @@ public enum GpuFit {
     /// The benchmark's revision (owner, 2026-12-14; GpuFit.java:48 `REVISION`): results are kept across app updates and the
     /// device benchmark runs again only when this changes, which we do when DELOS Pearl's or DELOS Tide's work changes enough to
     /// move the verdicts.
-    public static let revision = 1
+    public static let revision = 2
 
     /// The progress of a benchmark of several sizes: `step` starts at `size` (`index` of `count`); called on the benchmark's
     /// thread. False stops the benchmark (it then has no result; GpuFit.java:54 `Progress`).
     public typealias Progress = @Sendable (_ step: Step, _ size: Size, _ index: Int, _ count: Int) -> Bool
 
-    /// The costs of a benchmark of several sizes by ``Size/key`` (a size that could not run is missing) and how much slower the
-    /// warm chip was (≥ 1; GpuFit.java:59 `Result`).
+    /// The costs of a benchmark of several sizes by ``Size/key`` at the chip's full speed (a size that could not run is missing)
+    /// and how much slower each pass ran once the chip held full load until its speed settled (GpuFit.java `Result`).
     public struct Result: Equatable, Sendable {
         public var costs: [String: Cost]
-        public var heat: Double
+        public var slowdown: Slowdown
 
-        public init(costs: [String: Cost], heat: Double) {
+        public init(costs: [String: Cost], slowdown: Slowdown) {
             self.costs = costs
-            self.heat = heat
+            self.slowdown = slowdown
+        }
+    }
+
+    /// How many times longer each pass took once the chip held full load until its speed settled, against its full speed (each
+    /// ≥ 1; 1 where it did not slow down): the passes slow down by different amounts (the iPad Pro M5: Pearl ×2.2, Tide's first
+    /// frame ×1.5; GpuFit.java `Slowdown`).
+    public struct Slowdown: Equatable, Sendable {
+        /// Below this a slow-down is noise.
+        public static let noise = 1.05
+        public static let none = Slowdown(pearl: 1, tideFirst: 1, tideStep: 1, present: 1)
+        public let pearl: Double, tideFirst: Double, tideStep: Double, present: Double
+
+        public init(pearl: Double, tideFirst: Double, tideStep: Double, present: Double) {
+            self.pearl = Self.settle(pearl)
+            self.tideFirst = Self.settle(tideFirst)
+            self.tideStep = Self.settle(tideStep)
+            self.present = Self.settle(present)
+        }
+
+        /// The slow-down from the `full`-speed costs to the `slowed` ones at the same size.
+        public init(full: Cost, slowed: Cost) {
+            func ratio(_ slowed: Double, _ full: Double) -> Double { full > 0 && slowed > 0 ? slowed / full : 1 }
+            self.init(pearl: ratio(slowed.pearlMs, full.pearlMs), tideFirst: ratio(slowed.tideFirstMs, full.tideFirstMs),
+                      tideStep: ratio(slowed.tideStepMs, full.tideStepMs), present: ratio(slowed.presentMs, full.presentMs))
+        }
+
+        /// 1 below the noise; otherwise rounded to its stored precision, so a kept slow-down reads back the same.
+        private static func settle(_ factor: Double) -> Double {
+            factor > noise && factor.isFinite ? (factor * 1000).rounded() / 1000 : 1
+        }
+
+        /// `cost` once slowed down; a negative Tide time (Tide cannot run) stays as it is.
+        public func apply(_ cost: Cost) -> Cost {
+            Cost(pearlMs: cost.pearlMs * pearl, tideFirstMs: cost.tideFirstMs < 0 ? cost.tideFirstMs : cost.tideFirstMs * tideFirst,
+                 tideStepMs: cost.tideStepMs < 0 ? cost.tideStepMs : cost.tideStepMs * tideStep, presentMs: cost.presentMs * present)
+        }
+
+        public var encoded: String {
+            String(format: "%.3f,%.3f,%.3f,%.3f", locale: Locale(identifier: "en_US_POSIX"), pearl, tideFirst, tideStep, present)
+        }
+
+        /// The ``encoded`` slow-down, or ``none`` when `text` is not one.
+        public init(encoded text: String?) {
+            guard let text, let parts = Cost(encoded: text) else { self = .none; return }
+            self.init(pearl: parts.pearlMs, tideFirst: parts.tideFirstMs, tideStep: parts.tideStepMs, present: parts.presentMs)
         }
     }
 
@@ -135,13 +187,6 @@ public enum GpuFit {
         let work = base(cost, baseMs) * Double(refreshes) + (pearl ? cost.pearlMs : 0) + cost.tideFirstMs
             + Double(max(0, steps - 2)) * cost.tideStepMs
         return work * fps / 1000
-    }
-
-    /// `cost` with every pass `factor` times slower: what a chip that slows down when warm takes (factor ≥ 1; GpuFit.java:168).
-    public static func slower(_ cost: Cost, _ factor: Double) -> Cost {
-        let f = max(1, factor)
-        return Cost(pearlMs: cost.pearlMs * f, tideFirstMs: cost.tideFirstMs < 0 ? cost.tideFirstMs : cost.tideFirstMs * f,
-                    tideStepMs: cost.tideStepMs < 0 ? cost.tideStepMs : cost.tideStepMs * f, presentMs: cost.presentMs * f)
     }
 
     private static func base(_ cost: Cost, _ baseMs: Double) -> Double { max(cost.presentMs, baseMs) }

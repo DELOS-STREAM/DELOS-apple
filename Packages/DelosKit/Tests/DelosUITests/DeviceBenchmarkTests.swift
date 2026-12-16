@@ -54,6 +54,22 @@ import Testing
         #expect(edge.both.fit == .edge)
     }
 
+    @Test func aChipThatSlowsDownUnderSustainedLoadTurnsFittingCellsYellowNeverRedAndShowsFullSpeedMs() throws {
+        let plan = DeviceBenchmark.plan(display: ipad, own: stream(1920, 1200), others: [], aspect: "16:10")
+        // The iPad Pro M5 at 1920x1200 HDR: Pearl 5.2 ms at full speed, ×2.27 once slowed
+        let ipadM5 = GpuFit.Slowdown(pearl: 2.27, tideFirst: 1.5, tideStep: 1.65, present: 1.55)
+        let cost = GpuFit.Cost(pearlMs: 5.2, tideFirstMs: 9.6, tideStepMs: 1, presentMs: 0.62)
+        let row = DeviceBenchmark.row(plan.table[1], cost: cost, slowdown: ipadM5, fps: 60, refreshHz: 120, multiplier: 2, baseMs: 0, own: false)
+        // Pearl: 5.8 ms at full speed, 12.8 ms slowed of 16.7 (0.77): still green, shown at full speed
+        #expect(row.pearl.fit == .fits)
+        #expect(abs(try #require(row.pearl.ms) - 5.82) < 0.01)
+        // Both: 16.0 ms at full speed fits a frame, slowed it does not: yellow
+        #expect(row.both.fit == .edge)
+        // At 120 fps even full speed does not fit: red
+        #expect(DeviceBenchmark.row(plan.table[1], cost: cost, slowdown: ipadM5, fps: 120, refreshHz: 240, multiplier: 2, baseMs: 0,
+                                    own: false).both.fit == .tooSlow)
+    }
+
     @Test func eachRowCarriesItsSizesHDRResultWithHDRsOwnCostsAndShownFrame() throws {
         let plan = DeviceBenchmark.plan(display: ipad, own: GpuStream(width: 1920, height: 1200, fps: 60, hdr: true, pearl: true,
                                                                       supersamplingLevel: 1, frameGenerationMultiplier: 2),
@@ -101,9 +117,9 @@ import Testing
     }
 
     @Test func progressFollowsTheStepsRunTimesEachStepEndingWhereTheNextBegins() {
-        // 4 sizes: warm-up 3 s, 3.5 s a size, heat check 1 s = 18 s
-        #expect(DeviceBenchmark.span(.warmup, index: 0, count: 4) == 0...(3.0 / 18))
-        #expect(DeviceBenchmark.span(.pearl, index: 0, count: 4) == (3.0 / 18)...(4.0 / 18))
+        // 4 sizes: warm-up 1 s, 3.5 s a size, the hold to 25 s of load (10 s) and the sustained check's passes 3.5 s = 28.5 s
+        #expect(DeviceBenchmark.span(.warmup, index: 0, count: 4) == 0...(1.0 / 28.5))
+        #expect(DeviceBenchmark.span(.pearl, index: 0, count: 4) == (1.0 / 28.5)...(2.0 / 28.5))
         #expect(abs(DeviceBenchmark.span(.tide, index: 1, count: 4).upperBound - DeviceBenchmark.span(.present, index: 1, count: 4).lowerBound) < 0.0001)
         #expect(abs(DeviceBenchmark.span(.present, index: 3, count: 4).upperBound - DeviceBenchmark.span(.heat, index: 3, count: 4).lowerBound) < 0.0001)
         #expect(abs(DeviceBenchmark.span(.heat, index: 3, count: 4).upperBound - 1) < 0.0001)

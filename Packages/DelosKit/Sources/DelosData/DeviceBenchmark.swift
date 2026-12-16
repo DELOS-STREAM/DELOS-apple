@@ -48,19 +48,22 @@ public enum DeviceBenchmark {
         return sizes.filter { seen.insert($0.key).inserted }
     }
 
-    /// How long each step runs, in seconds (``GpuBenchmark``: the warm-up 3 s, Pearl 1 s, Tide's two passes 1 s each, the
-    /// presentation 0.5 s, the heat check's Pearl 1 s): the progress moves in proportion to time (DeviceBenchmark.kt:44-56).
+    /// How long each step runs, in seconds (``GpuBenchmark``: the warm-up 1 s, Pearl 1 s, Tide's two passes 1 s each, the
+    /// presentation 0.5 s, the sustained check's passes 3.5 s; rests and the hold of a chip that slows down come on top): the
+    /// progress moves in proportion to time (DeviceBenchmark.kt `seconds`).
     private static func seconds(_ step: GpuFit.Step) -> Double {
         switch step {
-        case .warmup: 3
+        case .warmup: 1
         case .pearl: 1
         case .tide: 2
         case .present: 0.5
-        case .heat: 1
+        case .heat: 3.5
         }
     }
 
     private static let sizeSeconds = 3.5
+    /// ``GpuBenchmark``'s `sustainSeconds`: full load the run holds before its sustained check (DeviceBenchmark.kt `SUSTAIN_SECONDS`).
+    private static let sustainSeconds = 25.0
 
     /// The share of the benchmark done (0 to 1) when `step` starts at size `index` of `count`, and when it ends: in proportion to
     /// the steps' run times (``seconds(_:)``), the warm-up first and the heat check (more than one size) last
@@ -68,7 +71,9 @@ public enum DeviceBenchmark {
     public static func span(_ step: GpuFit.Step, index: Int, count: Int) -> ClosedRange<Double> {
         guard count > 0 else { return 0...0 }
         let warmup = seconds(.warmup)
-        let total = warmup + sizeSeconds * Double(count) + (count > 1 ? seconds(.heat) : 0)
+        // The sustained check holds full load until sustainSeconds of it, then measures its passes
+        let sustained = max(0, sustainSeconds - warmup - sizeSeconds * Double(count)) + seconds(.heat)
+        let total = warmup + sizeSeconds * Double(count) + (count > 1 ? sustained : 0)
         let size = warmup + sizeSeconds * Double(index)
         let before: Double = switch step {
         case .warmup: 0
@@ -78,7 +83,7 @@ public enum DeviceBenchmark {
         case .heat: warmup + sizeSeconds * Double(count)
         }
         let start = min(1, max(0, before / total))
-        return start...min(1, max(start, (before + seconds(step)) / total))
+        return start...min(1, max(start, (before + (step == .heat ? sustained : seconds(step))) / total))
     }
 
     /// How some work fits a game frame and what it takes of it, in ms; a nil `ms`: no room (DELOS Tide on a display not fast
@@ -108,23 +113,24 @@ public enum DeviceBenchmark {
         }
     }
 
-    /// The result's rows for the `plan`'s table sizes measured in `costs` (by key), as a stream at `fps` with DELOS Tide at
-    /// `multiplier` on a `refreshHz` display would run them, with the measured `baseMs` of a shown frame; sizes without a cost are
-    /// left out. The player's own resolution is marked whether it streams in SDR or HDR (DeviceBenchmark.kt:68-73 `rows`).
-    public static func rows(_ plan: Plan, costs: [String: GpuFit.Cost], fps: Double, refreshHz: Double, multiplier: Int,
-                            choices: [Int] = [], baseMs: (Bool) -> Double) -> [Row] {
+    /// The result's rows for the `plan`'s table sizes measured in `costs` (by key, at full speed, the chip slowing down by
+    /// `slowdown` under sustained load), as a stream at `fps` with DELOS Tide at `multiplier` on a `refreshHz` display would run
+    /// them, with the measured `baseMs` of a shown frame; sizes without a cost are left out. The player's own resolution is marked
+    /// whether it streams in SDR or HDR (DeviceBenchmark.kt `rows`).
+    public static func rows(_ plan: Plan, costs: [String: GpuFit.Cost], slowdown: GpuFit.Slowdown = .none, fps: Double, refreshHz: Double,
+                            multiplier: Int, choices: [Int] = [], baseMs: (Bool) -> Double) -> [Row] {
         plan.table.compactMap { size in
             guard let cost = costs[size.key] else { return nil }
             let own = plan.own.map { $0.streamWidth == size.streamWidth && $0.streamHeight == size.streamHeight } ?? false
             // Each row carries its size's HDR result when the plan measured it (DeviceBenchmark.kt:99-101)
             let hdr = plan.hdrTable.first { $0.streamWidth == size.streamWidth && $0.streamHeight == size.streamHeight }.flatMap { high in
                 costs[high.key].map {
-                    HDRRow(row(high, cost: $0, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs(true), own: own,
-                               choices: choices))
+                    HDRRow(row(high, cost: $0, slowdown: slowdown, fps: fps, refreshHz: refreshHz, multiplier: multiplier,
+                               baseMs: baseMs(true), own: own, choices: choices))
                 }
             }
-            var result = row(size, cost: cost, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs(size.tenBit),
-                             own: own, choices: choices)
+            var result = row(size, cost: cost, slowdown: slowdown, fps: fps, refreshHz: refreshHz, multiplier: multiplier,
+                             baseMs: baseMs(size.tenBit), own: own, choices: choices)
             result.hdr = hdr
             return result
         }
@@ -144,12 +150,14 @@ public enum DeviceBenchmark {
     /// One size's ``Row``. A cell that does not fit at `fps` carries the highest of `choices` where it would (``Cell/maxFps``), so
     /// the player sees what helps (owner, 2026-12-14: "No room" alone was confusing at 144 fps on a 144 Hz screen;
     /// DeviceBenchmark.kt:110-122 `row`).
-    public static func row(_ size: GpuFit.Size, cost: GpuFit.Cost, fps: Double, refreshHz: Double, multiplier: Int, baseMs: Double,
-                           own: Bool, choices: [Int] = []) -> Row {
-        var row = measuredRow(size, cost: cost, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs, own: own)
+    public static func row(_ size: GpuFit.Size, cost: GpuFit.Cost, slowdown: GpuFit.Slowdown = .none, fps: Double, refreshHz: Double,
+                           multiplier: Int, baseMs: Double, own: Bool, choices: [Int] = []) -> Row {
+        var row = measuredRow(size, cost: cost, slowdown: slowdown, fps: fps, refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs,
+                              own: own)
         guard !choices.isEmpty, [row.pearl, row.tide, row.both].contains(where: { $0.fit == .tooSlow }) else { return row }
         let others = choices.sorted(by: >).map {
-            (measuredRow(size, cost: cost, fps: Double($0), refreshHz: refreshHz, multiplier: multiplier, baseMs: baseMs, own: own), $0)
+            (measuredRow(size, cost: cost, slowdown: slowdown, fps: Double($0), refreshHz: refreshHz, multiplier: multiplier,
+                         baseMs: baseMs, own: own), $0)
         }
         func best(_ cell: Cell, _ of: (Row) -> Cell) -> Cell {
             guard cell.fit == .tooSlow else { return cell }
@@ -163,15 +171,21 @@ public enum DeviceBenchmark {
         return row
     }
 
-    private static func measuredRow(_ size: GpuFit.Size, cost: GpuFit.Cost, fps: Double, refreshHz: Double, multiplier: Int,
-                                    baseMs: Double, own: Bool) -> Row {
+    /// The cells at `fps`: their level from both speeds (``GpuFit/fit(full:slowed:)``), their ms at full speed (DeviceBenchmark.kt
+    /// `measuredRow`).
+    private static func measuredRow(_ size: GpuFit.Size, cost: GpuFit.Cost, slowdown: GpuFit.Slowdown, fps: Double, refreshHz: Double,
+                                    multiplier: Int, baseMs: Double, own: Bool) -> Row {
         let frameMs = 1000 / fps
-        func cell(_ load: Double) -> Cell { load.isInfinite ? Cell(fit: .tooSlow, ms: nil) : Cell(fit: GpuFit.fit(load), ms: load * frameMs) }
+        let slowed = slowdown.apply(cost)
+        func cell(_ load: (GpuFit.Cost) -> Double) -> Cell {
+            let full = load(cost)
+            return full.isInfinite ? Cell(fit: .tooSlow, ms: nil) : Cell(fit: GpuFit.fit(full: full, slowed: load(slowed)), ms: full * frameMs)
+        }
         let room = GpuFit.tideRoom(fps: fps, refreshHz: refreshHz)
         let none = Cell(fit: .tooSlow, ms: nil)
-        let pearl = cell(GpuFit.pearlLoad(cost, baseMs: baseMs, fps: fps))
-        let tide = room ? cell(GpuFit.tideLoad(cost, baseMs: baseMs, fps: fps, refreshHz: refreshHz, multiplier: multiplier, pearl: false)) : none
-        let both = room ? cell(GpuFit.tideLoad(cost, baseMs: baseMs, fps: fps, refreshHz: refreshHz, multiplier: multiplier, pearl: true)) : none
+        let pearl = cell { GpuFit.pearlLoad($0, baseMs: baseMs, fps: fps) }
+        let tide = room ? cell { GpuFit.tideLoad($0, baseMs: baseMs, fps: fps, refreshHz: refreshHz, multiplier: multiplier, pearl: false) } : none
+        let both = room ? cell { GpuFit.tideLoad($0, baseMs: baseMs, fps: fps, refreshHz: refreshHz, multiplier: multiplier, pearl: true) } : none
         return Row(size: size, own: own, pearl: pearl, tide: tide, both: both)
     }
 }

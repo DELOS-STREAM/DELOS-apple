@@ -154,19 +154,22 @@ import Testing
         #expect(form(ignoring).gpuVerdict?.tideFits == false)
     }
 
-    @Test func theDeviceBenchmarkReplacesEarlierCostsItsHeatSlowsLaterSingleSizesDown() {
+    @Test func theDeviceBenchmarkReplacesEarlierCostsAndKeepsItsSlowdownWhichLaterSingleSizesAreJudgedWith() {
         let size = form(settings()).gpuSize!
         var small = settings()
         small.resolution = StreamResolution(width: 1280, height: 720)
         let smallSize = form(small).gpuSize!
         measure(small, GpuFit.Cost(pearlMs: 1, tideFirstMs: 1, tideStepMs: 1, presentMs: 1))
         #expect(!store.deviceBenchmarkRan)
-        store.recordDeviceBenchmark([size.key: GpuFit.Cost(pearlMs: 4, tideFirstMs: 5, tideStepMs: 1, presentMs: 0.5)], heat: 1.2)
+        let slowdown = GpuFit.Slowdown(pearl: 2.2, tideFirst: 1.5, tideStep: 1.6, present: 1.5)
+        store.recordDeviceBenchmark([size.key: GpuFit.Cost(pearlMs: 4, tideFirstMs: 5, tideStepMs: 1, presentMs: 0.5)], slowdown: slowdown)
         #expect(store.deviceBenchmarkRan)
+        #expect(store.slowdown == slowdown)
         #expect(store.cost(smallSize) == nil)
         #expect(store.cost(size)?.pearlMs == 4)
+        // Single sizes are kept at full speed; the slow-down applies when they are judged
         measure(small, GpuFit.Cost(pearlMs: 5, tideFirstMs: 5, tideStepMs: 1, presentMs: 1))
-        #expect(abs((store.cost(smallSize)?.pearlMs ?? 0) - 6) < 0.001)
+        #expect(store.cost(smallSize)?.pearlMs == 5)
     }
 
     @Test func resultsOutliveAnAppUpdateANewBenchmarkRevisionMeasuresAgainAndOffersTheBenchmarkAgain() {

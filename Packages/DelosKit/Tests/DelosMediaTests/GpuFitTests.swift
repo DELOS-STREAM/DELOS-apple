@@ -55,12 +55,24 @@ import Testing
         #expect(tide(none, fps: 30, refreshHz: 120, multiplier: 2, pearl: false) == .tooSlow)
     }
 
-    @Test func aChipThatSlowsDownWhenWarmCostsMoreButNeverLess() {
-        let warm = GpuFit.slower(odin, 1.25)
-        #expect(abs(warm.pearlMs - 9.9) < 0.001)
-        #expect(abs(warm.presentMs - 1.25) < 0.001)
-        #expect(abs(GpuFit.slower(odin, 0.8).pearlMs - odin.pearlMs) < 0.001)
-        #expect(GpuFit.slower(GpuFit.Cost(pearlMs: 1, tideFirstMs: -1, tideStepMs: -1, presentMs: 0.1), 2).tideFirstMs == -1)
+    @Test func aChipThatSlowsDownCostsMorePerPassButNeverLess() {
+        let slowdown = GpuFit.Slowdown(full: odin, slowed: GpuFit.Cost(pearlMs: 9.9, tideFirstMs: 15, tideStepMs: 2.6, presentMs: 0.8))
+        #expect(abs(slowdown.pearl - 1.25) < 0.001)
+        #expect(abs(slowdown.tideFirst - 1.5) < 0.001)
+        #expect(slowdown.tideStep == 1 && slowdown.present == 1)
+        #expect(abs(slowdown.apply(odin).pearlMs - 9.9) < 0.001)
+        // Below the noise a pass keeps its speed; Tide that cannot run stays unable
+        #expect(GpuFit.Slowdown(pearl: 1.04, tideFirst: 1, tideStep: 1, present: 1).pearl == 1)
+        #expect(slowdown.apply(GpuFit.Cost(pearlMs: 1, tideFirstMs: -1, tideStepMs: -1, presentMs: 0.1)).tideFirstMs == -1)
+        #expect(GpuFit.Slowdown(encoded: slowdown.encoded) == slowdown)
+        #expect(GpuFit.Slowdown(encoded: nil) == .none)
+    }
+
+    @Test func slowedWorkIsGreenOnlyWhenItFitsSlowedAndRedOnlyWhenNotEvenAtFullSpeed() {
+        #expect(GpuFit.fit(full: 0.5, slowed: 0.8) == .fits)
+        #expect(GpuFit.fit(full: 0.5, slowed: 1.4) == .edge)
+        #expect(GpuFit.fit(full: 1, slowed: 2) == .edge)
+        #expect(GpuFit.fit(full: 1.1, slowed: 2.4) == .tooSlow)
     }
 
     @Test func costsSurviveTheirStoredFormAndKeysMatchAndroid() {
@@ -78,7 +90,7 @@ import Testing
         let result = try #require(GpuBenchmark.runAll([size]) { step, _, _, _ in steps.add(step); return true })
         let cost = try #require(result.costs[size.key])
         #expect(cost.pearlMs > 0 && cost.presentMs > 0 && cost.tideFirstMs > 0 && cost.tideStepMs > 0)
-        #expect(result.heat == 1)
+        #expect(result.slowdown == .none)
         #expect(steps.all == [.warmup, .pearl, .tide, .present])
         #expect(GpuBenchmark.runAll([size]) { _, _, _, _ in false } == nil)
     }

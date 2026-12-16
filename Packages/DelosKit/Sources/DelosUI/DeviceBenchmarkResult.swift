@@ -77,8 +77,9 @@ struct DeviceBenchmarkResultSlide: View {
     /// The rows at [shown] fps.
     static func rows(_ outcome: DeviceBenchmarkOutcome, shown: Int) -> [DeviceBenchmark.Row] {
         let store = GpuFitStore()
-        return DeviceBenchmark.rows(outcome.plan, costs: outcome.result.costs, fps: Double(shown), refreshHz: outcome.display.refreshHz,
-                                    multiplier: max(2, outcome.stream?.frameGenerationMultiplier ?? 2), choices: frameRates(outcome)) {
+        return DeviceBenchmark.rows(outcome.plan, costs: outcome.result.costs, slowdown: outcome.result.slowdown, fps: Double(shown),
+                                    refreshHz: outcome.display.refreshHz, multiplier: max(2, outcome.stream?.frameGenerationMultiplier ?? 2),
+                                    choices: frameRates(outcome)) {
             store.base(tenBit: $0)
         }
     }
@@ -112,7 +113,8 @@ struct DeviceBenchmarkResultSlide: View {
             own: twoRanges && outcome.plan.own?.tenBit == true ? own + " · " + L("device_benchmark_hdr_short") : own) // l10n-ignore: a separator
         let table = ResultTableData(rows: rows, twoRanges: twoRanges, own: texts.own)
         let range: TableRange = twoRanges && hdr ? .hdr : .sdr
-        let heat = outcome.result.heat
+        // Pearl's slow-down under sustained load: the line under the table (DeviceBenchmarkScreen.kt)
+        let heat = outcome.result.slowdown.pearl
         GeometryReader { proxy in
             let k = stage.scale
             let width = proxy.size.width / k - 2 * Compact.side - stage.safe.leading - stage.safe.trailing

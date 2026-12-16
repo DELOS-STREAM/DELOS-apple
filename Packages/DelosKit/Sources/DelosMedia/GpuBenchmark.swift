@@ -8,14 +8,18 @@ import os
 /// to back for a while with ``inFlight`` command buffers queued (never drained in between, which lets a chip idle and clock down),
 /// and its cost is the wall time over the passes: Pearl's picture from the stream to its internal size with every step on, Tide's
 /// first frame of a pair (the new picture, motion estimation and its frame) and a further step at the display's size, and the
-/// presentation's copy to the display. A run of several sizes (``runAll(_:progress:)``) measures Pearl at the first size again at
-/// the end; when the chip got slower as it warmed up, every cost is scaled by that (``GpuFit/Result/heat``).
+/// presentation's copy to the display. A run of several sizes (``runAll(_:progress:)``) keeps two speeds apart (owner, 2026-12-16:
+/// the fanless iPad Pro M5 halves its GPU speed after about 20 s flat out, and one factor over everything turned the whole result
+/// red; GpuBenchmark.java `measureAll`): a short Pearl probe at the first size before each size, resting while it is more than
+/// ``probeSlower`` slower, so every size is measured at full speed; after the sizes full load until the speed settles
+/// (``sustainSeconds``) and the first size again: each pass's slow-down (``GpuFit/Result/slowdown``).
 public enum GpuBenchmark {
-    /// GpuBenchmark.java:31-34 `WARMUP_NS`, `PASS_NS`, `PRESENT_NS`, `IN_FLIGHT`, `MIN_PASSES`.
-    static let warmupSeconds = 3.0, passSeconds = 1.0, presentSeconds = 0.5
+    /// GpuBenchmark.java:36-52.
+    static let warmupSeconds = 1.0, passSeconds = 1.0, presentSeconds = 0.5
     static let inFlight = 2, minPasses = 8
-    /// A slow-down by heat below this is noise, not heat (GpuBenchmark.java:35 `HEAT_NOISE`).
-    static let heatNoise = 1.05
+    static let probeSeconds = 0.15, probeSlower = 1.10
+    static let restStep = 1.0, restCap = 20.0, restRecovers = 5.0
+    static let sustainSeconds = 25.0, holdSeconds = 1.0, settled = 1.03
 
     private static let log = Logger(subsystem: "io.github.meitoncz.delos", category: "GpuBenchmark")
 
@@ -43,49 +47,73 @@ public enum GpuBenchmark {
     /// there is no Metal device or `stop` or `progress` stopped it (`stop` before every pass, `progress` before every step). A
     /// size whose passes failed is missing from the result (GpuBenchmark.java:58-94 `runAll`).
     public static func runAll(_ sizes: [GpuFit.Size], stop: Stop = { false }, progress: GpuFit.Progress?) -> GpuFit.Result? {
-        guard !sizes.isEmpty else { return GpuFit.Result(costs: [:], heat: 1) }
+        guard !sizes.isEmpty else { return GpuFit.Result(costs: [:], slowdown: .none) }
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
               let library = try? device.makeDefaultLibrary(bundle: .module) else { return nil }
         let cache = MetalPipelineCache(device: device, library: library)
         let started = Date()
         var costs: [String: GpuFit.Cost] = [:]
         do {
-            var firstPearl: Double?
+            let first = sizes[0]
+            func probe(_ seconds: Double) throws -> Double { try pearlAt(cache, queue, first, seconds: seconds, stop: stop) }
+            // The first probe, right after the first size: what the chip does at full speed
+            var reference = 0.0
+            // When the chip last rested (or the run started): the hold after the sizes counts its full load from here
+            var rested = Date()
             for (index, size) in sizes.enumerated() where costs[size.key] == nil {
+                if reference > 0 {
+                    // Rest until the probe is back within probeSlower of the first one (GpuBenchmark.java `restUntilBack`)
+                    var rest = 0.0
+                    var now = try probe(probeSeconds)
+                    while now > reference * probeSlower, rest < restCap {
+                        try step(progress, stop, .pearl, size, index, sizes.count)
+                        Thread.sleep(forTimeInterval: restStep)
+                        rest += restStep
+                        now = try probe(probeSeconds)
+                    }
+                    if rest > 0 {
+                        log.info("GPU benchmark rested \(rest) s before \(size.key, privacy: .public): Pearl \(now) ms, \(reference) ms at full speed")
+                    }
+                    if rest >= restRecovers { rested = Date() }
+                }
                 do {
                     let cost = try measure(
                         cache, queue, size, warmUp: index == 0, index: index, count: sizes.count, stop: stop, progress: progress)
                     costs[size.key] = cost
-                    if index == 0 { firstPearl = cost.pearlMs }
                     log.info("GPU benchmark \(size.key, privacy: .public) on \(device.name, privacy: .public): \(cost.encoded, privacy: .public)")
                 } catch is Stopped {
                     throw Stopped()
                 } catch {
                     log.warning("GPU benchmark \(size.key, privacy: .public) failed")
                 }
+                if index == 0, costs[first.key] != nil { reference = try probe(probeSeconds) }
             }
-            var heat = 1.0
-            if sizes.count > 1, let firstPearl {
-                try step(progress, stop, .heat, sizes[0], sizes.count - 1, sizes.count)
-                if let again = try? pearlAt(cache, queue, sizes[0], seconds: passSeconds, stop: stop) {
-                    let ratio = again / firstPearl
-                    if ratio > heatNoise { heat = ratio }
-                    log.info("GPU benchmark heat check: Pearl \(firstPearl) ms at the start, \(again) ms warm")
-                    if ratio * heatNoise < 1, let cost = try? measure(cache, queue, sizes[0], warmUp: false, index: sizes.count - 1,
-                                                                      count: sizes.count, stop: stop, progress: nil) {
-                        // The start was slower than the warm chip: something else loaded the GPU then (owner, 2026-12-14: one
-                        // disturbed measurement turned Pearl and Tide red together), so the first size is measured again and the
-                        // second result kept (GpuBenchmark.java:137-145)
-                        costs[sizes[0].key] = cost
-                        log.info("GPU benchmark \(sizes[0].key, privacy: .public) measured again (disturbed start): \(cost.encoded, privacy: .public)")
-                    }
+            var slowdown = GpuFit.Slowdown.none
+            if sizes.count > 1, let full = costs[first.key] {
+                // Full load until the chip's speed settles (GpuBenchmark.java `hold`)
+                var last = 0.0
+                while Date().timeIntervalSince(rested) < sustainSeconds {
+                    try step(progress, stop, .heat, first, sizes.count - 1, sizes.count)
+                    let now = try probe(holdSeconds)
+                    if reference > 0, now > reference * probeSlower, last > 0, max(now, last) <= min(now, last) * settled { break }
+                    last = now
                 }
-                // The heat check's passes leave a stop to this check
+                let slowed = try? measure(cache, queue, first, warmUp: false, index: sizes.count - 1, count: sizes.count, stop: stop,
+                                          progress: nil)
+                // The sustained passes leave a stop to this check
                 if stop() { throw Stopped() }
+                if let slowed, slowed.pearlMs * GpuFit.Slowdown.noise < full.pearlMs {
+                    // The start was slower than the chip after the sizes: something else loaded the GPU then (owner, 2026-12-14: one
+                    // disturbed measurement turned Pearl and Tide red together), so the second result is kept
+                    costs[first.key] = slowed
+                    log.info("GPU benchmark \(first.key, privacy: .public) measured again (disturbed start): \(slowed.encoded, privacy: .public)")
+                } else if let slowed {
+                    slowdown = GpuFit.Slowdown(full: full, slowed: slowed)
+                    log.info("GPU benchmark sustained: \(slowed.encoded, privacy: .public) (\(slowdown.encoded, privacy: .public))")
+                }
             }
-            if heat > 1 { costs = costs.mapValues { GpuFit.slower($0, heat) } }
             log.info("GPU benchmark of \(sizes.count) sizes in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
-            return GpuFit.Result(costs: costs, heat: heat)
+            return GpuFit.Result(costs: costs, slowdown: slowdown)
         } catch {
             log.info("GPU benchmark stopped")
             return nil

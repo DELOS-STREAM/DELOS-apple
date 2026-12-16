@@ -101,7 +101,7 @@ final class GpuFitRunner {
                 }
             }
             guard let result, !result.costs.isEmpty else { return nil }
-            GpuFitStore().recordDeviceBenchmark(result.costs, heat: result.heat)
+            GpuFitStore().recordDeviceBenchmark(result.costs, slowdown: result.slowdown)
             return DeviceBenchmarkOutcome(plan: plan, display: display, stream: own, result: result)
         }
         last = Task { _ = await task.value }

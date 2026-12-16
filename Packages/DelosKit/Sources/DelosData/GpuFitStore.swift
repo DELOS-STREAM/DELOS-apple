@@ -77,14 +77,21 @@ public struct GpuVerdict: Equatable, Sendable {
     /// DELOS Tide may run: it has room, and it is not red or the limits are ignored.
     public var tideFits: Bool { tideRoom && (tide != .tooSlow || ignoreLimits) }
 
-    /// The verdict of `stream` on `display` with the benchmark's `cost` (nil: not measured yet) and the measured `baseMs`.
-    public static func of(_ stream: GpuStream, display: GpuDisplay, cost: GpuFit.Cost?, baseMs: Double) -> GpuVerdict {
+    /// The verdict of `stream` on `display` with the benchmark's full-speed `cost` (nil: not measured yet), the chip's `slowdown`
+    /// under sustained load and the measured `baseMs` (GpuFitStore.kt `GpuVerdict.of`).
+    public static func of(_ stream: GpuStream, display: GpuDisplay, cost: GpuFit.Cost?, slowdown: GpuFit.Slowdown = .none,
+                          baseMs: Double) -> GpuVerdict {
         let room = GpuFit.tideRoom(fps: stream.fps, refreshHz: display.refreshHz)
-        let pearl = cost.map { GpuFit.fit(GpuFit.pearlLoad($0, baseMs: baseMs, fps: stream.fps)) } ?? .fits
+        let pearl = cost.map {
+            GpuFit.fit(full: GpuFit.pearlLoad($0, baseMs: baseMs, fps: stream.fps),
+                       slowed: GpuFit.pearlLoad(slowdown.apply($0), baseMs: baseMs, fps: stream.fps))
+        } ?? .fits
         let pearlRuns = stream.pearl && (pearl != .tooSlow || stream.ignoreLimits)
         let tide = cost.map {
-            GpuFit.fit(GpuFit.tideLoad($0, baseMs: baseMs, fps: stream.fps, refreshHz: display.refreshHz,
-                                       multiplier: stream.frameGenerationMultiplier, pearl: pearlRuns))
+            GpuFit.fit(full: GpuFit.tideLoad($0, baseMs: baseMs, fps: stream.fps, refreshHz: display.refreshHz,
+                                             multiplier: stream.frameGenerationMultiplier, pearl: pearlRuns),
+                       slowed: GpuFit.tideLoad(slowdown.apply($0), baseMs: baseMs, fps: stream.fps, refreshHz: display.refreshHz,
+                                               multiplier: stream.frameGenerationMultiplier, pearl: pearlRuns))
         } ?? .fits
         return GpuVerdict(pearl: pearl, tideRoom: room, tide: room ? tide : .tooSlow, fps: Int(stream.fps.rounded()),
                           refreshHz: Int(display.refreshHz.rounded()), lines: stream.height, measured: cost != nil,
@@ -118,7 +125,7 @@ public struct GpuFitStore: Sendable, Equatable {
     static let costPrefix = prefix + "cost."
     static let revisionKey = prefix + "revision"
     static let baseSDR = prefix + "baseSdr", baseHDR = prefix + "baseHdr"
-    static let heatKey = prefix + "heat"
+    static let slowdownKey = prefix + "slowdown"
     static let deviceBenchmarkKey = prefix + "deviceBenchmark", deviceBenchmarkSeenKey = prefix + "deviceBenchmarkSeen"
 
     private let suiteName: String?
@@ -138,25 +145,25 @@ public struct GpuFitStore: Sendable, Equatable {
         defaults.string(forKey: Self.costPrefix + size.key).flatMap(GpuFit.Cost.init(encoded:))
     }
 
-    /// Keeps `cost` measured at `size`, slowed down by the device benchmark's ``heat`` when a single size was measured on its own
-    /// (GpuFitStore.kt:107).
+    /// Keeps `cost` measured at full speed at `size` (a single size measured on its own; the device benchmark's slow-down applies to
+    /// it; GpuFitStore.kt `record`).
     public func record(_ size: GpuFit.Size, _ cost: GpuFit.Cost) {
-        defaults.set(GpuFit.slower(cost, heat).encoded, forKey: Self.costPrefix + size.key)
+        defaults.set(cost.encoded, forKey: Self.costPrefix + size.key)
     }
 
-    /// Keeps a whole device benchmark (``GpuBenchmark/runAll(_:progress:)``): its costs (already slowed down by heat), how much
-    /// slower the warm chip was, and that it ran; earlier costs are dropped so every size is measured the same way
-    /// (GpuFitStore.kt:115).
-    public func recordDeviceBenchmark(_ costs: [String: GpuFit.Cost], heat: Double) {
+    /// Keeps a whole device benchmark (``GpuBenchmark/runAll(_:progress:)``): its full-speed costs, how much slower each pass ran
+    /// under sustained load, and that it ran; earlier costs are dropped so every size is measured the same way
+    /// (GpuFitStore.kt `recordDeviceBenchmark`).
+    public func recordDeviceBenchmark(_ costs: [String: GpuFit.Cost], slowdown: GpuFit.Slowdown) {
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.costPrefix) { defaults.removeObject(forKey: key) }
         for (key, cost) in costs { defaults.set(cost.encoded, forKey: Self.costPrefix + key) }
-        defaults.set(max(1, heat), forKey: Self.heatKey)
+        defaults.set(slowdown.encoded, forKey: Self.slowdownKey)
         defaults.set(true, forKey: Self.deviceBenchmarkKey)
         defaults.set(true, forKey: Self.deviceBenchmarkSeenKey)
     }
 
-    /// How much slower the warm chip was in the last device benchmark (1 before one ran).
-    public var heat: Double { max(1, defaults.object(forKey: Self.heatKey) as? Double ?? 1) }
+    /// How much slower each pass ran under sustained load in the last device benchmark (none before one ran).
+    public var slowdown: GpuFit.Slowdown { GpuFit.Slowdown(encoded: defaults.string(forKey: Self.slowdownKey)) }
 
     /// Whether the device benchmark ran with this revision.
     public var deviceBenchmarkRan: Bool { defaults.bool(forKey: Self.deviceBenchmarkKey) }
@@ -175,7 +182,7 @@ public struct GpuFitStore: Sendable, Equatable {
 
     /// The verdict of `stream` on `display`.
     public func verdict(_ stream: GpuStream, display: GpuDisplay) -> GpuVerdict {
-        GpuVerdict.of(stream, display: display, cost: cost(stream.size(display)), baseMs: base(tenBit: stream.hdr))
+        GpuVerdict.of(stream, display: display, cost: cost(stream.size(display)), slowdown: slowdown, baseMs: base(tenBit: stream.hdr))
     }
 
     /// A stream starts with what Settings shows: DELOS Pearl or DELOS Tide greyed out for `options` do not run, unless the
