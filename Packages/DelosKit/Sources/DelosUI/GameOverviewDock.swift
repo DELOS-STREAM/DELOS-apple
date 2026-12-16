@@ -315,16 +315,17 @@ private extension View {
     }
 }
 
-/// The dock's glass: Liquid Glass with a light navy tint (0.20), which refracts whatever is drawn below it, the video's
-/// web view included. Before iOS, iPadOS and tvOS 26 the tint alone.
+/// The dock's glass: Liquid Glass with the side menu panel's tint, so its text reads over any screenshot or trailer.
 struct DockGlass: View {
     let radius: CGFloat
+    @Environment(\.delosColors) private var colors
 
     var body: some View {
-        GlassShape(RoundedRectangle(cornerRadius: radius, style: .continuous),
-                   // 0.5, not Android's 0.20: Android blurs the picture under its dock 40 px, clear Liquid Glass hardly does, and
-                   // over a bright screenshot the dock's text could not be read (owner's iPhone, 2026-12-16)
-                   tint: RGBA(red: 10 / 255, green: 16 / 255, blue: 32 / 255, alpha: 0.5), role: .panel, share: 1)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        // The side menu's panel glass (TopNav SideMenu: clear Liquid Glass with the surface3 token at the panel's share): the dock
+        // over a bright screenshot needs a panel's contrast, and a lighter navy tint left its text unreadable (owner's iPhone,
+        // 2026-12-16)
+        GlassShape(shape, tint: colors.surface3, role: .panel)
             .environment(\.colorScheme, .dark)
     }
 }
