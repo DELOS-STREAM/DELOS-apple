@@ -1,0 +1,54 @@
+#!/bin/sh
+# Builds DELOS for iPhone/iPad and Apple TV and uploads both to App Store Connect (TestFlight), in one command:
+#   sh tools/release-testflight.sh
+# Archive (Release) → export for App Store Connect with the local Apple Distribution certificate → re-sign with the
+# team-id requirement (tools/resign-ipa.sh; the Š of the certificate's name breaks the default one) → upload with an
+# App Store Connect API key. The build number is CURRENT_PROJECT_VERSION in Config/Version.xcconfig; every upload of one
+# version needs a new one (10700, 10700.1, 10700.2, …).
+# Needs, once:
+#   - the Apple Distribution certificate in the login keychain (docs/BUILDING.md, "Release signing"),
+#   - an App Store Connect API key (Users and Access → Integrations → Team Keys, role App Manager): its .p8 file in
+#     ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8 and ~/.appstoreconnect/delos.env with
+#     ASC_KEY_ID=<key id> and ASC_ISSUER_ID=<issuer id>. Xcode's own upload fails for this team ("Unexpected nil property
+#     at path: 'Actor/relationships/providerId'"); the API key does not go through the Xcode account.
+# DELOS_EMBED_KISHI_DRIVER=YES once Apple approves the DriverKit entitlements (DELOS-apple#89); NO until then.
+set -eu
+cd "$(dirname "$0")/.."
+. "$HOME/.appstoreconnect/delos.env"
+: "${ASC_KEY_ID:?missing in ~/.appstoreconnect/delos.env}" "${ASC_ISSUER_ID:?missing in ~/.appstoreconnect/delos.env}"
+kishi=${DELOS_EMBED_KISHI_DRIVER:-NO}
+build=$(sed -n 's/^CURRENT_PROJECT_VERSION = //p' Config/Version.xcconfig)
+out="$HOME/Releases/DELOS-apple-$build"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$out"
+cat > "$work/export.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>method</key><string>app-store-connect</string>
+<key>destination</key><string>export</string>
+<key>teamID</key><string>5T7ZKH8N7Y</string>
+<key>signingStyle</key><string>automatic</string>
+<key>signingCertificate</key><string>Apple Distribution</string>
+<key>manageAppVersionAndBuildNumber</key><false/>
+</dict></plist>
+PLIST
+for platform in iOS tvOS; do
+    name=$(echo "$platform" | tr A-Z a-z)
+    # tvOS archives unsigned: automatic signing would want a development profile, which needs a registered Apple TV
+    sign=""; [ "$platform" = tvOS ] && sign="CODE_SIGNING_ALLOWED=NO"
+    xcodebuild -quiet archive -project DELOS.xcodeproj -scheme DELOS -configuration Release \
+        -destination "generic/platform=$platform" -archivePath "$work/$name.xcarchive" -allowProvisioningUpdates \
+        DELOS_EMBED_KISHI_DRIVER="$kishi" $sign
+    xcodebuild -quiet -exportArchive -archivePath "$work/$name.xcarchive" -exportOptionsPlist "$work/export.plist" \
+        -exportPath "$work/$name" -allowProvisioningUpdates
+    ipa="$out/DELOS-$platform-$build.ipa"
+    cp "$work/$name/DELOS.ipa" "$ipa"
+    sh tools/resign-ipa.sh "$ipa"
+    type=$([ "$platform" = tvOS ] && echo appletvos || echo ios)
+    xcrun altool --upload-package "$ipa" --type "$type" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
+        --apple-id 6848021636 --bundle-id io.github.meitoncz.delos \
+        --bundle-version "$build" --bundle-short-version-string "$(sed -n 's/^MARKETING_VERSION = //p' Config/Version.xcconfig)"
+done
+echo "uploaded build $build (ipas in $out)"
