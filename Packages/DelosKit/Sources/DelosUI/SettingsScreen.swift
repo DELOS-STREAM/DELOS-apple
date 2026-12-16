@@ -299,6 +299,7 @@ struct SettingsScreen: View {
                     }
                     .padding(.leading, stage.px(left))
                     .padding(.trailing, stage.px(right))
+                    .tvFocusSection()
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 } else {
@@ -311,6 +312,7 @@ struct SettingsScreen: View {
                 }
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
+                .tvFocusSection()
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
                 }
@@ -322,6 +324,9 @@ struct SettingsScreen: View {
                 }
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
+                // tvOS: the list and its help span the stage as one focus section, so Down from any tab, also one above the
+                // help, lands on the list's nearest row, as on an Android TV
+                .tvFocusSection()
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             }

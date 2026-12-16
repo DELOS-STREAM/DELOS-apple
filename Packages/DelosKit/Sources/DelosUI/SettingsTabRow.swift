@@ -56,6 +56,14 @@ struct TabRow<ID: Hashable>: View {
         }
         .fixedSize()
         .onGeometryChange(for: Double.self) { $0.size.width } action: { natural = $0 }
+        #if os(tvOS)
+        // Up from the list returns to the tab the focus went down from, not to the tab nearest the row (Android's row-first
+        // rule remembers the element the last vertical move left, RowNavigation.kt)
+        .onChange(of: tabs.map(\.id), initial: true) { _, ids in
+            guard let first = ids.first else { return }
+            focus.restoreFocus(in: "tab-row:\(focusID(first))", items: ids.map { AnyHashable(focusID($0)) })
+        }
+        #endif
     }
 
     var body: some View {
