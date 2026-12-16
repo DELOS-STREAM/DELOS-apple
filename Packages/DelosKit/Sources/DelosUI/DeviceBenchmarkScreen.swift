@@ -17,6 +17,10 @@ struct DeviceBenchmarkScreen: View {
     let actions: ShellActions
     @State private var owner = InputOwner()
     @State private var runKey = 0
+    /// The slides' width and their place (in slides) while a touch drag or a turn moves them.
+    @State private var slideWidth: CGFloat = 1
+    @State private var slidePosition: Double = 0
+    @State private var slideDragging = false
     @State private var phase = Phase.running
     /// The share of the run done, moved on a whole size at a time (the ring shows it; DeviceBenchmarkScreen.kt:110-111).
     @State private var ring = RingSteps()
@@ -82,38 +86,74 @@ struct DeviceBenchmarkScreen: View {
                     // clipped while they glide
                     VStack(spacing: 0) {
                         DeviceBenchmarkSlideDots(slide: slide, onSlide: show)
+                        // The two slides lie side by side and `slidePosition` (in slides: 0 the result, 1 the device) places them.
+                        // Touch drags it with the finger like the start screen's PC | PlayStation swipe (owner, 2026-12-16; Android
+                        // DeviceBenchmarkScreen.kt `DonePage`), rubber-banded past the ends, and a let-go swipe settles by
+                        // WorldSwipe.target (half a slide or a flick); L1 / R1 and the dots glide it on the gallery's 260 ms curve.
                         ZStack(alignment: .top) {
-                            Group {
-                                if slide == 1 {
-                                    DeviceDetailsPage(
-                                        title: L("device_details_your_device"), note: L("device_details_benchmark_note"),
-                                        details: DeviceDetails.read(), focus: focus, pages: devicePages, onOk: leave, fill: true)
-                                } else {
-                                    DeviceBenchmarkResultSlide(
-                                        outcome: outcome, shown: shownFps, hdr: hdr, page: page, focus: focus, scroll: resultScroll,
-                                        onShown: { rate in
-                                            guard rate != shownFps else { return }
-                                            shownFps = rate
-                                            actions.feedback?.play(.tab)
-                                        },
-                                        onRange: { next in
-                                            guard next != hdr else { return }
-                                            hdr = next
-                                            actions.feedback?.play(.tab)
-                                        },
-                                        onPage: turnPage,
-                                        onControls: { controls = $0 },
-                                        onAgain: { runKey += 1 })
+                            ForEach(0..<DeviceBenchmarkSlideDots.count, id: \.self) { index in
+                                // Only the slides in view: the one shown, and its neighbour while the slides move
+                                if abs(Double(index) - slidePosition) < 1 {
+                                    Group {
+                                        if index == 1 {
+                                            DeviceDetailsPage(
+                                                title: L("device_details_your_device"), note: L("device_details_benchmark_note"),
+                                                details: DeviceDetails.read(), focus: focus, pages: devicePages, onOk: leave, fill: true)
+                                        } else {
+                                            DeviceBenchmarkResultSlide(
+                                                outcome: outcome, shown: shownFps, hdr: hdr, page: page, focus: focus, scroll: resultScroll,
+                                                onShown: { rate in
+                                                    guard rate != shownFps else { return }
+                                                    shownFps = rate
+                                                    actions.feedback?.play(.tab)
+                                                },
+                                                onRange: { next in
+                                                    guard next != hdr else { return }
+                                                    hdr = next
+                                                    actions.feedback?.play(.tab)
+                                                },
+                                                onPage: turnPage,
+                                                onControls: { controls = $0 },
+                                                onAgain: { runKey += 1 })
+                                        }
+                                    }
+                                    // The buttons stand on the slide's bottom edge: the slide reaches past it, so nothing bounded by
+                                    // the slide cuts their focus ring and glow (owner, 2026-12-14: the button looked cut off)
+                                    .padding(.bottom, stage.px(Self.slideOverflow))
+                                    .offset(x: (Double(index) - slidePosition) * slideWidth)
                                 }
                             }
-                            // The buttons stand on the slide's bottom edge: the fading slide reaches past it, so nothing bounded
-                            // by the slide cuts their focus ring and glow (owner, 2026-12-14: the button looked cut off)
-                            .padding(.bottom, stage.px(Self.slideOverflow))
-                            .id(slide)
-                            // Two slides: the device slide is always reached forward, the result always back
-                            .transition(.pageSlide(forward: { slide == 1 }, reduced: reducedMotion))
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .clipped()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { slideWidth = max($0, 1) }
+                        .onChange(of: slide) { _, next in
+                            guard !slideDragging else { return }
+                            withAnimation(reducedMotion ? .easeOut(duration: 0.1) : .timingCurve(0.2, 0, 0, 1, duration: 0.26)) {
+                                slidePosition = Double(next)
+                            }
+                        }
+                        #if os(iOS)
+                        .simultaneousGesture(DragGesture(minimumDistance: 20)
+                            .onChanged { value in
+                                let dx = value.translation.width, dy = value.translation.height
+                                guard slideDragging || abs(dx) > abs(dy) else { return }
+                                slideDragging = true
+                                slidePosition = WorldSwipe.position(from: slide == 1, dx: dx, width: slideWidth)
+                            }
+                            .onEnded { value in
+                                guard slideDragging else { return }
+                                let target = WorldSwipe.target(position: slidePosition, predictedDx: value.predictedEndTranslation.width - value.translation.width, width: slideWidth) ? 1 : 0
+                                slideDragging = false
+                                withAnimation(reducedMotion ? .easeOut(duration: 0.1) : target == slide ? .spring(response: 0.35, dampingFraction: 0.85) : .timingCurve(0.2, 0, 0, 1, duration: 0.26)) {
+                                    slidePosition = Double(target)
+                                }
+                                if target != slide {
+                                    show(target)
+                                    actions.feedback?.play(.tab)
+                                }
+                            })
+                        #endif
                         // The slides' room below takes no place: the buttons end where they did
                         .padding(.bottom, -stage.px(Self.slideOverflow))
                         .padding(.top, stage.px(22))
@@ -147,6 +187,7 @@ struct DeviceBenchmarkScreen: View {
         finished = nil
         phase = .running
         slide = 0
+        slidePosition = 0
         secondsLeft = nil
         let stop = DeviceBenchmarkStop()
         self.stop = stop
