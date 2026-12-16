@@ -166,7 +166,9 @@ struct BadgeStrip<Facts: View, Tags: View>: View {
         .fixedSize()
         .onGeometryChange(for: Double.self) { $0.size.width } action: { content = $0 }
         .offset(x: shifted ? -overflow : 0)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // minWidth 0: without it the frame's minimum is the fixed-size badges' own width, so the strip grew to them, measured no
+        // overflow and ran to the screen's edge without its fade or its motion (owner's iPhone, Home variant B, 2026-12-16)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { room = $0 }
         // MarqueeContent's fade (FADE_START 28, FADE_END 36), cut at the strip's own ends like its `clipToBounds`
         .modifier(EdgeFadeMask(
