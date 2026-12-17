@@ -131,7 +131,9 @@ struct PhoneKeyScreen: View {
     @Environment(\.delosColors) private var colors
 
     var body: some View {
-        Group {
+        // A ZStack with a clear base, not a Group: an empty Group has no view, so its onAppear never ran and no session was made
+        ZStack {
+            Color.clear
             if let session { PhoneKeyView(focus: focus, session: session, onBack: onBack) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

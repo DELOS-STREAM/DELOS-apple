@@ -103,12 +103,12 @@ struct DialogLayer: View {
                          afterLit: fields && (layers.focus.focused == Self.confirmID || layers.focus.focused == Self.cancelID))
         // Taller than the content area (a short stage, a large interface), the title, note and fields scroll with faded edges while
         // the buttons stay whole under them (Android DialogLayer.kt, Fable's audit #16)
+        // One scroll whether it is needed or not (DialogStack gives it the content's height up to the room): a choice between a
+        // plain and a scrolling copy flipped when the focused field grew, made a new text field and lost the keyboard on iPhone
         DialogStack {
-            ViewThatFits(in: .vertical) {
-                body
-                FocusScroll(axis: .vertical, fades: FadeEdges(DialogLayout.fade)) { body.frame(maxWidth: .infinity) }
-                    .focusable(false)
-            }
+            FocusScroll(axis: .vertical, fades: FadeEdges(DialogLayout.fade)) { body.frame(maxWidth: .infinity) }
+                .focusable(false)
+                .scrollBounceBehavior(.basedOnSize)
             footer
         }
         .multilineTextAlignment(.center)
@@ -200,7 +200,7 @@ enum DialogLayout {
 }
 
 /// A dialog card's content (Android `DialogLayer`'s Layout): the buttons first, whole; the title, note and fields get the rest
-/// (``DialogLayout/bodyRoom(_:footer:)``) and scroll in it.
+/// (``DialogLayout/bodyRoom(_:footer:)``) and scroll in it when they need more.
 private struct DialogStack: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let (body, footer) = sizes(proposal, subviews)
@@ -217,7 +217,8 @@ private struct DialogStack: Layout {
     private func sizes(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (CGSize, CGSize) {
         let footer = subviews[1].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
         let room = proposal.height.map { CGFloat(DialogLayout.bodyRoom(Double($0), footer: Double(footer.height))) }
-        let body = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: room))
+        // The scroll's ideal height is its content's
+        let body = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
         return (CGSize(width: body.width, height: min(body.height, room ?? .infinity)), footer)
     }
 }
