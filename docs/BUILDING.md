@@ -138,7 +138,7 @@ Only the owner's Mac releases (the owner signs every release, as on Android). On
 
 | What | Command | Result |
 |---|---|---|
-| iPhone, iPad and Apple TV to TestFlight | `sh tools/release-testflight.sh` | both builds uploaded to App Store Connect; the ipas stay in `~/Releases/DELOS-apple-<build>/` |
+| iPhone, iPad and Apple TV to TestFlight | `sh tools/release-testflight.sh` | both builds uploaded to App Store Connect, then, once processed, added to the external group "DELOS testers" (`tools/testflight-distribute.py`; the first build of a version is submitted for Beta App Review); the ipas stay in `~/Releases/DELOS-apple-<build>/` |
 | Mac disk image | `sh tools/release-mac.sh <version>` | `~/Releases/DELOS-<version>/DELOS-<version>-mac.dmg`, Developer ID signed, notarized, stapled, Gatekeeper accepted |
 
 **Build number.** Every upload of one version needs a new `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`: the release's

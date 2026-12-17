@@ -52,3 +52,6 @@ for platform in iOS tvOS; do
         --bundle-version "$build" --bundle-short-version-string "$(sed -n 's/^MARKETING_VERSION = //p' Config/Version.xcconfig)"
 done
 echo "uploaded build $build (ipas in $out)"
+# Once App Store Connect has processed it, the build goes to the external testers (first build of a version: submitted
+# for Beta App Review)
+python3 tools/testflight-distribute.py "$build"
