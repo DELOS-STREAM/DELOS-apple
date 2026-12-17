@@ -77,7 +77,13 @@ class Client:
                 text = response.read()
                 return json.loads(text) if text else {}
         except urllib.error.HTTPError as error:
-            raise SystemExit(f"testflight-distribute: {method} {path}: {error.code} {error.read().decode()[:400]}")
+            raise ApiError(error.code, f"testflight-distribute: {method} {path}: {error.code} {error.read().decode()[:400]}")
+
+
+class ApiError(SystemExit):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def builds(client: Client, version: str) -> list[dict]:
@@ -115,7 +121,16 @@ def main() -> int:
     group = groups[0]["id"]
     for platform in sorted(wanted):
         build = ready[platform]["id"]
-        client.call("POST", f"/v1/betaGroups/{group}/relationships/builds", {"data": [{"type": "builds", "id": build}]})
+        # A build that has just turned VALID can still be unknown to the group endpoint for about 20 minutes (404, 10700.6)
+        while True:
+            try:
+                client.call("POST", f"/v1/betaGroups/{group}/relationships/builds", {"data": [{"type": "builds", "id": build}]})
+                break
+            except ApiError as error:
+                if error.status != 404 or time.time() > deadline:
+                    raise
+                print(f"{platform}: not yet addable to {args.group!r}, retrying", flush=True)
+                time.sleep(60)
         detail = client.call("GET", f"/v1/builds/{build}/buildBetaDetail")["data"]["attributes"]
         if detail["externalBuildState"] == "READY_FOR_BETA_SUBMISSION":
             client.call("POST", "/v1/betaAppReviewSubmissions",
