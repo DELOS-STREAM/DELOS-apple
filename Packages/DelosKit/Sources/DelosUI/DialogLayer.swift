@@ -6,7 +6,7 @@ import UIKit
 /// A dialog in the middle of the screen (`DialogLayer` of DELOS for Android): title, note, its fields and the confirm
 /// button with Cancel. The focus stays inside while it is open and starts on the first field (on the confirm button
 /// when there is none). A on a field or a tap starts typing; Return in the last field confirms. While the system
-/// keyboard is up, the card moves above it.
+/// keyboard is up, the card stands at the top of the content area.
 struct DialogLayer: View {
     let layers: Layers
     let spec: DialogSpec
@@ -14,9 +14,8 @@ struct DialogLayer: View {
     @State private var values: [String]
     /// The field being typed in.
     @State private var typing: Int?
-    /// The card's size and the layer's frame (global points): where the card sits before it moves above the keyboard.
+    /// The card's size: its entrance slides up by a 25th of it.
     @State private var cardSize = CGSize.zero
-    @State private var layerFrame = CGRect.zero
     @State private var keyboardTop: CGFloat?
     /// The card has settled in (it enters from a slight scale and a little lower: `dialogEnter`).
     @State private var entered = false
@@ -106,9 +105,18 @@ struct DialogLayer: View {
         // One scroll whether it is needed or not (DialogStack gives it the content's height up to the room): a choice between a
         // plain and a scrolling copy flipped when the focused field grew, made a new text field and lost the keyboard on iPhone
         DialogStack {
-            FocusScroll(axis: .vertical, fades: FadeEdges(DialogLayout.fade)) { body.frame(maxWidth: .infinity) }
+            // The plain fade, no dissolve: the dissolve's layerEffect draws the content as a picture, where a text field cannot be
+            // drawn (SwiftUI's yellow placeholder) and never takes the keyboard (iPhone, 10700.6)
+            // The scroll clips its sides: it reaches out over the card's whole side padding, so the focused field's
+            // ring (scaled 1.05 across the field's width) is whole. It ignores the keyboard: the card stands above it itself, the scroll must not also
+            // push its content up (the field ended above the screen)
+            FocusScroll(axis: .vertical, fades: FadeEdges(DialogLayout.fade), dissolve: false) {
+                body.frame(maxWidth: .infinity).padding(.horizontal, stage.px(padding))
+            }
                 .focusable(false)
                 .scrollBounceBehavior(.basedOnSize)
+                .ignoresSafeArea(.keyboard)
+                .padding(.horizontal, -stage.px(padding))
             footer
         }
         .multilineTextAlignment(.center)
@@ -131,12 +139,15 @@ struct DialogLayer: View {
         .offset(y: entered || reduced ? 0 : cardSize.height / 25)
         .animation(.timingCurve(0.16, 1, 0.3, 1, duration: Motion.popIn / 1000), value: entered)
         .onAppear { entered = true }
-        .offset(y: lift)
+        // While the keyboard is up the card stands at the top of the content area, above the keyboard (Android `moveAboveIme`
+        // keeps it at least 48 px under the top). A lift computed from global frames moved it above the screen on iPhone, where
+        // the system shifts the whole window for the keyboard
         .animation(.easeOut(duration: 0.25), value: keyboardTop)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: keyboardTop == nil ? .center : .top)
+        // The layer stays the whole screen: the system's keyboard avoidance shifted it up as well and cut the card's top
+        .ignoresSafeArea(.keyboard)
         // Centred in the content area, clear of the status bar and the hint bar (DialogLayer.kt, docs/DESIGN_SYSTEM.md L1–L2)
         .contentAreaPadding()
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { layerFrame = $0 }
         .onChange(of: typing != nil) { _, now in navigator.textEditing(now) }
         .onChange(of: navigator.isEditingText) { _, now in if !now { typing = nil } }
         .onDisappear { if typing != nil { navigator.isEditingText = false } }
@@ -147,16 +158,6 @@ struct DialogLayer: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardTop = nil }
         #endif
-    }
-
-    /// How far the card moves up so its bottom stays 24 stage pixels above the keyboard, but its top not above the top
-    /// margin of 48 (`moveAboveIme` of DELOS for Android).
-    private var lift: CGFloat {
-        guard let keyboardTop, cardSize.height > 0 else { return 0 }
-        let top = layerFrame.midY - cardSize.height / 2
-        let overlap = top + cardSize.height + stage.px(24) - keyboardTop
-        guard overlap > 0 else { return 0 }
-        return -min(overlap, max(0, top - stage.px(48 + stage.safe.top)))
     }
 
     /// Save: the dialog closes when its handler accepts the values.
