@@ -24,10 +24,8 @@ final class OrientationLock: NSObject, UIApplicationDelegate {
 }
 
 /// Asks the scene's geometry for landscape when it connects, and once SwiftUI has made its window, puts the hosting
-/// controller inside ``OrientationLockedContainer``: since iPadOS 26 (and iOS 27 with its SDK) the system rotates a
-/// landscape-only app's scene and plays the rotation animation before it refuses portrait (owner's iPad and iPhone);
-/// the supported way to hold the orientation is a view controller that prefers it locked (TN3192), and SwiftUI's own
-/// hosting controller cannot be told so.
+/// controller inside ``OrientationLockedContainer``, the root view controller iPadOS asks for the orientations (SwiftUI's
+/// own hosting controller cannot be told).
 final class LandscapeScene: NSObject, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
@@ -41,8 +39,14 @@ final class LandscapeScene: NSObject, UIWindowSceneDelegate {
     }
 }
 
-/// Holds SwiftUI's hosting controller as its only child, prefers the landscape orientation locked and, while a stream wants
-/// it, the pointer locked (iPadOS asks only the root view controller; SwiftUI's hosting controller cannot be told).
+/// Holds SwiftUI's hosting controller as its only child, allows only the landscape orientations and, while a stream wants
+/// it, prefers the pointer locked (iPadOS asks only the root view controller; SwiftUI's hosting controller cannot be told).
+///
+/// It does not prefer the orientation locked (`prefersInterfaceOrientationLocked`): a lock taken while the device was held
+/// in portrait froze the system's orientation there, so Control Center and the system gestures came from the side, and a
+/// lock stops the turn between the two landscape sides (Discord report, 2026-12-17). The lock holds only the app, never the
+/// system: with iPadOS's Windowed Apps the system turns to portrait anyway and shows the landscape app on its side
+/// (TN3192), which no app setting prevents; with Full Screen Apps the landscape orientations hold without a lock.
 final class OrientationLockedContainer: UIViewController {
     private let content: UIViewController
 
@@ -61,7 +65,6 @@ final class OrientationLockedContainer: UIViewController {
         content.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(content.view)
         content.didMove(toParent: self)
-        if #available(iOS 26, *) { setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
     }
 
     /// Landscape, and on iPhone Duo's inner display portrait too (``OrientationRule``), read from the display the scene is
@@ -73,8 +76,6 @@ final class OrientationLockedContainer: UIViewController {
         return OrientationRule.allowsPortrait(phone: phone, width: size.width / scale, height: size.height / scale)
             ? [.landscape, .portrait] : .landscape
     }
-
-    private var portraitAllowed: Bool { Self.mask(for: view.window?.windowScene).contains(.portrait) }
 
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
@@ -89,12 +90,10 @@ final class OrientationLockedContainer: UIViewController {
 
     private func updateOrientations() {
         setNeedsUpdateOfSupportedInterfaceOrientations()
-        if #available(iOS 26, *) { setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
         view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: supportedInterfaceOrientations))
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { Self.mask(for: view.window?.windowScene) }
-    override var prefersInterfaceOrientationLocked: Bool { !portraitAllowed }
     override var prefersPointerLocked: Bool { StreamPointerLock.prefersLocked }
     override var childForStatusBarHidden: UIViewController? { content }
     override var childForHomeIndicatorAutoHidden: UIViewController? { content }
