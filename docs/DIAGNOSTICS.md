@@ -9,7 +9,7 @@ unless the user starts it**: there is no analytics, no automatic upload, no acco
 
 ## What is logged
 
-`DiagLog` (`DelosCore/DiagnosticsLog.swift`) writes to `Application Support/diagnostics/diag-0.log` and `diag-1.log`:
+`DiagLog` (`DelosCore/DiagnosticsLog.swift`) writes to `Application Support/diagnostics/diag-0.log` and `diag-1.log` (on tvOS, the separate, purgeable `Caches/diagnostic-state` directory):
 
 - Two files of at most 1 MiB each. When the current file would grow past that, the older one is deleted and the current one
   becomes the older one, so the log holds 1 to 2 MiB of the newest lines.
@@ -89,7 +89,7 @@ A shared copy is written to `Caches/diagnostics/delos-diagnostic-<time>.txt`; th
 
 ## Crash capture and the report offer
 
-Markers in `Application Support/diagnostics` (`DelosCore/DiagnosticsCrash.swift`):
+Markers in `Application Support/diagnostics` (on tvOS, `Caches/diagnostic-state`) (`DelosCore/DiagnosticsCrash.swift`):
 
 - `crash.txt` + `crash.marker`: an uncaught Objective-C exception (`NSSetUncaughtExceptionHandler`, chained) logs it, flushes the
   log and writes the name, reason, call stack and the last 200 log lines. A fatal signal (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT,

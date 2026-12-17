@@ -240,11 +240,21 @@ public enum DiagLog {
     /// The native log of the core is limited to this many lines per second (a flood of the same warning).
     private static let nativeLimit = Mutex((second: Int64(0), count: 0))
 
-    /// The folder of the log and of the crash files: Application Support/diagnostics.
+    /// The folder of the log and crash files. tvOS uses a separate, purgeable
+    /// cache directory, not Application Support or the exported reports folder.
     public static var defaultDirectory: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        #if os(tvOS)
+        defaultDirectory(tvOS: true)
+        #else
+        defaultDirectory(tvOS: false)
+        #endif
+    }
+
+    static func defaultDirectory(tvOS: Bool) -> URL {
+        let base = FileManager.default.urls(for: tvOS ? .cachesDirectory : .applicationSupportDirectory,
+                                            in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return base.appendingPathComponent("diagnostics", isDirectory: true)
+        return base.appendingPathComponent(tvOS ? "diagnostic-state" : "diagnostics", isDirectory: true)
     }
 
     /// Starts the log in [directory]; safe to call again. [processLine] is the first line of this run.
