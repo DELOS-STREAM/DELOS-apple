@@ -65,7 +65,7 @@ struct PlayStationSettingsScreen: View {
         }
     }
 
-    static let space = "ps-settings"
+    nonisolated static let space = "ps-settings"
 
     /// Holds the screen's ``PlayStationSettings``, made on the first read: cheap to make with every view value.
     @MainActor final class Store {

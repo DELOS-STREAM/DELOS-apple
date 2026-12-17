@@ -1721,7 +1721,7 @@ private struct HomeMessage: View {
 /// change the filter, and a button that resets it. It has the focus; the game background is gone.
 private struct FilteredLibraryEmpty: View {
     let focus: FocusModel
-    let onReset: () -> Void
+    let onReset: @MainActor () -> Void
     @Environment(HomeArt.self) private var art
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage

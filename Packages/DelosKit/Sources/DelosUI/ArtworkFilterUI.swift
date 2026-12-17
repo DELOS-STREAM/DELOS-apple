@@ -338,7 +338,7 @@ struct ArtworkFilterStrip: View {
     let refreshing: Bool
     let focus: FocusModel
     let onClear: (ActiveFilter) -> Void
-    let onReset: () -> Void
+    let onReset: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -402,8 +402,8 @@ struct ArtworkFilterSheet: View {
     let state: ArtworkFilterSheetState
     let focus: FocusModel
     let onChange: (ArtFilters) -> Void
-    let onReset: () -> Void
-    let onClose: () -> Void
+    let onReset: @MainActor () -> Void
+    let onClose: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -535,7 +535,7 @@ struct ArtworkFilterSheet: View {
         }
     }
 
-    private func chip(_ label: String, selected: Bool, key: String, action: @escaping () -> Void) -> some View {
+    private func chip(_ label: String, selected: Bool, key: String, action: @escaping @MainActor () -> Void) -> some View {
         FocusItem(id: Self.optionID(key), model: focus, action: action) { focused in
             ArtChip(label: label, selected: selected, focused: focused).equatable()
         }

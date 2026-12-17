@@ -419,7 +419,7 @@ struct SettingsSearchView: View {
                 }
                 .frame(width: stage.px(LetterPicker.width), alignment: .topLeading)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .onGeometryChange(for: Double.self) { Double($0.size.height) / stage.scale } action: { pickerHeight = $0 }
+                .onGeometryChange(for: Double.self) { [scale = stage.scale] in Double($0.size.height) / scale } action: { pickerHeight = $0 }
                 VStack(alignment: .leading, spacing: 0) {
                     count.padding(.bottom, stage.px(16))
                     resultsList

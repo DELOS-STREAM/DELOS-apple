@@ -207,7 +207,7 @@ struct ArtworkScreen: View {
     let navigator: Navigator
     let actions: ShellActions
 
-    static let noneID = "art-none"
+    nonisolated static let noneID = "art-none"
     static let searchID = "art-search"
     static let filterID = "art-filter"
     static let firstFocus = noneID
@@ -555,8 +555,8 @@ private struct ArtworkSheetLayer: View {
     let left: Double
     let right: Double
     let top: Double
-    let onReset: () -> Void
-    let onClose: () -> Void
+    let onReset: @MainActor () -> Void
+    let onClose: @MainActor () -> Void
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
 
@@ -606,8 +606,8 @@ private struct ArtworkGridView: View {
     let actions: ShellActions
     let left: Double
     let right: Double
-    let onReset: () -> Void
-    let onChange: () -> Void
+    let onReset: @MainActor () -> Void
+    let onChange: @MainActor () -> Void
     @Environment(\.stage) private var stage
 
     var body: some View {
@@ -824,8 +824,8 @@ private struct NoImages: View {
     let left: Double
     let right: Double
     let tile: CGSize
-    let onReset: () -> Void
-    let onChange: () -> Void
+    let onReset: @MainActor () -> Void
+    let onChange: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 

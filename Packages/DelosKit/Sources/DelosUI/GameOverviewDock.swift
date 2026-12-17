@@ -241,7 +241,7 @@ struct OverviewDock: View {
     private var pageWidth: CGFloat { stage.px(Double(min(media.count, Self.pageDots)) * 26 + 28 + 74) }
 
     /// At most this many page dots: a longer gallery shows a window of them around the current item.
-    static let pageDots = 9
+    nonisolated static let pageDots = 9
 
     /// The items whose dots show: ``pageDots`` around [shown], kept inside the gallery of [count] items.
     static func pageWindow(count: Int, shown: Int) -> Range<Int> {

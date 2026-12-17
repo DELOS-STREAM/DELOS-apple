@@ -59,7 +59,7 @@ struct DeviceBenchmarkResultSlide: View {
     let onRange: (Bool) -> Void
     let onPage: (Int) -> Void
     let onControls: (ResultControls) -> Void
-    let onAgain: () -> Void
+    let onAgain: @MainActor () -> Void
     @Environment(\.stage) private var stage
     /// The measured widths of the probes (stage px, ``Probe``), the layouts' sizes with their gaps at their floors and C2's groups.
     @State private var probes: [Probe: Double] = [:]
@@ -231,7 +231,7 @@ struct DeviceBenchmarkResultSlide: View {
     private func probe(_ key: Probe, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0, content: content)
             .fixedSize()
-            .onGeometryChange(for: Double.self) { $0.size.width / stage.scale } action: { probes[key] = $0 }
+            .onGeometryChange(for: Double.self) { [scale = stage.scale] in $0.size.width / scale } action: { probes[key] = $0 }
     }
 
     private func layout(_ fit: BenchmarkResultFit.Fit, above: Double, below: Double, slideHeight: Double?, body: Double?, groups: [Double],
@@ -269,7 +269,7 @@ private struct ResultLayout: View {
     let onPage: (Int) -> Void
     let focus: FocusModel?
     let scroll: DpadScroll?
-    let onAgain: () -> Void
+    let onAgain: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 

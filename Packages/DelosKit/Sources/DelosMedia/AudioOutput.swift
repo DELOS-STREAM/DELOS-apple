@@ -404,7 +404,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         let timer = DispatchSource.makeTimerSource()
         timer.schedule(deadline: .now() + 1, repeating: .seconds(1), leeway: .milliseconds(200))
         timer.setEventHandler { [weak self] in
-            queue.addOperation {
+            queue.addOperation { [weak self] in
                 if let self, self.usesSystem.load(ordering: .acquiring), let system = self.system {
                     let activity = system.activity
                     restarter.handle(.probe(samples: activity.submitted, callbacks: activity.progress))

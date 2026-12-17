@@ -41,7 +41,7 @@ private struct ReportsRowFrame: ViewModifier {
 }
 
 struct SettingsListScroll: ViewModifier {
-    static let contentSpace = "settings-list-content"
+    nonisolated static let contentSpace = "settings-list-content"
 
     let focus: FocusModel
     let contains: (String) -> Bool

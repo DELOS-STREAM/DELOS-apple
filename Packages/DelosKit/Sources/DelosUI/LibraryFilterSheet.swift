@@ -45,8 +45,8 @@ struct LibraryFilterSheet: View {
     let focus: FocusModel
     /// Changes the choices in place: a second press before the sheet is drawn again builds on the first.
     let onEdit: ((inout MetadataFilters) -> Void) -> Void
-    let onReset: () -> Void
-    let onConfirm: () -> Void
+    let onReset: @MainActor () -> Void
+    let onConfirm: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @State private var contentHeight = 0.0
@@ -260,7 +260,7 @@ struct LibraryFilterSheet: View {
     }
 
     private func chip(
-        _ label: String, selected: Bool, id: String, icon: String? = nil, count: Int? = nil, down: String? = nil, action: @escaping () -> Void
+        _ label: String, selected: Bool, id: String, icon: String? = nil, count: Int? = nil, down: String? = nil, action: @escaping @MainActor () -> Void
     ) -> some View {
         FocusItem(id: id, model: focus, moves: down.map { [.down: AnyHashable($0)] } ?? [:], action: action) { focused in
             LibraryFilterChip(label: label, selected: selected, focused: focused, icon: icon, count: count)

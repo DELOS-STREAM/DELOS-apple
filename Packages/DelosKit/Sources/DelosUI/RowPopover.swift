@@ -122,8 +122,8 @@ struct RowPopover: View {
     let slider: SliderPopupModel?
     let onPick: (Int) -> Void
     /// "Reset to profile value" as the options list's last item (a custom app setting); nil: none.
-    var onReset: (() -> Void)?
-    let onClose: () -> Void
+    var onReset: (@MainActor () -> Void)?
+    let onClose: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
@@ -221,7 +221,7 @@ private struct OptionsList: View {
     let focus: FocusModel
     let listHeight: Double
     let onPick: (Int) -> Void
-    let onReset: (() -> Void)?
+    let onReset: (@MainActor () -> Void)?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -301,7 +301,7 @@ private struct OptionsList: View {
 private struct SliderPopupContent: View {
     let title: String
     let model: SliderPopupModel
-    let onClose: () -> Void
+    let onClose: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(Layers.self) private var layers: Layers?

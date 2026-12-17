@@ -64,7 +64,7 @@ struct StartScreen: View {
     private var initialPC: String { actions.startFocusMemory.pc(hosts.startOrder.map(\.id)) }
 
     /// The focus id of a PC's circle.
-    static func pcID(_ hostID: String) -> String { "pc-\(hostID)" }
+    nonisolated static func pcID(_ hostID: String) -> String { "pc-\(hostID)" }
 
     /// The line under a paired PC (`pcStatus`): online, asleep (it can be woken: its MAC address is known) or offline,
     /// and whether it is the default one.
@@ -359,7 +359,7 @@ struct StartPill<Pill: View>: View {
                 .overlay(alignment: .bottom) {
                     StartNotice(text: notice)
                         .frame(width: stage.px(StartBlock.noticeWidth))
-                        .alignmentGuide(.bottom) { $0[.top] - stage.px(StartBlock.noticeGap) }
+                        .alignmentGuide(.bottom) { [gap = stage.px(StartBlock.noticeGap)] in $0[.top] - gap }
                         .staggerEntrance(index: min(place + 1, Motion.staggerCap))
                         .allowsHitTesting(false)
                 }

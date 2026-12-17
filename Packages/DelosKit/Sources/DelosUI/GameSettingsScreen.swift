@@ -34,7 +34,7 @@ struct GameSettingsScreen: View {
     @State private var lastRow: String?
 
     static let resetAllID = "game-reset-all"
-    static let space = "game-settings"
+    nonisolated static let space = "game-settings"
 
     static func firstFocus() -> String { StreamSettingsForm.aspectRatio }
 
@@ -152,7 +152,7 @@ struct GameSettingsScreen: View {
                 RowPopover(
                     row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
                     onPick: { index in pick(row.id, index) },
-                    onReset: model.isCustom(row.id) ? { resetFromPopup(row.id) } : nil, onClose: closePopup)
+                    onReset: model.isCustom(row.id) ? { @MainActor in resetFromPopup(row.id) } : nil, onClose: { closePopup() })
             }
         }
         .coordinateSpace(.named(Self.space))

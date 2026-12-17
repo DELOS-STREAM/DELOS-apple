@@ -10,7 +10,7 @@ import SwiftUI
 @Observable
 final class GlideRing {
     /// The coordinate space the targets report their bounds in.
-    static let space = "glide-ring"
+    nonisolated static let space = "glide-ring"
 
     /// Where the ring is now (before growing by the focus scale); animated by the glide.
     private(set) var shown: CGRect?

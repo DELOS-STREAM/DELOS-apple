@@ -588,7 +588,7 @@ private struct DeviceBenchmarkRunning: View {
 /// (DeviceBenchmarkScreen.kt:315-336 `CannotPage`).
 private struct DeviceBenchmarkCannot: View {
     let focus: FocusModel
-    let onContinue: () -> Void
+    let onContinue: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 

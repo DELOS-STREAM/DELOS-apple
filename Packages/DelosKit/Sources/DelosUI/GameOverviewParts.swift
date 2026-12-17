@@ -16,7 +16,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class OverviewRing {
-    static let space = "overview-page"
+    nonisolated static let space = "overview-page"
     struct Target: Equatable {
         var frame: CGRect
         var corner: Double

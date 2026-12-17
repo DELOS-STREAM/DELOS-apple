@@ -215,7 +215,7 @@ final class MetalTideCamera {
         fits += 1
         let value = fits, offset = slot * MemoryLayout<TideLadderUniforms>.stride
         let lumaSize = SIMD2(Float(lumaWidth), Float(lumaHeight))
-        var uniforms = TideLadderUniforms(
+        let uniforms = TideLadderUniforms(
             camera: matrix_identity_float3x3,
             blocks: TideBlockUniforms(block: SIMD2(Float(blockX), Float(blockY)) / lumaSize, scale: sign / lumaSize),
             sgn: sign, blockPx: SIMD2(Float(blockX), Float(blockY)),
@@ -223,13 +223,14 @@ final class MetalTideCamera {
         ladderUniforms.contents().storeBytes(of: uniforms, toByteOffset: offset, as: TideLadderUniforms.self)
         let count = gridWidth * gridHeight, px = px, py = py, lw = Double(lumaWidth), lh = Double(lumaHeight)
         nonisolated(unsafe) let (read, written) = (vectors[slot], ladderUniforms)
-        let fitted = fitted
+        let fitted = fitted, base = uniforms
         commandBuffer.addCompletedHandler { buffer in
             defer { fitted.signaledValue = value }
             guard buffer.status == .completed,
                   let camera = Self.camera(vectors: read, count: count, x: px, y: py, lw: lw, lh: lh) else { return }
-            uniforms.camera = camera
-            written.contents().storeBytes(of: uniforms, toByteOffset: offset, as: TideLadderUniforms.self)
+            var fittedUniforms = base
+            fittedUniforms.camera = camera
+            written.contents().storeBytes(of: fittedUniforms, toByteOffset: offset, as: TideLadderUniforms.self)
         }
         return Fit(value: value, slot: slot)
     }

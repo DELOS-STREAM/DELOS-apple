@@ -79,7 +79,7 @@ struct TopNav: View {
         .onChange(of: focusedID) { old, new in move(from: old, to: new) }
     }
 
-    private static let space = "topnav"
+    private nonisolated static let space = "topnav"
     /// What a focused button is scaled to (`NAV_FOCUS_SCALE`).
     private static let focusScale = 1.12
 

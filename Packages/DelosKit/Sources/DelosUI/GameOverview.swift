@@ -268,7 +268,7 @@ struct GameOverview: View {
     let session: OverviewSession
     let actions: ShellActions
     let library: [HostApp]
-    let onClose: () -> Void
+    let onClose: @MainActor () -> Void
     let onJump: (HostApp) -> Void
     /// The library's focus model (Play offers the running game's menu through it, on the cover that keeps the focus).
     let libraryFocus: FocusModel
@@ -1019,7 +1019,7 @@ struct OverviewFocusable<Content: View>: View {
     let pad: Double
     let scale: Double
     @ViewBuilder let content: () -> Content
-    let action: () -> Void
+    let action: @MainActor () -> Void
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.pressed) private var pressed
 
@@ -1063,7 +1063,7 @@ private struct OverviewButton: View {
     let ringNamespace: Namespace.ID
     /// The icon alone in an 86 px circle, its label read out (C2 where Play and App settings do not fit side by side).
     var round = false
-    let action: () -> Void
+    let action: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced

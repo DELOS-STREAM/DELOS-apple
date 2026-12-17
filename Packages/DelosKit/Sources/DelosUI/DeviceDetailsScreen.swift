@@ -208,7 +208,7 @@ struct DeviceDetailsPage: View {
     let details: DeviceDetails
     let focus: FocusModel
     let pages: DeviceDetailsPages
-    let onOk: () -> Void
+    let onOk: @MainActor () -> Void
     var first = 0
     var fill = false
     @Environment(\.stage) private var stage
@@ -297,7 +297,7 @@ private struct DetailsLayout: View {
     let fillHeight: Double?
     let page: Int
     let onPage: (Int) -> Void
-    let onOk: () -> Void
+    let onOk: @MainActor () -> Void
     let focus: FocusModel?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -424,7 +424,7 @@ private struct DetailsLayout: View {
 /// row in Settings. D-pad ← → turn its pages while OK keeps the focus; the hint bar then names them (Browse).
 struct DeviceDetailsScreen: View {
     let focus: FocusModel
-    let onOk: () -> Void
+    let onOk: @MainActor () -> Void
     @State private var details = DeviceDetails.read()
     @State private var pages = DeviceDetailsPages()
     @State private var owner = InputOwner()

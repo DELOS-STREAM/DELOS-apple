@@ -396,7 +396,7 @@ final class SystemAudioRenderer: @unchecked Sendable {
         observers.forEach(center.removeObserver)
         func watch(_ name: Notification.Name, _ message: @escaping @Sendable () -> String) -> any NSObjectProtocol {
             center.addObserver(forName: name, object: current, queue: nil) { [weak self] _ in
-                queue.async {
+                queue.async { [weak self] in
                     guard let self else { return }
                     DiagLog.i("Audio", message())
                     self.lock.withLock { self.resetLocked() }
