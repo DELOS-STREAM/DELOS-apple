@@ -8,8 +8,8 @@ enum RowValueFit {
     /// The row's side padding, its icon column (a compact row's narrower) and the gap after the icon and between the name and the value.
     static let padding = 26.0, icon = 52.0, iconCompact = 44.0, gap = 22.0
 
-    /// A choice: its two arrows (a 30 px glyph each) 12 px from its label, the label at most ``choiceLabel`` (a compact stage
-    /// ``choiceLabelTight``).
+    /// A choice: its two arrows (a 30 px glyph each) 12 px from its label. In a wide list the label is at most ``choiceLabel`` (a compact
+    /// stage ``choiceLabelTight``); in a narrow list it has its natural width, beside the name or under it, never cut where the row has room.
     static let arrow = 30.0, valueGap = 12.0, choiceLabel = 360.0, choiceLabelTight = 260.0
 
     /// A slider: its track (``sliderTrack`` × `compactScale`), 12 px, then its number (``sliderNumber``, a compact stage

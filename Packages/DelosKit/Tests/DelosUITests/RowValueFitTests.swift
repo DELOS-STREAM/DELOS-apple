@@ -22,9 +22,9 @@ import Testing
     }
 
     private func name(_ text: String) -> Double { Double(text.count) * 15.7 }
-    private func choice(_ label: String) -> Double {
-        2 * RowValueFit.arrow + 2 * RowValueFit.valueGap + min(Double(label.count) * 14, RowValueFit.choiceLabelTight)
-    }
+    /// A choice in a narrow list: both arrows and the label at its natural width (no 260 px box).
+    private func choice(_ label: String) -> Double { 2 * RowValueFit.arrow + 2 * RowValueFit.valueGap + Double(label.count) * 14 }
+    private func room(_ s: Stage) -> Double { RowValueFit.room(rowWidth: rowWidth(s), compactScale: s.compactScale) }
     private func slider(_ s: Stage) -> Double { RowValueFit.sliderTrack * s.compactScale + RowValueFit.valueGap + RowValueFit.sliderNumberTight }
 
     private func under(_ s: Stage, _ name: Double, _ value: Double) -> Bool {
@@ -52,6 +52,19 @@ import Testing
     @Test func aPhonePutsALongNameWithALongValueUnder() {
         #expect(under(phone, name("Leistungsstatistiken beim Streamen anzeigen"), choice("Ausgewogen (Flüssigkeit bevorzugen)")))
         #expect(under(phone, name("Leistungsstatistiken beim Streamen anzeigen"), slider(phone)))
+    }
+
+    /// A long choice (the automatic resolution, in English and with the longest localized "Automatic", 11 letters: Bulgarian
+    /// "Автоматично", as German and French) is never cut: on the phone it fits beside its name, whole; on the Thor it goes under the
+    /// name, where the row's whole width holds it.
+    @Test func aLongChoiceIsNeverCut() {
+        for label in ["Automatic · 1564 × 720", "Автоматично · 1564 × 720"] {
+            let value = choice(label)
+            #expect(value > RowValueFit.choiceLabelTight)
+            #expect(!under(phone, name("Video resolution"), value))
+            #expect(under(thor, name("Video resolution"), value))
+            #expect(value <= room(thor))
+        }
     }
 
     /// The Thor's lower screen: a short choice still fits beside its name; a slider or a long value goes under it.

@@ -978,7 +978,10 @@ struct SettingRowView: View {
                         .font(DelosFonts.figtree(stage.tpx(25)))
                         .foregroundStyle(colors.text2.color)
                 }
-                .frame(maxWidth: stage.px((stage.compact ? RowValueFit.choiceLabelTight : RowValueFit.choiceLabel) + (row.swatch == nil ? 0 : 38)), alignment: .trailing)
+                // In a wide list the label is at most 260 / 360 px; in a narrow one it keeps its natural width, which the row gives it
+                // beside the name or, failing that, under it (RowValueFit), so it is never cut where the row has the room
+                .frame(maxWidth: narrow ? nil : stage.px((stage.compact ? RowValueFit.choiceLabelTight : RowValueFit.choiceLabel) + (row.swatch == nil ? 0 : 38)),
+                       alignment: .trailing)
             }
         case let .slider(value, range, step, divisor, unit):
             SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones, focused: focused, onChange: onSlide)
