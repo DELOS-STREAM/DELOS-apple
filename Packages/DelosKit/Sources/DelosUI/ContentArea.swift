@@ -8,7 +8,7 @@ enum Compact {
     static let side = 72.0
     /// The least margin of anything else from the edges of a compact stage; the display cutout comes on top.
     static let margin = 48.0
-    /// The status bar's and the hint bar's heights at interface scale 1 (the scale zooms both).
+    /// The status bar's and the hint bar's heights before ``BarZoom`` zooms both.
     static let statusBar = 104.0
     static let hintBar = 92.0
     /// The gap between two pill buttons side by side at rest (24 elsewhere): room for touch on a small screen (Android
@@ -32,40 +32,41 @@ enum ScreenInsets {
     static let gapTop = 64.0
     /// The clear space between the content and the footer's visible content (the hint glyphs, or the bottom edge).
     static let gapBottom = 56.0
-    /// How far the status bar's visible content stops above the bar's lower edge at interface scale 1 (measured on the Odin,
-    /// 2026-12-14: the mode pill's lowest pixel is 94 from the top in its ``Compact/statusBar``).
+    /// How far the status bar's visible content stops above the bar's lower edge (measured on the Odin, 2026-12-14: the mode
+    /// pill's lowest pixel is 94 from the top in its ``Compact/statusBar``), before ``BarZoom`` zooms it.
     static let statusBarInset = 10.0
-    /// How far a hint bar's visible content (the hint glyphs' tops) starts under the bar's upper edge at interface scale 1 (stage y
-    /// 1006 on 1080, measured on the Odin).
+    /// How far a hint bar's visible content (the hint glyphs' tops) starts under the bar's upper edge (stage y 1006 on 1080,
+    /// measured on the Odin), before ``BarZoom`` zooms it.
     static let hintBarInset = 18.0
-    /// How far a page's own hint bar stands above the bottom edge (its padding), before the interface scale zooms it.
+    /// How far a page's own hint bar stands above the bottom edge (its padding), before ``BarZoom`` zooms it.
     static let pageHintLift = 24.0
 
-    /// The header's lower edge from the top of the stage: the cutout, and the status bar zoomed by [textScale].
-    static func header(_ header: ScreenHeader, textScale: Double, safeTop: Double) -> Double {
-        safeTop + (header == .statusBar ? Compact.statusBar * textScale : 0)
+    /// The header's lower edge from the top of the stage: the cutout and the status bar zoomed by ``BarZoom``.
+    static func header(_ header: ScreenHeader, safeTop: Double) -> Double {
+        safeTop + (header == .statusBar ? Compact.statusBar * BarZoom.factor : 0)
     }
 
-    /// The footer's upper edge from the bottom of the stage: the cutout, and the hint bar (and a page bar's lift) zoomed by [textScale].
-    static func footer(_ footer: ScreenFooter, textScale: Double, safeBottom: Double) -> Double {
+    /// The footer's upper edge from the bottom of the stage: the cutout and the hint bar (and a page bar's lift) zoomed by
+    /// ``BarZoom``.
+    static func footer(_ footer: ScreenFooter, safeBottom: Double) -> Double {
         let bar: Double = switch footer {
-        case .hintBar: Compact.hintBar * textScale
-        case .pageHintBar: (pageHintLift + Compact.hintBar) * textScale
+        case .hintBar: Compact.hintBar * BarZoom.factor
+        case .pageHintBar: (pageHintLift + Compact.hintBar) * BarZoom.factor
         case .edge: 0
         }
         return safeBottom + bar
     }
 
-    /// The lowest visible pixel of the header from the top of the stage: ``header(_:textScale:safeTop:)`` less the bar's
-    /// ``statusBarInset``, zoomed by [textScale].
-    static func headerContent(_ header: ScreenHeader, textScale: Double, safeTop: Double) -> Double {
-        self.header(header, textScale: textScale, safeTop: safeTop) - (header == .statusBar ? statusBarInset * textScale : 0)
+    /// The lowest visible pixel of the header from the top of the stage: ``header(_:safeTop:)`` less the bar's
+    /// ``statusBarInset``, zoomed.
+    static func headerContent(_ header: ScreenHeader, safeTop: Double) -> Double {
+        self.header(header, safeTop: safeTop) - (header == .statusBar ? statusBarInset * BarZoom.factor : 0)
     }
 
-    /// The highest visible pixel of the footer from the bottom of the stage: ``footer(_:textScale:safeBottom:)`` less the bar's
-    /// ``hintBarInset``, zoomed by [textScale].
-    static func footerContent(_ footer: ScreenFooter, textScale: Double, safeBottom: Double) -> Double {
-        self.footer(footer, textScale: textScale, safeBottom: safeBottom) - (footer == .edge ? 0 : hintBarInset * textScale)
+    /// The highest visible pixel of the footer from the bottom of the stage: ``footer(_:safeBottom:)`` less the bar's
+    /// ``hintBarInset``, zoomed.
+    static func footerContent(_ footer: ScreenFooter, safeBottom: Double) -> Double {
+        self.footer(footer, safeBottom: safeBottom) - (footer == .edge ? 0 : hintBarInset * BarZoom.factor)
     }
 }
 
@@ -85,10 +86,10 @@ struct ContentArea: Equatable, Sendable {
 
     /// The ``ContentArea`` of a stage [stageHeight] high with [header] and [footer], for content whose focused element reaches
     /// [reach] (Android `contentArea`).
-    init(stageHeight: Double, textScale: Double, safeTop: Double, safeBottom: Double,
+    init(stageHeight: Double, safeTop: Double, safeBottom: Double,
          header: ScreenHeader, footer: ScreenFooter, reach: Double = 0) {
-        top = ScreenInsets.headerContent(header, textScale: textScale, safeTop: safeTop) + ScreenInsets.gapTop + reach
-        bottom = ScreenInsets.footerContent(footer, textScale: textScale, safeBottom: safeBottom) + ScreenInsets.gapBottom + reach
+        top = ScreenInsets.headerContent(header, safeTop: safeTop) + ScreenInsets.gapTop + reach
+        bottom = ScreenInsets.footerContent(footer, safeBottom: safeBottom) + ScreenInsets.gapBottom + reach
         self.stageHeight = stageHeight
     }
 }
@@ -96,7 +97,7 @@ struct ContentArea: Equatable, Sendable {
 extension Stage {
     /// This stage's ``ContentArea`` (Android `StageMetrics.contentArea`).
     func contentArea(_ header: ScreenHeader = .statusBar, _ footer: ScreenFooter = .hintBar, reach: Double = 0) -> ContentArea {
-        ContentArea(stageHeight: height, textScale: textScale, safeTop: safe.top, safeBottom: safe.bottom,
+        ContentArea(stageHeight: height, safeTop: safe.top, safeBottom: safe.bottom,
                     header: header, footer: footer, reach: reach)
     }
 }

@@ -346,8 +346,8 @@ struct OverviewTag: View {
 
     var body: some View {
         HStack(spacing: stage.px(8)) {
-            if let icon { SymbolView(symbol: icon, size: 22, color: genre ? colors.text : colors.accent2) }
-            Text(label).font(DelosFonts.figtree(stage.tpx(19))).foregroundStyle((genre ? colors.text : colors.text2).color).lineLimit(1)
+            if let icon { SymbolView(symbol: icon, size: 23, color: genre ? colors.text : colors.accent2) }
+            Text(label).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle((genre ? colors.text : colors.text2).color).lineLimit(1)
         }
         .padding(.horizontal, stage.px(16))
         .frame(height: stage.px(40))
@@ -379,19 +379,19 @@ struct AgeBadge: View {
     var body: some View {
         HStack(spacing: stage.px(12)) {
             Text(rating?.rating ?? "—")
-                .font(rating == nil ? DelosFonts.figtree(stage.tpx(18)) : DelosFonts.unbounded(stage.tpx(22), .bold))
+                .font(rating == nil ? DelosFonts.figtree(stage.tpx(20)) : DelosFonts.unbounded(stage.tpx(22), .bold))
                 .foregroundStyle(rating == nil ? colors.text3.color : rating?.organization == "PEGI" ? .white : Color(white: 0.07))
                 .padding(.horizontal, stage.px(8))
                 .frame(minWidth: stage.px(54), minHeight: stage.px(54))
                 .background(RoundedRectangle(cornerRadius: stage.px(rating?.organization == "PEGI" || rating == nil ? 12 : 6)).fill(badgeColor))
             VStack(alignment: .leading, spacing: 0) {
                 Text(rating.map { "\($0.organization) \($0.rating)" } ?? L("overview_not_rated"))
-                    .font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text.color)
+                    .font(DelosFonts.figtree(stage.tpx(24))).foregroundStyle(colors.text.color)
                     .lineLimit(1).truncationMode(.tail)
                 // At most two lines in at most 520 px, as on Android (GameOverview.kt AgeRatingView): a long list of
                 // descriptors made the ratings row wider than a narrow window (iPhone Duo's outer display)
                 Text(rating.map { $0.descriptors.isEmpty ? L("overview_no_descriptors") : $0.descriptors.joined(separator: ", ") } ?? L("overview_no_age_rating"))
-                    .font(DelosFonts.figtree(stage.tpx(16))).foregroundStyle(colors.text3.color)
+                    .font(DelosFonts.figtree(stage.tpx(17))).foregroundStyle(colors.text3.color)
                     .lineLimit(2).truncationMode(.tail)
             }
             .frame(maxWidth: stage.px(520), alignment: .leading)

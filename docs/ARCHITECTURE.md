@@ -47,20 +47,42 @@ Every module is compiled in the Swift 6 language mode with warnings as errors.
 ## The stage
 
 Sizes in the specification of DELOS for Android are pixels of a 1920 × 1080 stage. `Stage` is the port of Android's
-`StagePlanner`: it scales the stage to the window by the axis with less room (the other axis gets more stage pixels),
-but one stage pixel is never smaller than 0.43 points, the size it has on the AYN Odin 2 Portal where DELOS was
-designed. An iPhone in landscape (932 × 430 points) is therefore a 2167 × 1000 stage at the floor, not a smaller copy
-of 1920 × 1080; an iPad is a taller stage (1920 × 1440 at 4:3). `StageShape` (wide, standard, tall, compact) names the
-layout family, and `Stage.safe` holds the safe area in stage pixels: the window fills the screen, and content anchored
-to an edge keeps clear of the safe area itself. Views read the stage from the environment and write sizes as
-`stage.px(26)`.
+`StagePlanner` (docs/DESIGN_SYSTEM.md L14 of DELOS for Android): it scales the stage to the window by the axis with less
+room (the other axis gets more stage pixels). Where the panel's real size is known (`StageSizing.mmPerPoint`: an iPhone
+or an iPad), one stage pixel has the physical size it has on the AYN Odin 2 Portal, where DELOS was designed (1920 ×
+1080 at 318.976 ppi, `Stage.referenceMmPerPixel`); a window with more room grows it up to 120 % of that
+(`Stage.maxPhysical`), and the stage is never smaller than 1080 × 720 stage pixels (`minStageWidth`, `minStageHeight`;
+the smallest supported display is 4 in at 4:3, where text is 86 % of the Odin's). An iPhone 16 in landscape (852 × 393
+points) is therefore a compact 1790 × 825 stage, an iPad 11 a 2405 × 1680 one. Apple TV, a Mac and the iPhone and iPad
+app on a Mac have no known size and keep the point rule: one stage pixel is never smaller than 0.43 points.
 
-The interface scale (Settings → Appearance, 100 to 130 %) is `Stage.textScale` (Android's `StageMetrics.textScale`):
-text and icon sizes are written as `stage.tpx(26)`, which grows with it, while every other size keeps its stage pixels,
-so covers, circles and gaps stay as they are. The status bar is zoomed as a whole instead (`ZoomedBar`, the prototype's
-CSS zoom): `Stage.zoomed(by:)` makes one stage pixel larger by the scale and the stage as much narrower and lower, with
-a text scale of 1 inside, so the bar keeps its proportions and has as many stage pixels across as it really has room
-for. The stream screen's text does not follow the scale yet.
+`PanelSize` gives the size of a point: Apple publishes no API for a panel's size, so it comes from the panel's published
+density by model identifier (`SIMULATOR_MODEL_IDENTIFIER` on a simulator) and the screen's `nativeScale` (Display Zoom
+draws a point at more pixels):
+
+| Panel | ppi | Models |
+|---|---|---|
+| iPhone @3x, 5.4 in | 476 | 12 mini, 13 mini |
+| iPhone @3x | 458 | XS, XS Max, 11 Pro, 11 Pro Max, 12 Pro Max, 13 Pro Max, 14 Plus |
+| iPhone @3x | 460 | every other, and an @3x model the table does not name yet |
+| iPhone @2x, iPad mini | 326 | XR, 11, SE; iPad mini 5th and 6th generation, A17 Pro |
+| iPad | 264 | every other |
+
+Android's believability checks for a vendor's reported density have nothing to check here; the 13-inch iPad Pro (13.03
+in by its pixels) counts as held in the hands.
+
+`StageShape` (wide, standard, tall, compact) names the layout family, and `Stage.safe` holds the safe area in stage
+pixels: the window fills the screen, and content anchored to an edge keeps clear of the safe area itself. Views read the
+stage from the environment and write sizes as `stage.px(26)`; text as `stage.tpx(26)`, which only keeps Apple TV's
+smallest legible size (`Stage.minimumText`).
+
+The interface scale (Settings → Appearance → Interface scale: Automatic or 80 to 120 % in steps of 5, `InterfaceSize`,
+stored as `ui_interface_size`; the old `ui_scale` is dropped, not migrated) scales the whole stage: a larger interface is
+a larger stage pixel and so fewer stage pixels, and every layout takes the variant its stage has room for. The status and
+hint bars are zoomed as a whole by 1.15 (`BarZoom`, `ZoomedBar`, the prototype's CSS zoom): `Stage.zoomed(by:)` makes
+one stage pixel larger and the stage as much narrower and lower, so a bar keeps its proportions and has as many stage
+pixels across as it really has room for; the content area (`ScreenInsets`, `StatusBarLayout.edge(safe:)`) counts the
+zoomed bars.
 
 ### iPhone Duo
 
@@ -291,8 +313,8 @@ reduced motion only the fades remain.
 Each new toast posts one `AccessibilityNotification.Announcement`, using the same localized description as its
 accessibility label, including Undo when offered. `ToastAnnouncement` assigns high speech priority to errors and low
 priority to ordinary messages; animation ticks never repost it. Actual VoiceOver speech/interrupt ordering on physical
-devices is not verified. The card receives a stage zoomed by the interface scale, so its geometry, text-width cap,
-glyphs, action chip and shadows all grow together while the outer screen-edge insets stay fixed. A poor-connection
+devices is not verified. Its text is at most 560 stage px wide and keeps 180 px from each edge of the stage
+(`toastTextMaxWidth(stageWidth:)`); the interface scale sizes it with the whole stage. A poor-connection
 notice over the stream is announced the same way when it appears or changes.
 
 ### Accessibility
@@ -1478,7 +1500,7 @@ then off again; its pill says Off, On or Compact. `StreamStatsOverlay` is DELOS 
 (`StatsOverlay.kt`), ported 1:1:
 
 - **Full** is the C panel in the profile's corner (`ui_stats_position`), 46 px plus the safe area from the edges: 660 stage
-  px wide (grown with the interface scale), a 62 % plate of panel Liquid Glass with an accent wash, the header (title, the
+  px wide, a 62 % plate of panel Liquid Glass with an accent wash, the header (title, the
   total latency and the drawn FPS), the trace of the last 42 real presentation intervals around the target, and the readings in groups
   (Frame cadence, Latency · client path, Link, Format & output).
 - **Compact** is the F notch hanging from the top edge, a fixed 64 px of frosted glass with labels 16, readings 22 and the
@@ -2062,7 +2084,7 @@ choice next to the whole rates (`StreamSettings.customFrameRateChosen`) that lau
 **Appearance** (`AppearanceForm`, the native rows of Android's `nativeSettings`): the Appearance tab has Theme (Dark,
 Light), Color palette (all eight; the value shows a dot of the palette's main hue, `hsl(accent, 90, 60)`, and the panel
 the main, secondary and accent colors as 120 × 72 swatches), Clock (System, 12-hour, 24-hour), Animated background (all
-eleven), Interface scale (a slider, 100 to 130 % in steps of 5) and Animations (Full, Reduced); Interface sounds sits in
+eleven), Interface scale (Automatic, or 80 to 120 % in steps of 5; the arrows hold at both ends) and Animations (Full, Reduced); Interface sounds sits in
 the Audio tab and Interface haptics in the Controls tab, all under the Interface section (Interface haptics, and its side
 menu switch, only where something can vibrate: the device's own motor or a connected controller with rumble motors,
 `DeviceHardware.interfaceHaptics`; an Apple TV with only the Siri Remote has neither). Under it, the Controls tab's

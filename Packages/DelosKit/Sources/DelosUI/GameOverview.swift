@@ -295,7 +295,7 @@ struct GameOverview: View {
     private var fadeBottom: (solid: Double, clear: Double) {
         guard layout.compact else { return (60, 0) }
         return (stage.contentArea(.statusBar, .hintBar).bottom,
-                ScreenInsets.footerContent(.hintBar, textScale: stage.textScale, safeBottom: stage.safe.bottom))
+                ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom))
     }
 
     private var kind: InputKind { ControllerGlyphs.shared.kind }
@@ -527,7 +527,7 @@ struct GameOverview: View {
                 HStack(spacing: stage.px(12)) {
                     SymbolView(symbol: Symbols.expandMore, size: 24, color: colors.accent, filled: true)
                     Text(cue.joined(separator: " · "))
-                        .font(DelosFonts.figtree(stage.tpx(19), .semibold)).tracking(stage.px(19 * 0.04))
+                        .font(DelosFonts.figtree(stage.tpx(20), .semibold)).tracking(stage.px(20 * 0.04))
                         .foregroundStyle(colors.text3.color)
                 }
                 .padding(.bottom, stage.px(18))
@@ -583,7 +583,7 @@ struct GameOverview: View {
             }
         } else {
             Text(session.detailsSettled ? L("overview_unavailable") : L("overview_loading"))
-                .font(DelosFonts.figtree(stage.tpx(22))).foregroundStyle(colors.text3.color)
+                .font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(colors.text3.color)
         }
     }
 
@@ -594,18 +594,18 @@ struct GameOverview: View {
         return HStack(spacing: stage.px(36)) {
             statColumn(eyebrow: texts.eyebrowTime, accent: true) {
                 HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
-                    Text(texts.full.number).font(DelosFonts.figtree(stage.tpx(30), .bold)).monospacedDigit().foregroundStyle(colors.text.color)
-                    Text(texts.full.unit).font(DelosFonts.figtree(stage.tpx(20), .semibold)).foregroundStyle(colors.text2.color)
+                    Text(texts.full.number).font(DelosFonts.figtree(stage.tpx(31), .bold)).monospacedDigit().foregroundStyle(colors.text.color)
+                    Text(texts.full.unit).font(DelosFonts.figtree(stage.tpx(21), .semibold)).foregroundStyle(colors.text2.color)
                 }
             }
             Rectangle().fill(colors.accent.opacity(0.7).color).frame(width: stage.px(2), height: stage.px(38))
             statColumn(eyebrow: texts.eyebrowLast, accent: false) {
-                Text(texts.last).font(DelosFonts.figtree(stage.tpx(23), .semibold)).foregroundStyle(colors.text2.color)
+                Text(texts.last).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
             }
             if let completion {
                 Rectangle().fill(colors.text3.opacity(0.4).color).frame(width: stage.px(2), height: stage.px(38))
                 statColumn(eyebrow: "HowLongToBeat".uppercased(), accent: false) {
-                    Text(TagLook.completionText(completion)).font(DelosFonts.figtree(stage.tpx(23), .semibold)).foregroundStyle(colors.text2.color)
+                    Text(TagLook.completionText(completion)).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
                 }
             }
         }
@@ -629,7 +629,7 @@ struct GameOverview: View {
 
     private func statColumn<V: View>(eyebrow: String, accent: Bool, @ViewBuilder value: () -> V) -> some View {
         VStack(alignment: .leading, spacing: stage.px(2)) {
-            Text(eyebrow).font(DelosFonts.figtree(stage.tpx(13), .bold)).tracking(stage.px(13 * 0.16))
+            Text(eyebrow).font(DelosFonts.figtree(stage.tpx(14), .bold)).tracking(stage.px(14 * 0.16))
                 .foregroundStyle((accent ? colors.accent : colors.text3).color)
             value()
         }
@@ -639,9 +639,9 @@ struct GameOverview: View {
         HStack(spacing: stage.px(18)) {
             RatingRing(value: rating.value, size: 104, color: color, active: session.ratingsOn, delay: delay)
             VStack(alignment: .leading, spacing: stage.px(4)) {
-                Text(label).font(DelosFonts.figtree(stage.tpx(22), .bold)).foregroundStyle(colors.text.color)
+                Text(label).font(DelosFonts.figtree(stage.tpx(24), .bold)).foregroundStyle(colors.text.color)
                     .lineLimit(1).truncationMode(.tail)
-                Text(sub).font(DelosFonts.figtree(stage.tpx(18))).foregroundStyle(colors.text3.color)
+                Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color)
                     .lineLimit(1).truncationMode(.tail)
             }
         }
@@ -724,7 +724,7 @@ struct GameOverview: View {
                             SymbolView(symbol: Symbols.expandMore, size: 24, color: colors.text)
                                 .rotationEffect(.degrees(session.storyOpen ? 180 : 0))
                             Text(session.storyOpen ? L("overview_show_less") : L("overview_read_story"))
-                                .font(DelosFonts.figtree(stage.tpx(20), .bold)).foregroundStyle(colors.text.color)
+                                .font(DelosFonts.figtree(stage.tpx(21), .bold)).foregroundStyle(colors.text.color)
                         }
                         .padding(.horizontal, stage.px(22))
                         .frame(height: stage.px(52))
@@ -745,7 +745,7 @@ struct GameOverview: View {
                                     .foregroundStyle(colors.text3.color)
                                 (Text(fact.value).foregroundStyle(colors.text.color)
                                     + Text(fact.note.map { " · \($0)" } ?? "").foregroundStyle(colors.text3.color).font(DelosFonts.figtree(stage.tpx(18), .medium)))
-                                    .font(DelosFonts.figtree(stage.tpx(21), .semibold))
+                                    .font(DelosFonts.figtree(stage.tpx(22), .semibold))
                             }
                         }
                     }
@@ -768,7 +768,7 @@ struct GameOverview: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let story = content.details.storyline {
-                Text(story).font(DelosFonts.figtree(stage.tpx(25))).lineSpacing(stage.px(25 * 0.5) - stage.px(6))
+                Text(story).font(DelosFonts.figtree(stage.tpx(27))).lineSpacing(stage.px(27 * 0.5) - stage.px(6))
                     .foregroundStyle(colors.text2.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, stage.px(22))
@@ -859,7 +859,7 @@ struct GameOverview: View {
                     HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
                         CountUpText(value: on ? hours : 0, decimals: hours < 10 ? 1 : 0, font: DelosFonts.unbounded(stage.tpx(54), .bold), color: colors.text.color)
                             .animation(reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: OverviewMotion.ratings / 1000), value: on)
-                        Text(LPlural("playtime_unit_hours", max(Int(hours.rounded()), 2))).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color)
+                        Text(LPlural("playtime_unit_hours", max(Int(hours.rounded()), 2))).font(DelosFonts.figtree(stage.tpx(25), .semibold)).foregroundStyle(colors.text2.color)
                     }
                     note(L("overview_streaming_note"))
                 }
@@ -896,7 +896,7 @@ struct GameOverview: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(DelosFonts.figtree(stage.tpx(19))).foregroundStyle(colors.text3.color).padding(.top, stage.px(14)).lineLimit(1)
+        Text(text).font(DelosFonts.figtree(stage.tpx(21))).foregroundStyle(colors.text3.color).padding(.top, stage.px(14)).lineLimit(1)
     }
 
     private func links(_ content: OverviewContent) -> some View {
@@ -905,8 +905,8 @@ struct GameOverview: View {
                 OverviewFocusable(id: OverviewNavigation.link(index), focus: session.focus, corner: 32, pad: 0, scale: OverviewSpacing.linkScale) {
                     HStack(spacing: stage.px(14)) {
                         SymbolView(symbol: linkIcon(link.kind), size: 28, color: colors.accent2)
-                        Text(linkName(link)).font(DelosFonts.figtree(stage.tpx(21), .semibold)).foregroundStyle(colors.text.color)
-                        SymbolView(symbol: Symbols.linkOpenExternal, size: 20, color: colors.text3)
+                        Text(linkName(link)).font(DelosFonts.figtree(stage.tpx(23), .semibold)).foregroundStyle(colors.text.color)
+                        SymbolView(symbol: Symbols.linkOpenExternal, size: 21, color: colors.text3)
                     }
                     .padding(.horizontal, stage.px(24))
                     .frame(height: stage.px(64))
@@ -979,7 +979,7 @@ struct GameOverview: View {
     private var credit: some View {
         HStack(spacing: stage.px(10)) {
             SymbolView(symbol: Symbols.info, size: 22, color: colors.text3)
-            Text(L("overview_credit")).font(DelosFonts.figtree(stage.tpx(17))).foregroundStyle(colors.text3.color)
+            Text(L("overview_credit")).font(DelosFonts.figtree(stage.tpx(18))).foregroundStyle(colors.text3.color)
         }
     }
 
@@ -1615,7 +1615,7 @@ private struct MediaThumb: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if let name = item.name {
                     MarqueeLabel(text: name, active: focused, bounce: true)
-                        .font(DelosFonts.figtree(stage.tpx(18), .bold)).foregroundStyle(.white)
+                        .font(DelosFonts.figtree(stage.tpx(19), .bold)).foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.7), radius: stage.px(5)).padding(.horizontal, stage.px(16)).padding(.bottom, stage.px(14))
                 }
             }
@@ -1990,27 +1990,26 @@ enum OverviewHeaderMeasure {
         let tags = GameTags.topGenres(data?.candidate?.genres.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? []).prefix(2).map(TagLook.genreName)
             + GameTags.topThemes(data?.candidate?.themes.filter { !$0.name.isEmpty } ?? [], steamTags: data?.steamTags ?? []).prefix(2).map(TagLook.themeName)
         let hdr = data?.hdrBadge != nil
-        let key: [AnyHashable] = [stage.width, stage.height, stage.scale, stage.textScale, stage.safe.top, stage.safe.leading, stage.safe.bottom,
+        let key: [AnyHashable] = [stage.width, stage.height, stage.scale, stage.safe.top, stage.safe.leading, stage.safe.bottom,
                                   stage.safe.trailing, app.title, play, settings, rings.map { "\($0.0)|\($0.1)" }, age.map { "\($0.0)|\($0.1)" }, tags, hdr]
         if let memo, memo.key == key { return memo.fit }
-        let s = stage.textScale
         let k = max(stage.scale, 0.0001)
         func width(_ text: String, _ font: CTFont) -> Double { Double(DelosFonts.width(text, font)) / k }
         func height(_ text: String, _ font: CTFont, _ w: Double) -> Double { Double(DelosFonts.height(text, font, width: CGFloat(max(w, 1) * k))) / k }
         let buttonFont = DelosFonts.figtreeFont(stage.tpx(26), weight: 700)
         let titleFont = DelosFonts.unboundedFont(stage.tpx(68), weight: 700)
-        let label = DelosFonts.figtreeFont(stage.tpx(22), weight: 700)
-        let ageLabel = DelosFonts.figtreeFont(stage.tpx(22))
-        let sub = DelosFonts.figtreeFont(stage.tpx(18))
-        let descriptors = DelosFonts.figtreeFont(stage.tpx(16))
-        let tagFont = DelosFonts.figtreeFont(stage.tpx(19))
-        func button(_ label: String) -> Double { 2 * 54 + 32 * s + 14 + width(label, buttonFont) }
+        let label = DelosFonts.figtreeFont(stage.tpx(24), weight: 700)
+        let ageLabel = DelosFonts.figtreeFont(stage.tpx(24))
+        let sub = DelosFonts.figtreeFont(stage.tpx(20))
+        let descriptors = DelosFonts.figtreeFont(stage.tpx(17))
+        let tagFont = DelosFonts.figtreeFont(stage.tpx(20))
+        func button(_ label: String) -> Double { 2 * 54 + 32 + 14 + width(label, buttonFont) }
         let playWidth = button(play), settingsWidth = button(settings)
         let ringsWidth = rings.reduce(0.0) { $0 + 104 + 18 + max(width($1.0, label), width($1.1, sub)) }
         let ageWidth = age.map { 54 + 12 + max(width($0.0, ageLabel), min(520, width($0.1, descriptors))) }
         let ratings = ringsWidth + OverviewRatingsFit.gap + (ageWidth.map { $0 + OverviewRatingsFit.gap } ?? 0)
-        let eyebrow = 15 * 1.2 * s
-        let chips = tags.map { 2 * 16 + 22 * s + 8 + width($0, tagFont) } + (hdr ? [120 * s] : [])
+        let eyebrow = 15 * 1.2
+        let chips = tags.map { 2 * 16 + 23 + 8 + width($0, tagFont) } + (hdr ? [124.0] : [])
         func tagsHeight(_ column: Double) -> Double {
             guard !chips.isEmpty else { return 0 }
             var rows = 1.0, x = 0.0
@@ -2021,7 +2020,7 @@ enum OverviewHeaderMeasure {
         }
         func title(_ column: Double) -> Double { height(app.title, titleFont, column) }
         let todayColumn = stage.width - stage.safe.leading - stage.safe.trailing - 2 * OverviewSize.side - OverviewSize.coverW - OverviewSize.coverGap
-        let today = 4 + eyebrow + 24 + title(todayColumn) + tagsHeight(todayColumn) + 24 + 104 + 24 + 86 + 24 + HomeCompact.blockHeight(s)
+        let today = 4 + eyebrow + 24 + title(todayColumn) + tagsHeight(todayColumn) + 24 + 104 + 24 + 86 + 24 + HomeCompact.blockHeight
         let fit = overviewHeaderFit(
             stageWidth: stage.width - stage.safe.leading - stage.safe.trailing, areaHeight: stage.contentArea(.statusBar, .hintBar).height,
             need: OverviewHeaderNeed(
@@ -2032,7 +2031,7 @@ enum OverviewHeaderMeasure {
                 columnC: { 4 + eyebrow + 24 + title($0) + tagsHeight($0) + 24 + 86 },
                 columnC2: { 4 + eyebrow + 24 + title($0) + 24 + 86 },
                 buttonsRoundSettings: playWidth + Breathing.rest(OverviewSpacing.buttonsGap) + OverviewSize.roundSettings,
-                cue: 24 + 19 * 1.2 * s + 18 + 24))
+                cue: 24 + 19 * 1.2 + 18 + 24))
         memo?.key = key
         memo?.fit = fit
         return fit

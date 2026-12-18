@@ -4,9 +4,9 @@ import Testing
 @testable import DelosUI
 
 /// The tutorial's compact lesson pages (Android TutorialLessonFitTest; audit P1 #18, prototype `build/audit-protos/tutorial`
-/// variant C with fallback A2). Texts wrap as Figtree (≈ .48 em a character) and Unbounded (≈ .7 em) do at the interface size;
-/// the kicker is set in capitals with .24 em spacing (≈ .75 em). The page is the stage less 48 px a side, in the content area under
-/// the edge and over the page's own hint bar.
+/// variant C with fallback A2). Texts wrap as Figtree (≈ .48 em a character) and Unbounded (≈ .7 em) do in stage px; the kicker is
+/// set in capitals with .24 em spacing (≈ .75 em). The page is the stage less 48 px a side, in the content area under the edge and
+/// over the page's own hint bar. The interface size changes the stage.
 @Suite struct TutorialLessonFitTests {
     private struct Lang { let kicker: String, title: String, body: String }
     private let en = Lang(kicker: "Getting around · 2 of 7", title: "Pick a game",
@@ -15,76 +15,87 @@ import Testing
                           body: "A spustí zvýrazněnou hru nebo otevře vybranou položku: tlačítko, nastavení či položku menu.")
     private let de = Lang(kicker: "Orientierung · 2 von 7", title: "Spiel auswählen",
                           body: "A startet das hervorgehobene Spiel oder öffnet die Auswahl: eine Schaltfläche, Einstellung oder einen Menüpunkt.")
-    private typealias Shape = (width: Double, height: Double)
-    private let fourThree: Shape = (1452, 1089), square: Shape = (1050.7, 1050.7), thor: Shape = (1098.6, 956.8)
-    private let micro: Shape = (1082.4, 721.6), retroid: Shape = (1107.6, 830.7)
-    private let scales = [1.0, 1.2, 1.3]
+    private struct Shape { let name: String; let stage: Stage; var width: Double { stage.width }; var height: Double { stage.height } }
+
+    private static func shape(_ panel: TestPanel, _ size: Double = 1) -> Shape {
+        let stage = panel.stage(size)
+        return Shape(name: "\(panel) at \(size) (\(stage.width) × \(stage.height))", stage: stage)
+    }
+
+    private var fourThree: Shape { Self.shape(TestPanels.fourThree) }
+    private var square: Shape { Self.shape(TestPanels.square) }
+    private var thor: Shape { Self.shape(TestPanels.thor) }
+    private var micro: Shape { Self.shape(TestPanels.micro) }
+    private var retroid: Shape { Self.shape(TestPanels.retroidMini) }
+
+    /// Every compact stage of the panels at every interface size.
+    private var compactStages: [Shape] { TestPanels.all.flatMap { panel in TestPanels.sizes.map { Self.shape(panel, $0) } }.filter(\.stage.compact) }
     private let progress = 8.0
 
-    private func lines(_ chars: Int, _ em: Double, _ size: Double, _ s: Double, _ width: Double) -> Double {
-        max(ceil(Double(chars) * em * size * s / width), 1)
+    private func lines(_ chars: Int, _ em: Double, _ size: Double, _ width: Double) -> Double {
+        max(ceil(Double(chars) * em * size / width), 1)
     }
 
-    private func text(_ lang: Lang, _ s: Double, _ width: Double, pill: Bool) -> Double {
-        let body = lines(lang.body.count, 0.48, 28, s, width) * 28 * 1.45 * s
-        let title = lines(lang.title.count, 0.7, 50, s, width) * 50 * 1.08 * s
-        return 22 * 1.2 * s + 16 + title + 16 + body + (pill ? 16 + 18 + 32 + 48 * s : 0)
+    private func text(_ lang: Lang, _ width: Double, pill: Bool) -> Double {
+        let body = lines(lang.body.count, 0.48, 28, width) * 28 * 1.45
+        let title = lines(lang.title.count, 0.7, 50, width) * 50 * 1.08
+        return 22 * 1.2 + 16 + title + 16 + body + (pill ? 16 + 18 + 32 + 48 : 0)
     }
 
-    private func fit(_ shape: Shape, _ s: Double, _ scene: SceneNeed, _ lang: Lang? = nil, compact: Bool = true) -> LessonFit {
+    private func fit(_ shape: Shape, _ scene: SceneNeed, _ lang: Lang? = nil, compact: Bool = true) -> LessonFit {
         let lang = lang ?? en
-        let k = Stage.minPointsPerPixel
-        let stage = Stage(size: CGSize(width: shape.width * k, height: shape.height * k), textScale: s)
         let width = shape.width - 96
-        let height = stage.contentArea(.edge, .pageHintBar).height
-        return lessonFit(compact: compact, width: width, height: height, text: text(lang, s, width, pill: true),
-                         textNoPill: text(lang, s, width, pill: false), progress: progress, sideText: { fraction in
+        let height = shape.stage.contentArea(.edge, .pageHintBar).height
+        return lessonFit(compact: compact, width: width, height: height, text: text(lang, width, pill: true),
+                         textNoPill: text(lang, width, pill: false), progress: progress, sideText: { fraction in
             let column = width * fraction
-            let kicker = Double(lang.kicker.count) * 0.75 * 22 * s
-            let word = Double(lang.title.split(separator: " ").map(\.count).max() ?? 0) * 0.7 * 50 * s
-            return kicker > column || word > column ? nil : text(lang, s, column, pill: false)
+            let kicker = Double(lang.kicker.count) * 0.75 * 22
+            let word = Double(lang.title.split(separator: " ").map(\.count).max() ?? 0) * 0.7 * 50
+            return kicker > column || word > column ? nil : text(lang, column, pill: false)
         }, scene: scene)
     }
 
     @Test func coverLessonsDropThePillAndScaleTheCovers() {
-        for shape in [fourThree, square, thor] {
-            for s in scales {
-                let f = fit(shape, s, LessonSize.covers)
-                #expect(f.layout == .c, "\(shape.width) \(s)")
-                #expect(TutorialCovers.row * f.elementScale >= 0.5 - 1e-4)
-            }
+        for shape in [fourThree, square, thor, retroid] {
+            let f = fit(shape, LessonSize.covers)
+            #expect(f.layout == .c, "\(shape.name)")
+            #expect(TutorialCovers.row * f.elementScale >= 0.5 - 1e-4, "\(shape.name)")
         }
-        #expect(fit(retroid, 1, LessonSize.covers).layout == .c)
-        #expect(fit(retroid, 1.2, LessonSize.covers).layout == .c)
-        #expect(fit(retroid, 1.3, LessonSize.covers).layout == .a2)
-        for s in scales { #expect(fit(micro, s, LessonSize.covers).layout == .a2, "Micro \(s)") }
+        #expect(fit(micro, LessonSize.covers).layout == .a2, "\(micro.name)")
+        // On every compact stage at every interface size the covers never go under half their row's size
+        for shape in compactStages {
+            let f = fit(shape, LessonSize.covers)
+            if f.layout == .c { #expect(TutorialCovers.row * f.elementScale >= 0.5 - 1e-4, "\(shape.name)") }
+        }
     }
 
-    @Test func thorAt120KeepsTheCoversLargeInsteadOfSlivers() {
-        #expect(TutorialCovers.row * fit(thor, 1.2, LessonSize.covers).elementScale >= 0.66)
+    @Test func thorKeepsTheCoversLargeInsteadOfSlivers() {
+        #expect(TutorialCovers.row * fit(thor, LessonSize.covers).elementScale >= 0.66)
     }
 
     @Test func sideBySideTextKeepsTheKickerOnOneLine() {
-        for s in scales {
-            let f = fit(micro, s, LessonSize.covers)
-            #expect(Double(en.kicker.count) * 0.75 * 22 * s <= (micro.width - 96) * f.textFraction)
-            #expect((0.46...0.7).contains(f.textFraction))
-            #expect(f.elementScale == 1)
+        for shape in compactStages {
+            let f = fit(shape, LessonSize.covers)
+            if f.layout != .a2 { continue }
+            #expect(Double(en.kicker.count) * 0.75 * 22 <= (shape.width - 96) * f.textFraction, "\(shape.name)")
+            #expect((0.46...0.7).contains(f.textFraction), "\(shape.name)")
+            #expect(f.elementScale == 1, "\(shape.name)")
         }
     }
 
     @Test func theChainHoldsInCzechAndGerman() {
         for lang in [cs, de] {
-            for shape in [thor, square] { #expect(fit(shape, 1.2, LessonSize.covers, lang).layout == .c) }
-            #expect(fit(micro, 1.2, LessonSize.covers, lang).layout == .a2)
+            for shape in [thor, square] { #expect(fit(shape, LessonSize.covers, lang).layout == .c) }
+            #expect(fit(micro, LessonSize.covers, lang).layout == .a2)
         }
     }
 
     @Test func theGameFrameScalesWithinItsBounds() {
-        for shape in [square, thor] {
-            for s in scales {
-                let game = fit(shape, s, LessonSize.game)
-                #expect(game.layout != .a2 && 450 * game.elementScale >= 220 - 0.01, "\(shape.width) \(s)")
+        for panel in [TestPanels.square, TestPanels.thor] {
+            for size in TestPanels.sizes {
+                let shape = Self.shape(panel, size)
+                let game = fit(shape, LessonSize.game)
+                #expect(game.layout != .a2 && 450 * game.elementScale >= 220 - 0.01, "\(shape.name)")
             }
         }
     }
@@ -111,10 +122,11 @@ import Testing
     }
 
     @Test func standardStagesAndShellElementsKeepTodaysPage() {
-        for s in scales {
-            #expect(fit((1920, 1080), s, LessonSize.covers, compact: false) == .today)
-            #expect(lessonFit(compact: true, width: thor.width - 96, height: 700, text: 300, textNoPill: 200, progress: progress,
-                              sideText: { _ in nil }, scene: nil) == .today)
+        for size in TestPanels.sizes {
+            let odin = Self.shape(TestPanels.odin, size)
+            if !odin.stage.compact { #expect(fit(odin, LessonSize.covers, compact: false) == .today, "\(odin.name)") }
         }
+        #expect(lessonFit(compact: true, width: thor.width - 96, height: 700, text: 300, textNoPill: 200, progress: progress,
+                          sideText: { _ in nil }, scene: nil) == .today)
     }
 }

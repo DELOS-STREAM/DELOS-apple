@@ -157,15 +157,11 @@ struct StreamStatsOverlay: View {
             .frame(width: zero * CGFloat(metric.slots), alignment: .trailing)
     }
 
-    /// Stage pixels grown with the interface scale, in points: the C panel's geometry belongs to its text, so a larger text
-    /// scale enlarges the whole panel (Android `spx`).
-    private func spx(_ value: Double) -> CGFloat { stage.px(value * stage.textScale) }
-
     // MARK: Full
 
     private func fullPanel(now: Double, readings: [String], labels: [String], shown: Set<StatsMetric>) -> some View {
-        let shape = RoundedRectangle(cornerRadius: spx(18), style: .continuous)
-        let bounce = spx(Motion.rollBounce)
+        let shape = RoundedRectangle(cornerRadius: stage.px(18), style: .continuous)
+        let bounce = stage.px(Motion.rollBounce)
         let box = motion.box.value(at: now)
         // Past either end the box goes rollBounce at the spring's peak, whatever its height
         func past(_ over: Double) -> CGFloat { CGFloat(min(max(over / Motion.springPeak, 0), 1)) * bounce }
@@ -178,20 +174,20 @@ struct StreamStatsOverlay: View {
                 }
             }
         }
-        .padding(.horizontal, spx(16))
-        .padding(.vertical, spx(12))
-        .frame(width: spx(M.statsFullWidth))
+        .padding(.horizontal, stage.px(16))
+        .padding(.vertical, stage.px(12))
+        .frame(width: stage.px(M.statsFullWidth))
         .background {
             ZStack {
                 GlassShape(shape, tint: colors.bg.opacity(0.62), role: .panel)
                 shape.fill(LinearGradient(
                     stops: [.init(color: colors.accent.opacity(Self.washAlpha).color, location: 0), .init(color: .clear, location: 1)],
                     startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)))
-                    .mask(alignment: .top) { Rectangle().frame(height: spx(58)) }
+                    .mask(alignment: .top) { Rectangle().frame(height: stage.px(58)) }
             }
         }
         .clipShape(shape)
-        .overlay { shape.strokeBorder(colors.line.color, lineWidth: spx(1)) }
+        .overlay { shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)) }
         .opacity(min(max(motion.pill.value(at: now), 0), 1))
         .padding(.leading, stage.px(M.statsEdgeInset + stage.safe.leading))
         .padding(.trailing, stage.px(M.statsEdgeInset + stage.safe.trailing))
@@ -213,8 +209,8 @@ struct StreamStatsOverlay: View {
 
     private func kicker(_ text: String, size: Double, tracking: Double, color: RGBA) -> some View {
         Text(verbatim: text.uppercased(with: locale))
-            .font(DelosFonts.mono(spx(size), weight: 650))
-            .tracking(spx(size) * tracking)
+            .font(DelosFonts.mono(stage.px(size), weight: 650))
+            .tracking(stage.px(size) * tracking)
             .foregroundStyle(color.color)
             .lineLimit(1)
     }
@@ -222,34 +218,34 @@ struct StreamStatsOverlay: View {
     /// The kicker, the total latency and the drawn FPS (Android `FullPanel` header; owner 2026-12-10: the total latency is
     /// the reading that matters most, in plain words).
     private var fullHeader: some View {
-        let lead = spx(27)
+        let lead = stage.px(27)
         let drawn = statistics.renderingFPS.flatMap { $0 >= 0 ? String(min(Int($0.rounded()), 999)) : nil } ?? "—"
         let total = statistics.totalLatencyMilliseconds.map { String(min(Int($0.rounded()), 999)) } ?? "—"
         return HStack(spacing: 0) {
             SymbolView(symbol: Symbols.overlay, size: 20, color: colors.accent)
-            Spacer().frame(width: spx(10))
+            Spacer().frame(width: stage.px(10))
             kicker(L("stats_overlay_title"), size: 12, tracking: 0.075, color: colors.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(alignment: .firstTextBaseline, spacing: spx(10)) {
+            HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
                 Text(verbatim: total)
                     .font(DelosFonts.mono(lead, weight: 650))
                     .foregroundStyle(colors.text.color)
                     .lineLimit(1)
                     .frame(width: DelosFonts.width("000", DelosFonts.monoFont(lead, weight: 650)), alignment: .trailing)
                 Text(L("stats_overlay_ms_latency"))
-                    .font(DelosFonts.mono(spx(13), weight: 450))
+                    .font(DelosFonts.mono(stage.px(13), weight: 450))
                     .foregroundStyle(colors.text2.color)
                     .lineLimit(1)
             }
-            Spacer().frame(width: spx(18))
-            HStack(alignment: .firstTextBaseline, spacing: spx(10)) {
+            Spacer().frame(width: stage.px(18))
+            HStack(alignment: .firstTextBaseline, spacing: stage.px(10)) {
                 Text(verbatim: drawn)
                     .font(DelosFonts.mono(lead, weight: 650))
                     .foregroundStyle(colors.text.color)
                     .lineLimit(1)
                     .frame(width: DelosFonts.width("000", DelosFonts.monoFont(lead, weight: 650)), alignment: .trailing)
                 Text(L("stats_overlay_fps_drawn"))
-                    .font(DelosFonts.mono(spx(13), weight: 450))
+                    .font(DelosFonts.mono(stage.px(13), weight: 450))
                     .foregroundStyle(colors.text2.color)
                     .lineLimit(1)
             }
@@ -257,15 +253,15 @@ struct StreamStatsOverlay: View {
     }
 
     private func fullBody(now: Double, readings: [String], labels: [String], shown: Set<StatsMetric>) -> some View {
-        let base = spx(16)
+        let base = stage.px(16)
         let zero = DelosFonts.width("0", DelosFonts.monoFont(base))
-        let rise = spx(Motion.rise)
+        let rise = stage.px(Motion.rise)
         func band(_ i: Int) -> (opacity: Double, offset: CGFloat) {
             let risen = motion.bands[i].value(at: now)
             return (min(max(risen, 0), 1), CGFloat(1 - risen) * rise)
         }
         func datum(_ metric: StatsMetric, rule: Bool = false) -> some View {
-            HStack(alignment: .lastTextBaseline, spacing: spx(8)) {
+            HStack(alignment: .lastTextBaseline, spacing: stage.px(8)) {
                 Text(verbatim: labels[metric.rawValue])
                     .font(DelosFonts.mono(base))
                     .foregroundStyle(colors.text2.color)
@@ -274,17 +270,17 @@ struct StreamStatsOverlay: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 value(metric, readings[metric.rawValue], size: base, weight: 550, zero: zero)
             }
-            .padding(.vertical, spx(1))
+            .padding(.vertical, stage.px(1))
             .overlay(alignment: .bottom) {
                 if rule { Rectangle().fill(colors.line.color).frame(height: stage.px(1)) }
             }
-            .shadow(color: colors.bg.color, radius: spx(1), y: spx(1))
+            .shadow(color: colors.bg.color, radius: stage.px(1), y: stage.px(1))
         }
         @ViewBuilder func group(_ title: String, _ metrics: [StatsMetric], rules: Bool = false) -> some View {
             let visible = metrics.filter { shown.contains($0) }
             if !visible.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    kicker(title, size: 12, tracking: 0.08, color: colors.accent2).padding(.bottom, spx(2))
+                    kicker(title, size: 12, tracking: 0.08, color: colors.accent2).padding(.bottom, stage.px(2))
                     ForEach(visible, id: \.self) { datum($0, rule: rules) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -294,17 +290,17 @@ struct StreamStatsOverlay: View {
         // With DELOS Tide the measured presents are the game's pictures: their target is the game's own interval
         let cadence = (statistics.gameFPS ?? 0) > 0 ? statistics.gameFPS! : sentFPS
         let target = cadence > 0 ? 1000 / cadence : 0
-        let small = DelosFonts.mono(spx(12))
+        let small = DelosFonts.mono(stage.px(12))
         let format = (StatsMetric.pages[6] + StatsMetric.pages[7]).filter { shown.contains($0) }
         return VStack(alignment: .leading, spacing: 0) {
             // The rule under the header
-            Rectangle().fill(colors.line.color).frame(height: stage.px(1)).padding(.top, spx(8) - stage.px(1))
-            Spacer().frame(height: spx(6))
+            Rectangle().fill(colors.line.color).frame(height: stage.px(1)).padding(.top, stage.px(8) - stage.px(1))
+            Spacer().frame(height: stage.px(6))
             // Frame time trace: the last 42 real presentation intervals around the target line; nothing drawn without them
-            VStack(spacing: spx(2)) {
+            VStack(spacing: stage.px(2)) {
                 HStack {
                     Text(L("stats_overlay_trace")).lineLimit(1)
-                    Spacer(minLength: spx(8))
+                    Spacer(minLength: stage.px(8))
                     Text(intervals != nil && target > 0
                          ? L("stats_overlay_chart_target", String(format: "%.1f", locale: locale, target))
                          : L("stats_overlay_unmeasured"))
@@ -313,13 +309,13 @@ struct StreamStatsOverlay: View {
                 .font(small)
                 .foregroundStyle(colors.text2.color)
                 StatsTrace(intervals: target > 0 ? intervals : nil, target: target, line: colors.line, stroke: colors.accent2,
-                           width: spx(1.55), dot: stage.px(1))
-                    .frame(height: spx(30))
+                           width: stage.px(1.55), dot: stage.px(1))
+                    .frame(height: stage.px(30))
             }
-            .padding(.top, spx(4)).padding(.bottom, spx(5))
+            .padding(.top, stage.px(4)).padding(.bottom, stage.px(5))
             .opacity(band(0).opacity).offset(y: band(0).offset)
-            HStack(alignment: .top, spacing: spx(12)) {
-                VStack(spacing: spx(6)) {
+            HStack(alignment: .top, spacing: stage.px(12)) {
+                VStack(spacing: stage.px(6)) {
                     group(L("stats_overlay_cadence"), StatsMetric.range(.received, through: .judder))
                         .opacity(band(1).opacity).offset(y: band(1).offset)
                     group(L("stats_overlay_link"), StatsMetric.range(.rtt, through: .keyframeWaits))
@@ -330,10 +326,10 @@ struct StreamStatsOverlay: View {
                 group(L("stats_overlay_timing"), StatsMetric.range(.host, through: .sharpen), rules: true)
                     .opacity(band(1).opacity).offset(y: band(1).offset)
             }
-            Spacer().frame(height: spx(6))
+            Spacer().frame(height: stage.px(6))
             VStack(alignment: .leading, spacing: 0) {
-                kicker(L("stats_overlay_format"), size: 12, tracking: 0.08, color: colors.accent2).padding(.bottom, spx(2))
-                HStack(alignment: .top, spacing: spx(12)) {
+                kicker(L("stats_overlay_format"), size: 12, tracking: 0.08, color: colors.accent2).padding(.bottom, stage.px(2))
+                HStack(alignment: .top, spacing: stage.px(12)) {
                     ForEach(0..<2, id: \.self) { column in
                         VStack(spacing: 0) {
                             ForEach(format.enumerated().filter { $0.offset % 2 == column }.map(\.element), id: \.self) { datum($0) }
@@ -350,7 +346,7 @@ struct StreamStatsOverlay: View {
 
     /// The F notch at its fixed stage size (Android `CompactStrip`): a 64 px notch, labels 16 px, readings 22 px and the four
     /// pinned readings 24 px, each reading 8 px after its label. Every other reading the stream can have runs in one endless
-    /// row (``StatsRow``). It does not grow with the interface scale.
+    /// row (``StatsRow``).
     /// The Compact notch's layout on this stage (``CompactStatsFit``): the notch is the stage less the edge inset and the safe inset
     /// on each side.
     private var compactFit: CompactStatsFit {

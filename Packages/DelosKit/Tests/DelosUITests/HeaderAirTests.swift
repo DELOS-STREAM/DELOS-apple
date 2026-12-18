@@ -4,22 +4,20 @@ import Testing
 
 /// The headers of the settings family (Settings, PlayStation settings, per-game settings): a focused header pill or circle (Search,
 /// Reset all) and a focused tab (a TV's) keep the focus air (docs/DESIGN_SYSTEM.md L11) from the row beside them in every frame, on
-/// every shape at 100 to 130 % (Android `HeaderAirTest`). On the Odin (16:9, 120 %) the focused Search pill's ring overlapped the
+/// every shape at every interface size (Android `HeaderAirTest`). On the Odin (16:9, text at 120 %) the focused Search pill's ring overlapped the
 /// selected tab by 6 px: the tab row stood 6 px under the pill.
 @Suite struct HeaderAirTests {
-    private let scales = [1.0, 1.1, 1.2, 1.3]
-    /// Line height of the bundled Unbounded (hhea ascender + descender): 1.24 em.
     private let unboundedInk = 1.24
     private let epsilon = 1e-3
 
-    /// The stage shapes in stage px (a 1:1 point stage at the design's 1920 wide is the same arithmetic).
-    private let shapes: [(String, Double, Double)] = [
-        ("16:9", 1920, 1080), ("16:10", 1920, 1200), ("20:9", 2400, 1080), ("21:9", 2520, 1080), ("Thor lower", 1098.6, 956.8),
-        ("1:1", 1050.6, 1050.6), ("DDS top", 1488.4, 893), ("Retroid Mini", 1107.6, 830.7), ("Pocket Micro", 1082.5, 721.6),
-    ]
+    private let panels = TestPanels.all + [TestPanel(name: "21:9", widthPx: 2520, heightPx: 1080, dpi: 369),
+                                           TestPanel(name: "DDS top", widthPx: 1200, heightPx: 720, dpi: 300)]
 
     private func stages() -> [(String, Stage)] {
-        shapes.flatMap { shape in scales.map { s in ("\(shape.0) at \(s)", Stage(size: CGSize(width: shape.1, height: shape.2), textScale: s)) } }
+        panels.flatMap { panel in TestPanels.sizes.map { size in
+            let stage = panel.stage(size)
+            return ("\(panel.name) at \(size) (\(stage.width)x\(stage.height))", stage)
+        } }
     }
 
     private func pill(_ look: FocusLook, _ size: Double) -> BreathingTests.Case { BreathingTests.Case(name: "\(look) \(size)", look: look, sizes: [size]) }
@@ -31,7 +29,7 @@ import Testing
             let tabs = SettingsLayout.tabsY(stage)
             // At rest the tabs stand the focus air under the Search pill (both at the top), and at least that under the title's line
             #expect(abs(tabs - top - FocusSpacing.pillHeight - pair.rest) < epsilon, "\(id)")
-            #expect(tabs - top - 46 * stage.textScale * unboundedInk >= FocusSpacing.air - epsilon, "\(id) title")
+            #expect(tabs - top - 46 * unboundedInk >= FocusSpacing.air - epsilon, "\(id) title")
         }
         // The Search pill focused, a TV's tab focused, the focus moving between them: in every frame
         #expect(BreathingTests.leastAir(pair, pill(FocusSpacing.pill, FocusSpacing.pillHeight), pill(TabFocus.look, SettingsLayout.tabsHeight))

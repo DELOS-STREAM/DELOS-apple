@@ -177,7 +177,7 @@ struct CreateProfileScreen: View {
     private func oneRow(_ fit: CreateProfileFit.Fit) -> some View {
         let back = Self.avatarID(lastAvatar)
         let n = Avatar.all.count
-        return VStack(spacing: stage.px(fit.gap)) {
+        let column = VStack(spacing: stage.px(fit.gap)) {
             // Where no layout fits with the note, the title stays alone (Android `CreateProfileFit.Fit.note`)
             Heading(title: title, sub: fit.note ? note : nil)
                 .staggerEntrance(index: 0)
@@ -213,10 +213,21 @@ struct CreateProfileScreen: View {
             }
         }
         .entranceScope()
-        // Measured at its full height: a block taller than the area overflows visibly instead of clipping its children
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentAreaPadding(reach: FocusSpacing.pillReach())
+        // Where no layout fits (the Retroid Mini, the Pocket Micro) it scrolls in the area, the last resort (L12), as the device page
+        // does: the focused avatar or pill is brought into view with the focus air from the cut edges (L13; FirstRunScreens.kt `OneRow`)
+        if fit.scrolls {
+            let room = max(CircleRowLayout.reach(144), FocusSpacing.pillReach()) + FocusSpacing.air
+            return AnyView(FocusScroll(axis: .vertical, fades: FadeEdges(DeviceDetailsPage.overflowFade)) {
+                column.padding(.vertical, stage.px(room)).frame(maxWidth: .infinity)
+            }
+            .focusable(false)
+            .contentAreaPadding())
+        }
+        // Measured at its full height
+        return AnyView(column
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentAreaPadding(reach: FocusSpacing.pillReach()))
     }
 
     /// All avatars in rows. Up and down move to the same column; left at the start of a row and right at its end

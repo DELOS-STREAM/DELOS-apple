@@ -172,8 +172,8 @@ private struct HoldRing: View {
     }
 }
 
-/// The hint bar of the shell on the bottom safe edge, zoomed by the interface scale (Android `Shell.kt`'s `ZoomedBar { HintBar }`):
-/// the content keeps the content area's gap above its glyphs (``ScreenInsets/footerContent(_:textScale:safeBottom:)``).
+/// The hint bar of the shell on the bottom safe edge, zoomed by ``BarZoom`` (Android `Shell.kt`'s `ZoomedBar { HintBar }`):
+/// the content keeps the content area's gap above its glyphs (``ScreenInsets/footerContent(_:safeBottom:)``).
 struct ShellHintBar: View {
     let hints: [Hint]
     var note: String?
@@ -182,13 +182,13 @@ struct ShellHintBar: View {
 
     var body: some View {
         HintBar(hints: hints, note: note, noteLabel: noteLabel, onTap: onTap)
-            // The interface scale zooms the whole bar
+            // BarZoom zooms the whole bar
             .modifier(ZoomedBar())
     }
 }
 
 /// A page's own hint bar (the tutorial, the benchmark): ``ScreenInsets/pageHintLift`` above the bottom edge and zoomed by the
-/// interface scale like the shell's hint bar, so ``ScreenFooter/pageHintBar`` holds its height (Android `ZoomedBar { HintBar(…,
+/// ``BarZoom`` like the shell's hint bar, so ``ScreenFooter/pageHintBar`` holds its height (Android `ZoomedBar { HintBar(…,
 /// Modifier.padding(ScreenInsets.PAGE_HINT_LIFT.px)) }`).
 struct PageHintBar: View {
     let hints: [Hint]

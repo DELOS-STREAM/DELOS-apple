@@ -89,10 +89,10 @@ struct StartScreen: View {
                     TabSpec(id: true, icon: Symbols.playstationMark, label: L("ps_mode_playstation"))
                 ], selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
                        left: 0, right: stage.width, onSelect: pickWorld)
-                    // On the status bar's line (zoomed by the interface scale); on a compact stage it is the content's first row,
+                    // On the status bar's line (zoomed by ``BarZoom``); on a compact stage it is the content's first row,
                     // where the settings' tab row stands (Android StartScreen `PsModeSwitch(y)`)
                     .padding(.top, stage.px(stage.compact ? SettingsLayout.tabsY(stage)
-                        : stage.safe.top + (Compact.statusBar * stage.textScale - SettingsLayout.tabsHeight) / 2))
+                        : stage.safe.top + (Compact.statusBar * BarZoom.factor - SettingsLayout.tabsHeight) / 2))
             }
             if let profile, pairing == nil {
                 FocusItem(
@@ -322,8 +322,8 @@ struct StartNotice: View {
 
     var body: some View {
         Text(text)
-            .font(DelosFonts.figtree(stage.tpx(18)))
-            .lineSpacing(stage.tpx(18 * (1.4 - 1.2)))
+            .font(DelosFonts.figtree(stage.tpx(20)))
+            .lineSpacing(stage.tpx(20 * (1.4 - 1.2)))
             .foregroundStyle(colors.text3.color)
             .multilineTextAlignment(leading ? .leading : .center)
             .fixedSize(horizontal: false, vertical: true)
@@ -359,13 +359,13 @@ struct StartPill<Pill: View>: View {
                 .overlay(alignment: .bottom) {
                     StartNotice(text: notice)
                         .frame(width: stage.px(StartBlock.noticeWidth))
-                        .alignmentGuide(.bottom) { [gap = stage.px(StartBlock.noticeGap)] in $0[.top] - gap }
+                        .alignmentGuide(.bottom) { [gap = stage.px(fit?.noticeGap ?? StartBlock.noticeGap)] in $0[.top] - gap }
                         .staggerEntrance(index: min(place + 1, Motion.staggerCap))
                         .allowsHitTesting(false)
                 }
         } else {
             // In the column: a compact stage's today holds the notice, a variant keeps the taller side's room for it
-            VStack(spacing: stage.px(StartBlock.noticeGap)) {
+            VStack(spacing: stage.px(fit?.noticeGap ?? StartBlock.noticeGap)) {
                 pill().popEntrance(index: place)
                 CappedWidth(max: stage.px(StartBlock.noticeWidth)) { StartNotice(text: notice) }
                     .staggerEntrance(index: min(place + 1, Motion.staggerCap))
@@ -382,15 +382,16 @@ extension View {
     /// `DeviceScreens.kt · StartLift`, owner 2026-12-06): the notice hangs under the pill without taking part in the centring, and
     /// the PC side stands exactly as high, so both stay level. The block is centred in the content area; a compact stage keeps its
     /// own lift, and its column starts under the PC | PlayStation switch, which stands where the settings' tab row does
-    /// (``StartBlock/compactInset(_:)``).
-    func startLift() -> some View { modifier(StartLift()) }
+    /// (``StartBlock/compactInset(_:)``). The notice's room is [fit]'s (``StartFit/Fit/noticeRoom``: tightened with today's gap).
+    func startLift(_ fit: StartFit.Fit) -> some View { modifier(StartLift(fit: fit)) }
 }
 
 private struct StartLift: ViewModifier {
+    let fit: StartFit.Fit
     @Environment(\.stage) private var stage
     func body(content: Content) -> some View {
         content
-            .padding(.bottom, stage.px(stage.compact ? StartBlock.compactLift : StartBlock.noticeRoom))
+            .padding(.bottom, stage.px(stage.compact ? StartBlock.compactLift : fit.noticeRoom))
             // Measured at its full height: a block taller than the area overflows visibly instead of clipping its children
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -400,8 +401,8 @@ private struct StartLift: ViewModifier {
 }
 
 /// The start screen's block on a standard stage (docs/DESIGN_SYSTEM.md L10 of DELOS for Android: it never scrolls): the heading
-/// with its status line, the circles and the settings pill, centred in the content area less ``noticeRoom``, with the notice
-/// hanging in that room (`DeviceScreens.kt · StartBlock`).
+/// with its status line, the circles and the settings pill, centred in the content area less the notice's room
+/// (``StartFit/Fit/noticeRoom``), with the notice hanging in that room (`DeviceScreens.kt · StartBlock`).
 enum StartBlock {
     /// The room kept under the pill for its hanging notice, set on the Odin at 16:9 (2026-12-14) so the heading's glyphs stand
     /// ``ScreenInsets/gapTop`` under the mode pill: the layout boxes of the heading and the notice reach past their ink, so this is
@@ -424,30 +425,6 @@ enum StartBlock {
     /// The height the pill [pill] high reports to its column: a standard stage's notice hangs in ``noticeRoom`` outside the
     /// centring; a compact stage's column must hold the notice [notice] high [gap] (``noticeGap``) under it.
     static func pillExtent(_ pill: Double, notice: Double, gap: Double, compact: Bool) -> Double { compact ? pill + gap + notice : pill }
-
-    /// The block's height from the heading's glyph tops to the pill's bottom at interface scale 1, PC tab: measured on the Odin at
-    /// 16:9 (2026-12-14) as 790 from the heading to the notice's bottom, less ``noticeRoom``.
-    static let referenceHeight = 790 - noticeRoom
-
-    /// One line of a circle's label (Figtree 26 at its 1.2 line height), at interface scale 1.
-    static let labelLine = 26 * 1.2
-
-    /// The parts of ``referenceHeight`` that zoom with the interface size: the heading (Unbounded 44, line 1.24), its note (26,
-    /// line 1.4), one line of the circles' label and the two lines their status keeps (20, line 1.2).
-    private static let scaled = 44 * 1.24 + 26 * 1.4 + labelLine + 2 * 20 * 1.2
-
-    /// The block's height at interface scale [textScale] with the circles' longest label on [labelLines] lines.
-    static func height(_ textScale: Double, labelLines: Int = 1) -> Double {
-        referenceHeight + (textScale - 1) * scaled + Double(labelLines - 1) * labelLine * textScale
-    }
-
-    /// Where a block [height] high starts on a standard stage with [area]: centred in the area less ``noticeRoom``.
-    static func top(_ area: ContentArea, height: Double = referenceHeight) -> Double {
-        area.top + (area.height - noticeRoom - height) / 2
-    }
-
-    /// Whether the block and its notice fit [area] without scrolling.
-    static func fits(_ area: ContentArea, height: Double = referenceHeight) -> Bool { area.fits(height + noticeRoom) }
 }
 
 /// One item of a start screen side, as it is measured: its [label] and status line ([meta] with its [metaDot]).
@@ -544,7 +521,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
                 circles(plan)
                 pill(plan)
             }
-            .startLift()
+            .startLift(fit)
             .entranceScope()
         case .scroll:
             // The start screen's whole column, as the centred column: the plain fade (Controls.kt:152; whole-screen scroll no)
@@ -749,7 +726,7 @@ public struct DelosRoot: View {
         if let palette = defaults.string(forKey: "DelosPalette").flatMap(PaletteName.init(rawValue:)) {
             appearance.palette = palette
         }
-        if defaults.object(forKey: "DelosScale") != nil { appearance.uiScale = defaults.integer(forKey: "DelosScale") }
+        if defaults.object(forKey: "DelosScale") != nil { appearance.interfaceSize = defaults.integer(forKey: "DelosScale") }
         if let clock = defaults.string(forKey: "DelosClock").flatMap(ClockFormat.init(rawValue:)) { appearance.clock = clock }
         if let name = defaults.string(forKey: "DelosSettings"), let tab = SettingsTab.allCases.first(where: { "\($0)" == name }),
            !profiles.isFirstRun {
@@ -786,7 +763,7 @@ public struct DelosRoot: View {
     }
 
     public var body: some View {
-        StageReader(textScale: Double(appearance.uiScale) / 100) {
+        StageReader(size: appearance.stageSize) {
             ZStack {
                 ZStack {
                     // The game background shows only behind the library (`ShellBackdrop`'s heroShown)
@@ -830,7 +807,7 @@ public struct DelosRoot: View {
                                 else { feedback?.play(.back); go { navigator.back() } }
                             } : nil,
                             backMotion: navigator.current.animatesTopBarBack)
-                            // The interface scale zooms the whole bar
+                            // BarZoom zooms the whole bar
                             .modifier(ZoomedBar())
                             .modifier(LayerBackdropBlur(active: librarySheetOpen))
                             // The game overview's viewer covers the whole screen, the bar too (as on Android): its count sits

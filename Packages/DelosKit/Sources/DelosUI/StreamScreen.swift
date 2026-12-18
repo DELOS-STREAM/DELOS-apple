@@ -738,7 +738,7 @@ struct StreamContent: View {
         let position = settings.statsPosition
         guard controller.statisticsOverlay == .compact else {
             return position == .topLeft && StreamMenuLayout.fullStatsClearOfMenu(
-                safe: stage.safe, stageWidth: stage.width, textScale: stage.textScale, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), margin: StreamMenuLayout.popoverMargin(stage))
+                safe: stage.safe, stageWidth: stage.width, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), margin: StreamMenuLayout.popoverMargin(stage))
         }
         return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), margin: StreamMenuLayout.popoverMargin(stage))
     }
@@ -753,7 +753,7 @@ struct StreamContent: View {
     private var statsMenuBox: StageBox? {
         guard controller.statisticsOverlay.isShown, controller.statistics != nil, statsStaysInMenu else { return nil }
         return StreamMenuLayout.statsMenuBox(compact: controller.statisticsOverlay == .compact, safe: stage.safe,
-                                             stageWidth: stage.width, textScale: stage.textScale)
+                                             stageWidth: stage.width)
     }
 
     /// The launch scene is up while the stream connects and opens over the picture.

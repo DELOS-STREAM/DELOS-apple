@@ -118,12 +118,12 @@ import Testing
     }
 
     @Test func aCompactStagesCardStaysInTheContentArea() {
-        for scale in [1.0, 1.15, 1.3] {
-            let area = L.area(stageHeight: 1051, textScale: scale)
-            #expect(abs(area.bottom - ((Compact.hintBar - ScreenInsets.hintBarInset) * scale + ScreenInsets.gapBottom)) < 0.001)
-            #expect(abs(area.top - ((Compact.statusBar - ScreenInsets.statusBarInset) * scale + ScreenInsets.gapTop)) < 0.001)
-        }
-        #expect(L.area(stageHeight: 1080, safeBottom: 20).bottom == (Compact.hintBar - ScreenInsets.hintBarInset) + 20 + ScreenInsets.gapBottom)
+        // The bars are zoomed by BarZoom
+        let scale = BarZoom.defaultFactor
+        let area = L.area(stageHeight: 1051)
+        #expect(abs(area.bottom - ((Compact.hintBar - ScreenInsets.hintBarInset) * scale + ScreenInsets.gapBottom)) < 0.001)
+        #expect(abs(area.top - ((Compact.statusBar - ScreenInsets.statusBarInset) * scale + ScreenInsets.gapTop)) < 0.001)
+        #expect(abs(L.area(stageHeight: 1080, safeBottom: 20).bottom - ((Compact.hintBar - ScreenInsets.hintBarInset) * scale + 20 + ScreenInsets.gapBottom)) < 0.001)
     }
 
     @Test func theOtherShapesTakeTheContentAreaByDefault() {
@@ -300,8 +300,7 @@ import Testing
     @Test func theTextIsCappedAtTwoLinesAndByTheWidthOfTheScreen() {
         #expect(toastMaxLines == 2)
         #expect(toastTextMaxWidth(stageWidth: 1920) == 560)
-        #expect(abs(toastTextMaxWidth(stageWidth: 1920, scale: 1.3) - 728) < 0.01)
-        #expect(abs(toastTextMaxWidth(stageWidth: 1440, scale: 1.3) - 728) < 0.01)
+        #expect(toastTextMaxWidth(stageWidth: 1000) == 560)
         #expect(toastTextMaxWidth(stageWidth: 800) == 440)
     }
 

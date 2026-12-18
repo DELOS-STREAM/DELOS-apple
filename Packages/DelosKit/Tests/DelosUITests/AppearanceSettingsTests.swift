@@ -8,7 +8,7 @@ import Testing
         let form = AppearanceForm(appearance: Appearance())
         #expect(form.rows(.appearance).map(\.id) == [
             "ui_dark", "ui_palette", "ui_match_game_colors", "ui_clock", "ui_background", "ui_hero_background", "ui_hero_blur",
-            "ui_hero_opacity", "ui_scale", "ui_reduced_motion", "ui_edge_blur",
+            "ui_hero_opacity", "ui_interface_size", "ui_reduced_motion", "ui_edge_blur",
         ])
         #expect(form.rows(.audio).map(\.id) == ["ui_sounds"])
         #expect(form.rows(.controls).map(\.id) == ["ui_haptics"])
@@ -38,7 +38,9 @@ import Testing
         guard case let .choice(background, backgrounds, selectedBackground) = rows[4].value else { Issue.record("background"); return }
         #expect(background == "Contour" && selectedBackground == 3)
         #expect(backgrounds == ["Aurora", "Tide", "Silk", "Contour", "Nebula", "Plasma", "Lava", "Caustics", "Bokeh", "Orbit", "Still"])
-        #expect(rows[8].value == .slider(value: 100, range: 100...130, step: 5, divisor: 1, unit: " %"))
+        // Interface scale: 80 % up to 120 %, Automatic in the middle (NativeSettings.kt `ui_interface_size`)
+        #expect(rows[8].value == .choice(label: "Automatic", options: ["80 %", "85 %", "90 %", "95 %", "Automatic", "105 %", "110 %", "115 %", "120 %"],
+                                         selected: 4))
         guard case let .choice(motion, motions, selectedMotion) = rows[9].value else { Issue.record("motion"); return }
         #expect(motion == "Full" && motions == ["Full", "Reduced"] && selectedMotion == 0)
     }
@@ -51,27 +53,28 @@ import Testing
         let rows = AppearanceForm(appearance: appearance).rows(.appearance)
         #expect(rows[3].help == "12-hour\n" + L("settings_native_help_clock_12"))
         #expect(rows[8].label == "Interface scale")
-        #expect(rows[8].help == L("settings_native_scale_description"))
+        #expect(rows[8].help == L("settings_native_interface_size_description"))
     }
 
-    @Test func theScaleStepsOnItsGridAndStopsAtItsEnds() {
+    @Test func theInterfaceScaleStepsAndStopsAtItsEnds() {
+        // Android InterfaceSize.step: ◀ ▶ hold at 80 and 120; a pick sets the option; Automatic again is the reset
         var form = AppearanceForm(appearance: Appearance())
-        let atStart = form.step("ui_scale", by: -1)
-        #expect(!atStart && form.appearance.uiScale == 100)
-        form.step("ui_scale", by: 1)
-        #expect(form.appearance.uiScale == 105)
-        form.step("ui_scale", by: 9)
-        #expect(form.appearance.uiScale == 130)
-        let atEnd = form.step("ui_scale", by: 1)
+        form.step("ui_interface_size", by: 1)
+        #expect(form.appearance.interfaceSize == 105)
+        form.step("ui_interface_size", by: 9)
+        #expect(form.appearance.interfaceSize == 120)
+        let atEnd = form.step("ui_interface_size", by: 1)
         #expect(!atEnd)
-        form.slide("ui_scale", to: 112)
-        #expect(form.appearance.uiScale == 110)
-        form.slide("ui_scale", to: 113)
-        #expect(form.appearance.uiScale == 115)
-        form.slide("ui_scale", to: 90)
-        #expect(form.appearance.uiScale == 100)
+        form.pick("ui_interface_size", option: 0)
+        #expect(form.appearance.interfaceSize == 80)
+        let atStart = form.step("ui_interface_size", by: -1)
+        #expect(!atStart && form.appearance.interfaceSize == 80)
+        form.pick("ui_interface_size", option: 4)
+        #expect(form.appearance.interfaceSize == InterfaceSize.automatic)
+        form.pick("ui_interface_size", option: 9)
+        #expect(form.appearance.interfaceSize == InterfaceSize.automatic)
         form.slide("ui_dark", to: 130)
-        #expect(form.appearance.uiScale == 100 && form.appearance.dark)
+        #expect(form.appearance.interfaceSize == 100 && form.appearance.dark)
         form.step("ui_clock", by: -1)
         #expect(form.appearance.clock == .h24)
         form.step("ui_clock", by: 1)

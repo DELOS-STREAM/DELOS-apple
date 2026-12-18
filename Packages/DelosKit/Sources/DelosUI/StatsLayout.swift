@@ -54,23 +54,22 @@ extension StreamMenuLayout {
         return bottom < tallestCardTop(safeTop: safeTop, margin: margin) && bottom < headTop
     }
 
-    /// Whether Full statistics in the top-left corner, rolled up to their header (``statsMenuBox(compact:safe:stageWidth:textScale:)``),
+    /// Whether Full statistics in the top-left corner, rolled up to their header (``statsMenuBox(compact:safe:stageWidth:)``),
     /// stay in view over the open stream menu (Android StreamMenuLayout.kt `fullStatsClearOfMenu`): like the Compact notch, only
     /// where the header ends above the tallest popover card and above the dock's head ([headTop]).
-    static func fullStatsClearOfMenu(safe: EdgeInsets, stageWidth: Double, textScale: Double, headTop: Double, margin: Double = popoverMargin) -> Bool {
-        let bottom = statsMenuBox(compact: false, safe: safe, stageWidth: stageWidth, textScale: textScale).bottom
+    static func fullStatsClearOfMenu(safe: EdgeInsets, stageWidth: Double, headTop: Double, margin: Double = popoverMargin) -> Bool {
+        let bottom = statsMenuBox(compact: false, safe: safe, stageWidth: stageWidth).bottom
         return bottom < tallestCardTop(safeTop: safe.top, margin: margin) && bottom < headTop
     }
 
     /// Where the statistics overlay that stays over the open menu lies on a stage [stageWidth] across with [safe] insets
-    /// (Android `statsMenuBox`): the Compact notch across the top, or Full in the top-left corner rolled up to its header,
-    /// which grows with the [textScale].
-    static func statsMenuBox(compact: Bool, safe: EdgeInsets, stageWidth: Double, textScale: Double) -> StageBox {
+    /// (Android `statsMenuBox`): the Compact notch across the top, or Full in the top-left corner rolled up to its header.
+    static func statsMenuBox(compact: Bool, safe: EdgeInsets, stageWidth: Double) -> StageBox {
         let left = statsEdgeInset + safe.leading
         let top = statsEdgeInset + safe.top
         return compact
             ? StageBox(left: left, top: safe.top, right: stageWidth - statsEdgeInset - safe.trailing, bottom: compactStatsBottom(safeTop: safe.top))
-            : StageBox(left: left, top: top, right: left + statsFullWidth * textScale, bottom: top + statsFullHeaderHeight * textScale)
+            : StageBox(left: left, top: top, right: left + statsFullWidth, bottom: top + statsFullHeaderHeight)
     }
 
     /// The Screenshot button, [width] wide (Android `screenshotButtonBox`, owner 2026-12-05): its right end on the last
@@ -109,9 +108,9 @@ extension StreamMenuLayout {
     }
 
     /// The camera pill's width (Android `streamCameraWidth`): its padding, symbol and gap, and the wider of its two words
-    /// (the pill keeps that width), at the interface's [textScale].
-    static func cameraWidth(textScale: Double) -> Double {
-        let font = DelosFonts.figtreeFont(28 * textScale, weight: 600)
+    /// (the pill keeps that width).
+    static var cameraWidth: Double {
+        let font = DelosFonts.figtreeFont(28, weight: 600)
         return cameraChromeWidth + max(DelosFonts.width(L("stream_menu_screenshot"), font), DelosFonts.width(L("stream_menu_screenshot_saved"), font))
     }
 }

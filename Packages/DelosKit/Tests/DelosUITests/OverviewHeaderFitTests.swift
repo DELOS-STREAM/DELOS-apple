@@ -3,62 +3,70 @@ import SwiftUI
 import Testing
 @testable import DelosUI
 
-/// The game overview's header on compact stages (Android OverviewHeaderFitTest.kt at f1b449c1d; audit P1 #9, prototype
-/// `build/audit-protos/overview` variant C with C2), for the prototype's fixture (Cyberpunk 2077): Play + App settings 566 / 622 / 649 px
-/// at 100 / 120 / 130 % (cs 717, de 754 at 120), the ratings row 852 / 942 / 989, "Cyberpunk" 466 / 560 / 606, the title on one line
-/// 725 px at 100 %, the five tags 780 px. Lines grow with the interface size [s]; the title's lines are 68 × 1.06, the tags' rows 40 px,
-/// 10 apart, 24 under them.
+/// The game overview's header on compact stages (Android OverviewHeaderFitTest.kt; audit P1 #9, prototype `build/audit-protos/overview`
+/// variant C with C2), for the prototype's fixture (Cyberpunk 2077): Play + App settings 566 px (cs 598, de 628), the ratings row 852,
+/// "Cyberpunk" 466, the title on one line 725 px, the five tags 780 px, all in stage px; the title's lines are 68 × 1.06, the tags' rows
+/// 40 px, 10 apart, 24 under them. The interface size changes the stage.
 @Suite struct OverviewHeaderFitTests {
-    private struct Shape { let width: Double; let height: Double; var safeBottom = 0.0 }
+    private struct Shape { let name: String; let width: Double; let height: Double; var compact = false; var safeBottom = 0.0 }
 
-    private let fourThree = Shape(width: 1452, height: 1089)
-    private let square = Shape(width: 1050.7, height: 1050.7)
-    private let thor = Shape(width: 1098.6, height: 956.8)
-    private let micro = Shape(width: 1082.4, height: 721.6)
-    private let retroid = Shape(width: 1107.6, height: 830.7)
-    private let standard = [Shape(width: 1920, height: 1080), Shape(width: 1920, height: 1200), Shape(width: 2400, height: 1080), Shape(width: 1786, height: 1005)]
-    private let scales = [1.0, 1.2, 1.3]
+    private static func shape(_ panel: TestPanel, _ size: Double = 1) -> Shape {
+        let stage = panel.stage(size)
+        return Shape(name: "\(panel) at \(size) (\(stage.width) × \(stage.height))", width: stage.width, height: stage.height, compact: stage.compact)
+    }
 
-    private func buttons(_ s: Double, _ lang: String = "en") -> Double {
+    private let standardPanels = [TestPanels.odin, TestPanels.sixteenTen, TestPanels.twentyNine, TestPanel(name: "Retroid 5", widthPx: 1920, heightPx: 1080, dpi: 400)]
+    private let compactPanels = TestPanels.small + [TestPanels.fourThree]
+
+    private var fourThree: Shape { Self.shape(TestPanels.fourThree) }
+    private var square: Shape { Self.shape(TestPanels.square) }
+    private var thor: Shape { Self.shape(TestPanels.thor) }
+    private var micro: Shape { Self.shape(TestPanels.micro) }
+    private var retroid: Shape { Self.shape(TestPanels.retroidMini) }
+
+    /// Every compact stage of the compact panels at every interface size.
+    private var compactStages: [Shape] { compactPanels.flatMap { panel in TestPanels.sizes.map { Self.shape(panel, $0) } }.filter(\.compact) }
+
+    private func buttons(_ lang: String = "en") -> Double {
         switch lang {
-        case "cs": 717 / 1.2 * s
-        case "de": 754 / 1.2 * s
-        default: s == 1 ? 566 : s == 1.2 ? 622 : 649
+        case "cs": 717 / 1.2
+        case "de": 754 / 1.2
+        default: 566
         }
     }
 
-    private func need(_ s: Double, _ lang: String = "en") -> OverviewHeaderNeed {
-        let ratings = s == 1 ? 852.0 : s == 1.2 ? 942 : 989
-        let word = s == 1 ? 466.0 : s == 1.2 ? 560 : 606
-        func title(_ column: Double) -> Double { ceil(725 * s / column) * 68 * 1.06 * s }
+    private func need(_ lang: String = "en") -> OverviewHeaderNeed {
+        func title(_ column: Double) -> Double { ceil(725 / column) * 68 * 1.06 }
         func tags(_ column: Double) -> Double {
-            let rows = ceil(780 * s / column)
+            let rows = ceil(780 / column)
             return rows * 40 + (rows - 1) * 10 + 24
         }
-        let eyebrow = 15 * 1.2 * s
-        let play = 260 * s
+        let eyebrow = 15 * 1.2
+        let play = 260.0
         return OverviewHeaderNeed(
-            buttons: buttons(s, lang), ratings: ratings, titleWord: word,
-            headerToday: 4 + eyebrow + 24 + title(1208) + tags(1208) + 24 + 104 + 24 + 86 + 24 + 44 * s,
+            buttons: buttons(lang), ratings: 852, titleWord: 466,
+            headerToday: 4 + eyebrow + 24 + title(1208) + tags(1208) + 24 + 104 + 24 + 86 + 24 + HomeCompact.blockHeight,
             columnC: { 4 + eyebrow + 24 + title($0) + tags($0) + 24 + 86 },
             columnC2: { 4 + eyebrow + 24 + title($0) + 24 + 86 },
             buttonsRoundSettings: play + 20 + OverviewSize.roundSettings,
-            cue: 24 + 19 * 1.2 * s + 18 + 24)
+            cue: 24 + 19 * 1.2 + 18 + 24)
     }
 
-    private func area(_ shape: Shape, _ s: Double) -> Double {
-        ContentArea(stageHeight: shape.height, textScale: s, safeTop: 0, safeBottom: shape.safeBottom, header: .statusBar, footer: .hintBar).height
+    private func area(_ shape: Shape) -> Double {
+        ContentArea(stageHeight: shape.height, safeTop: 0, safeBottom: shape.safeBottom, header: .statusBar, footer: .hintBar).height
     }
 
-    private func fit(_ shape: Shape, _ s: Double, _ lang: String = "en") -> OverviewHeaderFit {
-        overviewHeaderFit(stageWidth: shape.width, areaHeight: area(shape, s), need: need(s, lang))
+    private func fit(_ shape: Shape, _ lang: String = "en") -> OverviewHeaderFit {
+        overviewHeaderFit(stageWidth: shape.width, areaHeight: area(shape), need: need(lang))
     }
 
     @Test func standardShapesKeepTodaysHeader() {
-        for shape in standard {
-            for s in scales {
-                let f = fit(shape, s)
-                #expect(f.layout == .today, "\(shape.width) × \(shape.height) \(s)")
+        for panel in standardPanels {
+            for size in TestPanels.sizes {
+                let shape = Self.shape(panel, size)
+                if shape.compact { continue }
+                let f = fit(shape)
+                #expect(f.layout == .today, "\(shape.name)")
                 #expect(f.side == OverviewSize.side)
                 #expect(f.cover == OverviewSize.coverW)
                 #expect(!f.compact)
@@ -67,48 +75,30 @@ import Testing
     }
 
     @Test func theMatrix() {
-        for shape in [fourThree, square, thor] {
-            for s in scales { #expect(fit(shape, s).layout == .c, "\(shape.width) \(s)") }
-        }
-        for s in scales { #expect(fit(micro, s).layout == .c2, "Micro \(s)") }
-        #expect(fit(retroid, 1).layout == .c)
-        #expect(fit(retroid, 1.2).layout == .c2)
-        #expect(fit(retroid, 1.3).layout == .c2)
+        for shape in [fourThree, square, thor, retroid] { #expect(fit(shape).layout == .c, "\(shape.name)") }
+        #expect(fit(micro).layout == .c2, "\(micro.name)")
     }
 
-    @Test func coversAndColumnsMatchThePrototype() {
-        let thor120 = fit(thor, 1.2)
-        #expect(abs(thor120.cover - 293) <= 1)
-        #expect(abs(thor120.coverHeight - 440) <= 1.5)
-        #expect(abs(thor120.column - 622) <= 1)
-        let fourThree120 = fit(fourThree, 1.2)
-        #expect(abs(fourThree120.cover - 240) <= 1)
-        #expect(abs(fourThree120.coverHeight - 360) <= 1)
-        #expect(abs(fourThree120.column - 928) <= 1)
-        for shape in [fourThree, square, thor, micro, retroid] {
-            for s in scales {
-                let f = fit(shape, s)
-                #expect(f.side == OverviewSize.compactSide)
-                #expect(f.cover >= OverviewSize.coverW * OverviewSize.coverMin - 0.01)
-                #expect(f.column >= OverviewSize.columnMin)
-            }
+    @Test func coversAndColumnsKeepTheirLeast() {
+        for shape in compactStages {
+            let f = fit(shape)
+            #expect(f.side == OverviewSize.compactSide, "\(shape.name)")
+            #expect(f.cover >= OverviewSize.coverW * OverviewSize.coverMin - 0.01, "\(shape.name)")
+            #expect(f.column >= OverviewSize.columnMin, "\(shape.name)")
         }
     }
 
     @Test func appSettingsTurnsRoundOnlyWhereTheButtonsDoNotFit() {
-        for shape in [thor, square, micro] {
+        for shape in compactStages {
             for lang in ["en", "cs", "de"] {
-                let f = fit(shape, 1.2, lang)
-                #expect(f.roundSettings == (f.column < buttons(1.2, lang)), "\(shape.width) \(lang)")
+                let f = fit(shape, lang)
+                #expect(f.roundSettings == (f.column < buttons(lang)), "\(shape.name) \(lang)")
                 #expect(f.layout != .today)
                 if f.roundSettings { #expect(f.layout == .c2) }
             }
         }
-        // The prototype's case: German at 120 % on the Pocket Micro; English never needs it
-        #expect(fit(micro, 1.2, "de").roundSettings)
-        for shape in [thor, square, micro, retroid] {
-            for s in scales { #expect(!fit(shape, s).roundSettings) }
-        }
+        // English never needs it
+        for shape in compactStages { #expect(!fit(shape).roundSettings, "\(shape.name)") }
     }
 
     /// Apple's own stages: the iPhones in landscape (their stage less the sensor housing's insets, the home indicator under the
@@ -122,22 +112,24 @@ import Testing
             ("iPad 13", Stage(size: CGSize(width: 1376, height: 1032), safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), minimumText: 0), .today),
             ("Apple TV", Stage(size: CGSize(width: 1920, height: 1080), safeArea: Stage.tvTitleSafeArea, minimumText: 0), nil),
         ]
-        for s in scales {
+        for s in TestPanels.sizes {
             for (name, base, expected) in stages {
+                // With the panel's physical size (an iPhone @3x, @2x for the SE; the iPads), Apple TV by the point rule
+                let mm: Double? = name.hasPrefix("iPhone") ? PanelSize.mmPerPoint(.phone, model: "", pixelsPerPoint: name == "iPhone SE" ? 2 : 3)
+                    : name.hasPrefix("iPad") ? PanelSize.mmPerPoint(.pad, model: "", pixelsPerPoint: 2) : nil
                 let stage = Stage(size: CGSize(width: base.width * base.scale, height: base.height * base.scale),
                                   safeArea: EdgeInsets(top: base.safe.top * base.scale, leading: base.safe.leading * base.scale,
                                                        bottom: base.safe.bottom * base.scale, trailing: base.safe.trailing * base.scale),
-                                  textScale: s, minimumText: 0)
+                                  sizing: StageSizing(mmPerPoint: mm, size: s), minimumText: 0)
                 let area = stage.contentArea(.statusBar, .hintBar).height
-                let n = need(s)
+                let n = need()
                 let f = overviewHeaderFit(stageWidth: stage.width - stage.safe.leading - stage.safe.trailing, areaHeight: area, need: n)
-                if let expected { #expect(f.layout == expected, "\(name) \(s)") }
-                // Apple TV keeps today's header up to 120 %; at 130 % its title-safe content area is too short for it (C)
-                if name == "Apple TV" { #expect(f.layout == (s < 1.3 ? .today : .c), "\(name) \(s)") }
-                // The iPhone 16 Pro Max keeps today's up to 120 %; at 130 % the room for the buttons' breath (Android
-                // OverviewHeaderFit.kt, `HEADER_BREATH` above and below them) takes it to C; the narrower iPhones take C
-                if name == "iPhone 16 Pro Max" { #expect(f.layout == (s < 1.3 ? .today : .c), "\(name) \(s)") }
-                if name == "iPhone 16" || name == "iPhone SE" { #expect(f.layout == .c, "\(name) \(s)") }
+                if let expected, s <= 1 { #expect(f.layout == expected, "\(name) \(s)") }
+                // Apple TV keeps today's header at the Automatic size and smaller; a larger interface is a smaller stage
+                if name == "Apple TV", s <= 1 { #expect(f.layout == .today, "\(name) \(s)") }
+                // The iPhones at the Odin's physical size and larger: C (the SE's short stage C2); at 80 % their larger stage can keep
+                // today's header
+                if name.hasPrefix("iPhone"), s >= 1 { #expect(f.layout != .today, "\(name) \(s)") }
                 switch f.layout {
                 case .today: #expect(max(OverviewSize.coverH, n.headerToday) + n.cue <= area, "\(name) \(s)")
                 case .c:
@@ -159,13 +151,15 @@ import Testing
         #expect(OverviewSpacing.headerBreath > 0)
         #expect(BreathingTests.leastAir(above, nil, button) >= FocusSpacing.air - 1e-3)
         #expect(BreathingTests.leastAir(below, button, nil) >= FocusSpacing.air - 1e-3)
-        // 16:9, Thor and 1:1 at 100 / 120 / 130 %: the open column (today both gaps, C and C2 the one above the buttons) stays above the cue
+        // 16:9, Thor and 1:1 at every interface size: the open column (today both gaps, C and C2 the one above the buttons) stays above
+        // the cue
         let breath = OverviewSpacing.headerBreath
-        for shape in [standard[0], thor, square] { for s in scales {
-            let f = fit(shape, s)
-            let n = need(s)
-            let a = area(shape, s)
-            let id = "\(shape.width) × \(shape.height) \(s) \(f.layout)"
+        let n = need()
+        for panel in [TestPanels.odin, TestPanels.thor, TestPanels.square] { for size in TestPanels.sizes {
+            let shape = Self.shape(panel, size)
+            let f = fit(shape)
+            let a = area(shape)
+            let id = "\(shape.name) \(f.layout)"
             switch f.layout {
             case .today: #expect(max(OverviewSize.coverH, n.headerToday + 2 * breath) + n.cue <= a, "\(id)")
             case .c: #expect(max(f.coverHeight, n.columnC(f.column) + breath) + n.cue <= a + 0.5, "\(id)")

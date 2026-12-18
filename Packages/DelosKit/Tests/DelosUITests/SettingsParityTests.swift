@@ -60,9 +60,9 @@ import Testing
     @Test func aDockLeavesRoomForThreeTallRows() {
         func stage(_ w: Double, _ h: Double) -> Stage { Stage(size: CGSize(width: w, height: h)) }
         #expect(SettingsLayout.tallRow(stage(1920, 1080)) == 120)
-        // At a larger interface scale the two lines of a row with chips are taller than 120
-        let large = Stage(size: CGSize(width: 1920, height: 1080), textScale: 1.3)
-        #expect(SettingsLayout.tallRow(large) == max(120, 64.2 * 1.3 + 28))
+        // On a compact stage the padding shrinks with the stage, the two lines of a row with chips do not
+        let compact = stage(932, 430)
+        #expect(SettingsLayout.tallRow(compact) == max(120 * compact.compactScale, 64.2 + 28 * compact.compactScale))
     }
 
     @Test func aCompactMarginKeepsTheSameRoomAtBothSidesOfACutout() {

@@ -28,11 +28,11 @@ enum ContextMenuLayout {
     static let compactMargin = Compact.margin
 
     /// The card's top and bottom limits: the content area (docs/DESIGN_SYSTEM.md L1–L2 of DELOS for Android;
-    /// `ContextMenuPlacement.kt · ContextMenuLayout.area`) of a stage [stageHeight] high at interface scale [textScale] with the cutout
+    /// `ContextMenuPlacement.kt · ContextMenuLayout.area`) of a stage [stageHeight] high with the cutout
     /// [safeTop] / [safeBottom]: the rule's gap under the status bar and above the hint bar (which shows what A and B do in the menu).
     /// A taller menu scrolls inside the card.
-    static func area(stageHeight: Double, textScale: Double = 1, safeTop: Double = 0, safeBottom: Double = 0) -> ContentArea {
-        ContentArea(stageHeight: stageHeight, textScale: textScale, safeTop: safeTop, safeBottom: safeBottom, header: .statusBar, footer: .hintBar)
+    static func area(stageHeight: Double, safeTop: Double = 0, safeBottom: Double = 0) -> ContentArea {
+        ContentArea(stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom, header: .statusBar, footer: .hintBar)
     }
 
     /// The tallest card: the stage's height between its top limit [marginY] and its bottom one [marginBottom].

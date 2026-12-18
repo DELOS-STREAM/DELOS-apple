@@ -32,7 +32,7 @@ extension View {
 }
 
 /// `.center-col`: a centred column in the content area (docs/DESIGN_SYSTEM.md L1–L2 of DELOS for Android: clear of the status and
-/// hint bars, which the interface scale zooms, by the rule's gap). Standard shapes show the whole column at once, never a scrolling
+/// hint bars, which ``BarZoom`` zooms, by the rule's gap). Standard shapes show the whole column at once, never a scrolling
 /// one, with its original spacing (owner, 2026-12-14; the start screens never scroll, L10): a block taller than the area overflows
 /// visibly instead of clipping its children. A compact stage scales [gap] with the stage, never below [minGap] (the least gap
 /// focusable items one above the other need, ``FocusSpacing``), and what is too tall for the area (the avatar picker on an iPhone,

@@ -170,7 +170,7 @@ struct TutorialLessonPage<Content: View>: View {
         let actions = fitActions.isEmpty ? [(glyphs: glyphs, action: action, step: step)] : fitActions
         let pillHeight = pill ? gap + 18 + (actions.map { TutorialTryPill.height(stage, glyphs: $0.glyphs, action: $0.action, step: $0.step, width: width) }.max() ?? 0) : 0
         return h(kicker.uppercased(), kickerFont) + gap + h(title, titleFont) + gap + h(body, bodyFont, line: 1.45) + pillHeight
-            + gap + TutorialText.continueGap + max(TutorialText.continueGlyph, TutorialText.continueSize * 1.2 * stage.textScale)
+            + gap + TutorialText.continueGap + max(TutorialText.continueGlyph, TutorialText.continueSize * 1.2)
     }
 
     /// The page's layout (TutorialParts.kt · TutorialLessonPage's SubcomposeLayout): the standard chain, else the compact chain.

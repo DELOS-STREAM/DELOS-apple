@@ -127,9 +127,27 @@ struct DeviceBenchmarkResultSlide: View {
                             width: width, height: height)
             ZStack(alignment: .top) {
                 if let plan {
-                    layout(plan.need.fit, above: plan.above, below: plan.below, slideHeight: height, body: plan.body, groups: groupHeights,
-                           texts: texts, noteMax: noteMax, frameRates: frameRates, table: table, range: range, heat: heat, measuring: false)
-                        .frame(width: proxy.size.width)
+                    if BenchmarkResultFit.scrolls(plan.need, height: height) {
+                        // When nothing fits (the Retroid Mini, the Pocket Micro) the slide scrolls, the last resort (L12), as the device
+                        // page does: it opens at its end, Run again (the focus) whole with its focus room, the heading scrolling back in;
+                        // never squeezed (DeviceBenchmarkScreen.kt `ResultSlide`)
+                        ScrollView(.vertical, showsIndicators: false) {
+                            layout(plan.need.fit, above: plan.above, below: plan.below, slideHeight: nil, body: plan.body, groups: groupHeights,
+                                   texts: texts, noteMax: noteMax, frameRates: frameRates, table: table, range: range, heat: heat, measuring: false)
+                                // Run again's focus ring keeps the focus air from the scroll's cut edges (L13)
+                                .padding(.vertical, stage.px(FocusSpacing.pillReach() + FocusSpacing.air))
+                                .frame(width: proxy.size.width)
+                                .edgeDissolveItem(room: EdgeDissolve.focusRoom)
+                        }
+                        .focusable(false)
+                        .defaultScrollAnchor(.bottom)
+                        .scrollEdgeFade(.vertical, FadeEdges(DeviceDetailsPage.overflowFade))
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                    } else {
+                        layout(plan.need.fit, above: plan.above, below: plan.below, slideHeight: height, body: plan.body, groups: groupHeights,
+                               texts: texts, noteMax: noteMax, frameRates: frameRates, table: table, range: range, heat: heat, measuring: false)
+                            .frame(width: proxy.size.width)
+                    }
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)

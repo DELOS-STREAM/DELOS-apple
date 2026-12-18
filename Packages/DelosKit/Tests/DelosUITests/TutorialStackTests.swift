@@ -9,13 +9,13 @@ import Testing
 
     /// The stacked cards' text at a text width, English: "Controller" (Unbounded Bold 48, 6.3 em) over "A gamepad, or the built-in
     /// controls of a handheld" (Figtree 27, 650 px), the "Connected" badge 172 × 40; "Touch" (4.2 em) over a 400 px note.
-    private func stackText(titleEm: Double = 6.3, badge: Bool = true, textScale: Double = 1) -> (Double) -> [F.StackText] {
+    private func stackText(titleEm: Double = 6.3, badge: Bool = true, textGrowth: Double = 1) -> (Double) -> [F.StackText] {
         { width in
-            let line = 36.45 * textScale
-            return [F.StackText(titleWidth: min(titleEm * 48 * textScale, width), titleHeight: 58 * textScale,
-                                noteHeight: (650 * textScale / width).rounded(.up) * line,
-                                badgeWidth: badge ? 172 * textScale : 0, badgeHeight: badge ? 40 * textScale : 0),
-                    F.StackText(titleWidth: 4.2 * 48 * textScale, titleHeight: 58 * textScale, noteHeight: (400 * textScale / width).rounded(.up) * line)]
+            let line = 36.45 * textGrowth
+            return [F.StackText(titleWidth: min(titleEm * 48 * textGrowth, width), titleHeight: 58 * textGrowth,
+                                noteHeight: (650 * textGrowth / width).rounded(.up) * line,
+                                badgeWidth: badge ? 172 * textGrowth : 0, badgeHeight: badge ? 40 * textGrowth : 0),
+                    F.StackText(titleWidth: 4.2 * 48 * textGrowth, titleHeight: 58 * textGrowth, noteHeight: (400 * textGrowth / width).rounded(.up) * line)]
         }
     }
 
@@ -41,15 +41,15 @@ import Testing
     @Test func theStackedCardsKeepTheIconBesideTheTitleOnEveryCompactStage() {
         // The 1:1 handheld (1116 tall) and the Thor's lower screen (957), at every interface size
         for stageHeight in [1116.0, 957] {
-            for textScale in [1.0, 1.1, 1.2, 1.3] {
-                let stack = F.stackFit(areaTop: 64, areaHeight: compactArea(stageHeight), text: 200 * textScale, width: 760,
-                                       icon: F.stackIcon * textScale, measure: stackText(textScale: textScale))
+            for textGrowth in [1.0, 1.1, 1.2, 1.3] {
+                let stack = F.stackFit(areaTop: 64, areaHeight: compactArea(stageHeight), text: 200 * textGrowth, width: 760,
+                                       icon: F.stackIcon * textGrowth, measure: stackText(textGrowth: textGrowth))
                 #expect(stack.fit.card >= F.stackMinScale)
                 for card in stack.cards {
                     expectNoOverlap(card, stack.fit.card)
                     #expect(card.height == stack.cards[0].height)
                 }
-                let height = F.stackHeight(text: 200 * textScale, card: stack.cards[0].height) * stack.fit.block
+                let height = F.stackHeight(text: 200 * textGrowth, card: stack.cards[0].height) * stack.fit.block
                 if stack.fit.block < 1 { #expect(abs(height - compactArea(stageHeight)) < 0.01) } else { #expect(height <= compactArea(stageHeight) + 0.01) }
                 #expect(stack.fit.top >= 64 - 0.01)
                 #expect(stack.gap >= F.minGap(stack.cards[0].height))
@@ -93,12 +93,12 @@ import Testing
     @Test func noWordOfTheDemoCoverTitleIsBroken() {
         let widest = wordEm.values.max()!
         for scale in [TutorialCovers.row] {
-            for textScale in [1.0, 1.1, 1.2, 1.3] {
+            for textGrowth in [1.0, 1.1, 1.2, 1.3] {
                 let title = CoverTitle.of(scale)
                 let room = HomeCompact.tile * scale - 2 * title.inset
-                let full = title.size * textScale
+                let full = title.size * textGrowth
                 let size = title.fit ? CoverTitle.fitSize(full, room: room, widest: widest * full) : full
-                #expect(widest * size <= room, "cover at \(scale), interface \(textScale)")
+                #expect(widest * size <= room, "cover at \(scale), interface \(textGrowth)")
             }
         }
     }

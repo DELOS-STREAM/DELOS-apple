@@ -210,10 +210,11 @@ struct PhoneKeyView: View {
         let stacked = stage.width < 1412
         // The layout variant chain (L6; owner, 2026-12-18: this screen never scrolls, it gets smaller): the full column; where it is
         // taller than the content area (a 16:9 iPhone) the status stands beside the pill on one row; where that is still too tall the
-        // QR code gets smaller, down to ``PhoneKeyLayout/minQR`` (the steps' text keeps its size, L5)
+        // QR code gets smaller, down to ``PhoneKeyLayout/minQR`` (the steps' text keeps its size, L5). Before both, Android's fit: the
+        // gaps around the cards tighten to their floor, then the QR card gets smaller down to ``PhoneKeyLayout/qrMin``
         let plan = PhoneKeyLayout.plan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight,
                                        stacked: stacked)
-        return CenterColumn(gap: PhoneKeyLayout.gap) {
+        return CenterColumn(gap: plan.gap) {
             // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps
             // it clear of the status bar (docs/DESIGN_SYSTEM.md L2 of DELOS for Android: no inset of its own)
             VStack(spacing: stage.px(PhoneKeyLayout.headGap)) {
@@ -242,7 +243,8 @@ struct PhoneKeyView: View {
                 }
             } else {
                 status.onGeometryChange(for: Double.self, of: heightOf) { statusHeight = $0 }
-                actionPill
+                // The pill keeps its focus gap (``PhoneKeyLayout/gap``) where the gaps above it tighten
+                actionPill.padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap))
             }
         }
     }
@@ -403,18 +405,52 @@ private struct PhoneKeyStep: View {
 
 /// The phone key screen's column on a full-size stage (Android PhoneKeyScreen.kt `PhoneKeyLayout`, stage pixels): the title and its
 /// note, the QR card beside the steps card, the status lines and the pill, ``gap`` apart, centred in the content area. The steps
-/// card is at least as tall as the QR card and grows with its steps (``stepsHeight(_:)``); nothing in it is cut.
+/// card is at least as tall as the QR card and grows with its steps (``stepsHeight(_:qr:)``); nothing in it is cut. Where the column
+/// is taller than the area (``fit(area:head:steps:status:)``; 16:10 at 120 %), the gaps around the cards give way first, down to
+/// ``gapFloor`` (L4), then the QR card gets smaller, down to ``qrMin`` and never under the steps card's own height (L12); the gap
+/// above the pill keeps ``gap``, its focus gap. Where even that does not fit, ``plan(area:head:steps:status:stacked:)`` goes on to
+/// the variants of DELOS for Apple (the status beside the pill, then a smaller QR card down to ``minQR``).
 enum PhoneKeyLayout {
     static let gap = 36.0
+    /// The least gap above and under the cards: the heading's own spacing (as the device page's and the benchmark's `FLOOR_HEAD`;
+    /// Android `GAP_FLOOR`).
+    static let gapFloor = 22.0
     static let headGap = 14.0
     static let qr = 360.0
+    /// The QR card's least size in the column (L12; Android `QR_MIN`).
+    static let qrMin = 280.0
     static let stepsWidth = 900.0
     static let stepsPadH = 52.0
     static let stepsPadV = 44.0
     static let stepGap = 26.0
 
-    /// The steps card's height for steps [steps] tall together (their gaps included).
-    static func stepsHeight(_ steps: Double) -> Double { max(qr, steps + 2 * stepsPadV) }
+    /// The [gap] above and under the cards and the QR card's [qr] size (Android `PhoneKeyLayout.Fit`).
+    struct Fit: Equatable, Sendable {
+        var gap: Double
+        var qr: Double
+
+        static let full = Fit(gap: PhoneKeyLayout.gap, qr: PhoneKeyLayout.qr)
+    }
+
+    /// The steps card's height for steps [steps] tall together (their gaps included) beside a QR card [qr] high.
+    static func stepsHeight(_ steps: Double, qr: Double = qr) -> Double { max(qr, steps + 2 * stepsPadV) }
+
+    /// The column's height with the cards side by side: the title and note [head] tall, the cards with steps [steps] tall, the status
+    /// lines [status] tall and the pill, with [fit]'s gaps and QR card (Android `blockHeight`).
+    static func blockHeight(head: Double, steps: Double, status: Double, fit: Fit = .full) -> Double {
+        head + fit.gap + stepsHeight(steps, qr: fit.qr) + fit.gap + status + gap + FocusSpacing.pillHeight
+    }
+
+    /// The gaps and QR card for an [area] high content area: today's where the column fits, else tighter gaps, then a smaller QR card
+    /// (Android `fit`).
+    static func fit(area: Double, head: Double, steps: Double, status: Double) -> Fit {
+        let over = blockHeight(head: head, steps: steps, status: status) - area
+        if over <= 0 { return .full }
+        let gap = max(gapFloor, Self.gap - over / 2)
+        let left = over - 2 * (Self.gap - gap)
+        let qr = max(Self.qr - max(left, 0), max(qrMin, min(Self.qr, steps + 2 * stepsPadV)))
+        return Fit(gap: gap, qr: qr)
+    }
 
     /// Between the status lines and the pill when they share a row (the inline variant).
     static let inlineGap = 56.0
@@ -436,18 +472,23 @@ enum PhoneKeyLayout {
         return head + gap + cards + gap + last
     }
 
-    /// The variant for a content area [area] high (L6): the full column with the QR at ``qr``; the status beside the pill; the
-    /// status beside the pill with the QR as large as the rest leaves it, at least ``minQR``. Before the parts are measured
-    /// ([head] 0) the full column.
-    static func plan(area: Double, head: Double, steps: Double, status: Double, stacked: Bool) -> (inline: Bool, qr: Double) {
-        guard head > 0 else { return (false, qr) }
+    /// The layout for a content area [area] high: [inline] (the status beside the pill), the QR card's side and the gap above and
+    /// under the cards. The full column; with the cards side by side Android's fit (``fit(area:head:steps:status:)``: tighter gaps,
+    /// then a smaller QR card down to ``qrMin``); then the status beside the pill (L6); then that with the QR as large as the rest
+    /// leaves it, at least ``minQR``. Before the parts are measured ([head] 0) the full column.
+    static func plan(area: Double, head: Double, steps: Double, status: Double, stacked: Bool) -> (inline: Bool, qr: Double, gap: Double) {
+        guard head > 0 else { return (false, qr, gap) }
         func block(_ qrSide: Double, _ inline: Bool) -> Double {
             blockHeight(head: head, cards: cardsHeight(qr: qrSide, steps: steps, stacked: stacked), status: status, inline: inline)
         }
-        if block(qr, false) <= area { return (false, qr) }
-        if block(qr, true) <= area { return (true, qr) }
+        if block(qr, false) <= area { return (false, qr, gap) }
+        if !stacked {
+            let fit = Self.fit(area: area, head: head, steps: steps, status: status)
+            if blockHeight(head: head, steps: steps, status: status, fit: fit) <= area + 0.01 { return (false, fit.qr, fit.gap) }
+        }
+        if block(qr, true) <= area { return (true, qr, gap) }
         // Stacked, the QR card's side counts in full; side by side only while it is the taller card
         let side = stacked ? area - block(0, true) : area - (block(qr, true) - qr)
-        return (true, min(max(side, minQR), qr))
+        return (true, min(max(side, minQR), qr), gap)
     }
 }

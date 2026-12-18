@@ -12,19 +12,53 @@ public enum StageShape: Sendable {
     case compact
 }
 
+/// What sizes the stage besides the window (Android `ui/StagePlanner.kt · StageSizing`): the panel's physical size and
+/// Settings → Appearance → Interface scale.
+public struct StageSizing: Equatable, Sendable {
+    /// Millimetres per point on the window's panel (``PanelSize``); nil where it is unknown or the panel is not held in the
+    /// hands (Apple TV, a Mac): the stage then follows points alone, as before.
+    public var mmPerPoint: Double?
+    /// The interface size: 1 is Automatic, 0.8–1.2 a smaller or larger interface (`InterfaceSize` in DelosData).
+    public var size: Double
+
+    public init(mmPerPoint: Double? = nil, size: Double = 1) {
+        self.mmPerPoint = mmPerPoint
+        self.size = size
+    }
+}
+
 /// The design canvas. Every size of the specification (DELOS for Android) is given in pixels of a 1920 × 1080 stage;
-/// ``px(_:)`` turns such a size into points. The port of `StagePlanner` in DELOS for Android:
+/// ``px(_:)`` turns such a size into points. The port of `StagePlanner` in DELOS for Android (`ui/StagePlanner.kt · plan`):
 ///
-/// - The stage grows with the window: `scale = min(w / 1920, h / 1080)` fits 1920 × 1080 inside it, and the other axis
+/// - The stage grows with the window: `fit = min(w / 1920, h / 1080)` fits 1920 × 1080 inside it, and the other axis
 ///   holds more stage pixels (4:3 is 1920 × 1440).
-/// - **Legibility floor**: one stage pixel is never smaller than ``minPointsPerPixel`` (0.43). The reference is the AYN Odin
-///   2 Portal, where DELOS was designed: one stage pixel is 0.4336 dp there. On a window small in points (an iPhone in
-///   landscape, 932 × 430) the scale stays at the floor and the stage gets fewer pixels (2167 × 1000) instead of smaller
-///   text. Points and Android's dp are both about 1/160 inch, so the floor carries over unchanged.
+/// - **Legibility floor** where the panel's size is unknown (Apple TV, a Mac): one stage pixel is never smaller than
+///   ``minPointsPerPixel`` (0.43). The reference is the AYN Odin 2 Portal, where DELOS was designed: one stage pixel is
+///   0.4336 dp there. Points and Android's dp are both about 1/160 inch, so the floor carries over unchanged.
+/// - **Physical size** (owner, 2026-12-18; docs/DESIGN_SYSTEM.md L14 of DELOS for Android): where the panel's real size is
+///   known (``StageSizing/mmPerPoint``: iPhone, iPad), a stage pixel is as large as on the Odin, ``referenceMmPerPixel``.
+///   A window with more room grows the stage up to ``maxPhysical`` of that size; beyond it the stage holds more stage
+///   pixels. The stage never gets smaller than ``minStageWidth`` × ``minStageHeight``: below it the text gets smaller
+///   instead. ``StageSizing/size`` (the interface scale) scales the whole result, the stage reflowing with it.
 public struct Stage: Equatable, Sendable {
     public static let designWidth = 1920.0
     public static let designHeight = 1080.0
+    /// Minimum points per stage pixel where the panel's size is unknown: 0.43, 0.8 % below the Odin 2 Portal's 832.5 dp /
+    /// 1920 = 0.4336 (`StagePlanner.MIN_DP_PER_PX`).
     public static let minPointsPerPixel = 0.43
+    /// A stage pixel on the Odin 2 Portal's panel (1920 px across 152.9 mm, xdpi 318.976): millimetres
+    /// (`StagePlanner.REFERENCE_MM_PER_PX`).
+    public static let referenceMmPerPixel = 25.4 / 318.976
+    /// The largest physical size of a stage pixel when the window has room for more, as a share of
+    /// ``referenceMmPerPixel`` (`StagePlanner.MAX_PHYSICAL`).
+    public static let maxPhysical = 1.2
+    /// How far under ``referenceMmPerPixel`` a stage pixel may be before the stage shrinks: 1 %, so panels within a hair of
+    /// the Odin keep the exact 1920 × 1080 fit and its layouts (`StagePlanner.PHYSICAL_TOLERANCE`).
+    public static let physicalTolerance = 0.99
+    /// The smallest stage, stage pixels: the compact layouts' verified room (the 3:2 Pocket Micro's 1080 × 720). Smaller
+    /// windows shrink the text instead (`StagePlanner.MIN_STAGE_WIDTH`, `MIN_STAGE_HEIGHT`).
+    public static let minStageWidth = 1080.0
+    public static let minStageHeight = 720.0
     /// A stage narrower than this (stage pixels) is ``StageShape/compact``.
     public static let compactWidth = 1500.0
     /// A stage lower than this (stage pixels) is ``StageShape/compact`` too: an iPhone in landscape (owner, 2026-12-18; Android
@@ -43,9 +77,6 @@ public struct Stage: Equatable, Sendable {
     public let shape: StageShape
     /// The safe area (notch, Dynamic Island, home indicator, TV overscan) in stage pixels on each edge.
     public let safe: EdgeInsets
-    /// The interface scale (Settings → Appearance, 1.0 to 1.3) that text and icons are drawn at (``tpx(_:)``): Android's
-    /// `StageMetrics.textScale`. Inside a ``ZoomedBar`` it is 1, because the whole bar is zoomed instead.
-    public let textScale: Double
     /// The smallest text or icon size in points ``tpx(_:)`` gives (0: none). On Apple TV text under 24 points is hard to
     /// read from the sofa (Apple's tvOS guidelines name 23 as the smallest size), so the caption sizes of the 1920 × 1080
     /// design, which was made for a handheld, are raised to it.
@@ -79,32 +110,42 @@ public struct Stage: Equatable, Sendable {
     }
 
     /// - Parameters:
-    ///   - textScale: the interface scale, `Appearance.uiScale / 100`.
+    ///   - sizing: the panel's physical size and the interface scale (``StageSizing``).
     ///   - minimumText: the smallest text size in points, see ``minimumText``.
-    public init(size: CGSize, safeArea: EdgeInsets = EdgeInsets(), textScale: Double = 1, minimumText: Double = Stage.platformMinimumText) {
+    public init(size: CGSize, safeArea: EdgeInsets = EdgeInsets(), sizing: StageSizing = StageSizing(), minimumText: Double = Stage.platformMinimumText) {
         guard size.width > 0, size.height > 0 else {
-            self.init(scale: 1, width: Self.designWidth, height: Self.designHeight, safe: EdgeInsets(), textScale: textScale, minimumText: minimumText)
+            self.init(scale: 1, width: Self.designWidth, height: Self.designHeight, safe: EdgeInsets(), minimumText: minimumText)
             return
         }
-        let unit = max(min(size.width / Self.designWidth, size.height / Self.designHeight), Self.minPointsPerPixel)
+        let fit = min(size.width / Self.designWidth, size.height / Self.designHeight)
+        let unit = min(Self.automatic(fit: fit, mmPerPoint: sizing.mmPerPoint) * sizing.size,
+                       size.width / Self.minStageWidth, size.height / Self.minStageHeight)
         self.init(
             scale: unit,
             width: Self.snap(size.width / unit, Self.designWidth),
             height: Self.snap(size.height / unit, Self.designHeight),
             safe: EdgeInsets(top: safeArea.top / unit, leading: safeArea.leading / unit,
                              bottom: safeArea.bottom / unit, trailing: safeArea.trailing / unit),
-            textScale: textScale, minimumText: minimumText
+            minimumText: minimumText
         )
     }
 
-    private init(scale: Double, width: Double, height: Double, shape: StageShape? = nil, safe: EdgeInsets, textScale: Double, minimumText: Double) {
+    private init(scale: Double, width: Double, height: Double, shape: StageShape? = nil, safe: EdgeInsets, minimumText: Double) {
         self.scale = scale
         self.width = width
         self.height = height
         self.shape = shape ?? Self.classify(width: width, height: height, sideInsets: safe.leading + safe.trailing)
         self.safe = safe
-        self.textScale = textScale
         self.minimumText = minimumText
+    }
+
+    /// Points per stage pixel at the Automatic interface size for a window whose 1920 × 1080 fit is [fit]: on a panel of
+    /// known size the Odin's physical stage pixel, growing with the window up to ``maxPhysical`` of it; otherwise the fit,
+    /// never under ``minPointsPerPixel`` (`StagePlanner.automatic`).
+    public static func automatic(fit: Double, mmPerPoint: Double?) -> Double {
+        guard let mmPerPoint, mmPerPoint > 0 else { return max(fit, minPointsPerPixel) }
+        let reference = referenceMmPerPixel / mmPerPoint
+        return min(max(fit, reference * physicalTolerance), reference * maxPhysical)
     }
 
     /// The limiting axis is exactly 1920 or 1080, not w / (w / 1920) with its rounding error.
@@ -148,22 +189,23 @@ public struct Stage: Equatable, Sendable {
     /// A size in stage pixels, in points.
     public func px(_ value: Double) -> CGFloat { CGFloat(value * scale) }
 
-    /// A text or icon size in stage pixels, in points, at the interface scale (Android's `tpx`).
-    public func tpx(_ value: Double) -> CGFloat { CGFloat(max(value * scale * textScale, minimumText)) }
+    /// A text or icon size in stage pixels, in points (Android's `tpx`): it follows the stage (its physical sizing and the
+    /// interface scale), never the system's text size, so the layout stays identical to the prototype.
+    public func tpx(_ value: Double) -> CGFloat { CGFloat(max(value * scale, minimumText)) }
 
-    /// A text size in stage pixels at the interface scale, as ``tpx(_:)`` draws it (the platform's smallest text size
-    /// included): what a fit counts for a line of that text.
-    public func textStagePx(_ value: Double) -> Double { max(value * textScale, minimumText / scale) }
+    /// A text size in stage pixels as ``tpx(_:)`` draws it (the platform's smallest text size included): what a fit counts
+    /// for a line of that text.
+    public func textStagePx(_ value: Double) -> Double { max(value, minimumText / scale) }
 
-    /// The stage of a bar zoomed as a whole by [uiScale] (Android's `ZoomedBar`, the prototype's CSS zoom): a stage pixel
-    /// is [uiScale] times larger, so the bar has as many stage pixels across as the zoomed bar really has room for; text
-    /// inside keeps its size relative to the bar (``textScale`` 1). The layout family stays the window's.
-    public func zoomed(by uiScale: Double) -> Stage {
+    /// The stage of a bar zoomed as a whole by [zoom] (Android's `ZoomedBar`, the prototype's CSS zoom): a stage pixel is
+    /// [zoom] times larger, so the bar has as many stage pixels across as the zoomed bar really has room for. The layout
+    /// family stays the window's.
+    public func zoomed(by zoom: Double) -> Stage {
         Stage(
-            scale: scale * uiScale, width: width / uiScale, height: height / uiScale, shape: shape,
-            safe: EdgeInsets(top: safe.top / uiScale, leading: safe.leading / uiScale,
-                             bottom: safe.bottom / uiScale, trailing: safe.trailing / uiScale),
-            textScale: 1, minimumText: minimumText)
+            scale: scale * zoom, width: width / zoom, height: height / zoom, shape: shape,
+            safe: EdgeInsets(top: safe.top / zoom, leading: safe.leading / zoom,
+                             bottom: safe.bottom / zoom, trailing: safe.trailing / zoom),
+            minimumText: minimumText)
     }
 }
 
@@ -175,17 +217,19 @@ extension EnvironmentValues {
 /// window (edge-anchored content keeps clear of ``Stage/safe`` itself, as on Android).
 public struct StageReader<Content: View>: View {
     private let content: Content
-    private let textScale: Double
+    private let size: Double
     @State private var safeArea = EdgeInsets()
+    @Environment(\.displayScale) private var displayScale
 
-    /// - Parameter textScale: the interface scale, `Appearance.uiScale / 100`.
-    public init(textScale: Double = 1, @ViewBuilder content: () -> Content) {
-        self.textScale = textScale
+    /// - Parameter size: the interface scale's factor, `Appearance.stageSize` (1: Automatic).
+    public init(size: Double = 1, @ViewBuilder content: () -> Content) {
+        self.size = size
         self.content = content()
     }
 
     /// Debug builds: `-DelosStage <width>x<height>` lays the interface out in a window of that size in points, centered in
     /// the real one, to look at a compact or tall stage on a screen that has none (without the real screen's safe area).
+    /// The panel's physical size stays the real one's.
     private static func debugSize(in size: CGSize) -> CGSize {
         #if DEBUG
         if let text = UserDefaults.standard.string(forKey: "DelosStage") {
@@ -214,7 +258,7 @@ public struct StageReader<Content: View>: View {
                     // A debug window (`-DelosStage`) is not at the screen's edges: the real cutout is not its safe area
                     .environment(\.stage, Stage(
                         size: size, safeArea: size == proxy.size ? Stage.safeArea(system: safeArea, minimum: Stage.platformMinimumSafeArea) : EdgeInsets(),
-                        textScale: textScale))
+                        sizing: StageSizing(mmPerPoint: PanelSize.current(displayScale: displayScale), size: self.size)))
             }
             .ignoresSafeArea()
         }
@@ -223,12 +267,31 @@ public struct StageReader<Content: View>: View {
     }
 }
 
-/// The status bar and the hint bars are zoomed as a whole by the interface scale (Android's `ZoomedBar`): the content
-/// gets ``Stage/zoomed(by:)`` of the stage's ``Stage/textScale``. Applied twice it changes nothing more.
+/// The status bar and the hint bars are drawn larger than the rest of the stage (owner, 2026-12-18; Android
+/// `ui/BarZoom.kt`): at the reference size the rows and the layouts read well, but the bars (the logo, the top navigation,
+/// the status icons, the button hints) were too small. The whole bar is zoomed by ``factor``, the prototype's CSS zoom:
+/// its stage has as many stage pixels across as the zoomed bar really has room for, and the content area
+/// (``ScreenInsets``) counts the zoomed height, so every layout keeps its gaps to the bars.
+enum BarZoom {
+    /// The bars' zoom at every interface scale (`BarZoom.DEFAULT`).
+    static let defaultFactor = 1.15
+
+    /// Debug builds only: `-DelosBarZoom <f>` (0.8 to 1.6) sets it for a launch (Android's `preview_bar_zoom`); otherwise
+    /// ``defaultFactor``.
+    static let factor: Double = {
+        #if DEBUG
+        let value = UserDefaults.standard.double(forKey: "DelosBarZoom")
+        if (0.8...1.6).contains(value) { return value }
+        #endif
+        return defaultFactor
+    }()
+}
+
+/// Draws its content (a status bar or a hint bar) zoomed by ``BarZoom/factor`` (Android's `ZoomedBar`).
 struct ZoomedBar: ViewModifier {
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
-        content.environment(\.stage, stage.zoomed(by: stage.textScale))
+        content.environment(\.stage, stage.zoomed(by: BarZoom.factor))
     }
 }

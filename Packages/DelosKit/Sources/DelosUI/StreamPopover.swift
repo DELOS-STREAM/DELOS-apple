@@ -20,7 +20,7 @@ struct PopoverPlacement: Equatable {
         case .rows(let list): rows = list.count
         case .pills: rows = 1
         }
-        let height = min(M.naturalHeight(rows: rows, textScale: stage.textScale), maxHeight)
+        let height = min(M.naturalHeight(rows: rows), maxHeight)
         return PopoverPlacement(left: left, width: width, caretX: M.caretCenter(anchorX: anchorX, left: left, width: width), height: height)
     }
 }
@@ -153,8 +153,7 @@ private struct PopoverContent: View {
 
     var body: some View {
         let menu = controller.menu
-        let ts = stage.textScale
-        let helpHeight = M.helpHeight(textScale: ts)
+        let helpHeight = M.helpHeight
         // The rows' area: what is left of the card between the header and the help
         let chrome = M.popoverPaddingY + M.popoverHead + M.popoverGapAfterHead + M.popoverHelpGap + helpHeight + M.popoverPaddingBottom
         let rowsArea = max(height - chrome, 0)
@@ -450,7 +449,7 @@ private struct PopoverRow: View {
                         .monospacedDigit()
                         .foregroundStyle(colors.text.color)
                         .lineLimit(1)
-                        .frame(width: stage.px(M.numberMinWidth * stage.textScale), alignment: .trailing)
+                        .frame(width: stage.px(M.numberMinWidth), alignment: .trailing)
                 }
             case .toggle(let on):
                 PopoverSwitch(on: on)
@@ -464,7 +463,7 @@ private struct PopoverRow: View {
                     // (StreamMenuPopover.kt:572-581)
                     MarqueeLabel(text: label, active: focused).font(text).foregroundStyle(colors.text2.color)
                         .frame(maxWidth: stage.px(520))
-                        .frame(width: stage.px(M.choiceValueMinWidth * stage.textScale))
+                        .frame(width: stage.px(M.choiceValueMinWidth))
                     SymbolView(symbol: Symbols.chevronRight, size: 28, color: chevron)
                         .contentShape(Rectangle())
                         .pressTap { if row.enabled { row.step?(1) } }

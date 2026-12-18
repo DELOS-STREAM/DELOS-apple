@@ -17,16 +17,18 @@ import Testing
         // A short compact stage: 957 high is 0.886...
         let squat = stage(1200 * 0.43, 957 * 0.43)
         #expect(squat.compact && abs(squat.compactScale - 957 / 1080) < 0.01)
+        // A window lower than the smallest stage keeps 720 stage px (Stage.minStageHeight): its scale is 720 / 1080
         let tiny = stage(1000 * 0.43, 400 * 0.43)
-        #expect(tiny.compactScale == Stage.minCompactScale)
+        #expect(tiny.height == Stage.minStageHeight)
+        #expect(abs(tiny.compactScale - Stage.minStageHeight / Stage.designHeight) < 1e-9)
     }
 
     @Test func aCenteredColumnsGapShrinksOnlyToItsFloor() {
         #expect(CenterColumnLayout.gap(40, min: FocusSpacing.pillLineGap, stage(1920, 1080)) == 40)
-        // At the lowest compact scale 40 px would be 24.8: Change name and Create keep the pills' gap
+        // On the smallest stage (scale 2/3) 40 px would be 26.7: Change name and Create keep the pills' gap
         let tiny = stage(1000 * 0.43, 400 * 0.43)
         #expect(CenterColumnLayout.gap(40, min: FocusSpacing.pillLineGap, tiny) == FocusSpacing.pillLineGap)
-        #expect(CenterColumnLayout.gap(54, min: 0, tiny) == 54 * Stage.minCompactScale)
+        #expect(abs(CenterColumnLayout.gap(54, min: 0, tiny) - 54 * tiny.compactScale) < 1e-9)
     }
 
     @Test func theAvatarGridTakesAsManyColumnsAsFit() {
@@ -63,10 +65,9 @@ import Testing
     @Test func settingsKeepsItsMarginsAndBottom() {
         #expect(SettingsLayout.margin(stage(1920, 1080)) == 150)
         #expect(SettingsLayout.margin(stage(390, 844)) == 48)
-        // The content area's bottom (FamilyLayoutTest): 56 above the hint glyphs, which the interface scale zooms
-        #expect(SettingsLayout.bottom(stage(1920, 1080)) == (Compact.hintBar - ScreenInsets.hintBarInset) + ScreenInsets.gapBottom)
-        let zoomed = Stage(size: CGSize(width: 1920, height: 1080), textScale: 1.3)
-        #expect(abs(SettingsLayout.bottom(zoomed) - ((Compact.hintBar - ScreenInsets.hintBarInset) * 1.3 + ScreenInsets.gapBottom)) < 0.0001)
+        // The content area's bottom (FamilyLayoutTest): 56 above the hint glyphs, which BarZoom zooms
+        #expect(abs(SettingsLayout.bottom(stage(1920, 1080)) - ((Compact.hintBar - ScreenInsets.hintBarInset) * BarZoom.defaultFactor
+            + ScreenInsets.gapBottom)) < 0.0001)
     }
 
     @Test func theNavigationWrapsAtItsEnds() {

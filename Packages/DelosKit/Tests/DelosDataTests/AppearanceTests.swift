@@ -5,22 +5,34 @@ import Testing
 @Suite struct AppearanceTests {
     @Test func unknownAndMissingValuesFallBackOneByOne() throws {
         // A background removed in a later version and a missing palette keep the rest of the settings
-        let json = #"{"dark":false,"background":"starfield","heroBlur":90,"uiScale":50,"sounds":false}"#
+        let json = #"{"dark":false,"background":"starfield","heroBlur":90,"interfaceSize":50,"sounds":false}"#
         let a = try JSONDecoder().decode(Appearance.self, from: Data(json.utf8))
         #expect(a.dark == false)
         #expect(a.sounds == false)
         #expect(a.background == .contour)
         #expect(a.palette == .delos)
         #expect(a.heroBlur == 40)
-        #expect(a.uiScale == 100)
+        #expect(a.interfaceSize == InterfaceSize.min)
+    }
+
+    /// The text-only scale the interface scale replaced (`uiScale`) is not carried over (owner, 2026-12-18; Android
+    /// AppearanceDefaultsTest): a profile that had 120 % of it starts on Automatic, and the next save drops it.
+    @Test func theOldTextScaleIsDroppedNotMigrated() throws {
+        let json = #"{"dark":false,"uiScale":120}"#
+        let a = try JSONDecoder().decode(Appearance.self, from: Data(json.utf8))
+        #expect(a.interfaceSize == InterfaceSize.automatic)
+        #expect(a.stageSize == 1)
+        let saved = try #require(String(data: try JSONEncoder().encode(a), encoding: .utf8))
+        #expect(!saved.contains("uiScale"))
+        #expect(saved.contains("interfaceSize"))
     }
 
     @Test func settersClampToTheRanges() {
         var a = Appearance()
         a.heroOpacity = 140
-        a.uiScale = 200
+        a.interfaceSize = 200
         #expect(a.heroOpacity == 100)
-        #expect(a.uiScale == 130)
+        #expect(a.interfaceSize == InterfaceSize.max)
     }
 
     @Test func eachProfileKeepsItsOwnAppearance() throws {

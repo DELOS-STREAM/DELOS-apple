@@ -18,9 +18,11 @@ import Testing
     }
 
     @Test func sixteenNineKeepsTodaysPage() {
-        for s in [1.0, 1.2, 1.3] {
-            let fit = end(Stage(size: CGSize(width: 1920, height: 1080), textScale: s))
-            #expect(fit == EndFit(layout: .a, check: EndSize.check, gapScale: 1), "\(s)")
+        // At every interface size that keeps the stage standard
+        for size in TestPanels.sizes {
+            let stage = TestPanels.odin.stage(size)
+            if stage.compact { continue }
+            #expect(end(stage) == EndFit(layout: .a, check: EndSize.check, gapScale: 1), "\(size)")
         }
     }
 

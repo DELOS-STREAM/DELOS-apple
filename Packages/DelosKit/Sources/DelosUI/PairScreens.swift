@@ -169,20 +169,20 @@ enum CircleRowLayout {
     static let labelSlide = Breathing.labelSlide(air: labelAir)
 
     /// Where a full-size row of [side] px circles with their labels beside them starts: at its anchor the focused circle's ring
-    /// reaches out to the DELOS logo's left edge (``StatusBarLayout/edge(textScale:safe:)``; owner, 2026-12-15). The row is centred
+    /// reaches out to the DELOS logo's left edge (``StatusBarLayout/edge(safe:)``; owner, 2026-12-15). The row is centred
     /// while it fits with this room at both ends.
-    static func besideStart(_ textScale: Double, safeLeft: Double, side: Double) -> Double {
-        StatusBarLayout.edge(textScale: textScale, safe: safeLeft) + reach(side)
+    static func besideStart(safeLeft: Double, side: Double) -> Double {
+        StatusBarLayout.edge(safe: safeLeft) + reach(side)
     }
 
     /// Where that row ends while it scrolls: the last item's label, slid while focused (``labelSlide``), at the clock's right edge.
-    static func besideEnd(_ textScale: Double, safeRight: Double) -> Double {
-        StatusBarLayout.edge(textScale: textScale, safe: safeRight) + labelSlide
+    static func besideEnd(safeRight: Double) -> Double {
+        StatusBarLayout.edge(safe: safeRight) + labelSlide
     }
 
     /// That row's start fade: the home row's (``RowFade/start``), but never over the focused ring at the logo's edge.
-    static func besideStartFade(_ textScale: Double, safeLeft: Double) -> Double {
-        min(RowFade.start, StatusBarLayout.edge(textScale: textScale, safe: safeLeft))
+    static func besideStartFade(safeLeft: Double) -> Double {
+        min(RowFade.start, StatusBarLayout.edge(safe: safeLeft))
     }
 
     /// The air above and below a compact stage's row of circles (the ring next to the headline).
@@ -222,7 +222,7 @@ struct CircleRow<Content: View>: View {
 /// A full-size row of circles [side] px with their labels beside them (Android `BesideRow`; the start screen's variants, owner
 /// 2026-12-15): centred while it fits between the status bar's ends, else it scrolls like the home row: the focused circle glides
 /// to the anchor, where its focus ring's outer edge lines up with the DELOS logo's left edge, and at the end the last item's label
-/// rests at the clock's right edge (``CircleRowLayout/besideStart(_:safeLeft:side:)``, ``CircleRowLayout/besideEnd(_:safeRight:)``).
+/// rests at the clock's right edge (``CircleRowLayout/besideStart(safeLeft:side:)``, ``CircleRowLayout/besideEnd(safeRight:)``).
 /// The ends fade with the home row's widths, the start one never over the focused ring; the glow room above and below is never cut.
 struct BesideRow<Content: View>: View {
     let side: Double
@@ -231,14 +231,14 @@ struct BesideRow<Content: View>: View {
 
     var body: some View {
         let c = CircleRowLayout.self
-        let start = c.besideStart(stage.textScale, safeLeft: stage.safe.leading, side: side)
-        let end = c.besideEnd(stage.textScale, safeRight: stage.safe.trailing)
+        let start = c.besideStart(safeLeft: stage.safe.leading, side: side)
+        let end = c.besideEnd(safeRight: stage.safe.trailing)
         let row = HStack(alignment: .center, spacing: stage.px(c.gap)) { content() }
         ViewThatFits(in: .horizontal) {
             // While it fits, the row keeps the start's room at both ends, so it stays centred
             row.padding(.horizontal, stage.px(start))
             FocusScroll(axis: .horizontal,
-                        fades: FadeEdges(start: FadeEdge(solid: c.besideStartFade(stage.textScale, safeLeft: stage.safe.leading)),
+                        fades: FadeEdges(start: FadeEdge(solid: c.besideStartFade(safeLeft: stage.safe.leading)),
                                          end: FadeEdge(solid: RowFade.endSolid, clear: RowFade.endClear)),
                         anchor: start) {
                 row.padding(.leading, stage.px(start)).padding(.trailing, stage.px(end))

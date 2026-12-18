@@ -61,6 +61,10 @@ enum DeviceDetailsFit {
         return last
     }
 
+    /// Whether the chosen [need] scrolls in an area [height] high: only the last layout when none fits (L12; the Retroid Mini and the
+    /// Pocket Micro, lead's call 2026-12-18; Android `DeviceDetailsFit.scrolls`). It opens at its end, OK whole with its focus room.
+    static func scrolls(_ need: Need, height: Double) -> Bool { need.height > height + 0.01 }
+
     /// The gaps heading → table and table → foot of a stacked page that needs [need] with both at their floors, in an area [height]
     /// high: the room left grows them back towards ``head`` and ``foot`` (half of it to the first), never under the floors.
     static func gaps(need: Double, height: Double) -> (head: Double, foot: Double) {

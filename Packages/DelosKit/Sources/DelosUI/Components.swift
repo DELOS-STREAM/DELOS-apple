@@ -223,7 +223,7 @@ struct CircleItemText: View {
                         HStack(alignment: .center, spacing: stage.px(8)) {
                             if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)) }
                             Text(meta)
-                                .font(DelosFonts.figtree(stage.tpx(20)))
+                                .font(DelosFonts.figtree(stage.tpx(22)))
                                 .foregroundStyle(colors.text3.color)
                                 .multilineTextAlignment(.leading)
                                 .lineLimit(2).truncationMode(.tail)
@@ -240,7 +240,7 @@ struct CircleItemText: View {
                         // On the first line's middle, also when two lines are reserved
                         if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)).padding(.top, stage.tpx(6)) }
                         Text(meta)
-                            .font(DelosFonts.figtree(stage.tpx(20)))
+                            .font(DelosFonts.figtree(stage.tpx(22)))
                             .foregroundStyle(colors.text3.color)
                             .multilineTextAlignment(.center)
                             // A big circle's meta always takes two lines, so the start screen's sides stand level (#179)
@@ -253,7 +253,7 @@ struct CircleItemText: View {
 
     private var labelText: some View {
         Text(label)
-            .font(DelosFonts.figtree(stage.tpx(26), .semibold))
+            .font(DelosFonts.figtree(stage.tpx(28), .semibold))
             .foregroundStyle(colors.text.color)
             .opacity(lit ? 1 : 0.55)
             .offset(y: lit ? 0 : -stage.px(6))

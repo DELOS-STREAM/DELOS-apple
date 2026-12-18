@@ -27,7 +27,7 @@ enum StreamDockLayout {
     static let topFromBottom = 452.0
 
     static let pillHeight = 34.0
-    static let pillSize = 18.0
+    static let pillSize = 19.0
     static let pillPaddingX = 15.0
     static let pillRight = -12.0
     static let pillTop = -14.0
@@ -129,10 +129,10 @@ struct StreamMenu: View {
     /// How far the dock rises so that its caption stays clear of the safe area (the home indicator).
     /// [labelLines]: the lines the tiles' labels take (``DockLabels/lines(_:playStation:stage:)``).
     static func lift(_ stage: Stage, labelLines: Int = 1) -> Double {
-        let labelHeight = D.labelSize * stage.textScale * M.labelLineHeight * Double(labelLines)
+        let labelHeight = D.labelSize * M.labelLineHeight * Double(labelLines)
         // The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8)
         let captionTop = D.tile + D.labelGap + labelHeight + M.captionGap + 8
-        let bottom = stage.height - D.topFromBottom + captionTop + M.captionHeight(textScale: stage.textScale)
+        let bottom = stage.height - D.topFromBottom + captionTop + M.captionHeight
         return max(0, bottom - (stage.height - stage.safe.bottom - 16))
     }
 
@@ -149,7 +149,7 @@ struct StreamMenu: View {
 
     /// The lines the labels of this dock's tiles take, with either name of the DELOS Pearl tile (Android `rememberDockLabelLines`).
     private var labelLines: Int { DockLabels.lines(tiles, playStation: controller.menuVariant == .playStation, stage: stage) }
-    private var labelHeight: Double { D.labelSize * stage.textScale * M.labelLineHeight * Double(labelLines) }
+    private var labelHeight: Double { D.labelSize * M.labelLineHeight * Double(labelLines) }
     /// The caption's top edge below the tiles' top edge (below the label's lines, its gap and 8).
     private var captionTop: Double { D.tile + D.labelGap + labelHeight + M.captionGap + 8 }
     private var lift: Double { Self.lift(stage, labelLines: labelLines) }
@@ -159,7 +159,7 @@ struct StreamMenu: View {
 
     /// The Screenshot button at rest, above the last tile ([StreamMenuLayout.screenshotButtonBox]).
     private var cameraRest: StageBox {
-        M.screenshotButtonBox(geometry, tilesTop: top, width: M.cameraWidth(textScale: stage.textScale))
+        M.screenshotButtonBox(geometry, tilesTop: top, width: M.cameraWidth)
     }
 
     /// Whether the Screenshot button shows (Android `StreamMenuRoot`, owner 2026-12-05): it fades and shrinks away while it
@@ -354,7 +354,7 @@ struct StreamMenu: View {
             DockHead(title: controller.appName, t: t, exitT: exitT, hidden: headHidden(geometry), onWidth: { headWidth = $0 })
                 .offset(x: stage.px(geometry.tilesLeft))
             DockCaption(text: caption, popOpen: popOpen || focus.focused == AnyHashable(StreamScreenshot.focusID), t: t, exitT: exitT)
-                .frame(width: stage.px(M.captionWidth), height: stage.px(M.captionHeight(textScale: stage.textScale)), alignment: .top)
+                .frame(width: stage.px(M.captionWidth), height: stage.px(M.captionHeight), alignment: .top)
                 .offset(x: stage.px((stage.width - M.captionWidth) / 2), y: stage.px(captionTop))
         }
         .frame(width: stage.px(stage.width), alignment: .topLeading)
@@ -709,7 +709,7 @@ struct DockTile: View {
                 .fixedSize(horizontal: labelFit.lines == 1, vertical: true)
                 // Centred on its lines' middle, the first line where a one-line label stands
                 .offset(y: stage.px(D.tile / 2 + D.labelGap + 18
-                    + Double(labelFit.lines - 1) * D.labelSize * stage.textScale * M.labelLineHeight / 2))
+                    + Double(labelFit.lines - 1) * D.labelSize * M.labelLineHeight / 2))
                 // Slides clear of the focused tile's ring on its growth's timing, ease-out (Android StreamMenuBar.kt `TileCell`)
                 .labelSlide(focused, distance: D.labelFocusShift)
                 .animation(.easeOut(duration: Motion.fade / 1000), value: focused)

@@ -7,8 +7,9 @@ import Testing
 /// column where it fits, else the labels beside 176 px circles, then 144 px ones with floor gaps, then the notice beside the pill, and
 /// a scrolling column only as the last resort. Both sides' parts are combined, so one layout serves the PC and the PlayStation side
 /// (#179). The parts are modelled from the bundled Figtree's advance widths (fontTools, em per word; a space is .247 em, SemiBold
-/// .242) and the line heights the screen draws with: Figtree 1.2 em, the notice and the note 1.4 em, Unbounded 1.24 em. Besides
-/// Android's shapes, every iPhone in landscape and Apple TV (Fable's audit: the start screen overflowed there).
+/// .242) and the line heights the screen draws with: Figtree 1.2 em, the notice and the note 1.4 em, Unbounded 1.24 em, in stage px; the
+/// interface size changes the stage. Besides Android's shapes, every iPhone in landscape (with its physical size) and Apple TV (Fable's
+/// audit: the start screen overflowed there).
 @Suite struct StartFitTests {
     /// Every text of both sides per language: words in em, one array per paragraph.
     private let words: [String: [String: [[Double]]]] = [
@@ -92,35 +93,35 @@ import Testing
         return count
     }
 
-    /// A stage [width] × [height] stage px at the legibility floor (Android's StagePlanner stages).
-    private func stage(_ width: Double, _ height: Double, _ scale: Double) -> Stage {
-        let k = Stage.minPointsPerPixel
-        return Stage(size: CGSize(width: width * k, height: height * k), textScale: scale, minimumText: 0)
-    }
-
-    /// Android's shapes (StagePlanner): 16:9, 3:2, 16:10, 20:9, 4:3 at 369 dpi, 1:1 and Thor's lower screen (compact).
-    private let android: [(String, Double, Double)] = [
-        ("16:9", 1920, 1080), ("3:2", 1634, 1089), ("16:10", 1920, 1200), ("20:9", 2400, 1080), ("4:3", 1452, 1089),
-        ("1:1", 1050.6, 1050.6), ("thor", 1098.6, 956.8),
+    /// The audit's shapes (Android's StagePlanner): 16:9, 3:2 (1634 × 1089), 16:10, 20:9, 4:3 at 369 dpi, 1:1 and Thor's lower screen
+    /// (compact).
+    private let android: [(String, TestPanel)] = [
+        ("16:9", TestPanel(name: "16:9", widthPx: 1920, heightPx: 1080, dpi: 320)), ("3:2", TestPanel(name: "3:2", widthPx: 2160, heightPx: 1440, dpi: 492)),
+        ("16:10", TestPanel(name: "16:10", widthPx: 1920, heightPx: 1200, dpi: 320)), ("20:9", TestPanel(name: "20:9", widthPx: 2400, heightPx: 1080, dpi: 360)),
+        ("4:3", TestPanels.fourThree), ("1:1", TestPanels.square), ("thor", TestPanels.thor),
     ]
 
     /// Every iPhone in landscape (points, with the sensor housing's side insets and the home indicator) and Apple TV (its
     /// title-safe area and 24 pt smallest text).
     private func apple(_ s: Double) -> [(String, Stage)] {
+        // Their model identifiers give the panel's ppi (PanelSize)
+        let models = ["iPhone 16 Pro Max": "iPhone17,2", "iPhone 16 Pro": "iPhone17,1", "iPhone 16 Plus": "iPhone17,4", "iPhone 16": "iPhone17,3",
+                      "iPhone 13 mini": "iPhone14,4", "iPhone SE": "iPhone14,6"]
+        let mm = { (name: String) in PanelSize.mmPerPoint(.phone, model: models[name]!, pixelsPerPoint: name == "iPhone SE" ? 2 : 3) }
         let phones: [(String, Double, Double, Double, Double)] = [
             ("iPhone 16 Pro Max", 956, 440, 62, 21), ("iPhone 16 Pro", 874, 402, 62, 21), ("iPhone 16 Plus", 932, 430, 59, 21),
             ("iPhone 16", 852, 393, 59, 21), ("iPhone 13 mini", 812, 375, 50, 21), ("iPhone SE", 667, 375, 0, 0),
         ]
         return phones.map { name, w, h, side, bottom in
             (name, Stage(size: CGSize(width: w, height: h), safeArea: EdgeInsets(top: 0, leading: side, bottom: bottom, trailing: side),
-                         textScale: s, minimumText: 0))
-        } + [("Apple TV", Stage(size: CGSize(width: 1920, height: 1080), safeArea: Stage.tvTitleSafeArea, textScale: s,
+                         sizing: StageSizing(mmPerPoint: mm(name), size: s), minimumText: 0))
+        } + [("Apple TV", Stage(size: CGSize(width: 1920, height: 1080), safeArea: Stage.tvTitleSafeArea, sizing: StageSizing(size: s),
                                 minimumText: Stage.tvMinimumText))]
     }
 
-    private let sizes = [1.0, 1.2, 1.3]
+    private let sizes = TestPanels.sizes
 
-    private func shapes(_ s: Double) -> [(String, Stage)] { android.map { ($0.0, stage($0.1, $0.2, s)) } + apple(s) }
+    private func shapes(_ s: Double) -> [(String, Stage)] { android.map { ($0.0, $0.1.stage(s)) } + apple(s) }
 
     private func shape(_ name: String, _ s: Double) -> Stage { shapes(s).first { $0.0 == name }!.1 }
 
@@ -144,15 +145,17 @@ import Testing
         let below = items.map { l, _, _ in
             compact ? label + 8 + 2 * meta : Double(min(2, lines(l, t(26), 220, semi: true))) * label + 8 + 2 * meta
         }.max()!
+        // Beside its circle a label is 28 px and its status 22 (CircleItemText)
         let beside = items.map { l, m, dot in
-            Double(min(2, lines(l, t(26), 300, semi: true))) * label + 8 + Double(min(2, lines(m, t(20), 300 - (dot ? 20 : 0)))) * meta
+            Double(min(2, lines(l, t(28), 300, semi: true))) * t(28) * 1.2 + 8 + Double(min(2, lines(m, t(22), 300 - (dot ? 20 : 0)))) * t(22) * 1.2
         }.max()!
-        let noticeLine = t(18) * 1.4
-        let notice = Double(max(lines(w["pcNotice"]!, t(18), min(1200, width)), lines(w["psNotice"]!, t(18), min(1200, width)))) * noticeLine
+        // The notice is 20 px (StartNotice)
+        let noticeLine = t(20) * 1.4
+        let notice = Double(max(lines(w["pcNotice"]!, t(20), min(1200, width)), lines(w["psNotice"]!, t(20), min(1200, width)))) * noticeLine
         let pillWords = { (p: [Double]) in p.reduce(0, +) + 0.242 * Double(p.count - 1) }
         let pill = max(pillWords(w["pcPill"]![0]), pillWords(w["psPill"]![0]))
         let noticeWidth = StartFit.noticeWidth(width, pill: 80 + t(32) + 14 + pill * t(26))
-        let noticeBeside = Double(max(lines(w["pcNotice"]!, t(18), noticeWidth), lines(w["psNotice"]!, t(18), noticeWidth))) * noticeLine
+        let noticeBeside = Double(max(lines(w["pcNotice"]!, t(20), noticeWidth), lines(w["psNotice"]!, t(20), noticeWidth))) * noticeLine
         let area = SettingsLayout.area(stage).height
         let inset = compact ? StartBlock.compactInset(stage) : 0
         return (StartFit.Parts(heading: heading, status: status, below: below, beside: beside, notice: notice, noticeBeside: noticeBeside),
@@ -165,19 +168,17 @@ import Testing
     }
 
     @Test func englishAndCzechSixteenByNineAtFullSizeKeepTodaysColumn() {
-        // 16:9 at 100 % stays the screen it is (the user's rule 7)
+        // 16:9 at 100 % stays the screen it is (the user's rule 7); with the zoomed bars its gaps give way toward the floor
         for lang in ["en", "cs"] { #expect(choose(lang, shape("16:9", 1)).layout == .today, "\(lang)") }
     }
 
-    @Test func theOwnersSizesOnFullSizeStagesPutTheLabelsBesideTheCircles() {
-        // Fable's audit P1 #1: 16:9 and 3:2 at 120 / 130 % overflowed by 56–99 px; one step (B1) fits them in every language
+    @Test func theLargestSizeOnFullSizeStagesPutsTheLabelsBesideTheCircles() {
+        // Fable's audit P1 #1: 16:9 and 3:2 with larger text overflowed by 56–99 px; the labels beside the circles fit them in every
+        // language (with the zoomed bars and the larger texts a later beside step on 16:9)
         for name in ["16:9", "3:2", "20:9"] {
-            for s in [1.2, 1.3] {
-                for lang in words.keys {
-                    let fit = choose(lang, shape(name, s))
-                    #expect(fit.layout == .beside, "\(lang) \(name) \(s)")
-                    #expect(abs(fit.side - StartFit.midCircle) < 0.001, "\(lang) \(name) \(s)")
-                }
+            for lang in words.keys {
+                let fit = choose(lang, shape(name, 1.2))
+                #expect(fit.beside && fit.layout != .scroll, "\(lang) \(name) \(fit.layout)")
             }
         }
     }
@@ -190,7 +191,8 @@ import Testing
                     let (p, st) = parts(lang, stage)
                     let fit = StartFit.choose(p, st)
                     switch fit.layout {
-                    case .today: #expect(StartFit.todayFits(p, st), "\(lang) \(name) \(s)")
+                    // Today's column with its gaps as tightened by the chain (StartFit.todayGap)
+                    case .today: #expect(StartFit.todayFits(p, st, base: fit.todayGap), "\(lang) \(name) \(s)")
                     case .scroll: break
                     default: #expect(fit.height <= StartFit.region(st) + 0.5, "\(lang) \(name) \(s): \(fit.height) of \(StartFit.region(st))")
                     }
@@ -202,7 +204,7 @@ import Testing
     @Test func onlyACompactStageAtALargerSizeScrolls() {
         // The owner accepted the scroll as the last resort on Thor's lower screen at 120–130 % and on 1:1 at 130 %
         for s in sizes {
-            for (name, stage) in android.map({ ($0.0, self.stage($0.1, $0.2, s)) }) {
+            for (name, stage) in android.map({ ($0.0, $0.1.stage(s)) }) {
                 for lang in words.keys where choose(lang, stage).layout == .scroll {
                     #expect(["thor", "1:1"].contains(name) && s >= 1.2, "\(lang) \(name) \(s)")
                 }
@@ -213,43 +215,46 @@ import Testing
         }
     }
 
-    /// Fable's audit: today's column overflowed on every iPhone in landscape and on Apple TV. Every size there now takes a layout
-    /// that stands inside its content area. The rule (owner, 2026-12-16): a non-compact iPhone where no layout fits at a larger
-    /// interface size (today the 13 mini from 120 %, the iPhone 16 and SE at 130 %: an area of 485 to 534 px) may take the
-    /// scrolling last resort, as Android's Thor and 1:1 do: nothing is cut, the column scrolls. At 100 %, on an iPad and on Apple TV
-    /// none scrolls.
+    /// Fable's audit: today's column overflowed on every iPhone in landscape and on Apple TV. Every size there takes a layout that
+    /// stands inside its content area, or Android's last resort (StartFit.kt, L12): the column scrolls only where even
+    /// ``StartFit/Layout/besideNotice`` with its circles at ``StartFit/minCircle`` is taller than the region. With the physical stage
+    /// an iPhone in landscape is a compact stage of about 1320–2010 × 740–925 px that keeps 300–450 px for the column (the sensor
+    /// housing, the home indicator, the zoomed bars and the PC | PlayStation switch take the rest), lower than any of Android's
+    /// shapes: the same chain scrolls there at every size, as it would on an Android phone of that stage. Apple TV is a standard
+    /// stage up to 100 %; at 120 % it is the Odin's compact 1600 × 900 (Android: a larger interface makes the Odin's stage compact).
     @Test func everyIPhoneInLandscapeAndAppleTVFitTheirArea() {
-        func scrollAllowed(_ name: String, _ s: Double) -> Bool { name.hasPrefix("iPhone") && s > 1 }
         for s in sizes {
             for (name, stage) in apple(s) {
-                // An iPhone in landscape is lower than 960 stage px and so compact (owner, 2026-12-18); an iPad and Apple TV are not
-                if !name.hasPrefix("iPhone") { #expect(!stage.compact, "\(name)") }
+                // An iPhone in landscape is lower than 960 stage px from the Automatic size up and so compact (owner, 2026-12-18)
+                if name.hasPrefix("iPhone") { if s >= 1 { #expect(stage.compact, "\(name)") } } else { #expect(stage.compact == (s > 1), "\(name) \(s)") }
                 for lang in words.keys {
                     let (p, st) = parts(lang, stage)
                     let fit = StartFit.choose(p, st)
                     switch fit.layout {
-                    case .today: #expect(StartFit.todayFits(p, st), "\(lang) \(name) \(s)")
-                    case .scroll: #expect(scrollAllowed(name, s), "\(lang) \(name) \(s): \(fit.height) of \(st.area)")
-                    default: #expect(fit.height <= st.area + 0.5, "\(lang) \(name) \(s): \(fit.height) of \(st.area)")
+                    case .today: #expect(StartFit.todayFits(p, st, base: fit.todayGap), "\(lang) \(name) \(s)")
+                    case .scroll:
+                        // Smaller circles before scrolling (L12), and only on a compact stage
+                        #expect(st.compact, "\(lang) \(name) \(s)")
+                        #expect(StartFit.fit(.besideNotice, p, st, side: StartFit.minCircle).height > StartFit.region(st), "\(lang) \(name) \(s)")
+                    default: #expect(fit.height <= StartFit.region(st) + 0.5, "\(lang) \(name) \(s): \(fit.height) of \(st.area)")
                     }
                 }
             }
         }
-        // Today's column no longer fits on any iPhone in landscape: the chain takes over, and at 100 % it never scrolls
-        for (name, stage) in apple(1) where name != "Apple TV" {
-            for lang in words.keys {
-                let (p, st) = parts(lang, stage)
-                #expect(!StartFit.todayFits(p, st), "\(lang) \(name)")
-                #expect(StartFit.choose(p, st).layout != .scroll, "\(lang) \(name)")
-            }
+        // Apple TV at 100 % keeps a layout without scrolling
+        let tv = apple(1).first { $0.0 == "Apple TV" }!.1
+        for lang in words.keys {
+            let (p, st) = parts(lang, tv)
+            #expect(StartFit.choose(p, st).layout != .scroll, "\(lang)")
         }
     }
 
-    /// The width of a label and its status line beside their circle (one line each, the column at most ``CircleRowLayout/besideText``).
-    private func besideText(_ label: [[Double]], _ meta: [[Double]], _ dot: Bool, _ s: Double) -> Double {
+    /// The width of a label (28 px) and its status line (22) beside their circle (one line each, the column at most
+    /// ``CircleRowLayout/besideText``).
+    private func besideText(_ label: [[Double]], _ meta: [[Double]], _ dot: Bool) -> Double {
         func width(_ words: [Double], _ size: Double, _ space: Double) -> Double { (words.reduce(0, +) + space * Double(words.count - 1)) * size }
-        let l = label.map { width($0, 26 * s, 0.242) }.max()!
-        let m = meta.map { width($0, 20 * s, 0.247) }.max()! + (dot ? 20 : 0)
+        let l = label.map { width($0, 28, 0.242) }.max()!
+        let m = meta.map { width($0, 22, 0.247) }.max()! + (dot ? 20 : 0)
         return min(CircleRowLayout.besideText, max(l, m))
     }
 
@@ -257,17 +262,19 @@ import Testing
         // Odin, 2026-12-15: the row lines up with the DELOS logo, above all while focused; the focused circle's ring reaches out to the
         // logo's left edge and, at the end, the last item's label ends at the clock's right edge
         let pcs: [(Double, String)] = [(names[0], "online"), (names[1], "asleep"), (3.773, "online"), (6.798, "asleep")]
-        for name in ["16:9", "3:2", "20:9"] {
-            for s in [1.2, 1.3] {
+        var checked = 0
+        for name in ["16:9", "3:2", "20:9", "thor", "1:1"] {
+            for s in sizes {
                 for count in [2, 4] {
                     for lang in words.keys {
                         let id = "\(lang) \(name) \(s) \(count) PCs"
                         let st = shape(name, s)
                         let fit = choose(lang, st)
-                        #expect(fit.beside, "\(id)")
+                        if !fit.beside { continue }
+                        checked += 1
                         let w = words[lang]!
-                        let texts = pcs.prefix(count).map { besideText([[$0.0]], w[$0.1]!, $0.1 == "online", s) }
-                            + [besideText(w["pairNew"]!, w["pairMeta"]!, false, s)]
+                        let texts = pcs.prefix(count).map { besideText([[$0.0]], w[$0.1]!, $0.1 == "online") }
+                            + [besideText(w["pairNew"]!, w["pairMeta"]!, false)]
                         let reach = CircleRowLayout.reach(fit.side)
                         // The focused ring's outer edge: the circle grown to 1.16 and the 5 px band 5 px outside it
                         let ringOuter = (1.16 - 1) * fit.side / 2 + 10
@@ -281,10 +288,11 @@ import Testing
                         #expect(slide + reach + 8 <= gap + 0.01, "\(id): the slid label reaches the next circle's ring")
                         let itemSizes = texts.map { fit.side + labelGap + $0 }
                         let width = st.width
-                        let logo = 72 * s + st.safe.leading
-                        let clock = width - 72 * s - st.safe.trailing
-                        let start = CircleRowLayout.besideStart(s, safeLeft: st.safe.leading, side: fit.side)
-                        let end = CircleRowLayout.besideEnd(s, safeRight: st.safe.trailing)
+                        // The status bar: its content 72 px from the edges, zoomed by BarZoom
+                        let logo = 72 * BarZoom.defaultFactor + st.safe.leading
+                        let clock = width - 72 * BarZoom.defaultFactor - st.safe.trailing
+                        let start = CircleRowLayout.besideStart(safeLeft: st.safe.leading, side: fit.side)
+                        let end = CircleRowLayout.besideEnd(safeRight: st.safe.trailing)
                         let content = itemSizes.reduce(0, +) + gap * Double(itemSizes.count - 1)
                         // BesideRow: centred while it fits with the start's room at both ends
                         if content + 2 * start <= width {
@@ -295,7 +303,7 @@ import Testing
                         }
                         // Scrolling: each step glides the focused circle to the anchor, as far as the row's ends allow
                         let maxScroll = max(0, start + content + end - width)
-                        let fade = CircleRowLayout.besideStartFade(s, safeLeft: st.safe.leading)
+                        let fade = CircleRowLayout.besideStartFade(safeLeft: st.safe.leading)
                         var x = start
                         for (i, size) in itemSizes.enumerated() {
                             let scroll = min(max(x - start, 0), maxScroll)
@@ -315,6 +323,42 @@ import Testing
                 }
             }
         }
+        #expect(checked > 0, "beside rows checked: \(checked)")
+    }
+
+    /// Owner, 2026-12-18: the Odin keeps its labels under the circles with the larger bars; today's column tightens its gaps toward
+    /// the 32 px floor before a variant (Android StartFit.todayGap), its notice's room following the gap.
+    @Test func todaysColumnTightensItsGapsBeforeAVariant() {
+        for lang in ["en", "cs"] {
+            let (p, st) = parts(lang, shape("16:9", 1))
+            let fit = StartFit.choose(p, st)
+            #expect(fit.layout == .today, "\(lang)")
+            #expect(fit.todayGap >= StartFit.floor && fit.todayGap <= StartFit.gap, "\(lang) gap \(fit.todayGap)")
+            #expect(StartFit.todayFits(p, st, base: fit.todayGap), "\(lang)")
+            if fit.todayGap < StartFit.gap {
+                #expect(!StartFit.todayFits(p, st, base: fit.todayGap + 1), "\(lang): the largest whole gap that fits")
+                #expect(fit.noticeGap == fit.todayGap && fit.noticeRoom == fit.todayGap + p.notice, "\(lang)")
+            }
+        }
+    }
+
+    /// L12: before the column scrolls, besideNotice's circles get smaller, down to ``StartFit/minCircle`` (96 px).
+    @Test func theCirclesGetSmallerBeforeTheColumnScrolls() {
+        #expect(abs(StartFit.minCircle - 96) < 0.001)
+        // A label column lower than the circle: a smaller circle makes the block lower
+        let p = StartFit.Parts(heading: 120, status: 0, below: 90, beside: 60, notice: 56, noticeBeside: 56)
+        let st = StartFit.Stage(compact: true, compactScale: 0.9, area: 2000, inset: 0)
+        var low = st
+        let full = StartFit.fit(.besideNotice, p, st).height
+        let least = StartFit.fit(.besideNotice, p, st, side: StartFit.minCircle).height
+        #expect(least < full)
+        low.area = (full + least) / 2
+        let fit = StartFit.choose(p, low)
+        #expect(fit.layout == .besideNotice)
+        #expect(fit.side < StartFit.side(.besideNotice, low) && fit.side >= StartFit.minCircle, "side \(fit.side)")
+        #expect(fit.height <= StartFit.region(low) + 0.5)
+        low.area = 100
+        #expect(StartFit.choose(p, low).layout == .scroll)
     }
 
     @Test func theStepsShrinkTheCircleAndTheGapsInOrder() {
@@ -325,3 +369,4 @@ import Testing
         #expect(abs(StartFit.fit(.besideNotice, p, st).side - StartFit.smallCircle * st.compactScale) < 0.001)
     }
 }
+

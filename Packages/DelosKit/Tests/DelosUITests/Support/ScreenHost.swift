@@ -15,9 +15,9 @@ final class ScreenHost {
     private let window: NSWindow
     private let hosting: NSHostingView<AnyView>
 
-    init<Content: View>(size: CGSize, safeArea: EdgeInsets = EdgeInsets(), textScale: Double = 1, @ViewBuilder content: () -> Content) {
+    init<Content: View>(size: CGSize, safeArea: EdgeInsets = EdgeInsets(), sizing: StageSizing = StageSizing(), @ViewBuilder content: () -> Content) {
         self.size = size
-        stage = Stage(size: size, safeArea: safeArea, textScale: textScale)
+        stage = Stage(size: size, safeArea: safeArea, sizing: sizing)
         let root = AnyView(content().environment(\.stage, stage).frame(width: size.width, height: size.height))
         hosting = NSHostingView(rootView: root)
         hosting.frame = CGRect(origin: .zero, size: size)

@@ -120,7 +120,7 @@ private final class ToastStage {
 private func toastNow() -> Double { Date.timeIntervalSinceReferenceDate * 1000 }
 
 /// The console toast (`ToastHost` of DELOS for Android; docs/gui/MOTION_AND_COLORS.md, "Toasts"): one card at the top
-/// right, ``topGap`` under the status bar zoomed by the interface scale (it belongs to the header, not to the content) and 44
+/// right, ``topGap`` under the zoomed status bar (``BarZoom``; it belongs to the header, not to the content) and 44
 /// from the right edge. A newer toast replaces the one on the stage: the old
 /// card leaves at once, the new one enters ``Motion/rowDelay`` later. A toast leaves its duration after it started to
 /// enter (the gold line along the bottom edge shows what is left); one with an action runs it on a tap or Y. The card
@@ -144,15 +144,14 @@ struct ToastHost: View {
             let now = timeline.date.timeIntervalSinceReferenceDate * 1000
             ZStack(alignment: .topTrailing) {
                 ForEach(stage.slots, id: \.payload.id) { slot in
-                    ToastCard(slot: slot, now: now, isLatest: slot === stage.slots.last, ui: stagePx.textScale) {
+                    ToastCard(slot: slot, now: now, isLatest: slot === stage.slots.last) {
                         if slot.payload.id == toasts.current?.id, now >= slot.startMs { toasts.runAction() }
                     }
-                    .environment(\.stage, stagePx.zoomed(by: stagePx.textScale))
                 }
             }
         }
-        // Under the header: the status bar zoomed by the interface scale, below the cutout (ToastHost.kt `TOAST_TOP_GAP`)
-        .padding(.top, stagePx.px(ScreenInsets.header(.statusBar, textScale: stagePx.textScale, safeTop: stagePx.safe.top) + Self.topGap))
+        // Under the header: the zoomed status bar, below the cutout (ToastHost.kt `TOAST_TOP_GAP`)
+        .padding(.top, stagePx.px(ScreenInsets.header(.statusBar, safeTop: stagePx.safe.top) + Self.topGap))
         .padding(.trailing, stagePx.px((stagePx.compact ? Compact.margin : 44) + stagePx.safe.trailing))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .onChange(of: toasts.current?.id, initial: true) { _, _ in
@@ -199,8 +198,6 @@ private struct ToastCard: View {
     let slot: ToastSlot<Toast>
     let now: Double
     let isLatest: Bool
-    /// The interface scale: halos are in plain stage pixels, the card's own sizes follow it.
-    let ui: Double
     let onTap: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -218,7 +215,7 @@ private struct ToastCard: View {
         let glow = opacity * (1 - Motion.progress(age, delay: ToastTiming.glowAt, duration: max(1, slot.holdMs - ToastTiming.glowAt), Motion.ease))
         let spread = ToastTiming.glowReachFrom + (1 - ToastTiming.glowReachFrom) * Motion.progress(age, delay: 0, duration: max(1, slot.holdMs), Motion.easeOut)
         let shape = RoundedRectangle(cornerRadius: stage.px(Self.radius), style: .continuous)
-        let unit = stage.px(1) / ui
+        let unit = stage.px(1)
         let word = toast.kind.word
         card(toast, look: look, age: age, shape: shape, word: word)
             .opacity(opacity)
@@ -310,7 +307,7 @@ private struct ToastCard: View {
     /// The drop shadow and the glow behind the card, laid out as `drawBehind` of Android's card: [size] is the canvas, which
     /// reaches beyond the card by the halo's margin on every side.
     private func drawHalos(_ context: inout GraphicsContext, size: CGSize, look: (fill: RGBA, on: RGBA), glow: Double, spread: Double, opacity: Double) {
-        let unit = stage.px(1) / ui
+        let unit = stage.px(1)
         let margin = unit * (ToastTiming.glowReach + 4)
         let card = CGRect(x: margin, y: margin, width: size.width - 2 * margin, height: size.height - 2 * margin)
         let radius = stage.px(Self.radius)

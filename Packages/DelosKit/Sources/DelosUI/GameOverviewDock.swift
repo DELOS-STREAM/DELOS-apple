@@ -46,14 +46,14 @@ struct OverviewDockFit: Equatable, Sendable {
     }
 
     /// The dock's bottom: the content area above the hint bar, Play's ring counted (stage px from the bottom).
-    static func bottom(stageHeight: Double, textScale: Double, safeTop: Double, safeBottom: Double) -> Double {
-        ContentArea(stageHeight: stageHeight, textScale: textScale, safeTop: safeTop, safeBottom: safeBottom, header: .edge,
+    static func bottom(stageHeight: Double, safeTop: Double, safeBottom: Double) -> Double {
+        ContentArea(stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom, header: .edge,
                     footer: .hintBar, reach: ringReach(124)).bottom
     }
 
     /// Close's top: the content area under the top edge, its focus ring counted (stage px from the top).
-    static func closeTop(stageHeight: Double, textScale: Double, safeTop: Double, safeBottom: Double, closeSize: Double) -> Double {
-        ContentArea(stageHeight: stageHeight, textScale: textScale, safeTop: safeTop, safeBottom: safeBottom, header: .edge,
+    static func closeTop(stageHeight: Double, safeTop: Double, safeBottom: Double, closeSize: Double) -> Double {
+        ContentArea(stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom, header: .edge,
                     footer: .edge, reach: ringReach(closeSize)).top
     }
 }

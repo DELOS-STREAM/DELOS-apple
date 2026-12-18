@@ -44,7 +44,7 @@ import Testing
             profiles.setDefaultPC("HOST0")
             var appearance = Appearance()
             appearance.dark = false
-            appearance.uiScale = 120
+            appearance.interfaceSize = 120
             AppearanceStore(suiteName: suite.name).save(appearance, profile: profile.id)
             var stream = StreamSettings()
             stream.fps = 90
@@ -74,7 +74,7 @@ import Testing
         #expect(profilesAgain.profiles == profiles.profiles)
         #expect(profilesAgain.current == current)
         #expect(profilesAgain.startup.defaultPC == "HOST0")
-        #expect(AppearanceStore(suiteName: suite.name).load(profile: current.id).uiScale == 120)
+        #expect(AppearanceStore(suiteName: suite.name).load(profile: current.id).interfaceSize == 120)
         #expect(!AppearanceStore(suiteName: suite.name).load(profile: current.id).dark)
         #expect(StreamSettingsStore(suiteName: suite.name).load(profile: current.id).fps == 90)
         #expect(PlaytimeStore(suiteName: suite.name).playtime(profile: current.id, hostID: "HOST1", appID: 1003).totalSeconds == 3603)

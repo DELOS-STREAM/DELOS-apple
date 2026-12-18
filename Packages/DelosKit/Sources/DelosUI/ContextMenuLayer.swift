@@ -31,7 +31,7 @@ struct ContextMenuLayer: View {
     // The card keeps clear of the safe area too (on Apple TV the overscan margins, 60 and 90 points); it stays in the content area,
     // clear of the status bar and the hint bar (it says what A and B do here); a menu taller than that scrolls inside the card
     private var marginX: Double { (stage.compact ? L.compactMargin : L.marginX) + max(stage.safe.leading, stage.safe.trailing) }
-    private var area: ContentArea { L.area(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top, safeBottom: stage.safe.bottom) }
+    private var area: ContentArea { L.area(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom) }
     private var marginY: Double { area.top }
     private var marginBottom: Double { area.bottom }
 
@@ -256,7 +256,7 @@ private struct MenuRow: View {
             SymbolView(symbol: item.icon, size: 30, color: iconColor, filled: focused)
             // Scrolls while focused when it does not fit (ContextMenuLayer.kt:513-517)
             MarqueeLabel(text: item.label, active: focused)
-                .font(DelosFonts.figtree(stage.tpx(23), .semibold))
+                .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                 .foregroundStyle((item.danger ? menuDanger : colors.text).color)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if item.children != nil { SymbolView(symbol: Symbols.chevronRight, size: 26, color: colors.text3) }
@@ -324,8 +324,8 @@ private struct MenuCardHeader: View {
                                 Circle().fill(RGBA.onlineGreen.color).frame(width: stage.px(10), height: stage.px(10))
                             }
                             Text(eyebrow.uppercased(with: .current))
-                                .font(DelosFonts.figtree(stage.tpx(16), .bold))
-                                .tracking(stage.tpx(16) * 0.13)
+                                .font(DelosFonts.figtree(stage.tpx(17), .bold))
+                                .tracking(stage.tpx(17) * 0.13)
                                 .foregroundStyle(colors.text3.color)
                                 .lineLimit(1)
                         }
@@ -339,7 +339,7 @@ private struct MenuCardHeader: View {
                         .padding(.bottom, stage.px(2))
                     if let meta = menu.header?.meta {
                         MarqueeLabel(text: meta, active: true)
-                            .font(DelosFonts.figtree(stage.tpx(19), .medium))
+                            .font(DelosFonts.figtree(stage.tpx(21), .medium))
                             .foregroundStyle(colors.text2.color)
                     }
                 }

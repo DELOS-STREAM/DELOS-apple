@@ -69,11 +69,11 @@ struct StreamMenuModelTests {
     }
 
     @Test func theCardsHeightFollowsItsRowsAndTheHelp() {
-        #expect(L.helpLines(textScale: 1) == 2 && L.helpLines(textScale: 1.15) == 2 && L.helpLines(textScale: 1.3) == 3)
+        #expect(L.helpLines == 2)
         #expect(L.rowsHeight(0) == 0 && L.rowsHeight(1) == 72 && L.rowsHeight(3) == 3 * 72 + 2 * 8)
-        // The Brightness card: 30 + 64 + 12 + 72 + 18 + 2 lines of help (22 x 1.4) + 24
-        #expect(abs(L.naturalHeight(rows: 1, textScale: 1) - (30 + 64 + 12 + 72 + 18 + 61.6 + 24)) < 0.001)
-        #expect(abs(L.captionHeight(textScale: 1) - 117.6) < 0.001)
+        // The Brightness card: 30 + 64 + 12 + 72 + 18 + 2 lines of help (24 x 1.4) + 24
+        #expect(abs(L.naturalHeight(rows: 1) - (30 + 64 + 12 + 72 + 18 + 67.2 + 24)) < 0.001)
+        #expect(abs(L.captionHeight - 117.6) < 0.001)
         // From the card's bottom (734) up to the 120 margin: 614, as Android's popoverMaxHeight
         #expect(L.maxHeight(stageHeight: 1080) == 614)
         #expect(L.maxHeight(stageHeight: 1440) == 974)

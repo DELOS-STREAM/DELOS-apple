@@ -8,51 +8,59 @@ import Testing
 /// target, then the keys scroll in their box.
 @Suite struct LetterPickerFitTests {
     /// The height the picker's row has: the settings' top and bottom limits less the title (Unbounded 46, line 1.24), its 14 px, the
-    /// hint (Figtree 22, line 1.2) and the 32 px under it.
+    /// hint (Figtree 22, line 1.2) and the 32 px under it. 16:9: 651 (the audit's number) less what the zoomed bars take (94 + 74 bar px).
     private func rowHeight(_ stage: Stage) -> Double {
-        let s = stage.textScale
-        return stage.height - SettingsLayout.top(stage) - SettingsLayout.bottom(stage) - 46 * 1.24 * s - 14 - 22 * 1.2 * s - 32
+        stage.height - SettingsLayout.top(stage) - SettingsLayout.bottom(stage) - 46 * 1.24 - 14 - 22 * 1.2 - 32
     }
 
-    /// 16:9, 3:2, 16:10, 20:9 at the legibility floor, and the iPads and Apple TV (its 24 pt smallest text does not touch these sizes).
-    private func shapes(_ s: Double) -> [(String, Stage)] {
-        let k = Stage.minPointsPerPixel
-        return [("16:9", 1920.0, 1080.0), ("3:2", 1634, 1089), ("16:10", 1920, 1200), ("20:9", 2400, 1080)]
-            .map { ($0.0, Stage(size: CGSize(width: $0.1 * k, height: $0.2 * k), textScale: s)) }
-            + [("iPad 11", Stage(size: CGSize(width: 1194, height: 834), textScale: s)), ("iPad 13", Stage(size: CGSize(width: 1376, height: 1032), textScale: s))]
+    private let panels = [
+        TestPanel(name: "16:9", widthPx: 1920, heightPx: 1080, dpi: 320), TestPanel(name: "3:2", widthPx: 2160, heightPx: 1440, dpi: 492),
+        TestPanel(name: "16:10", widthPx: 1920, heightPx: 1200, dpi: 320), TestPanel(name: "20:9", widthPx: 2400, heightPx: 1080, dpi: 360),
+    ]
+
+    /// The non-compact stages of the panels at every interface size, and the iPads with their physical size (Apple TV's 24 pt smallest
+    /// text does not touch these sizes): where the picker stands in its column.
+    private var shapes: [(String, Stage)] {
+        let pad = PanelSize.mmPerPoint(.pad, model: "", pixelsPerPoint: 2)
+        return TestPanels.sizes.flatMap { size in
+            panels.map { ("\($0) at \(size)", $0.stage(size)) }
+                + [("iPad 11 at \(size)", Stage(size: CGSize(width: 1194, height: 834), sizing: StageSizing(mmPerPoint: pad, size: size))),
+                   ("iPad 13 at \(size)", Stage(size: CGSize(width: 1376, height: 1032), sizing: StageSizing(mmPerPoint: pad, size: size)))]
+        }.filter { !$0.1.compact }
     }
 
     /// The alphabets' key counts and Space's word in em (Figtree SemiBold; the Cyrillic and kana words are estimates).
     private let languages: [(String, Int, Double)] = [("en", 36, 2.825), ("de", 36, 5.502), ("cs", 51, 3.324), ("uk", 43, 3.4), ("ko", 50, 3.4), ("ja", 56, 3.4)]
 
     private func fit(_ keys: Int, _ space: Double, _ stage: Stage) -> LetterPicker.Fit {
-        LetterPicker.fit(keys: keys, height: rowHeight(stage), space: space * 28 * stage.textScale + 2 * LetterPicker.widePadding)
+        LetterPicker.fit(keys: keys, height: rowHeight(stage), space: space * 28 + 2 * LetterPicker.widePadding)
+    }
+
+    @Test func theRowHeightIsTheAuditsOnSixteenByNine() {
+        #expect(abs(rowHeight(panels[0].stage()) - (651 - (94 + 74) * (BarZoom.defaultFactor - 1))) < 1.5)
     }
 
     @Test func fourRowsOfKeysKeepTodaysPicker() {
-        // English and German (36 keys, four rows) look as they always did on every full-size shape and size
-        for s in [1.0, 1.2, 1.3] {
-            for (name, stage) in shapes(s) where !stage.compact {
-                for (lang, keys, space) in languages where lang == "en" || lang == "de" {
-                    #expect(fit(keys, space, stage).mode == .today, "\(lang) \(name) \(s)")
-                }
+        // English and German (36 keys, four rows) look as they always did on every full-size shape at the Automatic and the smaller
+        // size (the largest takes the keys beside the field on 16:10, which still fits: everyLayoutFitsItsRow)
+        for (name, stage) in shapes where !name.hasSuffix("at 1.2") {
+            for (lang, keys, space) in languages where lang == "en" || lang == "de" {
+                #expect(fit(keys, space, stage).mode == .today, "\(lang) \(name)")
             }
         }
     }
 
     @Test func czechKeepsEveryKeyOnScreenWithKeysOfAtLeastTheTarget() {
-        // Czech on 16:9: 74 / 70 / 66 px keys beside the field (the prototype's numbers), all six rows shown
-        let k = Stage.minPointsPerPixel
-        let fits = [1.0, 1.2, 1.3].map { fit(51, 3.324, Stage(size: CGSize(width: 1920 * k, height: 1080 * k), textScale: $0)) }
-        #expect(fits.allSatisfy { $0.mode == .beside }, "\(fits)")
-        #expect(fits.allSatisfy { $0.key >= LetterPicker.minKey })
-        #expect(fits.map(\.key) == [74, 70, 66])
+        // Czech on 16:9: 74 px keys beside the field (the prototype's number), all six rows shown
+        let fit = fit(51, 3.324, panels[0].stage())
+        #expect(fit.mode == .beside)
+        #expect(fit.key == 74)
     }
 
     @Test func everyLayoutFitsItsRow() {
         // The pills (or the keys beside the field) never reach the hint bar's gap again, and a key is never under 64 px
-        for s in [1.0, 1.2, 1.3] {
-            for (name, stage) in shapes(s) where !stage.compact {
+        do {
+            for (name, stage) in shapes {
                 for (lang, keys, space) in languages {
                     let fit = fit(keys, space, stage)
                     let height = rowHeight(stage)
@@ -61,17 +69,17 @@ import Testing
                     case .beside: LetterPicker.fieldHeight + LetterPicker.fieldToKeys.rest + LetterPicker.fieldBreath + fit.keysHeight
                     case .scroll: LetterPicker.columnHeight(rows: fit.rows, key: fit.key) - Double(fit.rows) * (fit.key + LetterPicker.gap) + LetterPicker.gap + fit.keysHeight
                     }
-                    #expect(need <= height + 0.5, "\(lang) \(name) \(s) \(fit.mode): \(need) of \(height)")
-                    #expect(fit.key >= LetterPicker.minKey, "\(lang) \(name) \(s)")
-                    if fit.mode == .scroll { #expect(fit.visible >= 3, "\(lang) \(name) \(s): \(fit.visible) rows") }
+                    #expect(need <= height + 0.5, "\(lang) \(name) \(fit.mode): \(need) of \(height)")
+                    #expect(fit.key >= LetterPicker.minKey, "\(lang) \(name)")
+                    if fit.mode == .scroll { #expect(fit.visible >= 3, "\(lang) \(name): \(fit.visible) rows") }
                 }
             }
         }
     }
 
     @Test func keysThatWouldShrinkUnderTheTargetScrollInstead() {
-        // Japanese at 130 % with its taller kanji title (the prototype's 552 px row): 56 kana in six rows would need keys under the
-        // target beside the field, so they keep their 71 px and scroll, three whole rows and a peek shown, the pills under them
+        // Japanese in a 552 px row (the prototype's, its taller kanji title with larger text) and a wide Space pill: 56 kana in six rows
+        // would need keys under the target beside the field, so they keep their 71 px and scroll, three whole rows and a peek shown
         let fit = LetterPicker.fit(keys: 56, height: 552, space: 3.4 * 28 * 1.3 + 2 * LetterPicker.widePadding)
         #expect(fit.mode == .scroll)
         #expect(fit.key == 71)

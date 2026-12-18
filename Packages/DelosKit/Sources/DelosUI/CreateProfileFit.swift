@@ -53,13 +53,16 @@ enum CreateProfileFit {
         var compact: Bool, compactScale: Double, compactRowGap: Double, areaToday: Double, area: Double, width: Double
     }
 
-    /// A layout, the column's [gap], the [headGap] above the avatars, whether the heading shows its [note], and the [pill]'s width.
+    /// A layout, the column's [gap], the [headGap] above the avatars, whether the heading shows its [note], the [pill]'s width, and
+    /// whether the column [scrolls] (only the last layout when none fits, L12: the Retroid Mini and the Pocket Micro, lead's call
+    /// 2026-12-18; Android `CreateProfileFit.Fit.scrolls`).
     struct Fit: Equatable, Sendable {
         var layout: Layout
         var gap: Double
         var headGap: Double
         var note = true
         var pill = CreateProfileFit.namePill
+        var scrolls = false
     }
 
     /// The column's design gap on [stage].
@@ -120,6 +123,7 @@ enum CreateProfileFit {
             }
         }
         let last = rows.last ?? .row
-        return Fit(layout: last, gap: gap, headGap: head, note: false, pill: pill(last, parts, stage))
+        return Fit(layout: last, gap: gap, headGap: head, note: false, pill: pill(last, parts, stage),
+                   scrolls: height(last, parts, gap: gap, headGap: head, note: false) > stage.area + 0.01)
     }
 }

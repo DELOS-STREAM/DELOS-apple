@@ -3,7 +3,7 @@ import Foundation
 
 /// The rows of the current profile's ``Appearance`` in Settings (the native rows of `nativeSettings` in DELOS for
 /// Android): Appearance → theme, palette, matching the app's colors, clock, animated background, the app background
-/// with its blur and opacity, interface scale and animations; the interface sounds under Audio and the interface
+/// with its blur and opacity, interface scale (``InterfaceSize``) and animations; the interface sounds under Audio and the interface
 /// haptics under Controls, where Android has them. Each change applies at once.
 ///
 /// Material You colors (`ui_material_you`) is offered where the system has a color to follow (the Mac's accent color,
@@ -28,7 +28,7 @@ struct AppearanceForm: Equatable {
     static let heroBackground = "ui_hero_background"
     static let heroBlur = "ui_hero_blur"
     static let heroOpacity = "ui_hero_opacity"
-    static let scale = "ui_scale"
+    static let interfaceSize = "ui_interface_size"
     static let motion = "ui_reduced_motion"
     /// Settings → Appearance → Edge blur, one value per profile shared with the PlayStation settings' Appearance tab
     /// (`EDGE_BLUR_KEY`, PsSettingsLayout.kt:10).
@@ -38,13 +38,10 @@ struct AppearanceForm: Equatable {
 
     /// The ids of every row this form owns.
     static let ids: Set<String> = [
-        theme, materialYou, palette, matchColors, clock, background, heroBackground, heroBlur, heroOpacity, scale, motion, edgeBlur, sounds,
-        haptics,
+        theme, materialYou, palette, matchColors, clock, background, heroBackground, heroBlur, heroOpacity, interfaceSize, motion, edgeBlur,
+        sounds, haptics,
     ]
 
-    /// The interface scale's slider, in percent.
-    static let scaleRange = 100...130
-    static let scaleStep = 5
     /// The app background's blur (stage pixels) and opacity (percent) sliders.
     static let blurRange = 0...40
     static let opacityRange = 0...100
@@ -58,8 +55,8 @@ struct AppearanceForm: Equatable {
         case .controls: canVibrate ? [hapticsRow] : []
         case .appearance:
             [themeRow] + (offersMaterialYou ? [materialYouRow] : [])
-                + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, scaleRow, motionRow,
-                   edgeBlurRow]
+                + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, interfaceSizeRow,
+                   motionRow, edgeBlurRow]
         }
     }
 
@@ -79,6 +76,11 @@ struct AppearanceForm: Equatable {
         case .soft: L("settings_option_edge_blur_soft")
         case .strong: L("settings_option_edge_blur_strong")
         }
+    }
+
+    /// Automatic, or the percentage (NativeSettings.kt `sizeLabel`).
+    static func interfaceSizeLabel(_ percent: Int) -> String {
+        percent == InterfaceSize.automatic ? L("settings_native_interface_size_automatic") : L("update_card_percent", percent)
     }
 
     static func motionLabel(reduced: Bool) -> String {
@@ -229,11 +231,15 @@ struct AppearanceForm: Equatable {
             help: Self.details(value: label, explanation: Self.help(appearance.clock), about: L("settings_native_clock_description")))
     }
 
-    private var scaleRow: SettingRow {
+    /// Settings → Appearance → Interface → Interface scale (NativeSettings.kt `ui_interface_size`): a choice of 80 % to 120 %
+    /// with Automatic in the middle; choosing Automatic again is the reset (``InterfaceSize``).
+    private var interfaceSizeRow: SettingRow {
         SettingRow(
-            id: Self.scale, tab: .appearance, section: interface, icon: Symbols.formatSize, label: L("settings_native_scale_title"),
-            value: .slider(value: appearance.uiScale, range: Self.scaleRange, step: Self.scaleStep, divisor: 1, unit: " %"),
-            help: L("settings_native_scale_description"))
+            id: Self.interfaceSize, tab: .appearance, section: interface, icon: Symbols.formatSize,
+            label: L("settings_native_interface_size_title"),
+            value: .choice(label: Self.interfaceSizeLabel(appearance.interfaceSize), options: InterfaceSize.options.map(Self.interfaceSizeLabel),
+                           selected: InterfaceSize.options.firstIndex(of: appearance.interfaceSize)),
+            help: L("settings_native_interface_size_description"))
     }
 
     private var matchColorsRow: SettingRow {
@@ -303,7 +309,8 @@ struct AppearanceForm: Equatable {
         case Self.heroBackground: appearance.heroBackground.toggle()
         case Self.heroBlur: slide(Self.heroBlur, to: appearance.heroBlur + direction * Self.heroStep)
         case Self.heroOpacity: slide(Self.heroOpacity, to: appearance.heroOpacity + direction * Self.heroStep)
-        case Self.scale: slide(Self.scale, to: appearance.uiScale + direction * Self.scaleStep)
+        // Held at its ends, as Android's ◀ ▶ (InterfaceSize.step)
+        case Self.interfaceSize: appearance.interfaceSize = InterfaceSize.step(appearance.interfaceSize, by: direction)
         case Self.motion: appearance.reducedMotion = Self.next(appearance.reducedMotion, in: Self.motions, direction)
         case Self.edgeBlur: appearance.edgeBlur = Self.next(appearance.edgeBlur, in: EdgeBlur.allCases, direction)
         case Self.sounds: appearance.sounds.toggle()
@@ -322,6 +329,7 @@ struct AppearanceForm: Equatable {
         case Self.background: if BackgroundKind.allCases.indices.contains(index) { appearance.background = BackgroundKind.allCases[index] }
         case Self.motion: if Self.motions.indices.contains(index) { appearance.reducedMotion = Self.motions[index] }
         case Self.edgeBlur: if EdgeBlur.allCases.indices.contains(index) { appearance.edgeBlur = EdgeBlur.allCases[index] }
+        case Self.interfaceSize: if InterfaceSize.options.indices.contains(index) { appearance.interfaceSize = InterfaceSize.options[index] }
         default: break
         }
     }
@@ -335,7 +343,6 @@ struct AppearanceForm: Equatable {
             return min(max(low + Int((Double(value - low) / Double(step)).rounded()) * step, low), range.upperBound)
         }
         switch id {
-        case Self.scale: appearance.uiScale = snapped(Self.scaleRange, Self.scaleStep)
         case Self.heroBlur where appearance.heroBackground: appearance.heroBlur = snapped(Self.blurRange, Self.heroStep)
         case Self.heroOpacity where appearance.heroBackground: appearance.heroOpacity = snapped(Self.opacityRange, Self.heroStep)
         default: break

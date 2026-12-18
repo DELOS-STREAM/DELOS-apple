@@ -69,7 +69,7 @@ struct HomeMetrics: Equatable {
         compact = stage.compact
         if stage.compact {
             let home = HomeCompact.layout(
-                stageWidth: stage.width, stageHeight: stage.height, scale: stage.textScale, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)
+                stageWidth: stage.width, stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)
             titleTop = home.titleTop
             titleBox = home.titleBox
             titleGap = home.titleGap
@@ -85,7 +85,7 @@ struct HomeMetrics: Equatable {
             fadeSolid = HomeCompact.fadeSolid
             fadeClear = HomeCompact.fadeClear
         } else {
-            let layout = HomeLayout(scale: stage.textScale, safeTop: stage.safe.top, stageHeight: stage.height, safeBottom: stage.safe.bottom)
+            let layout = HomeLayout(safeTop: stage.safe.top, stageHeight: stage.height, safeBottom: stage.safe.bottom)
             titleTop = layout.titleTop
             titleBox = layout.titleBox
             titleGap = layout.titleGap

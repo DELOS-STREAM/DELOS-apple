@@ -120,11 +120,11 @@ struct TabRow<ID: Hashable>: View {
         let on = tab.id == selected
         // The content fades between the quiet and the dark color over Motion.FADE (CSS ease); reduced motion jumps
         let fade: Animation? = reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
-        return HStack(spacing: stage.px(12)) {
-            if let icon = tab.icon { SymbolView(symbol: icon, size: 30, color: on ? colors.onAccent : colors.text2, filled: on) }
+        return HStack(spacing: stage.px(14)) {
+            if let icon = tab.icon { SymbolView(symbol: icon, size: SettingsLayout.tabIcon, color: on ? colors.onAccent : colors.text2, filled: on) }
             if on || !collapse {
                 Text(tab.label)
-                    .font(DelosFonts.figtree(stage.tpx(22), .semibold))
+                    .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabLabel), .semibold))
                     .foregroundStyle((on ? colors.onAccent : colors.text2).color)
                     .lineLimit(1)
             }
@@ -142,8 +142,8 @@ struct TabRow<ID: Hashable>: View {
             }
         }
         .animation(fade, value: on)
-        .padding(.horizontal, stage.cpx(collapse && !on ? 16 : 22))
-        .frame(height: stage.targetPx(66))
+        .padding(.horizontal, stage.cpx(collapse && !on ? 18 : 25))
+        .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
         .selectionPillTarget(tab.id)
         .accessibilityElement()
         .accessibilityLabel(tab.label)
@@ -166,11 +166,11 @@ struct ShoulderLabel: View {
         let keyboard = ControllerGlyphs.shared.kind == .keyboard
         let trigger = role == .leftTrigger || role == .rightTrigger
         Text(keyboard ? (role == .leftShoulder ? "[" : "]") : ControllerGlyphs.shared.mark(role).text ?? "")
-            .font(DelosFonts.figtree(stage.tpx(18), .bold))
+            .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabShoulder), .bold))
             .foregroundStyle(colors.text3.color)
-            .padding(.horizontal, stage.px(12))
-            .padding(.vertical, stage.px(6))
-            .overlay(RoundedRectangle(cornerRadius: stage.px(10)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            .padding(.horizontal, stage.px(14))
+            .padding(.vertical, stage.px(7))
+            .overlay(RoundedRectangle(cornerRadius: stage.px(12)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
             .opacity(keyboard && trigger ? 0 : 1)
             .padding(.horizontal, stage.px(Self.outset))
     }

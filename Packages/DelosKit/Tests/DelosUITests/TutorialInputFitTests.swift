@@ -89,12 +89,12 @@ import Testing
         return count
     }
 
-    /// The tallest card text at a text width: the title at 48 (line 1.24), 12, the note at 27 (line 1.35), all zoomed by [textScale].
-    private func measuredText(_ page: Page, _ textScale: Double) -> (Double) -> Double {
+    /// The tallest card text at a text width: the title at 48 (line 1.24), 12, the note at 27 (line 1.35).
+    private func measuredText(_ page: Page) -> (Double) -> Double {
         { width in
             page.cards.map { card in
-                Double(self.lines(card.title, 48 * textScale, width)) * 48 * textScale * 1.24 + TutorialInputFit.textGap
-                    + Double(self.lines(card.note, 27 * textScale, width)) * 27 * textScale * 1.35
+                Double(self.lines(card.title, 48, width)) * 48 * 1.24 + TutorialInputFit.textGap
+                    + Double(self.lines(card.note, 27, width)) * 27 * 1.35
             }.max()!
         }
     }
@@ -106,20 +106,20 @@ import Testing
     }
 
     @Test func theDrawnIconStaysClearOfTheTitleAtEveryInterfaceSize() {
-        // Fable's audit (2026-12-15): the icon is drawn cardIcon × the interface size, but the fit counted 150 and checked the gap only
-        // below card scale 1, so on 16:9 at 120 % the icon overlapped the title (en −7, de −51)
+        // Fable's audit (2026-12-15): the fit counted 150 and checked the gap only below card scale 1, so the icon overlapped the title;
+        // 16:9 and 16:10 at every interface size that keeps the stage standard
         for (language, page) in pages {
-            for (i, textScale) in [1.0, 1.2, 1.3].enumerated() {
-                for stageHeight in [1080.0, 1200.0] {
-                    let area = ContentArea(stageHeight: stageHeight, textScale: textScale, safeTop: 0, safeBottom: 0, header: .edge, footer: .pageHintBar)
-                    let icon = TutorialInputFit.cardIcon * textScale
-                    let cardText = measuredText(page, textScale)
-                    let fit = TutorialInputFit.fit(areaTop: area.top, areaHeight: area.height, text: page.text[i], icon: icon, cardText: cardText)
-                    let name = "\(language) at \(textScale) on \(stageHeight)"
+            for panel in [TestPanels.odin, TestPanels.sixteenTen] {
+                for size in TestPanels.sizes {
+                    let stage = panel.stage(size)
+                    if stage.compact { continue }
+                    let area = ContentArea(stageHeight: stage.height, safeTop: 0, safeBottom: 0, header: .edge, footer: .pageHintBar)
+                    let icon = TutorialInputFit.cardIcon
+                    let cardText = measuredText(page)
+                    let fit = TutorialInputFit.fit(areaTop: area.top, areaHeight: area.height, text: page.text[0], icon: icon, cardText: cardText)
+                    let name = "\(language) on \(panel) at \(size)"
                     #expect(drawnGap(fit, icon, cardText) >= TutorialInputFit.iconGap - 0.01, "\(name)")
                     #expect(icon * fit.icon >= TutorialInputFit.cardIconMin - 0.01, "\(name)")
-                    // Where the room is there, the icon keeps its full size
-                    if textScale == 1 { #expect(fit.icon == 1, "\(name)") }
                 }
             }
         }

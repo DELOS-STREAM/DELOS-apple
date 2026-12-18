@@ -215,28 +215,29 @@ import Testing
 }
 
 /// The Compact pill over the open stream menu and the Screenshot button (Android `CompactStatsMenuTest` and
-/// `ScreenshotButtonTest`, owner 2026-12-05), on the Apple devices' stages and every interface scale.
+/// `ScreenshotButtonTest`, owner 2026-12-05), on the Apple devices' stages at every interface scale.
 @Suite struct StatsMenuLayoutTests {
     private typealias M = StreamMenuLayout
-    private let scales = [1.0, 1.15, 1.3]
+    private let sizes = TestPanels.sizes
     /// The PlayStation dock without and with Brightness, and the PC's.
     private static let tileCounts = [7, 8, 9]
 
-    /// 16:9, the 11" and 13" iPads, a MacBook window, the large and small iPhones in landscape (points).
-    private func stages(_ textScale: Double) -> [(String, Stage)] {
+    /// 16:9, the 11" and 13" iPads, a MacBook window, the large and small iPhones in landscape (points), by the point rule at the
+    /// interface size [size].
+    private func stages(_ size: Double) -> [(String, Stage)] {
         [(1920, 1080), (1194, 834), (1366, 1024), (1512, 982), (932, 430), (852, 393)].map { w, h in
-            ("\(w)×\(h)", Stage(size: CGSize(width: w, height: h), textScale: textScale))
+            ("\(w)×\(h)", Stage(size: CGSize(width: w, height: h), sizing: StageSizing(size: size)))
         }
     }
 
     @Test func theNotchStaysClearOfTheTallestCardAndTheHeadOnEveryStage() {
         #expect(M.compactStatsBottom(safeTop: 0) == M.statsCompactHeight)
-        for textScale in scales {
-            for (name, stage) in stages(textScale) {
+        for size in sizes {
+            for (name, stage) in stages(size) {
                 let head = StreamMenu.headTop(stage)
                 #expect(M.compactStatsBottom(safeTop: 0) < M.tallestCardTop(safeTop: 0), "\(name)")
-                #expect(M.compactStatsBottom(safeTop: 0) < head, "\(name) at \(textScale)")
-                #expect(M.compactStatsClearOfMenu(safeTop: 0, headTop: head), "\(name) at \(textScale)")
+                #expect(M.compactStatsBottom(safeTop: 0) < head, "\(name) at \(size)")
+                #expect(M.compactStatsClearOfMenu(safeTop: 0, headTop: head), "\(name) at \(size)")
             }
         }
     }
@@ -250,25 +251,24 @@ import Testing
     }
 
     /// Android CompactStatsMenuTest `fullStatsStayOverTheMenuOnlyWhereTheirHeaderEndsAboveTheTallestCard`. The popover keeps its
-    /// 120 margin on every Apple stage, so the header (46 + 56 x the interface scale, 118.8 at 130 %) ends above the card on all.
+    /// 120 margin on every Apple stage that keeps the prototype's dock, so the header (46 + 56) ends above the card on all.
     @Test func fullStatsStayOverTheMenuOnlyWhereTheirHeaderEndsAboveTheTallestCard() {
-        for textScale in scales {
-            for (name, stage) in stages(textScale) {
-                #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: stage.width, textScale: textScale,
-                                                headTop: StreamMenu.headTop(stage)), "\(name) at \(textScale)")
+        for size in sizes {
+            for (name, stage) in stages(size) where !stage.compact {
+                #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: stage.width, headTop: StreamMenu.headTop(stage)), "\(name) at \(size)")
             }
         }
         // A compact stage's card reaches 48 px from the top (Android): Full would lie over its back button and title, so it hides
         let k = Stage.minPointsPerPixel
         for (w, h) in [(1098.6, 956.8), (1082.5, 721.6)] {
             let compact = Stage(size: CGSize(width: w * k, height: h * k))
-            #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: compact.width, textScale: 1, headTop: StreamMenu.headTop(compact),
+            #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: compact.width, headTop: StreamMenu.headTop(compact),
                                              margin: M.popoverMargin(compact)))
         }
-        // A cutout at the top moves the header down with it: on the 16:9 dock at 130 % 1.2 px is all it has
-        let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080), textScale: 1.3))
-        #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(top: 1, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, textScale: 1.3, headTop: head))
-        #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(top: 2, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, textScale: 1.3, headTop: head))
+        // A cutout at the top moves the header down with it: on the 16:9 dock the header (46 + 56) keeps 18 px under the card's margin
+        let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080)))
+        #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(top: 17, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, headTop: head))
+        #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(top: 18, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, headTop: head))
     }
 
     @Test func theHeadTopFollowsTheDock() {
@@ -278,12 +278,12 @@ import Testing
     }
 
     @Test func theButtonSitsJustAboveTheTileRowWithItsRightEdgeOnTheLastTiles() {
-        for textScale in scales {
-            for (name, stage) in stages(textScale) {
+        for size in sizes {
+            for (name, stage) in stages(size) {
                 for count in Self.tileCounts {
                     let g = DockGeometry(count: count, width: stage.width)
                     let top = StreamMenu.tilesTop(stage)
-                    let width = M.cameraWidth(textScale: textScale)
+                    let width = M.cameraWidth
                     let b = M.screenshotButtonBox(g, tilesTop: top, width: width)
                     // A scrolling row is at its end when its last tile is in view; the round end reaches 6 px past the tile
                     let lastRight = g.scrolls ? stage.width - DockGeometry.scrollSide : g.tilesLeft + g.rowWidth
@@ -299,20 +299,20 @@ import Testing
     }
 
     @Test func onTheDockItTouchesNothingOnTheLargeStages() {
-        for textScale in scales {
-            for (name, stage) in stages(textScale) where !stage.compact {
+        for size in sizes {
+            for (name, stage) in stages(size) where !stage.compact {
                 for count in Self.tileCounts {
                     let g = DockGeometry(count: count, width: stage.width)
                     let top = StreamMenu.tilesTop(stage)
-                    let b = M.screenshotButtonBox(g, tilesTop: top, width: M.cameraWidth(textScale: textScale))
+                    let b = M.screenshotButtonBox(g, tilesTop: top, width: M.cameraWidth)
                     // The longest name (900 px) with its hints, every focused tile's ring, Full or Compact over the menu
                     let head = M.dockHeadBox(g, tilesTop: top, headTop: StreamMenu.headTop(stage), headWidth: M.titleMaxWidth)
                     let stats = [true, false].map {
-                        M.statsMenuBox(compact: $0, safe: EdgeInsets(), stageWidth: stage.width, textScale: textScale)
+                        M.statsMenuBox(compact: $0, safe: EdgeInsets(), stageWidth: stage.width)
                     }
                     for index in 0..<(g.scrolls ? 0 : count) {
                         let ring = M.tileRingBox(tileCenter: g.tileCenter(index), tilesTop: top, shift: 0)
-                        #expect(M.screenshotButtonShows(b, others: [head, ring] + stats), "\(name) at \(textScale), \(count) tiles, tile \(index)")
+                        #expect(M.screenshotButtonShows(b, others: [head, ring] + stats), "\(name) at \(size), \(count) tiles, tile \(index)")
                     }
                 }
             }
@@ -323,7 +323,7 @@ import Testing
         let stage = Stage(size: CGSize(width: 1920, height: 1080))
         let g = DockGeometry(count: 9, width: stage.width)
         let top = StreamMenu.tilesTop(stage)
-        let b = M.screenshotButtonBox(g, tilesTop: top, width: M.cameraWidth(textScale: 1), shift: M.dockShift)
+        let b = M.screenshotButtonBox(g, tilesTop: top, width: M.cameraWidth, shift: M.dockShift)
         let cardBottom = stage.height - M.popoverBottom - M.caretHeight
         let tallest = M.maxHeight(stageHeight: stage.height)
         func card(_ page: MenuPage, tile: Int) -> StageBox {

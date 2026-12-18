@@ -33,7 +33,7 @@ public enum EdgeBlur: String, CaseIterable, Codable, Sendable {
 }
 
 /// Settings → Appearance. The defaults are the first-run look of DELOS for Android (owner, 2026-11-16): DELOS palette,
-/// dark theme, Contour background, game colors and game backgrounds on (blur 5, opacity 80 %), interface scale 100 %.
+/// dark theme, Contour background, game colors and game backgrounds on (blur 5, opacity 80 %), interface scale Automatic.
 public struct Appearance: Codable, Equatable, Sendable {
     public var dark = true
     /// The interface takes its colors from the system instead of the palette (`ui_material_you`): on the Mac the accent
@@ -49,8 +49,9 @@ public struct Appearance: Codable, Equatable, Sendable {
     public var heroBlur = 5 { didSet { heroBlur = min(max(heroBlur, 0), 40) } }
     /// Game background opacity in percent, 0...100.
     public var heroOpacity = 80 { didSet { heroOpacity = min(max(heroOpacity, 0), 100) } }
-    /// Interface scale in percent, 100...130.
-    public var uiScale = 100 { didSet { uiScale = min(max(uiScale, 100), 130) } }
+    /// Interface scale in percent (``InterfaceSize``): 100 is Automatic, 80–120 a smaller or larger interface. The
+    /// text-only scale it replaced (`uiScale`, 100–130 %) is never read; the next save drops it.
+    public var interfaceSize = InterfaceSize.automatic { didSet { interfaceSize = InterfaceSize.read(interfaceSize) } }
     public var reducedMotion = false
     /// Settings → Appearance → Edge blur; Soft by default (AppearanceStore.kt:99).
     public var edgeBlur = EdgeBlur.soft
@@ -58,6 +59,9 @@ public struct Appearance: Codable, Equatable, Sendable {
     public var haptics = true
 
     public init() {}
+
+    /// The stage's size factor of ``interfaceSize`` (`StageSizing.size` in DelosUI).
+    public var stageSize: Double { InterfaceSize.factor(interfaceSize) }
 
     /// Reads stored settings leniently: a missing or unknown value (an option removed in a later version) falls back to
     /// its default instead of discarding all settings, and numbers are clamped to their ranges.
@@ -74,7 +78,7 @@ public struct Appearance: Codable, Equatable, Sendable {
         heroBackground = value(.heroBackground, d.heroBackground)
         heroBlur = min(max(value(.heroBlur, d.heroBlur), 0), 40)
         heroOpacity = min(max(value(.heroOpacity, d.heroOpacity), 0), 100)
-        uiScale = min(max(value(.uiScale, d.uiScale), 100), 130)
+        interfaceSize = InterfaceSize.read(try? c.decodeIfPresent(Int.self, forKey: .interfaceSize))
         reducedMotion = value(.reducedMotion, d.reducedMotion)
         edgeBlur = value(.edgeBlur, d.edgeBlur)
         sounds = value(.sounds, d.sounds)

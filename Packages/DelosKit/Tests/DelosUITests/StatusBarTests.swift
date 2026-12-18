@@ -124,35 +124,32 @@ import Testing
     }
 }
 
-/// The interface scale: text grows with it, the bars are zoomed as a whole (Android's `tpx` and `ZoomedBar`).
+/// The interface scale scales the whole stage, text and sizes alike; the bars are zoomed as a whole by ``BarZoom`` (Android's `tpx`
+/// and `ZoomedBar`).
 @Suite struct InterfaceScaleTests {
-    @Test func textGrowsWithTheScaleAndSizesDoNot() {
-        let stage = Stage(size: CGSize(width: 932, height: 430), textScale: 1.3)
-        #expect(stage.scale == Stage.minPointsPerPixel)
-        #expect(abs(stage.px(100) - 43) < 1e-9)
-        #expect(abs(stage.tpx(100) - 55.9) < 1e-9)
-        #expect(Stage(size: CGSize(width: 932, height: 430)).tpx(100) == Stage(size: CGSize(width: 932, height: 430)).px(100))
+    @Test func textAndSizesFollowTheStage() {
+        let stage = Stage(size: CGSize(width: 932, height: 430), sizing: StageSizing(size: 1.2))
+        #expect(abs(stage.scale - Stage.minPointsPerPixel * 1.2) < 1e-12)
+        #expect(stage.tpx(100) == stage.px(100))
+        #expect(abs(stage.px(100) - 51.6) < 1e-9)
     }
 
     @Test func aZoomedBarHasFewerLargerStagePixels() {
-        let stage = Stage(size: CGSize(width: 932, height: 430), safeArea: EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59),
-                          textScale: 1.3)
-        let bar = stage.zoomed(by: stage.textScale)
-        #expect(abs(bar.scale - stage.scale * 1.3) < 1e-12)
-        #expect(abs(bar.width - stage.width / 1.3) < 1e-9 && abs(bar.height - stage.height / 1.3) < 1e-9)
-        #expect(abs(bar.safe.leading - stage.safe.leading / 1.3) < 1e-9)
-        #expect(bar.textScale == 1)
+        let stage = Stage(size: CGSize(width: 932, height: 430), safeArea: EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59))
+        let zoom = BarZoom.defaultFactor
+        let bar = stage.zoomed(by: zoom)
+        #expect(abs(bar.scale - stage.scale * zoom) < 1e-12)
+        #expect(abs(bar.width - stage.width / zoom) < 1e-9 && abs(bar.height - stage.height / zoom) < 1e-9)
+        #expect(abs(bar.safe.leading - stage.safe.leading / zoom) < 1e-9)
         #expect(bar.shape == stage.shape)
         // The same points across: the bar's stage covers the window
         #expect(abs(bar.px(bar.width) - stage.px(stage.width)) < 1e-9)
-        // Text in the bar is as large as text outside it
-        #expect(abs(bar.tpx(24) - stage.tpx(24)) < 1e-9)
-        // Zoomed again it stays
-        #expect(bar.zoomed(by: bar.textScale) == bar)
+        // Text in the bar is the zoom larger than text outside it
+        #expect(abs(bar.tpx(24) - stage.tpx(24) * zoom) < 1e-9)
     }
 
-    @Test func atOneHundredPercentTheBarIsTheStage() {
+    @Test func aZoomOfOneIsTheStage() {
         let stage = Stage(size: CGSize(width: 1376, height: 1032))
-        #expect(stage.zoomed(by: stage.textScale) == stage)
+        #expect(stage.zoomed(by: 1) == stage)
     }
 }

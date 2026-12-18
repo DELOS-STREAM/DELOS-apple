@@ -142,7 +142,7 @@ struct RowPopover: View {
             let size = CGSize(width: proxy.size.width / unit, height: usable / unit)
             let rowRect = CGRect(x: anchor.minX / unit, y: anchor.minY / unit, width: anchor.width / unit, height: anchor.height / unit)
             // In the content area: clear of the status bar and the hint bar by the rule's gap (RowPicker.kt · PickerSheet)
-            let area = ContextMenuLayout.area(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)
+            let area = ContextMenuLayout.area(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)
             // With the keyboard up the usable height already ends at the keyboard: the card may use the room up to the safe area
             // (over the status bar) and down to the keyboard, each with the side margin, instead of also reserving the hint bar
             // it covers (inventory G-02: the card was cut to 158 px and its track hung outside it)
@@ -234,7 +234,7 @@ private struct OptionsList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: stage.px(L.gap)) {
             Text(title)
-                .font(DelosFonts.figtree(stage.tpx(20), .semibold))
+                .font(DelosFonts.figtree(stage.tpx(21), .semibold))
                 .foregroundStyle(colors.text3.color)
                 .lineLimit(1)
                 // Android RowPicker.kt:259 (`CardTitle`): 36 from the card's sides
@@ -282,7 +282,7 @@ private struct OptionsList: View {
             if let icon { SymbolView(symbol: icon, size: 30, color: focused ? colors.accent : colors.text2) }
             // Scrolls while focused when it does not fit (RowPicker.kt:299-302)
             MarqueeLabel(text: label, active: focused)
-                .font(DelosFonts.figtree(stage.tpx(23), .semibold))
+                .font(DelosFonts.figtree(stage.tpx(25), .semibold))
                 .foregroundStyle(colors.text.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if current {

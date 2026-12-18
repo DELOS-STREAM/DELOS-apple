@@ -3,10 +3,10 @@ import CoreGraphics
 import Testing
 
 /// The compact Artwork grid and layout (Android `FamilyLayoutTest`, "The Artwork grid" and "The Artwork toolbar"), on the six compact
-/// stages of tools/layout/shapes.txt at the 115 % interface size.
+/// stages of tools/layout/shapes.txt.
 struct ArtworkCompactLayoutTests {
     private static func stage(_ width: Double, _ height: Double) -> Stage {
-        Stage(size: CGSize(width: width * Stage.minPointsPerPixel, height: height * Stage.minPointsPerPixel), textScale: 1.15)
+        Stage(size: CGSize(width: width * Stage.minPointsPerPixel, height: height * Stage.minPointsPerPixel))
     }
 
     private let compact = [stage(1099, 957), stage(1488, 893), stage(1191, 893), stage(1108, 831), stage(1051, 1051), stage(1082, 722)]

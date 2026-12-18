@@ -271,8 +271,8 @@ struct OverviewViewer: View {
     private var fit: OverviewDockFit {
         OverviewDockFit.fit(
             stageWidth: stage.width,
-            bottom: OverviewDockFit.bottom(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top, safeBottom: stage.safe.bottom),
-            closeTop: OverviewDockFit.closeTop(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top,
+            bottom: OverviewDockFit.bottom(stageHeight: stage.height, safeTop: stage.safe.top, safeBottom: stage.safe.bottom),
+            closeTop: OverviewDockFit.closeTop(stageHeight: stage.height, safeTop: stage.safe.top,
                                                safeBottom: stage.safe.bottom, closeSize: 76),
             forwardToSound: OverviewDockFit.forwardToSound(stage.width),
             nameRoom: OverviewDockFit.titleColumn(stage.width, items: media.count) - OverviewDockTitle.width(index: index, count: media.count, stage: stage) - 10)

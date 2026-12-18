@@ -6,8 +6,8 @@ import Foundation
 /// the area) and measured as the slide would lay it out, every gap at its floor; the first that fits the slide's area is shown
 /// (``choose(_:width:height:)``). Text never shrinks, so the breakpoints come from the measured slide (they grow with the interface
 /// size and the fonts), not from numbers per device. When none fits, ``choose(_:width:height:)`` falls back to A3 or C2 (or the
-/// one reaching least past the area), every block at its size and its gaps at their floors: it may run into the side margins or
-/// into the room below the slide, never squeezed. Stage pixels.
+/// one reaching least past the area), every block at its size and its gaps at their floors: it may run into the side margins, and
+/// a slide taller than its area scrolls (``scrolls(_:height:)``), never squeezed. Stage pixels.
 enum BenchmarkResultFit {
     /// The layouts in the order they are tried. ``oneRange``: the table shows one range at a time, one line per cell, and an
     /// SDR | HDR switch picks it (when the display measured HDR too; otherwise the only range is SDR and there is no switch).
@@ -165,6 +165,11 @@ enum BenchmarkResultFit {
         func excess(_ need: Need) -> Double { max((need.width - width) / 2, need.height - need.give - height) }
         return tried.reduce(nil as Need?) { best, need in best.map { excess(need) < excess($0) ? need : $0 } ?? need }
     }
+
+    /// Whether the chosen [need] scrolls in a slide [height] high: only when no layout fits, its height (C2 with its body given up)
+    /// past the slide (L12; the Retroid Mini and the Pocket Micro, lead's call 2026-12-18; Android `BenchmarkResultFit.scrolls`). It
+    /// opens at its end, Run again whole with its focus room.
+    static func scrolls(_ need: Need, height: Double) -> Bool { need.height - need.give > height + 0.01 }
 
     /// The page a pager of [count] sizes opens on: the own size ([own], -1 without one), else the first.
     static func firstPage(own: Int, count: Int) -> Int { (0..<count).contains(own) ? own : 0 }

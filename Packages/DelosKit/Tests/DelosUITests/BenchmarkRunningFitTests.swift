@@ -5,44 +5,43 @@ import Testing
 
 /// The benchmark's running page on short stages (Android BenchmarkRunningFitTest; audit P1 #19, prototype variant A): the orbit
 /// scales 0.5–1 so the kicker, the step row, the bar and the percentage keep their size inside the content area. Texts are Figtree
-/// lines (1.2 em) at the interface size.
+/// lines (1.2 em) in stage px.
 @Suite struct BenchmarkRunningFitTests {
-    private let scales = [1.0, 1.2, 1.3]
-
-    private func area(_ height: Double, _ s: Double, safeBottom: Double = 0) -> Double {
-        ContentArea(stageHeight: height, textScale: s, safeTop: 0, safeBottom: safeBottom, header: .edge, footer: .pageHintBar,
+    private func area(_ height: Double, safeBottom: Double = 0) -> Double {
+        ContentArea(stageHeight: height, safeTop: 0, safeBottom: safeBottom, header: .edge, footer: .pageHintBar,
                     reach: FocusSpacing.pillReach()).height
     }
 
-    private func rest(_ s: Double) -> Double { BenchmarkRunning.rest(kicker: 26 * 1.2 * s, stepRow: 32 * 1.2 * s, percent: 22 * 1.2 * s) }
+    private let rest = BenchmarkRunning.rest(kicker: 26 * 1.2, stepRow: 32 * 1.2, percent: 22 * 1.2)
 
-    private func scale(_ height: Double, _ s: Double, safeBottom: Double = 0) -> Double {
-        BenchmarkRunning.orbitScale(areaHeight: area(height, s, safeBottom: safeBottom), restHeight: rest(s))
+    private func scale(_ height: Double, safeBottom: Double = 0) -> Double {
+        BenchmarkRunning.orbitScale(areaHeight: area(height, safeBottom: safeBottom), restHeight: rest)
     }
 
     @Test func theOrbitScalesOnShortStages() {
-        let expected: [Double: [Double]] = [721.6: [0.61, 0.54, 0.50], 830.7: [0.82, 0.76, 0.72]]
-        for (height, want) in expected {
-            for (i, s) in scales.enumerated() { #expect(abs(scale(height, s) - want[i]) < 0.015, "\(height) at \(s)") }
-        }
-        #expect(abs(scale(956.8, 1.3) - 0.97) < 0.01)
+        // The zoomed bars leave the Pocket Micro's orbit at .58
+        #expect(abs(scale(TestPanels.micro.stage().height) - 0.58) < 0.015)
+        #expect(abs(scale(TestPanels.retroidMini.stage().height) - 0.79) < 0.015)
     }
 
     @Test func standardShapesKeepTodaysOrbit() {
-        for s in scales {
-            for height in [1080.0, 1200, 1050.7, 1089] { #expect(scale(height, s) == 1) }
-        }
-        #expect(scale(956.8, 1) == 1)
-        #expect(scale(956.8, 1.2) == 1)
+        for panel in TestPanels.standard + [TestPanels.square, TestPanels.thor] { #expect(scale(panel.stage().height) == 1, "\(panel)") }
     }
 
-    /// Android's heights plus the iPhones in landscape (a stage 914 to 1000 high with the home indicator's 49 px).
-    @Test func theColumnStaysInsideTheArea() {
-        for (height, bottom) in [(1080.0, 0.0), (1050.7, 0), (956.8, 0), (830.7, 0), (721.6, 0), (1089, 0), (1000, 49), (914, 49), (872, 0)] {
-            for s in scales {
-                let column = BenchmarkRunning.orbit * scale(height, s, safeBottom: bottom) + rest(s)
-                #expect(column <= area(height, s, safeBottom: bottom) + 0.01, "\(height) at \(s): \(column)")
+    @Test func theColumnStaysInsideTheAreaOnEveryShapeAtEveryInterfaceSize() {
+        for panel in TestPanels.all {
+            for size in TestPanels.sizes {
+                let height = panel.stage(size).height
+                let scale = scale(height)
+                #expect(scale >= 0.5, "\(panel) at \(size): scale \(scale)")
+                let column = BenchmarkRunning.orbit * scale + rest
+                #expect(column <= area(height) + 0.01, "\(panel) at \(size) (\(height) high): \(column)")
             }
+        }
+        // The iPhones in landscape: a stage 872 to 1000 high, with the home indicator's 49 px
+        for (height, bottom) in [(1000.0, 49.0), (914, 49), (872, 0)] {
+            let column = BenchmarkRunning.orbit * scale(height, safeBottom: bottom) + rest
+            #expect(column <= area(height, safeBottom: bottom) + 0.01, "\(height): \(column)")
         }
     }
 }

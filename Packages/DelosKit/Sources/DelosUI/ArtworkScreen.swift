@@ -420,7 +420,7 @@ private struct ArtworkContent: View, Equatable {
         let filters = model.filters
         let resultLine = model.images.map { model.tab.resultLine(shown: $0.count, total: model.total, all: true) }
         // A toolbar pill around its label: 28 px padding on each side, the 30 px icon, two 12 px gaps and the 32 px button glyph
-        let pillChrome = 2 * 28 + 30 * stage.textScale + 2 * 12 + 32.0
+        let pillChrome = 2 * 28 + 30 + 2 * 12 + 32.0
         func width(_ key: String) -> Double { textWidths[key] ?? 0 }
         let filterWidth = pillChrome + width("filter") + (filters.active ? 32 + 12 : 0)
         let stripWidth = resultLine == nil ? 0 : filters.active ? .greatestFiniteMagnitude / 4

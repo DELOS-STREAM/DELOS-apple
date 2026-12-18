@@ -879,11 +879,11 @@ struct SettingRowView: View {
                 // Cost-bearing rows: the chips on their own line above the title, on the same left edge
                 if let impact = row.impact { ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2)) }
                 MarqueeLabel(text: row.label, active: focused)
-                    .font(DelosFonts.figtree(stage.tpx(26), .semibold))
+                    .font(DelosFonts.figtree(stage.tpx(28), .semibold))
                     .foregroundStyle(colors.text.color)
                 if let subtitle = row.productSubtitle {
                     Text(subtitle)
-                        .font(DelosFonts.figtree(stage.tpx(19)))
+                        .font(DelosFonts.figtree(stage.tpx(21)))
                         .foregroundStyle(colors.text3.color)
                 }
                 // The value's line 6 px under the name; it keeps its colour rules
@@ -895,15 +895,15 @@ struct SettingRowView: View {
                     HStack(spacing: stage.px(10)) {
                         CustomBadge()
                         Text(line)
-                            .font(DelosFonts.figtree(stage.tpx(19)))
-                            .lineSpacing(stage.tpx(19 * 0.35))
+                            .font(DelosFonts.figtree(stage.tpx(21)))
+                            .lineSpacing(stage.tpx(21 * 0.35))
                             .foregroundStyle(colors.text3.color)
                             .lineLimit(1)
                     }
                 } else if let note = row.note {
                     Text(note)
-                        .font(DelosFonts.figtree(stage.tpx(19)))
-                        .lineSpacing(stage.tpx(19 * 0.35))
+                        .font(DelosFonts.figtree(stage.tpx(21)))
+                        .lineSpacing(stage.tpx(21 * 0.35))
                         .foregroundStyle(colors.text3.color)
                 }
             }
@@ -960,7 +960,7 @@ struct SettingRowView: View {
                         Circle().fill(swatch.color).frame(width: stage.px(26), height: stage.px(26))
                     }
                     MarqueeLabel(text: label, active: focused)
-                        .font(DelosFonts.figtree(stage.tpx(23)))
+                        .font(DelosFonts.figtree(stage.tpx(25)))
                         .foregroundStyle(colors.text2.color)
                 }
                 .frame(maxWidth: stage.px(stage.compact ? 260 + (row.swatch == nil ? 0 : 38) : row.swatch == nil ? 360 : 398), alignment: .trailing)
@@ -975,7 +975,7 @@ struct SettingRowView: View {
             labelled(language, arrows: arrows)
         case .info(let text):
             Text(text)
-                .font(DelosFonts.figtree(stage.tpx(23)))
+                .font(DelosFonts.figtree(stage.tpx(25)))
                 .foregroundStyle(colors.text2.color)
         }
     }
@@ -985,7 +985,7 @@ struct SettingRowView: View {
         HStack(spacing: stage.px(12)) {
             if let label {
                 MarqueeLabel(text: label, active: focused)
-                    .font(DelosFonts.figtree(stage.tpx(23)))
+                    .font(DelosFonts.figtree(stage.tpx(25)))
                     .foregroundStyle(colors.text2.color)
                     .frame(maxWidth: stage.px(stage.compact ? 180 : 220), alignment: .trailing)
             }
@@ -1177,7 +1177,7 @@ private struct SettingSlider: View {
             .contentShape(Rectangle()), width: stage.px(track))
             .animation(dragging == nil && !reduceMotion ? Motion.out(160) : nil, value: number)
             Text(label(number))
-                .font(DelosFonts.figtree(stage.tpx(23)))
+                .font(DelosFonts.figtree(stage.tpx(25)))
                 .foregroundStyle((zones.first(where: { number <= $0.limit })?.color ?? colors.text2).color)
                 .lineLimit(1)
                 .frame(width: stage.px(stage.compact ? 130 : 160), alignment: .trailing)
@@ -1228,13 +1228,17 @@ enum SettingsLayout {
     static let titleToTabs = FocusSpacing.pillHeight + headerTabs.rest, tabsToList = 106.0
     /// A compact stage (small panels) drops the title: the side margin floor, the tab row at the content area's top and the list
     /// this far under it.
-    static let compactMargin = Compact.margin, compactTabsToList = 74.0
+    static let compactMargin = Compact.margin, compactTabsToList = tabsHeight + 8
     /// What a section's heading takes above its first row.
     static let sectionHeading = 44.0
     /// A compact row's height.
     static let compactRow = 80.0
-    /// The tab row's height, and what the compact search keeps at the right of its field for the count of the results.
-    static let tabsHeight = 66.0, searchCountRoom = 300.0
+    /// A tab row (``TabRow``'s pills, ``ShoulderLabel``): its height, icon, label and L1 / R1 text, 15 % over the prototype's
+    /// 66 / 30 / 22 / 18 like the bars (``BarZoom``; owner, 2026-12-18: the tabs read too small on the reference handheld;
+    /// Android `SettingsLayout.TABS_HEIGHT`, `TAB_ICON`, `TAB_LABEL`, `TAB_SHOULDER`).
+    static let tabsHeight = 76.0, tabIcon = 34.0, tabLabel = 25.0, tabShoulder = 21.0
+    /// What the compact search keeps at the right of its field for the count of the results.
+    static let searchCountRoom = 300.0
     /// Between the R1 badge and the compact search circle (and per game Reset all) at rest (Android `SettingsLayout.SEARCH_GAP`):
     /// the focus air and what a centred row may overhang its room (half ``TabRowLayout/overhang`` and its rounding). While the
     /// circle has the focus the row gives way toward the start (``circleGive(_:gap:)``).
@@ -1263,7 +1267,7 @@ enum SettingsLayout {
     /// The gap between two rows of a settings list (Settings, the per-app settings, the debug info, the search's results, the
     /// side menu), ``FocusSpacing``: the focused row's plate is the row grown by 1 % on every side
     /// (``SettingsPlateGeometry``) and its content lifts by 2 %, for rows up to ``rowMaxHeight`` (impact chips, or a note on
-    /// two lines, at the 130 % interface scale).
+    /// two lines, at the 120 % interface scale).
     static let rowMaxHeight = 190.0, rowGap = 12.0
 
     /// The compact search circle: the tab row's height scaled, a 64 px target at least.
@@ -1286,7 +1290,7 @@ enum SettingsLayout {
 
     /// The height of a list's tallest row on this stage: its least height (120 for a row with impact chips), or its two lines plus
     /// its scaled padding when that is more. The dock under the list leaves room for three of them (`SettingsLayout.tallRow`).
-    static func tallRow(_ stage: Stage) -> Double { max(120 * stage.compactScale, 64.2 * stage.textScale + 28 * stage.compactScale) }
+    static func tallRow(_ stage: Stage) -> Double { max(120 * stage.compactScale, 64.2 + 28 * stage.compactScale) }
 
     /// The room kept free at the bottom: the content area's bottom limit (the hint bar, the cutout and the gap).
     static func bottom(_ stage: Stage) -> Double { area(stage).bottom }
@@ -1370,8 +1374,8 @@ internal struct CompactHelpDock: View {
                 VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
                     if let note = row?.gpuFit { GpuFitHelp(note: note) }
                     Text(row?.help ?? tab.help)
-                        .font(DelosFonts.figtree(stage.tpx(21)))
-                        .lineSpacing(stage.tpx(21 * 0.45))
+                        .font(DelosFonts.figtree(stage.tpx(23)))
+                        .lineSpacing(stage.tpx(23 * 0.45))
                         .foregroundStyle(colors.text2.color)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if row?.enabled == false {
@@ -1381,8 +1385,8 @@ internal struct CompactHelpDock: View {
                     }
                     if let text = row?.value.heldText {
                         Text(text)
-                            .font(DelosFonts.figtree(stage.tpx(22)))
-                            .lineSpacing(stage.tpx(22 * 0.3))
+                            .font(DelosFonts.figtree(stage.tpx(24)))
+                            .lineSpacing(stage.tpx(24 * 0.3))
                             .foregroundStyle(colors.accent.color)
                     }
                     HelpExtras(row: row, appearance: appearance, ambient: ambient)
@@ -1503,8 +1507,8 @@ internal struct DescriptionPanel: View {
                 .padding(.top, stage.px(8))
         } help: {
             Text(row?.help ?? tab.help)
-                .font(DelosFonts.figtree(stage.tpx(22)))
-                .lineSpacing(stage.tpx(22 * 0.45))
+                .font(DelosFonts.figtree(stage.tpx(24)))
+                .lineSpacing(stage.tpx(24 * 0.45))
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1516,8 +1520,8 @@ internal struct DescriptionPanel: View {
             // A row that opens a dialog shows what it holds (`RowValue.Text`) in the accent color
             if let text = row?.value.heldText {
                 Text(text)
-                    .font(DelosFonts.figtree(stage.tpx(22)))
-                    .lineSpacing(stage.tpx(22 * 0.3))
+                    .font(DelosFonts.figtree(stage.tpx(24)))
+                    .lineSpacing(stage.tpx(24 * 0.3))
                     .foregroundStyle(colors.accent.color)
             }
             HelpExtras(row: row, appearance: appearance, ambient: ambient)

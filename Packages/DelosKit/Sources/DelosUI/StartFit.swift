@@ -4,8 +4,8 @@ import Foundation
 /// prototype `build/audit-protos/start/index.html`, variant B; docs/DESIGN_SYSTEM.md L10 of DELOS for Android: the start screens
 /// never scroll). Today's column (the heading, the 220 px circles with their labels under them, the pill with the notice under it)
 /// stays wherever it fits; else the labels stand beside 176 px circles (``Layout/beside``), then beside 144 px ones with the gaps at
-/// their floor (``Layout/besideSmall``), then with the notice beside the pill (``Layout/besideNotice``); where even that is too tall,
-/// that layout in a column that scrolls (``Layout/scroll``). The parts are measured as drawn on both sides and the taller of each is
+/// their floor (``Layout/besideSmall``), then with the notice beside the pill (``Layout/besideNotice``), its circles smaller down to
+/// ``minCircle`` (L12: smaller before scrolling); where even that is too tall, that layout in a column that scrolls (``Layout/scroll``). The parts are measured as drawn on both sides and the taller of each is
 /// used, so both sides always take the same layout and stand level (#179). Text never shrinks. Stage pixels.
 enum StartFit {
     enum Layout: Hashable, Sendable {
@@ -24,6 +24,10 @@ enum StartFit {
     /// The circles beside their labels: the regular circle and the avatar picker's.
     static let midCircle = CircleRowLayout.circle
     static let smallCircle = 144.0
+
+    /// The least circle of ``Layout/besideNotice`` (L12): ``smallCircle`` as the smallest stage (the Pocket Micro's 720 px height)
+    /// draws it, 96 px. Smaller than that, the column scrolls (`StartFit.MIN_CIRCLE`).
+    static let minCircle = smallCircle * DelosUI.Stage.minStageHeight / DelosUI.Stage.designHeight
 
     /// The notice beside the pill: at most this wide (and at least ``noticeBesideMin``), ``noticeBesideGap`` from the pill.
     static let noticeBesideMax = 780.0
@@ -64,6 +68,13 @@ enum StartFit {
     /// pill ([gapPill]), the heading's [statusRoom], and the [height] of the block it was chosen by.
     struct Fit: Equatable, Sendable {
         var layout: Layout, side: Double, gapTop: Double, gapPill: Double, statusRoom: Double, height: Double
+        /// Today's column gap before a compact stage scales it: ``gap``, or less down to ``floor`` where that keeps today's column
+        /// (``todayGap(_:_:)``).
+        var todayGap: Double = StartFit.gap
+        /// The notice's gap under the pill (``StartBlock/noticeGap``, today's tightened ``todayGap``) and the room a standard stage
+        /// keeps for it.
+        var noticeGap: Double = StartBlock.noticeGap
+        var noticeRoom: Double = StartBlock.noticeRoom
 
         /// The labels stand beside their circles.
         var beside: Bool { layout != .today }
@@ -82,35 +93,56 @@ enum StartFit {
         stage.compactScale * (layout == .today ? CircleRowLayout.bigCircle : layout == .beside ? midCircle : smallCircle)
     }
 
-    /// Today's 48 px gap, scaled on a compact stage.
-    private static func gap(_ stage: Stage) -> Double { gap * (stage.compact ? stage.compactScale : 1) }
+    /// Today's gap [base] (48 px unless ``todayGap(_:_:)`` tightens it), scaled on a compact stage.
+    private static func gap(_ stage: Stage, base: Double = gap) -> Double { base * (stage.compact ? stage.compactScale : 1) }
 
     /// Today's row of circles: its items and, on a compact stage, the air above and below it (``CircleRowLayout/ringAir``).
     private static func row(_ item: Double, _ stage: Stage) -> Double { item + (stage.compact ? 2 * CircleRowLayout.ringAir : 0) }
 
     /// Today's block, heading to pill; a compact stage's holds the notice under the pill.
-    static func todayHeight(_ parts: Parts, _ stage: Stage) -> Double {
+    static func todayHeight(_ parts: Parts, _ stage: Stage, base: Double = gap) -> Double {
         let side = side(.today, stage)
         let item = side + CircleRowLayout.labelGap(side) + parts.below
-        let block = parts.heading + statusGap + statusLine + 2 * gap(stage) + row(item, stage) + FocusSpacing.pillHeight
-        return stage.compact ? block + StartBlock.noticeGap + parts.notice : block
+        let block = parts.heading + statusGap + statusLine + 2 * gap(stage, base: base) + row(item, stage) + FocusSpacing.pillHeight
+        return stage.compact ? block + noticeGap(base) + parts.notice : block
     }
 
-    /// Whether today's column fits: a standard stage's block centred above ``StartBlock/noticeRoom`` with its heading in the area and
-    /// its hanging notice ending in it; a compact stage's column (with its ring room) inside its viewport under the switch.
-    static func todayFits(_ parts: Parts, _ stage: Stage) -> Bool {
-        let block = todayHeight(parts, stage)
+    /// The notice's gap under today's pill: ``StartBlock/noticeGap``, tightened with today's gap [base].
+    private static func noticeGap(_ base: Double) -> Double { base >= gap ? StartBlock.noticeGap : base }
+
+    /// The room a standard stage keeps under today's block for the notice: ``StartBlock/noticeRoom`` (set on the Odin with its ink
+    /// slack) at today's gap, else exactly the tightened gap and the notice.
+    static func noticeRoom(_ parts: Parts, base: Double = gap) -> Double { base >= gap ? StartBlock.noticeRoom : base + parts.notice }
+
+    /// Whether today's column fits: a standard stage's block centred above its notice's room (``noticeRoom(_:base:)``) with its
+    /// heading in the area and its hanging notice ending in it; a compact stage's column (with its ring room) inside its viewport
+    /// under the switch.
+    static func todayFits(_ parts: Parts, _ stage: Stage, base: Double = gap) -> Bool {
+        let block = todayHeight(parts, stage, base: base)
         if stage.compact { return block + 2 * ringRoom <= stage.area - stage.inset - StartBlock.compactLift + 0.5 }
-        let air = (stage.area - StartBlock.noticeRoom - block) / 2
-        return air >= -0.5 && air + block + StartBlock.noticeGap + parts.notice <= stage.area + 0.5
+        let air = (stage.area - noticeRoom(parts, base: base) - block) / 2
+        return air >= -0.5 && air + block + noticeGap(base) + parts.notice <= stage.area + 0.5
+    }
+
+    /// Today's column gap on [stage]: ``gap`` where today's column fits with it, else the largest whole gap down to ``floor`` that
+    /// keeps it (L4: a gap gives way to its floor before the layout changes, L6; owner, 2026-12-18: the Odin keeps its labels under
+    /// the circles with the larger bars); nil where not even the floor does (`StartFit.todayGap`).
+    static func todayGap(_ parts: Parts, _ stage: Stage) -> Double? {
+        var base = gap
+        while base >= floor {
+            if todayFits(parts, stage, base: base) { return base }
+            base -= 1
+        }
+        return nil
     }
 
     /// The room a variant's column has: the area, on a compact stage under the switch and ``switchGap``.
     static func region(_ stage: Stage) -> Double { stage.area - (stage.compact && stage.inset > 0 ? stage.inset + switchGap : 0) }
 
-    /// [layout]'s geometry and the height of its block on [stage] (a variant: the labels beside the circles).
-    static func fit(_ layout: Layout, _ parts: Parts, _ stage: Stage) -> Fit {
-        let side = side(layout, stage)
+    /// [layout]'s geometry and the height of its block on [stage] (a variant: the labels beside the circles) with circles [side]
+    /// across.
+    static func fit(_ layout: Layout, _ parts: Parts, _ stage: Stage, side: Double? = nil) -> Fit {
+        let side = side ?? Self.side(layout, stage)
         if layout == .today {
             return Fit(layout: layout, side: side, gapTop: gap(stage), gapPill: gap(stage), statusRoom: statusLine, height: todayHeight(parts, stage))
         }
@@ -133,12 +165,24 @@ enum StartFit {
         return Fit(layout: layout, side: side, gapTop: gapTop, gapPill: gapPill, statusRoom: statusRoom, height: height)
     }
 
-    /// The first layout that fits; ``Layout/scroll`` when none does.
+    /// The first layout that fits; then ``Layout/besideNotice`` with the largest whole circle down to ``minCircle`` that fits (L12);
+    /// ``Layout/scroll`` when none does.
     static func choose(_ parts: Parts, _ stage: Stage) -> Fit {
-        if todayFits(parts, stage) { return fit(.today, parts, stage) }
+        if let base = todayGap(parts, stage) {
+            let gap = Self.gap(stage, base: base)
+            return Fit(layout: .today, side: side(.today, stage), gapTop: gap, gapPill: gap, statusRoom: statusLine,
+                       height: todayHeight(parts, stage, base: base), todayGap: base, noticeGap: noticeGap(base),
+                       noticeRoom: noticeRoom(parts, base: base))
+        }
         for layout in [Layout.beside, .besideSmall, .besideNotice] {
             let fit = fit(layout, parts, stage)
             if fit.height <= region(stage) + 0.5 { return fit }
+        }
+        var side = Self.side(.besideNotice, stage).rounded(.up) - 1
+        while side >= minCircle {
+            let fit = fit(.besideNotice, parts, stage, side: side)
+            if fit.height <= region(stage) + 0.5 { return fit }
+            side -= 1
         }
         return fit(.scroll, parts, stage)
     }

@@ -2,25 +2,25 @@ import Testing
 @testable import DelosUI
 
 /// The layout of the benchmark result for the stage shapes and interface sizes the app runs at (`BenchmarkResultFitTest` of DELOS for
-/// Android: 4 sizes, SDR and HDR, English). The slide is modelled as it lays out: texts grow with the interface size [s], boxes,
-/// paddings, the 66 px tab row, the 76 px pill and the table's 104 px rows stay in stage px. The text sizes are the AYN Odin's at
-/// 120 %: the heading 216 px, the one-line cell "On the edge 16.3 ms" 240, its SDR / HDR line 302, the size column 170; the
-/// pager's numbers are the prototype's. The areas are the 64 / 56 content area less the 78 px of page dots.
+/// Android: 4 sizes, SDR and HDR, English). The slide is modelled as it lays out in stage px; the interface size changes the stage.
+/// The text sizes were measured on the AYN Odin with text at 120 % (2026-12-14): the heading 216 px, the one-line cell "On the edge
+/// 16.3 ms" 240, its SDR / HDR line 302, the size column 170, taken back to stage px here; the pager's numbers are the prototype's.
+/// The areas are the 64 / 56 content area less the 78 px of page dots.
 @Suite struct BenchmarkResultFitTests {
     private typealias F = BenchmarkResultFit
 
-    /// The slide at interface size [s].
+    /// The slide in stage px.
     private struct Slide {
-        let s: Double
-        var k: Double { s / 1.2 }
+        var k: Double { 1 / 1.2 }
         var cells: F.Cells { F.Cells(sizeColumn: 170 * k, oneCell: 240 * k, bothCell: 302 * k, fixedColumn: max(202, 245 * k), sizeLine: 387 * k) }
         var title: Double { 83.3 * k }
         var small: Double { title * 44 / 56 }
         var note: Double { 34.6 * k }
         var heat: Double { 31.7 * k }
-        let tabs = 66.0
+        let tabs = SettingsLayout.tabsHeight
         let pill = FocusSpacing.pillHeight
-        var tabsWidth: Double { 755 * k }
+        // The tab row was measured with 22 px labels and 22 px padding; both are 25 now (SettingsLayout.tabLabel)
+        var tabsWidth: Double { 755 * k * SettingsLayout.tabLabel / 22 }
         var titleWidth: Double { 695 * k }
         var noteWidth: Double { 790 * k }
         var budgetWidth: Double { 492 * k }
@@ -31,7 +31,7 @@ import Testing
         var head: Double { title + F.titleNote + note + F.noteTabs + tabs }
         let bothTable = 2 * 16.0 + 58 + 4 * (1 + 104.0)
         let oneTable = 2 * 16.0 + 58 + 4 * (1 + 80.0)
-        var pagerCard: Double { 2 * 12 + 56 + (19.2 * s + 6 + 8) + 3 * (1 + 2 * 10 + 28 * s) }
+        var pagerCard: Double { 2 * 12 + 56 + (19.2 + 6 + 8) + 3 * (1 + 2 * 10 + 28) }
         var stacked: Double { max(note + F.footStack + heat, pill) }
         var groups: [Double] { [124.4, 125.4, 125.4, 125.4].map { $0 * k } }
 
@@ -58,16 +58,16 @@ import Testing
         }
     }
 
-    /// The slide's area on a stage [width] × [height] at interface size [s]: the content area less the page dots.
-    private func area(_ width: Double, _ height: Double, _ s: Double) -> (Double, Double) {
-        let area = ContentArea(stageHeight: height, textScale: s, safeTop: 0, safeBottom: 0, header: .edge, footer: .pageHintBar,
+    /// The slide's area on a stage [width] × [height]: the content area less the page dots.
+    private func area(_ width: Double, _ height: Double) -> (Double, Double) {
+        let area = ContentArea(stageHeight: height, safeTop: 0, safeBottom: 0, header: .edge, footer: .pageHintBar,
                                reach: FocusSpacing.pillReach())
         return (width - 2 * Compact.side, area.height - F.slideTop)
     }
 
-    private func choose(_ width: Double, _ height: Double, _ s: Double, taller: Double = 0) -> F.Need {
-        let slide = Slide(s: s)
-        let (w, h) = area(width, height, s)
+    private func choose(_ width: Double, _ height: Double, taller: Double = 0) -> F.Need {
+        let slide = Slide()
+        let (w, h) = area(width, height)
         let needs = F.Layout.allCases.lazy.compactMap { F.build($0, cells: slide.cells, width: w) }
             .map { fit -> F.Need in var n = slide.measured(fit); n.height += taller; return n }
         return F.choose(needs, width: w, height: h)!
@@ -76,40 +76,50 @@ import Testing
     private func close(_ a: Double, _ b: Double, _ tolerance: Double = 0.01) -> Bool { abs(a - b) <= tolerance }
 
     @Test func sixteenByNineShowsEverySizeWithTheHeadingOnOneLine() {
-        // 1C at 100 and 120 %: E1 is too tall (and at 120 % its 320 px columns are narrower than the SDR / HDR line)
-        for s in [1.0, 1.2] {
-            let need = choose(1920, 1080, s)
-            #expect(need.fit.layout == .p1C)
-            let (w, h) = area(1920, 1080, s)
-            #expect(need.width <= w && need.height <= h)
+        // 1C: E1 is too tall
+        let need = choose(1920, 1080)
+        #expect(need.fit.layout == .p1C)
+        let (w, h) = area(1920, 1080)
+        #expect(need.width <= w && need.height <= h)
+        // 4:3 is tall enough for E1, which still comes first
+        #expect(choose(1860, 1395).fit.layout == .e1)
+    }
+
+    @Test func everyShapeAtEveryInterfaceSizeGetsALayoutThatFitsItsAreaOrScrollsTheLast() {
+        // Lead's call 2026-12-18 (L12): where no layout fits (the Retroid Mini and the Pocket Micro at 100 / 120 %), the chosen one
+        // scrolls in the slide, never wider than it; only then
+        for panel in TestPanels.all + [TestPanels.threeTwo] {
+            for size in TestPanels.sizes {
+                let stage = panel.stage(size)
+                let need = choose(stage.width, stage.height)
+                let (w, h) = area(stage.width, stage.height)
+                let name = "\(panel) at \(size) (\(stage.width) x \(stage.height)): \(need.fit.layout) \(need.width) x \(need.height) in \(w) x \(h)"
+                #expect(need.width <= w, "\(name)")
+                if F.scrolls(need, height: h) {
+                    let slide = Slide()
+                    let fits = F.Layout.allCases.compactMap { F.build($0, cells: slide.cells, width: w) }.map { slide.measured($0) }
+                        .contains { $0.width <= w && $0.height <= h }
+                    #expect(!fits, "\(name): scrolls although a layout fits")
+                }
+            }
         }
-        #expect(choose(1920, 1200, 1.2).fit.layout == .p1C)
-        #expect(choose(1860, 1395, 1.2).fit.layout == .p1C)
-        // 4:3 at 100 % is tall enough for E1, which still comes first
-        #expect(choose(1860, 1395, 1).fit.layout == .e1)
+        for panel in TestPanels.neverScroll {
+            let stage = panel.stage()
+            #expect(!F.scrolls(choose(stage.width, stage.height), height: area(stage.width, stage.height).1), "\(panel) never scrolls")
+        }
+        // The lowest stages do
+        let micro = TestPanels.micro.stage()
+        #expect(F.scrolls(choose(micro.width, micro.height), height: area(micro.width, micro.height).1))
     }
 
-    @Test func thorsLowerScreenPagesTheSizesAndDropsTheNoteAt130() {
+    @Test func thorsLowerScreenPagesTheSizes() {
         // The Odin's Thor preview, 1240 × 1080 at 420 dpi: a 1099 × 957 stage. Nothing with a table of every size fits its 955 px
-        #expect(choose(1099, 957, 1).fit.layout == .p2A)
-        #expect(choose(1099, 957, 1.2).fit.layout == .p2A)
-        let large = choose(1099, 957, 1.3)
-        #expect(large.fit.layout == .p2A2)
-        let (w, h) = area(1099, 957, 1.3)
-        #expect(large.width <= w && large.height <= h)
-    }
-
-    @Test func theSquareAndTwentyByNinePageTheSizesInsteadOfReachingPastTheArea() {
-        // 1116 × 1116 at 120 %: A3 needed the side margins; 2A fits whole
-        let square = choose(1116, 1116, 1.2)
-        #expect(square.fit.layout == .p2A)
-        #expect(square.width <= 972)
-        // The Odin's 20:9 preview (2233 × 1005): too short for 1C and the A layouts, it pages rather than scrolls
-        #expect(choose(2233, 1005, 1.2).fit.layout == .p2A)
+        let thor = TestPanels.thor.stage()
+        #expect(choose(thor.width, thor.height).fit.layout == .p2A)
     }
 
     @Test func aSixteenByNineTooShortFor1CPagesTheSizes() {
-        #expect(choose(1920, 1080, 1.2, taller: 30).fit.layout == .p2A)
+        #expect(choose(1920, 1080, taller: 60).fit.layout == .p2A)
     }
 
     @Test func whenNothingFitsTheFallbacksStayInOrder() {
@@ -128,15 +138,18 @@ import Testing
         #expect(F.choose([tallA3, p2a, rigidC2], width: 900, height: 400)?.fit.layout == .p2A)
     }
 
+    /// Wide cells (the Odin's measured with text at 120 %), which the column rules are checked with.
+    private let wideCells = F.Cells(sizeColumn: 170, oneCell: 240, bothCell: 302, fixedColumn: 245, sizeLine: 387)
+
     @Test func columnsShareTheAreaAndNeverGoUnderTheWidestCell() {
-        let cells = Slide(s: 1.2).cells
+        let cells = wideCells
         #expect(F.build(.e1, cells: cells, width: 1716) == nil)
         #expect(F.build(.w, cells: cells, width: 2256) == nil)
         #expect(F.build(.a2, cells: cells, width: 1096)!.column == 280)
         #expect(F.build(.a3, cells: cells, width: 700)!.column == cells.oneCell + F.columnAir)
         // 1C keeps E1's table, its columns as wide as the SDR / HDR line where that is wider than E1's
         #expect(F.build(.p1C, cells: cells, width: 955)!.column == cells.bothCell! + F.columnAir)
-        var narrow = Slide(s: 1).cells
+        var narrow = Slide().cells
         narrow.bothCell = 200
         #expect(F.build(.p1C, cells: narrow, width: 1776)!.column == F.wideColumn)
         // C2 has no size column and E1's two-line cells
@@ -150,7 +163,7 @@ import Testing
     }
 
     @Test func aPagersPageHoldsItsHeadingAndItsRangesWithoutOverlap() {
-        let cells = Slide(s: 1.2).cells
+        let cells = wideCells
         // SDR | HDR side by side, each the widest one-line cell wide; the page starts after its gutter
         let both = F.build(.p2A, cells: cells, width: 955)!
         #expect(both.columns == 2)

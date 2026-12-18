@@ -218,7 +218,8 @@ struct DeviceDetailsPage: View {
     static let okID = "details-ok"
     /// The parts rise in one after another, 80 ms apart, like the benchmark result.
     static let entranceStep = 80.0
-    /// The fade at the page's cut edges while it scrolls, no layout fitting (Android `OVERFLOW_FADE`, DeviceDetailsScreen.kt:226).
+    /// The fade at a page's cut edges while its last layout scrolls because no layout fits (L12; Android `OVERFLOW_FADE`): the device
+    /// page, the benchmark's result slide, "Who's playing?".
     static let overflowFade = 32.0
 
     var body: some View {
@@ -239,7 +240,7 @@ struct DeviceDetailsPage: View {
                 if let need, let gaps {
                     // When not even the last layout fits (a small stage, a large interface), the page scrolls in the area, the last
                     // resort (L12), instead of running into the hint bar; never squeezed (DeviceDetailsScreen.kt:290-304)
-                    if need.height > height {
+                    if DeviceDetailsFit.scrolls(need, height: height) {
                         ScrollView(.vertical, showsIndicators: false) {
                             DetailsLayout(layout: need.layout, parts: parts, head: gaps.head, foot: gaps.foot, fillHeight: nil,
                                           page: pages.page, onPage: turn, onOk: onOk, focus: focus)

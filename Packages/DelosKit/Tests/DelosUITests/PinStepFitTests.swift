@@ -4,9 +4,9 @@ import Testing
 @testable import DelosUI
 
 /// The PIN step's compact layouts (Android PinStepFitTest; audit P1 #20, prototype variant B with fallback C): today on the standard
-/// shapes, one column on 1:1, Thor and the Retroid Mini at 100 %, the scrolling text beside the pad on the Pocket Micro and the
-/// Retroid Mini at 120 / 130 %; plus every iPhone in landscape and Apple TV. Texts wrap as Figtree (≈ .5 em a character, line 1.2)
-/// and Unbounded (≈ .68 em, line 1.24) do at each size.
+/// shapes, one column on 1:1, Thor and the Retroid Mini, the scrolling text beside the pad on the Pocket Micro; every interface size
+/// keeps the keys whole; plus every iPhone in landscape and Apple TV. Texts wrap as Figtree (≈ .5 em a character, line 1.2) and
+/// Unbounded (≈ .68 em, line 1.24) do.
 @Suite struct PinStepFitTests {
     private struct Lang { let title: String; let note: String; let eyebrow: String; let hint: String; let steps: [String] }
 
@@ -17,46 +17,48 @@ import Testing
     private let de = Lang(title: "Gib die PIN deiner PS5 ein", note: "Auf der PS5: Einstellungen › System › Remote Play › Gerät koppeln. Gib die 8 Ziffern vom Fernseher ein.",
                           eyebrow: "PS5 · KONTO VERKNÜPFT", hint: "Steuerkreuz und A oder die Ziffern tippen. Die achte Ziffer koppelt.", steps: ["Konsole finden", "Anmelden", "PIN eingeben"])
 
-    /// Stage height and the content width (the stage less the sides).
-    private struct Shape { let height: Double; let width: Double }
+    // At the Automatic size: 16:9 1920 x 1080, 16:10 1920 x 1200, 20:9 2400 x 1080, 4:3 1452 x 1089
+    private let standard: [String: TestPanel] = ["16:9": TestPanels.odin, "16:10": TestPanels.sixteenTen, "20:9": TestPanels.twentyNine,
+                                                 "4:3": TestPanels.fourThree]
+    // At the Automatic size: 1080 x 1080 (the smallest stage's width), 1099 x 957, 1082 x 722, 1108 x 831
+    private let square = TestPanels.square
+    private let thor = TestPanels.thor
+    private let micro = TestPanels.micro
+    private let retroid = TestPanels.retroidMini
 
-    private let standard: [String: Shape] = ["16:9": Shape(height: 1080, width: 1776), "16:10": Shape(height: 1200, width: 1776),
-                                             "20:9": Shape(height: 1080, width: 2256), "4:3": Shape(height: 1089, width: 1308)]
-    private let square = Shape(height: 1050.7, width: 906.7)
-    private let thor = Shape(height: 956.8, width: 954.6)
-    private let micro = Shape(height: 721.6, width: 938.4)
-    private let retroid = Shape(height: 830.7, width: 963.6)
-
-    private func wrap(_ chars: Int, _ em: Double, _ size: Double, _ line: Double, _ s: Double, _ width: Double) -> Double {
-        max((Double(chars) * em * size * s / width).rounded(.up), 1) * line * size * s
+    private func wrap(_ chars: Int, _ em: Double, _ size: Double, _ line: Double, _ width: Double) -> Double {
+        max((Double(chars) * em * size / width).rounded(.up), 1) * line * size
     }
 
-    private func texts(_ lang: Lang, _ s: Double, status: String? = nil) -> PinTexts {
-        let labels = lang.steps.map { Double($0.count) * 0.5 * 23 * s }
+    private func texts(_ lang: Lang, status: String? = nil) -> PinTexts {
+        let labels = lang.steps.map { Double($0.count) * 0.5 * 23 }
         let line = status ?? lang.hint
         return PinTexts(
             stepsWidth: 3 * 54 + labels.reduce(0, +) + 56,
             stepsMiniWidth: 3 * 42 + 28 + 12 + labels[2],
-            eyebrow: 1.2 * 20 * s,
-            title: { wrap(lang.title.count, 0.68, 40, 1.24, s, $0) },
-            note: { wrap(lang.note.count, 0.5, 26, 1.2, s, $0) },
-            line: { wrap(line.count, 0.5, 22, 1.2, s, $0) },
+            eyebrow: 1.2 * 20,
+            title: { wrap(lang.title.count, 0.68, 40, 1.24, $0) },
+            note: { wrap(lang.note.count, 0.5, 26, 1.2, $0) },
+            line: { wrap(line.count, 0.5, 22, 1.2, $0) },
             status: status != nil)
     }
 
-    private func fit(_ shape: Shape, _ s: Double, _ lang: Lang? = nil, status: String? = nil) -> PinFit {
-        let area = ContentArea(stageHeight: shape.height, textScale: s, safeTop: 0, safeBottom: 0, header: .statusBar, footer: .hintBar)
-        return pinStepFit(width: shape.width, height: area.height, texts: texts(lang ?? en, s, status: status))
+    /// Stage px from the stage plan; the content width is the stage less the sides.
+    private func fit(_ panel: TestPanel, _ size: Double = 1, _ lang: Lang? = nil, status: String? = nil) -> PinFit {
+        let stage = panel.stage(size)
+        let area = ContentArea(stageHeight: stage.height, safeTop: 0, safeBottom: 0, header: .statusBar, footer: .hintBar)
+        return pinStepFit(width: stage.width - 2 * 72, height: area.height, texts: texts(lang ?? en, status: status))
     }
 
-    private let scales = [1.0, 1.2, 1.3]
+    private let sizes = TestPanels.sizes
 
     @Test func standardShapesKeepToday() {
-        for (name, shape) in standard {
-            for s in scales {
+        // At the Automatic size and the smaller one; the largest makes their stages compact (the keys keep their least size there)
+        for (name, panel) in standard {
+            for size in [0.8, 1] {
                 for lang in [en, cs, de] {
-                    let f = fit(shape, s, lang)
-                    #expect(f.layout == .today, "\(name) \(s)")
+                    let f = fit(panel, size, lang)
+                    #expect(f.layout == .today, "\(name) \(size)")
                     #expect(f.keyWidth == PinKey.width && f.keyHeight == PinKey.height)
                 }
             }
@@ -64,65 +66,58 @@ import Testing
     }
 
     @Test func squareTakesOneColumnWithFullHeightKeysAtEverySize() {
-        for s in scales {
-            let f = fit(square, s)
-            #expect(f.layout == .oneColumn, "1:1 \(s)")
-            #expect(f.keyWidth == 127)
-            #expect(f.keyHeight >= 80, "1:1 \(s) keys \(f.keyHeight)")
+        for size in sizes {
+            let f = fit(square, size)
+            #expect(f.layout == .oneColumn, "1:1 \(size)")
+            #expect(f.keyHeight >= 80, "1:1 \(size) keys \(f.keyHeight)")
         }
+        // The 1:1 stage is held at the smallest stage's 1080 width, so its keys are wider than on the old 1051 stage
+        #expect(fit(square).keyWidth == 132)
     }
 
-    @Test func thorTakesOneColumnAndTheTitleJoinsTheStepsFrom120() {
-        let f100 = fit(thor, 1)
-        #expect(f100.layout == .oneColumn && f100.keyWidth == 135 && f100.keyHeight == PinKey.height && !f100.titleBesideSteps)
-        let f120 = fit(thor, 1.2)
-        #expect(f120.layout == .oneColumn && f120.titleBesideSteps && f120.keyHeight == PinKey.height)
-        let f130 = fit(thor, 1.3)
-        #expect(f130.layout == .oneColumn && f130.titleBesideSteps)
-        #expect((80...88).contains(f130.keyHeight), "Thor 130 keys \(f130.keyHeight)")
+    @Test func thorTakesOneColumn() {
+        // With the zoomed bars the keys give up 10 px of their height
+        let f = fit(thor)
+        #expect(f.layout == .oneColumn && f.keyWidth == 135 && f.keyHeight == 82 && !f.titleBesideSteps)
     }
 
-    @Test func retroidMiniTakesOneColumnAt100AndScrollsAbove() {
-        let f100 = fit(retroid, 1)
-        #expect(f100.layout == .oneColumn && f100.keyWidth == 136 && f100.titleBesideSteps)
-        #expect((64...74).contains(f100.keyHeight), "Retroid 100 keys \(f100.keyHeight)")
-        for s in [1.2, 1.3] {
-            let f = fit(retroid, s)
-            #expect(f.layout == .scroll && f.keyHeight == PinKey.height && !f.stepsAtEnd)
-        }
+    @Test func retroidMiniScrollsWithThePadSizedToTheArea() {
+        // With the zoomed bars one column no longer holds the keys over 64: the text scrolls beside the pad
+        let f = fit(retroid)
+        #expect(f.layout == .scroll && f.keyHeight >= PinStepSize.keyMin, "Retroid keys \(f.keyHeight)")
     }
 
     @Test func pocketMicroScrollsWithThePadSizedToTheArea() {
-        let f100 = fit(micro, 1)
-        #expect(f100.layout == .scroll && f100.keyHeight == 81 && f100.keyWidth == 120 && f100.boxGrid && !f100.stepsAtEnd)
-        let f120 = fit(micro, 1.2)
-        #expect(f120.keyHeight == 73 && f120.keyWidth == 108 && f120.stepsAtEnd)
-        let f130 = fit(micro, 1.3)
-        #expect(f130.keyHeight == 69 && f130.keyWidth == 102 && f130.stepsAtEnd)
+        let f = fit(micro)
+        #expect(f.layout == .scroll && f.keyHeight == 75 && f.keyWidth == 111 && f.boxGrid && !f.stepsAtEnd)
     }
 
     @Test func keysNeverGoUnder64AndTheChainHoldsInCzechAndGerman() {
-        for shape in [square, thor, micro, retroid] {
-            for s in scales {
+        for panel in [square, thor, micro, retroid] + standard.values {
+            for size in sizes {
                 for lang in [en, cs, de] {
-                    let f = fit(shape, s, lang)
-                    #expect(f.keyHeight >= PinStepSize.keyMin)
-                    #expect(f.layout != .today)
+                    let f = fit(panel, size, lang)
+                    #expect(f.keyHeight >= PinStepSize.keyMin, "\(panel) at \(size) keys \(f.keyHeight)")
                 }
             }
         }
+        for panel in [square, thor, micro, retroid] { for lang in [en, cs, de] { #expect(fit(panel, 1, lang).layout != .today) } }
         for lang in [cs, de] {
-            #expect(fit(thor, 1.2, lang).layout == .oneColumn)
-            #expect(fit(square, 1.2, lang).layout == .oneColumn)
-            #expect(fit(micro, 1.2, lang).layout == .scroll)
+            #expect(fit(thor, 1, lang).layout == .oneColumn)
+            #expect(fit(square, 1, lang).layout == .oneColumn)
+            #expect(fit(micro, 1, lang).layout == .scroll)
         }
     }
 
     @Test func pairingAndAnErrorLineStillFit() {
-        let pairing = fit(thor, 1.2, cs, status: "Párování…")
-        #expect(pairing.layout == .oneColumn && pairing.keyHeight >= PinStepSize.keyMin)
-        let error = fit(micro, 1.3, de, status: "Die Konsole hat nicht geantwortet.")
-        #expect(error.layout == .scroll && error.stepsAtEnd)
+        for size in sizes {
+            let pairing = fit(thor, size, cs, status: "Párování…")
+            #expect(pairing.keyHeight >= PinStepSize.keyMin, "thor at \(size) keys \(pairing.keyHeight)")
+            let error = fit(micro, size, de, status: "Die Konsole hat nicht geantwortet.")
+            #expect(error.keyHeight >= PinStepSize.keyMin, "micro at \(size) keys \(error.keyHeight)")
+        }
+        #expect(fit(thor, 1, cs, status: "Párování…").layout == .oneColumn)
+        #expect(fit(micro, 1, de, status: "Die Konsole hat nicht geantwortet.").layout == .scroll)
     }
 
     /// The iPhones in landscape (their stage, the sides of 120 and the sensor housing's insets) and Apple TV: every key keeps the
@@ -134,17 +129,19 @@ import Testing
             ("iPhone SE", Stage(size: CGSize(width: 667, height: 375))),
             ("Apple TV", Stage(size: CGSize(width: 1920, height: 1080), safeArea: Stage.tvTitleSafeArea)),
         ]
-        for s in scales {
+        let phone = PanelSize.mmPerPoint(.phone, model: "", pixelsPerPoint: 3)
+        for s in sizes {
             for (name, base) in stages {
+                // The iPhones with their physical size, Apple TV by the point rule
                 let stage = Stage(size: CGSize(width: base.width * base.scale, height: base.height * base.scale),
                                   safeArea: EdgeInsets(top: base.safe.top * base.scale, leading: base.safe.leading * base.scale,
                                                        bottom: base.safe.bottom * base.scale, trailing: base.safe.trailing * base.scale),
-                                  textScale: s, minimumText: 0)
+                                  sizing: StageSizing(mmPerPoint: name == "Apple TV" ? nil : phone, size: s), minimumText: 0)
                 let side = stage.compact ? Compact.side : 120
                 let width = stage.width - 2 * side - stage.safe.leading - stage.safe.trailing
                 let area = stage.contentArea().height
                 for lang in [en, cs, de] {
-                    let f = pinStepFit(width: width, height: area, texts: texts(lang, s))
+                    let f = pinStepFit(width: width, height: area, texts: texts(lang))
                     #expect(f.keyHeight >= PinStepSize.keyMin, "\(name) \(s)")
                     let columns = f.layout == .oneColumn ? 6 : 3
                     #expect(PinStepSize.padHeight(columns: columns, keyHeight: f.keyHeight) <= area + 0.5, "\(name) \(s) \(f.layout)")

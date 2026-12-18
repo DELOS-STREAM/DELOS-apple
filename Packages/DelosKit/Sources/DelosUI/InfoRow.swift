@@ -81,7 +81,7 @@ struct InfoRow<Facts: View, Tags: View>: View {
 
     var body: some View {
         let texts = PlaytimeTexts(playtime)
-        let block = above ? HomeCompact.blockHeight(stage.textScale) : height
+        let block = above ? HomeCompact.blockHeight : height
         Group {
             if above {
                 VStack(alignment: .leading, spacing: stage.px(HomeCompact.blockAboveGap)) {
@@ -160,10 +160,10 @@ private struct StatRow: View {
                 Eyebrow(text: texts.eyebrowTime, color: colors.accent)
                 HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
                     Text(parts.number)
-                        .font(DelosFonts.figtree(stage.tpx(30), .bold).monospacedDigit())
+                        .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())
                         .foregroundStyle(colors.text.color)
                     Text(parts.unit)
-                        .font(DelosFonts.figtree(stage.tpx(20), .semibold))
+                        .font(DelosFonts.figtree(stage.tpx(21), .semibold))
                         .foregroundStyle(colors.text2.color)
                 }
                 .frame(height: stage.tpx(StatLines.value))
@@ -173,7 +173,7 @@ private struct StatRow: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Eyebrow(text: texts.eyebrowLast, color: colors.text3)
                     Text(texts.last)
-                        .font(DelosFonts.figtree(stage.tpx(23), .semibold).monospacedDigit())
+                        .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
                         .foregroundStyle(colors.text2.color)
                         .frame(height: stage.tpx(StatLines.value))
                 }
@@ -187,7 +187,7 @@ private struct StatRow: View {
     }
 }
 
-/// The small-caps label over a stat (STREAMING TIME, LAST STREAMED): 13 px bold, tracked 0.16 em.
+/// The small-caps label over a stat (STREAMING TIME, LAST STREAMED): 14 px bold, tracked 0.16 em.
 struct Eyebrow: View {
     let text: String
     let color: RGBA
@@ -195,14 +195,14 @@ struct Eyebrow: View {
 
     var body: some View {
         Text(text)
-            .font(DelosFonts.figtree(stage.tpx(13), .bold))
-            .tracking(stage.tpx(13) * 0.16)
+            .font(DelosFonts.figtree(stage.tpx(14), .bold))
+            .tracking(stage.tpx(14) * 0.16)
             .foregroundStyle(color.color)
             .frame(height: stage.tpx(StatLines.eyebrow))
     }
 }
 
-/// The bar between the block's columns: 2 px wide, 38 px high (50 in the CJK languages, ``StatLines``) at the interface scale, the main color at 70 % fading out
+/// The bar between the block's columns: 2 px wide, 38 px high (50 in the CJK languages, ``StatLines``), the main color at 70 % fading out
 /// over 22 % at both ends.
 struct StatDivider: View {
     @Environment(\.delosColors) private var colors
@@ -223,9 +223,9 @@ struct StatDivider: View {
 /// are taller, so nothing is cut off (DELOS for Android #164), and the divider grows with them. Follows the app language.
 enum StatLines {
     static var tall: Bool { isTall(Bundle.module.preferredLocalizations.first ?? "en") }
-    static var eyebrow: Double { tall ? 19 : 14 }
-    static var value: Double { tall ? 39 : 30 }
-    /// The block's height at interface scale 1 (44 in the Latin languages).
+    static var eyebrow: Double { tall ? 20 : 15 }
+    static var value: Double { tall ? 40 : 31 }
+    /// The block's height (46 in the Latin languages).
     static var row: Double { eyebrow + value }
     static var bar: Double { tall ? 50 : 38 }
 

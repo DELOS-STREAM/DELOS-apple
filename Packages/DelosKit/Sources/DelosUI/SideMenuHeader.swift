@@ -68,10 +68,10 @@ struct SideMenuHeader: View {
                     Eyebrow(text: texts.eyebrowTime, color: colors.accent)
                     HStack(alignment: .firstTextBaseline, spacing: stage.px(8)) {
                         Text(texts.full.number)
-                            .font(DelosFonts.figtree(stage.tpx(30), .bold).monospacedDigit())
+                            .font(DelosFonts.figtree(stage.tpx(31), .bold).monospacedDigit())
                             .foregroundStyle(colors.text.color)
                         Text(texts.full.unit)
-                            .font(DelosFonts.figtree(stage.tpx(20), .semibold))
+                            .font(DelosFonts.figtree(stage.tpx(21), .semibold))
                             .foregroundStyle(colors.text2.color)
                     }
                     .frame(height: stage.tpx(StatLines.value))
@@ -80,7 +80,7 @@ struct SideMenuHeader: View {
                 VStack(alignment: .leading, spacing: stage.px(6)) {
                     Eyebrow(text: texts.eyebrowLast, color: colors.text3)
                     Text(texts.last)
-                        .font(DelosFonts.figtree(stage.tpx(23), .semibold).monospacedDigit())
+                        .font(DelosFonts.figtree(stage.tpx(24), .semibold).monospacedDigit())
                         .foregroundStyle(colors.text2.color)
                         .frame(height: stage.tpx(StatLines.value))
                 }
@@ -114,8 +114,8 @@ struct SideMenuHeader: View {
             let points = Double(stage.tpx(size))
             return (Double(DelosFonts.width(text, DelosFonts.figtreeFont(points, weight: weight))) + points * tracking * Double(text.count)) / k
         }
-        let time = max(w(texts.eyebrowTime, 13, 700, tracking: 0.16), w(texts.full.number, 30, 700) + 8 + w(texts.full.unit, 20, 600))
-        let last = max(w(texts.eyebrowLast, 13, 700, tracking: 0.16), w(texts.last, 23, 600))
+        let time = max(w(texts.eyebrowTime, 14, 700, tracking: 0.16), w(texts.full.number, 31, 700) + 8 + w(texts.full.unit, 21, 600))
+        let last = max(w(texts.eyebrowLast, 14, 700, tracking: 0.16), w(texts.last, 24, 600))
         // margin 12 + padding 24 on each side, the two gaps of 28 around the 2 px divider; +1 for rounding
         return 2 * (12 + 24) + time + 28 + 2 + 28 + last + 1
     }
@@ -133,11 +133,11 @@ struct SideMenuHeader: View {
                 Text(pc.state.label)
                     .foregroundStyle(colors.text3.color)
             }
-            .font(DelosFonts.figtree(stage.tpx(21)))
+            .font(DelosFonts.figtree(stage.tpx(22)))
             .lineLimit(1)
         } else {
             Text(L("shell_side_not_connected"))
-                .font(DelosFonts.figtree(stage.tpx(21)))
+                .font(DelosFonts.figtree(stage.tpx(22)))
                 .foregroundStyle(colors.text3.color)
                 .lineLimit(1)
         }

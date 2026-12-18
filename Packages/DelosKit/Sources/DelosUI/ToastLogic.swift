@@ -47,9 +47,9 @@ enum ToastKind: Sendable, CaseIterable {
 /// that tells more asks for more (``Toast/maxLines``).
 let toastMaxLines = 2
 
-/// The widest the text of a toast may be (stage pixels): 560 at the interface [scale], and never wider than the stage
-/// minus 360, so a 4:3 screen still has room for the icon block and the margins.
-func toastTextMaxWidth(stageWidth: Double, scale: Double = 1) -> Double { min(560 * scale, stageWidth - 360 * scale) }
+/// The widest the text of a toast may be (stage pixels): 560, and never wider than the stage minus 360, so a narrow stage
+/// still has room for the icon block and the margins (`toastTextMaxWidth`).
+func toastTextMaxWidth(stageWidth: Double) -> Double { min(560, stageWidth - 360) }
 
 /// Timings of the console toast that are not in ``Motion`` (`ToastTiming` of DELOS for Android; milliseconds, stage
 /// pixels, fractions).

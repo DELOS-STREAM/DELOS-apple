@@ -97729,6 +97729,201 @@
         }
       }
     },
+    "settings_native_interface_size_automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automaticky"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматично"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
+    "settings_native_interface_size_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automaticky nastaví rozhraní podle skutečné velikosti obrazovky, takže text je stejně velký na každém handheldu. Procenty celé rozhraní zmenšíš nebo zvětšíš; volba Automaticky ho vrátí zpět. Rozlišení streamu se nemění."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch passt die Oberfläche an die echte Größe deines Bildschirms an, damit Text auf jedem Handheld gleich groß ist. Mit einem Prozentwert wird die ganze Oberfläche kleiner oder größer; Automatisch setzt sie zurück. Die Stream-Auflösung bleibt unverändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic sizes the interface from your screen's real size, so text is as large on every handheld. Pick a percentage to make the whole interface smaller or larger; Automatic resets it. Stream resolution is unchanged."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático ajusta la interfaz al tamaño real de tu pantalla, para que el texto se vea igual de grande en cualquier dispositivo portátil. Elige un porcentaje para hacer toda la interfaz más pequeña o más grande; Automático la restablece. La resolución del stream no cambia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique adapte l’interface à la taille réelle de ton écran, pour que le texte ait la même taille sur chaque console portable. Choisis un pourcentage pour rendre toute l’interface plus petite ou plus grande ; Automatique la rétablit. La résolution du stream ne change pas."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「自動」では画面の実際の大きさに合わせてインターフェースを調整し、どの携帯機でも文字が同じ大きさになります。割合を選ぶとインターフェース全体を小さくまたは大きくできます。「自動」で元に戻ります。ストリームの解像度は変わりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동은 화면의 실제 크기에 맞춰 인터페이스를 조정해 어느 휴대용 기기에서나 글자 크기가 같아요. 비율을 고르면 인터페이스 전체를 작게 또는 크게 할 수 있고, 자동을 고르면 원래대로 돌아가요. 스트림 해상도는 바뀌지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático ajusta a interface ao tamanho real da sua tela, para que o texto fique do mesmo tamanho em qualquer portátil. Escolha uma porcentagem para deixar toda a interface menor ou maior; Automático a restaura. A resolução do stream não muda."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Автоматично» підлаштовує інтерфейс під справжній розмір екрана, щоб текст був однаковим на кожному портативному пристрої. Вибери відсоток, щоб зменшити або збільшити весь інтерфейс; «Автоматично» повертає його назад. Роздільність стріму не змінюється."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“自动”会根据屏幕的实际尺寸调整界面，让文字在每台掌机上都一样大。选择百分比可将整个界面调小或调大；选择“自动”即可恢复。串流分辨率不变。"
+          }
+        }
+      }
+    },
+    "settings_native_interface_size_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velikost rozhraní"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oberflächengröße"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface scale"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala de la interfaz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échelle de l’interface"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターフェースの拡大率"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터페이스 크기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala da interface"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Масштаб інтерфейсу"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面缩放"
+          }
+        }
+      }
+    },
     "settings_native_manage_devices_description": {
       "extractionState": "manual",
       "localizations": {
@@ -99350,136 +99545,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新下载所有图片素材"
-          }
-        }
-      }
-    },
-    "settings_native_scale_description": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mění velikost textu rozhraní, stavového řádku a nápověd tlačítek. Zvětši ji pro snazší čtení, nebo zmenši, aby se vše lépe vešlo na obrazovku. Rozlišení streamu se nemění."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ändert die Größe von Oberflächentext, Statusleiste und Tastenhinweisen. Vergrößere sie für bessere Lesbarkeit oder verkleinere sie, damit alles bequemer auf deinen Bildschirm passt. Die Stream-Auflösung bleibt unverändert."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes the size of interface text, the status bar and button hints. Increase it for easier reading or reduce it to fit more comfortably on your screen. Stream resolution is unchanged."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambia el tamaño del texto de la interfaz, la barra de estado y las indicaciones de botones. Auméntalo para leer mejor o redúcelo para que todo quepa con más comodidad en tu pantalla. La resolución del stream no cambia."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifie la taille du texte de l'interface, de la barre d'état et des indications de boutons. Augmente-la pour lire plus facilement ou réduis-la pour un affichage plus confortable sur ton écran. La résolution du stream ne change pas."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "インターフェースの文字、ステータスバー、ボタンヒントのサイズを変更します。読みやすくするには大きく、画面に収まりやすくするには小さくしてください。ストリームの解像度は変わりません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "인터페이스 텍스트, 상태 표시줄, 버튼 힌트의 크기를 바꿔요. 읽기 쉽게 키우거나 화면에 더 편하게 맞도록 줄여 보세요. 스트림 해상도는 바뀌지 않아요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Altera o tamanho do texto da interface, da barra de status e das dicas de botões. Aumente para facilitar a leitura ou reduza para caber melhor na sua tela. A resolução do stream não muda."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Змінює розмір тексту інтерфейсу, рядка стану й підказок кнопок. Збільш для зручнішого читання або зменш, щоб усе краще вміщалося на екрані. Роздільність стріму не змінюється."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更改界面文字、状态栏和按键提示的大小。调大便于阅读，调小可让内容更好地适应屏幕。串流分辨率不变。"
-          }
-        }
-      }
-    },
-    "settings_native_scale_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velikost rozhraní"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oberflächengröße"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Interface scale"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escala de la interfaz"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Échelle de l’interface"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "インターフェースの拡大率"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "인터페이스 크기"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escala da interface"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Масштаб інтерфейсу"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "界面缩放"
           }
         }
       }
@@ -152142,6 +152207,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "欢迎来到"
+          }
+        }
+      }
+    },
+    "update_card_percent": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d %%"
           }
         }
       }

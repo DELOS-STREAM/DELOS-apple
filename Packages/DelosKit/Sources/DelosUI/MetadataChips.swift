@@ -26,9 +26,9 @@ struct InfoPill: View {
                         .padding(.horizontal, stage.px(12))
                 }
                 HStack(spacing: stage.px(8)) {
-                    SymbolView(symbol: entry.icon, size: 22, color: icon)
+                    SymbolView(symbol: entry.icon, size: 23, color: icon)
                     Text(entry.label)
-                        .font(DelosFonts.figtree(stage.tpx(19)))
+                        .font(DelosFonts.figtree(stage.tpx(20)))
                         .foregroundStyle(text.color)
                         .lineLimit(1)
                 }
@@ -112,9 +112,9 @@ struct NativeHDRChip: View {
     var body: some View {
         let indigo = Color(.sRGB, red: 0x63 / 255, green: 0x66 / 255, blue: 0xF1 / 255)
         HStack(spacing: stage.px(8)) {
-            SymbolView(symbol: Symbols.hdrOn, size: 22, color: RGBA(red: 1, green: 1, blue: 1))
+            SymbolView(symbol: Symbols.hdrOn, size: 23, color: RGBA(red: 1, green: 1, blue: 1))
             Text("HDR")
-                .font(DelosFonts.figtree(stage.tpx(19)))
+                .font(DelosFonts.figtree(stage.tpx(20)))
                 .foregroundStyle(.white)
         }
         .padding(.horizontal, stage.px(16))

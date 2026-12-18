@@ -226,7 +226,7 @@ enum RowPopoverLayout {
     static let valueInset = 360.0
     /// The tip never comes closer than this to the row's left edge, and a flipped card's tip lies this far inside the row's right edge.
     static let minTipInset = 120.0, flipTipInset = 120.0
-    /// The gap the card keeps to the stage's sides; above and below it stays in the content area (``ContextMenuLayout/area(stageHeight:textScale:safeTop:safeBottom:)``,
+    /// The gap the card keeps to the stage's sides; above and below it stays in the content area (``ContextMenuLayout/area(stageHeight:safeTop:safeBottom:)``,
     /// RowPickerLogic.kt · PickerLayout), so a long list scrolls inside it.
     static let sideMargin = 24.0
 

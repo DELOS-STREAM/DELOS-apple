@@ -262,7 +262,7 @@ enum StreamMenuLayout {
     /// The gap between two pills of Send keys and Commands: like the rows, their plate lies inside them and they do not
     /// grow, so the clearance is enough; 14 keeps the prototype's look.
     static let pillGap = 14.0
-    static let rowSize = 24.0
+    static let rowSize = 25.0
     static let rowIcon = 32.0
     static let rowIconColumn = 56.0
     static let rowColumnGap = 14.0
@@ -274,7 +274,7 @@ enum StreamMenuLayout {
     static let knob = 32.0
     static let numberMinWidth = 104.0
     static let choiceValueMinWidth = 170.0
-    static let helpSize = 22.0
+    static let helpSize = 24.0
     static let helpLineHeight = 1.4
 
     /// The popover's width: wide enough for its rows. More and the pages it opens share one width.
@@ -301,10 +301,11 @@ enum StreamMenuLayout {
         min(max(anchorX - left, caretMinInset), max(width - caretMinInset, caretMinInset))
     }
 
-    /// The lines the popover's help text reserves: 2 at the normal text scale, 3 from 1.15 up.
-    static func helpLines(textScale: Double) -> Int { textScale > 1.15 ? 3 : 2 }
+    /// The lines the popover's help text reserves (`HELP_LINES`).
+    static let helpLines = 2
 
-    static func helpHeight(textScale: Double) -> Double { helpSize * textScale * helpLineHeight * Double(helpLines(textScale: textScale)) }
+    /// The height of the popover's help box (`popoverHelpHeight`).
+    static let helpHeight = helpSize * helpLineHeight * Double(helpLines)
 
     /// The height of [rows] rows with the gaps between them.
     static func rowsHeight(_ rows: Int) -> Double {
@@ -312,12 +313,12 @@ enum StreamMenuLayout {
     }
 
     /// The card's height with [rows] rows when nothing scrolls, caret excluded.
-    static func naturalHeight(rows: Int, textScale: Double) -> Double {
-        popoverPaddingY + popoverHead + popoverGapAfterHead + rowsHeight(rows) + popoverHelpGap + helpHeight(textScale: textScale) + popoverPaddingBottom
+    static func naturalHeight(rows: Int) -> Double {
+        popoverPaddingY + popoverHead + popoverGapAfterHead + rowsHeight(rows) + popoverHelpGap + helpHeight + popoverPaddingBottom
     }
 
-    /// The caption's box is this many lines tall at the current text scale: it never grows, nothing scrolls.
-    static func captionHeight(textScale: Double) -> Double { captionSize * textScale * captionLineHeight * Double(captionLines) }
+    /// The caption's box is this many lines tall: it never grows, nothing scrolls.
+    static let captionHeight = captionSize * captionLineHeight * Double(captionLines)
 
     /// The tallest the card may be on a stage [stageHeight] high: from its bottom edge (``popoverBottom`` and the caret
     /// above the stage's bottom, lifted by [lift]) up to the margin below the stage's top.
@@ -351,7 +352,7 @@ struct DockGeometry: Equatable, Sendable {
     func tileCenter(_ index: Int) -> Double { (scrolls ? Self.scrollSide : (width - rowWidth) / 2) + StreamDockLayout.tileLeft(index) + StreamDockLayout.tile / 2 }
 }
 
-/// How a tile's label is set under its tile (Android StreamMenuLayout.kt `DockLabelFit`): [width] stage px (at the interface scale)
+/// How a tile's label is set under its tile (Android StreamMenuLayout.kt `DockLabelFit`): [width] stage px
 /// and [lines]. [broken]: the label had to be narrower than its longest word; it is set at [width] and broken there, with an
 /// ellipsis only where even two lines do not hold it.
 struct DockLabelFit: Equatable, Sendable {
@@ -491,7 +492,7 @@ enum DockLabels {
         }
     }
 
-    /// Each of [labels] set under its tile, measured with the label's font (Figtree SemiBold at the label size and the interface scale).
+    /// Each of [labels] set under its tile, measured with the label's font (Figtree SemiBold at the label size).
     @MainActor static func fits(_ labels: [String], stage: Stage) -> [DockLabelFit] {
         let font = DelosFonts.figtreeFont(stage.tpx(StreamDockLayout.labelSize), weight: 600)
         let width = { (text: String) in Double(DelosFonts.width(text, font)) / stage.scale }

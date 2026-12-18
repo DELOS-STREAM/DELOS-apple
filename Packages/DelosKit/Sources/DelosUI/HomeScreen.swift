@@ -29,16 +29,15 @@ enum HomeContent: Equatable {
 }
 
 /// Where the 16:9 home's title box, info row and covers stand, stage pixels (`HomeStandardInfo.kt · HomeStandard` of DELOS for
-/// Android; the wide and tall stages share its numbers), interface scale [scale] zooming the texts and the bars: the covers' row at
-/// the bottom of the content area (its focused ring ``ScreenInsets/gapBottom`` above the hint glyphs, docs/DESIGN_SYSTEM.md L1), the
+/// Android; the wide and tall stages share its numbers): the covers' row at the bottom of the content area (its focused ring ``ScreenInsets/gapBottom`` above the hint glyphs, docs/DESIGN_SYSTEM.md L1), the
 /// info row ``infoRingGap`` above the focused cover's ring, and the title box of up to ``titleBoxMax`` (a 180 px logo with 10 px of
 /// air) centred in the room between the status bar's visible content and the row, at least ``ScreenInsets/gapTop`` from both.
 ///
-/// Where that box is lower than the title needs (``titleNeed(_:)``: a low wide stage, a large interface size), the gap under the title
+/// Where that box is lower than the title needs (``titleNeed``: a low wide stage), the gap under the title
 /// gives way first (U2, owner 2026-12-15; prototype `build/home-info-proto`; ``inkCentred``): the box grows to what the title needs at its
 /// full size, stays ``ScreenInsets/gapTop`` under the bar, and the gap to the info row shrinks down to ``HomeCompact/gapTitle``; the info
-/// row and the covers stay where they are (16:9 at 120 and 130 %, 20:9 at 100 %). Only where even that floor leaves too little room the
-/// title and the info row share one band (B+, 20:9 at 120 and 130 %; ``beside``): the title left, the info row in its two-line form (the
+/// row and the covers stay where they are (20:9). Only where even that floor leaves too little room the title and the info row share
+/// one band (B+; ``beside``): the title left, the info row in its two-line form (the
 /// streaming time over the badges) beside it, centred on each other, their block starting at ``titleTop``. The title never shrinks.
 struct HomeLayout: Equatable {
     let titleTop: Double
@@ -57,7 +56,7 @@ struct HomeLayout: Equatable {
     /// The widest a logo gets, and a text title beside the info row (B+; `TITLE_MAX_BESIDE`).
     static let titleMaxBeside = 900.0
 
-    /// The text title's size at interface scale 1: a name over 13 letters is smaller, over 22 smaller still (a compact stage's set is
+    /// The text title's size: a name over 13 letters is smaller, over 22 smaller still (a compact stage's set is
     /// smaller; `HomeStandard.titleSize`).
     static func titleSize(_ name: String, compact: Bool) -> Double {
         switch name.count {
@@ -75,7 +74,7 @@ struct HomeLayout: Equatable {
     /// from the bundled font: H 0.750, l 0.770 over the baseline, g 0.181 under it. The breakpoint uses the font, never the game's
     /// name, so the layout does not jump while browsing (`TITLE_INK`).
     static let titleInk = 0.951
-    /// The full-size title's size at interface scale 1 (a name over 13 letters is smaller, still within this).
+    /// The full-size title's size (a name over 13 letters is smaller, still within this).
     static let titleSize = 84.0
     /// How far a title line centred on its box sits lower than its ink centred there, per pixel of its size: the line's middle
     /// (ascent 0.995, descent 0.245) is 0.0805 under the ink's (0.770 / 0.181). U2 and B+ lift the line by it (`TITLE_INK_SHIFT`).
@@ -83,8 +82,8 @@ struct HomeLayout: Equatable {
     /// B+: between the title and the info row beside it.
     static let besideGap = 48.0
 
-    /// What a title box must hold at [scale]: the title font's ink and a logo's ``logoPad`` above and below it.
-    static func titleNeed(_ scale: Double) -> Double { titleInk * titleSize * scale + 2 * logoPad }
+    /// What a title box must hold: the title font's ink and a logo's ``logoPad`` above and below it (`TITLE_NEED`).
+    static let titleNeed = titleInk * titleSize + 2 * logoPad
     /// The air between the info row and the focused cover's ring (never under ``HomeCompact/gapChips``).
     static let infoRingGap = 44.0
     static let coverHeight = HomeCompact.coverHeight
@@ -92,46 +91,46 @@ struct HomeLayout: Equatable {
     static func ringReach(_ height: Double) -> Double { HomeCompact.ringReach(height) }
 
     /// The row keeps its distance from the bottom of the stage on every stage height (owner's rule, 2026-11-16: the row is always
-    /// at the bottom with the same margin): the focused cover's ring ends at the content area's bottom, which the hint bar, the
-    /// interface scale and the cutout ([safeBottom]) move. On a taller stage (a 4:3 tablet is 1920 × 1440) the room above it grows
+    /// at the bottom with the same margin): the focused cover's ring ends at the content area's bottom, which the hint bar and the
+    /// cutout ([safeBottom]) move. On a taller stage (a 4:3 tablet is 1920 × 1440) the room above it grows
     /// and the title is centred in it.
-    static func rowTop(scale: Double, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
-        stageHeight - ScreenInsets.footerContent(.hintBar, textScale: scale, safeBottom: safeBottom) - ScreenInsets.gapBottom
+    static func rowTop(stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
+        stageHeight - ScreenInsets.footerContent(.hintBar, safeBottom: safeBottom) - ScreenInsets.gapBottom
             - ringReach(coverHeight) - coverHeight - rowPad
     }
 
     /// Where the focused cover's ring begins (its growth and the 10 px ring included).
-    static func ringTop(scale: Double, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
-        rowTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) + rowPad - ringReach(coverHeight)
+    static func ringTop(stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
+        rowTop(stageHeight: stageHeight, safeBottom: safeBottom) + rowPad - ringReach(coverHeight)
     }
 
     /// Where the info row begins.
-    static func infoTop(scale: Double, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
-        ringTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) - infoRingGap - HomeCompact.blockHeight(scale)
+    static func infoTop(stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
+        ringTop(stageHeight: stageHeight, safeBottom: safeBottom) - infoRingGap - HomeCompact.blockHeight
     }
 
     /// The band of variant B: from the content area's top (``ScreenInsets/gapTop`` under the status bar) to ``infoRingGap`` above the
     /// focused cover's ring.
-    static func band(scale: Double, safeTop: Double = 0, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
-        ringTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) - infoRingGap
-            - ScreenInsets.headerContent(.statusBar, textScale: scale, safeTop: safeTop) - ScreenInsets.gapTop
+    static func band(safeTop: Double = 0, stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
+        ringTop(stageHeight: stageHeight, safeBottom: safeBottom) - infoRingGap
+            - ScreenInsets.headerContent(.statusBar, safeTop: safeTop) - ScreenInsets.gapTop
     }
 
-    /// The layout at the interface scale [scale]; [safeTop] and [safeBottom] are the display cutout.
-    init(scale: Double, safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight, safeBottom: Double = 0) {
-        let statusBottom = ScreenInsets.headerContent(.statusBar, textScale: scale, safeTop: safeTop)
-        let room = Self.infoTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) - statusBottom
-        coverTop = Self.rowTop(scale: scale, stageHeight: stageHeight, safeBottom: safeBottom) + Self.rowPad
+    /// The layout; [safeTop] and [safeBottom] are the display cutout.
+    init(safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight, safeBottom: Double = 0) {
+        let statusBottom = ScreenInsets.headerContent(.statusBar, safeTop: safeTop)
+        let room = Self.infoTop(stageHeight: stageHeight, safeBottom: safeBottom) - statusBottom
+        coverTop = Self.rowTop(stageHeight: stageHeight, safeBottom: safeBottom) + Self.rowPad
         // The box keeps its size unless the room is smaller than it and the content area's gap on both sides (L1); a smaller box
         // shrinks the logo (L7). Today's layout stays wherever its box holds the title (L6)
         let box = max(min(Self.titleBoxMax, room - 2 * ScreenInsets.gapTop), 0)
-        let need = Self.titleNeed(scale)
+        let need = Self.titleNeed
         if box >= need - 0.01 {
             let gap = (room - box) / 2
             titleTop = statusBottom + gap
             titleBox = box
             titleGap = gap
-            infoHeight = HomeCompact.blockHeight(scale)
+            infoHeight = HomeCompact.blockHeight
             beside = false
             inkCentred = false
             return
@@ -142,15 +141,15 @@ struct HomeLayout: Equatable {
             titleTop = statusBottom + ScreenInsets.gapTop
             titleBox = need
             titleGap = under
-            infoHeight = HomeCompact.blockHeight(scale)
+            infoHeight = HomeCompact.blockHeight
             beside = false
             inkCentred = true
             return
         }
         // B+: the title box as tall as the band (up to titleBoxMax) and centred in it, the two-line info row centred on the box
-        let band = Self.band(scale: scale, safeTop: safeTop, stageHeight: stageHeight, safeBottom: safeBottom)
+        let band = Self.band(safeTop: safeTop, stageHeight: stageHeight, safeBottom: safeBottom)
         let besideBox = max(min(Self.titleBoxMax, band), 0)
-        let info = HomeCompact.infoHeight(scale: scale, above: true)
+        let info = HomeCompact.infoHeight(above: true)
         let boxTop = statusBottom + ScreenInsets.gapTop + (band - besideBox) / 2
         let top = boxTop - (max(besideBox, info) - besideBox) / 2
         titleTop = top

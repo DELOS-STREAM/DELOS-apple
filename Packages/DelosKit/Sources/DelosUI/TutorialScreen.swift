@@ -550,7 +550,7 @@ struct TutorialScreen: View {
             [stepHint(kind: kind), continueHint(continueLabel)].compactMap { $0 } + wayHints
         }
         if let list {
-            // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.pageHintBar holds its height
+            // Zoomed like the shell's hint bar (BarZoom), so ScreenFooter.pageHintBar holds its height
             PageHintBar(hints: ShellHints.adapt(list, to: kind, remote: ControllerGlyphs.shared.remote)) { hint in
                 switch hint.label {
                 case skipAllLabel: skipAll()
@@ -709,18 +709,17 @@ private struct TutorialInputPage: View {
         let text = textHeight
         let preferStack = stage.compact && TutorialInputFit.preferStack(width: stage.width, height: stage.height)
         if !stage.compact && !preferStack {
-            // The icon is a glyph: it grows with the interface size like text
-            let row = TutorialInputFit.fit(areaTop: area.top, areaHeight: areaHeight, text: text, icon: TutorialInputFit.cardIcon * stage.textScale) { w in
+            let row = TutorialInputFit.fit(areaTop: area.top, areaHeight: areaHeight, text: text, icon: TutorialInputFit.cardIcon) { w in
                 choices.map { height($0.title, titleFont, width: w) + TutorialInputFit.textGap + height($0.note, noteFont, width: w) }.max() ?? 0
             }
             // A row card's text column must hold each title's widest word (a title never breaks inside a word): where one does not
             // fit, the cards stack instead (L6)
             let textWidth = TutorialInputFit.cardWidth * row.card - 2 * TutorialInputFit.cardPadding * row.card
-                - TutorialInputFit.cardIcon * stage.textScale * row.icon - TutorialInputFit.iconGap
+                - TutorialInputFit.cardIcon * row.icon - TutorialInputFit.iconGap
             let titlesFit = choices.allSatisfy { TutorialInputFit.titleFits($0.title, room: textWidth) { width($0, titleFont) } }
             if row.block >= 1, TutorialInputFit.rowFits(count: choices.count, card: row.card, width: areaWidth), titlesFit { return .row(row) }
         }
-        let icon = TutorialInputFit.stackIcon * stage.textScale
+        let icon = TutorialInputFit.stackIcon
         let badgeSizes = choices.map { $0.badge.map { TutorialChoiceCard.badgeSize($0, stage) } }
         func texts(_ w: Double, brief: Bool) -> [TutorialInputFit.StackText] {
             choices.enumerated().map { i, card in

@@ -143,13 +143,11 @@ import Testing
         #expect(N.scrollTarget(header: false, sectionTop: 4900, sectionHeight: 300, itemTop: 4900, itemHeight: 76, viewport: 1080, maximum: 4000, current: 0, anchor: 168) == 4000)
     }
 
-    /// Android audit P2 #6: a section rested 132 px under the top, inside the 64 px gap under the status bar at 120 %; it rests at
-    /// the content area's top now, at every interface size.
+    /// Android audit P2 #6: a section rested 132 px under the top, inside the 64 px gap under the status bar; it rests at the content
+    /// area's top now, the zoomed status bar counted (BarZoom).
     @Test func aSectionRestsAtTheContentAreasTop() {
-        for s in [1.0, 1.2, 1.3] {
-            let stage = Stage(size: CGSize(width: 1920, height: 1080), textScale: s)
-            #expect(abs(OverviewNavigation.sectionAnchor(stage) - ((104 - 10) * s + 64)) < 0.01)
-        }
+        let stage = Stage(size: CGSize(width: 1920, height: 1080))
+        #expect(abs(OverviewNavigation.sectionAnchor(stage) - ((104 - 10) * BarZoom.defaultFactor + 64)) < 0.01)
     }
 
     /// Android OverviewHeaderFit's compact sections: the page's width decides, 16:9's page keeps today's sections.

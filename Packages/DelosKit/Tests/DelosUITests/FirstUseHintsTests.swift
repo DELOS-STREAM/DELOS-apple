@@ -78,14 +78,21 @@ import Testing
 }
 
 /// Where the hints stand and how their caret is drawn (Android `TutorialRemasterFitTest`): every hint stays in its content area and off
-/// its anchor, on 16:9, Thor and 1:1 at 100 / 120 / 130 %; the caret is one outline inside the hint.
+/// its anchor, on 16:9, Thor and 1:1 at every interface size; the caret is one outline inside the hint.
 @Suite struct HintLayoutTests {
-    private let shapes: [(name: String, width: Double, height: Double)] = [("16:9", 1920, 1080), ("Thor", 1098.6, 956.8), ("1:1", 1050.7, 1050.7)]
+    private var shapes: [(name: String, width: Double, height: Double)] {
+        [TestPanels.odin, TestPanels.thor, TestPanels.square].flatMap { panel in
+            TestPanels.sizes.map { size -> (name: String, width: Double, height: Double) in
+                let stage = panel.stage(size)
+                return ("\(panel) at \(size)", stage.width, stage.height)
+            }
+        }
+    }
 
     @Test func everyHintStaysInItsContentAreaAndOffItsAnchor() {
         for shape in shapes {
-            for s in [1.0, 1.2, 1.3] {
-                let area = ContentArea(stageHeight: shape.height, textScale: s, safeTop: 0, safeBottom: 0, header: .statusBar, footer: .hintBar)
+            do {
+                let area = ContentArea(stageHeight: shape.height, safeTop: 0, safeBottom: 0, header: .statusBar, footer: .hintBar)
                 let bottom = shape.height - area.bottom
                 // A focused cover at the row's start (Home), the stream menu's Upscaler tile, the Game info cue
                 let anchors = [HintBox(left: 150, top: bottom - 360, right: 450, bottom: bottom),
@@ -94,10 +101,10 @@ import Testing
                 for anchor in anchors {
                     for place in [HintPlace.bottom, .topStart, .aboveEnd(anchor), .above(anchor)] {
                         let width = min(HintLayout.width(place, stageWidth: shape.width, safeLeft: 0, safeRight: 0), HintSize.maxWidth)
-                        let height = (2 * 25 * 1.35 + 16 * 1.2 + 34) * s + 36 + HintSize.caret / 2
+                        let height = 2 * 25 * 1.35 + 16 * 1.2 + 34 + 36 + HintSize.caret / 2
                         let box = HintLayout.place(place, stageWidth: shape.width, areaTop: area.top, areaBottom: bottom, safeLeft: 0, safeRight: 0,
                                                    hintWidth: width, hintHeight: height)
-                        let at = "\(shape.name) \(Int(s * 100)) % \(place)"
+                        let at = "\(shape.name) \(place)"
                         #expect(box.left >= HintSize.side - 0.01 && box.right <= shape.width - HintSize.side + 0.01, "\(at)")
                         #expect(box.top >= area.top - 0.01 && box.bottom <= bottom + 0.01, "\(at)")
                         if case .bottom = place { continue }

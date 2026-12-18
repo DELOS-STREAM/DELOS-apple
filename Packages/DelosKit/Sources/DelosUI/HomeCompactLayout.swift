@@ -4,7 +4,7 @@ import Foundation
 /// stage's top: the status bar, the title (or logo) box, the info row (the badges, scrolling, with the streaming-time block
 /// at its start; on a very narrow stage the block stands above the badges), the covers and the hint bar, with the gaps
 /// between them. The title box is centred between the status bar and the info row: ``statusGap`` and ``titleGap`` are
-/// equal. ``HomeCompact/layout(stageWidth:stageHeight:scale:safeTop:safeBottom:)`` computes it; pure.
+/// equal. ``HomeCompact/layout(stageWidth:stageHeight:safeTop:safeBottom:)`` computes it; pure.
 struct HomeCompactLayout: Equatable {
     /// The covers' scale against the prototype's 300 × 450 (the wide first one 988 × 450).
     let coverScale: Double
@@ -54,7 +54,8 @@ enum HomeCompact {
     /// The air between the block and the first badge, and the least visible room of the badges beside the block.
     static let blockGapX = 30.0, minBadgesWidth = 160.0
 
-    /// The widest the full block gets at interface scale 1; with the two above it decides ``blockAbove(areaWidth:scale:)``.
+    /// The widest the full block gets (a long Czech value with a relative week); with the two above it decides
+    /// ``blockAbove(areaWidth:)``.
     static let blockWidest = 460.0
 
     /// On a very narrow stage the block stands above the badges, this far from them.
@@ -88,25 +89,25 @@ enum HomeCompact {
     /// The peeking cover ends this far from the stage's right edge (inside the fade).
     static let peekEdge = 24.0
 
-    /// The info row at interface scale [scale] (its texts grow with it).
-    static func blockHeight(_ scale: Double) -> Double { StatLines.row * scale }
+    /// The info row's height.
+    static var blockHeight: Double { StatLines.row }
 
     /// The room the badges need next to the block's widest form and its gap.
-    static func besideWidth(_ scale: Double) -> Double { blockWidest * scale + blockGapX + minBadgesWidth }
+    static let besideWidth = blockWidest + blockGapX + minBadgesWidth
 
     /// Whether the info area [areaWidth] wide is too narrow for the block beside the badges.
-    static func blockAbove(areaWidth: Double, scale: Double) -> Bool { areaWidth < besideWidth(scale) }
+    static func blockAbove(areaWidth: Double) -> Bool { areaWidth < besideWidth }
 
-    /// The room one row of chips takes at interface scale [scale].
-    static func chipRowHeight(_ scale: Double) -> Double { chipPadding + chipLine * scale }
+    /// The room one row of chips takes.
+    static let chipRow = chipPadding + chipLine
 
     /// The height of the info row: the block's, or with the block above the badges the block, ``blockAboveGap`` and a row of badges.
-    static func infoHeight(scale: Double, above: Bool) -> Double {
-        blockHeight(scale) + (above ? blockAboveGap + chipRowHeight(scale) : 0)
+    static func infoHeight(above: Bool) -> Double {
+        blockHeight + (above ? blockAboveGap + chipRow : 0)
     }
 
     /// The room two rows of badges took before the info row (the badges used to wrap), 6 px apart.
-    static func twoRowsHeight(_ scale: Double) -> Double { 2 * chipRowHeight(scale) + 6 }
+    static let twoRowsHeight = 2 * chipRow + 6
 
     /// How far the ring of a focused cover [height] high reaches above and below it.
     static func ringReach(_ height: Double) -> Double { height * (focusScale - 1) / 2 + ring * focusScale }
@@ -135,25 +136,22 @@ enum HomeCompact {
         return min(widest(coverGap, 0), widest(2 * growth, 2 * ringReach + FocusSpacing.clearance), widest(growth, ringReach + FocusSpacing.air))
     }
 
-    /// The layout on a stage [stageWidth] × [stageHeight] at interface scale [scale], [safeTop] and [safeBottom] being the
-    /// display cutout. The cover height is the smallest of what the height leaves after the comfortable gaps (after the
+    /// The layout on a stage [stageWidth] × [stageHeight], [safeTop] and [safeBottom] being the display cutout. The cover height is the smallest of what the height leaves after the comfortable gaps (after the
     /// least gaps below ``floorScale``), 0.40 of the stage's height and ``widthScale(stageWidth:)``; what is left over then
     /// widens the title box (up to ``titleBoxMax``) and is shared between the gaps by ``shareStatus`` : ``shareChips`` :
     /// ``shareHint``.
-    static func layout(stageWidth: Double, stageHeight: Double, scale: Double = 1, safeTop: Double = 0, safeBottom: Double = 0) -> HomeCompactLayout {
+    static func layout(stageWidth: Double, stageHeight: Double, safeTop: Double = 0, safeBottom: Double = 0) -> HomeCompactLayout {
         // The bars' visible content, which the gaps are measured from
-        let statusBottom = ScreenInsets.headerContent(.statusBar, textScale: scale, safeTop: safeTop)
-        let hintTop = stageHeight - ScreenInsets.footerContent(.hintBar, textScale: scale, safeBottom: safeBottom)
+        let statusBottom = ScreenInsets.headerContent(.statusBar, safeTop: safeTop)
+        let hintTop = stageHeight - ScreenInsets.footerContent(.hintBar, safeBottom: safeBottom)
         let room = hintTop - statusBottom
-        let above = blockAbove(areaWidth: stageWidth - 2 * side, scale: scale)
-        let info = infoHeight(scale: scale, above: above)
-        let titleMin = titleMin * scale
-        let titleMax = max(titleMax, titleMin)
+        let above = blockAbove(areaWidth: stageWidth - 2 * side)
+        let info = infoHeight(above: above)
         // Everything but the cover and the part of its ring that grows with it
         let fixed = gapStatus + titleMin + gapTitle + info + gapChips + gapHint + 2 * ring * focusScale
         let byHeight = (room - fixed) / focusScale / coverHeight
         // The same with the logo's comfortable box and comfortable gaps, still counting the two rows the badges took before
-        let comfortable = gapStatus + titleMax + gapTitle + max(info, twoRowsHeight(scale)) + comfortChips + comfortHint + 2 * ring * focusScale
+        let comfortable = gapStatus + titleMax + gapTitle + max(info, twoRowsHeight) + comfortChips + comfortHint + 2 * ring * focusScale
         let byComfort = (room - comfortable) / focusScale / coverHeight
         let byShare = stageHeight * maxHeightShare / coverHeight
         let coverScale = max(min(byShare, widthScale(stageWidth: stageWidth), byComfort), max(min(floorScale, byHeight), hardFloor))
@@ -163,7 +161,7 @@ enum HomeCompact {
         var statusGap = gapStatus, titleGap = gapTitle, chipsGap = gapChips, hintGap = gapHint
         var title = titleMin
         if left > 0 {
-            let grow = min(left, max(titleBoxMax, titleMin) - titleMin)
+            let grow = min(left, titleBoxMax - titleMin)
             title += grow
             left -= grow
             // The title stays centred: the gap above it and the one under it grow by the same
@@ -173,7 +171,7 @@ enum HomeCompact {
             chipsGap += left * shareChips / shares
             hintGap += left * shareHint / shares
         } else if left < 0 {
-            // Not even the floor fits (a tiny stage at a large interface scale): the gaps inside the block give way, the one under
+            // Not even the floor fits (a tiny stage): the gaps inside the block give way, the one under
             // the title first, then the one above the covers. The gaps to the bars stay (L1): what still does not fit needs a layout
             // variant (L6)
             var over = -left

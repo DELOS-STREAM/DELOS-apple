@@ -295,9 +295,9 @@ enum StatusBarLayout {
     static let minGap = 24.0
 
     /// Where the bar's content starts from the stage's edge (the DELOS logo's left edge, the clock's right edge), stage pixels:
-    /// ``side`` zoomed with the interface size like the whole bar (``ZoomedBar``) and the cutout on that side (Android
+    /// ``side`` zoomed with the bar (``BarZoom``) and the cutout on that side (Android
     /// `StatusBarLayout.edge`).
-    static func edge(textScale: Double, safe: Double) -> Double { side * textScale + safe }
+    static func edge(safe: Double) -> Double { side * BarZoom.factor + safe }
     /// A navigation button on a compact stage (64 elsewhere) and the pill's padding.
     static let navButton = 56.0
     static let navPadding = 8.0
