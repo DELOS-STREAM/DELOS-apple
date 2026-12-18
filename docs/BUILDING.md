@@ -146,7 +146,9 @@ on a GitHub macOS runner: `tools/ci-testflight-internal.sh` builds iOS and tvOS,
 re-signs (`resign-ipa.sh`) and uploads with the API key, build number `<base>.<1000 + run number>`. The builds go to the internal
 testers only (the internal group's automatic distribution); external testers and releases stay with `release-testflight.sh`.
 Secrets of the `testflight` environment (only the `release/testflight` branch may use them): `DIST_P12_BASE64`, `DIST_P12_PASSWORD`,
-`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DELOS_METADATA_URL`. A team member without a Mac pushes to `release/testflight` to get a build.
+`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DELOS_METADATA_URL`. A team member without a Mac starts a build with a merge
+commit whose message has no `[skip ci]` (GitHub skips a push whose head commit has it, and every ordinary commit carries it):
+`git switch release/testflight && git merge --no-ff <branch> -m "build: internal TestFlight of <branch>" && git push`.
 
 **Build number.** Every upload of one version needs a new `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`: the release's
 `MAJOR*10000 + MINOR*100 + PATCH` (10700), then 10700.1, 10700.2 for later builds of the same version.
