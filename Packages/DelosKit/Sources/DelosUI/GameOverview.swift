@@ -407,12 +407,14 @@ struct GameOverview: View {
                 onClose()
             }
         }
-        // The page fades out under the status bar and at the bottom (`.a-view`'s mask); the top's 70 / 140 px follow the status
-        // bar's zoom and start below a top cutout, so scrolled content never shows behind the larger bar (GameOverview.kt `pageFade`)
+        // The page fades out under the status bar and at the bottom (`.a-view`'s mask): clear to the zoomed bar's lowest visible
+        // pixel, solid from the content area's top, so scrolled content never shows behind the bar at any interface size
+        // (GameOverview.kt `pageFade`)
         .mask {
             GeometryReader { proxy in
                 let h = max(proxy.size.height, 1)
-                let clearTop = stage.safe.top + 70 * BarZoom.factor, solidTop = stage.safe.top + 140 * BarZoom.factor
+                let clearTop = ScreenInsets.headerContent(.statusBar, safeTop: stage.safe.top)
+                let solidTop = stage.contentArea(.statusBar, .hintBar).top
                 LinearGradient(stops: [
                     .init(color: .clear, location: 0), .init(color: .clear, location: stage.px(clearTop) / h),
                     .init(color: .black, location: stage.px(solidTop) / h), .init(color: .black, location: 1 - stage.px(fadeBottom.solid) / h),
