@@ -12,11 +12,11 @@ struct PsModelLayer: View {
     static func tileID(ps5: Bool) -> AnyHashable { AnyHashable(ps5 ? "ps-model-ps5" : "ps-model-ps4") }
 
     /// The card's width and side padding and each tile's width (PsModelCard.kt): a compact stage keeps the dialog's margins, the
-    /// card at most the stage less ``Compact/margin`` on each side, the padding 48 so the focused tile's ring stays inside, the two
-    /// tiles sharing what is left, at most 458 each.
+    /// card at most the stage less ``Compact/margin`` on each side, its padding 64 everywhere (owner, 2026-12-18: more room from
+    /// the edges), the two tiles sharing what is left, at most 458 each.
     static func sizes(stageWidth: Double, compact: Bool) -> (card: Double, padX: Double, tile: Double) {
         let card = compact ? min(1100, stageWidth - 2 * Compact.margin) : 1100
-        let padX = compact ? 48.0 : 64.0
+        let padX = 64.0
         return (card, padX, min(458, (card - 2 * padX - 56) / 2))
     }
 
@@ -42,7 +42,7 @@ struct PsModelLayer: View {
             .staggerEntrance(index: 2, base: Motion.menuDelay)
         }
         .padding(.horizontal, stage.px(sizes.padX))
-        .padding(.vertical, stage.px(stage.compact ? 36 : 56))
+        .padding(.vertical, stage.px(stage.compact ? 48 : 56))
         .frame(width: stage.px(sizes.card))
         .background {
             GlassShape(shape, tint: colors.surface, role: .panel)
@@ -56,18 +56,22 @@ struct PsModelLayer: View {
         .contentAreaPadding()
     }
 
+    /// A model's tile; a compact stage sets a smaller glyph and texts with more room around them (PsModelCard.kt `ModelTile(small)`,
+    /// docs/DESIGN_SYSTEM.md L13, owner 2026-12-18).
     private func tile(ps5: Bool, width: Double) -> some View {
         FocusItem(id: Self.tileID(ps5: ps5), model: layers.focus, action: { pick(ps5) }) { focused in
             let shape = RoundedRectangle(cornerRadius: stage.px(28), style: .continuous)
-            VStack(spacing: stage.px(14)) {
-                SymbolView(symbol: PlayStationConsoleIcon.glyph(ps5: ps5), size: 80, color: colors.accent2, filled: focused)
+            let small = stage.compact
+            VStack(spacing: stage.px(small ? 10 : 14)) {
+                SymbolView(symbol: PlayStationConsoleIcon.glyph(ps5: ps5), size: small ? 60 : 80, color: colors.accent2, filled: focused)
                 Text(verbatim: ps5 ? "PlayStation 5" : "PlayStation 4")
-                    .font(DelosFonts.figtree(stage.tpx(28), .semibold))
+                    .font(DelosFonts.figtree(stage.tpx(small ? 24 : 28), .semibold))
                     .foregroundStyle(colors.text.color)
                 Text(L(ps5 ? "ps_model_ps5_meta" : "ps_model_ps4_meta"))
-                    .font(DelosFonts.figtree(stage.tpx(20)))
+                    .font(DelosFonts.figtree(stage.tpx(small ? 18 : 20)))
                     .foregroundStyle(colors.text3.color)
             }
+            .padding(.horizontal, stage.px(small ? 24 : 0))
             .frame(width: stage.px(width), height: stage.px(260))
             .background { GlassShape(shape, tint: colors.surface, role: .panel).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
             .focusLook(focused, scale: 1.055, ring: 5, glowBlur: 50, glowY: 18, corner: 28)
