@@ -494,7 +494,8 @@ struct ArtworkFilterSheet: View {
         .padding(.top, stage.px(optionsMax == nil ? 26 : ArtworkLayout.sheetPadTop))
         .padding(.bottom, stage.px(optionsMax == nil ? 22 : 20))
         .background {
-            GlassShape(shape, tint: colors.surface3, role: .panel)
+            // The compact sheet keeps Android's fill (surface3 at its own 94 %): the covers under it do not show through
+            GlassShape(shape, tint: colors.surface3, role: .panel, share: optionsMax == nil ? nil : 1)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                 // A tap on the panel stays on it; a tap beside it reaches the scrim
                 .contentShape(shape)
@@ -601,7 +602,9 @@ struct ArtworkFilterSheet: View {
             }
             .frame(width: stage.px(compact ? 310 : 270), alignment: .leading)
             FocusScroll(axis: .horizontal) {
+                // Every chip keeps its whole label; the row scrolls instead
                 HStack(spacing: stage.px(GlideLook.chipGap)) { options() }
+                    .fixedSize()
                     .padding(.horizontal, stage.px(12))
                     .padding(.vertical, stage.px(12))
             }
