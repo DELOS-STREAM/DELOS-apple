@@ -8,6 +8,19 @@ struct DiagnosticsLogTests {
         FileManager.default.temporaryDirectory.appendingPathComponent("diag-\(UUID().uuidString)", isDirectory: true)
     }
 
+    @Test func tvOSDiagnosticsUseSeparateWritableCacheLocation() {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        #expect(DiagLog.defaultDirectory(tvOS: true) == base.appendingPathComponent("diagnostic-state", isDirectory: true))
+        #expect(DiagLog.defaultDirectory(tvOS: true) != base.appendingPathComponent("diagnostics", isDirectory: true))
+    }
+
+    @Test func otherPlatformsKeepExistingDiagnosticsLocation() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        #expect(DiagLog.defaultDirectory(tvOS: false) == base.appendingPathComponent("diagnostics", isDirectory: true))
+    }
+
     @Test func linesAreWrittenInOrderAndReadBackExactly() {
         let writer = DiagLogWriter(directory: directory())
         for line in ["one", "two", "three"] { writer.offer(line) }
