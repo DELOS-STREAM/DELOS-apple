@@ -13,13 +13,13 @@ struct TabSpec<ID: Hashable>: Identifiable {
 /// The tabs between the L1 and R1 badges (`TabPill` in a `TabRow` of DELOS for Android) of Settings and of the per-app settings,
 /// placed by ``TabRowLayout``. On the controller they are never focused: L1 and R1 switch them; a tap selects one and squeezes
 /// it. On tvOS the Siri Remote has no L1 and R1, so each tab is also an item of the screen's focus (up from the first row):
-/// select picks it; with ``focusRest`` the tabs take the focus on every device (the start screen's PC | PlayStation switch).
+/// select picks it. No row is an exception, the start screen's PC | PlayStation switch neither (docs/DESIGN_SYSTEM.md, Tabs).
 /// The selected one sits on the accent pill (``SelectionPillHost``), which glides to the next.
 struct TabRow<ID: Hashable>: View {
     let tabs: [TabSpec<ID>]
     let selected: ID
     let focus: FocusModel
-    /// The focus id of a tab (tvOS, and with ``focusRest``).
+    /// The focus id of a tab (tvOS).
     let focusID: (ID) -> String
     /// Only the selected tab keeps its label: where the room cannot show three labelled tabs even scrolling
     /// (``SettingsHeaderLayout/collapses(room:tabWidths:)``).
@@ -40,10 +40,6 @@ struct TabRow<ID: Hashable>: View {
     /// The row at its natural width where its parent puts it, not placed on the stage (the device benchmark's frame rates in a
     /// heading or beside the title; Android `FrameRateTabs`, a `TabRow` in a box as wide as its tabs).
     var inline = false
-    /// The tabs take the focus on every device, as on tvOS, their side room breathing from this gap to their neighbours at rest
-    /// (stage px; Android `TabPill(focusRest)`): the start screen's `PC | PlayStation` switch, the only control above its column, so
-    /// Up from the circles lands on a visible ring (owner, 2026-12-18).
-    var focusRest: Double? = nil
     /// Where a row of the given natural width (stage px) goes, instead of ``TabRowLayout/place`` from [left], [right], [centred]
     /// and [between] (the settings header's row, ``SettingsHeaderLayout/place(_:rowWidth:left:right:)``).
     var place: ((Double) -> TabRowLayout.Placement)? = nil
@@ -165,8 +161,7 @@ struct TabRow<ID: Hashable>: View {
             ShoulderLabel(role: buttons.previous)
             ForEach(tabs) { tab in
                 pillView(tab)
-                    .padding(.horizontal, focusGap.map { stage.px($0 / 2) }
-                             ?? stage.cpx((stage.compact ? TabRowLayout.compactTabGap : TabRowLayout.tabGap) / 2))
+                    .padding(.horizontal, tabSide)
             }
             ShoulderLabel(role: buttons.next)
         }
@@ -185,37 +180,38 @@ struct TabRow<ID: Hashable>: View {
         anchoredOnce = true
     }
 
-    /// The gap a focusable tab rests from its neighbours: tvOS's focus air, else ``focusRest``; nil: the tabs are touch only.
-    private var focusGap: Double? {
+    /// The room on each side of a tab: half the focus air on tvOS, where the tabs take the focus, else half the touch row's gap.
+    private var tabSide: CGFloat {
         #if os(tvOS)
-        TabFocus.tvRest
+        stage.px(TabRowLayout.tvTabGap / 2)
         #else
-        focusRest
+        stage.cpx((stage.compact ? TabRowLayout.compactTabGap : TabRowLayout.tabGap) / 2)
         #endif
     }
 
     @ViewBuilder private func tabView(_ tab: TabSpec<ID>) -> some View {
-        if let gap = focusGap {
-            // A breathing row (Android SettingsScreen.kt `TabPill`): tabs rest [gap] apart and a focused tab's own side room opens by
-            // what its focus edge needs
-            let side = BreathingPair(before: nil, beforeSize: 0, after: TabFocus.look, afterSize: tabWidths[tab.id] ?? 0, gap: gap)
-            let lit = focus.focused == AnyHashable(focusID(tab.id))
-            FocusItem(id: focusID(tab.id), model: focus, action: { onSelect(tab.id) }) { focused in
-                pillView(tab)
-                    .focusLook(focused, scale: TabRowLayout.tabScale, ring: TabRowLayout.tabRing, glowBlur: 0, glowY: 0)
-            }
-            .onGeometryChange(for: Double.self) { $0.size.width } action: { tabWidths[tab.id] = $0 / stage.px(1) }
-            .padding(.horizontal, stage.px(gap / 2))
-            .breathingSpace(side, beforeLit: false, afterLit: lit, edge: .leading)
-            .breathingSpace(side, beforeLit: false, afterLit: lit, edge: .trailing)
-        } else {
-            Button { onSelect(tab.id) } label: {
-                pillView(tab).contentShape(Capsule())
-            }
-            .pressButton()
-            .focusable(false)
-            .padding(.horizontal, stage.cpx((stage.compact ? TabRowLayout.compactTabGap : TabRowLayout.tabGap) / 2))
+        #if os(tvOS)
+        // A breathing row (Android SettingsScreen.kt `TabPill`): tabs rest the focus air apart and a focused tab's own side room
+        // opens by what its focus edge needs
+        let side = BreathingPair(before: nil, beforeSize: 0, after: TabFocus.look, afterSize: tabWidths[tab.id] ?? 0, gap: TabFocus.tvRest)
+        let lit = focus.focused == AnyHashable(focusID(tab.id))
+        FocusItem(id: focusID(tab.id), model: focus, action: { onSelect(tab.id) }) { focused in
+            pillView(tab)
+                .focusLook(focused, scale: TabRowLayout.tabScale, ring: TabRowLayout.tabRing, glowBlur: 0, glowY: 0)
         }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { tabWidths[tab.id] = $0 / stage.px(1) }
+        .padding(.horizontal, tabSide)
+        .breathingSpace(side, beforeLit: false, afterLit: lit, edge: .leading)
+        .breathingSpace(side, beforeLit: false, afterLit: lit, edge: .trailing)
+        #else
+        // Touch and mouse only: never a focus stop (Android `TabPill`)
+        Button { onSelect(tab.id) } label: {
+            pillView(tab).contentShape(Capsule())
+        }
+        .pressButton()
+        .focusable(false)
+        .padding(.horizontal, tabSide)
+        #endif
     }
 
     private func pillView(_ tab: TabSpec<ID>) -> some View {

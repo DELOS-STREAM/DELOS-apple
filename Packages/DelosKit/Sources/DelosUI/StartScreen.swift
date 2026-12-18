@@ -126,7 +126,7 @@ struct StartScreen: View {
     /// owner 2026-12-18: on a compact stage too). Between the compact bar's clusters (``StatusBarEdges``) it keeps the navigation's
     /// air (``StatusBarLayout/minGap``, zoomed): centred while that leaves it, else in the middle of the room. Where the whole row
     /// is wider than that room, the tab that is not selected shows its icon alone (``TabRow/collapse``), never a scrolling switch.
-    /// Its tabs take the focus on every device (``TabRow/focusRest``): Up from the circles lands on a visible ring (owner, 2026-12-18).
+    /// Like every tab row its tabs are never a controller focus stop (tvOS aside): L1 / R1, a tap or a click switch it.
     private var modeSwitch: some View {
         let shown = barEdges.flatMap { $0.leftEnd >= 0 && $0.rightStart >= 0 ? $0 : nil }
         let gap = StatusBarLayout.minGap * BarZoom.factor
@@ -143,7 +143,7 @@ struct StartScreen: View {
             TabSpec(id: false, icon: Symbols.desktopWindows, label: L("ps_mode_pc")),
             TabSpec(id: true, icon: Symbols.playstationMark, label: L("ps_mode_playstation"))
         ], selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
-               collapse: collapse, left: left, right: right, between: shown != nil, focusRest: TabRowLayout.tabGap, onSelect: pickWorld)
+               collapse: collapse, left: left, right: right, between: shown != nil, onSelect: pickWorld)
             .padding(.top, stage.px(stage.safe.top + (Compact.statusBar * BarZoom.factor - SettingsLayout.tabsHeight) / 2))
     }
 
