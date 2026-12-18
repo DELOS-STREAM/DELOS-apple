@@ -50,6 +50,8 @@ struct HomeMetrics: Equatable {
     let beside: Bool
     /// U2 and B+ (``HomeLayout/inkCentred``): the text title's ink is centred on its box.
     let inkCentred: Bool
+    /// A tablet's grown row and its band (``HomeLayout/tablet``, variant A); nil elsewhere.
+    let tablet: HomeTablet?
     let covers: CoverGeometry
     /// The room above and below the covers for the focus scale, the ring, the pulse and the glow, which the scroll view would cut.
     let rowPad: Double
@@ -78,6 +80,7 @@ struct HomeMetrics: Equatable {
             blockAbove = home.blockAbove
             beside = false
             inkCentred = false
+            tablet = nil
             covers = CoverGeometry(scale: home.coverScale, start: HomeCompact.rowStart(home.coverScale))
             rowPad = Self.compactRowPad
             infoStart = HomeCompact.side + stage.safe.leading
@@ -85,7 +88,7 @@ struct HomeMetrics: Equatable {
             fadeSolid = HomeCompact.fadeSolid
             fadeClear = HomeCompact.fadeClear
         } else {
-            let layout = HomeLayout(safeTop: stage.safe.top, stageHeight: stage.height, safeBottom: stage.safe.bottom)
+            let layout = HomeLayout(safeTop: stage.safe.top, stageHeight: stage.height, safeBottom: stage.safe.bottom, stageWidth: stage.width)
             titleTop = layout.titleTop
             titleBox = layout.titleBox
             titleGap = layout.titleGap
@@ -94,10 +97,12 @@ struct HomeMetrics: Equatable {
             blockAbove = false
             beside = layout.beside
             inkCentred = layout.inkCentred
-            covers = .standard
-            rowPad = Self.standardRowPad
+            tablet = layout.tablet
+            // A tablet's covers grow by the room share (HomeStandard.tablet, variant A), their glow's room with them
+            covers = layout.tablet.map { CoverGeometry(scale: $0.coverScale, start: HomeLayout.side) } ?? .standard
+            rowPad = Self.standardRowPad * covers.scale
             infoStart = HomeLayout.side + stage.safe.leading
-            infoWidth = 1620
+            infoWidth = layout.tablet?.column ?? 1620
             fadeSolid = RowFade.endSolid
             fadeClear = RowFade.endClear
         }

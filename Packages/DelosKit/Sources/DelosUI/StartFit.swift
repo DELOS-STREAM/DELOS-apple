@@ -9,6 +9,10 @@ import Foundation
 /// used, so both sides always take the same layout and stand level (#179). Text never shrinks. Stage pixels.
 enum StartFit {
     enum Layout: Hashable, Sendable {
+        /// A tablet (owner, 2026-12-18, #306; prototype `build/tablet-proto/start.html`, B "Focused PC card"): today's column with
+        /// the circles × the room share and, between them and the pill, a card about the focused PC (``cardHeight(_:)`` high),
+        /// ``tabletGap`` apart.
+        case tablet
         /// Today's column: the labels under 220 px circles; a standard stage's notice hangs in ``StartBlock/noticeRoom``.
         case today
         /// The labels beside 176 px circles, the notice under the pill.
@@ -42,6 +46,35 @@ enum StartFit {
     static let statusGap = 16.0
     static let statusLine = 28.0
 
+    /// Tablet: the column's gaps (heading, circles, card, pill; the notice's under the pill too), ``tabletGapSmall`` and then
+    /// ``floor`` where the column is taller than the area, and the room an item takes beside its grown circle for its label.
+    static let tabletGap = 56.0
+    static let tabletGapSmall = 40.0
+    static let tabletItemPad = 40.0
+
+    /// Tablet: the focused PC's card, one height for every PC (it follows the focus without moving the column): its 36 px padding,
+    /// an eyebrow line (``cardEyebrow``, room for every script's 14 px line) ``cardGap`` over its tallest part, the recent games'
+    /// covers, 120 × 180 (``cardCoverHeight``), 96 × 144 (``cardCoverSmall``) with the smaller gaps and 80 × 120
+    /// (``cardCoverLeast``, the three lines of the video settings still fit beside them) at the gaps' floor (L12).
+    static let cardPad = 36.0
+    static let cardEyebrow = 24.0
+    static let cardGap = 14.0
+    static let cardCoverHeight = 180.0
+    static let cardCoverSmall = 144.0
+    static let cardCoverLeast = 120.0
+
+    /// The column's gap, the card's covers and whether the notice stands beside the pill, giving way in this order (L12).
+    private static let tabletSteps: [(gap: Double, cover: Double, beside: Bool)] = [
+        (tabletGap, cardCoverHeight, false), (tabletGapSmall, cardCoverSmall, false),
+        (floor, cardCoverLeast, false), (floor, cardCoverLeast, true),
+    ]
+
+    /// The card's height with covers [cover] high.
+    static func cardHeight(_ cover: Double) -> Double { 2 * cardPad + cardEyebrow + cardGap + cover }
+
+    /// Tablet: an item's width around its grown circle [side] (its label wraps in it).
+    static func tabletItem(_ side: Double) -> Double { max(CircleRowLayout.itemWidth, side + tabletItemPad) }
+
     /// The room the compact stage's scrolling column keeps above and under its content (`CENTER_RING_ROOM`).
     static let ringRoom = 24.0
 
@@ -56,9 +89,9 @@ enum StartFit {
     }
 
     /// The stage: [compact] and its [compactScale], the content area's [area] height (the whole of it: the PC | PlayStation
-    /// switch stands in the header).
+    /// switch stands in the header), the stage's [width].
     struct Stage: Equatable, Sendable {
-        var compact: Bool, compactScale: Double, area: Double
+        var compact: Bool, compactScale: Double, area: Double, width: Double = DelosUI.Stage.designWidth
     }
 
     /// A layout with its circle's [side], the gaps between the heading and the circles ([gapTop]) and between the circles and the
@@ -72,12 +105,16 @@ enum StartFit {
         /// keeps for it.
         var noticeGap: Double = StartBlock.noticeGap
         var noticeRoom: Double = StartBlock.noticeRoom
+        /// ``Layout/tablet``: the card's covers' height (``cardCoverHeight``, ``cardCoverSmall`` or ``cardCoverLeast``).
+        var cardCover: Double = StartFit.cardCoverHeight
+        /// ``Layout/tablet``'s last step: the notice beside the pill.
+        var tabletNoticeBeside = false
 
         /// The labels stand beside their circles.
-        var beside: Bool { layout != .today }
+        var beside: Bool { layout != .today && layout != .tablet }
 
         /// The notice stands beside the pill.
-        var noticeBeside: Bool { layout == .besideNotice || layout == .scroll }
+        var noticeBeside: Bool { layout == .besideNotice || layout == .scroll || tabletNoticeBeside }
     }
 
     /// The notice's width beside a pill [pill] wide on a stage whose content is [width] wide (both sides use the wider pill).
@@ -162,9 +199,40 @@ enum StartFit {
         return Fit(layout: layout, side: side, gapTop: gapTop, gapPill: gapPill, statusRoom: statusRoom, height: height)
     }
 
-    /// The first layout that fits; then ``Layout/besideNotice`` with the largest whole circle down to ``minCircle`` that fits (L12);
-    /// ``Layout/scroll`` when none does.
+    /// ``Layout/tablet`` on a stage that is not compact whose content area is clearly taller than the Odin's
+    /// (``RoomShare/tablet(compact:areaHeight:)``); nil elsewhere or where its column does not fit the area. Its circles grow by the
+    /// room share up to ``RoomShare/coverCap``, the labels under them in an item ``tabletItem(_:)`` wide; the notice stands under the
+    /// pill, the column's gap down; where that is too tall the gaps and the card's covers give way (``tabletSteps``), last the notice
+    /// goes beside the pill (`StartFit.tablet`).
+    static func tablet(_ parts: Parts, _ stage: Stage) -> Fit? {
+        guard RoomShare.tablet(compact: stage.compact, areaHeight: stage.area) else { return nil }
+        let side = CircleRowLayout.bigCircle * RoomShare.of(stageWidth: stage.width, areaHeight: stage.area, cap: RoomShare.coverCap)
+        let statusRoom = max(statusLine, parts.status)
+        let item = side + CircleRowLayout.labelGap(side) + parts.below
+        // The gaps and the card's covers give way together before the layout changes (L12); the gap above the circles keeps the
+        // focused ring's reach and the clear 8 px from the heading, the one above the pill the pill's from the card
+        let ringClear = (CircleRowLayout.reach(side) + FocusSpacing.clearance).rounded(.up)
+        let pillClear = (pillReach + FocusSpacing.clearance).rounded(.up)
+        // The pill with the notice under it, or (the last step) beside it, its line holding the pill's focus reach
+        let line = max(FocusSpacing.pillHeight, parts.noticeBeside)
+        let pillBeside = line + max(0, pillReach - (line - FocusSpacing.pillHeight) / 2)
+        for step in tabletSteps {
+            let gapTop = max(step.gap, ringClear)
+            let gapPill = max(step.gap, pillClear)
+            let pill = step.beside ? pillBeside : FocusSpacing.pillHeight + step.gap + parts.notice
+            let height = parts.heading + statusGap + statusRoom + gapTop + item + step.gap + cardHeight(step.cover) + gapPill + pill
+            if height <= region(stage) + 0.5 {
+                return Fit(layout: .tablet, side: side, gapTop: gapTop, gapPill: gapPill, statusRoom: statusRoom, height: height,
+                           noticeGap: step.gap, cardCover: step.cover, tabletNoticeBeside: step.beside)
+            }
+        }
+        return nil
+    }
+
+    /// The first layout that fits, a tablet's first (``tablet(_:_:)``); then ``Layout/besideNotice`` with the largest whole circle
+    /// down to ``minCircle`` that fits (L12); ``Layout/scroll`` when none does.
     static func choose(_ parts: Parts, _ stage: Stage) -> Fit {
+        if let tablet = tablet(parts, stage) { return tablet }
         if let base = todayGap(parts, stage) {
             let gap = Self.gap(stage, base: base)
             return Fit(layout: .today, side: side(.today, stage), gapTop: gap, gapPill: gap, statusRoom: statusLine,

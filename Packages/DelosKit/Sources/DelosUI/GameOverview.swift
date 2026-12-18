@@ -366,7 +366,8 @@ struct GameOverview: View {
                         .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                 }
                 if let content, session.belowFold {
-                    ForEach(content.sections, id: \.self) { section in
+                    // A tablet shows About and the media in its band under the header (OverviewBand): the page lists the other sections
+                    ForEach(content.sections.filter { !inBand($0) }, id: \.self) { section in
                         sectionView(section, content: content)
                             .padding(.top, stage.px(70))
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
@@ -407,12 +408,14 @@ struct GameOverview: View {
                 onClose()
             }
         }
-        // The page fades out under the status bar and at the bottom (`.a-view`'s mask); the top's 70 / 140 px follow the status
-        // bar's zoom and start below a top cutout, so scrolled content never shows behind the larger bar (GameOverview.kt `pageFade`)
+        // The page fades out under the status bar and at the bottom (`.a-view`'s mask): clear to the zoomed bar's lowest visible
+        // pixel, solid from the content area's top, so scrolled content never shows behind the bar at any interface size
+        // (GameOverview.kt `pageFade`)
         .mask {
             GeometryReader { proxy in
                 let h = max(proxy.size.height, 1)
-                let clearTop = stage.safe.top + 70 * BarZoom.factor, solidTop = stage.safe.top + 140 * BarZoom.factor
+                let clearTop = ScreenInsets.headerContent(.statusBar, safeTop: stage.safe.top)
+                let solidTop = stage.contentArea(.statusBar, .hintBar).top
                 LinearGradient(stops: [
                     .init(color: .clear, location: 0), .init(color: .clear, location: stage.px(clearTop) / h),
                     .init(color: .black, location: stage.px(solidTop) / h), .init(color: .black, location: 1 - stage.px(fadeBottom.solid) / h),
@@ -438,7 +441,13 @@ struct GameOverview: View {
         let k = max(stage.scale, 0.01)
         let frame = session.focus.registeredFrames[AnyHashable(id)]
         let target: Double
-        if let section, let sectionFrame = session.sectionFrames[section.rawValue] {
+        if let section, inBand(section), let frame {
+            // The part is in a tablet's band under the header: the page scrolls only as far as it must to show it, keeping the
+            // header (GameOverview.kt · revealPart, banded)
+            let top = (frame.minY - globalTop + session.scroll) / k
+            target = max(OverviewNavigation.reveal(current: session.scroll / k, start: top, end: top + frame.height / k,
+                                                   view: stage.height, margin: OverviewNavigation.elementMargin), 0)
+        } else if let section, let sectionFrame = session.sectionFrames[section.rawValue] {
             // Stage pixels: the section's frame is in the page's own space, the item's is global (moved by the scroll)
             let itemTop = frame.map { ($0.minY - globalTop + session.scroll) / k } ?? sectionFrame.minY / k
             target = OverviewNavigation.scrollTarget(
@@ -454,6 +463,9 @@ struct GameOverview: View {
 
     /// The page's viewport top in global points.
     @State private var globalTop = 0.0
+
+    /// [section] stands in a tablet's band under the header (``OverviewBand``: About and the media), not on the page.
+    private func inBand(_ section: OverviewContent.Section) -> Bool { layout.band != nil && (section == .about || section == .media) }
 
     private func sectionOf(_ id: String) -> OverviewContent.Section? {
         switch id {
@@ -472,7 +484,11 @@ struct GameOverview: View {
     private func header(_ content: OverviewContent?) -> some View {
         let fit = layout
         let data = metadata.data(for: session.app)
+        let firstPage = stage.px(stage.height - OverviewSize.headerRoom)
         return ZStack(alignment: .bottom) {
+          // The header starts at the content area's top, clear of the status bar by the rule's gap (L1); a tablet's band follows it,
+          // the cue's room kept under it (GameOverview.kt · Header)
+          VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: stage.px(fit.compact ? OverviewSize.compactCoverGap : OverviewSize.coverGap)) {
                 OverviewCover(session: session)
                 // A compact header (C, C2) keeps the eyebrow, the title, the tags (C) and the buttons; the ratings and the stat row
@@ -514,9 +530,24 @@ struct GameOverview: View {
                 .frame(width: fit.compact ? stage.px(fit.column) : nil, alignment: .leading)
                 .frame(maxWidth: fit.compact ? nil : .infinity, alignment: .leading)
             }
-            // The header starts at the content area's top, clear of the status bar by the rule's gap (GameOverview.kt · Header, L1)
-            .padding(.top, stage.px(stage.contentArea().top))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            if let band = fit.band, let content, session.belowFold {
+                // The band composes with the sections, once the opening has landed, and fades in with them
+                HStack(alignment: .top, spacing: stage.px(OverviewSize.bandColumnsGap)) {
+                    Group {
+                        if content.sections.contains(.about) { sectionFrame(.about) { sectionView(.about, content: content) } }
+                    }
+                    .frame(width: stage.px(band.about), alignment: .topLeading)
+                    if content.sections.contains(.media) {
+                        sectionFrame(.media) { MediaGallery(session: session, media: content.media, band: band) }
+                    }
+                }
+                .padding(.top, stage.px(OverviewSize.bandGap))
+                .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+            }
+          }
+          .padding(.top, stage.px(stage.contentArea().top))
+          .padding(.bottom, stage.px(fit.band != nil ? OverviewSize.cueRoom : 0))
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // The cue names the page's main sections: About · Media · Details · Similar games (none on the shortest stages, C2)
             let cue = content?.sections.compactMap { section -> String? in
                 switch section {
@@ -540,7 +571,15 @@ struct GameOverview: View {
                 }
             }
         }
-        .frame(height: stage.px(stage.height - OverviewSize.headerRoom))
+        // A tablet's first page grows to hold its band
+        .frame(minHeight: firstPage, maxHeight: fit.band != nil ? nil : firstPage)
+    }
+
+    /// [content] registered as [section]'s frame on the page (the focus scrolls to it).
+    private func sectionFrame(_ section: OverviewContent.Section, @ViewBuilder _ content: () -> some View) -> some View {
+        content().onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
+            session.sectionFrames[section.rawValue] = $0
+        }
     }
 
     /// The header's tags: up to two genres and two themes (as on the dashboard), then HDR; [popping]: each chip pops in after the
@@ -576,13 +615,7 @@ struct GameOverview: View {
     /// next line (Android GameOverview.kt `HeaderRatings`, `RatingsFlow`); "loading" or "not available" until the details are there.
     @ViewBuilder private func ratings(_ content: OverviewContent?) -> some View {
         if let content {
-            RatingsFlow(gap: stage.px(OverviewRatingsFit.gap), lineGap: stage.px(OverviewRatingsFit.lineGap)) {
-                rating(content.critics, label: L("overview_critics"), color: colors.accent, delay: 0, sub: OverviewHeaderMeasure.criticsSub(content))
-                rating(content.players, label: L("overview_players"), color: colors.accent2, delay: OverviewMotion.ratingStagger,
-                       sub: OverviewHeaderMeasure.playersSub(content))
-                AgeBadge(rating: content.ageRatings.first)
-                    .modifier(ChipPop(active: session.ratingsOn, delay: OverviewMotion.ratingStagger * 2))
-            }
+            HeaderRatings(content: content, active: session.ratingsOn)
         } else {
             Text(session.detailsSettled ? L("overview_unavailable") : L("overview_loading"))
                 .font(DelosFonts.figtree(stage.tpx(23))).foregroundStyle(colors.text3.color)
@@ -635,19 +668,6 @@ struct GameOverview: View {
                 .foregroundStyle((accent ? colors.accent : colors.text3).color)
             value()
         }
-    }
-
-    private func rating(_ rating: OverviewContent.Rating, label: String, color: RGBA, delay: Double, sub: String) -> some View {
-        HStack(spacing: stage.px(18)) {
-            RatingRing(value: rating.value, size: 104, color: color, active: session.ratingsOn, delay: delay)
-            VStack(alignment: .leading, spacing: stage.px(4)) {
-                Text(label).font(DelosFonts.figtree(stage.tpx(24), .bold)).foregroundStyle(colors.text.color)
-                    .lineLimit(1).truncationMode(.tail)
-                Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color)
-                    .lineLimit(1).truncationMode(.tail)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Sections
@@ -705,8 +725,9 @@ struct GameOverview: View {
     private var layout: OverviewHeaderFit { headerMemo.fit }
 
     private func about(_ content: OverviewContent) -> some View {
-        // The facts card stacks under the summary where the summary would get less than 640 beside it (OverviewSize.aboutStacked)
-        let stacked = layout.compact && OverviewSize.aboutStacked(pageWidth)
+        // The facts card stacks under the summary where the summary would get less than 640 beside it (OverviewSize.aboutStacked);
+        // in a tablet's band beside the gallery it always does (GameOverview.kt · AboutSection, inBand)
+        let stacked = layout.band != nil || layout.compact && OverviewSize.aboutStacked(pageWidth)
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: stage.px(OverviewSize.aboutGap)))
             : AnyLayout(HStackLayout(alignment: .top, spacing: stage.px(OverviewSize.aboutGap)))
         return layout {
@@ -740,22 +761,10 @@ struct GameOverview: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if !content.facts.isEmpty {
                 OverviewFocusable(id: OverviewNavigation.facts, focus: session.focus, corner: 34, pad: 8, scale: 1) {
-                    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: stage.px(28), verticalSpacing: stage.px(16)) {
-                        ForEach(content.facts, id: \.label) { fact in
-                            GridRow {
-                                Text(fact.label.uppercased()).font(DelosFonts.figtree(stage.tpx(17), .semibold)).tracking(stage.px(1.7))
-                                    .foregroundStyle(colors.text3.color)
-                                (Text(fact.value).foregroundStyle(colors.text.color)
-                                    + Text(fact.note.map { " · \($0)" } ?? "").foregroundStyle(colors.text3.color).font(DelosFonts.figtree(stage.tpx(18), .medium)))
-                                    .font(DelosFonts.figtree(stage.tpx(22), .semibold))
-                            }
-                        }
-                    }
-                    .padding(.horizontal, stage.px(40))
-                    .padding(.vertical, stage.px(36))
-                    .frame(width: stacked ? nil : stage.px(OverviewSize.factsW), alignment: .leading)
-                    .frame(maxWidth: stacked ? stage.px(OverviewSize.factsStackedMax) : nil, alignment: .leading)
-                    .background(OverviewCard())
+                    FactsCard(content: content)
+                        .frame(width: stacked ? nil : stage.px(OverviewSize.factsW), alignment: .leading)
+                        .frame(maxWidth: stacked ? stage.px(OverviewSize.factsStackedMax) : nil, alignment: .leading)
+                        .background(OverviewCard())
                 } action: {}
             }
         }
@@ -1550,22 +1559,120 @@ private struct OverviewCarousel: View {
     }
 }
 
+/// The critics' and players' rings and the age rating, each at its own width: what does not fit beside the others goes on the next
+/// line (Android GameOverview.kt `HeaderRatings`, `RatingsFlow`); the rings fill once [active]. Game info's header and a tablet
+/// home's details column (``HomeTabletDetails``).
+struct HeaderRatings: View {
+    let content: OverviewContent
+    let active: Bool
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        RatingsFlow(gap: stage.px(OverviewRatingsFit.gap), lineGap: stage.px(OverviewRatingsFit.lineGap)) {
+            rating(content.critics, label: L("overview_critics"), color: colors.accent, delay: 0, sub: OverviewHeaderMeasure.criticsSub(content))
+            rating(content.players, label: L("overview_players"), color: colors.accent2, delay: OverviewMotion.ratingStagger,
+                   sub: OverviewHeaderMeasure.playersSub(content))
+            AgeBadge(rating: content.ageRatings.first)
+                .modifier(ChipPop(active: active, delay: OverviewMotion.ratingStagger * 2))
+        }
+    }
+
+    private func rating(_ rating: OverviewContent.Rating, label: String, color: RGBA, delay: Double, sub: String) -> some View {
+        HStack(spacing: stage.px(18)) {
+            RatingRing(value: rating.value, size: 104, color: color, active: active, delay: delay)
+            VStack(alignment: .leading, spacing: stage.px(4)) {
+                Text(label).font(DelosFonts.figtree(stage.tpx(24), .bold)).foregroundStyle(colors.text.color)
+                    .lineLimit(1).truncationMode(.tail)
+                Text(sub).font(DelosFonts.figtree(stage.tpx(20))).foregroundStyle(colors.text3.color)
+                    .lineLimit(1).truncationMode(.tail)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// About's facts card (developer, publisher, released, ported, engine, series), its padding inside the card; the labels' column is
+/// as wide as the longest label in the current language (`.factlist`, `auto 1fr`), 28 px from the values (GameOverview.kt
+/// `FactsCard`). Game info's About and a tablet home's details column.
+struct FactsCard: View {
+    let content: OverviewContent
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: stage.px(28), verticalSpacing: stage.px(16)) {
+            ForEach(content.facts, id: \.label) { fact in
+                GridRow {
+                    Text(fact.label.uppercased()).font(DelosFonts.figtree(stage.tpx(17), .semibold)).tracking(stage.px(1.7))
+                        .foregroundStyle(colors.text3.color)
+                    (Text(fact.value).foregroundStyle(colors.text.color)
+                        + Text(fact.note.map { " · \($0)" } ?? "").foregroundStyle(colors.text3.color).font(DelosFonts.figtree(stage.tpx(18), .medium)))
+                        .font(DelosFonts.figtree(stage.tpx(22), .semibold))
+                }
+            }
+        }
+        .padding(.horizontal, stage.px(40))
+        .padding(.vertical, stage.px(36))
+    }
+}
+
+/// A tablet's gallery beside About (``OverviewBand``; prototype `build/tablet-proto/gameinfo.html`, B; GameOverview.kt ·
+/// MediaGallery): the first picture large, under it the next ``OverviewBand/thumbs`` as thumbnails; each is focusable as the
+/// carousel's tiles are and opens the viewer, which pages through every picture and video.
+private struct MediaGallery: View {
+    let session: OverviewSession
+    let media: [OverviewContent.Media]
+    let band: OverviewBand
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
+
+    var body: some View {
+        let thumbs = min(band.thumbs, media.count - 1)
+        VStack(alignment: .trailing, spacing: stage.px(band.stillGap)) {
+            tile(0, width: band.still, height: band.stillHeight)
+            if thumbs > 0 {
+                HStack(spacing: stage.px(band.thumbGap)) {
+                    ForEach(1...thumbs, id: \.self) { tile($0, width: band.thumb, height: band.thumbHeight) }
+                }
+            }
+        }
+        .frame(width: stage.px(band.gallery), alignment: .trailing)
+    }
+
+    private func tile(_ index: Int, width: Double, height: Double) -> some View {
+        let item = media[index]
+        let focused = session.viewer == nil && session.focus.focused == AnyHashable(OverviewNavigation.media(index))
+        return OverviewFocusable(id: OverviewNavigation.media(index), focus: session.focus, corner: 22, pad: 0, scale: OverviewSpacing.mediaScale) {
+            MediaThumb(item: item, tall: true, focused: focused, reduced: reduced, size: CGSize(width: width, height: height))
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { session.thumbFrames[item.id] = $0 }
+        } action: {
+            session.viewerMedia = media
+            session.viewer = index
+        }
+    }
+}
+
 /// A carousel tile: its picture keeps the tile's 16:9, enlarged evenly for its rim, and moves against the carousel within
 /// it. A Steam trailer shows its own still (a frame a sixth of the way in, ``HLSStill``); while that is made the tile shows
-/// a spinner and no picture, and only a still that cannot be made falls back to the shared poster.
+/// a spinner and no picture, and only a still that cannot be made falls back to the shared poster. [size]: a tablet gallery's
+/// tile (stage px), without the carousel's rim.
 private struct MediaThumb: View {
     let item: OverviewContent.Media
     let tall: Bool
     let focused: Bool
     let reduced: Bool
+    var size: CGSize? = nil
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
     @Environment(GameMetadataModel.self) private var metadata
     @Environment(\.overviewLayout) private var layout
     @State private var still: CGImage?
     /// 520 × 292, scaled with the stage on a compact layout (L7); the gaps keep their size.
-    private var width: Double { OverviewSpacing.mediaWidth * layout.pictureScale(stage) }
-    private var height: Double { 292 * layout.pictureScale(stage) }
+    private var width: Double { size.map { Double($0.width) } ?? OverviewSpacing.mediaWidth * layout.pictureScale(stage) }
+    private var height: Double { size.map { Double($0.height) } ?? 292 * layout.pictureScale(stage) }
+    /// The picture's rim for the carousel's parallax; a gallery's picture has none.
+    private var overscan: Double { size == nil ? OverviewMotion.mediaOverscan : 1 }
     @State private var stillFailed = false
 
     private var making: Bool { item.steam?.still != nil && still == nil && !stillFailed }
@@ -1586,7 +1693,7 @@ private struct MediaThumb: View {
                     RemoteImage(url: OverviewImageSizes.thumb(item, tall: tall), maxPixels: tall ? 900 : 600)
                 }
             }
-            .frame(width: stage.px(width * OverviewMotion.mediaOverscan), height: stage.px(height * OverviewMotion.mediaOverscan))
+            .frame(width: stage.px(width * overscan), height: stage.px(height * overscan))
             .visualEffect { content, proxy in
                 // The carousel's visible bounds in the picture's own coordinates (`bounds(of:)` is local, not the scroll
                 // view's): the picture's centre minus theirs is its distance from the carousel's middle. Mixing it with the
@@ -2021,19 +2128,18 @@ enum OverviewHeaderMeasure {
             return rows * 40 + (rows - 1) * OverviewSpacing.tagGap + 24
         }
         func title(_ column: Double) -> Double { height(app.title, titleFont, column) }
-        let todayColumn = stage.width - stage.safe.leading - stage.safe.trailing - 2 * OverviewSize.side - OverviewSize.coverW - OverviewSize.coverGap
-        let today = 4 + eyebrow + 24 + title(todayColumn) + tagsHeight(todayColumn) + 24 + 104 + 24 + 86 + 24 + HomeCompact.blockHeight
         let fit = overviewHeaderFit(
             stageWidth: stage.width - stage.safe.leading - stage.safe.trailing, areaHeight: stage.contentArea(.statusBar, .hintBar).height,
             need: OverviewHeaderNeed(
                 buttons: playWidth + Breathing.rest(OverviewSpacing.buttonsGap) + settingsWidth,
                 ratings: ratings,
                 titleWord: app.title.split(separator: " ").map { width(String($0), titleFont) }.max() ?? 0,
-                headerToday: today,
+                header: { 4 + eyebrow + 24 + title($0) + tagsHeight($0) + 24 + 104 + 24 + 86 + 24 + HomeCompact.blockHeight },
                 columnC: { 4 + eyebrow + 24 + title($0) + tagsHeight($0) + 24 + 86 },
                 columnC2: { 4 + eyebrow + 24 + title($0) + 24 + 86 },
                 buttonsRoundSettings: playWidth + Breathing.rest(OverviewSpacing.buttonsGap) + OverviewSize.roundSettings,
-                cue: 24 + 19 * 1.2 + 18 + 24))
+                cue: OverviewSize.cueRoom),
+            compact: stage.compact)
         memo?.key = key
         memo?.fit = fit
         return fit

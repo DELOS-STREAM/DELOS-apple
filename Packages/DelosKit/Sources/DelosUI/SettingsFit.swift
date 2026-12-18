@@ -29,6 +29,20 @@ enum SettingsFit {
         max(widePanelMin, ((stageWidth - 2 * margin) * widePanelShare).rounded())
     }
 
+    /// Tablet A, "Live help panel" (owner, 2026-12-18, #306; prototype `build/tablet-proto/settings.html`, A;
+    /// `SettingsFit.TABLET_PANEL_SHARE`): where the content area is clearly taller than the Odin's
+    /// (``RoomShare/tablet(compact:areaHeight:)``) the wide panel takes this share of the content's width: room for the help and,
+    /// under it, a large live preview of the rows that change the game background.
+    static let tabletPanelShare = 0.4
+
+    /// Whether [stage] takes the settings family's tablet panel.
+    static func tablet(_ stage: Stage) -> Bool { RoomShare.tablet(compact: stage.compact, areaHeight: SettingsLayout.area(stage).height) }
+
+    /// The wide panel on [stage]: the tablet's share first (``tablet(_:)``), else ``widePanel(_:margin:)`` by the stage's width.
+    static func widePanel(_ stage: Stage) -> Double {
+        tablet(stage) ? ((stage.width - 2 * SettingsLayout.titleX) * tabletPanelShare).rounded() : widePanel(stage.width)
+    }
+
     /// The panel beside a compact list: this share of the content's width (between the side margins), this far from the list's box.
     static let panelShare = 0.4, panelGap = 28.0
 

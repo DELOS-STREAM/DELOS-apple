@@ -91,51 +91,53 @@ struct GameSettingsScreen: View {
                 onSelect: { next in select(next, sound: .select, intoRows: true) },
                 title: { title }, button: { resetCircle(count: count, size: SettingsLayout.searchSize(stage)) })
                 .offset(y: stage.px(headTop))
-            if compact, SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside {
-                // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
-                let panelWidth = SettingsFit.panelWidth(stage)
-                list(rows, current: current)
-                    .environment(\.rowValueUnder, true)
-                    .frame(width: stage.px(stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18))
-                    .padding(.leading, stage.px(margin - 18))
-                    .tvFocusSection(alignment: .leading)
-                    .padding(.top, stage.px(listTop))
-                    .padding(.bottom, stage.px(bottom))
-                panel
-                    .frame(width: stage.px(panelWidth))
-                    .padding(.trailing, stage.px(margin))
-                    .padding(.top, stage.px(listTop))
-                    .padding(.bottom, stage.px(bottom))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            } else if compact {
-                list(rows, current: current)
-                    .frame(width: stage.px(stage.width - 2 * (margin - 18)))
-                    .padding(.leading, stage.px(margin - 18))
-                    .tvFocusSection(alignment: .leading)
-                    .padding(.top, stage.px(listTop))
-                    .padding(.bottom, stage.px(bottom + dockHeight + HelpDockLayout.listGap))
-                panel
-                    .frame(height: stage.px(dockHeight))
-                    .padding(.horizontal, stage.px(margin))
-                    .padding(.bottom, stage.px(bottom))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            } else {
-                // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
-                list(rows, current: current)
-                    .frame(width: stage.px(stage.width - GameSettingsLayout.listWidthLess - stage.safe.leading - stage.safe.trailing))
-                    .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
-                    // tvOS: the list's focus section spans the stage, under the help too, so Down from any tab lands on its
-                    // nearest row (as in Settings)
-                    .tvFocusSection(alignment: .leading)
-                    .padding(.top, stage.px(listTop))
-                    .padding(.bottom, stage.px(bottom))
-                panel
-                    .frame(width: stage.px(SettingsFit.widePanel(stage.width)))
-                    .padding(.trailing, stage.px(right))
-                    .padding(.top, stage.px(GameSettingsLayout.panelTop(stage)))
-                    .padding(.bottom, stage.px(bottom))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            // The content under the header row switches the tab with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
+            ZStack(alignment: .topLeading) {
+                if compact, SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside {
+                    // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
+                    let panelWidth = SettingsFit.panelWidth(stage)
+                    list(rows, current: current)
+                        .environment(\.rowValueUnder, true)
+                        .frame(width: stage.px(stage.width - 2 * margin - panelWidth - SettingsFit.panelGap + 18))
+                        .padding(.leading, stage.px(margin - 18))
+                        .tvFocusSection(alignment: .leading)
+                        .padding(.bottom, stage.px(bottom))
+                    panel
+                        .frame(width: stage.px(panelWidth))
+                        .padding(.trailing, stage.px(margin))
+                        .padding(.bottom, stage.px(bottom))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                } else if compact {
+                    list(rows, current: current)
+                        .frame(width: stage.px(stage.width - 2 * (margin - 18)))
+                        .padding(.leading, stage.px(margin - 18))
+                        .tvFocusSection(alignment: .leading)
+                        .padding(.bottom, stage.px(bottom + dockHeight + HelpDockLayout.listGap))
+                    panel
+                        .frame(height: stage.px(dockHeight))
+                        .padding(.horizontal, stage.px(margin))
+                        .padding(.bottom, stage.px(bottom))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                } else {
+                    // The list spans from 132 to 38 short of the panel, which starts where the global settings' panel does
+                    list(rows, current: current)
+                        .frame(width: stage.px(stage.width - GameSettingsLayout.listWidthLess - stage.safe.leading - stage.safe.trailing))
+                        .padding(.leading, stage.px(GameSettingsLayout.listX + stage.safe.leading))
+                        // tvOS: the list's focus section spans the stage, under the help too, so Down from any tab lands on its
+                        // nearest row (as in Settings)
+                        .tvFocusSection(alignment: .leading)
+                        .padding(.bottom, stage.px(bottom))
+                    panel
+                        .frame(width: stage.px(SettingsFit.widePanel(stage)))
+                        .padding(.trailing, stage.px(right))
+                        .padding(.top, stage.px(GameSettingsLayout.panelTop(stage) - listTop))
+                        .padding(.bottom, stage.px(bottom))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .tabSwipe { select(GameSettingsModel.step(tab, by: $0), sound: .tab) }
+            .padding(.top, stage.px(listTop))
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
                     row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,

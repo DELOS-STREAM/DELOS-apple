@@ -281,6 +281,7 @@ struct SettingsScreen: View {
                     .padding(.leading, stage.px(left))
                     .padding(.trailing, stage.px(right))
                     .tvFocusSection()
+                    .tabSwipe(onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 } else {
@@ -294,6 +295,7 @@ struct SettingsScreen: View {
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
                 .tvFocusSection()
+                .tabSwipe(onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
                 }
@@ -301,13 +303,15 @@ struct SettingsScreen: View {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
                     DescriptionPanel(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
-                        .frame(width: stage.px(SettingsFit.widePanel(stage.width)))
+                        .frame(width: stage.px(SettingsFit.widePanel(stage)))
                 }
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
                 // tvOS: the list and its help span the stage as one focus section, so Down from any tab, also one above the
                 // help, lands on the list's nearest row, as on an Android TV
                 .tvFocusSection()
+                // The content under the header switches the tab with a horizontal swipe (L16, ``TabSwipe``)
+                .tabSwipe(onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             }
@@ -323,6 +327,9 @@ struct SettingsScreen: View {
     private var downFromHeader: AnyHashable? {
         (lastRow.flatMap { id in rows.contains { $0.id == id } ? id : nil } ?? rows.first?.id).map { AnyHashable($0) }
     }
+
+    /// A tab swipe's step (``TabSwipe``): the same as L1 / R1.
+    private func swipeTab(_ dir: Int) { select(tab.step(dir), sound: .tab) }
 
     nonisolated static let space = "settings"
 
@@ -1190,9 +1197,12 @@ private struct SettingSlider: View {
         #if os(tvOS)
         track
         #else
+        // The track holds its drag: the tab swipe around the list leaves it alone (``TabSwipe/controlHolds``)
         track.gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+            TabSwipe.controlHolds = true
             dragging = snapped(drag.location.x / width)
         }.onEnded { drag in
+            TabSwipe.controlHolds = false
             onChange(snapped(drag.location.x / width))
             dragging = nil
         })
@@ -1373,7 +1383,7 @@ internal struct CompactHelpDock: View {
                             .lineSpacing(stage.tpx(24 * 0.3))
                             .foregroundStyle(colors.accent.color)
                     }
-                    HelpExtras(row: row, appearance: appearance, ambient: ambient)
+                    HelpExtras(row: row, appearance: appearance, ambient: ambient, dock: true)
                     // The legend goes into the body when the header has no room for it
                     if row?.impact != nil {
                         if !legendInHeader { ImpactLegend(sentence: false) }
@@ -1542,13 +1552,16 @@ private struct HelpExtras: View {
     let row: SettingRow?
     let appearance: Appearance
     let ambient: AmbientSettings
+    /// In the compact help dock (``CompactHelpDock``), not the panel beside the list.
+    var dock = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
         if row?.id == AppearanceForm.palette { swatches }
         if let id = row?.id, [AppearanceForm.heroBackground, AppearanceForm.heroBlur, AppearanceForm.heroOpacity].contains(id) {
-            BackgroundPreview(appearance: appearance)
+            // A tablet's panel (SettingsFit.tablet) shows it large, 16:9 at the panel's width (SettingsScreen.kt · DescriptionPanel)
+            BackgroundPreview(appearance: appearance, large: !dock && SettingsFit.tablet(stage))
         }
         if let id = row?.id, AmbientPreview.rows.contains(id) {
             AmbientPreview(settings: ambient, reducedMotion: appearance.reducedMotion)
@@ -1572,10 +1585,12 @@ private struct HelpExtras: View {
     }
 }
 
-/// The app background as the rows that change it show it (the lens of the hero, rendered off the main thread): 150 px high, the
-/// game background at its opacity over the panel color, with the row's title across it.
+/// The app background as the rows that change it show it (the lens of the hero, rendered off the main thread): 150 px high (16:9
+/// at the panel's width where [large]: a tablet's panel), the game background at its opacity over the panel color, with the row's
+/// title across it.
 private struct BackgroundPreview: View {
     let appearance: Appearance
+    var large = false
     @Environment(HomeArt.self) private var homeArt
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1601,13 +1616,27 @@ private struct BackgroundPreview: View {
                 .foregroundStyle(colors.text.color)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: stage.cpx(150))
+        .modifier(PreviewHeight(large: large, height: stage.cpx(150)))
         .clipShape(RoundedRectangle(cornerRadius: stage.px(20)))
         .task(id: "\(hero?.id ?? "")/\(appearance.heroBlur)/\(area.width)x\(area.height)") {
             guard let hero else { rendered = nil; return }
             let image = await homeArt.background(hero, blur: appearance.heroBlur, area: area)
             guard !Task.isCancelled else { return }
             rendered = image
+        }
+    }
+}
+
+/// The background preview's height: [height], or 16:9 at its width where [large].
+private struct PreviewHeight: ViewModifier {
+    let large: Bool
+    let height: Double
+
+    func body(content: Content) -> some View {
+        if large {
+            content.aspectRatio(16 / 9, contentMode: .fit)
+        } else {
+            content.frame(height: height)
         }
     }
 }

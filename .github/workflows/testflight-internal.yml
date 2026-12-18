@@ -56,6 +56,20 @@ jobs:
           rm -f "$RUNNER_TEMP/dist.p12"
           security find-identity -v -p codesigning | grep -c "Apple Distribution"
 
+      # The App Store provisioning profiles for manual signing (the API key cannot use cloud-managed signing)
+      - name: Provisioning profiles
+        env:
+          PROFILE_IOS_BASE64: ${{ secrets.PROFILE_IOS_BASE64 }}
+          PROFILE_TVOS_BASE64: ${{ secrets.PROFILE_TVOS_BASE64 }}
+          PROFILE_TOPSHELF_BASE64: ${{ secrets.PROFILE_TOPSHELF_BASE64 }}
+        run: |
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            for p in PROFILE_IOS_BASE64 PROFILE_TVOS_BASE64 PROFILE_TOPSHELF_BASE64; do
+              printenv "$p" | base64 --decode > "$dir/$p.mobileprovision"
+            done
+          done
+
       # The App Store Connect API key where altool looks for it, and the untracked local configuration
       - name: API key and local configuration
         env:
@@ -82,4 +96,5 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/delos.keychain-db" 2>/dev/null || true
+          rm -rf "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           rm -rf "$HOME/.appstoreconnect/private_keys" Config/Local.xcconfig

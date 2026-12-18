@@ -14,10 +14,66 @@ import Testing
         let panels = TestPanels.standard + [TestPanel(name: "20:9 low", widthPx: 2400, heightPx: 1080, dpi: 400),
                                             TestPanel(name: "2608 x 1200 phone", widthPx: 2608, heightPx: 1200, dpi: 440)]
         var seen: [Double] = []
-        for stage in panels.flatMap({ panel in TestPanels.sizes.map { panel.stage($0) } }) where !stage.compact && !seen.contains(stage.height) {
+        // Without a tablet's room (the Odin at 80 % is 2400 × 1350: aTabletGrowsTheRowAndFillsTheBandAboveIt)
+        for stage in panels.flatMap({ panel in TestPanels.sizes.map { panel.stage($0) } })
+            where !stage.compact && !seen.contains(stage.height) && H.tablet(stageWidth: Stage.designWidth, stageHeight: stage.height) == nil {
             seen.append(stage.height)
         }
         return seen
+    }
+
+    @Test func aTabletGrowsTheRowAndFillsTheBandAboveIt() {
+        // The prototype's 11 in iPad Pro at 120 % and 145 % of the Odin's size (build/tablet-proto, Home A), and the 13 in and 11 in
+        // iPads as they are, their status bar and home indicator included
+        let stages = TestPanels.tablets.map { (name: "\($0.width) × \($0.height)", width: $0.width, height: $0.height, top: 0.0, bottom: 0.0) }
+            + TestPanels.appleTablets.map { panel in
+                let s = panel.stage()
+                return (name: panel.name, width: s.width, height: s.height, top: s.safe.top, bottom: s.safe.bottom)
+            }
+        for s in stages {
+            let t = H.tablet(stageWidth: s.width, stageHeight: s.height, safeTop: s.top, safeBottom: s.bottom)
+            #expect(t != nil, "\(s.name)")
+            guard let t else { continue }
+            #expect(H(safeTop: s.top, stageHeight: s.height, safeBottom: s.bottom, stageWidth: s.width).tablet == t, "\(s.name)")
+            // The covers × the room share, never over the cap (L7 / L15)
+            let area = ContentArea(stageHeight: s.height, safeTop: s.top, safeBottom: s.bottom, header: .statusBar, footer: .hintBar)
+            #expect(close(RoomShare.of(stageWidth: s.width, areaHeight: area.height, cap: RoomShare.coverCap), t.coverScale, 1e-9), "\(s.name)")
+            #expect(t.coverScale > 1 && t.coverScale <= RoomShare.coverCap, "\(s.name)")
+            // The band runs from the content area's top to the info row's gap above the grown cover's ring, and holds the left column
+            #expect(close(area.top, t.bandTop), "\(s.name)")
+            #expect(close(H.ringTop(stageHeight: s.height, safeBottom: s.bottom, scale: t.coverScale) - H.infoRingGap, t.bandTop + t.band), "\(s.name)")
+            #expect(t.lines == H.aboutLines, "\(s.name)")
+            #expect(t.titleBox >= H.titleNeed - 0.01 && t.titleBox <= H.titleBoxMax, "\(s.name)")
+            #expect(t.titleBox + 2 * H.tabletGap + HomeCompact.blockHeight + Double(t.lines) * H.aboutLine <= t.band + 0.01, "\(s.name)")
+            // The two columns share the room between the sides
+            #expect(close(s.width - 2 * H.side, t.column + H.columnsGap + t.details), "\(s.name)")
+            #expect(t.details > 0, "\(s.name)")
+        }
+        // The prototype's stages have the full title box
+        for (width, height) in TestPanels.tablets { #expect(H.tablet(stageWidth: width, stageHeight: height)?.titleBox == H.titleBoxMax) }
+        // Never on the Odin, a phone or Thor (TestPanels.notTablet; a compact stage has the compact home)
+        for (panel, sizes) in TestPanels.notTablet {
+            for size in sizes {
+                let stage = panel.stage(size)
+                if !stage.compact { #expect(H.tablet(stageWidth: stage.width, stageHeight: stage.height) == nil, "\(panel) at \(size)") }
+            }
+        }
+        // Nor on the iPad mini or an iPhone (Automatic and larger)
+        for panel in TestPanels.appleNotTablets {
+            for size in [1.0, 1.2] {
+                let s = panel.stage(size)
+                #expect(s.compact || H.tablet(stageWidth: s.width, stageHeight: s.height, safeTop: s.safe.top, safeBottom: s.safe.bottom) == nil,
+                        "\(panel) at \(size)")
+            }
+        }
+    }
+
+    @Test func aLowTabletBandGivesUpTheLogosRoomBeforeTheDescription() {
+        // A 16:10 11 in tablet at 145 % (2052 × 1283): the title box gives way to what the title needs, the description keeps its lines
+        let t = H.tablet(stageWidth: 2052, stageHeight: 1283)!
+        #expect(t.titleBox < H.titleBoxMax && t.titleBox >= H.titleNeed - 0.01, "box \(t.titleBox)")
+        #expect(t.lines == H.aboutLines)
+        #expect(close(t.band, t.titleBox + 2 * H.tabletGap + HomeCompact.blockHeight + Double(t.lines) * H.aboutLine))
     }
 
     /// The status bar's visible content, zoomed by ``BarZoom``.

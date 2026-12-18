@@ -329,6 +329,17 @@ struct StreamSettingsForm: Equatable {
         settings.streamMenuButtons = ShortcutButton.stored(buttons)
     }
 
+    /// The video the settings stream at as their rows name it: the resolution, the frame rate, the codec (and HDR where it is on;
+    /// the tablet start card's, `DeviceScreens.kt · streamLines`).
+    var videoLines: [String] {
+        func label(_ id: String) -> String? {
+            guard let spec = SettingsCatalog.all.first(where: { $0.id == id }), case .choice(let label, _, _)? = row(spec)?.value else { return nil }
+            return label
+        }
+        let codec = label(Self.codec)
+        return [label(Self.resolution), label(Self.frameRate), settings.hdr ? codec.map { L("home_meta_join", $0, "HDR") } : codec].compactMap { $0 }
+    }
+
     /// The HDR row shows where HDR can work, and also while `hdr` is stored as on where it cannot (a profile from
     /// another device, another monitor): the row is then the way to switch it off.
     private var showsHDRRow: Bool { device.supportsHDR || settings.hdr }

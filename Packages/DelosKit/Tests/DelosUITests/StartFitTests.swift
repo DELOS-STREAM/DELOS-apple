@@ -158,7 +158,53 @@ import Testing
         let noticeBeside = Double(max(lines(w["pcNotice"]!, t(20), noticeWidth), lines(w["psNotice"]!, t(20), noticeWidth))) * noticeLine
         let area = SettingsLayout.area(stage).height
         return (StartFit.Parts(heading: heading, status: status, below: below, beside: beside, notice: notice, noticeBeside: noticeBeside),
-                StartFit.Stage(compact: compact, compactScale: stage.compactScale, area: area))
+                StartFit.Stage(compact: compact, compactScale: stage.compactScale, area: area, width: stage.width))
+    }
+
+    @Test func aTabletGrowsTheCirclesAndHoldsTheCardOfTheFocusedPc() {
+        // The prototype's 11 in iPad Pro at 120 % and at 145 % of the Odin's size (build/tablet-proto, Start B) and the 13 in and
+        // 11 in iPads as they are, in every language
+        let stages = TestPanels.tablets.map { ("\($0.width) × \($0.height)", TestPanels.tabletStage($0.width, $0.height)) }
+            + TestPanels.appleTablets.map { ($0.name, $0.stage()) }
+        for (name, stage) in stages {
+            for lang in words.keys {
+                let (p, st) = parts(lang, stage)
+                let fit = StartFit.choose(p, st)
+                let id = "\(lang) \(name)"
+                #expect(fit.layout == .tablet, "\(id)")
+                #expect(!fit.beside, "\(id)")
+                #expect(abs(CircleRowLayout.bigCircle * RoomShare.of(stageWidth: st.width, areaHeight: st.area, cap: RoomShare.coverCap) - fit.side) < 0.01)
+                #expect(fit.side > CircleRowLayout.bigCircle, "\(id)")
+                // The whole column (the card and the notice included) stands in the content area, its gaps never under their floor
+                #expect(fit.height <= StartFit.region(st) + 0.5, "\(id): \(fit.height) of \(st.area)")
+                #expect(fit.noticeGap >= StartFit.floor && fit.cardCover >= StartFit.cardCoverLeast, "\(id)")
+            }
+        }
+        // The roomier stage keeps the full gaps and covers, the notice under the pill
+        let (p, st) = parts("en", TestPanels.tabletStage(2405, 1680))
+        let roomy = StartFit.choose(p, st)
+        #expect(roomy.noticeGap == StartFit.tabletGap && roomy.cardCover == StartFit.cardCoverHeight && !roomy.noticeBeside)
+        // A 16:10 11 in tablet at 145 % (2052 × 1283): the gaps and covers at their floor and the notice beside the pill
+        let (lowParts, low) = parts("en", TestPanels.tabletStage(2052, 1283))
+        let lowFit = StartFit.choose(lowParts, low)
+        #expect(lowFit.layout == .tablet && lowFit.noticeBeside && !lowFit.beside)
+        #expect(lowFit.cardCover == StartFit.cardCoverLeast)
+        #expect(lowFit.height <= StartFit.region(low) + 0.5, "\(lowFit.height) of \(low.area)")
+        // Never on the Odin, a phone or Thor (TestPanels.notTablet), the iPad mini or an iPhone
+        for (panel, sizes) in TestPanels.notTablet {
+            for size in sizes {
+                for lang in words.keys {
+                    let (pp, s) = parts(lang, panel.stage(size))
+                    #expect(StartFit.choose(pp, s).layout != .tablet, "\(lang) \(panel) \(size)")
+                }
+            }
+        }
+        for panel in TestPanels.appleNotTablets {
+            for size in [1.0, 1.2] {
+                let (pp, s) = parts("en", panel.stage(size))
+                #expect(StartFit.choose(pp, s).layout != .tablet, "\(panel) \(size)")
+            }
+        }
     }
 
     private func choose(_ lang: String, _ stage: Stage) -> StartFit.Fit {

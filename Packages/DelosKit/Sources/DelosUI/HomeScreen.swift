@@ -48,6 +48,8 @@ struct HomeLayout: Equatable {
     let beside: Bool
     /// U2 and B+: the box is exactly as tall as the title needs, so the text title's ink, not its taller line, is centred on it.
     let inkCentred: Bool
+    /// The tablet's grown row and info band (``tablet(stageWidth:stageHeight:safeTop:safeBottom:)``); nil elsewhere.
+    let tablet: HomeTablet?
 
     static let designHeight = 1080.0
     /// Where the title and the info row start, and how far the title and the badges stay from the right edge: a title over the info
@@ -88,20 +90,35 @@ struct HomeLayout: Equatable {
     static let infoRingGap = 44.0
     static let coverHeight = HomeCompact.coverHeight
 
+    /// Tablet (A): between the title box, the info row and the description (`HomeStandard.TABLET_GAP`).
+    static let tabletGap = 28.0
+    /// Tablet (A): the description's text size, its line (1.5) and its most lines.
+    static let aboutSize = 26.0
+    static let aboutLine = aboutSize * 1.5
+    static let aboutLines = 3
+    /// Tablet (A): the left column is this share of the room between the sides, at most ``columnMax``, ``columnsGap`` from the
+    /// right one.
+    static let columnShare = 0.58
+    static let columnMax = 1240.0
+    static let columnsGap = 96.0
+    /// Tablet (A): between the ratings and the facts in the right column.
+    static let detailsGap = 40.0
+
     static func ringReach(_ height: Double) -> Double { HomeCompact.ringReach(height) }
 
     /// The row keeps its distance from the bottom of the stage on every stage height (owner's rule, 2026-11-16: the row is always
     /// at the bottom with the same margin): the focused cover's ring ends at the content area's bottom, which the hint bar and the
     /// cutout ([safeBottom]) move. On a taller stage (a 4:3 tablet is 1920 × 1440) the room above it grows
-    /// and the title is centred in it.
-    static func rowTop(stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
-        stageHeight - ScreenInsets.footerContent(.hintBar, safeBottom: safeBottom) - ScreenInsets.gapBottom
-            - ringReach(coverHeight) - coverHeight - rowPad
+    /// and the title is centred in it. Covers [scale] times the prototype's (a tablet's, ``HomeTablet/coverScale``).
+    static func rowTop(stageHeight: Double = designHeight, safeBottom: Double = 0, scale: Double = 1) -> Double {
+        let cover = coverHeight * scale
+        return stageHeight - ScreenInsets.footerContent(.hintBar, safeBottom: safeBottom) - ScreenInsets.gapBottom
+            - ringReach(cover) - cover - rowPad
     }
 
-    /// Where the focused cover's ring begins (its growth and the 10 px ring included).
-    static func ringTop(stageHeight: Double = designHeight, safeBottom: Double = 0) -> Double {
-        rowTop(stageHeight: stageHeight, safeBottom: safeBottom) + rowPad - ringReach(coverHeight)
+    /// Where the focused cover's ring begins (its growth and the 10 px ring included), covers [scale] times the prototype's.
+    static func ringTop(stageHeight: Double = designHeight, safeBottom: Double = 0, scale: Double = 1) -> Double {
+        rowTop(stageHeight: stageHeight, safeBottom: safeBottom, scale: scale) + rowPad - ringReach(coverHeight * scale)
     }
 
     /// Where the info row begins.
@@ -116,8 +133,41 @@ struct HomeLayout: Equatable {
             - ScreenInsets.headerContent(.statusBar, safeTop: safeTop) - ScreenInsets.gapTop
     }
 
-    /// The layout; [safeTop] and [safeBottom] are the display cutout.
-    init(safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight, safeBottom: Double = 0) {
+    /// The tablet variant A (``HomeTablet``) on a stage [stageWidth] × [stageHeight] whose content area is clearly taller than the
+    /// Odin's (``RoomShare/tablet(compact:areaHeight:)``); nil elsewhere or where the band does not hold its left column: the title
+    /// box gives way first, down to what the title needs (``titleNeed``), then the description's lines, down to one (L12;
+    /// `HomeStandardInfo.kt · HomeStandard.tablet`).
+    static func tablet(stageWidth: Double, stageHeight: Double, safeTop: Double = 0, safeBottom: Double = 0) -> HomeTablet? {
+        let area = ContentArea(stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom, header: .statusBar, footer: .hintBar)
+        guard RoomShare.tablet(compact: false, areaHeight: area.height) else { return nil }
+        let scale = RoomShare.of(stageWidth: stageWidth, areaHeight: area.height, cap: RoomShare.coverCap)
+        let band = ringTop(stageHeight: stageHeight, safeBottom: safeBottom, scale: scale) - infoRingGap - area.top
+        let column = min(columnMax, (stageWidth - 2 * side) * columnShare)
+        let details = stageWidth - 2 * side - column - columnsGap
+        for lines in stride(from: aboutLines, through: 1, by: -1) {
+            let box = min(titleBoxMax, band - 2 * tabletGap - HomeCompact.blockHeight - Double(lines) * aboutLine)
+            if box >= titleNeed - 0.01 {
+                return HomeTablet(coverScale: scale, bandTop: area.top, band: band, titleBox: box, lines: lines, column: column, details: details)
+            }
+        }
+        return nil
+    }
+
+    /// The layout; [safeTop] and [safeBottom] are the display cutout. A tablet's (``tablet(stageWidth:stageHeight:safeTop:safeBottom:)``,
+    /// first in the chain) where it applies, else the standard one on a stage [stageHeight] high.
+    init(safeTop: Double = 0, stageHeight: Double = HomeLayout.designHeight, safeBottom: Double = 0, stageWidth: Double = Stage.designWidth) {
+        if let tablet = Self.tablet(stageWidth: stageWidth, stageHeight: stageHeight, safeTop: safeTop, safeBottom: safeBottom) {
+            titleTop = tablet.bandTop
+            titleBox = tablet.titleBox
+            titleGap = Self.tabletGap
+            infoHeight = HomeCompact.blockHeight
+            coverTop = Self.rowTop(stageHeight: stageHeight, safeBottom: safeBottom, scale: tablet.coverScale) + Self.rowPad
+            beside = false
+            inkCentred = false
+            self.tablet = tablet
+            return
+        }
+        tablet = nil
         let statusBottom = ScreenInsets.headerContent(.statusBar, safeTop: safeTop)
         let room = Self.infoTop(stageHeight: stageHeight, safeBottom: safeBottom) - statusBottom
         coverTop = Self.rowTop(stageHeight: stageHeight, safeBottom: safeBottom) + Self.rowPad
@@ -159,6 +209,16 @@ struct HomeLayout: Equatable {
         beside = true
         inkCentred = true
     }
+}
+
+/// Home's tablet variant A, "Grown row" (owner, 2026-12-18, #306; prototype `build/tablet-proto/home.html`, A;
+/// `HomeStandardInfo.kt · HomeTablet`): the covers grow by the room share (``coverScale``, ``RoomShare/coverCap``); in the band
+/// above them (``bandTop``, ``band`` high: the content area's top to ``HomeLayout/infoRingGap`` above the focused cover's ring) a
+/// ``column`` wide left column holds the title box (``titleBox``), the info row and ``lines`` lines of the game's description, and a
+/// ``details`` wide right column the critics' and players' rings, the age rating and the facts (where they fit the band), both
+/// centred on the band. Stage pixels.
+struct HomeTablet: Equatable, Sendable {
+    let coverScale: Double, bandTop: Double, band: Double, titleBox: Double, lines: Int, column: Double, details: Double
 }
 
 /// The library of a paired PC (`HomeScreen` of DELOS for Android): the focused game's background behind everything
@@ -1204,6 +1264,7 @@ private struct GameInfo: View {
     @Environment(\.matchGameColors) private var matchGameColors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
+    @Environment(\.delosColors) private var colors
 
     var body: some View {
         // Up to two genres and two themes: Steam's user tags when the game has them, else IGDB's lists; the facts first
@@ -1235,7 +1296,44 @@ private struct GameInfo: View {
                 if !genres.isEmpty { GenrePill(genres: genres, gameColors: gameColors) }
                 if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors) }
             }
-        if metrics.beside {
+        if let tablet = metrics.tablet {
+            // A tablet (variant A, HomeLayout.tablet; HomeScreen.kt · GameInfo): the title, the info row and the description in the
+            // left column, the ratings and the facts in the right one, both centred on the band above the grown covers; the
+            // description and the right column fade through with the game
+            let details = metadata.details(for: app)
+            HStack(alignment: .center, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    title
+                    Spacer().frame(height: stage.px(metrics.titleGap))
+                    info.frame(maxWidth: .infinity, alignment: .leading)
+                    if let summary = details?.summary {
+                        Text(summary)
+                            .font(DelosFonts.figtree(stage.tpx(HomeLayout.aboutSize)))
+                            .lineSpacing(stage.tpx(HomeLayout.aboutSize * 0.5) - stage.px(6))
+                            .lineLimit(tablet.lines)
+                            .foregroundStyle(colors.text.color)
+                            .shadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2))
+                            .padding(.top, stage.px(HomeLayout.tabletGap))
+                            .id(GameArt.key(hostID, app.id))
+                            .transition(.opacity)
+                    }
+                }
+                .frame(width: stage.px(tablet.column), alignment: .leading)
+                Spacer(minLength: 0)
+                Group {
+                    if let details {
+                        HomeTabletDetails(content: OverviewContent(details: details, library: [], region: Locale.current.region?.identifier),
+                                          band: tablet.band)
+                    }
+                }
+                .id(GameArt.key(hostID, app.id))
+                .transition(.opacity)
+                .frame(width: stage.px(tablet.details), alignment: .leading)
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: Motion.fade / 1000), value: GameArt.key(hostID, app.id))
+            .frame(width: stage.px(max(stage.width - metrics.infoStart - HomeLayout.side - stage.safe.trailing, 0)),
+                   height: stage.px(tablet.band), alignment: .leading)
+        } else if metrics.beside {
             // Variant B (owner, 2026-12-15; HomeStandardInfo.kt · HomeStandard, HomeScreen.kt · GameInfo): the title and, beside it, the
             // info row's two-line form; the badges take the room up to the covers' end margin (they scroll where they do not fit)
             // The title box's width glides with the game on the geometry spring, carrying the info row beside it (not with reduced motion)
@@ -1252,6 +1350,31 @@ private struct GameInfo: View {
                 info.frame(maxWidth: stage.px(metrics.infoWidth), alignment: .leading)
             }
         }
+    }
+}
+
+/// A tablet home's right column (variant A, ``HomeTablet``; HomeScreen.kt · HomeTabletDetails): the critics' and players' rings and
+/// the age rating as Game info's header shows them, their rings filling as the game comes in, and under them About's facts card
+/// while it fits the [band] (stage px).
+private struct HomeTabletDetails: View {
+    let content: OverviewContent
+    let band: Double
+    @Environment(\.stage) private var stage
+    @State private var active = false
+
+    var body: some View {
+        // The facts card under the ratings only where both fit the band, else the ratings alone
+        ViewThatFits(in: .vertical) {
+            if !content.facts.isEmpty {
+                VStack(alignment: .leading, spacing: stage.px(HomeLayout.detailsGap)) {
+                    HeaderRatings(content: content, active: active)
+                    FactsCard(content: content).background(OverviewCard())
+                }
+            }
+            HeaderRatings(content: content, active: active)
+        }
+        .frame(maxHeight: stage.px(band))
+        .onAppear { active = true }
     }
 }
 

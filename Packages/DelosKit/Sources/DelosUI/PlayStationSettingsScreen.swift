@@ -170,7 +170,7 @@ struct PlayStationSettingsScreen: View {
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
                     list.environment(\.rowValueUnder, beside)
-                    if !stage.compact { help().frame(width: stage.px(SettingsFit.widePanel(stage.width))) }
+                    if !stage.compact { help().frame(width: stage.px(SettingsFit.widePanel(stage))) }
                     if beside { help(beside: true).frame(width: stage.px(SettingsFit.panelWidth(stage))) }
                 }
                 if stage.compact && !beside {
@@ -180,6 +180,8 @@ struct PlayStationSettingsScreen: View {
             }
             .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
             .tvFocusSection(alignment: .leading)
+            // The content under the header switches the tab with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
+            .tabSwipe { select(tab + $0) }
             .offset(x: stage.px(left), y: stage.px(top))
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
