@@ -152,7 +152,7 @@ final class ShellActions {
         layers.openDialog(DialogSpec(
             title: L("pairing_otp_title"), note: L("pairing_otp_note"),
             fields: [
-                DialogField(icon: Symbols.dialpad, placeholder: L("pairing_otp_pin_hint"), maxLength: OneTimeCode.pinLength, secret: true),
+                DialogField(icon: Symbols.dialpad, placeholder: L("pairing_otp_pin_hint"), maxLength: OneTimeCode.pinLength, secret: true, keyboard: .number),
                 DialogField(icon: Symbols.password, placeholder: L("pairing_otp_passphrase_hint"), maxLength: OneTimeCode.maxPassphraseLength, secret: true),
             ],
             confirm: L("pairing_otp_action")

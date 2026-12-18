@@ -343,7 +343,8 @@ struct PlayStationPairingScreen: View {
             }
             button("ps-account-manual", L("ps_account_manual"), icon: Symbols.edit) {
                 actions.layers.openDialog(DialogSpec(title: L("ps_account_manual"), note: L("ps_account_manual_note"),
-                    fields: [DialogField(icon: Symbols.edit, initial: world.store.accountID ?? "", maxLength: 12)],
+                    // The id is case-sensitive base64: nothing capitalized (inventory G-19)
+                    fields: [DialogField(icon: Symbols.edit, initial: world.store.accountID ?? "", maxLength: 12, keyboard: .ascii)],
                     confirm: L("ps_sign_in_keep")) { values in
                         guard PSAccountID.fromBase64(values[0]) != nil else {
                             model.error = L("ps_account_invalid"); return false

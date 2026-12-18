@@ -99,6 +99,8 @@ struct TextPill: View {
     var address = false
     /// The field takes a secret (an API key): the value is hidden, nothing is corrected or capitalized.
     var secret = false
+    /// The keyboard for a field that is not an address.
+    var keyboard: TextKeyboard = .text
     var width = 520.0
     var onSubmit: () -> Void = {}
     @Environment(\.delosColors) private var colors
@@ -144,12 +146,13 @@ struct TextPill: View {
             style(SecureField(text: $text, prompt: Text(placeholder).foregroundStyle(colors.text3.color)) { Text(label ?? placeholder) })
                 #if !os(macOS)
                 .textInputAutocapitalization(.never)
+                .keyboardType(keyboard == .number ? .numberPad : .default)
                 #endif
         } else {
             style(TextField(text: $text, prompt: Text(placeholder).foregroundStyle(colors.text3.color)) { Text(label ?? placeholder) })
                 #if !os(macOS)
-                .textInputAutocapitalization(address ? .never : .words)
-                .keyboardType(address ? .URL : .default)
+                .textInputAutocapitalization(address || keyboard != .text ? .never : .words)
+                .keyboardType(address ? .URL : keyboard == .number ? .numberPad : keyboard == .decimal ? .decimalPad : keyboard == .ascii ? .asciiCapable : .default)
                 #endif
         }
     }

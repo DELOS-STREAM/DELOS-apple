@@ -495,6 +495,15 @@ struct SettingsScreen: View {
         }
     }
 
+    /// The keyboard of a settings text row (Android `SettingsActions.kt · textRowKeyboard`).
+    static func textRowKeyboard(_ id: String) -> TextKeyboard {
+        switch id {
+        case "custom_refresh_rate", "edit_diy_bitrate": .decimal
+        case "edit_diy_w_h": .ascii
+        default: .text
+        }
+    }
+
     /// A TEXT row's dialog (`settingsActions`' text dialog of DELOS for Android): the row's name, its help, one field with
     /// the value, Save. A value that does not fit says why in a toast and keeps the dialog open.
     private func openTextDialog(_ row: SettingRow) {
@@ -502,7 +511,7 @@ struct SettingsScreen: View {
         let spec = SettingsCatalog.spec(row.id)
         actions.layers.openDialog(DialogSpec(
             title: row.label, note: spec?.help ?? "",
-            fields: [DialogField(icon: row.icon, initial: value, maxLength: 32)],
+            fields: [DialogField(icon: row.icon, initial: value, maxLength: 32, keyboard: Self.textRowKeyboard(row.id))],
             confirm: L("settings_actions_save")
         ) { [self] values in
             if let error = form.setText(row.id, values.first ?? "") {

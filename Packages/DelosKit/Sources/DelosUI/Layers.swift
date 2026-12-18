@@ -59,6 +59,20 @@ struct DialogField {
     var secret = false
     /// An address (Android's `KeyboardType.Uri`): no capitals, the URL keyboard.
     var address = false
+    /// The keyboard (Android's `keyboard`): digits for a PIN, a decimal pad for a number, plain letters without capitals for a code.
+    var keyboard: TextKeyboard = .text
+}
+
+/// The keyboard of a text field (Android's `KeyboardType`; inventory G-19).
+enum TextKeyboard: Sendable {
+    /// Letters, words capitalized.
+    case text
+    /// Digits only (Android's `NumberPassword`, `Number`).
+    case number
+    /// A decimal number (Android's `Decimal`).
+    case decimal
+    /// Letters and digits as typed: nothing capitalized (Android's `Ascii`).
+    case ascii
 }
 
 /// A small dialog (`DialogSpec`): title, note, fields and a confirm button, and an [alternative] way to get the value
