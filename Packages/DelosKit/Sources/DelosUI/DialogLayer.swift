@@ -19,6 +19,8 @@ struct DialogLayer: View {
     @State private var keyboardTop: CGFloat?
     /// The layer's bottom edge on the screen (global points), to know how much of the content area the keyboard covers.
     @State private var layerBottom: CGFloat = 0
+    /// The card's top edge on the screen (global points): with the keyboard up the card ends a gap above the keyboard's top.
+    @State private var cardTop: CGFloat = 0
     /// The card has settled in (it enters from a slight scale and a little lower: `dialogEnter`).
     @State private var entered = false
     @Environment(\.delosColors) private var colors
@@ -67,7 +69,8 @@ struct DialogLayer: View {
                             field: spec.fields[index], value: $values[index], index: index, typing: $typing, focus: layers.focus,
                             width: width - 2 * padding
                         ) {
-                            if index == spec.fields.count - 1 { confirm() } else { layers.focus.focus(Self.fieldID(index + 1)) }
+                            // Return in a field before the last types on in the next one, the keyboard stays up (inventory G-18)
+                            if index == spec.fields.count - 1 { confirm() } else { layers.focus.focus(Self.fieldID(index + 1)); typing = index + 1 }
                         }
                         .staggerEntrance(index: index + 2, base: Motion.menuDelay)
                     }
@@ -124,6 +127,9 @@ struct DialogLayer: View {
         .multilineTextAlignment(.center)
         .padding(stage.px(padding))
         .frame(width: stage.px(width))
+        // With the keyboard up the card ends a gap above it, measured from its own top (inventory F-04: the padding below the layer
+        // alone left a two-field card under the keyboard with its Passwords bar)
+        .frame(maxHeight: keyboardTop.flatMap { top in cardTop > 0 ? max(top - cardTop - stage.px(DialogLayout.keyboardGap), 0) : nil })
         .background {
             GlassShape(shape, tint: colors.surface3, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -134,6 +140,7 @@ struct DialogLayer: View {
                 .onTapGesture {}
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { cardTop = $0 }
         // `dialogEnter`: fade (280 ms, ease), scale from .96 and slide up by a 25th of the card (560 ms, ease-out)
         .opacity(entered ? 1 : 0)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: entered)
@@ -161,9 +168,15 @@ struct DialogLayer: View {
         .onChange(of: navigator.isEditingText) { _, now in if !now { typing = nil } }
         .onDisappear { if typing != nil { navigator.isEditingText = false } }
         #if os(iOS)
+        // While it is up the card keeps above the keyboard's highest top: moving between a PIN field and a secret one, iOS reports the
+        // number pad's lower top after the taller keyboard with its Passwords bar is already shown (the card hung under it)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            keyboardTop = frame.minY
+            keyboardTop = min(keyboardTop ?? .infinity, frame.minY)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, keyboardTop != nil else { return }
+            keyboardTop = min(keyboardTop ?? .infinity, frame.minY)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardTop = nil }
         #endif

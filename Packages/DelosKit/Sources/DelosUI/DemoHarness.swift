@@ -131,6 +131,8 @@ enum DemoHarness {
         case "devices": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.devices, focus: actions.devicesFocus())
         case "profile": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.profile, focus: "change-avatar")
         case "pair": navigator.push(.pair, focus: "address")
+        // The one-time code dialog over pairing (layout screenshots with the keyboard: -DelosDemoCommands "w2 tap")
+        case "otp": navigator.push(.pair, focus: "address"); actions.pairWithCode(hostID: hostID)
         case "pssettings": navigator.push(.playStationSettings(ps5: true))
         case "phonekey": navigator.push(.phoneKey)
         case "artwork":
