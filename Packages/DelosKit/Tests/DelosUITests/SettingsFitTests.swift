@@ -13,6 +13,26 @@ import Testing
         return Stage(size: CGSize(width: width * k, height: height * k), safeArea: EdgeInsets(top: 0, leading: safeLeading * k, bottom: 0, trailing: 0))
     }
 
+    @Test func aTabletsPanelTakesFortyPercentOfTheContent() {
+        // The prototype's 11 in iPad Pro at 120 % and 145 % of the Odin's size (build/tablet-proto, Settings A), and the 13 in and
+        // 11 in iPads as they are
+        let tablets = TestPanels.tablets.map { ("\($0.width)", TestPanels.tabletStage($0.width, $0.height)) }
+            + TestPanels.appleTablets.map { ($0.name, $0.stage()) }
+        for (name, s) in tablets {
+            #expect(SettingsFit.tablet(s), "\(name)")
+            let panel = SettingsFit.widePanel(s)
+            #expect(abs((s.width - 2 * SettingsLayout.titleX) * SettingsFit.tabletPanelShare - panel) <= 1, "\(name)")
+            #expect(panel > SettingsFit.widePanel(s.width), "\(name)")
+        }
+        // Never on the Odin (100 / 120 %), a phone or Thor, the iPad mini or an iPhone: today's panel
+        let others = TestPanels.notTablet.flatMap { entry in entry.sizes.map { ("\(entry.panel) at \($0)", entry.panel.stage($0)) } }
+            + TestPanels.appleNotTablets.flatMap { panel in [1.0, 1.2].map { ("\(panel) at \($0)", panel.stage($0)) } }
+        for (name, s) in others {
+            #expect(!SettingsFit.tablet(s), "\(name)")
+            #expect(SettingsFit.widePanel(s) == SettingsFit.widePanel(s.width), "\(name)")
+        }
+    }
+
     private let panels = TestPanels.all + [TestPanel(name: "21:9", widthPx: 2520, heightPx: 1080, dpi: 369),
                                            TestPanel(name: "DDS top", widthPx: 1200, heightPx: 720, dpi: 300),
                                            TestPanel(name: "DDS bottom", widthPx: 960, heightPx: 720, dpi: 300)]

@@ -128,7 +128,7 @@ struct GameSettingsScreen: View {
                         .tvFocusSection(alignment: .leading)
                         .padding(.bottom, stage.px(bottom))
                     panel
-                        .frame(width: stage.px(SettingsFit.widePanel(stage.width)))
+                        .frame(width: stage.px(SettingsFit.widePanel(stage)))
                         .padding(.trailing, stage.px(right))
                         .padding(.top, stage.px(GameSettingsLayout.panelTop(stage) - listTop))
                         .padding(.bottom, stage.px(bottom))
