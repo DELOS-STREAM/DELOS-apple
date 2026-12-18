@@ -237,7 +237,8 @@ private struct OptionsList: View {
                 .font(DelosFonts.figtree(stage.tpx(20), .semibold))
                 .foregroundStyle(colors.text3.color)
                 .lineLimit(1)
-                .padding(.horizontal, stage.px(24))
+                // Android RowPicker.kt:259 (`CardTitle`): 36 from the card's sides
+                .padding(.horizontal, stage.px(36))
                 .frame(height: stage.px(L.title), alignment: .top)
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
@@ -255,6 +256,8 @@ private struct OptionsList: View {
                             .id(RowPopover.resetID)
                         }
                     }
+                    // The focused option's ring keeps FocusSpacing.air from the card's sides (RowPicker.kt:278, L13)
+                    .padding(.horizontal, stage.px(L.listSide))
                     .padding(.vertical, stage.px(L.listRoom))
                     // The menu's options dissolve in its faded edges as one (``EdgeDissolve``)
                     .edgeDissolveItem(room: EdgeDissolve.focusRoom)
@@ -269,7 +272,6 @@ private struct OptionsList: View {
             }
         }
         .padding(.vertical, stage.px(L.pad))
-        .padding(.horizontal, stage.px(12))
         .padding(.top, stage.px(L.gap))
     }
 

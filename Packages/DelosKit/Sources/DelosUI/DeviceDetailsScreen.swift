@@ -218,6 +218,8 @@ struct DeviceDetailsPage: View {
     static let okID = "details-ok"
     /// The parts rise in one after another, 80 ms apart, like the benchmark result.
     static let entranceStep = 80.0
+    /// The fade at the page's cut edges while it scrolls, no layout fitting (Android `OVERFLOW_FADE`, DeviceDetailsScreen.kt:226).
+    static let overflowFade = 32.0
 
     var body: some View {
         let rows = details.rows(.localized).map { (row: $0.row, value: $0.value) }
@@ -235,11 +237,28 @@ struct DeviceDetailsPage: View {
             let gaps = need.map { $0.layout.pages ? DeviceDetailsFit.gaps(need: $0.height, height: height) : (head: DeviceDetailsFit.head, foot: DeviceDetailsFit.foot) }
             ZStack {
                 if let need, let gaps {
-                    DetailsLayout(layout: need.layout, parts: parts, head: gaps.head, foot: gaps.foot, fillHeight: fill ? height : nil,
-                                  page: pages.page, onPage: turn, onOk: onOk, focus: focus)
+                    // When not even the last layout fits (a small stage, a large interface), the page scrolls in the area, the last
+                    // resort (L12), instead of running into the hint bar; never squeezed (DeviceDetailsScreen.kt:290-304)
+                    if need.height > height {
+                        ScrollView(.vertical, showsIndicators: false) {
+                            DetailsLayout(layout: need.layout, parts: parts, head: gaps.head, foot: gaps.foot, fillHeight: nil,
+                                          page: pages.page, onPage: turn, onOk: onOk, focus: focus)
+                                // OK's focus ring keeps the focus air from the scroll's cut edges (L13)
+                                .padding(.vertical, stage.px(parts.reach + FocusSpacing.air))
+                                .frame(maxWidth: .infinity)
+                                .edgeDissolveItem(room: EdgeDissolve.focusRoom)
+                        }
+                        .focusable(false)
+                        // It opens at its end: OK, the page's only focus, whole with its room (the title above scrolls back in)
+                        .defaultScrollAnchor(.bottom)
+                        .scrollEdgeFade(.vertical, FadeEdges(Self.overflowFade))
+                    } else {
+                        DetailsLayout(layout: need.layout, parts: parts, head: gaps.head, foot: gaps.foot, fillHeight: fill ? height : nil,
+                                      page: pages.page, onPage: turn, onOk: onOk, focus: focus)
+                    }
                 }
             }
-            // Centred in the area; when nothing fits it runs past it, never squeezed
+            // Centred in the area
             .frame(width: proxy.size.width, height: proxy.size.height)
             .background(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {

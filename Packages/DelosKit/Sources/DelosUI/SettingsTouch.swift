@@ -201,7 +201,12 @@ struct RowPopoverPlacement: Equatable {
 enum RowPopoverLayout {
     /// The options list card.
     static let optionsWidth = 560.0
-    static let pad = 20.0, title = 36.0, option = 64.0, gap = 4.0, listRoom = 3.0
+    static let pad = 20.0, title = 36.0, option = 64.0, gap = 4.0
+    /// The room around the list (RowPickerLogic.kt:113-118 · PickerLayout `LIST_ROOM`, `LIST_SIDE`): the focused option's 3 px ring
+    /// plus what keeps it ``FocusSpacing/air`` from the card's edge (docs/DESIGN_SYSTEM.md L13): beside it, and under the last option
+    /// together with ``pad``. The scrolling list never cuts the ring.
+    static let listRoom = 3 + FocusSpacing.air - pad
+    static let listSide = 3 + FocusSpacing.air
     /// The gap between two options (``FocusSpacing``): the focused option's tint and 3 px ring lie inside it and it does
     /// not grow, so only the clearance is needed.
     static let optionGap = FocusSpacing.clearance

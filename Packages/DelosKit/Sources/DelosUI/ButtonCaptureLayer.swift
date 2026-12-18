@@ -14,35 +14,47 @@ struct ButtonCaptureLayer: View {
     static let fade = Animation.timingCurve(0.4, 0, 0.2, 1, duration: 0.25)
 
     var body: some View {
+        // A compact stage keeps the dialog's margins and sets the glyph and the gaps smaller (ButtonCapture.kt:94-106; L12, L13)
+        let compact = stage.compact
+        let content = VStack(spacing: stage.px(compact ? 18 : 26)) {
+            SymbolView(symbol: Symbols.sportsEsports, size: compact ? 52 : 72, color: colors.accent, filled: true)
+            Text(L("shell_button_capture_title"))
+                .font(DelosFonts.unbounded(stage.tpx(36), .semibold))
+                .foregroundStyle(colors.text.color)
+                .multilineTextAlignment(.center)
+            Text(L("shell_button_capture_note"))
+                .font(DelosFonts.figtree(stage.tpx(24)))
+                .foregroundStyle(colors.text2.color)
+                .lineSpacing(stage.tpx(24) * 0.4)
+                .multilineTextAlignment(.center)
+            HStack(spacing: stage.px(14)) {
+                ForEach(capture.combination, id: \.self) { button in
+                    Text(StreamMenuButtonsText.name(button))
+                        .font(DelosFonts.figtree(stage.tpx(26), .bold))
+                        .foregroundStyle(colors.onAccent.color)
+                        .padding(.horizontal, stage.px(26))
+                        .padding(.vertical, stage.px(12))
+                        .background(Capsule().fill(colors.accent.color))
+                }
+            }
+            .frame(height: stage.px(64))
+        }
+        .padding(stage.px(compact ? 36 : 52))
         ZStack {
             colors.scrim.color.ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onTap)
-            VStack(spacing: stage.px(26)) {
-                SymbolView(symbol: Symbols.sportsEsports, size: 72, color: colors.accent, filled: true)
-                Text(L("shell_button_capture_title"))
-                    .font(DelosFonts.unbounded(stage.tpx(36), .semibold))
-                    .foregroundStyle(colors.text.color)
-                    .multilineTextAlignment(.center)
-                Text(L("shell_button_capture_note"))
-                    .font(DelosFonts.figtree(stage.tpx(24)))
-                    .foregroundStyle(colors.text2.color)
-                    .lineSpacing(stage.tpx(24) * 0.4)
-                    .multilineTextAlignment(.center)
-                HStack(spacing: stage.px(14)) {
-                    ForEach(capture.combination, id: \.self) { button in
-                        Text(StreamMenuButtonsText.name(button))
-                            .font(DelosFonts.figtree(stage.tpx(26), .bold))
-                            .foregroundStyle(colors.onAccent.color)
-                            .padding(.horizontal, stage.px(26))
-                            .padding(.vertical, stage.px(12))
-                            .background(Capsule().fill(colors.accent.color))
-                    }
+            // What still does not fit scrolls inside the card with faded edges instead of being cut off, the last resort
+            // (ButtonCapture.kt:96-102; inventory: the button names were cut on a small 3:2 screen)
+            ViewThatFits(in: .vertical) {
+                content
+                ScrollView(.vertical, showsIndicators: false) {
+                    content.edgeDissolveItem()
                 }
-                .frame(height: stage.px(64))
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollEdgeFade(.vertical, FadeEdges(24))
             }
-            .padding(stage.px(52))
-            .frame(width: stage.px(820))
+            .frame(width: stage.px(compact ? min(820, stage.width - 2 * Compact.margin) : 820))
             .background(GlassShape(RoundedRectangle(cornerRadius: stage.px(40)), tint: colors.surface3, role: .panel))
             .overlay(RoundedRectangle(cornerRadius: stage.px(40)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
             .clipShape(RoundedRectangle(cornerRadius: stage.px(40)))

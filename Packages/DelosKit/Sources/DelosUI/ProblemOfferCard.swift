@@ -39,7 +39,7 @@ struct ProblemOfferCard: View {
 
     private func card(_ problem: Problem) -> some View {
         let uploads = ReportUploader.shared.enabled
-        return VStack(alignment: .leading, spacing: stage.px(22)) {
+        let texts = VStack(alignment: .leading, spacing: stage.px(ProblemOfferLayout.gap)) {
             HStack(spacing: stage.px(26)) {
                 ZStack {
                     Circle().fill(colors.accent.color)
@@ -67,6 +67,18 @@ struct ProblemOfferCard: View {
                 .lineSpacing(stage.tpx(20 * 0.4))
                 .foregroundStyle(colors.text2.color)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Taller than the content area (a small screen, a large interface), the texts scroll with faded edges while the buttons
+        // stay whole under them, their focus ring inside the card (Android `OfferCardLayout`, ProblemOfferCard.kt:155-187;
+        // docs/DESIGN_SYSTEM.md L13; inventory G-22): the buttons are measured first, the texts get the rest
+        return DialogStack {
+            ScrollView(.vertical, showsIndicators: false) {
+                texts.edgeDissolveItem()
+            }
+            .focusable(false)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollEdgeFade(.vertical, FadeEdges(ProblemOfferLayout.fade))
             // The buttons keep FocusSpacing's gaps; where Report and Dismiss do not fit side by side in the card (long labels
             // in some languages, a larger interface scale) they stand one above the other
             // They breathe apart around the focused one (Android ProblemOfferCard.kt, docs/DESIGN_SYSTEM.md "Breathing row")
@@ -85,9 +97,11 @@ struct ProblemOfferCard: View {
                                     afterLit: focused == AnyHashable(ProblemOffers.saveID), edge: .top)
                 }
             }
-            .padding(.top, stage.px(6))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, stage.px(ProblemOfferLayout.gap + 6))
         }
-        .padding(stage.px(stage.compact ? 40 : 52))
+        // 48 also on a compact stage (Android `OFFER_PADDING`): a focused pill's edge keeps FocusSpacing.air from the card's edge
+        .padding(stage.px(stage.compact ? ProblemOfferLayout.padding : 52))
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(34)), tint: colors.surface, role: .panel)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -148,4 +162,15 @@ struct ProblemOfferCard: View {
 enum ProblemOfferLayout {
     static let rows = BreathingPair(before: FocusSpacing.pill, beforeSize: FocusSpacing.pillHeight, after: FocusSpacing.pill,
                                     afterSize: FocusSpacing.pillHeight, gap: 32)
+
+    /// Between the parts of the card.
+    static let gap = 22.0
+
+    /// The card's padding on a compact stage (Android `OFFER_PADDING`, ProblemOfferCard.kt:155-159): a focused pill grows by up to
+    /// 23 stage px (a wide one: 1.08 and its ring), and its edge keeps ``FocusSpacing/air`` from the card's (docs/DESIGN_SYSTEM.md
+    /// L13). A regular stage keeps the card's 52.
+    static let padding = 48.0
+
+    /// The fade at the texts' cut edges while they scroll (Android `OFFER_FADE`).
+    static let fade = 24.0
 }

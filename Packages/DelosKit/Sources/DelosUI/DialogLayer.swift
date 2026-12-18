@@ -236,8 +236,9 @@ enum DialogLayout {
 }
 
 /// A dialog card's content (Android `DialogLayer`'s Layout): the buttons first, whole; the title, note and fields get the rest
-/// (``DialogLayout/bodyRoom(_:footer:)``) and scroll in it when they need more.
-private struct DialogStack: Layout {
+/// (``DialogLayout/bodyRoom(_:footer:)``) and scroll in it when they need more. The problem card's content is one too (Android
+/// `OfferCardLayout`, ProblemOfferCard.kt:155-187).
+struct DialogStack: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let (body, footer) = sizes(proposal, subviews)
         return CGSize(width: proposal.width ?? max(body.width, footer.width), height: body.height + footer.height)

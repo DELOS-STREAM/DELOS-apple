@@ -181,7 +181,9 @@ private struct MenuCard: View {
                 }
             }
         }
-        .padding(.horizontal, stage.px(4))
+        // The focused row's ring keeps FocusSpacing.air from the card's sides: the card's 14 and these 10 (ContextMenuLayer.kt:402,
+        // docs/DESIGN_SYSTEM.md L13)
+        .padding(.horizontal, stage.px(10))
         .padding(.top, stage.px(6))
         .padding(.bottom, stage.px(2))
         .backgroundPreferenceValue(MenuRowEntrances.self) { entrances in
@@ -189,7 +191,7 @@ private struct MenuCard: View {
                 if let focusedIndex {
                     RowPlate(color: danger ? menuDanger : colors.accent)
                         .frame(height: stage.px(L.rowHeight))
-                        .padding(.horizontal, stage.px(4))
+                        .padding(.horizontal, stage.px(10))
                         .offset(y: stage.px(6 + Double(focusedIndex) * (L.rowHeight + L.rowGap)))
                         .animation(reducedMotion ? .easeOut(duration: 0.18) : .timingCurve(0.3, 1.22, 0.42, 1, duration: Motion.rowFocus / 1000), value: focusedIndex)
                         .opacity(entrances[focusedIndex]?.active == true ? 0 : 1)
