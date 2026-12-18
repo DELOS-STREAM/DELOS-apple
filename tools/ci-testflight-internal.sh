@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds DELOS for iPhone/iPad and Apple TV on a CI runner and uploads both to App Store Connect for INTERNAL TestFlight
-# testing (owner, 2026-12-18: a team member's push to the `testflight` branch reaches the internal testers without the
+# testing (owner, 2026-12-18: a team member's push to the `release/testflight` branch reaches the internal testers without the
 # owner's Mac). Same steps as tools/release-testflight.sh: archive (Release) → export with the Apple Distribution
 # certificate → re-sign with the team-id requirement (tools/resign-ipa.sh) → upload with the App Store Connect API key.
 # Differences: provisioning goes through the API key (no Xcode account on the runner), the build number is the

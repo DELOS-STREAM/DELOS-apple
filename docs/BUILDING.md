@@ -141,12 +141,12 @@ Only the owner's Mac releases (the owner signs every release, as on Android). On
 | iPhone, iPad and Apple TV to TestFlight | `sh tools/release-testflight.sh` | both builds uploaded to App Store Connect, then, once processed, added to the external group "DELOS testers" (`tools/testflight-distribute.py`; the first build of a version is submitted for Beta App Review); the ipas stay in `~/Releases/DELOS-apple-<build>/` |
 | Mac disk image | `sh tools/release-mac.sh <version>` | `~/Releases/DELOS-<version>/DELOS-<version>-mac.dmg`, Developer ID signed, notarized, stapled, Gatekeeper accepted |
 
-**Internal TestFlight from CI** (owner, 2026-12-18): a push to the `testflight` branch runs `.github/workflows/testflight-internal.yml`
+**Internal TestFlight from CI** (owner, 2026-12-18): a push to the `release/testflight` branch runs `.github/workflows/testflight-internal.yml`
 on a GitHub macOS runner: `tools/ci-testflight-internal.sh` builds iOS and tvOS, signs with the Apple Distribution certificate,
 re-signs (`resign-ipa.sh`) and uploads with the API key, build number `<base>.<1000 + run number>`. The builds go to the internal
 testers only (the internal group's automatic distribution); external testers and releases stay with `release-testflight.sh`.
-Secrets of the `testflight` environment (only that branch may use them): `DIST_P12_BASE64`, `DIST_P12_PASSWORD`, `ASC_KEY_ID`,
-`ASC_ISSUER_ID`, `ASC_KEY_P8`, `DELOS_METADATA_URL`. A team member without a Mac pushes to `testflight` to get a build.
+Secrets of the `testflight` environment (only the `release/testflight` branch may use them): `DIST_P12_BASE64`, `DIST_P12_PASSWORD`,
+`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DELOS_METADATA_URL`. A team member without a Mac pushes to `release/testflight` to get a build.
 
 **Build number.** Every upload of one version needs a new `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`: the release's
 `MAJOR*10000 + MINOR*100 + PATCH` (10700), then 10700.1, 10700.2 for later builds of the same version.

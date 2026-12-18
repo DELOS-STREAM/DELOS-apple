@@ -1,13 +1,13 @@
 name: TestFlight (internal)
 
-# Owner's decision (2026-12-18): a push to the `testflight` branch builds DELOS for iPhone/iPad and Apple TV and uploads it
+# Owner's decision (2026-12-18): a push to the `release/testflight` branch builds DELOS for iPhone/iPad and Apple TV and uploads it
 # for INTERNAL TestFlight testing, so a team member's changes reach the internal testers without the owner's Mac. It is
 # the only trigger: no tags, no pull requests, no manual start. Releases stay with the owner (tools/release-testflight.sh)
 # and the tag-triggered Build workflow. Nothing goes to the external testers from here.
 on:
   push:
     branches:
-      - testflight
+      - release/testflight
 
 # Least privilege: the job only reads the repository.
 permissions:
