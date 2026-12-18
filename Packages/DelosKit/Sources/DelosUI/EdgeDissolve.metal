@@ -15,11 +15,12 @@ static float dissolveSigma(float c, float4 strip, float sigma) {
 
 // `axis` 0: the fade runs along x, 1: along y. `origin`: where the element starts in the layer along the axis (the layer
 // holds room for a ring or glow beyond it). `pixel`: points per device pixel, so there is one tap per pixel out to 3σ on each
-// side (at most 96; past that the taps spread evenly over the reach), and taps past 3σ are skipped.
+// side (at most 96; past that the taps spread evenly over the reach), and taps past 3σ are skipped. Each edge has its own blur
+// (`startSigma`, `endSigma`): it scales with how far that edge's fade is shown, so fade and blur come and go together.
 [[ stitchable ]] half4 delosEdgeDissolve(float2 position, SwiftUI::Layer layer, float2 dir, float axis, float origin,
-                                         float4 start, float4 end, float sigma, float pixel) {
+                                         float4 start, float4 end, float startSigma, float endSigma, float pixel) {
     float c = (axis < 0.5 ? position.x : position.y) - origin;
-    float s = max(dissolveSigma(c, start, sigma), dissolveSigma(c, end, sigma));
+    float s = max(dissolveSigma(c, start, startSigma), dissolveSigma(c, end, endSigma));
     if (s < 0.25 * pixel) return layer.sample(position);
     float gap = max(pixel, 3.0 * s / 96.0);
     float n = ceil(3.0 * s / gap);

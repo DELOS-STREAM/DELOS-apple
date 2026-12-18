@@ -132,17 +132,22 @@ struct FadeDissolve: Equatable {
     func passes(length: Double, origin: Double, pixel: Double, overlaps: (DissolveStrip) -> Bool = { _ in true })
         -> (across: Shader, along: Shader, reach: Double)?
     {
-        guard sigma > 0 else { return nil }
-        let strips = EdgeDissolve.strips(zones, length: length, sigma: sigma)
+        // Each edge's blur scales with its strength, as its zones do (`EdgeFadeNode.draw`, EdgeDissolve.kt): the dissolve leaves
+        // and returns with the fade, animated, never with a jump
+        let startSigma = sigma * min(max(strengthStart, 0), 1), endSigma = sigma * min(max(strengthEnd, 0), 1)
+        let reachSigma = max(startSigma, endSigma)
+        guard reachSigma > 0 else { return nil }
+        let both = EdgeDissolve.strips(zones, length: length, sigma: reachSigma)
+        let strips = (start: startSigma > 0 ? both.start : nil, end: endSigma > 0 ? both.end : nil)
         guard strips.start.map(overlaps) == true || strips.end.map(overlaps) == true else { return nil }
         let horizontal = axis == .horizontal
         func pass(_ dir: CGPoint) -> Shader {
             ShaderLibrary.bundle(.module).delosEdgeDissolve(
                 .float2(dir), .float(horizontal ? 0 : 1), .float(origin), strips.start?.shaderValue ?? DissolveStrip.none,
-                strips.end?.shaderValue ?? DissolveStrip.none, .float(sigma), .float(pixel))
+                strips.end?.shaderValue ?? DissolveStrip.none, .float(startSigma), .float(endSigma), .float(pixel))
         }
         return (pass(horizontal ? CGPoint(x: 0, y: 1) : CGPoint(x: 1, y: 0)), pass(horizontal ? CGPoint(x: 1, y: 0) : CGPoint(x: 0, y: 1)),
-                (EdgeDissolve.reach * sigma).rounded(.up))
+                (EdgeDissolve.reach * reachSigma).rounded(.up))
     }
 }
 

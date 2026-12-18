@@ -109,11 +109,11 @@ struct TabRow<ID: Hashable>: View {
                 anchoredRow(width: stage.px(placement.width))
                     .offset(x: stage.px(placement.x))
             } else if placement.scrolls {
-                // Fading at the edge that has more tabs behind it, switching at once (`tabScroll`); the selected tab is brought into
+                // Fading at the edge that has more tabs behind it, fade and blur coming and going animated (`tabScroll`); the selected tab is brought into
                 // view (Android `TabPill`'s bringIntoView), so L1 / R1 never select a tab out of sight
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) { row }
-                        .scrollEdgeFade(.horizontal, .tabs, growth: .whileHidden(nil))
+                        .scrollEdgeFade(.horizontal, .tabs, growth: .row)
                         .onChange(of: selected, initial: true) { _, now in
                             withAnimation(reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)) {
                                 proxy.scrollTo(TabScrollTarget(id: now))
@@ -149,7 +149,7 @@ struct TabRow<ID: Hashable>: View {
                 }
             }
             .anchoredRow(anchor, position: $position)
-            .scrollEdgeFade(.horizontal, .tabs, growth: .whileHidden(nil))
+            .scrollEdgeFade(.horizontal, .tabs, growth: .row)
             .frame(width: max(width - badges.previous - badges.next, 0))
             ShoulderLabel(role: buttons.next)
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { badges.next = $0 }

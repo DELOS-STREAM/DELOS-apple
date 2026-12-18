@@ -138,8 +138,8 @@ enum FadeGrowth {
     /// (`fadeEdges(stage, scroll, …)` of DELOS for Android: the lists).
     case scrolled
     /// It is whole while anything is hidden behind the edge and gone when nothing is, switching on [animation] (none: at
-    /// once). DELOS for Android's rows (`ScrollRow`, the stream dock, the home row: `animateFloatAsState` on
-    /// `canScrollBackward` / `canScrollForward`; `tabScroll` at once).
+    /// once). DELOS for Android's rows (`ScrollRow`, the stream dock, the home row, `tabScroll`: `animateEdgeFade` on
+    /// `canScrollBackward` / `canScrollForward`). The edge's blur scales with its strength, so it never jumps off at an end.
     case whileHidden(Animation?)
     /// It is always whole, whatever the scroll (the compact letter picker's `fadeMask`).
     case always
