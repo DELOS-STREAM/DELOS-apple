@@ -289,12 +289,11 @@ struct GameOverview: View {
     /// The cue still shows: the page is scrolled less than 160 px (GameOverview.kt `cueVisible`).
     private var cueVisible: Bool { session.scroll < stage.px(160) }
 
-    /// The page's fade at the bottom (distances from the bottom edge, stage px): solid until 60 px from the edge; on a compact layout
-    /// until the content area's bottom, clear at the hint glyphs' top, so nothing runs behind the hint labels (GameOverview.kt
-    /// `pageFade`).
+    /// The page's fade at the bottom (distances from the bottom edge, stage px): solid until the content area's bottom, clear at the
+    /// hint glyphs' top, so nothing runs behind the hint labels on any layout (L1; GameOverview.kt `pageFade`; the Steam Deck's hint
+    /// bar stood over the streaming card's text).
     private var fadeBottom: (solid: Double, clear: Double) {
-        guard layout.compact else { return (60, 0) }
-        return (stage.contentArea(.statusBar, .hintBar).bottom,
+        (stage.contentArea(.statusBar, .hintBar).bottom,
                 ScreenInsets.footerContent(.hintBar, safeBottom: stage.safe.bottom))
     }
 
@@ -453,7 +452,7 @@ struct GameOverview: View {
             target = OverviewNavigation.scrollTarget(
                 header: false, sectionTop: sectionFrame.minY / k, sectionHeight: sectionFrame.height / k,
                 itemTop: itemTop, itemHeight: (frame?.height ?? 0) / k, viewport: stage.height, maximum: .infinity, current: session.scroll / k,
-                anchor: OverviewNavigation.sectionAnchor(stage))
+                anchor: OverviewNavigation.sectionAnchor(stage), room: stage.contentArea(.statusBar, .hintBar).height)
         } else {
             target = 0
         }

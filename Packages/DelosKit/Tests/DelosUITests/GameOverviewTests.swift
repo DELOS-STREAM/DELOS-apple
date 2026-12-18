@@ -136,11 +136,13 @@ import Testing
 
     @Test func focusedSectionScrollsToItsLine() {
         typealias N = OverviewNavigation
-        #expect(N.scrollTarget(header: true, sectionTop: 0, sectionHeight: 0, itemTop: 0, itemHeight: 0, viewport: 1440, maximum: 5000, current: 800, anchor: 168) == 0)
-        #expect(N.scrollTarget(header: false, sectionTop: 1400, sectionHeight: 400, itemTop: 1500, itemHeight: 76, viewport: 1440, maximum: 5000, current: 0, anchor: 176.8) == 1400 - 176.8)
-        // A section taller than the viewport reveals the item with a margin instead
-        #expect(N.scrollTarget(header: false, sectionTop: 1400, sectionHeight: 1500, itemTop: 2600, itemHeight: 200, viewport: 1080, maximum: 5000, current: 1300, anchor: 168) == 2600 + 200 + 160 - 1080)
-        #expect(N.scrollTarget(header: false, sectionTop: 4900, sectionHeight: 300, itemTop: 4900, itemHeight: 76, viewport: 1080, maximum: 4000, current: 0, anchor: 168) == 4000)
+        #expect(N.scrollTarget(header: true, sectionTop: 0, sectionHeight: 0, itemTop: 0, itemHeight: 0, viewport: 1440, maximum: 5000, current: 800, anchor: 168, room: 760) == 0)
+        #expect(N.scrollTarget(header: false, sectionTop: 1400, sectionHeight: 400, itemTop: 1500, itemHeight: 76, viewport: 1440, maximum: 5000, current: 0, anchor: 176.8, room: 760) == 1400 - 176.8)
+        // A section taller than the content area reveals the item with a margin instead
+        #expect(N.scrollTarget(header: false, sectionTop: 1400, sectionHeight: 1500, itemTop: 2600, itemHeight: 200, viewport: 1080, maximum: 5000, current: 1300, anchor: 168, room: 760) == 2600 + 200 + 160 - 1080)
+        // Shorter than the view less 260 but taller than the content area: anchored it would end in the bottom fade (Steam Deck)
+        #expect(N.scrollTarget(header: false, sectionTop: 1000, sectionHeight: 790, itemTop: 1400, itemHeight: 100, viewport: 1080, maximum: 3000, current: 0, anchor: 176.8, room: 760) == 1500 + 160 - 1080)
+        #expect(N.scrollTarget(header: false, sectionTop: 4900, sectionHeight: 300, itemTop: 4900, itemHeight: 76, viewport: 1080, maximum: 4000, current: 0, anchor: 168, room: 760) == 4000)
     }
 
     /// Android audit P2 #6: a section rested 132 px under the top, inside the 64 px gap under the status bar; it rests at the content

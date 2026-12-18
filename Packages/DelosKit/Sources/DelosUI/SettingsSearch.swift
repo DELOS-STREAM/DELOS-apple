@@ -148,6 +148,28 @@ enum LetterPicker {
 
     static func columns(keys: Int) -> Int { keys <= columns * maxRows ? columns : (keys + maxRows - 1) / maxRows }
 
+    /// Between the picker's column and the results' column on a non-compact stage.
+    static let resultsGap = 70.0
+
+    /// The results' column on the Odin's 16:9 stage at 100 % (the side margins, the picker and ``resultsGap`` taken off): 730.
+    static let resultsReference = 1920 - 2 * SettingsLayout.titleX - width - resultsGap
+
+    /// A result's chevron (the action row's 30 px glyph).
+    static let resultChevron = 30.0
+
+    /// What a result row takes besides its widest text: the list's padding on both sides, the row's padding, its icon, the gaps after
+    /// the icon and before the chevron, and the chevron.
+    static let resultChrome = 2 * 18 + 2 * RowValueFit.padding + RowValueFit.icon + 2 * RowValueFit.gap + resultChevron
+
+    /// Whether a non-compact stage keeps the picker and the results side by side when [content] wide between its side margins (Android
+    /// SettingsSearchText.kt `LetterPicker.beside`): while the results' column holds every result's name and its place on one line
+    /// ([widestText]: the widest of them as drawn, stage px), or is at least the Odin's (``resultsReference``). Otherwise the search
+    /// takes the compact arrangement, the results under the picker at the full width (owner, 2026-12-18: on the Steam Deck at 120 %
+    /// the results' column cut the names and wrapped their places).
+    static func beside(content: Double, widestText: Double) -> Bool {
+        content - width - resultsGap + 0.5 >= min(resultChrome + widestText, resultsReference)
+    }
+
     /// The key edge in stage px: ``key`` up to nine columns, else what fits the 820 px of the picker.
     static func keySize(columns: Int) -> Double { min(Double(Int((width - gap * Double(columns - 1)) / Double(columns))), key) }
 
@@ -311,6 +333,8 @@ struct SettingsSearchView: View {
     @State private var typing = false
     /// The height the wide picker's row leaves its column (stage px), for ``LetterPicker/fit(keys:height:space:)``.
     @State private var pickerHeight = 0.0
+    /// The widest result name or place as drawn (stage px), for ``LetterPicker/beside(content:widestText:)``.
+    @State private var widestResult = 0.0
 
     static let fieldID = "search-field"
     static let spaceID = "search-space"
@@ -335,23 +359,38 @@ struct SettingsSearchView: View {
     private func delete() { query = String(query.dropLast()) }
     private func clear() { query = "" }
 
+    /// The search takes the compact arrangement: on a compact stage, and on a full-size one whose results' column would cut them
+    /// (``LetterPicker/beside(content:widestText:)``).
+    private var stacked: Bool {
+        stage.compact || !LetterPicker.beside(content: stage.width - sideLeft - sideRight, widestText: widestResult)
+    }
+    private var sideLeft: Double { SettingsLayout.margin(stage) + (stage.compact ? 0 : stage.safe.leading) }
+    private var sideRight: Double { SettingsLayout.margin(stage) + (stage.compact ? 0 : stage.safe.trailing) }
+
+    /// The widest result name (28 px SemiBold) or place (21 px), stage px; none on a compact stage, which stacks anyway.
+    private func measureWidest() -> Double {
+        guard !stage.compact else { return 0 }
+        let name = DelosFonts.figtreeFont(stage.tpx(28), weight: 600), note = DelosFonts.figtreeFont(stage.tpx(21), weight: 400)
+        let widest = rows.map { row in
+            max(DelosFonts.width(row.label, name), DelosFonts.width(L("settings_screen_dot_join", place(row), row.section), note))
+        }.max() ?? 0
+        return Double(widest) / stage.scale
+    }
+
     var body: some View {
-        let compact = stage.compact
-        let margin = SettingsLayout.margin(stage)
-        let left = compact ? margin : margin + stage.safe.leading
-        let right = compact ? margin : margin + stage.safe.trailing
-        let bottom = SettingsLayout.bottom(stage)
+        let stacked = stacked
         Group {
-            if compact { compactBody } else { wideBody }
+            if stacked { compactBody } else { wideBody }
         }
-        .padding(.leading, stage.px(left))
-        .padding(.trailing, stage.px(right))
+        .padding(.leading, stage.px(sideLeft))
+        .padding(.trailing, stage.px(sideRight))
         .padding(.top, stage.px(SettingsLayout.top(stage)))
-        .padding(.bottom, stage.px(bottom))
+        .padding(.bottom, stage.px(SettingsLayout.bottom(stage)))
+        .onChange(of: [stage.width, Double(stage.tpx(28)), Double(rows.count)], initial: true) { widestResult = measureWidest() }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: typing) { _, now in navigator.textEditing(now) }
         // The letters are a 2-D grid (with the compact layout's Space key in it): Up and Down keep the column
-        .onChange(of: [letters.count, compact || pickerFit.mode == .beside ? 1 : 0], initial: true) { _, now in
+        .onChange(of: [letters.count, stacked || pickerFit.mode == .beside ? 1 : 0], initial: true) { _, now in
             let keys = (0..<now[0]).map { AnyHashable(Self.letterID($0)) }
             focus.keepColumn(in: "search-letters", items: now[1] == 1 ? keys + [AnyHashable(Self.spaceID)] : keys)
         }
@@ -385,7 +424,7 @@ struct SettingsSearchView: View {
                 .foregroundStyle(colors.text3.color)
                 .padding(.top, stage.px(14))
                 .padding(.bottom, stage.px(32))
-            HStack(alignment: .top, spacing: stage.px(70)) {
+            HStack(alignment: .top, spacing: stage.px(LetterPicker.resultsGap)) {
                 // The non-compact stage's letter picker in its 820 px column, laid out by LetterPicker.fit for the height its row leaves
                 // it: today's field, keys and Space / Delete / Clear pills; or Delete and Clear as circles beside the field and Space as
                 // the last key, the keys as large as the height allows (74 down to 64); or today's keys scrolling in their box
@@ -486,7 +525,8 @@ struct SettingsSearchView: View {
     // MARK: Compact
 
     /// No title and no squeezed grid: the field with the count beside it, the letters as two rows of full-size keys that scroll
-    /// sideways together (Delete and Clear stay put at their right), and the results under them at the full width.
+    /// sideways together (Delete and Clear stay put at their right), and the results under them at the full width. A full-size stage
+    /// whose results' column would cut them takes it too (``stacked``).
     private var compactBody: some View {
         let keys = letters
         let perRow = LetterPicker.compactColumns(keys: keys.count)
@@ -495,7 +535,7 @@ struct SettingsSearchView: View {
         let key = LetterPicker.compactKey
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                field(width: stage.width - 2 * SettingsLayout.margin(stage) - SettingsLayout.searchCountRoom)
+                field(width: stage.width - sideLeft - sideRight - SettingsLayout.searchCountRoom)
                 count.frame(maxWidth: .infinity, alignment: .trailing)
             }
             HStack(spacing: stage.px(gap)) {
@@ -641,7 +681,7 @@ struct SettingsSearchView: View {
             .focusable(false)
             .scrollClipDisabled()
             // Alike at the top and the bottom (SettingsLayout.listFade)
-            .scrollEdgeFade(.vertical, FadeEdges(SettingsLayout.listFade(stage.compact)))
+            .scrollEdgeFade(.vertical, FadeEdges(SettingsLayout.listFade(stacked)))
             .onChange(of: focus.focused) { _, now in
                 guard let id = now as? String, id.hasPrefix("search-result-"), !focus.pointerMoved else { return }
                 withAnimation(reduceMotion ? nil : SettingsScrollMotion.animation(distance: 0)) { proxy.scrollTo(id) }

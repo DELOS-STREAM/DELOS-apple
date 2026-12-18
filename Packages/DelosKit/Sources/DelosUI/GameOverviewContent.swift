@@ -290,13 +290,14 @@ enum OverviewNavigation {
 
     /// Where the page scrolls to for an item of [section] whose top is [sectionTop] and height [sectionHeight] (page
     /// pixels), the item itself at [itemTop]/[itemHeight], in a viewport [viewport] high: the header scrolls the page
-    /// back to its top; a section taller than the viewport reveals the item with a margin; any other comes to rest [anchor]
-    /// under the view's top (``sectionAnchor(_:)``). Never past [maximum].
+    /// back to its top; a section taller than the content area ([room] high) reveals the item with a margin; any other comes to
+    /// rest [anchor] under the view's top (``sectionAnchor(_:)``), so it ends clear of the bottom fade and the hint bar (L1;
+    /// OverviewNav.kt `OverviewScroll.page`). Never past [maximum].
     static func scrollTarget(header: Bool, sectionTop: Double, sectionHeight: Double, itemTop: Double, itemHeight: Double,
-                             viewport: Double, maximum: Double, current: Double, anchor: Double) -> Double {
+                             viewport: Double, maximum: Double, current: Double, anchor: Double, room: Double) -> Double {
         if header { return 0 }
         let target: Double
-        if sectionHeight > viewport - 260 {
+        if sectionHeight > room {
             let margin = 160.0
             if itemTop - margin < current { target = itemTop - margin }
             else if itemTop + itemHeight + margin > current + viewport { target = itemTop + itemHeight + margin - viewport }

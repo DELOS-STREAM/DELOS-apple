@@ -86,4 +86,16 @@ import Testing
         #expect(fit.visible == 3)
         #expect(LetterPicker.columnHeight(rows: 6, key: 71) - 6 * (71 + LetterPicker.gap) + LetterPicker.gap + fit.keysHeight <= 552)
     }
+
+    @Test func theResultsGoUnderThePickerWhereTheirColumnWouldCutThem() {
+        let margin = SettingsLayout.titleX
+        // The Odin's 16:9 at 100 % (and the Steam Deck's 16:10 at 100 %) keep today's columns, whatever the language's longest name
+        #expect(LetterPicker.resultsReference == 730)
+        #expect(LetterPicker.beside(content: 1920 - 2 * margin, widestText: 900))
+        // The Steam Deck at 120 % (a 1600 px stage): a 410 px column would cut "Video resolution" and wrap its place
+        #expect(!LetterPicker.beside(content: 1600 - 2 * margin, widestText: 230))
+        // A stage a little narrower than the Odin's keeps them beside while every name fits its row
+        #expect(LetterPicker.beside(content: 1800 - 2 * margin, widestText: 600 - LetterPicker.resultChrome))
+        #expect(!LetterPicker.beside(content: 1800 - 2 * margin, widestText: 640 - LetterPicker.resultChrome))
+    }
 }
