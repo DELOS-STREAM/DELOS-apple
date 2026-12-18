@@ -194,13 +194,29 @@ private struct EdgeDissolveItem: ViewModifier {
         // Outside a dissolving scroll view, no layer at all: a layer effect, even disabled, draws the item into a layer of its
         // own, and Liquid Glass inside it sees no backdrop and draws a flat grey plate (every focusable glass card and chip,
         // owner 2026-12-15). Turning the setting on or off makes the items anew (their state goes), a rare change.
-        if whole, let dissolve { dissolved(content, dissolve) } else { content }
+        if whole, let dissolve { content.dissolvedItem(dissolve, room: stage.px(room), displayScale: displayScale) } else { content }
     }
+}
 
-    private func dissolved(_ content: Content, _ dissolve: FadeDissolve) -> some View {
-        let room = stage.px(room)
-        return content
-            .environment(\.scrollDissolve, nil)
+/// The content of a scroll view nested across a dissolving one (a row of chips in a list): it dissolves by the outer scroll view's
+/// [fade] as an item of it would (``EdgeDissolveItem``), the nested scroll view's own fade applied apart. Nothing without [fade].
+private struct NestedDissolveItem: ViewModifier {
+    let fade: FadeDissolve?
+    let room: Double
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.stage) private var stage
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let fade { content.dissolvedItem(fade, room: stage.px(room), displayScale: displayScale) } else { content }
+    }
+}
+
+private extension View {
+    /// This item blurred where it lies in the faded strips of the nearest scroll view along [dissolve]'s axis, with [room] points
+    /// of layer around it; the items inside it do not dissolve again.
+    func dissolvedItem(_ dissolve: FadeDissolve, room: Double, displayScale: Double) -> some View {
+        environment(\.scrollDissolve, nil)
             .padding(room)
             .visualEffect { [dissolve, displayScale] effect, proxy in
                 let axis = dissolve.axis, horizontal = axis == .horizontal
@@ -241,5 +257,14 @@ extension View {
     /// inside.
     func edgeDissolveItem(room: Double = 0, whole: Bool = true) -> some View {
         modifier(EdgeDissolveItem(room: room, whole: whole))
+    }
+
+    /// The content of a scroll view nested in a dissolving one along the other axis blurs in the outer scroll view's faded strips
+    /// ([outer], read outside the nested scroll view; nil: nothing), with [room] stage pixels of layer around it. A layer effect
+    /// draws no scroll view (UIKit and AppKit draw it, the layer shows nothing there: the filter's chips were gone on the iPhone,
+    /// 2026-12-18), so an item of the outer scroll view that holds a nested one must not dissolve as a whole; its nested content
+    /// does it here (``FocusScroll`` for its rows).
+    func edgeDissolveItem(across outer: FadeDissolve?, room: Double) -> some View {
+        modifier(NestedDissolveItem(fade: outer, room: room))
     }
 }

@@ -138,8 +138,8 @@ struct LibraryFilterSheet: View {
                         .padding(.top, stage.px(24 * k))
                         .padding(.bottom, stage.px(48 * k))
                         .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { contentHeight = $0 }
-                        // The sections, labels and chips dissolve in the faded edges as one (``EdgeDissolve``)
-                        .edgeDissolveItem(room: EdgeDissolve.focusRoom)
+                        // The headings and dividers dissolve in the faded edges each on its own, the chips in their rows
+                        // (``FocusScroll``): a layer around the whole column would draw the rows' scroll views empty (``EdgeDissolve``)
                     }
                     .focusDrivenScroll()
                 }
@@ -166,7 +166,8 @@ struct LibraryFilterSheet: View {
         .padding(.horizontal, stage.px(40))
         .padding(.top, stage.px(44 * k))
         .padding(.bottom, stage.px(44))
-        .frame(width: stage.px(stage.compact ? stage.width - 2 * Compact.margin : min(1240, stage.width - 60)))
+        // 1240 on a stage that has it; the compact one keeps the 48 px margin and the display cutout on each side (FilterModal.kt)
+        .frame(width: stage.px(stage.compact ? stage.width - 2 * SettingsLayout.margin(stage) : min(1240, stage.width - 60)))
         .background {
             GlassShape(shape, tint: colors.surface3, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -231,7 +232,7 @@ struct LibraryFilterSheet: View {
     }
 
     private var divider: some View {
-        Rectangle().fill(colors.line.color).frame(height: stage.px(1))
+        Rectangle().fill(colors.line.color).frame(height: stage.px(1)).edgeDissolveItem()
     }
 
     /// An icon on an accent disc and the section's name, then its chips in one row that scrolls sideways.
@@ -246,6 +247,7 @@ struct LibraryFilterSheet: View {
                     .foregroundStyle(colors.text.color)
                     .lineLimit(1)
             }
+            .edgeDissolveItem()
             FocusScroll(axis: .horizontal) {
                 // The chips keep their own width: the row scrolls instead of squeezing a label. Their gap does not shrink on a
                 // compact stage, where the chips keep their height and their text

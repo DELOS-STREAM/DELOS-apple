@@ -525,11 +525,16 @@ struct FocusScroll<Content: View>: View {
     @State private var position = ScrollPosition()
     @Environment(\.reducedMotion) private var reducedMotion
     @Environment(\.stage) private var stage
+    /// The dissolving fade of a scroll view this one lies in (a row in a list), whose item it would be if it were not a scroll view.
+    @Environment(\.scrollDissolve) private var around
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(axis == .horizontal ? .horizontal : .vertical, showsIndicators: false) {
                 content()
+                    // The scroll view around this one cannot dissolve it as an item (a layer draws no scroll view): its content
+                    // dissolves by that fade too
+                    .edgeDissolveItem(across: dissolvesWhole && around?.axis != axis ? around : nil, room: EdgeDissolve.focusRoom)
                     .edgeDissolveItem(room: dissolvesWhole ? EdgeDissolve.focusRoom : 0, whole: dissolvesWhole)
                     .focusDrivenScroll()
             }
