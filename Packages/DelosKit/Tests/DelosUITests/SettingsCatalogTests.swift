@@ -316,6 +316,14 @@ import Testing
         #expect(form.settings.bitrateKbps == 12_500)
     }
 
+    @Test func aDecimalCommaFromALocalNumberPadIsTheDecimalPoint() {
+        var form = StreamSettingsForm(settings: StreamSettings(), device: phone)
+        #expect(form.setText("custom_refresh_rate", "59,94") == nil)
+        #expect(form.settings.text(.customRefreshRate) == "59.94")
+        #expect(form.setText("edit_diy_bitrate", "12,5") == nil)
+        #expect(form.settings.bitrateKbps == 12_500)
+    }
+
     @Test func unlockingTheFrameRateOffersEveryPreset() {
         let slow = StreamDevice(pixelWidth: 1920, pixelHeight: 1080, maxFramesPerSecond: 60, decodable: .h264)
         var form = StreamSettingsForm(settings: StreamSettings(), device: slow)

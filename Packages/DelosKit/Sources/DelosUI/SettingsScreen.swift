@@ -210,6 +210,12 @@ struct SettingsScreen: View {
             navigator.takeInput(focus) { command in capture(command) }
             if focusedRow == nil { focus.focus(Self.firstRow(tab)) }
             SettingsSession.shared.tab = tab
+            #if DEBUG
+            // -DelosDemoTextRow <id>: that text row's dialog opens (layout screenshots with the keyboard: -DelosDemoCommands "w2 tap")
+            if DemoHarness.on, let id = UserDefaults.standard.string(forKey: "DelosDemoTextRow"), let row = form.catalogRow(id) {
+                openTextDialog(row)
+            }
+            #endif
         }
         .onDisappear { navigator.releaseInput(focus) }
         #if !os(tvOS)

@@ -1151,7 +1151,11 @@ struct StreamSettingsForm: Equatable {
             }
             settings.set(.customResolution, .text("\(w)x\(h)"))
         case SettingKey.customRefreshRate.rawValue:
-            guard let fps = Double(value), fps.isFinite, fps > 0, fps <= 1000 else { return L("settings_error_fps_range") }
+            // A decimal comma as typed on a number pad in Czech, German, French and others (59,94) is the decimal point (Android
+            // StreamSettingsStore.writeText)
+            guard let fps = Double(value.replacingOccurrences(of: ",", with: ".")), fps.isFinite, fps > 0, fps <= 1000 else {
+                return L("settings_error_fps_range")
+            }
             var text = String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), fps)
             while text.hasSuffix("0") { text.removeLast() }
             if text.hasSuffix(".") { text.removeLast() }
@@ -1159,7 +1163,9 @@ struct StreamSettingsForm: Equatable {
             // The chosen custom rate follows its new value
             if settings.customFrameRateChosen { settings.fps = min(max(Int(fps.rounded()), 1), 1000) }
         case SettingKey.customBitrate.rawValue:
-            guard let mbps = Double(value), mbps.isFinite, mbps > 0, mbps <= 9999 else { return L("settings_error_bitrate_range") }
+            guard let mbps = Double(value.replacingOccurrences(of: ",", with: ".")), mbps.isFinite, mbps > 0, mbps <= 9999 else {
+                return L("settings_error_bitrate_range")
+            }
             settings.bitrateKbps = Int((mbps * 1000).rounded())
             // Show the effective range-clamped value (StreamSettingsStore.kt:113-116 writes the manual bitrate).
             var text = String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), Double(settings.bitrateKbps!) / 1000)
