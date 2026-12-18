@@ -109,7 +109,8 @@ import Testing
                         #expect(box.top >= area.top - 0.01 && box.bottom <= bottom + 0.01, "\(at)")
                         if case .bottom = place { continue }
                         if case .topStart = place { continue }
-                        #expect(!box.overlaps(anchor), "\(at) over its anchor")
+                        // Over its anchor never; beside it, it lands onto its edge by HintSize.onto at most
+                        #expect(!box.overlaps(anchor) || box.left >= anchor.right - HintSize.onto - 0.01, "\(at) over its anchor")
                     }
                 }
             }
@@ -122,7 +123,7 @@ import Testing
         #expect(width == HintSize.homeWidth)
         let box = HintLayout.place(.aboveEnd, stageWidth: 1920, areaTop: 100, areaBottom: 980, safeLeft: 0, safeRight: 0,
                                    hintWidth: width!, hintHeight: 200, anchor: cover)
-        #expect(box.left == cover.right + HintSize.anchorGap)
+        #expect(box.left == cover.right - HintSize.onto)
         #expect(abs(box.midY - cover.midY) < 0.01)
         // A narrow stage leaves no room beside it: over it
         #expect(HintLayout.besideWidth(HintBox(left: 300, top: 500, right: 700, bottom: 860), stageWidth: 1050, safeRight: 0) == nil)

@@ -76,10 +76,19 @@ enum Motion {
     }
     static let rowFocus = 520.0
     static let popIn = 560.0
-    /// A tip bubble (``View/bubble(_:tip:)``, Motion "Bubble"; owner, 2026-12-18; Motion.kt `BUBBLE_FROM`, `BUBBLE_ALPHA_IN`): it
-    /// inflates out of its pointer's tip from ``bubbleFrom`` over ``popIn`` on ``easeSpring``, opaque after ``bubbleAlphaIn``.
-    static let bubbleFrom = 0.6
-    static let bubbleAlphaIn = popIn / 3
+    /// A tip bubble (``View/bubble(_:tip:leaving:)``, Motion "Bubble"; owner, 2026-12-19, variant 6 "tap onto the cover"; Motion.kt
+    /// `BUBBLE_*`, `RIPPLE_*`, `SHIMMER_MS`): it taps into place out of its pointer's tip from ``bubbleFrom`` on ``bubbleSpring``, opaque
+    /// after ``bubbleAlphaIn``; a ripple runs out from the tip (``rippleMs`` to ``rippleReach``, a second ``rippleDelay`` later) and a
+    /// soap-film shimmer once round the rim (``shimmerMs``); it shrinks to ``bubbleOutTo`` and fades over ``bubbleOut``.
+    static let bubbleFrom = 0.82
+    static let bubbleSpring = Animation.spring(Spring(mass: 1, stiffness: 420, damping: 2 * 0.38 * (420.0).squareRoot()))
+    static let bubbleAlphaIn = 90.0
+    static let bubbleOut = 200.0
+    static let bubbleOutTo = 0.88
+    static let rippleMs = 700.0
+    static let rippleDelay = 120.0
+    static let rippleReach = 320.0
+    static let shimmerMs = 650.0
     static let cardFadeIn = popIn * 0.6
     /// The rows of a page or a menu rise one after the other: the first after ``rowDelay``, then ``staggerRow`` apart.
     static let rowDelay = 120.0

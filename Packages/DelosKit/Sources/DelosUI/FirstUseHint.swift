@@ -161,6 +161,9 @@ struct HintOutline: Shape {
 /// outline read jagged), stroked on the outline's line.
 struct LiquidGlass<S: Shape>: View {
     let shape: S
+    /// When the bubble landed: its soap-film shimmer runs once round the rim (Motion "Bubble"; `liquidGlass(shimmer)`), over the glass,
+    /// which keeps its blur.
+    var landedAt: Date? = nil
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -178,7 +181,51 @@ struct LiquidGlass<S: Shape>: View {
                                         startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)), lineWidth: 2 * w)
                 .mask(VStack(spacing: 0) { Rectangle().frame(height: 3 * w); Spacer(minLength: 0) })
             shape.stroke(hintRim(colors.accent2), lineWidth: w)
+            if let landedAt {
+                TimelineView(.animation(paused: Date().timeIntervalSince(landedAt) * 1000 > Motion.shimmerMs)) { context in
+                    let p = min(context.date.timeIntervalSince(landedAt) * 1000 / Motion.shimmerMs, 1)
+                    let a = p * 2 * .pi
+                    shape.stroke(LinearGradient(colors: HintShimmer.colors, startPoint: UnitPoint(x: 0.5 + cos(a) / 2, y: 0.5 + sin(a) / 2),
+                                                endPoint: UnitPoint(x: 0.5 - cos(a) / 2, y: 0.5 - sin(a) / 2)), lineWidth: 2.5 * w)
+                        .opacity(p < 1 ? sin(p * .pi) * 0.7 : 0)
+                }
+            }
         }
+    }
+}
+
+/// The soap-film shimmer's colours round the rim (`HintSize.SHIMMER`), the last one fading out.
+enum HintShimmer {
+    static let colors: [Color] = [Color(.sRGB, red: 0x7C / 255.0, green: 0xF3 / 255.0, blue: 1), Color(.sRGB, red: 0xC5 / 255.0, green: 0x8B / 255.0, blue: 1),
+                                  Color(.sRGB, red: 1, green: 0xD2 / 255.0, blue: 0x7A / 255.0), Color(.sRGB, red: 0x7C / 255.0, green: 0xF3 / 255.0, blue: 1, opacity: 0)]
+}
+
+/// The bubble's landing ripple (`FirstUseHint.kt · hintRipple`; Motion "Bubble"): two accent2 rings run out from [tip] (points) after
+/// [landedAt], each over ``Motion/rippleMs`` on the ease-out to ``Motion/rippleReach``, the second ``Motion/rippleDelay`` later.
+struct HintRipple: View {
+    let landedAt: Date
+    let tip: CGPoint
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let total = Motion.rippleDelay + Motion.rippleMs
+        TimelineView(.animation(paused: Date().timeIntervalSince(landedAt) * 1000 > total)) { context in
+            Canvas { gc, _ in
+                let t = context.date.timeIntervalSince(landedAt) * 1000
+                for ring in 0..<2 {
+                    let a = min(max((t - Double(ring) * Motion.rippleDelay) / Motion.rippleMs, 0), 1)
+                    guard a > 0, a < 1 else { continue }
+                    let eased = 1 - pow(1 - a, 4)
+                    let r = stage.px(10 + Motion.rippleReach * eased)
+                    let width = stage.px(HintSize.rippleStroke + (HintSize.rippleStrokeEnd - HintSize.rippleStroke) * a)
+                    gc.stroke(Path(ellipseIn: CGRect(x: tip.x - r, y: tip.y - r, width: 2 * r, height: 2 * r)),
+                              with: .color(colors.accent2.opacity((1 - a) * HintSize.rippleAlpha[ring]).color), lineWidth: width)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -196,6 +243,8 @@ func hintRim(_ accent2: RGBA) -> Color {
 struct FirstUseHintCard: View {
     let content: HintContent
     var caret: HintCaret?
+    /// When it landed (its rim's shimmer); nil: no shimmer.
+    var landedAt: Date? = nil
     let onClose: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -241,7 +290,7 @@ struct FirstUseHintCard: View {
         .padding(.trailing, stage.px(card ? 56 : 44))
         .padding(.top, stage.px(card ? 26 : 18))
         .padding(.bottom, stage.px((card ? 28 : 18) + down))
-        .background(LiquidGlass(shape: shape))
+        .background(LiquidGlass(shape: shape, landedAt: landedAt))
         .contentShape(shape)
         .accessibilityElement(children: .contain)
     }
@@ -379,6 +428,8 @@ private struct HintPlacement: View {
     /// The hint without a caret at each width it may try (``HintSize/fitWidths``; index 0: its own), in points.
     @State private var sizes: [Int: CGSize] = [:]
     @State private var popped = false
+    /// When the card last landed (its ripple and shimmer); nil with reduced motion.
+    @State private var landedAt: Date?
     @Environment(\.stage) private var stage
     @Environment(\.hintLeaving) private var leaving
     @Environment(\.reducedMotion) private var reduced
@@ -471,11 +522,18 @@ private struct HintPlacement: View {
                 }
             }
             HintLiftLayer(dim: dim, lift: arranged.alternate ? alternate : arranged.anchor == nil ? nil : lift)
-            // A bubble (M1, Motion "Bubble"; owner, 2026-12-18): the card inflates out of its pointer's tip, its centre without a pointer
-            FirstUseHintCard(content: content, caret: caret, onClose: onClose)
+            // The landing ripple lies over the lifted element and under the card: it starts where the card touches its anchor
+            if let landedAt, let box, let caret {
+                let tip = caret.side == .start ? CGPoint(x: stage.px(box.left), y: stage.px(box.top + caret.at))
+                    : CGPoint(x: stage.px(box.left + caret.at), y: stage.px(box.bottom))
+                HintRipple(landedAt: landedAt, tip: tip)
+            }
+            // A bubble (M1, Motion "Bubble"; owner, 2026-12-19): the card taps into place out of its pointer's tip (its centre without a
+            // pointer), a ripple runs out from the tip and a shimmer round its rim
+            FirstUseHintCard(content: content, caret: caret, landedAt: caret == nil ? nil : landedAt, onClose: onClose)
                 .frame(maxWidth: stage.px((box?.width ?? width).rounded(.up)), alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .bubble(popped && !leaving, tip: HintBubble.tip(caret: caret, box: box))
+                .bubble(popped && !leaving, tip: HintBubble.tip(caret: caret, box: box), leaving: leaving)
                 .offset(x: stage.px(box?.left ?? 0), y: stage.px(box?.top ?? 0))
                 // HintGlide (`FirstUseHint.kt · HintGlide`; owner, 2026-12-18: the Home tip jumped when the focus left the wide cover): the
                 // card moves with the same element, and glides from where it stood to another element on the geometry spring, its caret
@@ -490,6 +548,7 @@ private struct HintPlacement: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(Int(Motion.exit)))
                 popped = true
+                landedAt = .now
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -501,6 +560,7 @@ private struct HintPlacement: View {
         .onChange(of: box != nil, initial: true) { _, placed in
             guard placed, !popped else { return }
             popped = true
+            if !reduced { landedAt = .now }
         }
     }
 }

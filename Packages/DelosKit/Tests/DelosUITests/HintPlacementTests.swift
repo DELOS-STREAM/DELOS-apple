@@ -78,8 +78,19 @@ import Testing
             let cover = HintBox(left: area.left, top: area.bottom - 0.34 * shape.height, right: area.left + 0.3 * shape.width, bottom: area.bottom)
             let fit = fit(.aboveEnd, anchor: cover, area: area, width: shape.width)
             #expect(inside(fit.box, area), "\(shape.name): \(fit.box)")
-            #expect(!fit.box.overlaps(cover), "\(shape.name): over the cover")
+            // Beside it, it lands onto the cover's edge (owner, 2026-12-19), never further
+            #expect(!fit.box.overlaps(cover) || fit.box.left >= cover.right - HintSize.onto - 0.5, "\(shape.name): over the cover")
         }
+    }
+
+    /// Owner, 2026-12-19: the bubble taps onto the focused cover, its pointer's tip ``HintSize/onto`` inside it, where the ripple starts.
+    @Test func onTheOdinHomesHintLandsOntoTheCoversEdge() {
+        let stage = TestPanels.odin.stage()
+        let area = area(stage.width, stage.height)
+        let cover = HintBox(left: area.left, top: area.bottom - 0.34 * stage.height, right: area.left + 0.3 * stage.width, bottom: area.bottom)
+        let fit = fit(.aboveEnd, anchor: cover, area: area, width: stage.width)
+        #expect(fit.caret == .start)
+        #expect(abs(fit.box.left - (cover.right - HintSize.onto)) < 0.5)
     }
 
     @Test func aHintWithRoomStandsWhereItAlwaysStood() {
@@ -100,7 +111,7 @@ import Testing
                                          hintWidth: 900, hintHeight: 200, anchor: anchor)
         let fit = HintLayout.fit(preferred: preferred, preferredCaret: .down, area: area, anchor: anchor, width: 1776, measure: measure)
         #expect(inside(fit.box, area), "\(fit.box)")
-        #expect(!fit.box.overlaps(anchor))
+        #expect(abs(fit.box.left - (anchor.right - HintSize.onto)) < 0.5)
         #expect(fit.caret == .start)
     }
 
