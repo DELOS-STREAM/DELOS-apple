@@ -198,7 +198,9 @@ struct CreateProfileScreen: View {
                     }
                 }
                 .glideRingHost(focusScale: 1.16)
-                .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 52))
+                // The row rests clear of the display cutout (L2): the first avatar is not under the Dynamic Island
+                .padding(.leading, stage.px((stage.compact ? Compact.margin : 52) + stage.safe.leading))
+                .padding(.trailing, stage.px((stage.compact ? Compact.margin : 52) + stage.safe.trailing))
             }
             .scrollClipDisabled()
             if fit.layout == .rowLine {
