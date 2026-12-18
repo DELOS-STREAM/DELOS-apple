@@ -23,25 +23,14 @@ struct ProfileScreen: View {
             // the avatar beside the name; the column scrolls only when none of them fits
             // Each variant is measured with the content area's padding against the whole window; the scrolling column is the last
             ViewThatFits(in: .vertical) {
-                fixed(content(avatar: 240 * stage.compactScale, beside: false))
-                fixed(content(avatar: min(120, 240 * stage.compactScale), beside: false))
-                fixed(content(avatar: 96, beside: true))
+                content(avatar: 240 * stage.compactScale, beside: false).compactVariant(stage)
+                content(avatar: min(120, 240 * stage.compactScale), beside: false).compactVariant(stage)
+                content(avatar: 96, beside: true).compactVariant(stage)
                 CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
             }
         } else {
             CenterColumn(gap: 54) { content(avatar: 240, beside: false) }
         }
-    }
-
-    /// A compact variant that stands whole in the content area (CenterColumn's compact column without its scroll).
-    private func fixed(_ view: some View) -> some View {
-        view
-            .fixedSize(horizontal: false, vertical: true)
-            .entranceScope()
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, stage.px(CenterColumnLayout.side(stage) + CenterColumnLayout.scrollPad))
-            .padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
-            .contentAreaPadding()
     }
 
     @ViewBuilder private func content(avatar side: Double, beside: Bool) -> some View {

@@ -17,6 +17,20 @@ enum CenterColumnLayout {
     static func gap(_ gap: Double, min: Double, _ stage: Stage) -> Double { max(gap * stage.compactScale, min) }
 }
 
+extension View {
+    /// A compact screen's layout variant that stands whole in the content area: CenterColumn's compact column without its scroll
+    /// (L12, smaller before scrolling). Put the variants in a `ViewThatFits(in: .vertical)` from the largest down and end it with
+    /// the scrolling ``CenterColumn``, used only when no variant fits.
+    func compactVariant(_ stage: Stage) -> some View {
+        fixedSize(horizontal: false, vertical: true)
+            .entranceScope()
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, stage.px(CenterColumnLayout.side(stage) + CenterColumnLayout.scrollPad))
+            .padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
+            .contentAreaPadding()
+    }
+}
+
 /// `.center-col`: a centred column in the content area (docs/DESIGN_SYSTEM.md L1–L2 of DELOS for Android: clear of the status and
 /// hint bars, which the interface scale zooms, by the rule's gap). Standard shapes show the whole column at once, never a scrolling
 /// one, with its original spacing (owner, 2026-12-14; the start screens never scroll, L10): a block taller than the area overflows

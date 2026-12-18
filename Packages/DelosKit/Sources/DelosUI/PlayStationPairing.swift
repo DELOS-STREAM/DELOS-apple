@@ -180,13 +180,56 @@ struct PlayStationPairingScreen: View {
         }
     }
 
-    private var column: some View {
+    @ViewBuilder private var column: some View {
+        if model.step == .find && stage.compact {
+            // Smaller before scrolling (L12; Android PsScreens.kt FindStep, 2026-12-18): the big circles under a step line a gap
+            // apart, the normal circles with the step line close over the heading, then without the step line (the heading says
+            // the step); the column scrolls only when none of them fits
+            ViewThatFits(in: .vertical) {
+                findColumn(big: true, steps: .apart).compactVariant(stage)
+                findColumn(big: false, steps: .close).compactVariant(stage)
+                findColumn(big: false, steps: .none).compactVariant(stage)
+                CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) { findColumn(big: false, steps: .none) }
+            }
+        } else {
+            steppedColumn
+        }
+    }
+
+    /// Where the find step's step line stands in a compact variant.
+    private enum FindSteps { case apart, close, none }
+
+    /// The find step's column for a compact variant: [big] circles, the step line [steps].
+    private func findColumn(big: Bool, steps: FindSteps) -> some View {
+        VStack(spacing: stage.px(CenterColumnLayout.gap(40, min: FocusSpacing.pillLineGap, stage))) {
+            switch steps {
+            case .apart:
+                stepper
+                find(big: big)
+            case .close:
+                VStack(spacing: stage.px(PlayStationPairingLayout.tightStepsGap)) {
+                    stepper
+                    findHeading
+                }
+                find(big: big, heading: false)
+            case .none:
+                find(big: big)
+            }
+            if model.busy { ProgressView().tint(colors.accent.color) }
+            if let error = model.error {
+                Text(error).foregroundStyle(colors.text2.color).font(DelosFonts.figtree(stage.tpx(22)))
+                    .multilineTextAlignment(.center).frame(maxWidth: stage.px(1300))
+            }
+        }
+    }
+
+    private var steppedColumn: some View {
         // Android's CenterColumn (PsScreens.kt): on a short compact stage (an iPhone) what is too tall scrolls instead of
         // squeezing the note to one cut line, as the sign-in step with its internet option did
         CenterColumn(gap: 40, minGap: FocusSpacing.pillLineGap) {
             if model.step == .find || model.step == .account { stepper }
             switch model.step {
-            case .find: find
+            case .find: find(big: true)
             case .account: account
             case .pin: EmptyView()
             case .internetSignIn: internetSignIn
@@ -267,9 +310,15 @@ struct PlayStationPairingScreen: View {
             }
         }
     }
-    private var find: some View {
+    private var findHeading: some View {
+        Heading(title: L("ps_find_title"), sub: L(model.busy ? "ps_find_searching" : model.hosts.isEmpty ? "ps_find_none" : "ps_find_found"))
+    }
+
+    /// The find step: its [heading] (false: the compact variant set it under the step line), the consoles in [big] circles or the
+    /// normal ones, the address and the broadcast note.
+    private func find(big: Bool, heading: Bool = true) -> some View {
         VStack(spacing: stage.px(40)) {
-            Heading(title: L("ps_find_title"), sub: L(model.busy ? "ps_find_searching" : model.hosts.isEmpty ? "ps_find_none" : "ps_find_found"))
+            if heading { findHeading }
                 CircleRow {
                     ForEach(model.hosts, id: \.address) { host in
                         FocusItem(id: "ps-found-\(host.address)", model: focus, action: {
@@ -277,12 +326,12 @@ struct PlayStationPairingScreen: View {
                         }) { focused in
                             CircleItem(icon: PlayStationConsoleIcon.glyph(ps5: host.ps5), label: host.name ?? host.address,
                                        meta: L(host.awake ? "ps_find_on" : "ps_find_rest"),
-                                       metaDot: host.awake ? .onlineGreen : nil, pulse: host.awake, focused: focused)
+                                       metaDot: host.awake ? .onlineGreen : nil, big: big, pulse: host.awake, focused: focused)
                         }
                     }
                     FocusItem(id: "ps-search", model: focus, action: { model.search() }) { focused in
                         CircleItem(icon: Symbols.search, label: L("ps_search_again"),
-                                   meta: L("ps_search_meta"), focused: focused)
+                                   meta: L("ps_search_meta"), big: big, focused: focused)
                     }
                 }
             HStack(spacing: stage.px(48)) {
@@ -596,6 +645,13 @@ enum PlayStationPairInternet {
     static func keepsTokens(internetOn: Bool, offered: Bool, ticked: Bool) -> Bool { internetOn || (offered && ticked) }
     /// The saved account offered first; none while the box is ticked: only a new sign-in gives the tokens.
     static func saved(_ account: String?, offered: Bool, ticked: Bool) -> String? { offered && ticked ? nil : account }
+}
+
+/// The numbers of the pairing steps' layout.
+enum PlayStationPairingLayout {
+    /// The find step's step line over its heading in the compact variant that sets it close (L12, Android
+    /// `PsScreens.kt` `FIND_TIGHT_STEPS_GAP`), stage pixels.
+    static let tightStepsGap = 18.0
 }
 
 /// Initial targets follow Android's PsScreens: keep the account, or search the local network.
