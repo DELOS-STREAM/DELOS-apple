@@ -90,7 +90,9 @@ struct DialogLayer: View {
                 }
             }
             .staggerEntrance(index: spec.fields.count + 2, base: Motion.menuDelay)
-            if let alternative = spec.alternative {
+            // While the keyboard is up on a compact stage the alternative steps out: the room above the keyboard is the field's
+            // (iPhone landscape: the SteamGridDB key field was cut to a sliver under the title); it is back when typing ends
+            if let alternative = spec.alternative, keyboardTop == nil || !stage.compact {
                 FocusItem(id: Self.alternativeID, model: layers.focus, action: {
                     layers.close()
                     alternative.open()

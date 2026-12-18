@@ -135,6 +135,11 @@ enum DemoHarness {
         case "otp": navigator.push(.pair, focus: "address"); actions.pairWithCode(hostID: hostID)
         case "pssettings": navigator.push(.playStationSettings(ps5: true))
         case "phonekey": navigator.push(.phoneKey)
+        // The SteamGridDB key dialog over Settings → Covers (layout screenshots with the keyboard: -DelosDemoCommands "w2 tap")
+        case "sgdbkey":
+            navigator.openHome(hostID: hostID)
+            navigator.openFromNavigation(.settings, focus: SettingsScreen.firstRow(.covers))
+            actions.openSteamGridDBKeyDialog()
         case "artwork":
             navigator.openHome(hostID: hostID)
             navigator.push(.artwork(hostID: hostID, appID: 2), focus: ArtworkScreen.firstFocus)
