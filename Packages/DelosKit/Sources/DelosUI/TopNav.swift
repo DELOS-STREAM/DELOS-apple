@@ -280,7 +280,7 @@ struct SideMenu: View {
     var body: some View {
         // The scrim under it is the root's (`LayerScrim`, with the blur of the screen), as Android's `Scrim` is the shell's
         let style = SideMenuStyle(stage: stage)
-        let frame = style.frame(stage), insets = style.contentInsets(stage)
+        let frame = style.frame(stage, need: SideMenuHeader.need(playtime, stage: stage)), insets = style.contentInsets(stage)
         // The layer fills the window and the panel is placed by its frame in it (docked left: a fixed-width view alone would
         // be centered by the root's stack)
         return ZStack(alignment: .topLeading) {

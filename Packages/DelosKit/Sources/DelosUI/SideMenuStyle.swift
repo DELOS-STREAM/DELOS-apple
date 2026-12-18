@@ -11,8 +11,19 @@ struct SideMenuStyle: Equatable, Sendable {
 
     let kind: Kind
 
-    /// The panel's width in stage pixels (the safe area on its left comes on top for the edge panel).
+    /// The panel's usual width in stage pixels (the safe area on its left comes on top for the edge panel).
     static let width = 680.0
+    /// The gap between the panel's sides and its content, stage pixels (Android `Layers.kt · SIDE_MENU_PADDING`).
+    static let padding = 40.0
+    /// The widest the panel grows for its header's texts, as a share of the stage's width (Android `SIDE_MENU_MAX_SHARE`).
+    static let maxShare = 0.6
+
+    /// The panel's width in stage pixels for a header that needs [need] (``SideMenuHeader/need(_:stage:)``): ``width``, or wider
+    /// when the streaming time and the last stream need more at their full size, up to ``maxShare`` of the stage (owner,
+    /// 2026-12-18: the menu makes room, the primary reading never shrinks; Android `Layers.kt · sideMenuWidth`).
+    static func width(need: Double, stageWidth: Double) -> Double {
+        min(max(need + 2 * padding, width), max(width, stageWidth * maxShare))
+    }
     /// The floating box's gap to the left, top and bottom edges beyond the deepest of their safe areas, and its corner radius,
     /// in stage pixels.
     static let inset = 48.0, radius = 40.0
@@ -44,12 +55,13 @@ struct SideMenuStyle: Equatable, Sendable {
     /// The edge panel is flush with the left, top and bottom edges and reaches under the safe area (its content keeps
     /// clear of it, ``contentInsets(_:)``); the box keeps ``gap(_:)`` away from the left, top and bottom edges of the
     /// screen, the same on all three as the eye measures it.
-    func frame(_ stage: Stage) -> CGRect {
+    func frame(_ stage: Stage, need: Double = 0) -> CGRect {
+        let width = Self.width(need: need, stageWidth: stage.width)
         switch kind {
         case .edge:
-            CGRect(x: 0, y: 0, width: Self.width + stage.safe.leading, height: stage.height)
+            return CGRect(x: 0, y: 0, width: width + stage.safe.leading, height: stage.height)
         case .box:
-            CGRect(x: Self.gap(stage), y: Self.gap(stage), width: Self.width, height: stage.height - 2 * Self.gap(stage))
+            return CGRect(x: Self.gap(stage), y: Self.gap(stage), width: width, height: stage.height - 2 * Self.gap(stage))
         }
     }
 
@@ -66,8 +78,8 @@ struct SideMenuStyle: Equatable, Sendable {
         switch kind {
         case .edge:
             let area = stage.contentArea(.edge, .edge)
-            return EdgeInsets(top: area.top, leading: 40 + stage.safe.leading, bottom: area.bottom, trailing: 40)
-        case .box: return EdgeInsets(top: 40, leading: 40, bottom: 40, trailing: 40)
+            return EdgeInsets(top: area.top, leading: Self.padding + stage.safe.leading, bottom: area.bottom, trailing: Self.padding)
+        case .box: return EdgeInsets(top: Self.padding, leading: Self.padding, bottom: Self.padding, trailing: Self.padding)
         }
     }
 

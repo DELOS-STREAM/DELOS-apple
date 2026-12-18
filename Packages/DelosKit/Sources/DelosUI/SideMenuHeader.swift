@@ -104,6 +104,22 @@ struct SideMenuHeader: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The width the stat card needs for its texts on one line at their full size, stage pixels from the card's outer edges
+    /// (its margin included): the side menu widens to it (``SideMenuStyle/width(need:stageWidth:)``) instead of shrinking the
+    /// streaming time (Android `SideMenuHeader.kt · sideMenuHeaderNeed`).
+    static func need(_ playtime: Playtime, stage: Stage) -> Double {
+        let texts = PlaytimeTexts(playtime)
+        let k = max(stage.scale, 0.0001)
+        func w(_ text: String, _ size: Double, _ weight: Double, tracking: Double = 0) -> Double {
+            let points = Double(stage.tpx(size))
+            return (Double(DelosFonts.width(text, DelosFonts.figtreeFont(points, weight: weight))) + points * tracking * Double(text.count)) / k
+        }
+        let time = max(w(texts.eyebrowTime, 13, 700, tracking: 0.16), w(texts.full.number, 30, 700) + 8 + w(texts.full.unit, 20, 600))
+        let last = max(w(texts.eyebrowLast, 13, 700, tracking: 0.16), w(texts.last, 23, 600))
+        // margin 12 + padding 24 on each side, the two gaps of 28 around the 2 px divider; +1 for rounding
+        return 2 * (12 + 24) + time + 28 + 2 + 28 + last + 1
+    }
+
     /// The PC's dot, name and state, or "Not connected".
     @ViewBuilder private var pcLine: some View {
         if let pc {
