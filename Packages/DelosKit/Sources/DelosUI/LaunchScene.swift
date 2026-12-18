@@ -275,7 +275,9 @@ struct LaunchScene: View {
                 .foregroundStyle(colors.text2.color)
                 .padding(.top, stage.px(12))
         }
-        .frame(width: stage.px(LaunchLook.infoWidth))
+        // Clear of the cutouts and, on a compact stage, of the edges by Compact.margin (LaunchOverlay.kt `LaunchInformation`, L2)
+        .frame(width: stage.px(min(LaunchLook.infoWidth, stage.width - 2 * (max(stage.safe.leading, stage.safe.trailing)
+            + (stage.compact ? Compact.margin : 0)))))
         .padding(.bottom, stage.px(LaunchLook.infoBottom + stage.safe.bottom) + lift)
         .opacity(LaunchLook.infoAlpha(opening: opening))
     }
