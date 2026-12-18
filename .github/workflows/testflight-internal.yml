@@ -1,0 +1,85 @@
+name: TestFlight (internal)
+
+# Owner's decision (2026-12-18): a push to the `testflight` branch builds DELOS for iPhone/iPad and Apple TV and uploads it
+# for INTERNAL TestFlight testing, so a team member's changes reach the internal testers without the owner's Mac. It is
+# the only trigger: no tags, no pull requests, no manual start. Releases stay with the owner (tools/release-testflight.sh)
+# and the tag-triggered Build workflow. Nothing goes to the external testers from here.
+on:
+  push:
+    branches:
+      - testflight
+
+# Least privilege: the job only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-internal
+  cancel-in-progress: false
+
+# Every action is pinned by its full commit SHA, with the version in a comment.
+
+jobs:
+  upload:
+    name: Build and upload for internal testing
+    runs-on: xcode-27
+    timeout-minutes: 90
+    environment: testflight
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain
+
+      # The Apple Distribution certificate with its key, in a temporary keychain that is deleted at the end
+      - name: Signing identity
+        env:
+          DIST_P12_BASE64: ${{ secrets.DIST_P12_BASE64 }}
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+        run: |
+          kc="$RUNNER_TEMP/delos.keychain-db"
+          kcpass=$(uuidgen)
+          echo "$DIST_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$kcpass" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kcpass" "$kc"
+          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$DIST_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpass" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security find-identity -v -p codesigning | grep -c "Apple Distribution"
+
+      # The App Store Connect API key where altool looks for it, and the untracked local configuration
+      - name: API key and local configuration
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DELOS_METADATA_URL: ${{ secrets.DELOS_METADATA_URL }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          {
+            echo "DEVELOPMENT_TEAM = 5T7ZKH8N7Y"
+            echo "DELOS_METADATA_URL = $DELOS_METADATA_URL"
+            echo "DELOS_REPORTS_URL ="
+          } > Config/Local.xcconfig
+
+      - name: Build, sign and upload (iOS and tvOS)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUILD_SUFFIX: ${{ github.run_number }}
+        run: ASC_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8" sh tools/ci-testflight-internal.sh
+
+      - name: Clean up
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/delos.keychain-db" 2>/dev/null || true
+          rm -rf "$HOME/.appstoreconnect/private_keys" Config/Local.xcconfig
