@@ -53,6 +53,14 @@ enum SettingsHeaderLayout {
         index == 0 ? [.up: AnyHashable(button)] : [:]
     }
 
+    /// Where the header's tab row [rowWidth] wide goes between the title's gap ([left]) and the button's ([right]): centred on the
+    /// stage while its visible ends stay in that room, else flush against the button, and scrolling in the room where wider. Never
+    /// spilling past the room as a free-standing row may on a large stage (Android `SettingsHeader` places it without spill): on an
+    /// iPad the centred row overlapped the title and the Search circle (2026-12-18).
+    static func place(_ stage: Stage, rowWidth: Double, left: Double, right: Double) -> TabRowLayout.Placement {
+        TabRowLayout.place(stageWidth: stage.width, rowWidth: rowWidth, outset: ShoulderLabel.outset, left: left, right: right)
+    }
+
     /// The room the tabs get between a title [titleWidth] wide and a button [buttonWidth] wide (0: none) on [stage].
     static func tabsRoom(_ stage: Stage, titleWidth: Double, buttonWidth: Double) -> Double {
         let e = edges(stage)
@@ -106,7 +114,8 @@ struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
         let titleRoom = max(kept, tabsX + ShoulderLabel.outset - SettingsHeaderLayout.titleGap - edges.left)
         ZStack(alignment: .leading) {
             TabRow(tabs: tabs, selected: selected, focus: focus, focusID: focusID, collapse: collapse, left: left, right: right,
-                   onPlace: { tabsX = $0.x }, onSelect: onSelect)
+                   onPlace: { tabsX = $0.x }, place: { SettingsHeaderLayout.place(stage, rowWidth: $0, left: left, right: right) },
+                   anchored: true, onSelect: onSelect)
                 .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
                 .tvFocusSection()
                 .breathingOffset(SettingsLayout.circleGive(size, gap: SettingsLayout.searchGap), beforeLit: false, afterLit: buttonLit,

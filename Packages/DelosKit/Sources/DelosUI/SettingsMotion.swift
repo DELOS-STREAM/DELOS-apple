@@ -354,6 +354,13 @@ enum TabRowLayout {
     /// The other platforms never focus a tab and keep ``tabGap``, scaled with the compact stage there.
     static let tabScale = 1.06, tabRing = 3.0, tabMaxWidth = 340.0
     static let tvTabGap = TabFocus.tvRest, tabGap = 10.0, compactTabGap = 6.0
+    /// A scrolling row brings its selected tab into view with this much to spare at each side (Android `TabPill`, 56 px).
+    static let scrollSpare = 56.0
+    /// How far a scrolling tab row fades at a cut edge (``FadeEdges/tabs``): an anchored row's first slot starts there (Android
+    /// SettingsScreen.kt `TAB_SCROLL_FADE`).
+    static let scrollFade = 40.0
+    /// The coordinate space an anchored row measures its tabs' starts in.
+    static let anchoredSpace = "anchored-tab-row"
 
     /// Where a row goes: its [x], the [width] it is given (the room between the edges when it [scrolls]).
     struct Placement: Equatable {

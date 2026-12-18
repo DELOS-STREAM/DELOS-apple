@@ -44,6 +44,13 @@ struct TabRow<ID: Hashable>: View {
     /// (stage px; Android `TabPill(focusRest)`): the start screen's `PC | PlayStation` switch, the only control above its column, so
     /// Up from the circles lands on a visible ring (owner, 2026-12-18).
     var focusRest: Double? = nil
+    /// Where a row of the given natural width (stage px) goes, instead of ``TabRowLayout/place`` from [left], [right], [centred]
+    /// and [between] (the settings header's row, ``SettingsHeaderLayout/place(_:rowWidth:left:right:)``).
+    var place: ((Double) -> TabRowLayout.Placement)? = nil
+    /// An anchored row (docs/DESIGN_SYSTEM.md, "Anchored row inertia"; ``RowAnchor``) whose badges stand outside the scroll: the
+    /// settings header's (Android `SettingsHeader`). Where it scrolls, L1 stays at its start and R1 at its end, and the selected tab
+    /// glides to the first slot (just clear of the start fade) until the row reaches its end; from there only the selection moves.
+    var anchored = false
     let onSelect: (ID) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -52,6 +59,13 @@ struct TabRow<ID: Hashable>: View {
     @State private var natural = 0.0
     /// Each tab's width (stage px), for its breath on tvOS.
     @State private var tabWidths: [ID: Double] = [:]
+    /// An anchored row: its glide, its scroll, each tab's start in the scrolled tabs (points), its badges' widths (points) and
+    /// whether it has come to rest at its first selection yet (that one is placed at once, where the screen opens).
+    @State private var anchor = RowAnchor()
+    @State private var position = ScrollPosition(x: 0)
+    @State private var starts: [ID: Double] = [:]
+    @State private var badges = (previous: 0.0, next: 0.0)
+    @State private var anchoredOnce = false
 
     private var row: some View {
         SelectionPillHost(selected: AnyHashable(selected)) {
@@ -59,12 +73,16 @@ struct TabRow<ID: Hashable>: View {
                 ShoulderLabel(role: buttons.previous)
                 ForEach(tabs) { tab in
                     tabView(tab)
+                        // What a scrolling row brings into view for the selected tab: the tab with 56 px to spare, out of the fade at the
+                        // cut edges (Android `TabPill`)
+                        .background { Color.clear.padding(.horizontal, -stage.px(TabRowLayout.scrollSpare)).id(TabScrollTarget(id: tab.id)) }
                 }
                 ShoulderLabel(role: buttons.next)
             }
         }
         .fixedSize()
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { natural = $0 }
+        // An anchored row measures itself with ``measuringRow`` in either form, so its form never flips with the measurement
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { if !anchored { natural = $0 } }
         #if os(tvOS)
         // Up from the list returns to the tab the focus went down from, not to the tab nearest the row (Android's row-first
         // rule remembers the element the last vertical move left, RowNavigation.kt); before any tab had the focus, a new row
@@ -83,23 +101,88 @@ struct TabRow<ID: Hashable>: View {
 
     @ViewBuilder private var placed: some View {
         // Exactly centred on the stage, or flush with the right edge; a row wider than the room between the edges scrolls in it
-        let placement = TabRowLayout.place(
+        let placement = place?(natural / stage.scale) ?? TabRowLayout.place(
             stageWidth: stage.width, rowWidth: natural / stage.scale, outset: ShoulderLabel.outset, left: left, right: right, centred: centred,
             spill: !stage.compact && !between, between: between)
         ZStack(alignment: .topLeading) {
-            if placement.scrolls {
-                // Fading at the edge that has more tabs behind it, switching at once (`tabScroll`)
-                ScrollView(.horizontal, showsIndicators: false) { row }
-                    .scrollEdgeFade(.horizontal, .tabs, growth: .whileHidden(nil))
-                    .frame(width: stage.px(placement.width))
+            if placement.scrolls && anchored {
+                anchoredRow(width: stage.px(placement.width))
                     .offset(x: stage.px(placement.x))
+            } else if placement.scrolls {
+                // Fading at the edge that has more tabs behind it, switching at once (`tabScroll`); the selected tab is brought into
+                // view (Android `TabPill`'s bringIntoView), so L1 / R1 never select a tab out of sight
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) { row }
+                        .scrollEdgeFade(.horizontal, .tabs, growth: .whileHidden(nil))
+                        .onChange(of: selected, initial: true) { _, now in
+                            withAnimation(reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)) {
+                                proxy.scrollTo(TabScrollTarget(id: now))
+                            }
+                        }
+                }
+                .frame(width: stage.px(placement.width))
+                .offset(x: stage.px(placement.x))
             } else {
                 row.offset(x: stage.px(placement.x))
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(alignment: .topLeading) { if anchored { measuringRow } }
         .opacity(natural > 0 ? 1 : 0)
         .onChange(of: placement, initial: true) { _, now in if natural > 0 { onPlace?(now) } }
+    }
+
+    /// The anchored row [width] points wide: L1, the tabs scrolling between the badges as an anchored row, R1 (``anchored``).
+    private func anchoredRow(width: Double) -> some View {
+        HStack(spacing: 0) {
+            ShoulderLabel(role: buttons.previous)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { badges.previous = $0 }
+            ScrollView(.horizontal, showsIndicators: false) {
+                SelectionPillHost(selected: AnyHashable(selected)) {
+                    HStack(spacing: 0) {
+                        ForEach(tabs) { tab in
+                            tabView(tab)
+                                .onGeometryChange(for: Double.self) { $0.frame(in: .named(TabRowLayout.anchoredSpace)).minX } action: { starts[tab.id] = $0 }
+                        }
+                    }
+                    .coordinateSpace(.named(TabRowLayout.anchoredSpace))
+                }
+            }
+            .anchoredRow(anchor, position: $position)
+            .scrollEdgeFade(.horizontal, .tabs, growth: .whileHidden(nil))
+            .frame(width: max(width - badges.previous - badges.next, 0))
+            ShoulderLabel(role: buttons.next)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { badges.next = $0 }
+        }
+        .onChange(of: selected, initial: true) { _, _ in anchorSelected() }
+        .onChange(of: starts[selected]) { _, _ in if !anchoredOnce { anchorSelected() } }
+    }
+
+    /// An anchored row's natural width, measured the same whether it scrolls or not: its badges and its tabs' pills with their
+    /// rest gaps, unseen and without their focus items.
+    private var measuringRow: some View {
+        HStack(spacing: 0) {
+            ShoulderLabel(role: buttons.previous)
+            ForEach(tabs) { tab in
+                pillView(tab)
+                    .padding(.horizontal, focusGap.map { stage.px($0 / 2) }
+                             ?? stage.cpx((stage.compact ? TabRowLayout.compactTabGap : TabRowLayout.tabGap) / 2))
+            }
+            ShoulderLabel(role: buttons.next)
+        }
+        .fixedSize()
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { natural = $0 }
+        .hidden()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Glides the selected tab to the anchored row's first slot, clear of the start fade (Android `SettingsHeader`'s
+    /// `ScrollAnchor.anchor`, `TAB_SCROLL_FADE`); the first time at once.
+    private func anchorSelected() {
+        guard let start = starts[selected] else { return }
+        anchor.anchor(at: start - stage.px(TabRowLayout.scrollFade), unit: stage.scale, reduced: reduceMotion || !anchoredOnce)
+        anchoredOnce = true
     }
 
     /// The gap a focusable tab rests from its neighbours: tvOS's focus air, else ``focusRest``; nil: the tabs are touch only.
@@ -170,6 +253,9 @@ struct TabRow<ID: Hashable>: View {
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }
+
+/// The id a scrolling ``TabRow`` brings into view for its selected tab.
+private struct TabScrollTarget<ID: Hashable>: Hashable { let id: ID }
 
 /// The previous / next tab hint beside a row of tabs (the connected controller's L1 / R1, LB / RB, L / R; the keyboard's [ and
 /// ], ``KeyCap/of(_:)``); its border sits ``outset`` inside the room it takes (`ShoulderLabel`). A trigger's badge (L2 / R2) has

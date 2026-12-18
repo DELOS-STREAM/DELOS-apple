@@ -1073,7 +1073,8 @@ struct GameLibrary: View {
         .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty && hintAnchor.rect != nil, content: FirstUseHintTexts.home(),
                       place: hintAnchor.rect.flatMap { rect in
                           descent.active || layers.isOpen || actions.connection.isActive ? nil
-                              : .aboveEnd(HintBox(rect, scale: stage.scale), corner: hintAnchor.corner / stage.scale)
+                              : .aboveEnd(HintBox(rect, scale: stage.scale), corner: hintAnchor.corner / stage.scale,
+                                          keep: hintAnchor.title.map { [HintBox($0, scale: stage.scale)] } ?? [])
                       })
         .onChange(of: descent.active || menuOpen) { _, now in if now { firstUse.finish() } }
         // The covers register after the screen shows, and the model would take whichever comes first: the game that had
@@ -1401,6 +1402,7 @@ private struct GameTitle: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.artMotion) private var artMotion
+    @Environment(\.homeHintAnchor) private var hintAnchor
     @State private var logo: CGImage?
     @State private var resolved = false
     /// The logo's animation when it is one.
@@ -1417,6 +1419,7 @@ private struct GameTitle: View {
                                  height: stage.px(metrics.titleBox - 2 * metrics.logoPad))
                 // The chosen animated logo plays while anything may play: the focused game's logo is always on screen
                 LogoArt(logo: logo, animation: animation, box: box, playing: artMotion)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintAnchor?.title = $0 }
                     .accessibilityElement()
                     .accessibilityLabel(app.title)
                     .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion, travel: travel))
@@ -1431,6 +1434,7 @@ private struct GameTitle: View {
                         stops: [.init(color: colors.text.color, location: 0.25),
                                 .init(color: hsl(art.heroHue(key) ?? placeholder.hue2, 70, 58).color, location: 1)],
                         startPoint: .top, endPoint: .bottom))
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintAnchor?.title = $0 }
                     // Beside the info row (B+) and in a box only as tall as the title needs (U2) the title's ink is centred on the box;
                     // beside, the title is at most a logo's width
                     .padding(.trailing, metrics.beside ? 0 : stage.px(metrics.compact ? HomeCompact.side : HomeLayout.side))
@@ -1543,13 +1547,13 @@ extension PlaceholderArt {
     /// The placeholder art of a library cover ([wide]: the first, three covers wide) at the covers' [scale]: a compact
     /// stage's small covers set the title smaller (the wide one at most 40 %, the others at most 20 %, then fitted to
     /// their longest word), with the cover's own inset.
-    init(cover app: HostApp, hostID: String, wide: Bool, scale s: Double) {
+    init(cover app: HostApp, hostID: String, wide: Bool, scale s: Double, chip: CoverChip? = nil) {
         let art = GameArt(hostID: hostID, app: app)
         let title = CoverTitle.of(s, wide: wide)
         self.init(
             hue: art.hue, hue2: art.hue2, icon: art.icon,
             glyphSize: (wide ? 420 : 320) * s, glyphRight: (wide ? 40 : -36) * s, glyphTop: wide ? 0.04 : 0.24,
-            title: app.title, titleSize: title.size, titleInset: title.inset, titleBottom: title.bottom, titleFit: title.fit)
+            title: app.title, titleSize: title.size, titleInset: title.inset, titleBottom: title.bottom, titleFit: title.fit, chip: chip)
     }
 }
 
@@ -1588,6 +1592,8 @@ private struct Cover: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
     @State private var cueLift = 0.0
+    /// The focused cover's Game info chip as laid out (points), which its placeholder title clears (``CoverChipClear``).
+    @State private var chipSize = CGSize.zero
 
     private var touchCueActive: Bool {
         focused && visible && artMotion && scenePhase == .active && ControllerGlyphs.shared.kind == .touch && metadata.hasOverview(app)
@@ -1595,6 +1601,8 @@ private struct Cover: View {
 
     /// A lookup that never finishes (offline, failed) stops being waited for after this long.
     static let lookupGiveUp = Duration.seconds(20)
+    /// The Game info chip's distance from the cover's lower edge (stage px; HomeScreen.kt `GAME_INFO_CHIP_BOTTOM`).
+    static let chipBottom = 22.0
 
     var body: some View {
         let width = wide ? geometry.wide : geometry.tile
@@ -1623,7 +1631,8 @@ private struct Cover: View {
                         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: menuOpen)
                         .transition(.opacity)
                 } else {
-                    PlaceholderArt(cover: app, hostID: hostID, wide: wide, scale: geometry.scale)
+                    PlaceholderArt(cover: app, hostID: hostID, wide: wide, scale: geometry.scale,
+                                   chip: CoverChip(size: chipSize, bottom: Self.chipBottom, shown: hint))
                 }
             }
             .animation(Motion.fastOutSlowIn(400), value: shown.map(ObjectIdentifier.init))
@@ -1670,7 +1679,8 @@ private struct Cover: View {
                         .allowsHitTesting(false)
                         .transition(.opacity)
                     GameInfoHint(kind: ControllerGlyphs.shared.kind, onOpen: openInfo, active: visible && artMotion, appID: app.id)
-                        .padding(.bottom, stage.px(22))
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
+                        .padding(.bottom, stage.px(Self.chipBottom))
                         .transition(.opacity.combined(with: .offset(y: stage.px(8))))
                 }
             }
@@ -1760,6 +1770,9 @@ private struct Cover: View {
 final class HomeHintAnchor {
     var rect: CGRect?
     var corner = 0.0
+    /// The game's title as drawn (global points), which the hint never covers (HomeScreen.kt `HintPlace.AboveEnd(keep)`): laid out
+    /// with the focused cover, read when the cover's place updates the hint.
+    @ObservationIgnored var title: CGRect?
 }
 
 extension EnvironmentValues {

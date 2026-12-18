@@ -773,7 +773,7 @@ extension StreamDevice {
 /// A section's heading over its first row: its name in capitals.
 struct SectionHeading: View {
     let label: String
-    var topPadding: Double = 10
+    var topPadding = SettingsLayout.sectionTop
     var lineHeight: Double?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1229,8 +1229,10 @@ enum SettingsLayout {
     /// From the header row's top to the list's (the list's own top padding of 14 px is part of the room to the row); a compact
     /// stage's side margin floor and its list closer under the row.
     static let tabsToList = tabsHeight + 30, compactMargin = Compact.margin, compactTabsToList = tabsHeight + 8
-    /// What a section's heading takes above its first row.
-    static let sectionHeading = 44.0
+    /// What a section's heading takes above its first row: its ``sectionTop`` + 2 px of padding, its line of 16 px text and the rows'
+    /// gap to the row (Android SettingsScreen.kt:1176 `SECTION_HEADING`, `SECTION_TOP`). The heading's own top room is 2 px, as on
+    /// Android (2026-12-18: 10 px put the iPhone's list 8 px lower under the header than on Android).
+    static let sectionHeading = 44.0, sectionTop = 2.0
     /// A compact row's height.
     static let compactRow = 80.0
     /// A tab row (``TabRow``'s pills, ``ShoulderLabel``): its height, icon, label and L1 / R1 text, 15 % over the prototype's

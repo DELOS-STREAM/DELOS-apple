@@ -63,14 +63,18 @@ struct HintContent: Sendable, Hashable {
     var isCard: Bool { card ?? !rows.isEmpty }
 }
 
-/// Where a hint stands in the content area (stage px): over an element with a caret, or at an edge (`FirstUseHint.kt · HintPlace`).
+/// Where a hint stands in the content area (stage px): over an element with a caret, or at an edge (`FirstUseHint.kt · HintPlace`). A
+/// hint never covers its anchor or what [keep] names (most important first: the focused control, the screen's title) and stays inside
+/// the content area (``HintLayout/fit(preferred:preferredCaret:area:anchor:keep:width:measure:)``).
 enum HintPlace: Sendable, Hashable {
-    /// Centred over [anchor] (stage px of the hint's layer), its caret pointing at the anchor's middle; [corner] the anchor's own.
-    case above(HintBox, corner: Double = 26)
+    /// Centred over [anchor] (stage px of the hint's layer), its caret pointing at the anchor's middle; [corner] the anchor's own. An
+    /// anchor out of sight (below the screen) gives way to [alternate] where that one is in sight, else the hint stands at the area's
+    /// bottom (`FirstUseHint.kt · HintPlace.Above`).
+    case above(HintBox, corner: Double = 26, keep: [HintBox] = [], alternate: HintBox? = nil)
     /// On a square stream stage, the larger side of the anchor across the dock's upper edge.
     case dockSide(HintBox, corner: Double = 26)
     /// Beside [anchor] to its end, its caret pointing at it; over it where there is no room (Home: the focused cover).
-    case aboveEnd(HintBox, corner: Double = 26)
+    case aboveEnd(HintBox, corner: Double = 26, keep: [HintBox] = [])
     /// At the content area's bottom, centred (a stream).
     case bottom
     /// At the content area's top start corner (a PlayStation stream).
@@ -78,15 +82,23 @@ enum HintPlace: Sendable, Hashable {
 
     var anchor: HintBox? {
         switch self {
-        case .above(let a, _), .dockSide(let a, _), .aboveEnd(let a, _): a
+        case .above(let a, _, _, _), .dockSide(let a, _), .aboveEnd(let a, _, _): a
         case .bottom, .topStart: nil
         }
     }
 
     var corner: Double {
         switch self {
-        case .above(_, let c), .dockSide(_, let c), .aboveEnd(_, let c): c
+        case .above(_, let c, _, _), .dockSide(_, let c), .aboveEnd(_, let c, _): c
         case .bottom, .topStart: 0
+        }
+    }
+
+    /// What the hint never covers besides its anchor, most important first.
+    var keep: [HintBox] {
+        switch self {
+        case .above(_, _, let k, _), .aboveEnd(_, _, let k): k
+        case .dockSide, .bottom, .topStart: []
         }
     }
 }
@@ -108,6 +120,12 @@ enum HintSize {
     static let dimStream = 0.25
     /// The content area's sides, the status bar's and the hint bar's edge (72 px).
     static let side = 72.0
+    /// The air a hint keeps from what it must not cover (its anchor aside: ``anchorGap``), past a focused control's ring.
+    static let keepAir = 16.0
+    /// The narrowest a hint gets while it looks for room clear of what it must not cover (``HintLayout/fit``).
+    static let minWidth = 480.0
+    /// The widths a hint tries, as fractions of its own, while it looks for room (``HintLayout/fit``), widest first.
+    static let fitWidths = [1, 0.85, 0.72, 0.6, 0.5, 0.42, 0.35]
 }
 
 /// A box in stage px.
@@ -169,10 +187,10 @@ enum HintLayout {
         func clampX(_ x: Double) -> Double { min(max(x, left), max(left, right - hintWidth)) }
         let x: Double, y: Double
         switch place {
-        case .above(let a, _):
+        case .above(let a, _, _, _):
             x = clampX(a.midX - hintWidth / 2)
             y = max(areaTop, a.top - HintSize.anchorGap - hintHeight)
-        case .aboveEnd(let a, _):
+        case .aboveEnd(let a, _, _):
             if right - a.right - HintSize.anchorGap >= hintWidth {
                 // Over the dimmed covers right of the focused one, its middle at the cover's
                 x = a.right + HintSize.anchorGap
@@ -194,6 +212,94 @@ enum HintLayout {
         }
         return HintBox(left: x, top: y, right: x + hintWidth, bottom: y + hintHeight)
     }
+
+    /// Where ``fit(preferred:preferredCaret:area:anchor:keep:width:measure:)`` put the hint: its [box] (its caret included) and where
+    /// its caret points ([caretX]: the x in stage px a down caret's tip is at).
+    struct Fit: Sendable, Hashable {
+        var box: HintBox
+        var caret: HintCaret.Side?
+        var caretX = 0.0
+    }
+
+    /// Where a hint goes so that it covers nothing it must not (2026-12-18; `FirstUseHint.kt · HintLayout.fit`, ported 1:1): [preferred]
+    /// stands as it is while it is inside [area] and clear of [anchor] and of every [keep] box by ``HintSize/keepAir``. Else, each at its
+    /// own width and then narrower (``HintSize/fitWidths`` down to ``HintSize/minWidth``; [measure] gives its width and height at most a
+    /// width wide, caret not included): 1. right over the anchor, pointing down at it, slid sideways off what it must not cover; 2. beside
+    /// the anchor's end, pointing at it; 3. anywhere in the area without a caret, nearest to [preferred]. Where none has room, the last
+    /// [keep] box may be covered, then the one before it; never the anchor. Where even that fails, [preferred].
+    static func fit(preferred: HintBox, preferredCaret: HintCaret.Side?, area: HintBox, anchor: HintBox?, keep: [HintBox], width: Double,
+                    measure: (Double) -> (width: Double, height: Double)) -> Fit {
+        let air = HintSize.keepAir, eps = 0.5
+        func inside(_ b: HintBox) -> Bool {
+            b.left >= area.left - eps && b.right <= area.right + eps && b.top >= area.top - eps && b.bottom <= area.bottom + eps
+        }
+        func clear(_ b: HintBox, _ kept: ArraySlice<HintBox>) -> Bool {
+            inside(b) && !(anchor.map { b.overlaps($0) } ?? false)
+                && !kept.contains { b.overlaps(HintBox(left: $0.left - air, top: $0.top - air, right: $0.right + air, bottom: $0.bottom + air)) }
+        }
+        if clear(preferred, keep[...]) { return Fit(box: preferred, caret: preferredCaret, caretX: anchor?.midX ?? 0) }
+        let tip = HintSize.caret / 2
+        let widths = HintSize.fitWidths.map { $0 * width }.filter { $0 >= min(width, HintSize.minWidth) - eps }
+        var sizes: [Double: (width: Double, height: Double)] = [:]
+        func size(_ w: Double) -> (width: Double, height: Double) {
+            if let s = sizes[w] { return s }
+            let s = measure(w)
+            sizes[w] = s
+            return s
+        }
+        let cx = preferred.midX, cy = preferred.midY
+        func clampX(_ x: Double, _ w: Double) -> Double { min(max(x, area.left), max(area.left, area.right - w)) }
+        func clampY(_ y: Double, _ h: Double) -> Double { min(max(y, area.top), max(area.top, area.bottom - h)) }
+        for n in stride(from: keep.count, through: 0, by: -1) {
+            let kept = keep[..<n]
+            func xs(_ w: Double) -> [Double] {
+                var all = [area.left, area.right - w, cx - w / 2]
+                if let anchor { all.append(anchor.midX - w / 2) }
+                for k in kept { all += [k.right + air, k.left - air - w] }
+                return all.map { clampX($0, w) }
+            }
+            if let anchor {
+                // 1. Over the anchor, its caret down at it
+                for max in widths {
+                    let (w, bh) = size(max)
+                    let total = bh + tip
+                    let y = anchor.top - HintSize.anchorGap - total
+                    if y < area.top - eps { continue }
+                    // The caret leaves the pill on its straight lower edge (HintCaretOutline keeps it off the round ends)
+                    let m = bh / 2 + tip * 1.5
+                    let best = (xs(w) + [anchor.left - w + m, anchor.right - m].map { clampX($0, w) })
+                        .filter { x in Swift.max(anchor.left, x + m) <= Swift.min(anchor.right, x + w - m) }
+                        .map { x in HintBox(left: x, top: y, right: x + w, bottom: y + total) }
+                        .filter { clear($0, kept) }
+                        .min { abs($0.midX - anchor.midX) < abs($1.midX - anchor.midX) }
+                    if let best {
+                        let caretX = Swift.min(Swift.max(anchor.midX, Swift.max(anchor.left, best.left + m)), Swift.min(anchor.right, best.right - m))
+                        return Fit(box: best, caret: .down, caretX: caretX)
+                    }
+                }
+                // 2. Beside the anchor's end, its caret at the anchor's middle
+                for max in widths {
+                    let (w, bh) = size(max)
+                    let x = anchor.right + HintSize.anchorGap
+                    let y = clampY(anchor.midY - bh / 2, bh)
+                    let box = HintBox(left: x, top: y, right: x + w + tip, bottom: y + bh)
+                    if clear(box, kept) { return Fit(box: box, caret: .start) }
+                }
+            }
+            // 3. Anywhere in the area, nearest to where it would have stood
+            for max in widths {
+                let (w, bh) = size(max)
+                var ys = [area.top, area.bottom - bh, cy - bh / 2]
+                for k in kept { ys += [k.bottom + air, k.top - air - bh] }
+                if let anchor { ys += [anchor.bottom + HintSize.anchorGap, anchor.top - HintSize.anchorGap - bh] }
+                let best = xs(w).flatMap { x in ys.map { y in HintBox(left: x, top: clampY(y, bh), right: x + w, bottom: clampY(y, bh) + bh) } }
+                    .filter { clear($0, kept) }
+                    .min { hypot($0.midX - cx, $0.midY - cy) < hypot($1.midX - cx, $1.midY - cy) }
+                if let best { return Fit(box: best, caret: nil) }
+            }
+        }
+        return Fit(box: preferred, caret: preferredCaret, caretX: anchor?.midX ?? 0)
+    }
 }
 
 /// The outline of a hint with its caret as ONE contour (owner, 2026-12-16; `FirstUseHint.kt · HintCaretOutline`): the rounded box and a
@@ -213,15 +319,27 @@ enum HintCaretOutline {
         let half = tip
         let fillet = tip * 0.5
         let cx = min(max(caretX, r + half + fillet), max(r + half + fillet, width - r - half - fillet))
-        let round = tip * 0.25
         return [
             .move(r, 0), .line(width - r, 0), .quad(width, 0, width, r),
             .line(width, box - r), .quad(width, box, width - r, box),
-            .line(cx + half + fillet, box), .quad(cx + half, box, cx + half * 0.6, box + tip * 0.35),
-            .line(cx + round, height - round), .quad(cx, height, cx - round, height - round),
-            .line(cx - half * 0.6, box + tip * 0.35), .quad(cx - half, box, cx - half - fillet, box),
+        ] + tail(cx: cx, box: box, tip: tip) + [
             .line(r, box), .quad(0, box, 0, box - r),
             .line(0, r), .quad(0, 0, r, 0),
+        ]
+    }
+
+    /// Half the caret's base along the edge it leaves, its fillets included: the one caret shape's footprint (``tail(cx:box:tip:)``).
+    static func baseHalf(_ tip: Double) -> Double { tip * 1.5 }
+
+    /// The caret's tail, the ONE pointer shape of every hint in every direction (owner, 2026-12-18; `FirstUseHint.kt ·
+    /// HintCaretOutline.tail`): from the edge at [box] (y) and [cx] + ``baseHalf(_:)`` round to [cx] − ``baseHalf(_:)``, [tip] long:
+    /// concave fillets at its base, shoulders, a rounded tip. A caret in another direction is this turned (``HintOutline``).
+    static func tail(cx: Double, box: Double, tip: Double) -> [Command] {
+        let half = tip, fillet = tip * 0.5, round = tip * 0.25, end = box + tip
+        return [
+            .line(cx + half + fillet, box), .quad(cx + half, box, cx + half * 0.6, box + tip * 0.35),
+            .line(cx + round, end - round), .quad(cx, end, cx - round, end - round),
+            .line(cx - half * 0.6, box + tip * 0.35), .quad(cx - half, box, cx - half - fillet, box),
         ]
     }
 }

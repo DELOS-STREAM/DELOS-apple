@@ -118,21 +118,27 @@ struct HintOutline: Shape {
                 }
             }
         case .start:
-            // A pill with its caret coming out of the round start end's apex: the end has no straight edge, so the tail grows out of the
-            // arc and rejoins it
+            // A pill with its caret coming out of the round start end's apex. The tail is the down caret's (HintCaretOutline.tail) turned
+            // a quarter: the same size, fillets and rounded tip (owner, 2026-12-18: one pointer shape in every direction); the end has no
+            // straight edge, so its base sits on the arc (`FirstUseHint.kt · HintCaretShape`)
             let r = h / 2, cx = tip + r
-            let half = min(tip, r * 0.8)
-            let a = asin(half / r)
-            let round = tip * 0.25
+            let base = min(HintCaretOutline.baseHalf(tip), r * 0.9)
+            let b = asin(base / r)
+            let xb = cx - (r * r - base * base).squareRoot()
             path.move(to: CGPoint(x: cx, y: 0))
             path.addLine(to: CGPoint(x: w - r, y: 0))
             path.addArc(center: CGPoint(x: w - r, y: r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
             path.addLine(to: CGPoint(x: cx, y: h))
-            path.addArc(center: CGPoint(x: cx, y: r), radius: r, startAngle: .degrees(90), endAngle: .radians(.pi - a), clockwise: false)
-            path.addQuadCurve(to: CGPoint(x: round, y: r + round), control: CGPoint(x: tip * 0.55, y: r + half * 0.55))
-            path.addQuadCurve(to: CGPoint(x: round, y: r - round), control: CGPoint(x: 0, y: r))
-            path.addQuadCurve(to: CGPoint(x: cx - r * cos(a), y: r - half), control: CGPoint(x: tip * 0.55, y: r - half * 0.55))
-            path.addArc(center: CGPoint(x: cx, y: r), radius: r, startAngle: .radians(.pi + a), endAngle: .degrees(270), clockwise: false)
+            path.addArc(center: CGPoint(x: cx, y: r), radius: r, startAngle: .degrees(90), endAngle: .radians(.pi - b), clockwise: false)
+            // The down caret's tail, (u, v) along the edge and out of it, mapped to (xb − v, r + u)
+            for command in HintCaretOutline.tail(cx: 0, box: 0, tip: tip) {
+                switch command {
+                case .move: break
+                case .line(let u, let v): path.addLine(to: CGPoint(x: xb - v, y: r + u))
+                case .quad(let cu, let cv, let u, let v): path.addQuadCurve(to: CGPoint(x: xb - v, y: r + u), control: CGPoint(x: xb - cv, y: r + cu))
+                }
+            }
+            path.addArc(center: CGPoint(x: cx, y: r), radius: r, startAngle: .radians(.pi + b), endAngle: .degrees(270), clockwise: false)
         }
         path.closeSubpath()
         return path.offsetBy(dx: rect.minX, dy: rect.minY)
@@ -326,33 +332,88 @@ private struct HintPlacement: View {
     let dim: Double
     let onGlass: ((Path?) -> Void)?
     let onClose: @MainActor () -> Void
-    @State private var size: CGSize?
+    /// The hint without a caret at each width it may try (``HintSize/fitWidths``; index 0: its own), in points.
+    @State private var sizes: [Int: CGSize] = [:]
     @State private var popped = false
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
-    var body: some View {
+    /// What [arrange] worked out: the place as used, the probes' widths, the hint's box and caret, and whether it looks for room.
+    private struct Arranged {
+        var place: HintPlace
+        var beside: Bool
+        var width: Double
+        var probeWidths: [Double]
+        var box: HintBox?
+        var caret: HintCaret?
+        var looking: Bool
+    }
+
+    private func arrange() -> Arranged {
         let area = stage.contentArea(header, footer)
+        let areaBox = HintBox(left: HintSize.side + stage.safe.leading, top: area.top, right: stage.width - HintSize.side - stage.safe.trailing,
+                              bottom: stage.height - area.bottom)
+        // An anchor out of sight (below the page's first screen: Game info's cue on a tablet) is no anchor: its alternate in sight takes
+        // its place (a tablet band's About heading), else it stands at the bottom, no caret
+        func inSight(_ b: HintBox) -> Bool { b.width > 0 && b.height > 0 && b.overlaps(areaBox) }
+        let place: HintPlace = if case .above(let a, let corner, let keep, let alternate) = place, !inSight(a) {
+            if let alternate, inSight(alternate) { .above(alternate, corner: corner, keep: keep) } else { .bottom }
+        } else { place }
         let anchor = place.anchor
         let besideWidth: Double? = if case .aboveEnd = place { HintLayout.besideWidth(anchor, stageWidth: stage.width, safeRight: stage.safe.trailing) } else { nil }
         let beside = besideWidth != nil
         let width = besideWidth ?? HintLayout.width(place, stageWidth: stage.width, safeLeft: stage.safe.leading, safeRight: stage.safe.trailing)
-        let maxWidth = min(width, content.isCard ? HintSize.cardMaxWidth : HintSize.maxWidth)
-        let measured = size.map { (Double($0.width) / stage.scale, Double($0.height) / stage.scale) }
-        let box = measured.map { m in
+        let tip = HintSize.caret / 2
+        // The probes' widths: its own (less the side caret's room beside the anchor), then narrower while it looks for room
+        let probeWidths = HintSize.fitWidths.map { $0 * width }.filter { $0 >= min(width, HintSize.minWidth) - 0.5 }
+        func probe(_ i: Int) -> (width: Double, height: Double)? {
+            sizes[i].map { (Double($0.width) / stage.scale, Double($0.height) / stage.scale) }
+        }
+        let preferred = probe(0).map { m in
             HintLayout.place(place, stageWidth: stage.width, areaTop: area.top, areaBottom: stage.height - area.bottom,
-                             safeLeft: stage.safe.leading, safeRight: stage.safe.trailing, hintWidth: m.0, hintHeight: m.1)
+                             safeLeft: stage.safe.leading, safeRight: stage.safe.trailing,
+                             hintWidth: m.width + (beside ? tip : 0), hintHeight: m.height + (anchor != nil && !beside ? tip : 0))
         }
-        let caretSide: HintCaret.Side? = anchor == nil ? nil : beside ? .start : .down
-        let caret: HintCaret? = caretSide.map { side in
-            guard let box, let anchor else { return HintCaret(side: side, at: 0) }
-            return side == .start ? HintCaret(side: .start, at: anchor.midY - box.top) : HintCaret(side: .down, at: anchor.midX - box.left)
+        let preferredSide: HintCaret.Side? = anchor == nil ? nil : beside ? .start : .down
+        // Clear of the anchor, of what the screen keeps (its focused control, its title) and inside the content area
+        // (`FirstUseHint.kt · HintPlacement`, HintLayout.fit); the narrower probes are drawn only once it has to look for room
+        var looking = false
+        let fit = preferred.map { preferred in
+            HintLayout.fit(preferred: preferred, preferredCaret: preferredSide, area: areaBox, anchor: anchor, keep: place.keep, width: width) { max in
+                looking = true
+                let i = probeWidths.firstIndex { abs($0 - max) < 0.5 } ?? 0
+                return probe(i) ?? (max, .greatestFiniteMagnitude)
+            }
         }
+        let box = fit?.box
+        let caret: HintCaret? = fit.flatMap { fit in
+            guard let side = fit.caret, let anchor else { return nil }
+            return side == .start ? HintCaret(side: .start, at: anchor.midY - fit.box.top) : HintCaret(side: .down, at: fit.caretX - fit.box.left)
+        }
+        return Arranged(place: place, beside: beside, width: width, probeWidths: probeWidths, box: box, caret: caret, looking: looking)
+    }
+
+    var body: some View {
+        let arranged = arrange()
+        let place = arranged.place, beside = arranged.beside, width = arranged.width
+        let box = arranged.box, caret = arranged.caret
+        let cap = content.isCard ? HintSize.cardMaxWidth : HintSize.maxWidth
+        let tip = HintSize.caret / 2
         ZStack(alignment: .topLeading) {
-            HintScrim(dim: dim, anchor: anchor, corner: place.corner)
+            ForEach(Array(arranged.probeWidths.enumerated()), id: \.offset) { i, w in
+                if i == 0 || arranged.looking {
+                    FirstUseHintCard(content: content, caret: nil, onClose: {})
+                        .frame(maxWidth: stage.px(min(i == 0 && beside ? w - tip : w, cap)), alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { sizes[i] = $0 }
+                        .hidden()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            HintScrim(dim: dim, anchor: place.anchor, corner: place.corner)
             FirstUseHintCard(content: content, caret: caret, onClose: onClose)
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-                .frame(maxWidth: stage.px(maxWidth), alignment: .leading)
+                .frame(maxWidth: stage.px((box?.width ?? width).rounded(.up)), alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .scaleEffect(popped || reduced ? 1 : 0.96)
                 .offset(y: popped || reduced ? 0 : stage.px(Motion.rise))

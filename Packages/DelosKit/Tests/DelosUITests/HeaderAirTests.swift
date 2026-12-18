@@ -54,6 +54,33 @@ import Testing
         }
     }
 
+    /// The header's tab strip stays between the title's trailing edge and the circle's leading edge on every iPad and iPhone (and
+    /// every shape) at every interface size: Settings' and the PlayStation settings' "Settings", a per-game title at what it keeps,
+    /// a short row that centres and the full row that scrolls (2026-12-18: on the iPad mini and the iPad Air 11 the centred row
+    /// spilled over the title and the Search circle).
+    @Test func theTabStripStaysBetweenTheTitleAndTheCircle() {
+        let labels = [3.303, 3.324, 2.687, 3.907, 5.515, 3.226, 3.599, 2.83].map { $0 * SettingsLayout.tabLabel }
+        let shoulder = 2 * ShoulderLabel.outset + 2 * 14 + 1.3 * SettingsLayout.tabShoulder
+        let apple = (TestPanels.appleTablets + TestPanels.appleNotTablets).flatMap { panel in
+            TestPanels.sizes.map { ("\(panel) at \($0)", panel.stage($0)) }
+        }
+        for (id, stage) in apple + stages() {
+            let edges = SettingsHeaderLayout.edges(stage)
+            let size = SettingsLayout.searchSize(stage)
+            let circle = stage.width - edges.right - size
+            for title in [5.365 * SettingsHeaderLayout.titleSize, GameSettingsLayout.titleMin] {
+                let left = edges.left + title + SettingsHeaderLayout.titleGap
+                let right = circle - SettingsLayout.searchGap
+                for count in [3, labels.count] {
+                    let tabs = labels.prefix(count).map { SettingsHeaderLayout.tabWidth(stage, labelWidth: $0, icon: true, badge: 0) }
+                    let p = SettingsHeaderLayout.place(stage, rowWidth: tabs.reduce(2 * shoulder, +), left: left, right: right)
+                    #expect(p.x + ShoulderLabel.outset >= edges.left + title - epsilon, "\(id): \(count) tabs over a \(title) px title")
+                    #expect(p.x + p.width - ShoulderLabel.outset <= circle + epsilon, "\(id): \(count) tabs over the circle")
+                }
+            }
+        }
+    }
+
     /// The tabs keep their labels on a phone and the Odin (Android `SettingsHeaderFitTest`): English labels and title in em of the
     /// bundled fonts; only a room for fewer than three labelled tabs collapses.
     @Test func phonesKeepTheTabLabels() {

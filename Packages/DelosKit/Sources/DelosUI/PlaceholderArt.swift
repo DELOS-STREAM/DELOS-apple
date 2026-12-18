@@ -21,7 +21,12 @@ struct PlaceholderArt: View {
     /// A small cover (a compact stage's): the title is set smaller, down to 0.4 of [titleSize], until its longest word fits
     /// a line, so no word is broken (`titleFit`).
     var titleFit = false
+    /// The focused cover's "Game info" chip (``GameInfoHint``), centred on its lower edge: the title rises clear of it while it shows
+    /// (``CoverChipClear``); nil on every other cover.
+    var chip: CoverChip?
     @Environment(\.stage) private var stage
+    /// The title's text as laid out (points): at the bottom-leading corner, inside its inset and bottom.
+    @State private var laidTitle: CGSize?
 
     var body: some View {
         GeometryReader { proxy in
@@ -42,14 +47,22 @@ struct PlaceholderArt: View {
                     let fitted = titleFit
                         ? CoverTitle.fitSize(full, room: size.width - 2 * stage.px(titleInset), widest: PlaceholderTitle.widestWord(title, size: full))
                         : full
+                    let lift = chip.flatMap { chip -> Double? in
+                        guard chip.shown, chip.size.width > 0, let laidTitle else { return nil }
+                        return CoverChipClear.lift(lines: [(stage.px(titleInset) + laidTitle.width, stage.px(titleBottom))], chipLeft: (size.width - chip.size.width) / 2,
+                                                   chipTop: stage.px(chip.bottom) + chip.size.height, gap: stage.px(CoverChipClear.gap))
+                    } ?? 0
                     Text(title)
                         .font(DelosFonts.unbounded(fitted))
                         .foregroundStyle(.white)
                         .lineSpacing(0)
                         .shadow(color: .black.opacity(0.45), radius: stage.px(12), y: stage.px(4))
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { laidTitle = $0 }
                         .padding(.horizontal, stage.px(titleInset))
                         .padding(.bottom, stage.px(titleBottom))
                         .frame(width: size.width, height: size.height, alignment: .bottomLeading)
+                        .offset(y: -lift)
+                        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: lift)
                 }
             }
         }
@@ -73,6 +86,27 @@ struct PlaceholderArt: View {
         let cx = center.x * size.width, cy = center.y * size.height
         let r = max(hypot(cx, cy), hypot(size.width - cx, cy), hypot(cx, size.height - cy), hypot(size.width - cx, size.height - cy))
         return RadialGradient(stops: stops, center: center, startRadius: 0, endRadius: max(r, 1))
+    }
+}
+
+/// The "Game info" chip on a focused cover's lower edge as the cover's placeholder title sees it (`Art.kt · CoverChip`): its [size]
+/// (points), its distance from the cover's lower edge ([bottom], stage px) and whether it shows.
+struct CoverChip: Equatable {
+    var size: CGSize
+    var bottom: Double
+    var shown: Bool
+}
+
+/// A cover's placeholder title never runs under its "Game info" chip (2026-12-18; `Art.kt · CoverChipClear`, ported 1:1). Pure, measured
+/// from the cover's left and lower edges: each of the title's [lines] is its right end and its lower edge's height over the cover's lower
+/// edge. A line that reaches within [gap] of the chip's start ([chipLeft]) and lies lower than [gap] over the chip's top ([chipTop]) lifts
+/// the whole title until it clears the chip; a title that ends before the chip stays where it is.
+enum CoverChipClear {
+    /// The air between the title and the chip (stage px).
+    static let gap = 12.0
+
+    static func lift(lines: [(right: Double, bottom: Double)], chipLeft: Double, chipTop: Double, gap: Double) -> Double {
+        max(lines.filter { $0.right + gap > chipLeft }.map { chipTop + gap - $0.bottom }.max() ?? 0, 0)
     }
 }
 
