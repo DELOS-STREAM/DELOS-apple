@@ -93,7 +93,7 @@ struct StreamHintLayers: View {
             }
             // Over the Upscaler tile it points at, on every stage (placement by context); the bottom where the tile is not there
             FirstUseHintLayer(kind: .streamMenu, content: menuOpen && !menuBusy ? hints.menuHint : nil,
-                              place: lifts[HintLiftSlot(.streamMenu)] != nil ? .above() : .bottom, lifts: lifts, header: .edge, footer: .edge) { hints.endMenuHint() }
+                              place: lifts[HintLiftSlot(.streamMenu)] != nil ? .above : .bottom, lifts: lifts, header: .edge, footer: .edge) { hints.endMenuHint() }
         }
     }
 }

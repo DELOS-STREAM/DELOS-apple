@@ -2,8 +2,8 @@ import DelosInput
 import SwiftUI
 
 /// Text that names buttons (``GlyphText``; Android `ui/GlyphText.kt · GlyphTextView`): each `{TOKEN}` drawn as its glyph for the input in
-/// use (a keyboard's key cap, a touch player's tap, a TV remote's key), inline at the text's size, each `**word**` bold. A glyph is as
-/// tall as the text's capitals and a little more (``GlyphText/glyphEm``), centred on the text, with 4 px of air on each side.
+/// use (a keyboard's key cap, a touch player's tap, a TV remote's key), inline, each `**word**` bold. A glyph's circle is about the
+/// text's line (``GlyphText/glyphEm``), centred on the text, with 4 px of air on each side.
 struct GlyphTextView: View {
     let text: String
     /// The text's size and weight (stage px, zoomed with the interface size), its color and its line height in em.
@@ -31,7 +31,7 @@ struct GlyphTextView: View {
             case .bold(let s): out = out + Text(verbatim: s).font(bold)
             case .button(let button):
                 if let image = image(button, points: points, key: key) {
-                    // Centred on the capitals (≈ .7 em): the image's middle at .35 em over the baseline
+                    // Centred on the line's capitals (≈ .7 em): the image's middle at .35 em over the baseline
                     let height = image.size.height
                     out = out + Text(Image(decorative: image.cgImage, scale: displayScale)).baselineOffset(points * 0.35 - height / 2)
                 }
@@ -104,6 +104,12 @@ struct HintOutline: Shape {
     var caret: HintCaret?
     var tip: Double
 
+    /// The caret slides along the edge while the card glides to another anchor (``HintPlacement``).
+    var animatableData: Double {
+        get { caret?.at ?? 0 }
+        set { if let side = caret?.side { caret = HintCaret(side: side, at: newValue) } }
+    }
+
     func path(in rect: CGRect) -> Path {
         var path = Path()
         guard let caret else { return Path(roundedRect: rect, cornerRadius: rect.height / 2, style: .circular) }
@@ -115,6 +121,8 @@ struct HintOutline: Shape {
                 case .move(let x, let y): path.move(to: CGPoint(x: x, y: y))
                 case .line(let x, let y): path.addLine(to: CGPoint(x: x, y: y))
                 case .quad(let cx, let cy, let x, let y): path.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: cx, y: cy))
+                case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y):
+                    path.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: c1x, y: c1y), control2: CGPoint(x: c2x, y: c2y))
                 }
             }
         case .start:
@@ -131,11 +139,13 @@ struct HintOutline: Shape {
             path.addLine(to: CGPoint(x: cx, y: h))
             path.addArc(center: CGPoint(x: cx, y: r), radius: r, startAngle: .degrees(90), endAngle: .radians(.pi - b), clockwise: false)
             // The down caret's tail, (u, v) along the edge and out of it, mapped to (xb − v, r + u)
-            for command in HintCaretOutline.tail(cx: 0, box: 0, tip: tip) {
+            for command in HintCaretOutline.tail(cx: 0, box: 0, tip: tip, lean: b) {
                 switch command {
                 case .move: break
                 case .line(let u, let v): path.addLine(to: CGPoint(x: xb - v, y: r + u))
                 case .quad(let cu, let cv, let u, let v): path.addQuadCurve(to: CGPoint(x: xb - v, y: r + u), control: CGPoint(x: xb - cv, y: r + cu))
+                case .cubic(let c1u, let c1v, let c2u, let c2v, let u, let v):
+                    path.addCurve(to: CGPoint(x: xb - v, y: r + u), control1: CGPoint(x: xb - c1v, y: r + c1u), control2: CGPoint(x: xb - c2v, y: r + c2u))
                 }
             }
             path.addArc(center: CGPoint(x: cx, y: r), radius: r, startAngle: .radians(.pi + b), endAngle: .degrees(270), clockwise: false)
@@ -147,7 +157,8 @@ struct HintOutline: Shape {
 
 /// Liquid glass (owner, 2026-12-16; `FirstUseHint.kt · Modifier.liquidGlass`): what lies under it blurred live (Apple's Liquid Glass, the
 /// platform's own backdrop blur, ``GlassShape``) under a translucent gradient (hsl 220 30 % 30 % at .42 → hsl 222 28 % 16 % at .5), a light
-/// edge inside its top (white .22), a white .16 and an accent2 .14 rim.
+/// edge inside its top (white .22), and one 1 px rim, white .16 under accent2 .14 as one colour (``hintRim(_:)``; owner, 2026-12-18: the
+/// outline read jagged), stroked on the outline's line.
 struct LiquidGlass<S: Shape>: View {
     let shape: S
     @Environment(\.delosColors) private var colors
@@ -166,10 +177,16 @@ struct LiquidGlass<S: Shape>: View {
             shape.stroke(LinearGradient(stops: [.init(color: .white.opacity(0.22), location: 0), .init(color: .clear, location: 1)],
                                         startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)), lineWidth: 2 * w)
                 .mask(VStack(spacing: 0) { Rectangle().frame(height: 3 * w); Spacer(minLength: 0) })
-            shape.stroke(Color.white.opacity(0.16), lineWidth: w)
-            shape.stroke(colors.accent2.opacity(0.14).color, lineWidth: w)
+            shape.stroke(hintRim(colors.accent2), lineWidth: w)
         }
     }
+}
+
+/// The glass's rim (`FirstUseHint.kt · hintRim`): white .16 under [accent2] .14 as one colour, so one stroke draws both.
+func hintRim(_ accent2: RGBA) -> Color {
+    let alpha = 1 - (1 - 0.16) * (1 - 0.14)
+    let t = 0.14 / alpha
+    return Color(.sRGB, red: 1 + (accent2.red - 1) * t, green: 1 + (accent2.green - 1) * t, blue: 1 + (accent2.blue - 1) * t, opacity: alpha)
 }
 
 /// The first-use hint (`FirstUseHint.kt · FirstUseHintCard`; docs/DESIGN_SYSTEM.md "First-use hint"): one full glass pill with the accent2
@@ -262,13 +279,15 @@ private struct HintCloseChip: View {
         Button { onClose() } label: {
             HStack(spacing: stage.px(8)) {
                 if kind != .touch && kind != .pointer {
-                    GlyphButton(button: .pad(.east), size: 24)
+                    // A glyph that labels a control beside its own label is at least 1.6 × the label (docs/DESIGN_SYSTEM.md "Input glyphs in
+                    // text"; owner, 2026-12-18: the B at 24 px was hard to read)
+                    GlyphButton(button: .pad(.east), size: HintSize.closeGlyph)
                 } else {
                     ZStack {
                         Circle().fill(Color.white.opacity(0.14))
-                        SymbolView(symbol: Symbols.close, size: 14, color: colors.text)
+                        SymbolView(symbol: Symbols.close, size: 16, color: colors.text)
                     }
-                    .frame(width: stage.px(24), height: stage.px(24))
+                    .frame(width: stage.px(HintSize.closeGlyph), height: stage.px(HintSize.closeGlyph))
                 }
                 Text(L("hint_close")).font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.text.color)
             }
@@ -362,6 +381,7 @@ private struct HintPlacement: View {
     @State private var popped = false
     @Environment(\.stage) private var stage
     @Environment(\.hintLeaving) private var leaving
+    @Environment(\.reducedMotion) private var reduced
 
     /// What [arrange] worked out: the place as used, its anchor, the probes' widths, the hint's box and caret, and whether it looks for room.
     private struct Arranged {
@@ -405,11 +425,11 @@ private struct HintPlacement: View {
                              hintWidth: m.width + (beside ? tip : 0), hintHeight: m.height + (anchor != nil && !beside ? tip : 0), anchor: anchor)
         }
         let preferredSide: HintCaret.Side? = anchor == nil ? nil : beside ? .start : .down
-        // Clear of the anchor, of what the screen keeps (its focused control, its title) and inside the content area
-        // (`FirstUseHint.kt · HintPlacement`, HintLayout.fit); the narrower probes are drawn only once it has to look for room
+        // Off its anchor and inside the content area (`FirstUseHint.kt · HintPlacement`, HintLayout.fit); the narrower probes are drawn
+        // only once it has to look for room
         var looking = false
         let fit = preferred.map { preferred in
-            HintLayout.fit(preferred: preferred, preferredCaret: preferredSide, area: areaBox, anchor: anchor, keep: place.keep, width: width) { max in
+            HintLayout.fit(preferred: preferred, preferredCaret: preferredSide, area: areaBox, anchor: anchor, width: width) { max in
                 looking = true
                 let i = probeWidths.firstIndex { abs($0 - max) < 0.5 } ?? 0
                 return probe(i) ?? (max, .greatestFiniteMagnitude)
@@ -457,7 +477,20 @@ private struct HintPlacement: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .bubble(popped && !leaving, tip: HintBubble.tip(caret: caret, box: box))
                 .offset(x: stage.px(box?.left ?? 0), y: stage.px(box?.top ?? 0))
+                // HintGlide (`FirstUseHint.kt · HintGlide`; owner, 2026-12-18: the Home tip jumped when the focus left the wide cover): the
+                // card moves with the same element, and glides from where it stood to another element on the geometry spring, its caret
+                // sliding along its edge (``HintOutline`` animates its caret)
+                .animation(reduced ? nil : geometrySpring, value: arranged.alternate ? alternate?.id : lift?.id)
                 .opacity(box == nil ? 0 : 1)
+        }
+        // A caret on another side deflates the card and bubbles it out of the new tip
+        .onChange(of: caret?.side) { old, new in
+            guard popped, old != nil, old != new, !reduced else { return }
+            popped = false
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(Int(Motion.exit)))
+                popped = true
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: box) { _, box in

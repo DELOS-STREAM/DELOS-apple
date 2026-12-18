@@ -284,9 +284,6 @@ struct GameOverview: View {
     /// Game info's first-use hint (owner, 2026-12-16; GameOverview.kt:500): over the cue once the page has opened, the cue lifted above
     /// its scrim (``HintLift``); scrolling down is what it teaches. Whether the cue is on the page.
     @State private var firstUse = FirstUseHintState(.gameInfo)
-    /// What the hint never covers (global points), most important first: Play and App settings, then the title (GameOverview.kt
-    /// `hintKeep`). Not observed: laid out with the cue, read when the cue's place updates the hint.
-    @State private var hintKeep = OverviewHintKeep()
     @State private var cueShown = false
 
     /// The cue still shows: the page is scrolled less than 160 px (GameOverview.kt `cueVisible`).
@@ -324,13 +321,10 @@ struct GameOverview: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.overviewLayout, fit)
-        // Over the cue it points at, its text says "below"; where that would cover the buttons or the title it looks for room clear of
-        // them (HintLayout.fit; 2026-12-18, replacing 2026-12-15's "it may cover the buttons, it closes"). A tablet's cue lies under its
-        // band, below the screen: then it points at About's heading, lifted as the alternate anchor
+        // Centred over the cue it points at, its caret down at it; its text says "below" (owner, 2026-12-18: anchored, it moves off
+        // nothing). A tablet's cue lies under its band, below the screen: then it points at About's heading, lifted as the alternate anchor
         .firstUseHint(firstUse, host: actions.hints, ready: session.landed && cueShown, content: FirstUseHintTexts.gameInfo(),
-                      place: cueVisible && session.viewer == nil && !actions.layers.isOpen && session.phase != .closing
-                          ? .above(keep: [hintKeep.buttons, hintKeep.title, hintKeep.stats].compactMap { $0.map { HintBox($0, scale: stage.scale) } })
-                          : nil)
+                      place: cueVisible && session.viewer == nil && !actions.layers.isOpen && session.phase != .closing ? .above : nil)
         .onChange(of: cueVisible) { _, visible in if !visible { firstUse.finish() } }
         // The header cover's slot as laid out now: the flight lands there, also when the details changed the layout meanwhile
         .onChange(of: OverviewMotion.headerSlot(stage, fit), initial: true) { _, slot in session.headerSlot = slot }
@@ -506,7 +500,6 @@ struct GameOverview: View {
                             .modifier(Rise(index: 0, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
                     OverviewTitle(session: session, logo: art.cachedLogo(hostID: session.hostID, app: session.app))
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep.title = $0 }
                     if fit.layout != .c2 {
                         tags(data, popping: true).modifier(Rise(index: 1, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
@@ -525,11 +518,9 @@ struct GameOverview: View {
                             go { actions.navigator.push(.appSettings(hostID: session.hostID, appID: session.app.id), focus: GameSettingsScreen.firstFocus()) }
                         }
                     }
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep.buttons = $0 }
                     .modifier(Rise(index: 3, delay: OverviewMotion.headerDelay, shown: session.shown))
                     if !fit.compact {
                         stats(data)
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep.stats = $0 }
                             .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
                 }
@@ -1568,17 +1559,6 @@ private struct OverviewCarousel: View {
         let focused = session.viewer == nil && session.focus.focused == AnyHashable(OverviewNavigation.media(media.firstIndex(of: item) ?? -1))
         return MediaThumb(item: item, tall: tall, focused: focused, reduced: reduced)
     }
-}
-
-/// What Game info's first-use hint never covers (global points; GameOverview.kt `hintKeep`): the buttons and the title are not observed
-/// (laid out with the cue, read when the cue's place updates the hint; their breathing would redraw the page).
-@MainActor
-@Observable
-final class OverviewHintKeep {
-    @ObservationIgnored var buttons: CGRect?
-    @ObservationIgnored var title: CGRect?
-    /// The stat row under the buttons (not on a compact header), kept clear after the title (GameOverview.kt `KEEP_STATS`).
-    @ObservationIgnored var stats: CGRect?
 }
 
 /// The critics' and players' rings and the age rating, each at its own width: what does not fit beside the others goes on the next

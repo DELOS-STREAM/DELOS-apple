@@ -99,7 +99,7 @@ import Testing
                                HintBox(left: shape.width / 2 - 75, top: bottom - 150, right: shape.width / 2 + 75, bottom: bottom),
                                HintBox(left: shape.width / 2 - 200, top: bottom - 40, right: shape.width / 2 + 200, bottom: bottom)]
                 for anchor in anchors {
-                    for place in [HintPlace.bottom, .topStart, .aboveEnd(), .above()] {
+                    for place in [HintPlace.bottom, .topStart, .aboveEnd, .above] {
                         let width = min(HintLayout.width(place, stageWidth: shape.width, safeLeft: 0, safeRight: 0), HintSize.maxWidth)
                         let height = 2 * 25 * 1.35 + 16 * 1.2 + 34 + 36 + HintSize.caret / 2
                         let box = HintLayout.place(place, stageWidth: shape.width, areaTop: area.top, areaBottom: bottom, safeLeft: 0, safeRight: 0,
@@ -120,7 +120,7 @@ import Testing
         let cover = HintBox(left: 150, top: 500, right: 450, bottom: 860)
         let width = HintLayout.besideWidth(cover, stageWidth: 1920, safeRight: 0)
         #expect(width == HintSize.homeWidth)
-        let box = HintLayout.place(.aboveEnd(), stageWidth: 1920, areaTop: 100, areaBottom: 980, safeLeft: 0, safeRight: 0,
+        let box = HintLayout.place(.aboveEnd, stageWidth: 1920, areaTop: 100, areaBottom: 980, safeLeft: 0, safeRight: 0,
                                    hintWidth: width!, hintHeight: 200, anchor: cover)
         #expect(box.left == cover.right + HintSize.anchorGap)
         #expect(abs(box.midY - cover.midY) < 0.01)
@@ -160,6 +160,7 @@ import Testing
                 switch command {
                 case .move(let x, let y), .line(let x, let y): [(x, y)]
                 case .quad(let cx, let cy, let x, let y): [(cx, cy), (x, y)]
+                case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y): [(c1x, c1y), (c2x, c2y), (x, y)]
                 }
             }
             #expect(points.allSatisfy { (0...800).contains($0.0) && (0...140).contains($0.1) })

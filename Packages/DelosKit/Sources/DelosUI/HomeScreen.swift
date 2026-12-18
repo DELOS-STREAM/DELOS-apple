@@ -958,7 +958,6 @@ struct GameLibrary: View {
     /// Home's first-use hint (owner, 2026-12-16; HomeScreen.kt:537): beside the focused cover, which is lifted above its scrim (``Cover``'s
     /// ``HintLift``); Game info or the game's options end it.
     @State private var firstUse = FirstUseHintState(.home)
-    @State private var hintKeep = HomeHintKeep()
 
     static let focusScale = CoverGeometry.focusScale
 
@@ -1070,11 +1069,8 @@ struct GameLibrary: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .environment(\.homeHintKeep, hintKeep)
-        // It never covers the game's title (HomeScreen.kt `HintPlace.AboveEnd(keep)`)
         .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty, content: FirstUseHintTexts.home(),
-                      place: descent.active || layers.isOpen || actions.connection.isActive ? nil
-                          : .aboveEnd(keep: hintKeep.title.map { [HintBox($0, scale: stage.scale)] } ?? []))
+                      place: descent.active || layers.isOpen || actions.connection.isActive ? nil : .aboveEnd)
         .onChange(of: descent.active || menuOpen) { _, now in if now { firstUse.finish() } }
         // The covers register after the screen shows, and the model would take whichever comes first: the game that had
         // the focus when the library was left (or was remembered from the last time), else the first one, takes it,
@@ -1427,7 +1423,6 @@ private struct GameTitle: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.artMotion) private var artMotion
-    @Environment(\.homeHintKeep) private var hintKeep
     @State private var logo: CGImage?
     @State private var resolved = false
     /// The logo's animation when it is one.
@@ -1447,7 +1442,6 @@ private struct GameTitle: View {
                                  height: stage.px(metrics.titleBox - 2 * metrics.logoPad))
                 // The chosen animated logo plays while anything may play: the focused game's logo is always on screen
                 LogoArt(logo: logo, animation: animation, box: box, playing: artMotion)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep?.title = $0 }
                     .accessibilityElement()
                     .accessibilityLabel(app.title)
                     .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion, travel: travel))
@@ -1463,7 +1457,6 @@ private struct GameTitle: View {
                         stops: [.init(color: colors.text.color, location: 0.25),
                                 .init(color: hsl(art.heroHue(key) ?? placeholder.hue2, 70, 58).color, location: 1)],
                         startPoint: .top, endPoint: .bottom))
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep?.title = $0 }
                     // Beside the info row (B+) and in a box only as tall as the title needs (U2) the title's ink is centred on the box;
                     // beside, the title is at most a logo's width
                     .padding(.trailing, metrics.beside ? 0 : stage.px(metrics.compact ? HomeCompact.side : HomeLayout.side))
@@ -1798,18 +1791,6 @@ private struct Cover: View {
         shown = box
         art.analyzeCover(key, cover ?? box)
     }
-}
-
-/// What Home's first-use hint never covers: the game's title as drawn (global points; HomeScreen.kt `HintPlace.AboveEnd(keep)`),
-/// read when the hint's place updates.
-@MainActor
-@Observable
-final class HomeHintKeep {
-    @ObservationIgnored var title: CGRect?
-}
-
-extension EnvironmentValues {
-    @Entry var homeHintKeep: HomeHintKeep?
 }
 
 /// Where Home's first-use hint aims (`HomeScreen.kt · homeHintAim`): the focused cover laid out at [laid] (its bounds as ``HintLift``

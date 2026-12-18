@@ -3,10 +3,10 @@ import Foundation
 import Testing
 @testable import DelosUI
 
-/// The first-use hint never covers the control it talks about (its anchor), the focused control or the screen's title, and stays in the
-/// content area (Android `HintPlacementTest`, ``HintLayout/fit(preferred:preferredCaret:area:anchor:keep:width:measure:)``; 2026-12-18: on
-/// small screens Game info's hint covered Play and App settings and Home's the title; on the iPad Air it ran off the bottom). Game info's
-/// and Home's screens as boxes on the Android shapes, the iPads and the iPhones, the hint's text wrapping as Figtree does (≈ .48 em).
+/// The first-use hint is anchored to what it points at and only stays inside the content area and off its anchor (Android
+/// `HintPlacementTest`, ``HintLayout/fit(preferred:preferredCaret:area:anchor:width:measure:)``; owner, 2026-12-18: it moves off nothing
+/// else, Game info's stands centred over its cue; on the iPad Air it ran off the bottom). Game info's and Home's screens as boxes on the
+/// Android shapes, the iPads and the iPhones, the hint's text wrapping as Figtree does (≈ .48 em).
 @MainActor
 @Suite struct HintPlacementTests {
     private var shapes: [(name: String, width: Double, height: Double)] {
@@ -37,7 +37,7 @@ import Testing
         let tip = HintSize.caret / 2
         let preferred = HintLayout.place(place, stageWidth: width, areaTop: area.top, areaBottom: area.bottom, safeLeft: 0, safeRight: 0,
                                          hintWidth: probe.width + (beside != nil ? tip : 0), hintHeight: probe.height + (beside == nil ? tip : 0), anchor: anchor)
-        return HintLayout.fit(preferred: preferred, preferredCaret: beside != nil ? .start : .down, area: area, anchor: anchor, keep: place.keep,
+        return HintLayout.fit(preferred: preferred, preferredCaret: beside != nil ? .start : .down, area: area, anchor: anchor,
                               width: max, measure: measure)
     }
 
@@ -45,60 +45,63 @@ import Testing
         box.left >= area.left - 0.5 && box.right <= area.right + 0.5 && box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5
     }
 
-    @Test func gameInfosHintCoversNeitherTheCueNorTheButtons() {
+    private func cue(_ width: Double, _ area: HintBox) -> HintBox {
+        HintBox(left: width / 2 - 200, top: area.bottom - 50, right: width / 2 + 200, bottom: area.bottom - 20)
+    }
+
+    @Test func gameInfosHintStaysInsideTheAreaOffItsCue() {
         for shape in shapes {
             let area = area(shape.width, shape.height)
-            let column = area.left + 0.13 * shape.width + 40
-            let cue = HintBox(left: shape.width / 2 - 200, top: area.bottom - 50, right: shape.width / 2 + 200, bottom: area.bottom - 20)
-            let buttons = HintBox(left: column, top: cue.top - 180, right: column + 520, bottom: cue.top - 100)
-            let title = HintBox(left: column, top: area.top + 40, right: column + 500, bottom: area.top + 120)
-            let fit = fit(.above(keep: [buttons, title]), anchor: cue, area: area, width: shape.width)
+            let cue = cue(shape.width, area)
+            let fit = fit(.above, anchor: cue, area: area, width: shape.width)
             #expect(inside(fit.box, area), "\(shape.name): \(fit.box)")
             #expect(!fit.box.overlaps(cue), "\(shape.name): over the cue")
-            #expect(!fit.box.overlaps(buttons), "\(shape.name): over Play and App settings")
             if fit.caret == .down { #expect(fit.caretX >= cue.left && fit.caretX <= cue.right, "\(shape.name): the caret points at the cue") }
         }
     }
 
-    @Test func homesHintCoversNeitherTheCoverNorTheTitle() {
+    /// Owner, 2026-12-18: on the Odin the tip moved to the bottom right, off the stat row; it stands centred over the cue it points at.
+    @Test func onTheOdinGameInfosHintStandsCentredOverItsCuePointingDown() {
+        let stage = TestPanels.odin.stage()
+        let area = area(stage.width, stage.height)
+        let cue = cue(stage.width, area)
+        let fit = fit(.above, anchor: cue, area: area, width: stage.width)
+        #expect(fit.caret == .down)
+        #expect(abs(fit.box.midX - cue.midX) < 0.5)
+        #expect(abs(fit.caretX - cue.midX) < 0.5)
+        #expect(abs(fit.box.bottom - (cue.top - HintSize.anchorGap)) < 0.5)
+    }
+
+    @Test func homesHintStaysInsideTheAreaOffItsCover() {
         for shape in shapes {
             let area = area(shape.width, shape.height)
             let cover = HintBox(left: area.left, top: area.bottom - 0.34 * shape.height, right: area.left + 0.3 * shape.width, bottom: area.bottom)
-            let title = HintBox(left: area.left, top: area.top + 50, right: area.left + 520, bottom: area.top + 140)
-            let fit = fit(.aboveEnd(keep: [title]), anchor: cover, area: area, width: shape.width)
+            let fit = fit(.aboveEnd, anchor: cover, area: area, width: shape.width)
             #expect(inside(fit.box, area), "\(shape.name): \(fit.box)")
             #expect(!fit.box.overlaps(cover), "\(shape.name): over the cover")
-            #expect(!fit.box.overlaps(title), "\(shape.name): over the title")
-        }
-    }
-
-    /// Tablet layout B (the 11 in iPad, Android 16:10): the cue is below the screen, the hint points at the band's About heading, about
-    /// 80 px under the stat row (2026-12-18: the hint beside the heading covered the stat row; Android `HintPlacementTest`).
-    @Test func aTabletBandsHintCoversNeitherTheAboutHeadingNorTheStatRow() {
-        for panel in TestPanels.appleTablets {
-            let stage = panel.stage()
-            let area = area(stage.width, stage.height)
-            let column = area.left + 400
-            let buttons = HintBox(left: column, top: area.top + 330, right: column + 520, bottom: area.top + 410)
-            let stats = HintBox(left: column, top: buttons.bottom + 36, right: column + 560, bottom: buttons.bottom + 96)
-            let title = HintBox(left: column, top: area.top + 40, right: column + 500, bottom: area.top + 120)
-            let about = HintBox(left: area.left + 60, top: stats.bottom + 80, right: area.left + 220, bottom: stats.bottom + 124)
-            let fit = fit(.above(keep: [buttons, title, stats]), anchor: about, area: area, width: stage.width)
-            #expect(inside(fit.box, area), "\(panel): \(fit.box)")
-            #expect(!fit.box.overlaps(about), "\(panel): over the About heading")
-            #expect(!fit.box.overlaps(stats), "\(panel): over the stat row")
-            #expect(!fit.box.overlaps(buttons), "\(panel): over Play and App settings")
         }
     }
 
     @Test func aHintWithRoomStandsWhereItAlwaysStood() {
+        // It covers what lies between it and its anchor (here a row of buttons): it moves off nothing but its anchor
         let area = HintBox(left: 72, top: 150, right: 1848, bottom: 940)
         let anchor = HintBox(left: 760, top: 880, right: 1160, bottom: 910)
         let preferred = HintBox(left: 500, top: 650, right: 1420, bottom: 854)
-        let fit = HintLayout.fit(preferred: preferred, preferredCaret: .down, area: area, anchor: anchor,
-                                 keep: [HintBox(left: 560, top: 500, right: 1100, bottom: 600)], width: 1776, measure: measure)
+        let fit = HintLayout.fit(preferred: preferred, preferredCaret: .down, area: area, anchor: anchor, width: 1776, measure: measure)
         #expect(fit.box == preferred)
         #expect(fit.caret == .down)
+    }
+
+    @Test func aHintThatWouldLeaveTheAreaStaysInsideIt() {
+        // The anchor near the area's top: no room over it, the hint stands beside it, its caret at it (an iPad's About heading)
+        let area = HintBox(left: 72, top: 150, right: 1848, bottom: 940)
+        let anchor = HintBox(left: 132, top: 200, right: 292, bottom: 244)
+        let preferred = HintLayout.place(.above, stageWidth: 1920, areaTop: area.top, areaBottom: area.bottom, safeLeft: 0, safeRight: 0,
+                                         hintWidth: 900, hintHeight: 200, anchor: anchor)
+        let fit = HintLayout.fit(preferred: preferred, preferredCaret: .down, area: area, anchor: anchor, width: 1776, measure: measure)
+        #expect(inside(fit.box, area), "\(fit.box)")
+        #expect(!fit.box.overlaps(anchor))
+        #expect(fit.caret == .start)
     }
 
     @Test func aCoverTitleClearsTheGameInfoChip() {
@@ -117,5 +120,41 @@ import Testing
         let reach = down.compactMap { command -> Double? in if case .quad(_, _, _, let y) = command { y } else { nil } }.max() ?? 0
         #expect(abs(reach - (tip - tip * 0.25)) < 0.001, "the tail is tip long to its rounded end")
         #expect(HintCaretOutline.baseHalf(tip) == 1.5 * tip)
+    }
+
+    /// The outline has no corner (owner, 2026-12-18: the pointer's joint read jagged): every piece leaves where the one before arrives.
+    @Test func theCaretOutlineHasNoCorner() {
+        for (height, tip) in [(140.0, 11.0), (120, 16), (96, 16)] {
+            let commands = HintCaretOutline.commands(width: 800, height: height, corner: 999, caretX: 400, tip: tip)
+            var at = (0.0, 0.0)
+            var dirs: [((Double, Double), (Double, Double))] = []
+            func d(_ a: (Double, Double), _ b: (Double, Double)) -> (Double, Double) { (b.0 - a.0, b.1 - a.1) }
+            for command in commands {
+                switch command {
+                case .move(let x, let y): at = (x, y)
+                case .line(let x, let y):
+                    if hypot(x - at.0, y - at.1) > 1e-3 { dirs.append((d(at, (x, y)), d(at, (x, y)))) }
+                    at = (x, y)
+                case .quad(let cx, let cy, let x, let y): dirs.append((d(at, (cx, cy)), d((cx, cy), (x, y)))); at = (x, y)
+                case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y): dirs.append((d(at, (c1x, c1y)), d((c2x, c2y), (x, y)))); at = (x, y)
+                }
+            }
+            for i in dirs.indices {
+                let a = dirs[i].1, b = dirs[(i + 1) % dirs.count].0
+                let angle = atan2(a.0 * b.1 - a.1 * b.0, a.0 * b.0 + a.1 * b.1) * 180 / .pi
+                #expect(abs(angle) < 0.5, "height \(height) tip \(tip) joint \(i): \(angle)°")
+            }
+        }
+    }
+
+    /// A corner of the box is a quarter circle as every other pill's: its middle lies on the circle.
+    @Test func theCaretOutlineCornersAreRound() {
+        let r = 50.0
+        let corner = HintCaretOutline.commands(width: 800, height: 116, corner: r, caretX: 400, tip: 16).compactMap { command -> [Double]? in
+            if case .cubic(let a, let b, let c, let d, let e, let f) = command { [a, b, c, d, e, f] } else { nil }
+        }.first!
+        let x = 0.125 * 750 + 0.375 * corner[0] + 0.375 * corner[2] + 0.125 * corner[4]
+        let y = 0.375 * corner[1] + 0.375 * corner[3] + 0.125 * corner[5]
+        #expect(abs(hypot(x - 750, y - r) - r) < 0.1)
     }
 }
