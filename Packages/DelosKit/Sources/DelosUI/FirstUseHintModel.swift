@@ -248,6 +248,7 @@ enum HintLayout {
             return s
         }
         let cx = preferred.midX, cy = preferred.midY
+        let nearX = anchor?.midX ?? cx, nearY = anchor?.midY ?? cy
         func clampX(_ x: Double, _ w: Double) -> Double { min(max(x, area.left), max(area.left, area.right - w)) }
         func clampY(_ y: Double, _ h: Double) -> Double { min(max(y, area.top), max(area.top, area.bottom - h)) }
         for n in stride(from: keep.count, through: 0, by: -1) {
@@ -286,7 +287,8 @@ enum HintLayout {
                     if clear(box, kept) { return Fit(box: box, caret: .start) }
                 }
             }
-            // 3. Anywhere in the area, nearest to where it would have stood
+            // 3. Anywhere in the area, nearest to its anchor (next to what it talks about; `FirstUseHint.kt · HintLayout.fit`), else to
+            // where it would have stood
             for max in widths {
                 let (w, bh) = size(max)
                 var ys = [area.top, area.bottom - bh, cy - bh / 2]
@@ -294,7 +296,7 @@ enum HintLayout {
                 if let anchor { ys += [anchor.bottom + HintSize.anchorGap, anchor.top - HintSize.anchorGap - bh] }
                 let best = xs(w).flatMap { x in ys.map { y in HintBox(left: x, top: clampY(y, bh), right: x + w, bottom: clampY(y, bh) + bh) } }
                     .filter { clear($0, kept) }
-                    .min { hypot($0.midX - cx, $0.midY - cy) < hypot($1.midX - cx, $1.midY - cy) }
+                    .min { hypot($0.midX - nearX, $0.midY - nearY) < hypot($1.midX - nearX, $1.midY - nearY) }
                 if let best { return Fit(box: best, caret: nil) }
             }
         }

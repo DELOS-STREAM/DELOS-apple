@@ -73,6 +73,25 @@ import Testing
         }
     }
 
+    /// Tablet layout B (the 11 in iPad, Android 16:10): the cue is below the screen, the hint points at the band's About heading, about
+    /// 80 px under the stat row (2026-12-18: the hint beside the heading covered the stat row; Android `HintPlacementTest`).
+    @Test func aTabletBandsHintCoversNeitherTheAboutHeadingNorTheStatRow() {
+        for panel in TestPanels.appleTablets {
+            let stage = panel.stage()
+            let area = area(stage.width, stage.height)
+            let column = area.left + 400
+            let buttons = HintBox(left: column, top: area.top + 330, right: column + 520, bottom: area.top + 410)
+            let stats = HintBox(left: column, top: buttons.bottom + 36, right: column + 560, bottom: buttons.bottom + 96)
+            let title = HintBox(left: column, top: area.top + 40, right: column + 500, bottom: area.top + 120)
+            let about = HintBox(left: area.left + 60, top: stats.bottom + 80, right: area.left + 220, bottom: stats.bottom + 124)
+            let fit = fit(.above(about, keep: [buttons, title, stats]), area: area, width: stage.width)
+            #expect(inside(fit.box, area), "\(panel): \(fit.box)")
+            #expect(!fit.box.overlaps(about), "\(panel): over the About heading")
+            #expect(!fit.box.overlaps(stats), "\(panel): over the stat row")
+            #expect(!fit.box.overlaps(buttons), "\(panel): over Play and App settings")
+        }
+    }
+
     @Test func aHintWithRoomStandsWhereItAlwaysStood() {
         let area = HintBox(left: 72, top: 150, right: 1848, bottom: 940)
         let anchor = HintBox(left: 760, top: 880, right: 1160, bottom: 910)

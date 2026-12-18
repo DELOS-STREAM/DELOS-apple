@@ -330,7 +330,7 @@ struct GameOverview: View {
                       place: cueRect.flatMap { rect in
                           cueVisible && session.viewer == nil && !actions.layers.isOpen && session.phase != .closing
                               ? .above(HintBox(rect, scale: stage.scale),
-                                       keep: [hintKeep.buttons, hintKeep.title].compactMap { $0.map { HintBox($0, scale: stage.scale) } },
+                                       keep: [hintKeep.buttons, hintKeep.title, hintKeep.stats].compactMap { $0.map { HintBox($0, scale: stage.scale) } },
                                        // A tablet's cue lies under its band, below the screen: then it points at the band's About heading
                                        alternate: hintKeep.about.map { HintBox($0, scale: stage.scale) }) : nil
                       })
@@ -531,7 +531,9 @@ struct GameOverview: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep.buttons = $0 }
                     .modifier(Rise(index: 3, delay: OverviewMotion.headerDelay, shown: session.shown))
                     if !fit.compact {
-                        stats(data).modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
+                        stats(data)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep.stats = $0 }
+                            .modifier(Rise(index: 4, delay: OverviewMotion.headerDelay, shown: session.shown))
                     }
                 }
                 .padding(.top, stage.px(4))
@@ -1575,6 +1577,8 @@ private struct OverviewCarousel: View {
 final class OverviewHintKeep {
     @ObservationIgnored var buttons: CGRect?
     @ObservationIgnored var title: CGRect?
+    /// The stat row under the buttons (not on a compact header), kept clear after the title (GameOverview.kt `KEEP_STATS`).
+    @ObservationIgnored var stats: CGRect?
     /// Not kept clear but pointed at: About's heading (a tablet's band, laid out after the cue), the hint's anchor while the cue is
     /// out of sight.
     var about: CGRect?
