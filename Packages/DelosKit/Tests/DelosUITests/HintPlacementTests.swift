@@ -30,14 +30,13 @@ import Testing
         return HintBox(left: HintSize.side, top: a.top, right: width - HintSize.side, bottom: height - a.bottom)
     }
 
-    private func fit(_ place: HintPlace, area: HintBox, width: Double) -> HintLayout.Fit {
-        let anchor = place.anchor!
+    private func fit(_ place: HintPlace, anchor: HintBox, area: HintBox, width: Double) -> HintLayout.Fit {
         let beside: Double? = if case .aboveEnd = place { HintLayout.besideWidth(anchor, stageWidth: width, safeRight: 0) } else { nil }
         let max = beside ?? HintLayout.width(place, stageWidth: width, safeLeft: 0, safeRight: 0)
         let probe = measure(beside != nil ? max - HintSize.caret / 2 : max)
         let tip = HintSize.caret / 2
         let preferred = HintLayout.place(place, stageWidth: width, areaTop: area.top, areaBottom: area.bottom, safeLeft: 0, safeRight: 0,
-                                         hintWidth: probe.width + (beside != nil ? tip : 0), hintHeight: probe.height + (beside == nil ? tip : 0))
+                                         hintWidth: probe.width + (beside != nil ? tip : 0), hintHeight: probe.height + (beside == nil ? tip : 0), anchor: anchor)
         return HintLayout.fit(preferred: preferred, preferredCaret: beside != nil ? .start : .down, area: area, anchor: anchor, keep: place.keep,
                               width: max, measure: measure)
     }
@@ -53,7 +52,7 @@ import Testing
             let cue = HintBox(left: shape.width / 2 - 200, top: area.bottom - 50, right: shape.width / 2 + 200, bottom: area.bottom - 20)
             let buttons = HintBox(left: column, top: cue.top - 180, right: column + 520, bottom: cue.top - 100)
             let title = HintBox(left: column, top: area.top + 40, right: column + 500, bottom: area.top + 120)
-            let fit = fit(.above(cue, keep: [buttons, title]), area: area, width: shape.width)
+            let fit = fit(.above(keep: [buttons, title]), anchor: cue, area: area, width: shape.width)
             #expect(inside(fit.box, area), "\(shape.name): \(fit.box)")
             #expect(!fit.box.overlaps(cue), "\(shape.name): over the cue")
             #expect(!fit.box.overlaps(buttons), "\(shape.name): over Play and App settings")
@@ -66,7 +65,7 @@ import Testing
             let area = area(shape.width, shape.height)
             let cover = HintBox(left: area.left, top: area.bottom - 0.34 * shape.height, right: area.left + 0.3 * shape.width, bottom: area.bottom)
             let title = HintBox(left: area.left, top: area.top + 50, right: area.left + 520, bottom: area.top + 140)
-            let fit = fit(.aboveEnd(cover, keep: [title]), area: area, width: shape.width)
+            let fit = fit(.aboveEnd(keep: [title]), anchor: cover, area: area, width: shape.width)
             #expect(inside(fit.box, area), "\(shape.name): \(fit.box)")
             #expect(!fit.box.overlaps(cover), "\(shape.name): over the cover")
             #expect(!fit.box.overlaps(title), "\(shape.name): over the title")
@@ -84,7 +83,7 @@ import Testing
             let stats = HintBox(left: column, top: buttons.bottom + 36, right: column + 560, bottom: buttons.bottom + 96)
             let title = HintBox(left: column, top: area.top + 40, right: column + 500, bottom: area.top + 120)
             let about = HintBox(left: area.left + 60, top: stats.bottom + 80, right: area.left + 220, bottom: stats.bottom + 124)
-            let fit = fit(.above(about, keep: [buttons, title, stats]), area: area, width: stage.width)
+            let fit = fit(.above(keep: [buttons, title, stats]), anchor: about, area: area, width: stage.width)
             #expect(inside(fit.box, area), "\(panel): \(fit.box)")
             #expect(!fit.box.overlaps(about), "\(panel): over the About heading")
             #expect(!fit.box.overlaps(stats), "\(panel): over the stat row")

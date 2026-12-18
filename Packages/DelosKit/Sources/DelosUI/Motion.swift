@@ -76,6 +76,10 @@ enum Motion {
     }
     static let rowFocus = 520.0
     static let popIn = 560.0
+    /// A tip bubble (``View/bubble(_:tip:)``, Motion "Bubble"; owner, 2026-12-18; Motion.kt `BUBBLE_FROM`, `BUBBLE_ALPHA_IN`): it
+    /// inflates out of its pointer's tip from ``bubbleFrom`` over ``popIn`` on ``easeSpring``, opaque after ``bubbleAlphaIn``.
+    static let bubbleFrom = 0.6
+    static let bubbleAlphaIn = popIn / 3
     static let cardFadeIn = popIn * 0.6
     /// The rows of a page or a menu rise one after the other: the first after ``rowDelay``, then ``staggerRow`` apart.
     static let rowDelay = 120.0

@@ -63,41 +63,36 @@ struct HintContent: Sendable, Hashable {
     var isCard: Bool { card ?? !rows.isEmpty }
 }
 
-/// Where a hint stands in the content area (stage px): over an element with a caret, or at an edge (`FirstUseHint.kt · HintPlace`). A
-/// hint never covers its anchor or what [keep] names (most important first: the focused control, the screen's title) and stays inside
-/// the content area (``HintLayout/fit(preferred:preferredCaret:area:anchor:keep:width:measure:)``).
+/// Where a hint stands in the content area (stage px): over an element with a caret, or at an edge (`FirstUseHint.kt · HintPlace`). The
+/// element an anchored place points at is the one wrapped in ``HintLift`` for the hint's kind: it is lifted above the scrim, and the card
+/// reads its bounds. A hint never covers its anchor or what [keep] names (most important first: the focused control, the screen's title)
+/// and stays inside the content area (``HintLayout/fit(preferred:preferredCaret:area:anchor:keep:width:measure:)``).
 enum HintPlace: Sendable, Hashable {
-    /// Centred over [anchor] (stage px of the hint's layer), its caret pointing at the anchor's middle; [corner] the anchor's own. An
-    /// anchor out of sight (below the screen) gives way to [alternate] where that one is in sight, else the hint stands at the area's
-    /// bottom (`FirstUseHint.kt · HintPlace.Above`).
-    case above(HintBox, corner: Double = 26, keep: [HintBox] = [], alternate: HintBox? = nil)
+    /// Centred over the anchor, its caret pointing at the anchor's middle. An anchor out of sight (below the screen) gives way to the
+    /// kind's alternate lift (``HintLift`` with `alternate`) where that one is in sight, else the hint stands at the area's bottom
+    /// (`FirstUseHint.kt · HintPlace.Above`).
+    case above(keep: [HintBox] = [])
     /// On a square stream stage, the larger side of the anchor across the dock's upper edge.
-    case dockSide(HintBox, corner: Double = 26)
-    /// Beside [anchor] to its end, its caret pointing at it; over it where there is no room (Home: the focused cover).
-    case aboveEnd(HintBox, corner: Double = 26, keep: [HintBox] = [])
+    case dockSide
+    /// Beside the anchor to its end, its caret pointing at it; over it where there is no room (Home: the focused cover).
+    case aboveEnd(keep: [HintBox] = [])
     /// At the content area's bottom, centred (a stream).
     case bottom
     /// At the content area's top start corner (a PlayStation stream).
     case topStart
 
-    var anchor: HintBox? {
+    /// Whether it points at a lifted element (`FirstUseHint.kt · anchored`).
+    var anchored: Bool {
         switch self {
-        case .above(let a, _, _, _), .dockSide(let a, _), .aboveEnd(let a, _, _): a
-        case .bottom, .topStart: nil
-        }
-    }
-
-    var corner: Double {
-        switch self {
-        case .above(_, let c, _, _), .dockSide(_, let c), .aboveEnd(_, let c, _): c
-        case .bottom, .topStart: 0
+        case .above, .dockSide, .aboveEnd: true
+        case .bottom, .topStart: false
         }
     }
 
     /// What the hint never covers besides its anchor, most important first.
     var keep: [HintBox] {
         switch self {
-        case .above(_, _, let k, _), .aboveEnd(_, _, let k): k
+        case .above(let k), .aboveEnd(let k): k
         case .dockSide, .bottom, .topStart: []
         }
     }
@@ -115,9 +110,8 @@ enum HintSize {
     /// Home's hint: its widest, and the least width beside the cover before it spans the area.
     static let homeWidth = 680.0
     static let homeMinWidth = 480.0
-    /// The dim round a hint over the shell and over a running stream (owner, 2026-12-16).
-    static let dim = 0.45
-    static let dimStream = 0.25
+    /// The dim round a hint, over the shell and over a running stream alike (owner, 2026-12-18).
+    static let dim = 0.60
     /// The content area's sides, the status bar's and the hint bar's edge (72 px).
     static let side = 72.0
     /// The air a hint keeps from what it must not cover (its anchor aside: ``anchorGap``), past a focused control's ring.
@@ -181,32 +175,36 @@ enum HintLayout {
     }
 
     static func place(_ place: HintPlace, stageWidth: Double, areaTop: Double, areaBottom: Double, safeLeft: Double, safeRight: Double,
-                      hintWidth: Double, hintHeight: Double) -> HintBox {
+                      hintWidth: Double, hintHeight: Double, anchor: HintBox?) -> HintBox {
         let left = HintSize.side + safeLeft
         let right = stageWidth - HintSize.side - safeRight
         func clampX(_ x: Double) -> Double { min(max(x, left), max(left, right - hintWidth)) }
         let x: Double, y: Double
-        switch place {
-        case .above(let a, _, _, _):
+        switch (place, anchor) {
+        case (.above, let a?):
             x = clampX(a.midX - hintWidth / 2)
             y = max(areaTop, a.top - HintSize.anchorGap - hintHeight)
-        case .aboveEnd(let a, _, _):
+        case (.aboveEnd, nil):
+            // No element laid out yet: the content area's top end corner (FirstUseHint.kt `AboveEnd`)
+            x = right - hintWidth
+            y = areaTop
+        case (.aboveEnd, let a?):
             if right - a.right - HintSize.anchorGap >= hintWidth {
                 // Over the dimmed covers right of the focused one, its middle at the cover's
                 x = a.right + HintSize.anchorGap
                 y = min(max(a.midY - hintHeight / 2, areaTop), max(areaTop, areaBottom - hintHeight))
             } else {
-                // No room beside it (a compact stage): over it, pointing down at it like ``HintPlace/above(_:corner:)``
+                // No room beside it (a compact stage): over it, pointing down at it like ``HintPlace/above(keep:)``
                 x = clampX(a.midX - hintWidth / 2)
                 y = max(areaTop, a.top - HintSize.anchorGap - hintHeight)
             }
-        case .dockSide(let a, _):
+        case (.dockSide, let a?):
             x = a.left + a.right >= stageWidth ? left : right - hintWidth
             y = max(min(areaBottom, a.top - HintSize.anchorGap) - hintHeight, areaTop)
-        case .bottom:
+        case (.bottom, _), (.above, nil), (.dockSide, nil):
             x = (stageWidth - hintWidth) / 2
             y = areaBottom - hintHeight
-        case .topStart:
+        case (.topStart, _):
             x = left
             y = areaTop
         }

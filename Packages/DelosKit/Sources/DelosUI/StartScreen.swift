@@ -924,107 +924,113 @@ public struct DelosRoot: View {
         StageReader(size: appearance.stageSize) {
             ZStack {
                 ZStack {
-                    // The game background shows only behind the library (`ShellBackdrop`'s heroShown)
-                    // The library's filter sheet is a layer of Android's shell: its scrim covers the bar too (the screen is raised
-                    // while the sheet is open) and the backdrop and the bar blur under it like the screen does
-                    if !videoCoversBackdrop && navigator.current != .boot {
-                        // An animated game background pauses while the portal into a PC is up (`animate`)
-                        // A touch swipe between the start screen's worlds sets the PlayStation background's opacity itself
-                        let swipe = playStation.swipe.map { min(max($0, 0), 1) }
-                        ZStack {
-                            if !playStationCovers || swipe != nil {
-                                ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil)
+                    ZStack {
+                        // The game background shows only behind the library (`ShellBackdrop`'s heroShown)
+                        // The library's filter sheet is a layer of Android's shell: its scrim covers the bar too (the screen is raised
+                        // while the sheet is open) and the backdrop and the bar blur under it like the screen does
+                        if !videoCoversBackdrop && navigator.current != .boot {
+                            // An animated game background pauses while the portal into a PC is up (`animate`)
+                            // A touch swipe between the start screen's worlds sets the PlayStation background's opacity itself
+                            let swipe = playStation.swipe.map { min(max($0, 0), 1) }
+                            ZStack {
+                                if !playStationCovers || swipe != nil {
+                                    ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil)
+                                }
+                                if playStationShade > 0 || playStation.active || swipe != nil || playStationFading {
+                                    PlayStationBackground().opacity(swipe ?? playStationShade)
+                                }
                             }
-                            if playStationShade > 0 || playStation.active || swipe != nil || playStationFading {
-                                PlayStationBackground().opacity(swipe ?? playStationShade)
-                            }
-                        }
-                        .modifier(LayerBackdropBlur(active: librarySheetOpen))
-                    }
-                    let entry = navigator.stack[navigator.stack.count - 1]
-                    screen(entry)
-                        .id(ObjectIdentifier(entry.focus))
-                        .transition(ScreenMotion.transition(reduced: systemReduceMotion || appearance.reducedMotion))
-                        .zIndex(librarySheetOpen ? 1 : 0)
-                    if !navigator.current.hidesChrome {
-                        // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
-                        // the back arrow closes the search the way B does
-                        let search = navigator.screenHints.settingsSearch
-                        let capturesBack = search || navigator.screenHints.overview || navigator.screenHints.playStationPairing
-                        TopBar(
-                            brand: true, navigation: search ? nil : navigation(entry),
-                            // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
-                            pc: navigator.current.showsNavigation && !search && navigator.current != .settings ? connectedPC : nil,
-                            badge: Self.settingsBadge(navigator.current), wifi: device.wifi, battery: device.battery,
-                            clock: appearance.clock,
-                            // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
-                            // Android (Shell.kt:936, owner 2026-11-27)
-                            cellularName: device.cellularName, networkProblem: navigator.current == .start ? device.networkProblem : nil,
-                            onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: capturesBack) ? {
-                                if capturesBack { _ = navigator.commandCapture?(.back) }
-                                else { feedback?.play(.back); go { navigator.back() } }
-                            } : nil,
-                            backMotion: navigator.current.animatesTopBarBack)
-                            // BarZoom zooms the whole bar
-                            .modifier(ZoomedBar())
                             .modifier(LayerBackdropBlur(active: librarySheetOpen))
-                            // The game overview's viewer covers the whole screen, the bar too (as on Android): its count sits
-                            // where the brand is
-                            .opacity(navigator.screenHints.overviewViewer == nil ? 1 : 0)
-                            .allowsHitTesting(navigator.screenHints.overviewViewer == nil)
-                            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewer == nil)
+                        }
+                        let entry = navigator.stack[navigator.stack.count - 1]
+                        screen(entry)
+                            .id(ObjectIdentifier(entry.focus))
+                            .transition(ScreenMotion.transition(reduced: systemReduceMotion || appearance.reducedMotion))
+                            .zIndex(librarySheetOpen ? 1 : 0)
+                        if !navigator.current.hidesChrome {
+                            // Settings' search is a screen of its own on Android (`Screen.SettingsSearch`): no navigation, no PC, and
+                            // the back arrow closes the search the way B does
+                            let search = navigator.screenHints.settingsSearch
+                            let capturesBack = search || navigator.screenHints.overview || navigator.screenHints.playStationPairing
+                            TopBar(
+                                brand: true, navigation: search ? nil : navigation(entry),
+                                // Settings are the profile's, global for every PC (#179): no PC there, a badge names the settings instead
+                                pc: navigator.current.showsNavigation && !search && navigator.current != .settings ? connectedPC : nil,
+                                badge: Self.settingsBadge(navigator.current), wifi: device.wifi, battery: device.battery,
+                                clock: appearance.clock,
+                                // The network warning sits under the bar on the start screen only (its PC and PlayStation tabs), as on
+                                // Android (Shell.kt:936, owner 2026-11-27)
+                                cellularName: device.cellularName, networkProblem: navigator.current == .start ? device.networkProblem : nil,
+                                onBack: navigator.current.showsTopBarBack(canGoBack: navigator.canGoBack, capturingBack: capturesBack) ? {
+                                    if capturesBack { _ = navigator.commandCapture?(.back) }
+                                    else { feedback?.play(.back); go { navigator.back() } }
+                                } : nil,
+                                backMotion: navigator.current.animatesTopBarBack)
+                                // BarZoom zooms the whole bar
+                                .modifier(ZoomedBar())
+                                .modifier(LayerBackdropBlur(active: librarySheetOpen))
+                                // The game overview's viewer covers the whole screen, the bar too (as on Android): its count sits
+                                // where the brand is
+                                .opacity(navigator.screenHints.overviewViewer == nil ? 1 : 0)
+                                .allowsHitTesting(navigator.screenHints.overviewViewer == nil)
+                                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewer == nil)
+                        }
                     }
-                }
-                .modifier(PortalBackdropBlur(active: actions.connection.portal.map { !$0.arriving } ?? false))
-                // The scrim of the side menu or a dialog blurs the screen under it; while a touch drag moves the side menu, by
-                // its progress
-                .modifier(LayerBackdropBlur(active: sideMenu != nil || layers.blursScreen, progress: sideProgress))
-                #if os(iOS)
-                // Touch: a drag in from the left edge opens the side menu (the controller's left menu button) and the panel
-                // follows the finger
-                if router.sideSwipeOpens {
-                    SideMenuEdgeStrip(router: router)
-                }
-                #endif
-                if let sideMenu {
-                    // A group, not a stack: the scrim and the panel keep their own transitions
-                    Group {
-                        LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
-                        SideMenu(
-                            profile: profiles.current, pc: sidePC, playtime: router.sidePlaytime, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
-                            hidden: actions.hiddenRow(pcName: connectedPC?.name), progress: sideProgress)
-                    }
+                    .modifier(PortalBackdropBlur(active: actions.connection.portal.map { !$0.arriving } ?? false))
+                    // The scrim of the side menu or a dialog blurs the screen under it; while a touch drag moves the side menu, by
+                    // its progress
+                    .modifier(LayerBackdropBlur(active: sideMenu != nil || layers.blursScreen, progress: sideProgress))
                     #if os(iOS)
-                    // Touch: a drag to the left on the open menu closes it, the panel following the finger
-                    .modifier(SideMenuSwipeGesture(opening: false, router: router))
+                    // Touch: a drag in from the left edge opens the side menu (the controller's left menu button) and the panel
+                    // follows the finger
+                    if router.sideSwipeOpens {
+                        SideMenuEdgeStrip(router: router)
+                    }
                     #endif
+                    if let sideMenu {
+                        // A group, not a stack: the scrim and the panel keep their own transitions
+                        Group {
+                            LayerScrim(progress: sideProgress, onTap: { router.closeSideMenu(sound: .back) })
+                            SideMenu(
+                                profile: profiles.current, pc: sidePC, playtime: router.sidePlaytime, focus: sideMenu, appearance: appearance, onStep: { id, direction in _ = quickStep(id, by: direction) },
+                                hidden: actions.hiddenRow(pcName: connectedPC?.name), progress: sideProgress)
+                        }
+                        #if os(iOS)
+                        // Touch: a drag to the left on the open menu closes it, the panel following the finger
+                        .modifier(SideMenuSwipeGesture(opening: false, router: router))
+                        #endif
+                    }
+                    LayerHost(layers: layers, navigator: navigator)
+                    // A problem of the last run or a failed stream: the offer to report it, on the start and home screens
+                    ProblemOfferCard(
+                        offers: ProblemOffers.shared, shown: offerShown,
+                        onReport: { mode in
+                            ProblemOffers.shared.report(
+                                mode, export: DiagnosticsExport(hosts: hosts, profiles: profiles, artwork: homeArt.artwork), toasts: toasts,
+                                feedback: feedback)
+                        },
+                        onDismiss: { ProblemOffers.shared.dismiss() })
+                    // Downloading artwork or looking up metadata: above the button hints on every screen (`ArtworkProgressBar`)
+                    ShellProgressPill(shown: ShellProgress.shown(
+                        artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
+                    // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
+                    // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
+                    if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview {} else {
+                        ShellHintBar(
+                            hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
+                            // The only tappable hint is the library's Filter: the screen's own Y
+                            onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
+                        // The overview's viewer is edge to edge: its hints hide with its overlay after ~3 s without input
+                        .opacity(navigator.screenHints.overviewViewer != nil && !navigator.screenHints.overviewViewerControlsVisible ? 0 : 1)
+                        .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewerControlsVisible)
+                    }
                 }
-                LayerHost(layers: layers, navigator: navigator)
-                // A problem of the last run or a failed stream: the offer to report it, on the start and home screens
-                ProblemOfferCard(
-                    offers: ProblemOffers.shared, shown: offerShown,
-                    onReport: { mode in
-                        ProblemOffers.shared.report(
-                            mode, export: DiagnosticsExport(hosts: hosts, profiles: profiles, artwork: homeArt.artwork), toasts: toasts,
-                            feedback: feedback)
-                    },
-                    onDismiss: { ProblemOffers.shared.dismiss() })
-                // Downloading artwork or looking up metadata: above the button hints on every screen (`ArtworkProgressBar`)
-                ShellProgressPill(shown: ShellProgress.shown(
-                    artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
-                // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
-                // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
-                if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview {} else {
-                    ShellHintBar(
-                        hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
-                        // The only tappable hint is the library's Filter: the screen's own Y
-                        onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
-                    // The overview's viewer is edge to edge: its hints hide with its overlay after ~3 s without input
-                    .opacity(navigator.screenHints.overviewViewer != nil && !navigator.screenHints.overviewViewerControlsVisible ? 0 : 1)
-                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewerControlsVisible)
+                // The first-use hint (owner, 2026-12-16): over the screen, under the toast, the element it points at lifted above its scrim
+                // (the screens' HintLift); B closes it first (ShellRouter)
+                .overlayPreferenceValue(HintLiftKey.self) { lifts in
+                    FirstUseHintLayer(kind: actions.hints.hint?.kind, content: actions.hints.hint?.content, place: actions.hints.hint?.place,
+                                      lifts: lifts) { actions.hints.hint?.close() }
                 }
-                // The first-use hint (owner, 2026-12-16): over the screen, under the toast; B closes it first (ShellRouter)
-                FirstUseHintLayer(content: actions.hints.hint?.content, place: actions.hints.hint?.place) { actions.hints.hint?.close() }
                 ZStack {
                     if let portal = actions.connection.portal {
                         PortalOverlay(portal: portal, burst: actions.connection.burst, focus: router.portalFocus, onCancel: { actions.connection.cancel() })

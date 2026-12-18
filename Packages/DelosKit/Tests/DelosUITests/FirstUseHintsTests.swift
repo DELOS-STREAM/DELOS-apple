@@ -99,11 +99,11 @@ import Testing
                                HintBox(left: shape.width / 2 - 75, top: bottom - 150, right: shape.width / 2 + 75, bottom: bottom),
                                HintBox(left: shape.width / 2 - 200, top: bottom - 40, right: shape.width / 2 + 200, bottom: bottom)]
                 for anchor in anchors {
-                    for place in [HintPlace.bottom, .topStart, .aboveEnd(anchor), .above(anchor)] {
+                    for place in [HintPlace.bottom, .topStart, .aboveEnd(), .above()] {
                         let width = min(HintLayout.width(place, stageWidth: shape.width, safeLeft: 0, safeRight: 0), HintSize.maxWidth)
                         let height = 2 * 25 * 1.35 + 16 * 1.2 + 34 + 36 + HintSize.caret / 2
                         let box = HintLayout.place(place, stageWidth: shape.width, areaTop: area.top, areaBottom: bottom, safeLeft: 0, safeRight: 0,
-                                                   hintWidth: width, hintHeight: height)
+                                                   hintWidth: width, hintHeight: height, anchor: anchor)
                         let at = "\(shape.name) \(place)"
                         #expect(box.left >= HintSize.side - 0.01 && box.right <= shape.width - HintSize.side + 0.01, "\(at)")
                         #expect(box.top >= area.top - 0.01 && box.bottom <= bottom + 0.01, "\(at)")
@@ -120,12 +120,36 @@ import Testing
         let cover = HintBox(left: 150, top: 500, right: 450, bottom: 860)
         let width = HintLayout.besideWidth(cover, stageWidth: 1920, safeRight: 0)
         #expect(width == HintSize.homeWidth)
-        let box = HintLayout.place(.aboveEnd(cover), stageWidth: 1920, areaTop: 100, areaBottom: 980, safeLeft: 0, safeRight: 0,
-                                   hintWidth: width!, hintHeight: 200)
+        let box = HintLayout.place(.aboveEnd(), stageWidth: 1920, areaTop: 100, areaBottom: 980, safeLeft: 0, safeRight: 0,
+                                   hintWidth: width!, hintHeight: 200, anchor: cover)
         #expect(box.left == cover.right + HintSize.anchorGap)
         #expect(abs(box.midY - cover.midY) < 0.01)
         // A narrow stage leaves no room beside it: over it
         #expect(HintLayout.besideWidth(HintBox(left: 300, top: 500, right: 700, bottom: 860), stageWidth: 1050, safeRight: 0) == nil)
+    }
+
+    /// The cover's bounds come from outside its focus look; the aim grows them by the focus scale once (HomeScreen.kt `homeHintAim`;
+    /// grown twice, the light lay 82 px left of the wide cover on the iPad Pro 13).
+    @Test func homesHintAimsAtTheCoverGrownByItsFocusScaleOnce() {
+        let s = CoverGeometry.focusScale
+        let wide = HomeHintAim.aim(CGRect(x: 101, y: 400, width: 1494, height: 360), wide: true)
+        #expect(abs(wide.maxX - 1595) < 0.01)
+        #expect(abs(wide.width - 1494 * s) < 0.01)
+        #expect(abs(wide.minX - (1595 - 1494 * s)) < 0.01)
+        #expect(abs(wide.height - 360 * s) < 0.01)
+        let cover = HomeHintAim.aim(CGRect(x: 1700, y: 400, width: 300, height: 360), wide: false)
+        #expect(abs(cover.midX - 1850) < 0.01)
+        #expect(abs(cover.width - 300 * s) < 0.01)
+    }
+
+    /// The bubble grows out of the pointer's tip (`FirstUseHintsTest` "a hint's bubble grows out of its pointer's tip").
+    @Test func aHintsBubbleGrowsOutOfItsPointersTip() {
+        let box = HintBox(left: 100, top: 50, right: 600, bottom: 150)
+        let down = HintBubble.tip(caret: HintCaret(side: .down, at: 125), box: box)
+        #expect(abs(down.x - 0.25) < 1e-9 && down.y == 1)
+        let start = HintBubble.tip(caret: HintCaret(side: .start, at: 50), box: box)
+        #expect(start.x == 0 && abs(start.y - 0.5) < 1e-9)
+        #expect(HintBubble.tip(caret: nil, box: box) == .center)
     }
 
     @Test func theCaretIsOneOutlineInsideTheHint() {

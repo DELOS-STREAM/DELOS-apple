@@ -15,8 +15,6 @@ final class StreamFirstUseHints {
     private(set) var shown: [(kind: HintKind, content: HintContent)] = []
     /// The stream menu's hint while it shows (nil: none, or gone for this opening).
     private(set) var menuHint: HintContent?
-    /// The Upscaler tile as laid out (global points), the menu hint's anchor.
-    var upscalerFrame: CGRect?
 
     /// The first picture shows: the hints that are due appear (`StreamHints.show`).
     func streamStarted(input: TutorialInput, device: TutorialDevice, playStation: Bool) {
@@ -67,27 +65,35 @@ final class StreamFirstUseHints {
 }
 
 /// The stream's hints over the picture (`StreamHints.Hints`) and the stream menu's over the menu (`StreamMenuRoot`'s
-/// `FirstUseHintLayer`). Over the picture the glass blurs the stream itself (Android's own small window with a background blur), with
-/// no dim; over the menu the even stream dim and the Upscaler tile lit.
+/// `FirstUseHintLayer`). Over the picture the glass blurs the stream itself (Android's own small window with a background blur), over
+/// one even dim under all of them (`StreamHints.android.kt · HintScrim`; owner, 2026-12-18: the stream is dimmed as the shell is); over
+/// the menu the same dim with the Upscaler tile lifted above it ([lifts]: the dock's ``HintLift``).
 struct StreamHintLayers: View {
     let hints: StreamFirstUseHints
     let menuOpen: Bool
     /// The popover or a row's picker is up: the menu's hint waits.
     let menuBusy: Bool
-    @Environment(\.stage) private var stage
+    /// The lifted elements of the stream menu under this layer (``HintLiftKey``).
+    var lifts: [HintLiftSlot: HintLiftValue] = [:]
+    @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
         ZStack {
             if !menuOpen {
+                ZStack {
+                    if !hints.shown.isEmpty {
+                        HintLiftLayer(dim: HintSize.dim, lift: nil)
+                            .transition(.opacity.animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(Motion.fade)))
+                    }
+                }
                 ForEach(hints.shown, id: \.kind) { hint in
-                    FirstUseHintLayer(content: hint.content, place: hint.kind == .playStation ? .topStart : .bottom, header: .edge, footer: .edge,
-                                      dim: 0) { hints.finish(hint.kind) }
+                    FirstUseHintLayer(kind: hint.kind, content: hint.content, place: hint.kind == .playStation ? .topStart : .bottom, header: .edge,
+                                      footer: .edge, dim: 0) { hints.finish(hint.kind) }
                 }
             }
             // Over the Upscaler tile it points at, on every stage (placement by context); the bottom where the tile is not there
-            FirstUseHintLayer(content: menuOpen && !menuBusy ? hints.menuHint : nil,
-                              place: hints.upscalerFrame.map { .above(HintBox($0, scale: stage.scale), corner: StreamDockLayout.tileRadius) } ?? .bottom,
-                              header: .edge, footer: .edge, dim: HintSize.dimStream) { hints.endMenuHint() }
+            FirstUseHintLayer(kind: .streamMenu, content: menuOpen && !menuBusy ? hints.menuHint : nil,
+                              place: lifts[HintLiftSlot(.streamMenu)] != nil ? .above() : .bottom, lifts: lifts, header: .edge, footer: .edge) { hints.endMenuHint() }
         }
     }
 }

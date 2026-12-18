@@ -956,10 +956,10 @@ struct GameLibrary: View {
     /// The overshoot at the end of a wrap, stage pixels.
     @State private var rowBounce = 0.0
     @State private var wrap: Task<Void, Never>?
-    /// Home's first-use hint (owner, 2026-12-16; HomeScreen.kt:525): beside the focused cover, the cover lit with it; Game info or the
-    /// game's options end it.
+    /// Home's first-use hint (owner, 2026-12-16; HomeScreen.kt:537): beside the focused cover, which is lifted above its scrim (``Cover``'s
+    /// ``HintLift``); Game info or the game's options end it.
     @State private var firstUse = FirstUseHintState(.home)
-    @State private var hintAnchor = HomeHintAnchor()
+    @State private var hintKeep = HomeHintKeep()
 
     static let focusScale = CoverGeometry.focusScale
 
@@ -1069,13 +1069,11 @@ struct GameLibrary: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .environment(\.homeHintAnchor, hintAnchor)
-        .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty && hintAnchor.rect != nil, content: FirstUseHintTexts.home(),
-                      place: hintAnchor.rect.flatMap { rect in
-                          descent.active || layers.isOpen || actions.connection.isActive ? nil
-                              : .aboveEnd(HintBox(rect, scale: stage.scale), corner: hintAnchor.corner / stage.scale,
-                                          keep: hintAnchor.title.map { [HintBox($0, scale: stage.scale)] } ?? [])
-                      })
+        .environment(\.homeHintKeep, hintKeep)
+        // It never covers the game's title (HomeScreen.kt `HintPlace.AboveEnd(keep)`)
+        .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty, content: FirstUseHintTexts.home(),
+                      place: descent.active || layers.isOpen || actions.connection.isActive ? nil
+                          : .aboveEnd(keep: hintKeep.title.map { [HintBox($0, scale: stage.scale)] } ?? []))
         .onChange(of: descent.active || menuOpen) { _, now in if now { firstUse.finish() } }
         // The covers register after the screen shows, and the model would take whichever comes first: the game that had
         // the focus when the library was left (or was remembered from the last time), else the first one, takes it,
@@ -1402,7 +1400,7 @@ private struct GameTitle: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.artMotion) private var artMotion
-    @Environment(\.homeHintAnchor) private var hintAnchor
+    @Environment(\.homeHintKeep) private var hintKeep
     @State private var logo: CGImage?
     @State private var resolved = false
     /// The logo's animation when it is one.
@@ -1419,7 +1417,7 @@ private struct GameTitle: View {
                                  height: stage.px(metrics.titleBox - 2 * metrics.logoPad))
                 // The chosen animated logo plays while anything may play: the focused game's logo is always on screen
                 LogoArt(logo: logo, animation: animation, box: box, playing: artMotion)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintAnchor?.title = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep?.title = $0 }
                     .accessibilityElement()
                     .accessibilityLabel(app.title)
                     .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion, travel: travel))
@@ -1434,7 +1432,7 @@ private struct GameTitle: View {
                         stops: [.init(color: colors.text.color, location: 0.25),
                                 .init(color: hsl(art.heroHue(key) ?? placeholder.hue2, 70, 58).color, location: 1)],
                         startPoint: .top, endPoint: .bottom))
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintAnchor?.title = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hintKeep?.title = $0 }
                     // Beside the info row (B+) and in a box only as tall as the title needs (U2) the title's ink is centred on the box;
                     // beside, the title is at most a logo's width
                     .padding(.trailing, metrics.beside ? 0 : stage.px(metrics.compact ? HomeCompact.side : HomeLayout.side))
@@ -1588,7 +1586,6 @@ private struct Cover: View {
     /// Some of the cover is on screen.
     @State private var visible = false
     @AppStorage("overview.touchLiftShown") private var touchLiftShown = false
-    @Environment(\.homeHintAnchor) private var hintAnchor
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
     @State private var cueLift = 0.0
@@ -1604,18 +1601,47 @@ private struct Cover: View {
     /// The Game info chip's distance from the cover's lower edge (stage px; HomeScreen.kt `GAME_INFO_CHIP_BOTTOM`).
     static let chipBottom = 22.0
 
+    /// The Game info hint inside the focused cover, at its bottom (not on a compact stage, whose covers are small).
+    private var hint: Bool { focused && (!stage.compact || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app) }
+
     var body: some View {
+        // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
+        // own values (its decoded art, its animation's state), so it shows the same picture in its first frame
+        HintLift(.home, enabled: focused, id: app.id, aim: { HomeHintAim.aim($0, wide: wide) }) {
+            face(focused: focused, copy: false)
+        } copy: {
+            HintLiftFocus { face(focused: $0, copy: true) }
+        }
+        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
+        .task(id: touchCueActive) {
+            guard touchCueActive, !touchLiftShown else { return }
+            touchLiftShown = true
+            guard !reduced else { return }
+            withAnimation(Motion.out(420)) { cueLift = -24 }
+            do { try await Task.sleep(for: .milliseconds(500)) }
+            catch { cueLift = 0; return }
+            withAnimation(Motion.out(620)) { cueLift = 0 }
+        }
+        // The picture says nothing to VoiceOver: the cover reads as the game's name, its badge and its corner marks
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(([app.title, badge?.label].compactMap { $0 } + marks.map(\.label)).joined(separator: ", "))
+        .accessibilityActions { if hint { Button(L("overview_game_info"), action: openInfo) } }
+    }
+
+    /// The cover as drawn, its focus look included; [copy]: the lifted copy over the hint's scrim, which shows the still under its own
+    /// player of the animation and writes nothing back.
+    private func face(focused: Bool, copy: Bool) -> some View {
         let width = wide ? geometry.wide : geometry.tile
         let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
-        // The Game info hint inside the focused cover, at its bottom (not on a compact stage, whose covers are small)
         let hint = focused && (!stage.compact || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app)
-        ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
             shape.fill(colors.surface2.color)
             ZStack {
                 if let shown {
                     Image(decorative: shown, scale: 1).resizable().scaledToFill()
-                        .opacity(animating ? 0 : 1)
+                        .opacity(animating && !copy ? 0 : 1)
                         .frame(width: stage.px(width), height: stage.px(geometry.height))
                         // The chosen animated cover plays over its still first frame, cropped and muted exactly like it, only while
                         // the cover is on screen; decoded no bigger than the cover (its focused size) needs
@@ -1623,7 +1649,7 @@ private struct Cover: View {
                             let pixels = displayScale * CoverGeometry.focusScale
                             AnimatedArtLayer(source: animation, playing: artMotion && visible,
                                              width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
-                                             covering: $animating)
+                                             covering: copy ? .constant(false) : $animating)
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
                         .saturation(tone.saturation)
@@ -1688,14 +1714,6 @@ private struct Cover: View {
             .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.5), value: hint)
         }
         .frame(width: stage.px(width), height: stage.px(geometry.height))
-        // The focused cover as drawn, for the first-use hint's light and caret: measured inside `focusLook`, so the global frame already
-        // holds the focus growth (from its middle, the wide one's from its end); growing it again lit a band left of the cover
-        .onGeometryChange(for: CGRect?.self) { proxy in
-            focused ? proxy.frame(in: .global) : nil
-        } action: { rect in
-            if let rect, let hintAnchor { hintAnchor.rect = rect; hintAnchor.corner = stage.px(geometry.corner * CoverGeometry.focusScale) }
-        }
-        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .clipShape(shape)
         // The online pulse of the start screen, around the selected game (`focusPulse`), inside the scaled layer
         .background { if focused { FocusPulse(corner: geometry.corner) } }
@@ -1703,21 +1721,7 @@ private struct Cover: View {
         // ring is `FocusRing(5, 5)` with the gap in the background color, the glow `FocusGlow(30, 80, -18)`
         .focusLook(focused, scale: 1.055, ring: 5, glowBlur: 80, glowY: 30, corner: geometry.corner, anchor: wide ? .trailing : .center, sweep: true,
                    glowSpread: -18, gap: 5)
-        .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
         .offset(y: stage.px(cueLift))
-        .task(id: touchCueActive) {
-            guard touchCueActive, !touchLiftShown else { return }
-            touchLiftShown = true
-            guard !reduced else { return }
-            withAnimation(Motion.out(420)) { cueLift = -24 }
-            do { try await Task.sleep(for: .milliseconds(500)) }
-            catch { cueLift = 0; return }
-            withAnimation(Motion.out(620)) { cueLift = 0 }
-        }
-        // The picture says nothing to VoiceOver: the cover reads as the game's name, its badge and its corner marks
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([app.title, badge?.label].compactMap { $0 } + marks.map(\.label)).joined(separator: ", "))
-        .accessibilityActions { if hint { Button(L("overview_game_info"), action: openInfo) } }
     }
 
     /// Opens the game's overview (the Game info chip).
@@ -1761,19 +1765,27 @@ private struct Cover: View {
     }
 }
 
-/// Where Home's focused cover is drawn (global points) and its corner (points), for the first-use hint.
+/// What Home's first-use hint never covers: the game's title as drawn (global points; HomeScreen.kt `HintPlace.AboveEnd(keep)`),
+/// read when the hint's place updates.
 @MainActor
 @Observable
-final class HomeHintAnchor {
-    var rect: CGRect?
-    var corner = 0.0
-    /// The game's title as drawn (global points), which the hint never covers (HomeScreen.kt `HintPlace.AboveEnd(keep)`): laid out
-    /// with the focused cover, read when the cover's place updates the hint.
+final class HomeHintKeep {
     @ObservationIgnored var title: CGRect?
 }
 
 extension EnvironmentValues {
-    @Entry var homeHintAnchor: HomeHintAnchor?
+    @Entry var homeHintKeep: HomeHintKeep?
+}
+
+/// Where Home's first-use hint aims (`HomeScreen.kt · homeHintAim`): the focused cover laid out at [laid] (its bounds as ``HintLift``
+/// reports them, outside its focus look) grown by the focus scale once, from its middle, the wide first cover from its trailing edge.
+/// Never a frame that already holds the scale: grown twice, the light lay left of the cover (82 px on the iPad Pro 13, 2026-12-18).
+enum HomeHintAim {
+    static func aim(_ laid: CGRect, wide: Bool) -> CGRect {
+        let s = CoverGeometry.focusScale
+        let w = laid.width * s, h = laid.height * s
+        return CGRect(x: wide ? laid.maxX - w : laid.midX - w / 2, y: laid.midY - h / 2, width: w, height: h)
+    }
 }
 
 /// The online pulse (`focusPulse`, `.online-ring`) of a rounded element: a 2 px outline in the third accent starts just

@@ -429,16 +429,15 @@ struct StreamMenu: View {
         return FocusItem(
             id: item.id, model: focus, moves: moves, clickCue: works ? cue(item) : nil, action: { activate(item) }
         ) { focused in
-            DockTile(
-                spec: spec(item), labelFit: labelFit, focused: focused, index: index, count: tiles.count, t: t, exitT: exitT,
-                dimmed: popOpen && !focused, labelsHidden: popOpen && stage.compact && stage.height < 800)
+            // The stream menu's first-use hint lifts the Upscaler tile above its scrim (StreamMenuBar.kt `TileCell`)
+            HintLift(.streamMenu, enabled: item == .upscaler) {
+                DockTile(
+                    spec: spec(item), labelFit: labelFit, focused: focused, index: index, count: tiles.count, t: t, exitT: exitT,
+                    dimmed: popOpen && !focused, labelsHidden: popOpen && stage.compact && stage.height < 800)
+            }
         }
         .onGeometryChange(for: Double.self) { $0.frame(in: .named(Self.space)).midX } action: { x in
             tileCenters[item] = x / stage.scale
-        }
-        // The Upscaler tile as laid out, the stream menu hint's anchor (measured, never computed; StreamMenuBar.kt `onTilePlaced`)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            if item == .upscaler { controller.firstUse.upscalerFrame = frame }
         }
     }
 

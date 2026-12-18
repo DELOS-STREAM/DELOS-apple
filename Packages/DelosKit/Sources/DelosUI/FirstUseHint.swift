@@ -285,12 +285,16 @@ private struct HintCloseChip: View {
     }
 }
 
-/// The hint over a screen (`FirstUseHint.kt · FirstUseHintLayer`): [content] placed by [place] in the content area under [header] and
-/// over [footer], over an even dim ([dim]: .45 over the shell, .25 over a running stream) with only the anchor lit, cut to its own shape
-/// (no halo). The dim only fades; the card alone pops and rises. Passive: it takes no focus, and a tap reaches only its Close chip.
+/// The hint of [kind] over a screen (`FirstUseHint.kt · FirstUseHintLayer`): [content] placed by [place] in the content area under
+/// [header] and over [footer], over an even dim (``HintSize/dim``) with the element it points at lifted above it ([lifts], the
+/// ``HintLiftKey`` preference of the screens under the layer); an anchored [place] waits until that element is laid out. The dim and
+/// the lifted copy only fade; the card is a bubble (``View/bubble(_:tip:)``). Passive: it takes no focus, and a tap reaches only its
+/// Close chip.
 struct FirstUseHintLayer: View {
+    var kind: HintKind?
     let content: HintContent?
     let place: HintPlace?
+    var lifts: [HintLiftSlot: HintLiftValue] = [:]
     var header: ScreenHeader = .statusBar
     var footer: ScreenFooter = .hintBar
     var dim = HintSize.dim
@@ -300,20 +304,29 @@ struct FirstUseHintLayer: View {
     @State private var shown: (content: HintContent, place: HintPlace)?
     @Environment(\.reducedMotion) private var reduced
 
+    /// The lifted element of this hint and its alternate, while they are on screen.
+    private var lift: HintLiftValue? { kind.flatMap { lifts[HintLiftSlot($0)] } }
+    private var alternate: HintLiftValue? { kind.flatMap { lifts[HintLiftSlot($0, alternate: true)] } }
+
     var body: some View {
         ZStack {
             if let shown {
-                HintPlacement(content: shown.content, place: shown.place, header: header, footer: footer, dim: dim, onGlass: onGlass, onClose: onClose)
-                    .transition(.opacity.animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(Motion.fade)))
+                let anchored = shown.place.anchored
+                HintPlacement(content: shown.content, place: shown.place, lift: anchored ? lift : nil, alternate: anchored ? alternate : nil,
+                              header: header, footer: footer, dim: dim, onGlass: onGlass, onClose: onClose)
+                    // The dim and the copy fade; the card deflates into its pointer as the layer leaves (HintLeaving)
+                    .transition(.opacity.animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(Motion.fade))
+                        .combined(with: .modifier(active: HintLeaving(leaving: true), identity: HintLeaving(leaving: false))))
             }
         }
         .onAppear { update() }
         .onChange(of: content) { update() }
         .onChange(of: place) { update() }
+        .onChange(of: lift != nil) { update() }
     }
 
     private func update() {
-        if let content, let place {
+        if let content, let place, !place.anchored || lift != nil {
             if shown == nil { withAnimation(Motion.out(Motion.fade)) { shown = (content, place) } } else { shown = (content, place) }
         } else if shown != nil {
             withAnimation(.timingCurve(0.5, 0, 0.75, 0, duration: Motion.exit / 1000)) { shown = nil }
@@ -322,11 +335,23 @@ struct FirstUseHintLayer: View {
     }
 }
 
-/// Lays the hint out by [place] with ``HintLayout`` over the dim (`HintPlacement`): measured once drawn, the caret pointing at the
-/// anchor's middle (down when it stands over the anchor, to the start when beside it).
+/// The hint layer leaving: its card deflates into its pointer (``View/bubble(_:tip:)``).
+private struct HintLeaving: ViewModifier {
+    let leaving: Bool
+    func body(content: Content) -> some View { content.environment(\.hintLeaving, leaving) }
+}
+
+extension EnvironmentValues {
+    @Entry var hintLeaving = false
+}
+
+/// Lays the hint out by [place] with ``HintLayout`` over the dim and the lifted element (`HintPlacement`): measured once drawn, the caret
+/// pointing at the lifted element's middle (down when it stands over it, to the start when beside it).
 private struct HintPlacement: View {
     let content: HintContent
     let place: HintPlace
+    let lift: HintLiftValue?
+    let alternate: HintLiftValue?
     let header: ScreenHeader
     let footer: ScreenFooter
     let dim: Double
@@ -336,11 +361,13 @@ private struct HintPlacement: View {
     @State private var sizes: [Int: CGSize] = [:]
     @State private var popped = false
     @Environment(\.stage) private var stage
-    @Environment(\.reducedMotion) private var reduced
+    @Environment(\.hintLeaving) private var leaving
 
-    /// What [arrange] worked out: the place as used, the probes' widths, the hint's box and caret, and whether it looks for room.
+    /// What [arrange] worked out: the place as used, its anchor, the probes' widths, the hint's box and caret, and whether it looks for room.
     private struct Arranged {
         var place: HintPlace
+        var anchor: HintBox?
+        var alternate: Bool
         var beside: Bool
         var width: Double
         var probeWidths: [Double]
@@ -349,17 +376,20 @@ private struct HintPlacement: View {
         var looking: Bool
     }
 
-    private func arrange() -> Arranged {
+    /// [main] and [alt]: the lifts' bounds in this layer (stage px), the card's aim applied.
+    private func arrange(main: HintBox?, alt: HintBox?) -> Arranged {
         let area = stage.contentArea(header, footer)
         let areaBox = HintBox(left: HintSize.side + stage.safe.leading, top: area.top, right: stage.width - HintSize.side - stage.safe.trailing,
                               bottom: stage.height - area.bottom)
-        // An anchor out of sight (below the page's first screen: Game info's cue on a tablet) is no anchor: its alternate in sight takes
-        // its place (a tablet band's About heading), else it stands at the bottom, no caret
+        // An anchor out of sight (below the page's first screen: Game info's cue on a tablet) is no anchor: the alternate lift in sight
+        // takes its place (a tablet band's About heading) and is the element lifted, else it stands at the bottom, no caret
         func inSight(_ b: HintBox) -> Bool { b.width > 0 && b.height > 0 && b.overlaps(areaBox) }
-        let place: HintPlace = if case .above(let a, let corner, let keep, let alternate) = place, !inSight(a) {
-            if let alternate, inSight(alternate) { .above(alternate, corner: corner, keep: keep) } else { .bottom }
-        } else { place }
-        let anchor = place.anchor
+        var place = place
+        var anchor = main
+        var useAlternate = false
+        if case .above = place, let m = main, !inSight(m) {
+            if let alt, inSight(alt) { anchor = alt; useAlternate = true } else { place = .bottom; anchor = nil }
+        }
         let besideWidth: Double? = if case .aboveEnd = place { HintLayout.besideWidth(anchor, stageWidth: stage.width, safeRight: stage.safe.trailing) } else { nil }
         let beside = besideWidth != nil
         let width = besideWidth ?? HintLayout.width(place, stageWidth: stage.width, safeLeft: stage.safe.leading, safeRight: stage.safe.trailing)
@@ -372,7 +402,7 @@ private struct HintPlacement: View {
         let preferred = probe(0).map { m in
             HintLayout.place(place, stageWidth: stage.width, areaTop: area.top, areaBottom: stage.height - area.bottom,
                              safeLeft: stage.safe.leading, safeRight: stage.safe.trailing,
-                             hintWidth: m.width + (beside ? tip : 0), hintHeight: m.height + (anchor != nil && !beside ? tip : 0))
+                             hintWidth: m.width + (beside ? tip : 0), hintHeight: m.height + (anchor != nil && !beside ? tip : 0), anchor: anchor)
         }
         let preferredSide: HintCaret.Side? = anchor == nil ? nil : beside ? .start : .down
         // Clear of the anchor, of what the screen keeps (its focused control, its title) and inside the content area
@@ -390,12 +420,21 @@ private struct HintPlacement: View {
             guard let side = fit.caret, let anchor else { return nil }
             return side == .start ? HintCaret(side: .start, at: anchor.midY - fit.box.top) : HintCaret(side: .down, at: fit.caretX - fit.box.left)
         }
-        return Arranged(place: place, beside: beside, width: width, probeWidths: probeWidths, box: box, caret: caret, looking: looking)
+        return Arranged(place: place, anchor: anchor, alternate: useAlternate, beside: beside, width: width, probeWidths: probeWidths, box: box,
+                        caret: caret, looking: looking)
     }
 
     var body: some View {
-        let arranged = arrange()
-        let place = arranged.place, beside = arranged.beside, width = arranged.width
+        // The lifted elements' bounds resolve in this layer's own space, in the same layout pass that places them
+        GeometryReader { proxy in
+            placed(arrange(main: lift.map { HintBox($0.aim(proxy[$0.bounds]), scale: stage.scale) },
+                           alt: alternate.map { HintBox($0.aim(proxy[$0.bounds]), scale: stage.scale) }))
+        }
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder private func placed(_ arranged: Arranged) -> some View {
+        let beside = arranged.beside, width = arranged.width
         let box = arranged.box, caret = arranged.caret
         let cap = content.isCard ? HintSize.cardMaxWidth : HintSize.maxWidth
         let tip = HintSize.caret / 2
@@ -411,12 +450,12 @@ private struct HintPlacement: View {
                         .accessibilityHidden(true)
                 }
             }
-            HintScrim(dim: dim, anchor: place.anchor, corner: place.corner)
+            HintLiftLayer(dim: dim, lift: arranged.alternate ? alternate : arranged.anchor == nil ? nil : lift)
+            // A bubble (M1, Motion "Bubble"; owner, 2026-12-18): the card inflates out of its pointer's tip, its centre without a pointer
             FirstUseHintCard(content: content, caret: caret, onClose: onClose)
                 .frame(maxWidth: stage.px((box?.width ?? width).rounded(.up)), alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .scaleEffect(popped || reduced ? 1 : 0.96)
-                .offset(y: popped || reduced ? 0 : stage.px(Motion.rise))
+                .bubble(popped && !leaving, tip: HintBubble.tip(caret: caret, box: box))
                 .offset(x: stage.px(box?.left ?? 0), y: stage.px(box?.top ?? 0))
                 .opacity(box == nil ? 0 : 1)
         }
@@ -426,34 +465,20 @@ private struct HintPlacement: View {
             let rect = CGRect(x: stage.px(box.left), y: stage.px(box.top), width: stage.px(box.width), height: stage.px(box.height))
             onGlass(HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2)).path(in: rect))
         }
-        .onChange(of: box != nil) { _, placed in
+        .onChange(of: box != nil, initial: true) { _, placed in
             guard placed, !popped else { return }
-            withAnimation(Motion.spring(Motion.pillPop)) { popped = true }
+            popped = true
         }
-        .ignoresSafeArea()
     }
 }
 
-/// The dim round a hint (`HintScrim`): [dim] black over the whole screen, the hint drawn on top of it (no undimmed frame round the hint,
-/// the same on every screen), and its [anchor] cut out exactly to its own shape ([corner]), no halo round it.
-private struct HintScrim: View {
-    let dim: Double
-    let anchor: HintBox?
-    let corner: Double
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        Canvas { context, size in
-            // One even-odd path: the whole screen less the anchor's own shape
-            var path = Path(CGRect(origin: .zero, size: size))
-            if let anchor {
-                let rect = CGRect(x: stage.px(anchor.left), y: stage.px(anchor.top), width: stage.px(anchor.width), height: stage.px(anchor.height))
-                path.addPath(Path(roundedRect: rect, cornerRadius: stage.px(corner), style: .continuous))
-            }
-            context.fill(path, with: .color(.black.opacity(dim)), style: FillStyle(eoFill: true))
+/// Where a hint's bubble grows from (`FirstUseHint.kt · hintTip`): its caret's tip in its [box] (stage px), its centre without a caret.
+enum HintBubble {
+    static func tip(caret: HintCaret?, box: HintBox?) -> UnitPoint {
+        guard let caret, let box, box.width > 0, box.height > 0 else { return .center }
+        switch caret.side {
+        case .down: return UnitPoint(x: min(max(caret.at / box.width, 0), 1), y: 1)
+        case .start: return UnitPoint(x: 0, y: min(max(caret.at / box.height, 0), 1))
         }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }

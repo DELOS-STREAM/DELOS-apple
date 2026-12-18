@@ -580,23 +580,29 @@ struct StreamContent: View {
             case .connecting:
                 EmptyView()
             case .streaming:
-                if dockShown {
-                    StreamMenu(focus: focus, controller: controller, open: controller.menuOpen, statsBox: statsMenuBox)
-                        .environment(\.glassOverMedia, true)
+                ZStack {
+                    if dockShown {
+                        StreamMenu(focus: focus, controller: controller, open: controller.menuOpen, statsBox: statsMenuBox)
+                            .environment(\.glassOverMedia, true)
+                    }
+                    // In the menu's own layer, over its blurred backdrop: what stays over the open menu (Full in the top-left
+                    // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
+                    // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)
+                    if let statistics = controller.statistics {
+                        StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
+                                           motion: statsMotion, ticker: statsTicker)
+                            .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
+                    }
+                    if let notice = controller.connectionNotice {
+                        StreamConnectionNotice(text: notice)
+                    }
                 }
-                // In the menu's own layer, over its blurred backdrop: what stays over the open menu (Full in the top-left
-                // corner rolled up to its header, Compact at the top where it touches no part of the menu) is sharp there
-                // and never hands over between windows (Android `StreamStatsPanel.menuOpening`)
-                if let statistics = controller.statistics {
-                    StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
-                                       motion: statsMotion, ticker: statsTicker)
-                        .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Over all of it, the Upscaler tile lifted above the hint's scrim (the dock's HintLift)
+                .overlayPreferenceValue(HintLiftKey.self) { lifts in
+                    StreamHintLayers(hints: controller.firstUse, menuOpen: controller.menuOpen && dockShown,
+                                     menuBusy: controller.menu.isOpen || controller.picker != nil, lifts: lifts)
                 }
-                if let notice = controller.connectionNotice {
-                    StreamConnectionNotice(text: notice)
-                }
-                StreamHintLayers(hints: controller.firstUse, menuOpen: controller.menuOpen && dockShown,
-                                 menuBusy: controller.menu.isOpen || controller.picker != nil)
             case .leaving, .ended:
                 if exitScene, let exitPortal, let leavingSince {
                     StreamExitScene(portal: exitPortal, since: leavingSince, reducedMotion: reducedMotion, focus: focus)

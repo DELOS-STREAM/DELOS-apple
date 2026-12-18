@@ -188,3 +188,29 @@ private struct PopEntrance: ViewModifier {
             }
     }
 }
+
+extension View {
+    /// Bubble (docs/DESIGN_SYSTEM.md, Motion "Bubble", M1; `MotionKit.kt · bubble`): while [shown] turns true the view inflates out
+    /// of [tip] (its pointer's tip in its own box; ``UnitPoint/center`` without a pointer) from ``Motion/bubbleFrom`` on
+    /// ``Motion/easeSpring`` over ``Motion/popIn``, so the pointer stands first and the outline overshoots a little and settles, opaque
+    /// after ``Motion/bubbleAlphaIn``; turning false it deflates towards the tip over ``Motion/exit``, fading. Reduced motion fades.
+    /// Apple TV draws the full bubble (no reduced TV look on Apple).
+    func bubble(_ shown: Bool, tip: UnitPoint) -> some View {
+        modifier(BubbleLook(shown: shown, tip: tip))
+    }
+}
+
+private struct BubbleLook: ViewModifier {
+    let shown: Bool
+    let tip: UnitPoint
+    @Environment(\.reducedMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        let leave = Animation.timingCurve(0.5, 0, 0.75, 0, duration: Motion.exit / 1000)
+        content
+            .scaleEffect(shown || reduced ? 1 : Motion.bubbleFrom, anchor: tip)
+            .animation(reduced ? nil : shown ? Motion.spring(Motion.popIn) : leave, value: shown)
+            .opacity(shown ? 1 : 0)
+            .animation(shown ? .timingCurve(0.25, 0.1, 0.25, 1, duration: (reduced ? Motion.fade : Motion.bubbleAlphaIn) / 1000) : leave, value: shown)
+    }
+}
