@@ -1688,13 +1688,10 @@ private struct Cover: View {
             .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.5), value: hint)
         }
         .frame(width: stage.px(width), height: stage.px(geometry.height))
-        // The focused cover as drawn (its focus growth from its middle, the wide one's from its end), for the first-use hint's light
-        // and caret: measured, never computed from the row (HomeScreen.kt:666)
+        // The focused cover as drawn, for the first-use hint's light and caret: measured inside `focusLook`, so the global frame already
+        // holds the focus growth (from its middle, the wide one's from its end); growing it again lit a band left of the cover
         .onGeometryChange(for: CGRect?.self) { proxy in
-            guard focused else { return nil }
-            let frame = proxy.frame(in: .global), s = CoverGeometry.focusScale
-            let w = frame.width * s, h = frame.height * s
-            return CGRect(x: wide ? frame.maxX - w : frame.midX - w / 2, y: frame.midY - h / 2, width: w, height: h)
+            focused ? proxy.frame(in: .global) : nil
         } action: { rect in
             if let rect, let hintAnchor { hintAnchor.rect = rect; hintAnchor.corner = stage.px(geometry.corner * CoverGeometry.focusScale) }
         }
