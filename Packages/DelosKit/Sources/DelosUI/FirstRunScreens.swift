@@ -219,7 +219,8 @@ struct CreateProfileScreen: View {
         // does: the focused avatar or pill is brought into view with the focus air from the cut edges (L13; FirstRunScreens.kt `OneRow`)
         if fit.scrolls {
             let room = max(CircleRowLayout.reach(144), FocusSpacing.pillReach()) + FocusSpacing.air
-            return AnyView(FocusScroll(axis: .vertical, fades: FadeEdges(DeviceDetailsPage.overflowFade)) {
+            // Its items dissolve each on its own: the column holds the avatars' scroll view, which a layer around it would draw empty
+            return AnyView(FocusScroll(axis: .vertical, fades: FadeEdges(DeviceDetailsPage.overflowFade), dissolvesWhole: false) {
                 column.padding(.vertical, stage.px(room)).frame(maxWidth: .infinity)
             }
             .focusable(false)
