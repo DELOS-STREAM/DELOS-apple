@@ -471,9 +471,19 @@ final class FocusReveal {
     typealias Scroll = (_ id: AnyHashable, _ frame: CGRect?, _ animated: Bool) -> Void
     var scrollTo: Scroll?
     private var pending: AnyHashable?
+    /// The item last brought into view and where it is laid out now: when the viewport changes its length (the keyboard
+    /// shortened a dialog's card), the item is brought into view again in the new room.
+    private var last: (id: AnyHashable, frame: @MainActor () -> CGRect?)?
 
-    func reveal(_ id: AnyHashable, frame: CGRect?, animated: Bool) {
+    func reveal(_ id: AnyHashable, frame: CGRect?, animated: Bool, current: @escaping @MainActor () -> CGRect?) {
+        last = (id, current)
         if let scrollTo { scrollTo(id, frame, animated) } else { pending = id }
+    }
+
+    /// The viewport changed its length: the last revealed item is brought into view again, from where it is laid out now.
+    func viewportResized() {
+        guard let last, let scrollTo else { return }
+        scrollTo(last.id, last.frame(), true)
     }
 
     func attach(_ scroll: @escaping Scroll) {
@@ -526,6 +536,16 @@ struct FocusScroll<Content: View>: View {
                 .scrollGlide(glide, axis: axis, position: $position)
                 .scrollEdgeFade(axis, fades, bleed: bleed, outset: outset, dissolve: dissolve)
                 .environment(\.focusReveal, reveal)
+                // A shorter or longer viewport (the keyboard came up under a dialog's card) brings the focused item into view
+                // again, once its own frame has followed the move: centred in the new room, never left in an edge fade
+                .onGeometryChange(for: Double.self) { axis == .horizontal ? $0.size.width : $0.size.height } action: { old, new in
+                    guard abs(new - old) > 1 else { return }
+                    let reveal = reveal
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(60))
+                        reveal.viewportResized()
+                    }
+                }
                 .onAppear {
                     let glide = glide, horizontal = axis == .horizontal, unit = stage.scale, anchor = anchor
                     reveal.attach { id, frame, animated in
@@ -740,7 +760,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     private func revealed(_ now: AnyHashable?, animated: Bool = true) {
         let key = AnyHashable(id)
         guard now == key, !animated || !model.pointerMoved else { return }
-        reveal?.reveal(key, frame: model.registeredFrames[key], animated: animated)
+        reveal?.reveal(key, frame: model.registeredFrames[key], animated: animated, current: { [model] in model.registeredFrames[key] })
     }
 
     #if os(tvOS)
