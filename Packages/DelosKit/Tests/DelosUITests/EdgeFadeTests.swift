@@ -13,6 +13,25 @@ import Testing
         #expect(EdgeFadeMath.strength(hidden: 50, length: 0) == 0)
     }
 
+    /// A row's edge follows the scroll left to its end (`EdgeFadeShowTest` of DELOS for Android): gone at the end, whole a
+    /// zone away, thinning out steadily in between, and a glide's small steps never read as a jump.
+    @Test func aRowsEdgeThinsOutWithTheScrollLeftToItsEnd() {
+        let zone = 300.0
+        #expect(EdgeFadeMath.linked(distance: 0, zone: zone) == 0)
+        #expect(EdgeFadeMath.linked(distance: zone, zone: zone) == 1)
+        #expect(EdgeFadeMath.linked(distance: 5000, zone: zone) == 1)
+        // A row that does not scroll shows no edge
+        #expect(EdgeFadeMath.linked(distance: 0, zone: 0) == 0)
+        var previous = 1.0
+        for left in stride(from: 290.0, through: 0, by: -10) {
+            let now = EdgeFadeMath.linked(distance: left, zone: zone)
+            #expect(now <= previous)
+            #expect(abs(previous - now) <= EdgeFadeMath.jump)
+            previous = now
+        }
+        #expect(EdgeFadeMath.linked(distance: zone / 2, zone: zone) > 0.5)
+    }
+
     @Test func whatIsHiddenIsMeasuredFromTheVisiblePartAndCapped() {
         // At rest at the start, with a content inset: nothing hidden before, the rest after
         let rest = EdgeFadeMath.hidden(visibleStart: -12, visibleEnd: 988, contentLength: 1500, cap: (1000, 1000))

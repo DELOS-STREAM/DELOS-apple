@@ -39,6 +39,21 @@ struct FadeEdges: Equatable, Sendable {
 /// that much is hidden; an edge with nothing beyond it is not faded at all, so the first and the last item's ring and glow
 /// stay whole. All lengths are points.
 enum EdgeFadeMath {
+    /// The scroll distance (stage pixels) over which a row's edge thins out towards its end (`EdgeFadeShow.ZONE`, EdgeDissolve.kt):
+    /// about one cover of the home row.
+    static let zone = 300.0
+
+    /// A change of strength this large between two updates is a jump, not a glide (`EdgeFadeShow.JUMP`).
+    static let jump = 0.34
+
+    /// The strength of an edge with [distance] points of scroll left to its end over a zone of [zone] points
+    /// (`EdgeFadeShow.strength`): 0 at the end, 1 a zone away, eased (``Motion/ease``).
+    static func linked(distance: Double, zone: Double) -> Double {
+        if distance <= 0 { return 0 }
+        if zone <= 0 || distance >= zone { return 1 }
+        return Motion.ease(distance / zone)
+    }
+
     /// How far an edge's fade has grown, 0 to 1: [hidden] points lie beyond it and the fade is [length] long.
     static func strength(hidden: Double, length: Double) -> Double {
         guard hidden > 0, length > 0 else { return 0 }
@@ -137,18 +152,22 @@ enum FadeGrowth {
     /// It grows with the first pixels scrolled away behind the edge, to its full length once that much is hidden
     /// (`fadeEdges(stage, scroll, …)` of DELOS for Android: the lists).
     case scrolled
-    /// It is whole while anything is hidden behind the edge and gone when nothing is, switching on [animation] (none: at
-    /// once). DELOS for Android's rows (`ScrollRow`, the stream dock, the home row, `tabScroll`: `animateEdgeFade` on
-    /// `canScrollBackward` / `canScrollForward`). The edge's blur scales with its strength, so it never jumps off at an end.
-    case whileHidden(Animation?)
+    /// It thins out with the scroll left to the edge over [zone] stage pixels (at most the row's whole scroll), eased
+    /// (``EdgeFadeMath/linked(distance:zone:)``), in step with the glide; a jump eases over ``FadeGrowth/jumpAnimation``.
+    /// DELOS for Android's rows (`ScrollRow`, the stream dock, the home row, `tabScroll`: `edgeShows`). The edge's blur scales
+    /// with its strength, so it never jumps off at an end.
+    case linked(zone: Double)
     /// It is always whole, whatever the scroll (the compact letter picker's `fadeMask`).
     case always
 
-    /// DELOS for Android's row: `tween(Motion.FADE, easing = Motion.Ease)`.
-    static let row = FadeGrowth.whileHidden(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000))
+    /// DELOS for Android's rows: `edgeShows()` over `EdgeFadeShow.ZONE`.
+    static let row = FadeGrowth.linked(zone: EdgeFadeMath.zone)
 
-    /// The fade a scroll view along [axis] gets unless told otherwise: DELOS for Android's rows switch theirs, its lists grow
-    /// theirs with the scroll.
+    /// A jump's ease (`EdgeFadeShow.JUMP_SPEC`: `Motion.FADE` on `Motion.Ease`).
+    static let jumpAnimation = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
+
+    /// The fade a scroll view along [axis] gets unless told otherwise: DELOS for Android's rows thin theirs out with the
+    /// scroll left to each end, its lists grow theirs with the scroll.
     static func standard(_ axis: Axis) -> FadeGrowth { axis == .horizontal ? .row : .scrolled }
 }
 
@@ -162,6 +181,7 @@ private struct ScrollEdgeFade: ViewModifier {
     let outset: Double
     let dissolve: Bool
     @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reducedMotion
     @State private var hidden = Hidden()
 
     private struct Hidden: Equatable {
@@ -181,16 +201,30 @@ private struct ScrollEdgeFade: ViewModifier {
             content
                 .onScrollGeometryChange(for: Hidden.self) { geometry in
                     let visible = geometry.visibleRect
+                    let visibleStart = horizontal ? visible.minX : visible.minY, visibleEnd = horizontal ? visible.maxX : visible.maxY
+                    let contentLength = horizontal ? geometry.contentSize.width : geometry.contentSize.height
+                    guard case .linked(let zone) = growth else {
+                        let amount = EdgeFadeMath.hidden(
+                            visibleStart: visibleStart, visibleEnd: visibleEnd, contentLength: contentLength, cap: (start.solid, end.solid))
+                        // Whole points: a fade that grows by less shows no difference, and the mask is not redrawn for it
+                        return Hidden(start: amount.start.rounded(), end: amount.end.rounded())
+                    }
+                    // A row that scrolls less than the zone reaches its full fade at its far end all the same
+                    let range = max(contentLength - (visibleEnd - visibleStart), 0)
+                    let zoneNow = min(stage.px(zone), range)
                     let amount = EdgeFadeMath.hidden(
-                        visibleStart: horizontal ? visible.minX : visible.minY, visibleEnd: horizontal ? visible.maxX : visible.maxY,
-                        contentLength: horizontal ? geometry.contentSize.width : geometry.contentSize.height, cap: (start.solid, end.solid))
-                    // Whole points: a fade that grows by less shows no difference, and the mask is not redrawn for it
-                    let now = Hidden(start: amount.start.rounded(), end: amount.end.rounded())
-                    guard case .whileHidden = growth else { return now }
-                    return Hidden(start: now.start > 0 ? whole.start : 0, end: now.end > 0 ? whole.end : 0)
-                } action: { _, now in
-                    if case .whileHidden(let animation?) = growth {
-                        withAnimation(animation) { hidden = now }
+                        visibleStart: visibleStart, visibleEnd: visibleEnd, contentLength: contentLength, cap: (zoneNow, zoneNow))
+                    // The edge's strength as the part of its whole fade shown (EdgeFadeMask's hidden), in hundredths
+                    func shown(_ distance: Double, _ solid: Double) -> Double {
+                        (EdgeFadeMath.linked(distance: distance.rounded(), zone: zoneNow) * 100).rounded() / 100 * solid
+                    }
+                    return Hidden(start: shown(amount.start, whole.start), end: shown(amount.end, whole.end))
+                } action: { old, now in
+                    let jumps = abs(EdgeFadeMath.strength(hidden: now.start, length: whole.start) - EdgeFadeMath.strength(hidden: old.start, length: whole.start)) > EdgeFadeMath.jump
+                        || abs(EdgeFadeMath.strength(hidden: now.end, length: whole.end) - EdgeFadeMath.strength(hidden: old.end, length: whole.end)) > EdgeFadeMath.jump
+                    if case .linked = growth, jumps, !reducedMotion {
+                        // A jump (a programmatic one, a wrap round the row) eases there; a glide is followed as it goes
+                        withAnimation(FadeGrowth.jumpAnimation) { hidden = now }
                     } else {
                         // The fade follows the scroll as it is, never on an animation of its own
                         var still = Transaction()

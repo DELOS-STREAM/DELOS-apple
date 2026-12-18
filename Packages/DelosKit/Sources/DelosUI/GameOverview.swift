@@ -2089,7 +2089,7 @@ extension View {
     func overviewAnchorRow() -> some View {
         focusable(false)
             .scrollEdgeFade(.horizontal, FadeEdges(start: FadeEdge(solid: RowFade.start), end: FadeEdge(solid: RowFade.endSolid, clear: RowFade.endClear)),
-                            growth: RowFade.switching, outset: 1000)
+                            growth: .row, outset: 1000)
     }
 }
 
