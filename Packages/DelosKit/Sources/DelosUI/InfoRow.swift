@@ -236,7 +236,10 @@ enum StatLines {
 
 /// The fade-through of Home's info row (``Motion/infoOut``, ``Motion/infoInDelay``, ``Motion/fade``, on the CSS ease).
 enum InfoFade {
-    static let animation = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
+    static let animation = ease(Motion.fade)
+
+    /// The CSS ease over [ms] milliseconds.
+    static func ease(_ ms: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000) }
 }
 
 /// Directional fade-through of content tied to the focused game (docs/DESIGN_SYSTEM.md Patterns; Android `ui/MotionKit.kt ·
@@ -270,13 +273,31 @@ extension AnyTransition {
     /// ``Motion/fade`` after ``Motion/infoInDelay`` while arriving from the side the focus went to over ``Motion/titleIn`` on
     /// ``Motion/titleEase``. [travel]: ``Motion/infoTravel(from:to:slides:)``; 0 is the fade alone.
     static func directionalFadeThrough(travel: Int, distance: Double) -> AnyTransition {
-        let ease = { (ms: Double) in Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000) }
-        let fadeIn = AnyTransition.opacity.animation(ease(Motion.fade).delay(Motion.infoInDelay / 1000))
-        let fadeOut = AnyTransition.opacity.animation(ease(Motion.infoOut))
-        guard travel != 0 else { return .asymmetric(insertion: fadeIn, removal: fadeOut) }
-        let slide = distance * Double(travel)
-        let slideIn = AnyTransition.offset(x: slide).animation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.titleIn / 1000))
-        let slideOut = AnyTransition.offset(x: -slide).animation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.infoOut / 1000))
-        return .asymmetric(insertion: fadeIn.combined(with: slideIn), removal: fadeOut.combined(with: slideOut))
+        let fadeIn = AnyTransition.opacity.animation(InfoFade.ease(Motion.fade).delay(Motion.infoInDelay / 1000))
+        guard travel != 0 else { return .asymmetric(insertion: fadeIn, removal: fadeThroughExit(travel: 0, distance: distance)) }
+        let slideIn = AnyTransition.offset(x: distance * Double(travel)).animation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.titleIn / 1000))
+        return .asymmetric(insertion: fadeIn.combined(with: slideIn), removal: fadeThroughExit(travel: travel, distance: distance))
+    }
+
+    /// The leaving half of ``directionalFadeThrough(travel:distance:)``: out over ``Motion/infoOut`` on the CSS ease, sliding
+    /// [distance] against the move on ``Motion/titleEase`` (Android `Motion.infoLeave`).
+    static func fadeThroughExit(travel: Int, distance: Double) -> AnyTransition {
+        let fadeOut = AnyTransition.opacity.animation(InfoFade.ease(Motion.infoOut))
+        guard travel != 0 else { return fadeOut }
+        return fadeOut.combined(with: .offset(x: -distance * Double(travel)).animation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.infoOut / 1000)))
+    }
+
+    /// Home's old title on a game change (M1; HomeScreen.kt `title`): it leaves like the info row's old content
+    /// (``fadeThroughExit(travel:distance:)``) over the new one's place and takes no room while it does, so nothing beside it moves;
+    /// the new one enters by itself (`TitleEntrance`).
+    static func titleLeave(travel: Int, distance: Double) -> AnyTransition {
+        .asymmetric(insertion: .identity, removal: fadeThroughExit(travel: travel, distance: distance).combined(with: AnyTransition(LeavesNoRoom())))
+    }
+}
+
+/// A leaving view stops taking room at once: it is drawn from its leading edge in a frame of no width (``AnyTransition/titleLeave``).
+private struct LeavesNoRoom: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.frame(width: phase.isIdentity ? nil : 0, alignment: .leading)
     }
 }

@@ -1275,8 +1275,15 @@ private struct GameInfo: View {
         let completion = data?.completionSeconds.map(CompletionLength.init(seconds:))
         // The colors of the animated background: the cover's, the game background's while those are unknown
         let gameColors = matchGameColors ? art.gameColors(GameArt.key(hostID, app.id)) : nil
-        let title = GameTitle(hostID: hostID, app: app, metrics: metrics, width: metrics.infoWidth, travel: travel)
-            .modifier(TitleCrossfade(shown: titleAway, here: false))
+        // Another game (M1; HomeScreen.kt `title`): the old title leaves like the info row's old content, over the new one's place and
+        // taking no room (``AnyTransition/titleLeave(travel:distance:)``); the new one enters by itself
+        let title = ZStack(alignment: .leading) {
+            GameTitle(hostID: hostID, app: app, metrics: metrics, width: metrics.infoWidth, travel: travel)
+                .id(GameArt.key(hostID, app.id))
+                .transition(.titleLeave(travel: travel, distance: stage.px(Motion.infoSlide)))
+        }
+        .animation(InfoFade.animation, value: GameArt.key(hostID, app.id))
+        .modifier(TitleCrossfade(shown: titleAway, here: false))
         let info = InfoRow(playtime: playtime, height: metrics.infoHeight,
                     hasFacts: running || hdr != nil || completion != nil || virtualDisplay,
                     hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove || metrics.beside,
@@ -1395,6 +1402,16 @@ enum VirtualDisplayChip {
     }
 }
 
+/// What Home's title box shows for one game: its logo, its name, or nothing while the logo is looked for. A change of face for the
+/// same game crossfades (``GameTitle``); a new revision of the same logo keeps the face and swaps the picture in place.
+enum TitleFace: Equatable {
+    case logo, name, pending
+
+    init(logo: Bool, resolved: Bool) {
+        self = logo ? .logo : resolved ? .name : .pending
+    }
+}
+
 /// The SteamGridDB logo in the title box (fitted, at the start), else the name in a gradient from the text color into
 /// the game background's main color; the space is kept while the logo is being looked for. Both enter by sliding in
 /// from 32 px to the left over 800 ms. DELOS's own entries have no logo: they show their name.
@@ -1419,6 +1436,9 @@ private struct GameTitle: View {
     /// decoded, instead of removing it and sliding the title in again.
     @State private var loadedKey: String?
 
+    /// A face that goes for another of the same game fades out over ``Motion/fade``; the new one enters by itself (``TitleEntrance``).
+    private static var faceChange: AnyTransition { .asymmetric(insertion: .identity, removal: .opacity.animation(InfoFade.animation)) }
+
     var body: some View {
         let key = GameArt.key(hostID, app.id)
         ZStack(alignment: .leading) {
@@ -1431,6 +1451,7 @@ private struct GameTitle: View {
                     .accessibilityElement()
                     .accessibilityLabel(app.title)
                     .modifier(TitleEntrance(key: key + "/logo", reduced: reduceMotion, travel: travel))
+                    .transition(Self.faceChange)
             } else if resolved {
                 let size = HomeLayout.titleSize(app.title, compact: metrics.compact)
                 let placeholder = GameArt(hostID: hostID, app: app)
@@ -1449,8 +1470,12 @@ private struct GameTitle: View {
                     .frame(maxWidth: stage.px(metrics.beside ? metrics.logoWidth(stageWidth: stage.width) : width), alignment: .leading)
                     .offset(y: metrics.beside || metrics.inkCentred ? -HomeLayout.titleInkShift * stage.tpx(size) : 0)
                     .modifier(TitleEntrance(key: key, reduced: reduceMotion, travel: travel))
+                    .transition(Self.faceChange)
             }
         }
+        // The same game's logo replacing its name, or its name coming back while new artwork downloads (M1): the old face fades out
+        // while the new one makes its entrance, a crossfade
+        .animation(InfoFade.animation, value: TitleFace(logo: logo != nil, resolved: resolved))
         .frame(height: stage.px(metrics.titleBox), alignment: .leading)
         .task(id: "\(key)#\(art.artwork.revision(hostID: hostID, appID: app.id))") {
             // DELOS's own entries keep their name as the logo; without SteamGridDB the name shows at once

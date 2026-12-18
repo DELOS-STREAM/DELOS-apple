@@ -94,4 +94,15 @@ import Testing
         #expect(Motion.infoTravel(from: -1, to: 4, slides: true) == 0)
         #expect(Motion.infoTravel(from: 3, to: 4, slides: false) == 0)
     }
+
+    @Test func homesTitleCrossfadesWhenItsFaceChangesNotWhenItsLogoIsRenewed() {
+        // The logo replacing the name, the name coming back while new artwork downloads, the lookup ending: each is a new face,
+        // so the old one fades out (M1) instead of vanishing in one frame
+        #expect(TitleFace(logo: false, resolved: true) != TitleFace(logo: true, resolved: true))
+        #expect(TitleFace(logo: true, resolved: true) != TitleFace(logo: false, resolved: true))
+        #expect(TitleFace(logo: false, resolved: false) != TitleFace(logo: false, resolved: true))
+        // A new revision of the same logo keeps the face: the picture is swapped in place, the title does not slide in again
+        #expect(TitleFace(logo: true, resolved: true) == TitleFace(logo: true, resolved: false))
+        #expect(TitleFace(logo: true, resolved: false) == .logo)
+    }
 }
