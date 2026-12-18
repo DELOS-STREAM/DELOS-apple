@@ -403,6 +403,7 @@ private struct ArtworkContent: View, Equatable {
             compact: ArtworkCompactGrid(grid: grid, viewport: viewport),
             onReset: resetFilters, onChange: openSheet)
             .frame(width: stage.px(stage.width), height: stage.px(max(viewport - ArtworkLayout.gridInset, 0)))
+            .tabSwipe(canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
             .offset(y: stage.px(gridY + ArtworkLayout.gridInset))
         if info {
             ArtworkInfoStrip(model: model, focus: focus)
@@ -516,6 +517,8 @@ private struct ArtworkContent: View, Equatable {
                     model: model, hostID: hostID, app: app, focus: focus, actions: actions, left: left, right: right,
                     onReset: resetFilters, onChange: openSheet)
                     .frame(maxHeight: .infinity)
+                    // A horizontal swipe over the grid switches the kind (L16, ``TabSwipe``), as L1 / R1 do
+                    .tabSwipe(canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
                 ArtworkInfoStrip(model: model, focus: focus)
                     .padding(.horizontal, stage.px(left))
                     .padding(.trailing, stage.px(right - left))
@@ -564,6 +567,9 @@ private struct ArtworkContent: View, Equatable {
     }
 
     // MARK: Input
+
+    /// A tab swipe's step (``TabSwipe``): L1 / R1's.
+    private func swipeTab(_ dir: Int) { select(model.tab.step(dir), sound: .move) }
 
     private func select(_ next: ArtworkTab, sound: Cue) {
         guard next != model.tab else { return }

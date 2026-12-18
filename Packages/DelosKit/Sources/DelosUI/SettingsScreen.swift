@@ -281,6 +281,7 @@ struct SettingsScreen: View {
                     .padding(.leading, stage.px(left))
                     .padding(.trailing, stage.px(right))
                     .tvFocusSection()
+                    .tabSwipe(onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 } else {
@@ -294,6 +295,7 @@ struct SettingsScreen: View {
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
                 .tvFocusSection()
+                .tabSwipe(onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
                 }
@@ -308,6 +310,8 @@ struct SettingsScreen: View {
                 // tvOS: the list and its help span the stage as one focus section, so Down from any tab, also one above the
                 // help, lands on the list's nearest row, as on an Android TV
                 .tvFocusSection()
+                // The content under the header switches the tab with a horizontal swipe (L16, ``TabSwipe``)
+                .tabSwipe(onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             }
@@ -323,6 +327,9 @@ struct SettingsScreen: View {
     private var downFromHeader: AnyHashable? {
         (lastRow.flatMap { id in rows.contains { $0.id == id } ? id : nil } ?? rows.first?.id).map { AnyHashable($0) }
     }
+
+    /// A tab swipe's step (``TabSwipe``): the same as L1 / R1.
+    private func swipeTab(_ dir: Int) { select(tab.step(dir), sound: .tab) }
 
     nonisolated static let space = "settings"
 
@@ -1190,9 +1197,12 @@ private struct SettingSlider: View {
         #if os(tvOS)
         track
         #else
+        // The track holds its drag: the tab swipe around the list leaves it alone (``TabSwipe/controlHolds``)
         track.gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+            TabSwipe.controlHolds = true
             dragging = snapped(drag.location.x / width)
         }.onEnded { drag in
+            TabSwipe.controlHolds = false
             onChange(snapped(drag.location.x / width))
             dragging = nil
         })
