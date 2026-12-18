@@ -142,7 +142,7 @@ struct GameSettingsScreen: View {
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 panel
-                    .frame(width: stage.px(520))
+                    .frame(width: stage.px(SettingsFit.widePanel(stage.width)))
                     .padding(.trailing, stage.px(right))
                     .padding(.top, stage.px(GameSettingsLayout.panelTop(stage)))
                     .padding(.bottom, stage.px(bottom))

@@ -38,9 +38,6 @@ enum StartFit {
     static let gap = 48.0
     static let floor = 32.0
 
-    /// A compact stage's variants start this far under the PC | PlayStation switch (the content's first row).
-    static let switchGap = 32.0
-
     /// The heading's status line: its gap under the heading and today's room for one line of 20 px text.
     static let statusGap = 16.0
     static let statusLine = 28.0
@@ -58,10 +55,10 @@ enum StartFit {
         var heading: Double, status: Double, below: Double, beside: Double, notice: Double, noticeBeside: Double
     }
 
-    /// The stage: [compact] and its [compactScale], the content area's [area] height, the room a compact stage keeps for the
-    /// PC | PlayStation switch above its column ([inset], ``StartBlock/compactInset(_:)``).
+    /// The stage: [compact] and its [compactScale], the content area's [area] height (the whole of it: the PC | PlayStation
+    /// switch stands in the header).
     struct Stage: Equatable, Sendable {
-        var compact: Bool, compactScale: Double, area: Double, inset: Double
+        var compact: Bool, compactScale: Double, area: Double
     }
 
     /// A layout with its circle's [side], the gaps between the heading and the circles ([gapTop]) and between the circles and the
@@ -119,7 +116,7 @@ enum StartFit {
     /// under the switch.
     static func todayFits(_ parts: Parts, _ stage: Stage, base: Double = gap) -> Bool {
         let block = todayHeight(parts, stage, base: base)
-        if stage.compact { return block + 2 * ringRoom <= stage.area - stage.inset - StartBlock.compactLift + 0.5 }
+        if stage.compact { return block + 2 * ringRoom <= stage.area - StartBlock.compactLift + 0.5 }
         let air = (stage.area - noticeRoom(parts, base: base) - block) / 2
         return air >= -0.5 && air + block + noticeGap(base) + parts.notice <= stage.area + 0.5
     }
@@ -136,8 +133,8 @@ enum StartFit {
         return nil
     }
 
-    /// The room a variant's column has: the area, on a compact stage under the switch and ``switchGap``.
-    static func region(_ stage: Stage) -> Double { stage.area - (stage.compact && stage.inset > 0 ? stage.inset + switchGap : 0) }
+    /// The room a variant's column has: the whole content area (the PC | PlayStation switch stands in the header).
+    static func region(_ stage: Stage) -> Double { stage.area }
 
     /// [layout]'s geometry and the height of its block on [stage] (a variant: the labels beside the circles) with circles [side]
     /// across.

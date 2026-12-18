@@ -19,6 +19,7 @@ struct StartScreen: View {
     let onPair: @MainActor () -> Void
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
+    @Environment(StatusBarEdges.self) private var barEdges: StatusBarEdges?
     @State private var playStation: PlayStationWorld
     @State private var pairing: PlayStationPairing?
     @Environment(\.reducedMotion) private var reducedMotion
@@ -84,15 +85,7 @@ struct StartScreen: View {
                 }
             } else {
                 pages
-                TabRow(tabs: [
-                    TabSpec(id: false, icon: Symbols.desktopWindows, label: L("ps_mode_pc")),
-                    TabSpec(id: true, icon: Symbols.playstationMark, label: L("ps_mode_playstation"))
-                ], selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
-                       left: 0, right: stage.width, onSelect: pickWorld)
-                    // On the status bar's line (zoomed by ``BarZoom``); on a compact stage it is the content's first row,
-                    // where the settings' tab row stands (Android StartScreen `PsModeSwitch(y)`)
-                    .padding(.top, stage.px(stage.compact ? SettingsLayout.tabsY(stage)
-                        : stage.safe.top + (Compact.statusBar * BarZoom.factor - SettingsLayout.tabsHeight) / 2))
+                modeSwitch
             }
             if let profile, pairing == nil {
                 FocusItem(
@@ -124,6 +117,30 @@ struct StartScreen: View {
         }
         .onChange(of: initialPC) { _, next in if !playStation.active { focus.focus(next) } }
         .task { await hosts.refreshPaired() }
+    }
+
+    /// The PC | PlayStation switch (Android `PsModeSwitch`), always on the status bar's line, the header (zoomed by ``BarZoom``;
+    /// owner 2026-12-18: on a compact stage too). Between the compact bar's clusters (``StatusBarEdges``) it keeps the navigation's
+    /// air (``StatusBarLayout/minGap``, zoomed): centred while that leaves it, else in the middle of the room. Where the whole row
+    /// is wider than that room, the tab that is not selected shows its icon alone (``TabRow/collapse``), never a scrolling switch.
+    private var modeSwitch: some View {
+        let shown = barEdges.flatMap { $0.leftEnd >= 0 && $0.rightStart >= 0 ? $0 : nil }
+        let gap = StatusBarLayout.minGap * BarZoom.factor
+        let left = shown.map { $0.leftEnd + gap } ?? 0, right = shown.map { $0.rightStart - gap } ?? stage.width
+        let collapse = shown != nil && {
+            let k = max(stage.scale, 0.0001)
+            func width(_ text: String, _ font: CTFont) -> Double { Double(DelosFonts.width(text, font)) / k }
+            let label = DelosFonts.figtreeFont(stage.tpx(SettingsLayout.tabLabel), weight: 600)
+            let shoulder = DelosFonts.figtreeFont(stage.tpx(SettingsLayout.tabShoulder), weight: 700)
+            return PsSwitchWidth.row(pc: width(L("ps_mode_pc"), label), playStation: width(L("ps_mode_playstation"), label),
+                                     shoulder: width("L1", shoulder)) > right - left
+        }()
+        return TabRow(tabs: [
+            TabSpec(id: false, icon: Symbols.desktopWindows, label: L("ps_mode_pc")),
+            TabSpec(id: true, icon: Symbols.playstationMark, label: L("ps_mode_playstation"))
+        ], selected: playStation.showsPlayStation, focus: focus, focusID: { "world-\($0)" },
+               collapse: collapse, left: left, right: right, between: shown != nil, onSelect: pickWorld)
+            .padding(.top, stage.px(stage.safe.top + (Compact.statusBar * BarZoom.factor - SettingsLayout.tabsHeight) / 2))
     }
 
     /// The two worlds side by side while a touch swipe moves them (``PlayStationWorld/swipe``: the PC page at 0, the
@@ -381,8 +398,8 @@ extension View {
     /// Both sides of the start screen keep the room of their settings pill's notice free at the content area's bottom (Android
     /// `DeviceScreens.kt · StartLift`, owner 2026-12-06): the notice hangs under the pill without taking part in the centring, and
     /// the PC side stands exactly as high, so both stay level. The block is centred in the content area; a compact stage keeps its
-    /// own lift, and its column starts under the PC | PlayStation switch, which stands where the settings' tab row does
-    /// (``StartBlock/compactInset(_:)``). The notice's room is [fit]'s (``StartFit/Fit/noticeRoom``: tightened with today's gap).
+    /// own lift. The PC | PlayStation switch stands in the header, so the column has the whole content area. The notice's room is
+    /// [fit]'s (``StartFit/Fit/noticeRoom``: tightened with today's gap).
     func startLift(_ fit: StartFit.Fit) -> some View { modifier(StartLift(fit: fit)) }
 }
 
@@ -395,7 +412,6 @@ private struct StartLift: ViewModifier {
             // Measured at its full height: a block taller than the area overflows visibly instead of clipping its children
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, stage.px(stage.compact ? StartBlock.compactInset(stage) : 0))
             .contentAreaPadding()
     }
 }
@@ -416,15 +432,20 @@ enum StartBlock {
     static let noticeGap = 48.0
     static let noticeWidth = 1200.0
 
-    /// Where a compact stage's column starts under its content area's top: under the PC | PlayStation switch, which stands
-    /// ``SettingsLayout/tabsHeight`` high at ``SettingsLayout/tabsY(_:)`` (the settings' tab row).
-    static func compactInset(_ stage: Stage) -> Double {
-        SettingsLayout.tabsY(stage) + SettingsLayout.tabsHeight - SettingsLayout.area(stage).top
-    }
-
     /// The height the pill [pill] high reports to its column: a standard stage's notice hangs in ``noticeRoom`` outside the
     /// centring; a compact stage's column must hold the notice [notice] high [gap] (``noticeGap``) under it.
     static func pillExtent(_ pill: Double, notice: Double, gap: Double, compact: Bool) -> Double { compact ? pill + gap + notice : pill }
+}
+
+/// The visible width of the start screen's `PC | PlayStation` switch with both labels shown (stage px; Android `PsSwitchWidth`):
+/// the L1 and R1 badges (their 14 px padding, 1 px border and their ``ShoulderLabel/outset`` toward the tabs) and two tabs (5 px
+/// outside, 25 px padding, a ``SettingsLayout/tabIcon`` glyph, 14 apart from the label), from the measured label widths.
+enum PsSwitchWidth {
+    static func row(pc: Double, playStation: Double, shoulder: Double) -> Double {
+        let badge = 2 * 14 + 2 + shoulder
+        func tab(_ label: Double) -> Double { 2 * 5 + 2 * 25 + SettingsLayout.tabIcon + 14 + label }
+        return 2 * badge + 2 * ShoulderLabel.outset + tab(pc) + tab(playStation)
+    }
 }
 
 /// One item of a start screen side, as it is measured: its [label] and status line ([meta] with its [metaDot]).
@@ -484,9 +505,6 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
         .background(alignment: .topLeading) { probes.hidden().accessibilityHidden(true).allowsHitTesting(false) }
     }
 
-    /// The room a compact stage keeps above its column for the PC | PlayStation switch.
-    private var inset: Double { stage.compact ? StartBlock.compactInset(stage) : 0 }
-
     /// The content's width: the stage less its 72 px sides (a compact stage's column keeps 48 px more inside them).
     private var width: Double {
         stage.width - 2 * Compact.side - stage.safe.leading - stage.safe.trailing - (stage.compact ? 2 * Compact.margin : 0)
@@ -502,13 +520,12 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
         let parts = StartFit.Parts(heading: Double(heading.height), status: Double(status.height), below: Double(below.height), beside: Double(beside.height),
                                    notice: Double(notice.height), noticeBeside: Double(noticeBeside.height))
         let fit = StartFit.choose(parts, StartFit.Stage(compact: stage.compact, compactScale: stage.compactScale,
-                                                        area: SettingsLayout.area(stage).height, inset: inset))
+                                                        area: SettingsLayout.area(stage).height))
         return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth)
     }
 
     @ViewBuilder private func shown(_ plan: StartPlan) -> some View {
         let fit = plan.fit
-        let under = stage.px(inset > 0 ? inset + StartFit.switchGap : 0)
         let blocks = VStack(spacing: 0) {
             heading(plan)
             circles(plan).padding(.top, stage.px(fit.gapTop)).padding(.bottom, stage.px(fit.gapPill))
@@ -530,7 +547,6 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
             }
             .focusable(false)
             .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 0))
-            .padding(.top, under)
             .contentAreaPadding()
             .entranceScope()
         case .beside, .besideSmall, .besideNotice:
@@ -540,7 +556,6 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
                 // A compact stage keeps its 48 px margins
                 .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 0))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, under)
                 .contentAreaPadding()
                 .entranceScope()
         }
@@ -647,6 +662,8 @@ public struct DelosRoot: View {
     /// The battery and the network for the status bar.
     @State private var device = DeviceStatus()
     @State private var playStation = PlayStationWorld()
+    /// The compact status bar's cluster edges, for the start screen's PC | PlayStation switch between them.
+    @State private var statusBarEdges = StatusBarEdges()
     private let appearances = AppearanceStore()
     private let streamSettings = StreamSettingsStore()
     /// The tab Settings opens with (debug builds: `-DelosSettings <tab>`).
@@ -933,6 +950,7 @@ public struct DelosRoot: View {
         #endif
         .environment(\.delosColors, colors)
         .environment(playStation)
+        .environment(statusBarEdges)
         // The PlayStation tab's settings button and its console circles' Connect
         // "Which console?" first (#180): the card goes, then the chosen model's settings open
         .environment(\.openPlayStationSettings) { [navigator, layers] in

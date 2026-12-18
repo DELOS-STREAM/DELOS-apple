@@ -372,6 +372,19 @@ struct StatusBarFit: Equatable {
     let fits: Bool
 }
 
+/// Where the compact status bar's clusters end (Android `LocalStatusBarEdges`): the left cluster's right edge and the right
+/// cluster's left edge, in the screen's (unzoomed) stage px; -1 while unknown or on a standard bar. The start screen's
+/// PC | PlayStation switch stands between them.
+@MainActor @Observable final class StatusBarEdges {
+    var leftEnd = -1.0
+    var rightStart = -1.0
+
+    func set(_ left: Double, _ right: Double) {
+        if leftEnd != left { leftEnd = left }
+        if rightStart != right { rightStart = right }
+    }
+}
+
 // MARK: Views
 
 /// The status bar (`StatusBar` of DELOS for Android, inside its `ZoomedBar`): the brand at the top left with the
@@ -404,6 +417,7 @@ struct TopBar: View {
     var backMotion = false
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(StatusBarEdges.self) private var edges: StatusBarEdges?
 
     /// The back button's coming and going (``backMotion``), else none.
     static func backAnimation(_ motion: Bool, reduced: Bool) -> Animation? { motion && !reduced ? .spring(response: 0.45, dampingFraction: 0.85) : nil }
@@ -441,6 +455,7 @@ struct TopBar: View {
             .padding(.top, stage.px(stage.safe.top))
             Spacer()
         }
+        .onChange(of: stage.compact, initial: true) { _, compact in if !compact { edges?.set(-1, -1) } }
         .overlay(alignment: .topTrailing) {
             if let networkProblem {
                 NetworkWarningPill(problem: networkProblem, cellularName: cellularName)
@@ -490,6 +505,7 @@ private struct CompactStatusBar: View {
     @State private var widths: [String: Double] = [:]
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(StatusBarEdges.self) private var edges: StatusBarEdges?
 
     private static func key(_ step: StatusBarStep) -> String { "\(step)" }
 
@@ -522,6 +538,15 @@ private struct CompactStatusBar: View {
             .hidden()
             .accessibilityHidden(true)
         }
+        // The clusters' edges for the start screen's switch, in the screen's stage px (this stage is zoomed by BarZoom)
+        .onChange(of: clusterEdges(fit.step, sideLeft: sideLeft, sideRight: sideRight), initial: true) { _, now in
+            edges?.set(now[0], now[1])
+        }
+    }
+
+    private func clusterEdges(_ step: StatusBarStep, sideLeft: Double, sideRight: Double) -> [Double] {
+        guard let left = widths["left"], let right = widths[Self.key(step)] else { return [-1, -1] }
+        return [(sideLeft + left) * BarZoom.factor, (stage.width - sideRight - right) * BarZoom.factor]
     }
 
     private var left: some View {
