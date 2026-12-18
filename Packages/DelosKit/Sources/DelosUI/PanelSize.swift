@@ -16,7 +16,7 @@ import UIKit
 /// | iPhone @3x, 5.8 / 6.5 in and 6.7 in until 2022 | 458 | XS, XS Max, 11 Pro, 11 Pro Max, 12 Pro Max, 13 Pro Max, 14 Plus |
 /// | iPhone @3x, every other | 460 | 12, 12 Pro, 13, 13 Pro, 14, 14 Pro, 14 Pro Max and every later one |
 /// | iPhone @2x | 326 | XR, 11, SE 2nd and 3rd generation |
-/// | iPad mini | 326 | 5th, 6th generation, A17 Pro |
+/// | iPad mini | 326 | 5th, 6th generation, A17 Pro, A20 Pro |
 /// | iPad | 264 | every other |
 ///
 /// A model the table does not name (a later one) takes the most common panel of its class: 460 ppi for an @3x iPhone,
@@ -42,9 +42,9 @@ enum PanelSize {
         "iPhone14,3": 458, "iPhone14,8": 458,
     ]
 
-    /// The iPad mini models that run iPadOS 18 (5th generation, 6th generation, A17 Pro): their panel has the iPhone's
+    /// The iPad mini models that run iPadOS 18 (5th generation, 6th generation, A17 Pro, A20 Pro): their panel has the iPhone's
     /// 326 ppi, so a point is smaller than on every other iPad.
-    static let padMiniModels: Set<String> = ["iPad11,1", "iPad11,2", "iPad14,1", "iPad14,2", "iPad16,1", "iPad16,2"]
+    static let padMiniModels: Set<String> = ["iPad11,1", "iPad11,2", "iPad14,1", "iPad14,2", "iPad16,1", "iPad16,2", "iPad19,1", "iPad19,2"]
 
     /// The device classes that size the stage physically.
     enum DeviceClass: Equatable, Sendable {

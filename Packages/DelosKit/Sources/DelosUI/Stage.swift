@@ -37,9 +37,11 @@ public struct StageSizing: Equatable, Sendable {
 ///   0.4336 dp there. Points and Android's dp are both about 1/160 inch, so the floor carries over unchanged.
 /// - **Physical size** (owner, 2026-12-18; docs/DESIGN_SYSTEM.md L14 of DELOS for Android): where the panel's real size is
 ///   known (``StageSizing/mmPerPoint``: iPhone, iPad), a stage pixel is as large as on the Odin, ``referenceMmPerPixel``.
-///   A window with more room grows the stage up to ``maxPhysical`` of that size; beyond it the stage holds more stage
-///   pixels. The stage never gets smaller than ``minStageWidth`` × ``minStageHeight``: below it the text gets smaller
-///   instead. ``StageSizing/size`` (the interface scale) scales the whole result, the stage reflowing with it.
+///   A window with more room grows the stage up to ``maxPhysical(inches:)`` of that size: a handheld's text at most 120 %
+///   (``maxPhysical``), a tablet's, held further away, at most 145 % (``maxPhysicalTablet``; owner, 2026-12-18, #306);
+///   beyond it the stage holds more stage pixels. The stage never gets smaller than ``minStageWidth`` × ``minStageHeight``:
+///   below it the text gets smaller instead. ``StageSizing/size`` (the interface scale) scales the whole result, the stage
+///   reflowing with it.
 public struct Stage: Equatable, Sendable {
     public static let designWidth = 1920.0
     public static let designHeight = 1080.0
@@ -50,8 +52,15 @@ public struct Stage: Equatable, Sendable {
     /// (`StagePlanner.REFERENCE_MM_PER_PX`).
     public static let referenceMmPerPixel = 25.4 / 318.976
     /// The largest physical size of a stage pixel when the window has room for more, as a share of
-    /// ``referenceMmPerPixel`` (`StagePlanner.MAX_PHYSICAL`).
+    /// ``referenceMmPerPixel``: a handheld's, under ``tabletRampFrom`` inches across (`StagePlanner.MAX_PHYSICAL`).
     public static let maxPhysical = 1.2
+    /// ``maxPhysical`` of a tablet (``tabletInches`` across and more): it is held further away than a handheld (owner,
+    /// 2026-12-18, #306; `StagePlanner.MAX_PHYSICAL_TABLET`).
+    public static let maxPhysicalTablet = 1.45
+    /// Between these diagonals (inches) the cap rises linearly from ``maxPhysical`` to ``maxPhysicalTablet``, so no panel
+    /// size makes the text jump (`StagePlanner.TABLET_RAMP_FROM`, `TABLET_INCHES`).
+    public static let tabletRampFrom = 8.0
+    public static let tabletInches = 9.0
     /// How far under ``referenceMmPerPixel`` a stage pixel may be before the stage shrinks: 1 %, so panels within a hair of
     /// the Odin keep the exact 1920 × 1080 fit and its layouts (`StagePlanner.PHYSICAL_TOLERANCE`).
     public static let physicalTolerance = 0.99
@@ -118,7 +127,9 @@ public struct Stage: Equatable, Sendable {
             return
         }
         let fit = min(size.width / Self.designWidth, size.height / Self.designHeight)
-        let unit = min(Self.automatic(fit: fit, mmPerPoint: sizing.mmPerPoint) * sizing.size,
+        // The window's diagonal in inches: the panel's, as the app runs in full screen (StagePlanner.kt · plan)
+        let inches = sizing.mmPerPoint.map { hypot(size.width, size.height) * $0 / 25.4 } ?? 0
+        let unit = min(Self.automatic(fit: fit, mmPerPoint: sizing.mmPerPoint, inches: inches) * sizing.size,
                        size.width / Self.minStageWidth, size.height / Self.minStageHeight)
         self.init(
             scale: unit,
@@ -140,12 +151,20 @@ public struct Stage: Equatable, Sendable {
     }
 
     /// Points per stage pixel at the Automatic interface size for a window whose 1920 × 1080 fit is [fit]: on a panel of
-    /// known size the Odin's physical stage pixel, growing with the window up to ``maxPhysical`` of it; otherwise the fit,
-    /// never under ``minPointsPerPixel`` (`StagePlanner.automatic`).
-    public static func automatic(fit: Double, mmPerPoint: Double?) -> Double {
+    /// known size, [inches] across, the Odin's physical stage pixel, growing with the window up to
+    /// ``maxPhysical(inches:)`` of it; otherwise the fit, never under ``minPointsPerPixel`` (`StagePlanner.automatic`).
+    public static func automatic(fit: Double, mmPerPoint: Double?, inches: Double) -> Double {
         guard let mmPerPoint, mmPerPoint > 0 else { return max(fit, minPointsPerPixel) }
         let reference = referenceMmPerPixel / mmPerPoint
-        return min(max(fit, reference * physicalTolerance), reference * maxPhysical)
+        return min(max(fit, reference * physicalTolerance), reference * maxPhysical(inches: inches))
+    }
+
+    /// How large a stage pixel may grow on a panel [inches] across, as a share of ``referenceMmPerPixel``: ``maxPhysical``
+    /// on a handheld, ``maxPhysicalTablet`` from ``tabletInches`` up, a linear ramp between ``tabletRampFrom`` and
+    /// ``tabletInches`` (`StagePlanner.maxPhysical`).
+    public static func maxPhysical(inches: Double) -> Double {
+        let t = min(max((inches - tabletRampFrom) / (tabletInches - tabletRampFrom), 0), 1)
+        return maxPhysical + (maxPhysicalTablet - maxPhysical) * t
     }
 
     /// The limiting axis is exactly 1920 or 1080, not w / (w / 1920) with its rounding error.

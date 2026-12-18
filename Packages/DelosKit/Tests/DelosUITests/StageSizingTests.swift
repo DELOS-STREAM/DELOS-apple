@@ -42,13 +42,39 @@ import Testing
         #expect(phone.compact)
     }
 
-    @Test func aTabletsTextGrowsAtMostToTheCap() {
-        // An iPad 13 (1376 × 1032 points, 264 ppi @2x): the window has room beyond 120 %, the stage holds more stage pixels
+    @Test func aTabletsTextGrowsAtMostToTheTabletCap() {
+        // An iPad 13 (1376 × 1032 points, 264 ppi @2x, 13.03 in): the window has room beyond 145 %, the stage pixel stops at
+        // maxPhysicalTablet of the Odin's and the stage holds more stage pixels (Android StagePlannerTest)
         let mm = PanelSize.mmPerPoint(.pad, model: "iPad16,5", pixelsPerPoint: 2)!
         let pad = stage(1376, 1032, mm: mm)
-        #expect(close(physicalShare(pad, mm: mm), Stage.maxPhysical, 0.001))
-        #expect(pad.width > Stage.designWidth)
+        #expect(close(physicalShare(pad, mm: mm), Stage.maxPhysicalTablet, 0.001))
+        #expect(close(pad.width, 2293, 1))
         #expect(close(pad.width / pad.height, 1376 / 1032, 0.001))
+        // The 11 in iPad Air / Pro (1210 × 834 points): 2016 × 1390, the prototype's height
+        let air = stage(1210, 834, mm: mm)
+        #expect(close(air.width, 2016, 2) && close(air.height, 1390, 2))
+        // The iPad mini (1133 × 744 points, 326 ppi, 8.3 in): its cap ramps to 1.275, the 1920 × 1080 fit is under it
+        let miniMm = PanelSize.mmPerPoint(.pad, model: "iPad16,1", pixelsPerPoint: 2)!
+        let mini = stage(1133, 744, mm: miniMm)
+        #expect(mini.width == 1920 && close(mini.height, 1261, 1))
+    }
+
+    @Test func aHandheldKeepsItsCapAndTheTabletCapRampsInWithoutAJump() {
+        #expect(Stage.maxPhysical(inches: 6.9) == Stage.maxPhysical)
+        #expect(Stage.maxPhysical(inches: Stage.tabletRampFrom) == Stage.maxPhysical)
+        #expect(close(Stage.maxPhysical(inches: 8.5), (Stage.maxPhysical + Stage.maxPhysicalTablet) / 2, 1e-9))
+        #expect(Stage.maxPhysical(inches: Stage.tabletInches) == Stage.maxPhysicalTablet)
+        #expect(Stage.maxPhysical(inches: 13) == Stage.maxPhysicalTablet)
+        // Rising and continuous: a tenth of an inch never moves the cap by more than a tenth of the step
+        var inches = 7.0
+        while inches < 10 {
+            let step = Stage.maxPhysical(inches: inches + 0.1) - Stage.maxPhysical(inches: inches)
+            #expect(step >= 0 && step <= (Stage.maxPhysicalTablet - Stage.maxPhysical) / 10 + 1e-9, "\(inches) in")
+            inches += 0.1
+        }
+        // The cap follows the panel's diagonal: the same window in points on a smaller panel keeps the handheld's
+        #expect(close(Stage.automatic(fit: 10, mmPerPoint: 0.1, inches: 13) / Stage.maxPhysicalTablet,
+                      Stage.automatic(fit: 10, mmPerPoint: 0.1, inches: 6) / Stage.maxPhysical, 1e-9))
     }
 
     @Test func aTVOrAnUnknownPanelKeepsThePointRule() {
