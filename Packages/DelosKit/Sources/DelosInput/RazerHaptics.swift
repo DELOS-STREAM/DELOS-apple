@@ -72,11 +72,12 @@ public enum RazerHaptics {
         [productCategory, vendorName ?? ""].contains { $0.lowercased().contains("kishi v3 pro") }
     }
 
-    /// Whether a controller GameController names [productCategory] / [vendorName] is a Kishi V3 Pro XL, whose Sensa HD
-    /// actuators play DualSense haptics as their waveform (``SensaAnalyser``). The V3 Pro keeps two-level rumble until its
-    /// own actuators are measured.
+    /// Whether a controller GameController names [productCategory] / [vendorName] is a Kishi with the Razer HD Haptics
+    /// interface (the V3 Pro and the V3 Pro XL; the plain Kishi V3 has none), whose Sensa HD actuators play DualSense haptics
+    /// as their waveform (``SensaAnalyser``). The V3 Pro uses the XL's tuning until a V3 Pro owner checks the strength
+    /// (Android `RazerHaptics.java · hasSensa`, DELOS-android#307).
     public static func hasSensa(productCategory: String, vendorName: String?) -> Bool {
-        [productCategory, vendorName ?? ""].contains { $0.lowercased().contains("kishi v3 pro xl") }
+        isKishi(productCategory: productCategory, vendorName: vendorName)
     }
 
     /// The Hz a frequency index plays.
