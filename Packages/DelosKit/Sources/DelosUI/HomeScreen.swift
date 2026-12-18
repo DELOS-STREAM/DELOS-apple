@@ -984,6 +984,8 @@ struct GameLibrary: View {
                      virtualDisplay: VirtualDisplayChip.shows(app: focused, support: host?.virtualDisplay),
                      playtime: actions.playtime(hostID: hostID, appID: focused.id), metrics: metrics,
                      titleAway: descent.active, travel: infoTravel)
+                // The info block's own entrance window, in step with the covers' (HomeScreen.kt `infoIntro`)
+                .entranceScope()
                 .padding(.leading, stage.px(metrics.infoStart))
                 .padding(.top, stage.px(metrics.titleTop))
                 // Behind an open context menu the info block dims to 40 %
@@ -1278,7 +1280,7 @@ private struct GameInfo: View {
         let info = InfoRow(playtime: playtime, height: metrics.infoHeight,
                     hasFacts: running || hdr != nil || completion != nil || virtualDisplay,
                     hasTags: !genres.isEmpty || !themes.isEmpty, above: metrics.blockAbove || metrics.beside,
-                    identity: GameArt.key(hostID, app.id), travel: travel) {
+                    identity: GameArt.key(hostID, app.id), travel: travel, revision: data != nil) {
                 if running { InfoChip(icon: Symbols.running, label: L("home_chip_running_on", pcName)) }
                 switch hdr {
                 case .hdr: NativeHDRChip()
@@ -1294,41 +1296,50 @@ private struct GameInfo: View {
                 if !genres.isEmpty { GenrePill(genres: genres, gameColors: gameColors) }
                 if !themes.isEmpty { ThemePill(themes: themes, gameColors: gameColors) }
             }
+            // Home's entrance (M1; HomeScreen.kt `infoIntro`): the info row rises in with the first covers
+            .staggerEntrance(index: 0)
         if let tablet = metrics.tablet {
             // A tablet (variant A, HomeLayout.tablet; HomeScreen.kt · GameInfo): the title, the info row and the description in the
-            // left column, the ratings and the facts in the right one, both centred on the band above the grown covers; the
-            // description and the right column fade through with the game
+            // left column, the ratings and the facts in the right one, both centred on the band above the grown covers. Both enter with
+            // Home (M1) and fade through with the game along the move; details that arrive while the game is shown fade in (the fade
+            // alone), as does a box a game has and the last did not (HomeScreen.kt `TabletDetails`)
             let details = metadata.details(for: app)
+            let key = GameArt.key(hostID, app.id)
             HStack(alignment: .center, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     title
                     Spacer().frame(height: stage.px(metrics.titleGap))
                     info.frame(maxWidth: .infinity, alignment: .leading)
-                    if let summary = details?.summary {
-                        Text(summary)
-                            .font(DelosFonts.figtree(stage.tpx(HomeLayout.aboutSize)))
-                            .lineSpacing(stage.tpx(HomeLayout.aboutSize * 0.5) - stage.px(6))
-                            .lineLimit(tablet.lines)
-                            .foregroundStyle(colors.text.color)
-                            .shadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2))
-                            .padding(.top, stage.px(HomeLayout.tabletGap))
-                            .id(GameArt.key(hostID, app.id))
-                            .transition(.opacity)
+                    FadeThrough(identity: key, revision: details != nil, travel: travel) {
+                        if let summary = details?.summary {
+                            Text(summary)
+                                .font(DelosFonts.figtree(stage.tpx(HomeLayout.aboutSize)))
+                                .lineSpacing(stage.tpx(HomeLayout.aboutSize * 0.5) - stage.px(6))
+                                .lineLimit(tablet.lines)
+                                .foregroundStyle(colors.text.color)
+                                .shadow(color: .black.opacity(0.55), radius: stage.px(4), y: stage.px(2))
+                                .padding(.top, stage.px(HomeLayout.tabletGap))
+                        }
                     }
+                    .staggerEntrance(index: 1)
                 }
-                .frame(width: stage.px(tablet.column), alignment: .leading)
+                // Each column centred on the band by itself: content that is leaving or arriving moves neither the other column nor
+                // the band (HomeScreen.kt: both centred on the band)
+                .frame(width: stage.px(tablet.column), height: stage.px(tablet.band), alignment: .leading)
                 Spacer(minLength: 0)
-                Group {
+                FadeThrough(identity: key, revision: details != nil, travel: travel) {
                     if let details {
                         HomeTabletDetails(content: OverviewContent(details: details, library: [], region: Locale.current.region?.identifier),
                                           band: tablet.band)
                     }
                 }
-                .id(GameArt.key(hostID, app.id))
-                .transition(.opacity)
-                .frame(width: stage.px(tablet.details), alignment: .leading)
+                .frame(width: stage.px(tablet.details), height: stage.px(tablet.band), alignment: .leading)
+                .staggerEntrance(index: 2)
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: Motion.fade / 1000), value: GameArt.key(hostID, app.id))
+            // A column whose height changes with the game or with details that arrived glides to its new place on the geometry spring, so
+            // the band's centring never jumps (HomeScreen.kt `detailsSize`); the fades carry their own timing
+            .animation(reduceMotion ? nil : geometrySpring, value: key)
+            .animation(reduceMotion ? nil : geometrySpring, value: details != nil)
             .frame(width: stage.px(max(stage.width - metrics.infoStart - HomeLayout.side - stage.safe.trailing, 0)),
                    height: stage.px(tablet.band), alignment: .leading)
         } else if metrics.beside {

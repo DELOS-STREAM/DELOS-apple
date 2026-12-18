@@ -166,6 +166,21 @@ extension View {
     }
 }
 
+extension AnyTransition {
+    /// An element popping out of [anchor] and back (`popEnter` / `popExit` of DELOS for Android, `ui/MotionKit.kt`): it fades in over
+    /// ``Motion/cardFadeIn`` while it grows from ``Motion/popFromScale`` on the overshooting spring over ``Motion/popIn``, and shrinks
+    /// back over ``Motion/exit``, faster than it came. Reduced motion only fades.
+    static func pop(anchor: UnitPoint = .center, reduced: Bool) -> AnyTransition {
+        let fade = { (ms: Double) in AnyTransition.opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000)) }
+        if reduced { return .asymmetric(insertion: fade(Motion.fade), removal: fade(Motion.exit)) }
+        return .asymmetric(
+            insertion: fade(Motion.cardFadeIn)
+                .combined(with: .scale(scale: Motion.popFromScale, anchor: anchor).animation(Motion.spring(Motion.popIn))),
+            removal: fade(Motion.exit)
+                .combined(with: .scale(scale: Motion.popFromScale, anchor: anchor).animation(.timingCurve(0.5, 0, 0.75, 0, duration: Motion.exit / 1000))))
+    }
+}
+
 private struct PopEntrance: ViewModifier {
     let index: Int
     let base: Double

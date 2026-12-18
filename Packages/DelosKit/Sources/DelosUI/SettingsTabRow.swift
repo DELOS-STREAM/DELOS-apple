@@ -222,15 +222,21 @@ struct TabRow<ID: Hashable>: View {
         let on = tab.id == selected
         // The content fades between the quiet and the dark color over Motion.FADE (CSS ease); reduced motion jumps
         let fade: Animation? = reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
-        return HStack(spacing: stage.px(14)) {
+        // Icon, label and count 14 px apart; each gap belongs to what follows it, so the count's gap comes and goes with the count
+        let gap = stage.px(14)
+        let labelShown = on || !collapse
+        return HStack(spacing: 0) {
             if let icon = tab.icon { SymbolView(symbol: icon, size: SettingsLayout.tabIcon, color: on ? colors.onAccent : colors.text2, filled: on) }
-            if on || !collapse {
+            if labelShown {
                 Text(tab.label)
                     .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabLabel), .semibold))
                     .foregroundStyle((on ? colors.onAccent : colors.text2).color)
                     .lineLimit(1)
+                    .padding(.leading, tab.icon != nil ? gap : 0)
             }
-            // The count of this tab's custom per-app settings: a quiet accent3 pill, dark on the selected tab's accent pill
+            // The count of this tab's custom per-app settings: a quiet accent3 pill, dark on the selected tab's accent pill. It pops in
+            // and out (``AnyTransition/pop(anchor:reduced:)``, M1) while the tab opens or closes its room on the geometry spring
+            // (SettingsScreen.kt `TabPill`)
             if tab.badge > 0 {
                 Text("\(tab.badge)")
                     .font(DelosFonts.figtree(stage.tpx(16), .bold))
@@ -241,9 +247,12 @@ struct TabRow<ID: Hashable>: View {
                         // On the selected tab it lies on the solid accent pill: a flat tint, nothing behind it to blur
                         if on { Capsule().fill(colors.onAccent.opacity(0.16).color) } else { GlassShape(Capsule(), tint: colors.accent3.opacity(0.22), share: 1) }
                     }
+                    .padding(.leading, tab.icon != nil || labelShown ? gap : 0)
+                    .transition(.pop(reduced: reduceMotion))
             }
         }
         .animation(fade, value: on)
+        .animation(reduceMotion ? nil : geometrySpring, value: tab.badge > 0)
         .padding(.horizontal, stage.cpx(collapse && !on ? 18 : 25))
         .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
         .selectionPillTarget(tab.id)

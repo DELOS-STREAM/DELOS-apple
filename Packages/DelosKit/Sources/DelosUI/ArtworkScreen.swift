@@ -709,21 +709,8 @@ private struct ArtworkSheetLayer: View {
                    - ArtworkLayout.sheetPadTop - 64 - 16 - 20, 120)
     }
 
-    /// `popEnter` / `popExit` from the sheet's top right: it fades in a little faster than it grows from 86 % on the
-    /// overshooting spring, and shrinks back in 240 ms.
-    private var popTransition: AnyTransition {
-        let origin = UnitPoint(x: 0.92, y: 0)
-        if reducedMotion {
-            return .asymmetric(
-                insertion: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)),
-                removal: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000)))
-        }
-        return .asymmetric(
-            insertion: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.cardFadeIn / 1000))
-                .combined(with: .scale(scale: Motion.popFromScale, anchor: origin).animation(Motion.spring(Motion.popIn))),
-            removal: .opacity.animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.exit / 1000))
-                .combined(with: .scale(scale: Motion.popFromScale, anchor: origin).animation(.timingCurve(0.5, 0, 0.75, 0, duration: Motion.exit / 1000))))
-    }
+    /// `popEnter` / `popExit` from the sheet's top right.
+    private var popTransition: AnyTransition { .pop(anchor: UnitPoint(x: 0.92, y: 0), reduced: reducedMotion) }
 }
 
 /// The grid of choices, or why there is none (`ArtworkGrid` of DELOS for Android). A view of its own that reads only the

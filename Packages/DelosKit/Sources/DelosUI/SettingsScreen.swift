@@ -884,6 +884,9 @@ struct SettingRowView: View {
         .padding(.horizontal, stage.cpx(RowValueFit.padding))
         .padding(.vertical, stage.cpx(14))
         .frame(minHeight: stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92))
+        // The impact chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling; M1, Rows.kt `chipsRoom`):
+        // their line and the row's least height open and close on the geometry spring; reduced motion snaps them
+        .animation(reduceMotion ? nil : geometrySpring, value: row.impact != nil)
         .background {
             SettingsRowPlate(focused: focused, hosted: hostedPlate, tint: danger ? StatusColors.danger : nil)
             // A risky setting: the custom row's tint and ring in red-orange, stronger (Rows.kt:308-325 `danger`), under the content and
@@ -934,7 +937,12 @@ struct SettingRowView: View {
     private var name: some View {
         VStack(alignment: .leading, spacing: stage.px(4)) {
             // Cost-bearing rows: the chips on their own line above the title, on the same left edge
-            if let impact = row.impact { ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2)) }
+            if let impact = row.impact {
+                ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2))
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(Motion.out(Motion.insetRowIn).delay((reduceMotion ? 0 : Motion.insetRowDelay) / 1000)),
+                        removal: .opacity.animation(LayerHost.easeIn(Motion.insetRowOut))))
+            }
             MarqueeLabel(text: row.label, active: focused)
                 .font(DelosFonts.figtree(stage.tpx(28), .semibold))
                 .foregroundStyle(colors.text.color)

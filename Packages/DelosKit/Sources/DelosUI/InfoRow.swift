@@ -74,6 +74,8 @@ struct InfoRow<Facts: View, Tags: View>: View {
     var identity: AnyHashable? = nil
     /// Which way the change slides (``Motion/infoTravel(from:to:slides:)``; 0: the fade alone).
     var travel = 0
+    /// What the badges show for the same game changed (its metadata arrived, HomeScreen.kt `infoOf`): they fade in (``FadeThrough``).
+    var revision: AnyHashable = 0
     @ViewBuilder let facts: () -> Facts
     @ViewBuilder let tags: () -> Tags
     @Environment(\.stage) private var stage
@@ -86,13 +88,13 @@ struct InfoRow<Facts: View, Tags: View>: View {
             if above {
                 VStack(alignment: .leading, spacing: stage.px(HomeCompact.blockAboveGap)) {
                     fading(self.stat(texts, height: block, scrolls: true))
-                    fading(BadgeStrip(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags))
+                    fading(BadgeStrip(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags), revision: revision)
                 }
             } else {
                 HStack(spacing: stage.px(HomeCompact.blockGapX)) {
                     fading(self.stat(texts, height: block, scrolls: false))
                         .layoutPriority(1)
-                    fading(BadgeStrip(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags))
+                    fading(BadgeStrip(hasFacts: hasFacts, hasTags: hasTags, facts: facts, tags: tags), revision: revision)
                 }
             }
         }
@@ -101,13 +103,10 @@ struct InfoRow<Facts: View, Tags: View>: View {
         .animation(identity == nil || reduced ? nil : geometrySpring, value: identity)
     }
 
-    /// [content] fading through when ``identity`` changes: the leaving and the arriving one on top of each other.
-    @ViewBuilder private func fading<V: View>(_ content: V) -> some View {
+    /// [content] fading through when ``identity`` changes (``FadeThrough``), fading in when only [revision] does.
+    @ViewBuilder private func fading<V: View>(_ content: V, revision: AnyHashable = 0) -> some View {
         if let identity {
-            ZStack(alignment: .topLeading) {
-                content.id(identity).transition(.directionalFadeThrough(travel: travel, distance: stage.px(Motion.infoSlide)))
-            }
-            .animation(InfoFade.animation, value: identity)
+            FadeThrough(identity: identity, revision: revision, travel: travel) { content }
         } else {
             content
         }
@@ -238,6 +237,31 @@ enum StatLines {
 /// The fade-through of Home's info row (``Motion/infoOut``, ``Motion/infoInDelay``, ``Motion/fade``, on the CSS ease).
 enum InfoFade {
     static let animation = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000)
+}
+
+/// Directional fade-through of content tied to the focused game (docs/DESIGN_SYSTEM.md Patterns; Android `ui/MotionKit.kt ·
+/// directionalFadeThrough`; Home's info row, a tablet's description and details column): when [identity] (the game) changes the
+/// leaving and the arriving content lie on top of each other, the old one fading out against the move, the new one in from the side the
+/// focus went to ([travel]); when only [revision] changes (data that arrived for the same game, HomeScreen.kt `TabletDetails`) the
+/// new content fades in where it stands, the fade alone (M1: nothing appears in one frame).
+struct FadeThrough<Content: View>: View {
+    let identity: AnyHashable
+    var revision: AnyHashable = 0
+    let travel: Int
+    @ViewBuilder let content: () -> Content
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                content().id(revision).transition(.directionalFadeThrough(travel: 0, distance: 0))
+            }
+            .animation(InfoFade.animation, value: revision)
+            .id(identity)
+            .transition(.directionalFadeThrough(travel: travel, distance: stage.px(Motion.infoSlide)))
+        }
+        .animation(InfoFade.animation, value: identity)
+    }
 }
 
 extension AnyTransition {

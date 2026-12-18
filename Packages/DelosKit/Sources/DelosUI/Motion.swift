@@ -89,6 +89,12 @@ enum Motion {
     static let menuDelay = 60.0
     static let pillPop = 460.0
     static let staggerCap = 8
+    /// What comes and goes with another setting (Android `Motion.INSET_ROW_DELAY`, `INSET_ROW_IN`, `INSET_ROW_OUT`; an impact
+    /// chips line, ``ImpactChips``): it fades in over ``insetRowIn`` on the ease-out ``insetRowDelay`` after its room starts opening
+    /// on ``geometrySpring``, and out over ``insetRowOut`` on the ease-in.
+    static let insetRowDelay = 110.0
+    static let insetRowIn = 340.0
+    static let insetRowOut = 140.0
 
     /// How far an entering element rises (stage pixels).
     static let rise = 18.0
