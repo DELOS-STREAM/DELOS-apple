@@ -81,7 +81,7 @@ import Testing
 
 @Suite struct AboutRowsTests {
     @Test func aboutLeadsWithTheVersionWhatDelosIsBasedOnAndReplayingTheWelcomeThenTheDiagnosticLog() {
-        let rows = AboutSetting.rows(.about, diagnosticLogs: false)
+        let rows = AboutSetting.rows(.about, diagnosticLogs: false, debug: false)
         #expect(rows.map(\.id) == [AboutSetting.versionID, AboutSetting.basedID, AboutSetting.deviceID, AboutSetting.welcomeID,
                                    AboutSetting.diagLogsID])
         #expect(rows[1].value == .info("Artemis · Moonlight"))
@@ -92,7 +92,7 @@ import Testing
 
     @Test func aboutFollowsAndroidsSectionsWithTheLanguageInDelosAndDebugInfoInDiagnostics() {
         // SettingsLayout.kt: Delos (version, based on, device details, language, welcome), then Diagnostics (logs, debug info)
-        let rows = (AboutSetting.rows(.about) + AppLanguageSetting.rows(.about, supported: true) + DebugInfoSetting.rows(.about)).groupedBySection()
+        let rows = (AboutSetting.rows(.about, debug: false) + AppLanguageSetting.rows(.about, supported: true) + DebugInfoSetting.rows(.about)).groupedBySection()
         #expect(rows.map(\.id) == [AboutSetting.versionID, AboutSetting.basedID, AboutSetting.deviceID, AppLanguageSetting.id, AboutSetting.welcomeID,
                                    AboutSetting.diagLogsID, DebugInfoSetting.id])
         #expect(rows[3].section == rows[0].section && rows[6].section == rows[5].section && rows[5].section != rows[0].section)
