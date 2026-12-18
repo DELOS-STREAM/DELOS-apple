@@ -285,7 +285,8 @@ struct PairPCScreen: View {
 
     var body: some View {
         let shown = PairList.shown(hosts.hosts)
-        VStack(spacing: stage.px(48)) {
+        // In the content area, scrolling on a short compact stage (Android PairScreens.kt `CenterColumn(gap = 48f)`; L2)
+        CenterColumn(gap: 48) {
             Heading(
                 title: L("pairing_pc_title"),
                 sub: searching ? L("pairing_pc_searching")
@@ -317,8 +318,6 @@ struct PairPCScreen: View {
                 .staggerEntrance(index: min(shown.count + 2, Motion.staggerCap))
             }
         }
-        .entranceScope()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { hosts.startDiscovery() }
         .onDisappear { hosts.stopDiscovery() }
         .task(id: searching) {
@@ -353,7 +352,8 @@ struct PinScreen: View {
 
     var body: some View {
         let name = hosts.host(hostID)?.name ?? ""
-        VStack(spacing: stage.px(44)) {
+        // Android PairScreens.kt `CenterColumn(gap = 44f)` (L2)
+        CenterColumn(gap: 44) {
             if code == nil {
                 Heading(title: L("pairing_pin_title", name), sub: L("pairing_pin_note"))
                     .staggerEntrance(index: 0)
@@ -372,8 +372,6 @@ struct PinScreen: View {
                 PillButton(label: L("pairing_cancel"), icon: Symbols.close, focused: focused)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .entranceScope()
         .task { await pair() }
     }
 

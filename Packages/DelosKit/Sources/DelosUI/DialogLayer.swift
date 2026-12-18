@@ -17,6 +17,8 @@ struct DialogLayer: View {
     /// The card's size: its entrance slides up by a 25th of it.
     @State private var cardSize = CGSize.zero
     @State private var keyboardTop: CGFloat?
+    /// The layer's bottom edge on the screen (global points), to know how much of the content area the keyboard covers.
+    @State private var layerBottom: CGFloat = 0
     /// The card has settled in (it enters from a slight scale and a little lower: `dialogEnter`).
     @State private var entered = false
     @Environment(\.delosColors) private var colors
@@ -144,10 +146,17 @@ struct DialogLayer: View {
         // the system shifts the whole window for the keyboard
         .animation(.easeOut(duration: 0.25), value: keyboardTop)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: keyboardTop == nil ? .center : .top)
+        // The card's room ends above the keyboard: the card gets only that height, so its buttons stay whole and the title,
+        // note and fields scroll above them with the field being typed in brought into view (the stage itself ignores the
+        // keyboard, Stage.swift, so nothing else moves while typing)
+        .padding(.bottom, keyboardCover)
         // The layer stays the whole screen: the system's keyboard avoidance shifted it up as well and cut the card's top
         .ignoresSafeArea(.keyboard)
-        // Centred in the content area, clear of the status bar and the hint bar (DialogLayer.kt, docs/DESIGN_SYSTEM.md L1–L2)
-        .contentAreaPadding()
+        // Centred in the content area, clear of the status bar and the hint bar (DialogLayer.kt, docs/DESIGN_SYSTEM.md L1–L2).
+        // While typing the card may also take the status bar's room (it is under the scrim): on a landscape phone the room
+        // above the keyboard is otherwise too short for the field and the buttons (iPhone SE: 90 of 375 pt)
+        .contentAreaPadding(keyboardTop == nil ? .statusBar : .edge)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { layerBottom = $0 }
         .onChange(of: typing != nil) { _, now in navigator.textEditing(now) }
         .onChange(of: navigator.isEditingText) { _, now in if !now { typing = nil } }
         .onDisappear { if typing != nil { navigator.isEditingText = false } }
@@ -158,6 +167,14 @@ struct DialogLayer: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardTop = nil }
         #endif
+    }
+
+    /// How far the keyboard reaches into the content area, with a breathing gap (``DialogLayout/keyboardGap``) above it; 0 without it.
+    /// The content area already ends above the hint bar (``contentAreaPadding()``): only the rest of the keyboard counts.
+    private var keyboardCover: CGFloat {
+        guard let keyboardTop, layerBottom > 0 else { return 0 }
+        let covered = layerBottom - keyboardTop + stage.px(DialogLayout.keyboardGap) - stage.px(stage.contentArea(.statusBar, .hintBar).bottom)
+        return max(covered, 0)
     }
 
     /// Save: the dialog closes when its handler accepts the values.
@@ -184,6 +201,9 @@ enum DialogLayout {
     static let buttons = BreathingPair(before: fieldLook, beforeSize: fieldHeight, after: FocusSpacing.pill, afterSize: FocusSpacing.pillHeight, gap: 32)
     static let alternative = BreathingPair(before: FocusSpacing.pill, beforeSize: FocusSpacing.pillHeight, after: FocusSpacing.pill,
                                            afterSize: FocusSpacing.pillCompactHeight, gap: 30)
+
+    /// Between the card and the system keyboard while it is up, stage pixels (L4's block gap).
+    static let keyboardGap = 24.0
 
     /// How far the scrolling body fades at an edge it continues behind (Android `DialogLayout.FADE`).
     static let fade = 24.0

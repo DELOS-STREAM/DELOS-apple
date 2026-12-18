@@ -156,6 +156,10 @@ struct PhoneKeyView: View {
     let session: PhoneKeySession
     let onBack: @MainActor () -> Void
     @State private var entrance = 0.0
+    /// The measured heights of the title block, the cards and the status lines, stage pixels: they choose the layout variant.
+    @State private var headHeight = 0.0
+    @State private var stepsHeight = 0.0
+    @State private var statusHeight = 0.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -204,6 +208,11 @@ struct PhoneKeyView: View {
 
     private var waiting: some View {
         let stacked = stage.width < 1412
+        // The layout variant chain (L6; owner, 2026-12-18: this screen never scrolls, it gets smaller): the full column; where it is
+        // taller than the content area (a 16:9 iPhone) the status stands beside the pill on one row; where that is still too tall the
+        // QR code gets smaller, down to ``PhoneKeyLayout/minQR`` (the steps' text keeps its size, L5)
+        let plan = PhoneKeyLayout.plan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight,
+                                       stacked: stacked)
         return CenterColumn(gap: PhoneKeyLayout.gap) {
             // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps
             // it clear of the status bar (docs/DESIGN_SYSTEM.md L2 of DELOS for Android: no inset of its own)
@@ -218,20 +227,40 @@ struct PhoneKeyView: View {
             }
             .multilineTextAlignment(.center)
             .staggerEntrance(index: 0)
-            if stacked {
-                VStack(spacing: stage.px(32)) { cards(url: session.receiver?.url) }
-            } else {
-                HStack(spacing: stage.px(56)) { cards(url: session.receiver?.url) }
+            .onGeometryChange(for: Double.self, of: heightOf) { headHeight = $0 }
+            Group {
+                if stacked {
+                    VStack(spacing: stage.px(PhoneKeyLayout.stackedGap)) { cards(url: session.receiver?.url, qr: plan.qr, stacked: true) }
+                } else {
+                    HStack(spacing: stage.px(56)) { cards(url: session.receiver?.url, qr: plan.qr, stacked: false) }
+                }
             }
-            status
-            FocusItem(id: Self.actionID, model: focus, action: action) { focused in
-                PillButton(label: actionLabel, icon: actionIcon, focused: focused)
+            if plan.inline {
+                HStack(spacing: stage.px(PhoneKeyLayout.inlineGap)) {
+                    status.onGeometryChange(for: Double.self, of: heightOf) { statusHeight = $0 }
+                    actionPill
+                }
+            } else {
+                status.onGeometryChange(for: Double.self, of: heightOf) { statusHeight = $0 }
+                actionPill
             }
         }
     }
 
-    @ViewBuilder private func cards(url: String?) -> some View {
-        PhoneKeyQRCard(url: url, active: session.liveCode)
+    /// A view's height in stage pixels.
+    private var heightOf: (GeometryProxy) -> Double {
+        let scale = stage.scale
+        return { Double($0.size.height) / scale }
+    }
+
+    private var actionPill: some View {
+        FocusItem(id: Self.actionID, model: focus, action: action) { focused in
+            PillButton(label: actionLabel, icon: actionIcon, focused: focused)
+        }
+    }
+
+    @ViewBuilder private func cards(url: String?, qr: Double, stacked: Bool) -> some View {
+        PhoneKeyQRCard(url: url, active: session.liveCode, size: qr)
         let card = RoundedRectangle(cornerRadius: stage.px(32), style: .continuous)
         VStack(alignment: .leading, spacing: stage.px(PhoneKeyLayout.stepGap)) {
             PhoneKeyStep(number: 1, text: L("phone_key_step_open"), url: url)
@@ -239,11 +268,12 @@ struct PhoneKeyView: View {
             PhoneKeyStep(number: 3, text: L("phone_key_step_save"))
         }
         .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: Double.self, of: heightOf) { stepsHeight = $0 }
         .padding(.horizontal, stage.px(PhoneKeyLayout.stepsPadH))
         .padding(.vertical, stage.px(PhoneKeyLayout.stepsPadV))
         // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
         .frame(width: stage.px(PhoneKeyLayout.stepsWidth), alignment: .leading)
-        .frame(minHeight: stage.px(PhoneKeyLayout.qr))
+        .frame(minHeight: stacked ? nil : stage.px(qr))
         .background {
             GlassShape(card, tint: colors.surface, role: .panel)
                 .overlay(card.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -307,6 +337,8 @@ struct PhoneKeyView: View {
 private struct PhoneKeyQRCard: View {
     let url: String?
     let active: Bool
+    /// The card's side, stage pixels (``PhoneKeyLayout/qr``, smaller in a short layout).
+    var size = PhoneKeyLayout.qr
     @Environment(\.stage) private var stage
 
     var body: some View {
@@ -322,7 +354,7 @@ private struct PhoneKeyQRCard: View {
             context.fill(path, with: .color(.black))
         }
         .padding(stage.px(26))
-        .frame(width: stage.px(PhoneKeyLayout.qr), height: stage.px(PhoneKeyLayout.qr))
+        .frame(width: stage.px(size), height: stage.px(size))
         .background(Color(red: 0xF4 / 255, green: 0xF1 / 255, blue: 0xEA / 255))
         .clipShape(RoundedRectangle(cornerRadius: stage.px(32), style: .continuous))
         .opacity(active ? 1 : 0.25)
@@ -384,8 +416,38 @@ enum PhoneKeyLayout {
     /// The steps card's height for steps [steps] tall together (their gaps included).
     static func stepsHeight(_ steps: Double) -> Double { max(qr, steps + 2 * stepsPadV) }
 
-    /// The column's height: the title and note [head] tall, the cards with steps [steps] tall, the status lines [status] tall and the pill.
-    static func blockHeight(head: Double, steps: Double, status: Double) -> Double {
-        head + gap + stepsHeight(steps) + gap + status + gap + FocusSpacing.pillHeight
+    /// Between the status lines and the pill when they share a row (the inline variant).
+    static let inlineGap = 56.0
+    /// Between the QR card and the steps card when they stand one under the other (a narrow stage).
+    static let stackedGap = 32.0
+    /// The smallest QR card of the short variant: still read by a phone camera at arm's length.
+    static let minQR = 240.0
+
+    /// The cards' height: side by side the taller of the QR card and the steps card ([steps] its content), stacked both.
+    static func cardsHeight(qr: Double, steps: Double, stacked: Bool) -> Double {
+        let stepsCard = steps + 2 * stepsPadV
+        return stacked ? qr + stackedGap + stepsCard : max(qr, stepsCard)
+    }
+
+    /// The column's height: the title and note [head] tall, the cards, the status lines [status] tall and the pill, one under the
+    /// other, or ([inline]) the status beside the pill.
+    static func blockHeight(head: Double, cards: Double, status: Double, inline: Bool) -> Double {
+        let last = inline ? max(status, FocusSpacing.pillHeight) : status + gap + FocusSpacing.pillHeight
+        return head + gap + cards + gap + last
+    }
+
+    /// The variant for a content area [area] high (L6): the full column with the QR at ``qr``; the status beside the pill; the
+    /// status beside the pill with the QR as large as the rest leaves it, at least ``minQR``. Before the parts are measured
+    /// ([head] 0) the full column.
+    static func plan(area: Double, head: Double, steps: Double, status: Double, stacked: Bool) -> (inline: Bool, qr: Double) {
+        guard head > 0 else { return (false, qr) }
+        func block(_ qrSide: Double, _ inline: Bool) -> Double {
+            blockHeight(head: head, cards: cardsHeight(qr: qrSide, steps: steps, stacked: stacked), status: status, inline: inline)
+        }
+        if block(qr, false) <= area { return (false, qr) }
+        if block(qr, true) <= area { return (true, qr) }
+        // Stacked, the QR card's side counts in full; side by side only while it is the taller card
+        let side = stacked ? area - block(0, true) : area - (block(qr, true) - qr)
+        return (true, min(max(side, minQR), qr))
     }
 }

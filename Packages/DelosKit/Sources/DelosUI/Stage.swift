@@ -195,8 +195,12 @@ public struct StageReader<Content: View>: View {
 
     public var body: some View {
         ZStack {
-            // Measures the safe area: this layer respects it, the content below ignores it
+            // Measures the safe area: this layer respects it, the content below ignores it. Not the keyboard's: the stage and
+            // every screen keep their layout while typing (a stage that shrank under the keyboard laid the whole interface out
+            // again, moved the hint bar up and squeezed an open dialog down to its buttons, iPhone landscape); whatever holds a
+            // text field stands above the keyboard itself (DialogLayer, RowPopover)
             Color.clear
+                .ignoresSafeArea(.keyboard)
                 .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeArea = $0 }
             GeometryReader { proxy in
                 let size = Self.debugSize(in: proxy.size)
@@ -211,6 +215,8 @@ public struct StageReader<Content: View>: View {
             }
             .ignoresSafeArea()
         }
+        // The stage itself is not shortened by the keyboard either (its parent's keyboard avoidance would)
+        .ignoresSafeArea(.keyboard)
     }
 }
 

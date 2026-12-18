@@ -73,7 +73,8 @@ import Testing
             for (i, s) in scales.enumerated() {
                 for stageHeight in [1080.0, 1200.0] where !(stageHeight == 1080 && s > 1) {
                     let area = ContentArea(stageHeight: stageHeight, textScale: s, safeTop: 0, safeBottom: 0, header: .statusBar, footer: .hintBar)
-                    let block = PhoneKeyLayout.blockHeight(head: head(page, i, s), steps: steps(page, s), status: status(s))
+                    let block = PhoneKeyLayout.blockHeight(
+                        head: head(page, i, s), cards: PhoneKeyLayout.stepsHeight(steps(page, s)), status: status(s), inline: false)
                     #expect(area.fits(block), "\(language) at \(s) on \(stageHeight): \(block) in \(area.height)")
                 }
             }

@@ -68,7 +68,8 @@ struct DevicesScreen: View {
 
     var body: some View {
         let paired = DevicesLogic.paired(hosts.hosts)
-        VStack(spacing: stage.px(48)) {
+        // Android DeviceScreens.kt `CenterColumn(gap = 48f)` (L2)
+        CenterColumn(gap: 48) {
             Heading(title: L("devices_title"), sub: L("devices_note"))
                 // The places run top-down and left to right, as Android composes them: the headline, the PCs, then the pair circle
                 .staggerEntrance(index: 0)
@@ -93,8 +94,6 @@ struct DevicesScreen: View {
                 .staggerEntrance(index: min(paired.count + 1, Motion.staggerCap))
             }
         }
-        .entranceScope()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { hosts.startDiscovery() }
         .onDisappear { hosts.stopDiscovery() }
         .task { await hosts.refreshPaired() }

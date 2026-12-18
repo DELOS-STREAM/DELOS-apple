@@ -387,14 +387,11 @@ struct SettingsSearchView: View {
                 // it: today's field, keys and Space / Delete / Clear pills; or Delete and Clear as circles beside the field and Space as
                 // the last key, the keys as large as the height allows (74 down to 64); or today's keys scrolling in their box
                 VStack(alignment: .leading, spacing: 0) {
-                    switch fit.mode {
-                    case .today:
-                        field(width: 790)
-                        keyRows(fit).modifier(keysTop)
-                        pills
-                    case .beside:
-                        HStack(spacing: 0) {
-                            field(width: LetterPicker.besideField)
+                    // The field is the same view in every mode (only its width changes): a field built again in another branch is a
+                    // new text field and drops the system keyboard (a mode switch while typing lost it; Fable's inventory, 2026-12-18)
+                    HStack(spacing: 0) {
+                        field(width: fit.mode == .beside ? LetterPicker.besideField : 790)
+                        if fit.mode == .beside {
                             FocusItem(id: Self.deleteID, model: focus, action: delete) { focused in
                                 circle(Symbols.backspace, focused: focused, size: LetterPicker.circle)
                             }
@@ -406,9 +403,14 @@ struct SettingsSearchView: View {
                             .accessibilityLabel(L("settings_screen_search_clear"))
                             .padding(.leading, stage.px(LetterPicker.circleGap))
                         }
+                    }
+                    switch fit.mode {
+                    case .today:
+                        keyRows(fit).modifier(keysTop)
+                        pills
+                    case .beside:
                         keyRows(fit).modifier(keysTop)
                     case .scroll:
-                        field(width: 790)
                         // The edges fade only while rows are beyond them
                         FocusScroll(axis: .vertical, fades: FadeEdges(LetterPicker.scrollFade)) { keyRows(fit) }
                             .focusable(false)

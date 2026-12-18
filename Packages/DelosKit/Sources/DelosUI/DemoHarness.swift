@@ -13,7 +13,8 @@ import UniformTypeIdentifiers
 /// client identity or the real pairing data: the PC has no address, the stores are a separate suite, the artwork a temporary directory.
 ///   -DelosDemo YES                      the fake PC and its library, a profile
 ///   -DelosScreen <name>                 (with -DelosDemo) start (default), home, devices, profile, pair, settings:<tab>, artwork, appsettings, osc, stats,
-///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does)
+///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does),
+///                                       phonekey (Enter from phone: the SteamGridDB key by QR code)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
@@ -131,6 +132,7 @@ enum DemoHarness {
         case "profile": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.profile, focus: "change-avatar")
         case "pair": navigator.push(.pair, focus: "address")
         case "pssettings": navigator.push(.playStationSettings(ps5: true))
+        case "phonekey": navigator.push(.phoneKey)
         case "artwork":
             navigator.openHome(hostID: hostID)
             navigator.push(.artwork(hostID: hostID, appID: 2), focus: ArtworkScreen.firstFocus)
