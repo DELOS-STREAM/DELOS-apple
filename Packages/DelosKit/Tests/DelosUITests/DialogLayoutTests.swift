@@ -27,6 +27,17 @@ import Testing
 
     private var footer: Double { DialogLayout.footerTop(fields: true) + FocusSpacing.pillHeight }
 
+    /// L13: a focused field's edge (1.05 across its width and the ring) keeps the focus air from the card's sides; a field across
+    /// the card's whole width came within 10 px of them on the iPhone (2026-12-18).
+    @Test func aFocusedFieldKeepsTheFocusAirFromTheCardsSides() {
+        for s in TestPanels.sizes {
+            for (name, stage) in stages(s) + [("16:9", Stage(size: CGSize(width: 1920, height: 1080)))] {
+                let room = (DialogLayout.cardWidth(stage) - DialogLayout.fieldWidth) / 2 - DialogLayout.fieldLook.reach(DialogLayout.fieldWidth)
+                #expect(room >= FocusSpacing.air, "\(name) at \(s): \(room)")
+            }
+        }
+    }
+
     @Test func theButtonsStayWholeAndTheFocusedFieldShowsOnEveryShortStage() {
         for s in TestPanels.sizes {
             for (name, stage) in stages(s) where stage.compact {

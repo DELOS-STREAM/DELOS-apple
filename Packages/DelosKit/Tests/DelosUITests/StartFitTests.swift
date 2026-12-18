@@ -157,9 +157,8 @@ import Testing
         let noticeWidth = StartFit.noticeWidth(width, pill: 80 + t(32) + 14 + pill * t(26))
         let noticeBeside = Double(max(lines(w["pcNotice"]!, t(20), noticeWidth), lines(w["psNotice"]!, t(20), noticeWidth))) * noticeLine
         let area = SettingsLayout.area(stage).height
-        let inset = compact ? StartBlock.compactInset(stage) : 0
         return (StartFit.Parts(heading: heading, status: status, below: below, beside: beside, notice: notice, noticeBeside: noticeBeside),
-                StartFit.Stage(compact: compact, compactScale: stage.compactScale, area: area, inset: inset))
+                StartFit.Stage(compact: compact, compactScale: stage.compactScale, area: area))
     }
 
     private func choose(_ lang: String, _ stage: Stage) -> StartFit.Fit {
@@ -347,7 +346,7 @@ import Testing
         #expect(abs(StartFit.minCircle - 96) < 0.001)
         // A label column lower than the circle: a smaller circle makes the block lower
         let p = StartFit.Parts(heading: 120, status: 0, below: 90, beside: 60, notice: 56, noticeBeside: 56)
-        let st = StartFit.Stage(compact: true, compactScale: 0.9, area: 2000, inset: 0)
+        let st = StartFit.Stage(compact: true, compactScale: 0.9, area: 2000)
         var low = st
         let full = StartFit.fit(.besideNotice, p, st).height
         let least = StartFit.fit(.besideNotice, p, st, side: StartFit.minCircle).height

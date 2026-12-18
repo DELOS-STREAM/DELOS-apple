@@ -27,6 +27,9 @@ struct TabRow<ID: Hashable>: View {
     var right = Stage.designWidth - SettingsLayout.titleX
     /// Exactly centred on the stage, or (false) flush with [right] (the artwork screen's).
     var centred = true
+    /// Between the status bar's clusters ([left] and [right]): centred on the stage while that stays inside them, else in the
+    /// middle of the room (Android `TabRow(between)`).
+    var between = false
     /// Where the row went (stage px), for a title beside it that takes the rest (the compact App settings header).
     var onPlace: ((TabRowLayout.Placement) -> Void)? = nil
     /// The buttons that switch the tabs, named by the badges at the row's ends: L1 / R1, or L2 / R2 for a second row of tabs
@@ -75,7 +78,8 @@ struct TabRow<ID: Hashable>: View {
     @ViewBuilder private var placed: some View {
         // Exactly centred on the stage, or flush with the right edge; a row wider than the room between the edges scrolls in it
         let placement = TabRowLayout.place(
-            stageWidth: stage.width, rowWidth: natural / stage.scale, outset: ShoulderLabel.outset, left: left, right: right, centred: centred, spill: !stage.compact)
+            stageWidth: stage.width, rowWidth: natural / stage.scale, outset: ShoulderLabel.outset, left: left, right: right, centred: centred,
+            spill: !stage.compact && !between, between: between)
         ZStack(alignment: .topLeading) {
             if placement.scrolls {
                 // Fading at the edge that has more tabs behind it, switching at once (`tabScroll`)

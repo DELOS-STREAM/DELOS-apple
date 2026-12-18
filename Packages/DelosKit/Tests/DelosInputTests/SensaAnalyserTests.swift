@@ -300,9 +300,10 @@ struct SensaAnalyserTests {
         #expect(transport.sent.last != RazerHaptics.silentReport())
     }
 
-    @Test func onlyTheXlHasSensa() {
+    @Test func bothKishisHaveSensa() {
         #expect(RazerHaptics.hasSensa(productCategory: "Razer Kishi V3 Pro XL", vendorName: nil))
-        #expect(!RazerHaptics.hasSensa(productCategory: "Razer Kishi V3 Pro", vendorName: "Razer Kishi V3 Pro"))
+        #expect(RazerHaptics.hasSensa(productCategory: "Razer Kishi V3 Pro", vendorName: "Razer Kishi V3 Pro"))
+        #expect(!RazerHaptics.hasSensa(productCategory: "Razer Kishi V3", vendorName: "Razer Kishi V3"))
         #expect(!RazerHaptics.hasSensa(productCategory: "DualSense Wireless Controller", vendorName: "DualSense"))
     }
 

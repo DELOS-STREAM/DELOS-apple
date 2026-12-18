@@ -153,3 +153,48 @@ import Testing
         #expect(stage.zoomed(by: 1) == stage)
     }
 }
+
+/// The start screen's `PC | PlayStation` switch on the status bar's line (Android `StatusBarWindowButtonsTest`): bar pixels as
+/// Android's `StatusBarFitTest` measured them: the logo 40, the wordmark 175, 18 between them; Wi-Fi 30, the battery 48, "100%" 58.3
+/// and the widest clock 104, ``StatusBarLayout/statusGap`` between them.
+@Suite struct StartSwitchHeaderTests {
+    private let zoom = BarZoom.defaultFactor
+
+    private func statusWidth(_ step: StatusBarStep) -> Double {
+        let gap = step.tight ? StatusBarLayout.statusGapTight : StatusBarLayout.statusGap
+        let batteryGap: Double = step.tight ? StatusBarLayout.batteryGapTight : StatusBarLayout.batteryGap
+        let battery: Double = 48 + (step.percent ? batteryGap + 58.3 : 0)
+        return 30 + gap + battery + gap + 104
+    }
+
+    @Test func theStartSwitchStaysInTheHeaderOfACompactStage() {
+        // Owner, 2026-12-18: the switch stays on the header's line on a compact stage too (phones, Thor's lower screen, 4:3), never
+        // under the bar and never scrolling. Without the wordmark under the narrow stage: the whole row where it fits, else the tab
+        // that is not selected shows its icon alone (TabRow's collapse: 5 + 18 + glyph + 18 + 5). Labels as Figtree SemiBold 25:
+        // "PC" 33, "PlayStation" 138; "L1" in Bold 21: 22. The PC pill is not on this bar
+        let gap = StatusBarLayout.minGap * zoom
+        let full = PsSwitchWidth.row(pc: 33, playStation: 138, shoulder: 22)
+        let collapsed: Double = full - 138 - 14 - 2 * (25 - 18)
+        let right: Double = (StatusBarLayout.side + statusWidth(.full)) * zoom
+        for stage: Double in [1080, 1099, 1191, 1280, 1488, 1803] {
+            let wordmark: Double = stage >= StatusBarLayout.narrowStage ? 18 + 175 : 0
+            let left: Double = (StatusBarLayout.side + 40 + wordmark) * zoom
+            let room: Double = stage - right - left - 2 * gap
+            let fits = full <= room || collapsed <= room
+            #expect(fits, "\(stage): room \(room), full \(full), collapsed \(collapsed)")
+        }
+        // The Odin's header holds the whole row
+        let odinLeft: Double = (StatusBarLayout.side + 40 + 18 + 175) * zoom
+        let odin: Double = 1920 - right - odinLeft - 2 * gap
+        #expect(full <= odin, "odin room \(odin), full \(full)")
+    }
+
+    @Test func aSwitchBetweenTheClustersGoesInTheMiddleOfTheRoomWhenItCannotBeCentred() {
+        // Centred on the stage while that keeps it between the clusters; else in the middle of the room (100 - 10 + (600 - 380) / 2),
+        // never scrolling there
+        let centred = TabRowLayout.place(stageWidth: 1200, rowWidth: 400, outset: 10, left: 200, right: 1000, between: true)
+        #expect(centred == .init(x: 400, width: 400, scrolls: false))
+        let middle = TabRowLayout.place(stageWidth: 1200, rowWidth: 400, outset: 10, left: 100, right: 700, between: true)
+        #expect(middle == .init(x: 200, width: 400, scrolls: false))
+    }
+}

@@ -4,8 +4,8 @@ import SwiftUI
 /// The offer after a problem (`ProblemOfferCard` of DELOS for Android; docs/DIAGNOSTICS.md): a Liquid Glass card in the middle
 /// of the start and home screens, with what happened in one sentence, the one-line summary, a note on what Report does, and
 /// Report this problem (A, with the GitHub mark: the report is a GitHub issue) beside Dismiss (B). With the report service a
-/// second row offers saving the log instead. There is no scrim and nothing is asked before it leaves; it is offered once per
-/// problem.
+/// second row offers saving the log instead. A light scrim dims the screen behind it (`OfferScrim`, 38 % black); nothing is asked
+/// before it leaves; it is offered once per problem.
 ///
 /// While it shows it has the controller's commands (``ShellRouter``): left and right move between its buttons, down reaches the
 /// second row, A runs the focused one, B dismisses it. Touch reaches the screen under it as well. Apple TV, which can neither
@@ -22,19 +22,31 @@ struct ProblemOfferCard: View {
     /// The card's width in stage pixels; on a compact stage it keeps 48 px from both edges.
     static let width = 936.0
 
+    /// How much the scrim dims the screen behind the card (Android `OFFER_SCRIM`).
+    static let scrim = 0.38
+
     var body: some View {
         let compact = stage.compact
+        let visible = shown && offers.problem != nil
         ZStack {
-            if shown, let problem = offers.problem {
-                card(problem)
-                    .frame(width: stage.px(compact ? min(Self.width, stage.width - 2 * Compact.margin) : Self.width))
-                    .transition(reducedMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+            // The screen behind the card is dimmed, so its focused element and texts do not read through the glass; a touch still
+            // reaches it (Android `OfferScrim`, a plain background)
+            Color.black.opacity(visible ? Self.scrim : 0)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .animation(.linear(duration: 0.22), value: visible)
+            ZStack {
+                if shown, let problem = offers.problem {
+                    card(problem)
+                        .frame(width: stage.px(compact ? min(Self.width, stage.width - 2 * Compact.margin) : Self.width))
+                        .transition(reducedMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Centred in the content area, clear of the status bar and the hint bar (ProblemOfferCard.kt)
+            .contentAreaPadding()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Centred in the content area, clear of the status bar and the hint bar (ProblemOfferCard.kt)
-        .contentAreaPadding()
-        .animation(.easeOut(duration: 0.3), value: shown && offers.problem != nil)
+        .animation(.easeOut(duration: 0.3), value: visible)
     }
 
     private func card(_ problem: Problem) -> some View {

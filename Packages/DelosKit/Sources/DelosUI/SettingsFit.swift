@@ -4,7 +4,7 @@ import Foundation
 /// (owner, 2026-12-15; prototype `build/layout-protos2/b/p5-settings.html`, variant C; docs/DESIGN_SYSTEM.md L6 of DELOS for Android;
 /// Android `screens/SettingsFit.kt`). Stage pixels.
 ///
-/// - ``Variant/wide``: every shape but the compact one, the list with the 520 px description panel beside it (unchanged).
+/// - ``Variant/wide``: every shape but the compact one, the list with the description panel beside it (``widePanel(_:margin:)``).
 /// - ``Variant/dock``: a compact stage whose list shows ``minWholeRows`` whole rows above the help dock at the tab's start
 ///   (``HelpDockLayout/wholeRows(stageHeight:rowsTop:bottom:rowHeight:)``): the list at full width, the dock under it.
 /// - ``Variant/beside``: a compact stage where the dock leaves fewer (the AYN Thor's lower screen at every interface size, the
@@ -17,6 +17,17 @@ enum SettingsFit {
 
     /// The whole rows the dock arrangement has to show at the tab's start; with fewer the panel moves beside the list.
     static let minWholeRows = 3
+
+    /// The wide layout's description panel (Android `SettingsFit.WIDE_PANEL`): 520 stage px on the Odin (its share of the content
+    /// between the 150 px side margins), and that same share of a wider stage's content, so a tablet's or a 21:9 panel's help grows
+    /// with the room instead of leaving it all to the list (L15, owner 2026-12-18: free room is used).
+    static let widePanelMin = 520.0
+    static let widePanelShare = widePanelMin / (1920 - 2 * SettingsLayout.titleX)
+
+    /// The wide panel's width on a stage [stageWidth] wide whose content keeps [margin] at each side, whole pixels.
+    static func widePanel(_ stageWidth: Double, margin: Double = SettingsLayout.titleX) -> Double {
+        max(widePanelMin, ((stageWidth - 2 * margin) * widePanelShare).rounded())
+    }
 
     /// The panel beside a compact list: this share of the content's width (between the side margins), this far from the list's box.
     static let panelShare = 0.4, panelGap = 28.0

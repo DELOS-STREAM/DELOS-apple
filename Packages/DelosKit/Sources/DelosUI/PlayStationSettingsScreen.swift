@@ -103,7 +103,7 @@ struct PlayStationSettingsScreen: View {
             VStack(spacing: stage.px(16)) {
                 HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
                     list.environment(\.rowValueUnder, beside)
-                    if !stage.compact { help().frame(width: stage.px(480)) }
+                    if !stage.compact { help().frame(width: stage.px(SettingsFit.widePanel(stage.width))) }
                     if beside { help(beside: true).frame(width: stage.px(SettingsFit.panelWidth(stage))) }
                 }
                 if stage.compact && !beside {

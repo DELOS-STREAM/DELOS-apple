@@ -340,7 +340,7 @@ struct DebugInfoScreen: View {
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
-                    DebugDetails(row: focusedRow, compact: false, dpad: detailsScroll).frame(width: stage.px(520))
+                    DebugDetails(row: focusedRow, compact: false, dpad: detailsScroll).frame(width: stage.px(SettingsFit.widePanel(stage.width)))
                 }
                 .padding(.leading, stage.px(margin + stage.safe.leading))
                 .padding(.trailing, stage.px(margin + stage.safe.trailing))

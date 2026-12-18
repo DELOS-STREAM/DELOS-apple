@@ -327,7 +327,7 @@ struct SettingsScreen: View {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
                     DescriptionPanel(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
-                        .frame(width: stage.px(520))
+                        .frame(width: stage.px(SettingsFit.widePanel(stage.width)))
                 }
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))

@@ -392,8 +392,10 @@ private struct ValueField: View {
                 .accessibilityLabel(tr("row_slider_enter_value"))
             }
         }
+        #if DEBUG
         // -DelosDemoEditValue YES: the field starts typing as the popover opens (layout screenshots with the number pad)
         .task { if DemoHarness.on, UserDefaults.standard.bool(forKey: "DelosDemoEditValue") { try? await Task.sleep(for: .seconds(1)); begin() } }
+        #endif
         .onChange(of: typing) { _, now in if !now, editing { commit() } }
         // B or Escape while typing leaves the field without applying what was typed
         .onChange(of: navigator.isEditingText) { _, now in if !now, editing { stopFocusing(); editing = false; typing = false } }

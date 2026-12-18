@@ -365,8 +365,9 @@ enum TabRowLayout {
     /// The placement of a row [rowWidth] wide whose first and last visible edges sit [outset] inside it, between the content's [left]
     /// and [right] edges. A centred row stays centred on the stage while its visible ends stay inside the edges (or overhang them by
     /// ``overhang`` in all); otherwise its visible right edge is at [right]. With [spill] (not compact) the row only scrolls when it
-    /// does not fit the stage.
-    static func place(stageWidth: Double, rowWidth: Double, outset: Double, left: Double, right: Double, centred: Bool = true, spill: Bool = false) -> Placement {
+    /// does not fit the stage. [between]: a centred row that would leave the edges goes in the middle of the room instead.
+    static func place(stageWidth: Double, rowWidth: Double, outset: Double, left: Double, right: Double, centred: Bool = true, spill: Bool = false,
+                      between: Bool = false) -> Placement {
         if spill {
             let x = centred ? (stageWidth - rowWidth) / 2 : flushRight(rowWidth, outset: outset, right: right)
             if x >= 0, x + rowWidth <= stageWidth { return Placement(x: x, width: rowWidth, scrolls: false) }
@@ -374,6 +375,11 @@ enum TabRowLayout {
         let allowed = centred ? overhang : 0
         if rowWidth - 2 * outset > right - left + allowed + rounding {
             return Placement(x: left - outset, width: max(right - left + 2 * outset, 0), scrolls: true)
+        }
+        if between {
+            let centre = (stageWidth - rowWidth) / 2
+            let inside = centre + outset >= left - rounding && centre + rowWidth - outset <= right + rounding
+            return Placement(x: inside ? centre : left - outset + (right - left - (rowWidth - 2 * outset)) / 2, width: rowWidth, scrolls: false)
         }
         let placed = centred ? x(stageWidth: stageWidth, rowWidth: rowWidth, outset: outset, left: left, right: right, slack: allowed / 2) : flushRight(rowWidth, outset: outset, right: right)
         return Placement(x: placed, width: rowWidth, scrolls: false)
