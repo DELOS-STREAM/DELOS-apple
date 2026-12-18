@@ -3,6 +3,7 @@
 | Document | What it covers |
 |---|---|
 | [BUILDING.md](BUILDING.md) | Requirements, building, simulators, a real device |
+| [INTERNAL_TESTFLIGHT.md](INTERNAL_TESTFLIGHT.md) | How a team member gets a build of their branch onto their devices through internal TestFlight, without a Mac |
 | [ENGINEERING_RULES.md](ENGINEERING_RULES.md) | The rules of the project and what is specific to the Apple port |
 | [THIRD_PARTY.md](THIRD_PARTY.md) | Third-party code and binaries with origin, version, license and checksum |
 | [CREDITS.md](CREDITS.md) | The people and projects DELOS for Apple builds on |

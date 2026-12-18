@@ -75,3 +75,5 @@ requests small and focused. A new dependency or binary needs its origin, version
 
 The maintainer works with AI coding agents and reviews all changes. If you use AI tools for a pull request, you are
 still responsible for understanding and testing what you submit.
+
+Team members test their branches on their own devices through internal TestFlight: [docs/INTERNAL_TESTFLIGHT.md](docs/INTERNAL_TESTFLIGHT.md).
