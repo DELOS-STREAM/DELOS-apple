@@ -2,8 +2,8 @@ import CoreGraphics
 import Testing
 @testable import DelosUI
 
-/// The per-game header (the eyebrow over the game's name) on every shape at every interface size (Android GameSettingsHeaderTest): it
-/// used to keep a fixed 92 / 88 px, so the name's marquee clipped its descenders with larger text.
+/// The per-game header row (the eyebrow over the game's name, the tabs and Reset all) on every shape at every interface size
+/// (Android GameSettingsHeaderTest): a fixed height once clipped the name's descenders with larger text.
 @Suite struct GameSettingsHeaderTests {
     /// Unbounded's ascender + descender (hhea), em.
     private let unboundedInk = 1.24
@@ -27,28 +27,19 @@ import Testing
     @Test func thePerGameHeaderHoldsItsLines() {
         for (name, stage) in stages() {
             let nameBox = GameSettingsLayout.headHeight(stage) - stage.textStagePx(16) * 1.2 - 4
-            #expect(nameBox >= stage.textStagePx(46) * max(1.35, unboundedInk) - 0.01, "\(name): the name gets \(nameBox) px")
+            #expect(nameBox >= stage.textStagePx(GameSettingsLayout.nameSize) * max(1.35, unboundedInk) - 0.01, "\(name): the name gets \(nameBox) px")
         }
     }
 
-    @Test func thePerGameHeaderKeepsItsGaps() {
+    /// The list and the panel keep the global settings' distances under the header row, and the banner holds the row.
+    @Test func thePerGameHeaderKeepsTheSettingsGaps() {
         typealias L = GameSettingsLayout
         for (name, stage) in stages() {
-            let head = L.headTop(stage)
-            let headHeight = L.headHeight(stage)
-            let base = stage.minimumText == 0
-            if stage.compact {
-                if base { #expect(headHeight == max(L.compactHeadHeight, L.titleHeight(stage)), "\(name)") }
-                #expect(abs(head + headHeight - L.listTop(stage)) < 0.01, "\(name)")
-                #expect(L.bannerHeight(stage) - head - headHeight >= L.compactBannerBelowHead - L.compactHeadHeight - 0.01, "\(name)")
-            } else {
-                if base { #expect(headHeight == max(L.headHeight, L.titleHeight(stage)), "\(name)") }
-                let under = head + headHeight
-                #expect(abs(L.headToTabs - L.headHeight - (L.tabsTop(stage) - under)) < 0.01, "\(name)")
-                #expect(abs(L.headToList - L.headHeight - (L.listTop(stage) - under)) < 0.01, "\(name)")
-                #expect(abs(L.headToPanel - L.headHeight - (L.panelTop(stage) - under)) < 0.01, "\(name)")
-                #expect(L.bannerHeight(stage) >= L.tabsTop(stage) + SettingsLayout.tabsHeight, "\(name)")
-            }
+            let under = L.headTop(stage) + L.headHeight(stage)
+            #expect(L.headHeight(stage) >= SettingsLayout.tabsHeight, "\(name)")
+            #expect(abs(L.listTop(stage) - under - (stage.compact ? 0 : L.headToList)) < 0.01, "\(name)")
+            if !stage.compact { #expect(abs(L.panelTop(stage) - L.listTop(stage) - L.panelBelowList) < 0.01, "\(name)") }
+            #expect(L.bannerHeight(stage) >= under, "\(name)")
         }
     }
 }

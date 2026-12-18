@@ -52,15 +52,12 @@ struct GameSettingsScreen: View {
 
     @State private var tab = SettingsTab.stream
     @State private var heroBlur: Int
-    @State private var tabsX = 0.0
-    /// Reset all's width (stage px), for the room the chip gives up while it has the focus.
-    @State private var resetWidth = 0.0
     private var rows: [SettingRow] { model.rows(tab, compact: stage.compact) }
     private var focusedRow: SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
 
     var body: some View {
         let compact = stage.compact
-        let left = 150 + stage.safe.leading, right = 150 + stage.safe.trailing
+        let right = 150 + stage.safe.trailing
         let margin = SettingsLayout.margin(stage)
         let bottom = SettingsLayout.bottom(stage)
         let headTop = GameSettingsLayout.headTop(stage)
@@ -72,8 +69,8 @@ struct GameSettingsScreen: View {
         let focusedRow = rows.first { focus.focused == AnyHashable($0.id) }
         let count = model.overrides.count
         let counts = model.customCounts
-        // Compact (GameSettingsScreen.kt:231-246): one header row on a shorter banner, the list at full width under it and the
-        // description as a dock under the list
+        // One header row on the banner (``SettingsHeader``: the name, the tabs and Reset all as a circle); compact: the list at full
+        // width under it and the description as a dock under the list
         let listTop = GameSettingsLayout.listTop(stage)
         let dockHeight = HelpDockLayout.height(
             stageHeight: stage.height, rowsTop: listTop + GameSettingsLayout.innerTop(compact),
@@ -84,25 +81,16 @@ struct GameSettingsScreen: View {
             }, counts: counts)
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
-            if compact {
-                compactHeader(count: count, counts: counts, current: current, margin: margin)
-                    .frame(height: stage.px(GameSettingsLayout.headHeight(stage)))
-                    .offset(y: stage.px(headTop))
-            } else {
-                header(count: count)
-                    .frame(height: stage.px(GameSettingsLayout.headHeight(stage)))
-                    .padding(.leading, stage.px(left))
-                    .padding(.trailing, stage.px(right))
-                    .padding(.top, stage.px(headTop))
-                // Centred on the stage, like the global settings' tabs
-                tabRow(counts: counts, current: current, left: SettingsLayout.titleX, right: stage.width - SettingsLayout.titleX)
-                    .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
-                    .frame(maxWidth: .infinity)
-                    .tvFocusSection()
-                    .offset(y: stage.px(GameSettingsLayout.tabsTop(stage)))
-                    // A TV's focused tab opens the gap under the header (the tab row moves down)
-                    .breathingOffset(GameSettingsLayout.headTabs, beforeLit: false, afterLit: SettingsTabs.hasFocus(focus))
-            }
+            // The eyebrow and the app's name (it keeps at least ``GameSettingsLayout/titleMin`` where the tabs need the room), the
+            // tabs with their custom counts and Reset all as a circle, its accent badge the count of custom settings
+            SettingsHeader(
+                tabs: GameSettingsModel.tabs.enumerated().map { index, tab in TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index]) },
+                selected: current, focus: focus, focusID: { "game-tab-\($0)" }, height: GameSettingsLayout.headHeight(stage),
+                titleKeeps: GameSettingsLayout.titleMin, buttonLit: focus.focused == AnyHashable(Self.resetAllID),
+                // Choosing a tab moves the focus silently into its rows, as in Settings (Android `selectTab`)
+                onSelect: { next in select(next, sound: .select, intoRows: true) },
+                title: { title }, button: { resetCircle(count: count, size: SettingsLayout.searchSize(stage)) })
+                .offset(y: stage.px(headTop))
             if compact, SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside {
                 // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
                 let panelWidth = SettingsFit.panelWidth(stage)
@@ -200,50 +188,12 @@ struct GameSettingsScreen: View {
 
     // MARK: Header
 
-    /// The tabs with their custom counts (`TabPill`s with `tabCustom`), collapsed on a compact stage.
-    private func tabRow(counts: [Int], current: SettingsTab, left: Double, right: Double,
-                        onPlace: ((TabRowLayout.Placement) -> Void)? = nil) -> some View {
-        TabRow(
-            tabs: GameSettingsModel.tabs.enumerated().map { index, tab in
-                TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index])
-            }, selected: current,
-            focus: focus, focusID: { "game-tab-\($0)" }, collapse: stage.compact, left: left, right: right, onPlace: onPlace
-        ) { next in
-            // Choosing a tab moves the focus silently into its rows, as in Settings (Android `selectTab`)
-            select(next, sound: .select, intoRows: true)
-        }
-    }
-
-    /// The compact header row (`CompactGameHeader`): the title block at the left, the tabs and Reset all as a circle flush with
-    /// the content's right edge, its accent badge the count of custom settings. The tabs are exactly centred on the stage while
-    /// the name leaves them room (it keeps at least ``GameSettingsLayout/titleMin``), else their R1 badge sits
-    /// ``SettingsLayout/searchGap`` before the circle; the name has what is left of them.
-    private func compactHeader(count: Int, counts: [Int], current: SettingsTab, margin: Double) -> some View {
-        let size = SettingsLayout.searchSize(stage)
-        let gap = 24.0
-        let titleWidth = max(tabsX + ShoulderLabel.outset - gap - margin, 0)
-        return ZStack(alignment: .leading) {
-            tabRow(counts: counts, current: current, left: margin + GameSettingsLayout.titleMin + gap,
-                   right: stage.width - margin - size - SettingsLayout.searchGap) { tabsX = $0.x }
-                .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
-                .tvFocusSection()
-                // The circle's focus keeps the focus air from the R1 badge: the tabs give way toward the start (SettingsLayout.circleGive)
-                .breathingOffset(SettingsLayout.circleGive(size, gap: SettingsLayout.searchGap), beforeLit: false,
-                                 afterLit: focus.focused == AnyHashable(Self.resetAllID), axis: .horizontal, sign: -1)
-            title
-                .frame(width: stage.px(titleWidth), alignment: .leading)
-                .offset(x: stage.px(margin))
-            resetCircle(count: count, size: size)
-                .offset(x: stage.px(stage.width - margin - size))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Reset all as a glass circle (the compact header's), dimmed and out of the focus while nothing is custom.
+    /// Reset all as a glass circle (the header row's), dimmed and out of the focus while nothing is custom.
     private func resetCircle(count: Int, size: Double) -> some View {
         ZStack(alignment: .topTrailing) {
             if count > 0 {
-                FocusItem(id: Self.resetAllID, model: focus, action: { resetAll() }) { focused in
+                // Down returns to the row focused last (Android: `focusProperties { down = … }`)
+                FocusItem(id: Self.resetAllID, model: focus, moves: [.down: AnyHashable(lastRow ?? Self.firstFocus())], action: { resetAll() }) { focused in
                     CircleIconButton(icon: Symbols.reset, focused: focused, size: size)
                 }
                 .accessibilityLabel(L("settings_game_reset_all") + " · " + GameSettingsText.customLabel(count))
@@ -257,28 +207,6 @@ struct GameSettingsScreen: View {
                     .allowsHitTesting(false)
             } else {
                 CircleIconButton(icon: Symbols.reset, focused: false, size: size).opacity(0.4)
-            }
-        }
-    }
-
-    private func header(count: Int) -> some View {
-        HStack(spacing: 0) {
-            title
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer().frame(width: stage.px(16))
-            // ``GameSettingsLayout/chipToReset`` before Reset all, more while it has the focus: the name gives up the room
-            CustomChip(count: count)
-                .padding(.trailing, stage.px(GameSettingsLayout.chipToReset))
-                .breathingSpace(BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: resetWidth, gap: GameSettingsLayout.chipToReset),
-                                beforeLit: false, afterLit: focus.focused == AnyHashable(Self.resetAllID), edge: .trailing)
-            if count > 0 {
-                FocusItem(id: Self.resetAllID, model: focus, action: { resetAll() }) { focused in
-                    ToolbarPill(label: L("settings_game_reset_all"), icon: Symbols.reset, focused: focused)
-                }
-                .onGeometryChange(for: Double.self) { $0.size.width } action: { resetWidth = $0 / stage.px(1) }
-            } else {
-                // Nothing to reset: dimmed and out of the focus
-                ToolbarPill(label: L("settings_game_reset_all"), icon: Symbols.reset, focused: false).opacity(0.4)
             }
         }
     }
@@ -312,7 +240,7 @@ struct GameSettingsScreen: View {
                         SectionHeading(label: row.section)
                     }
                     FocusItem(
-                        id: row.id, model: focus,
+                        id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.resetAllID),
                         menu: { model.isCustom(row.id) ? resetMenu(row) : nil },
                         clickCue: row.value.pressCue, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
                     ) { focused in
@@ -507,30 +435,6 @@ struct GameSettingsScreen: View {
             action: ToastAction(label: L("settings_game_undo")) { model.restore(backup) })
         // The pill dims now that nothing is custom: the focus goes back to the list, where it was
         focus.focus(AnyHashable(lastRow ?? Self.firstFocus()))
-    }
-}
-
-/// How many settings are custom for the app (`Chip` on the banner): the accent3 chip, or a check when it follows the profile.
-private struct CustomChip: View {
-    let count: Int
-    @Environment(\.delosColors) private var colors
-    @Environment(\.stage) private var stage
-
-    var body: some View {
-        // `Chip`: an info pill in the glass style; only its icon takes the violet of a custom app
-        HStack(spacing: stage.px(8)) {
-            SymbolView(symbol: count == 0 ? Symbols.checkCircle : Symbols.tune, size: 22, color: count == 0 ? colors.text2 : colors.accent3)
-            Text(GameSettingsText.customLabel(count))
-                .font(DelosFonts.figtree(stage.tpx(19)))
-                .foregroundStyle(colors.text2.color)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, stage.px(16))
-        .padding(.vertical, stage.px(6))
-        .background {
-            GlassShape(Capsule(), tint: colors.surface)
-                .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-        }
     }
 }
 
@@ -745,37 +649,23 @@ struct RowResetButton: View {
     }
 }
 
-/// Where the App settings screen puts its banner, title block, list and panel (`GameSettingsLayout` of DELOS for Android), stage
-/// pixels.
+/// Where the App settings screen puts its banner, header row, list and panel (`GameSettingsLayout` of DELOS for Android), stage
+/// pixels. The header row (``SettingsHeader``: the title block, the tabs and Reset all) starts at the settings family's top
+/// (``SettingsLayout/top(_:)``); the list and the panel keep the global settings' distances under it.
 enum GameSettingsLayout {
-    /// The header starts at the settings family's top (``SettingsLayout/top(_:)``: the content area under the status bar); the
-    /// banner reaches ``bannerBelowHead`` under it (its art fades out under the tabs), the tabs, the list and the panel keep their
-    /// distances under it (GameSettingsScreen.kt · GameSettingsLayout).
-    /// The header's height at interface size 1 is ``headHeight``; it grows where the title block needs more
-    /// (``headHeight(_:)``), and the tabs, the list, the panel and the banner move down by as much.
-    static let headHeight = 92.0
-    /// The header over the tab row: a breathing gap (Android `GameSettingsLayout.HEAD_TABS`; docs/DESIGN_SYSTEM.md "Breathing row")
-    /// resting at the focus air under the title block, opening while a TV's tab has the focus (the tab row moves down). Reset all is
-    /// centred on the header, so its focus edge keeps the focus air from the tabs without opening it.
-    static let headTabs = BreathingPair(before: nil, beforeSize: 0, after: TabFocus.look, afterSize: SettingsLayout.tabsHeight, gap: FocusSpacing.air)
-    static let headToTabs = headHeight + headTabs.rest
-    /// The banner reaches this far under the header's top (its art fades out under the tabs, 84 px under their top).
-    static let bannerBelowHead = headToTabs + 84
-    /// The custom-settings chip beside Reset all at rest, a breathing gap along the header: the chip gives way toward the name
-    /// while Reset all has the focus (Android `CHIP_TO_RESET`).
-    static let chipToReset = FocusSpacing.air
-    /// The title block: the eyebrow (Figtree at its own line, 1.2 em: figtree.ttf hhea), ``titleGap`` and the game's name (Unbounded).
-    static let eyebrowSize = 16.0, eyebrowLine = 1.2, titleGap = 4.0, nameSize = 46.0, nameLine = 1.35
-    /// The list's top edge under the header's (its top fade is 14 px) and the padding inside it.
-    /// The list's top edge under the header's (90 px under the tabs' top) and the padding inside it.
-    static let headToList = headToTabs + 90, listInnerTop = 30.0, listX = 132.0
+    /// The title block: the eyebrow (Figtree at its own line, 1.2 em: figtree.ttf hhea), ``titleGap`` and the game's name (Unbounded,
+    /// the header row's title size).
+    static let eyebrowSize = 16.0, eyebrowLine = 1.2, titleGap = 4.0, nameSize = SettingsHeaderLayout.titleSize, nameLine = 1.35
+    /// From the header row's bottom to the list's top edge, and the list's padding over its first row: its first row 44 px under
+    /// the row (compact 20), as in the global settings.
+    static let headToList = 14.0, listInnerTop = 30.0, compactListInnerTop = 20.0, listX = 132.0
     /// The list spans from ``listX`` to the panel's left edge (38 px short of it): the stage width less this, 1080 at 1920.
     static let listWidthLess = 840.0
-    static let headToPanel = headToTabs + 106
-    /// The compact stage: a shorter banner and ONE header row at the content area's top (the name, the 66 px tabs and the Reset all
-    /// circle); the list at full width starts where the row ends, its first row ``compactListInnerTop`` further down.
-    static let compactBannerBelowHead = 96.0, compactHeadHeight = 88.0, compactListInnerTop = 20.0
-    /// The app's name keeps at least this much of the compact header row; the tabs scroll in the rest.
+    /// The 520 px panel's top under the list's: level with the list's first row less the 14 px the global settings' list keeps.
+    static let panelBelowList = listInnerTop - 14
+    /// The banner reaches this far under the header row (its art fades out under the list's top); compact: a shorter banner.
+    static let bannerBelowHead = 84.0, compactBannerBelowHead = 8.0
+    /// The app's name keeps at least this much of the header row where the tabs need the room; the tabs scroll in the rest.
     static let titleMin = 240.0
 
     /// The padding above the list's first row.
@@ -785,29 +675,23 @@ enum GameSettingsLayout {
     static func headTop(_ stage: Stage) -> Double { SettingsLayout.top(stage) }
 
     /// The title block's height: the eyebrow's line, the gap and the name's line, both lines zoomed with the interface size
-    /// (Android `GameSettingsLayout.titleHeight`; here at the sizes ``Stage/tpx(_:)`` really draws, Apple TV's smallest text included).
+    /// (Android `GameSettingsLayout.TITLE_HEIGHT`; here at the sizes ``Stage/tpx(_:)`` really draws, Apple TV's smallest text included).
     static func titleHeight(_ stage: Stage) -> Double {
         stage.textStagePx(eyebrowSize) * eyebrowLine + stage.textStagePx(nameSize) * nameLine + titleGap
     }
 
-    /// The header's height: ``headHeight`` (compact ``compactHeadHeight``) or the title block's where that is taller.
-    static func headHeight(_ stage: Stage) -> Double { max(stage.compact ? compactHeadHeight : headHeight, titleHeight(stage)) }
+    /// The header row's height: the tab row's, or the title block's where that is taller.
+    static func headHeight(_ stage: Stage) -> Double { max(SettingsLayout.tabsHeight, titleHeight(stage)) }
 
-    /// How far the header grew past its base height; the tabs, the list, the panel and the banner move down by as much.
-    private static func growth(_ stage: Stage) -> Double { headHeight(stage) - (stage.compact ? compactHeadHeight : headHeight) }
-
-    /// The tab row's top on the taller shapes (compact: the tabs are in the header row).
-    static func tabsTop(_ stage: Stage) -> Double { headTop(stage) + headToTabs + growth(stage) }
+    /// The list's top edge, under the header row.
+    static func listTop(_ stage: Stage) -> Double { headTop(stage) + headHeight(stage) + (stage.compact ? 0 : headToList) }
 
     /// The 520 px panel's top on the taller shapes.
-    static func panelTop(_ stage: Stage) -> Double { headTop(stage) + headToPanel + growth(stage) }
+    static func panelTop(_ stage: Stage) -> Double { listTop(stage) + panelBelowList }
 
-    /// The list's top edge: under the header row (compact) or under the header and the tabs.
-    static func listTop(_ stage: Stage) -> Double { headTop(stage) + growth(stage) + (stage.compact ? compactHeadHeight : headToList) }
-
-    /// The banner's height: it holds the header (and the tabs on the taller shapes).
+    /// The banner's height: it holds the header row.
     static func bannerHeight(_ stage: Stage) -> Double {
-        headTop(stage) + growth(stage) + (stage.compact ? compactBannerBelowHead : bannerBelowHead)
+        headTop(stage) + headHeight(stage) + (stage.compact ? compactBannerBelowHead : bannerBelowHead)
     }
 }
 

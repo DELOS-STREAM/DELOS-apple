@@ -87,10 +87,14 @@ import Testing
         shell.press(.accept)
         #expect(shell.navigator.current == .settings)
         await shell.waitFor(SettingsScreen.initialFocus)
-        // From the first row Up reaches the Search pill, level with the title at the content area's top (SettingsLayout.top), then
-        // the navigation; Right goes on to Profile
+        // From the first row Up reaches the header row's search circle (the tabs are L1 / R1 and touch only), Down returns to the
+        // row, Up twice goes on to the navigation; Right goes on to Profile
         shell.press(.up)
-        #expect(shell.focused == "settings-search")
+        #expect(shell.focused == SettingsScreen.searchID)
+        shell.press(.down)
+        #expect(shell.focused == SettingsScreen.initialFocus)
+        shell.press(.up)
+        #expect(shell.focused == SettingsScreen.searchID)
         shell.press(.up)
         #expect(shell.focused == "nav-settings")
         shell.press(.right)
@@ -100,6 +104,22 @@ import Testing
         await shell.waitFor("change-avatar")
         shell.press(.back)
         #expect(shell.navigator.current == .home(hostID: hostID))
+    }
+
+    /// The PlayStation settings' header row: Up from the first row reaches the search circle, Down returns to the row.
+    @Test func upFromThePlayStationSettingsFirstRowReachesTheSearchCircle() async {
+        let shell = await library()
+        shell.navigator.push(.playStationSettings(ps5: true))
+        await shell.waitFor(PlayStationSettingsScreen.searchID)
+        // The Stream tab's first row, the list back at its top
+        let first = "list_resolution"
+        await shell.waitFor(first)
+        shell.focusItem(first)
+        _ = await shell.host.until { (shell.navigator.focus.registeredFrames[first]?.minY ?? 0) > 200 }
+        shell.press(.up)
+        #expect(shell.focused == PlayStationSettingsScreen.searchID)
+        shell.press(.down)
+        #expect(shell.focused == first)
     }
 
     @Test func pairingAndProfileEditingGoBackToWhereTheyWereOpenedFrom() async {
