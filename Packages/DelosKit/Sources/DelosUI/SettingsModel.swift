@@ -1288,13 +1288,24 @@ enum AboutSetting {
     static let deviceID = "about_device"
     static let welcomeID = "about_welcome"
     static let diagLogsID = "about_diag_logs"
+    /// Debug builds only: every first-use hint again without replaying the tutorial (NativeSettings.kt `about_hints_reset_debug`).
+    static let hintsResetID = "about_hints_reset_debug"
+
+    #if DEBUG
+    static let debugBuild = true
+    #else
+    static let debugBuild = false
+    #endif
 
     static var firstID: String { versionID }
 
     /// The app's version as the App Store shows it (`CFBundleShortVersionString`).
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
-    static func rows(_ tab: SettingsTab, version: String = version, diagnosticLogs: Bool = DiagLog.isEnabled) -> [SettingRow] {
+    static func rows(
+        _ tab: SettingsTab, version: String = version, diagnosticLogs: Bool = DiagLog.isEnabled, debug: Bool = debugBuild,
+        hintsReset: Bool = false
+    ) -> [SettingRow] {
         guard tab == .about else { return [] }
         // A product name: Android does not translate the section either
         let section = "Delos"
@@ -1318,7 +1329,12 @@ enum AboutSetting {
                 id: diagLogsID, tab: .about, section: L("settings_native_section_diagnostics"), icon: Symbols.diagnosticLogs,
                 label: L("settings_native_diag_logs_title"), value: .toggle(diagnosticLogs),
                 help: L("settings_native_diag_logs_description") + "\n\n" + L("help_about_diag_logs")),
-        ]
+        ] + (debug ? [
+            SettingRow(
+                id: hintsResetID, tab: .about, section: L("settings_native_section_diagnostics"), icon: Symbols.debug,
+                label: "Show first-use hints again", value: .action(label: hintsReset ? "Done" : "Reset"),
+                help: "Debug builds only: every first-use hint shows again the next time its screen opens."),
+        ] : [])
     }
 }
 
