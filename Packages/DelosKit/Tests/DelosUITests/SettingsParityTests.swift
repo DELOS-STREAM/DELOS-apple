@@ -132,14 +132,10 @@ import Testing
         let row = FocusSpacing.reach(size: SettingsLayout.rowMaxHeight, scale: 1.02, outset: 0, ring: 0, ringScales: false)
         // Rows share one gliding plate: the clear space, not the focus air (Android FocusSpacingTest `dense`)
         #expect(SettingsLayout.rowGap >= FocusSpacing.clearGap(reach: row))
-        // tvOS tabs side by side rest at the focus air and breathe (BreathingTests); the header over them breathes too
+        // tvOS tabs side by side rest at the focus air and breathe (BreathingTests)
         #expect(TabRowLayout.tvTabGap >= FocusSpacing.air)
-        #expect(SettingsLayout.titleToTabs - FocusSpacing.pillHeight == SettingsLayout.headerTabs.rest)
-        let pill = FocusSpacing.reach(
-            size: FocusSpacing.pillHeight, scale: FocusSpacing.pillScale, outset: FocusSpacing.pillRing, ring: FocusSpacing.pillRing, ringScales: true)
         let tab = FocusSpacing.reach(
             size: SettingsLayout.tabsHeight, scale: TabRowLayout.tabScale, outset: TabRowLayout.tabRing, ring: TabRowLayout.tabRing, ringScales: true)
-        #expect(SettingsLayout.headerTabs.rest + SettingsLayout.headerTabs.opening(1, 1) >= max(pill, tab) + FocusSpacing.air)
         #expect(SettingsLayout.tabsToList + 14 - SettingsLayout.tabsHeight >= 2 * tab + FocusSpacing.clearance)
         // The letter picker: dense keys (no growth, ring inside) reach nothing
         #expect(LetterPicker.gap >= FocusSpacing.clearGap(reach: 0))

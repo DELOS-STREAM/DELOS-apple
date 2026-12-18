@@ -271,11 +271,12 @@ enum SettingsSearch {
         }
     }
 
-    /// The rows whose texts contain every word of [query], in any order and case (`searchSettings`).
-    static func results(_ rows: [SettingRow], query: String, language: String) -> [SettingRow] {
+    /// The rows whose texts contain every word of [query], in any order and case (`searchSettings`); [place] names a row's tab (the
+    /// PlayStation settings' own tabs, `SettingsSearchEntry.place`).
+    static func results(_ rows: [SettingRow], query: String, language: String, place: (SettingRow) -> String = { $0.tab.label }) -> [SettingRow] {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         return rows.filter { row in
-            let tab = row.tab.label
+            let tab = place(row)
             let options: String
             if case .choice(_, let all, _) = row.value { options = all.joined(separator: " ") } else { options = "" }
             let terms = [options, aliases(row.id)].filter { !$0.isEmpty }.joined(separator: " ")
@@ -300,6 +301,8 @@ struct SettingsSearchView: View {
     let focus: FocusModel
     let navigator: Navigator
     @Binding var query: String
+    /// The name of a row's tab, shown and searched (the PlayStation settings name their own tabs).
+    var place: (SettingRow) -> String = { $0.tab.label }
     let onOpen: (SettingRow) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -325,7 +328,7 @@ struct SettingsSearchView: View {
     }
     static func resultID(_ id: String) -> String { "search-result-\(id)" }
 
-    private var results: [SettingRow] { SettingsSearch.results(rows, query: query, language: SettingsSearch.language) }
+    private var results: [SettingRow] { SettingsSearch.results(rows, query: query, language: SettingsSearch.language, place: place) }
     private var letters: [Character] { Array(L("settings_screen_search_letters")) }
 
     private func type(_ text: String) { query = String((query + text.lowercased()).prefix(SettingsSearch.maxLength)) }
@@ -623,7 +626,7 @@ struct SettingsSearchView: View {
                     ForEach(found) { item in
                         let result = SettingRow(
                             id: item.id, tab: item.tab, section: item.section, icon: item.icon, label: item.label,
-                            value: .action(label: nil), help: "", note: L("settings_screen_dot_join", item.tab.label, item.section))
+                            value: .action(label: nil), help: "", note: L("settings_screen_dot_join", place(item), item.section))
                         FocusItem(id: Self.resultID(item.id), model: focus, clickCue: .open, action: { onOpen(item) }) { focused in
                             SettingRowView(row: result, focused: focused)
                         }

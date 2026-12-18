@@ -305,6 +305,8 @@ private struct ArtworkContent: View, Equatable {
     @State private var tabsX = 0.0
     /// The compact toolbar's text widths (stage px) by key, for the Search pill's label (Android `rememberTextMeasurer`).
     @State private var textWidths: [String: Double] = [:]
+    /// The compact tabs' label widths (stage px), for their collapse rule (``SettingsHeaderLayout``).
+    @State private var tabLabelWidths: [ArtworkTab: Double] = [:]
 
     init(hostID: String, app: HostApp, focus: FocusModel, navigator: Navigator, actions: ShellActions) {
         self.hostID = hostID
@@ -374,13 +376,17 @@ private struct ArtworkContent: View, Equatable {
         let toolbarLit = focus.focused == AnyHashable(ArtworkScreen.searchID) || focus.focused == AnyHashable(ArtworkScreen.filterID)
         // The first row moves up by the opening while a toolbar pill has the focus (ArtworkScreen.kt:539-545, COMPACT_ROWS)
         ZStack(alignment: .leading) {
-            // 24 px from the chip to the L1 badge's visible edge; the tabs keep the chip CHIP_MIN (ArtworkScreen.kt:547-553)
+            // 24 px from the chip to the L1 badge's visible edge; the tabs keep the chip CHIP_MIN (ArtworkScreen.kt:547-553). They keep
+            // their labels and scroll; only a room too narrow for three of them shows icons (SettingsHeaderLayout)
+            let tabs = ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }
             TabRow(
-                tabs: ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }, selected: model.tab, focus: focus,
-                focusID: ArtworkScreen.tabID, collapse: true, left: margin + ArtworkLayout.chipMin + 24, right: stage.width - margin,
+                tabs: tabs, selected: model.tab, focus: focus, focusID: ArtworkScreen.tabID,
+                collapse: SettingsHeaderLayout.collapses(stage, room: contentWidth - 24 - ArtworkLayout.chipMin, tabs: tabs, labelWidths: tabLabelWidths),
+                left: margin + ArtworkLayout.chipMin + 24, right: stage.width - margin,
                 centred: false, onPlace: { tabsX = $0.x }) { select($0, sound: .select) }
                 .frame(height: stage.px(ArtworkLayout.tabsHeight))
                 .tvFocusSection()
+                .background(alignment: .topLeading) { TabLabelWidths(tabs: tabs, widths: $tabLabelWidths) }
             gameChip(compact: true)
                 .frame(width: stage.px(max(tabsX + ShoulderLabel.outset - 24 - margin, 0)))
                 .offset(x: stage.px(margin))

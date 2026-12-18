@@ -20,7 +20,8 @@ struct TabRow<ID: Hashable>: View {
     let focus: FocusModel
     /// The focus id of a tab (tvOS).
     let focusID: (ID) -> String
-    /// Only the selected tab keeps its label, so the whole row stays on a narrow stage (``SettingsLayout/fullTabsMinWidth``).
+    /// Only the selected tab keeps its label: where the room cannot show three labelled tabs even scrolling
+    /// (``SettingsHeaderLayout/collapses(room:tabWidths:)``).
     var collapse = false
     /// The content's edges in stage px (what a title or a button beside the row leaves): see ``TabRowLayout``.
     var left = SettingsLayout.titleX

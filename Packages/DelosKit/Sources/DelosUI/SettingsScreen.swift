@@ -245,56 +245,25 @@ struct SettingsScreen: View {
         let left = compact ? SettingsLayout.margin(stage) : SettingsLayout.margin(stage) + stage.safe.leading
         let right = compact ? SettingsLayout.margin(stage) : SettingsLayout.margin(stage) + stage.safe.trailing
         let bottom = SettingsLayout.bottom(stage)
-        let top = SettingsLayout.top(stage)
-        let tabsY = SettingsLayout.tabsY(stage)
         let listTop = SettingsLayout.listTop(stage)
-        let searchSize = SettingsLayout.searchSize(stage)
         return ZStack(alignment: .topLeading) {
-            // A compact stage drops the title: the status bar and the selected tab say where this is
-            if !compact {
-                Text(L("settings_screen_title"))
-                    .font(DelosFonts.unbounded(stage.tpx(46)))
-                    .foregroundStyle(colors.text.color)
-                    .offset(x: stage.px(left), y: stage.px(top))
-                // Kept the same distance from the right edge as at 1920 (x 1530), so a wider or narrower stage moves it with the edge;
-                // level with the title
-                FocusItem(id: Self.searchID, model: focus, clickCue: nil, action: openSearch) { focused in
-                    PillButton(label: L("settings_screen_search"), icon: Symbols.search, focused: focused)
-                }
-                .offset(x: stage.px(stage.width - 390 - stage.safe.trailing), y: stage.px(top))
-            }
-            SettingsTabs(
-                selected: tab, focus: focus, collapse: compact || stage.width < SettingsLayout.fullTabsMinWidth,
-                left: compact ? left : SettingsLayout.titleX,
-                right: compact ? stage.width - right - searchSize - SettingsLayout.searchGap : stage.width - SettingsLayout.titleX
-            ) { next in
-                // Choosing a tab moves the focus silently to its first row (Android `selectTab`), the same tab's too;
-                // on tvOS the tab's own click already sounded
-                #if os(tvOS)
-                select(next, sound: nil, intoRows: true)
-                #else
-                select(next, sound: .tab, intoRows: true)
-                #endif
-            }
-                .frame(height: stage.targetPx(66))
-                .frame(maxWidth: .infinity)
-                .tvFocusSection()
-                .offset(y: stage.px(tabsY))
-                // The header breathes (Android SettingsScreen.kt, "Breathing row"): the tab row moves down while the Search pill or a
-                // TV's tab has the focus, and gives way toward the start while the compact search circle has it
-                .breathingOffset(SettingsLayout.headerTabs, beforeLit: !compact && focus.focused == AnyHashable(Self.searchID),
-                                 afterLit: !compact && SettingsTabs.hasFocus(focus))
-                .breathingOffset(SettingsLayout.circleGive(searchSize, gap: SettingsLayout.searchGap), beforeLit: false,
-                                 afterLit: compact && focus.focused == AnyHashable(Self.searchID), axis: .horizontal, sign: -1)
+            // The header row (``SettingsHeader``): the title, the tabs and the search circle; the tabs give way while the circle has the focus
+            SettingsHeader(
+                tabs: SettingsTabs.specs, selected: tab, focus: focus, focusID: SettingsTabs.tabID,
+                buttonLit: focus.focused == AnyHashable(Self.searchID),
+                onSelect: { next in
+                    // Choosing a tab moves the focus silently to its first row (Android `selectTab`), the same tab's too;
+                    // on tvOS the tab's own click already sounded
+                    #if os(tvOS)
+                    select(next, sound: nil, intoRows: true)
+                    #else
+                    select(next, sound: .tab, intoRows: true)
+                    #endif
+                },
+                title: { HeaderTitle(text: L("settings_screen_title")) },
+                button: { SearchCircle(focus: focus, id: Self.searchID, action: openSearch) })
+                .offset(y: stage.px(SettingsLayout.top(stage)))
             if compact {
-                // The search is a glass circle flush with the content's right edge, level with the tabs
-                FocusItem(id: Self.searchID, model: focus, clickCue: nil, action: openSearch) { focused in
-                    CircleIconButton(icon: Symbols.search, focused: focused, size: searchSize)
-                }
-                .accessibilityLabel(L("settings_screen_search"))
-                .offset(
-                    x: stage.px(stage.width - right - searchSize),
-                    y: stage.px(tabsY + (SettingsLayout.tabsHeight - searchSize) / 2))
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
                 // where the dock leaves fewer than three whole rows the help stands beside the list, a row's value under its name where
                 // the two do not fit one line (SettingsFit, RowValueFit)
@@ -805,26 +774,27 @@ struct SectionHeading: View {
     }
 }
 
-/// The tabs of Settings (``TabRow``): the stream, audio, controls, appearance, covers, devices and about tabs that exist here.
-struct SettingsTabs: View {
-    let selected: SettingsTab
-    let focus: FocusModel
-    var collapse = false
-    var left = SettingsLayout.titleX
-    var right = Stage.designWidth - SettingsLayout.titleX
-    let onSelect: (SettingsTab) -> Void
+/// The tabs of Settings: the stream, audio, controls, appearance, covers, devices and about tabs that exist here (in the header
+/// row, ``SettingsHeader``).
+enum SettingsTabs {
+    static var specs: [TabSpec<SettingsTab>] { SettingsTab.availableCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) } }
 
     static func tabID(_ tab: SettingsTab) -> String { "tab-\(tab)" }
+}
 
-    /// Whether one of the tabs has the focus (only on tvOS, where they take it).
-    static func hasFocus(_ focus: FocusModel) -> Bool {
-        (focus.focused?.base as? String)?.hasPrefix("tab-") == true
-    }
+/// The search circle of a settings header (``SettingsHeader``): ``SettingsLayout/searchSize(_:)`` across, a focus item [id] of
+/// [focus] (Android `SearchCircle`).
+struct SearchCircle: View {
+    let focus: FocusModel
+    let id: String
+    let action: () -> Void
+    @Environment(\.stage) private var stage
 
     var body: some View {
-        TabRow(
-            tabs: SettingsTab.availableCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }, selected: selected, focus: focus,
-            focusID: Self.tabID, collapse: collapse, left: left, right: right, onSelect: onSelect)
+        FocusItem(id: id, model: focus, clickCue: nil, action: action) { focused in
+            CircleIconButton(icon: Symbols.search, focused: focused, size: SettingsLayout.searchSize(stage))
+        }
+        .accessibilityLabel(L("settings_screen_search"))
     }
 }
 
@@ -1228,25 +1198,14 @@ private struct SettingSlider: View {
     }
 }
 
-/// Where the settings screens put their title, tab row and list; the per-game screen reuses it 1:1. The vertical limits are the
-/// content area's (docs/DESIGN_SYSTEM.md L1–L2 of DELOS for Android; `SettingsScreen.kt · SettingsLayout`): the title (compact: the
-/// tab row) starts at its top, the list and the panel end at its bottom.
+/// Where the settings screens put their header row (``SettingsHeader``: the title, the tabs and the search circle) and list; the
+/// per-game screen reuses it 1:1. The vertical limits are the content area's (docs/DESIGN_SYSTEM.md L1–L2 of DELOS for Android;
+/// `SettingsScreen.kt · SettingsLayout`): the header row starts at its top, the list and the panel end at its bottom.
 enum SettingsLayout {
     static let titleX = 150.0
-    /// Under this stage width the labelled tabs do not fit: only the selected tab keeps its label.
-    static let fullTabsMinWidth = 1760.0
-    /// The header line (the title and the Search pill, 76 px, level with its top) over the tab row: a breathing gap (Android
-    /// `SettingsLayout.HEADER_TABS`; docs/DESIGN_SYSTEM.md "Breathing row"; owner, 2026-12-15, variant A) resting at the focus
-    /// air under the pill and opening while the pill (or a TV's focused tab) has the focus; the tab row moves down, the title
-    /// and the pill stay at the content area's top.
-    static let headerTabs = BreathingPair(before: FocusSpacing.pill, beforeSize: FocusSpacing.pillHeight, after: TabFocus.look,
-                                          afterSize: tabsHeight, gap: FocusSpacing.air)
-    /// From the title's top to the tab row's (the header line and ``headerTabs`` at rest), and from the tab row's top to the
-    /// list's (the list's own top padding of 14 px is the room to the tabs).
-    static let titleToTabs = FocusSpacing.pillHeight + headerTabs.rest, tabsToList = 106.0
-    /// A compact stage (small panels) drops the title: the side margin floor, the tab row at the content area's top and the list
-    /// this far under it.
-    static let compactMargin = Compact.margin, compactTabsToList = tabsHeight + 8
+    /// From the header row's top to the list's (the list's own top padding of 14 px is part of the room to the row); a compact
+    /// stage's side margin floor and its list closer under the row.
+    static let tabsToList = tabsHeight + 30, compactMargin = Compact.margin, compactTabsToList = tabsHeight + 8
     /// What a section's heading takes above its first row.
     static let sectionHeading = 44.0
     /// A compact row's height.
@@ -1267,28 +1226,22 @@ enum SettingsLayout {
     static func circleGive(_ size: Double, gap: Double) -> BreathingPair {
         BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: size, gap: gap)
     }
-    /// The tab row's distance under the title on a stage that is not compact.
-    static var wideTitleToTabs: Double { titleToTabs }
-
     /// The settings family's content area: the status bar above, the hint bar below.
     static func area(_ stage: Stage) -> ContentArea { stage.contentArea(.statusBar, .hintBar) }
 
-    /// The top of the title, level with the Search pill (and of the compact tab row, which has no title above it). The header holds
-    /// focusable pills (Search, Reset all, the compact circles, the tabs on a TV), so their focus reach is counted too (L3).
+    /// The top of the header row (``SettingsHeader``). The row holds focusable circles (Search, Reset all, the tabs on a TV), so
+    /// their focus reach is counted too (L3).
     static func top(_ stage: Stage) -> Double { area(stage).top + FocusSpacing.pillReach() }
 
-    /// The tab row's top: under the title, or at the content area's top on a compact stage.
-    static func tabsY(_ stage: Stage) -> Double { top(stage) + (stage.compact ? 0 : wideTitleToTabs) }
-
-    /// The list's top edge.
-    static func listTop(_ stage: Stage) -> Double { tabsY(stage) + (stage.compact ? compactTabsToList : tabsToList) }
+    /// The list's top edge, under the header row.
+    static func listTop(_ stage: Stage) -> Double { top(stage) + (stage.compact ? compactTabsToList : tabsToList) }
     /// The gap between two rows of a settings list (Settings, the per-app settings, the debug info, the search's results, the
     /// side menu), ``FocusSpacing``: the focused row's plate is the row grown by 1 % on every side
     /// (``SettingsPlateGeometry``) and its content lifts by 2 %, for rows up to ``rowMaxHeight`` (impact chips, or a note on
     /// two lines, at the 120 % interface scale).
     static let rowMaxHeight = 190.0, rowGap = 12.0
 
-    /// The compact search circle: the tab row's height scaled, a 64 px target at least.
+    /// The header's search circle (and per game Reset all): the tab row's height, scaled on a compact stage, a 64 px target at least.
     static func searchSize(_ stage: Stage) -> Double { max(tabsHeight * stage.compactScale, 64) }
     /// The list's edge fades; the compact list's are shorter, so the focused plate's glow ends above them.
     /// The fade at both ends of a settings list (Settings and its search results, per-app settings, the PlayStation settings, debug

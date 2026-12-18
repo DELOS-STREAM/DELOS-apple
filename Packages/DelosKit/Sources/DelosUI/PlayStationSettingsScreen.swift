@@ -35,6 +35,11 @@ struct PlayStationSettingsScreen: View {
     @State private var device: StreamDevice?
     /// The row focused first: the internet play switch after its sign-in screen, else the tab's first.
     @State private var startRow: String?
+    /// The search, as in Settings (Android `Screen.PsSettingsSearch`): its own focus while it is open, the query and the row to
+    /// return to.
+    @State private var searchFocus: FocusModel?
+    @State private var query = ""
+    @State private var focusBeforeSearch: AnyHashable?
 
     /// Where the settings return after internet play's sign-in screen (Android's `Screen.PsSettings` startTab and startRow):
     /// the Network tab and the switch.
@@ -83,48 +88,27 @@ struct PlayStationSettingsScreen: View {
         }
     }
     private var focused: SettingRow? { rows.first { AnyHashable($0.id) == focus.focused } }
+    static let searchID = "ps-settings-search"
+
     var body: some View {
-        let margin = SettingsLayout.margin(stage)
-        let left = stage.compact ? margin : margin + stage.safe.leading
-        let right = stage.compact ? margin : margin + stage.safe.trailing
-        let bottom = SettingsLayout.bottom(stage)
-        let top = SettingsLayout.listTop(stage)
-        ZStack(alignment: .topLeading) {
-            if !stage.compact {
-                Text(L("settings_screen_title")).font(DelosFonts.unbounded(stage.tpx(46))).foregroundStyle(colors.text.color)
-                    .offset(x: stage.px(left), y: stage.px(SettingsLayout.top(stage)))
-            }
-            // tvOS: the tabs and the list below are each a focus section across the stage, so Up and Down always find the other
-            TabRow(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" }, collapse: stage.compact, left: left, right: stage.width - right) { select($0) }
-                .tvFocusSection()
-                .offset(y: stage.px(SettingsLayout.tabsY(stage)))
-            // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
-            let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
-            VStack(spacing: stage.px(16)) {
-                HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
-                    list.environment(\.rowValueUnder, beside)
-                    if !stage.compact { help().frame(width: stage.px(SettingsFit.widePanel(stage.width))) }
-                    if beside { help(beside: true).frame(width: stage.px(SettingsFit.panelWidth(stage))) }
+        Group {
+            if let searchFocus {
+                // Every tab's rows; a result opens its tab on that row
+                let found = searchRows
+                SettingsSearchView(rows: found.map(\.row), focus: searchFocus, navigator: navigator, query: $query,
+                                   place: { row in tabs[found.first { $0.row.id == row.id }?.tab ?? 0].label }) { row in
+                    openResult(row, tab: found.first { $0.row.id == row.id }?.tab ?? tab)
                 }
-                if stage.compact && !beside {
-                    help().frame(height: stage.px(HelpDockLayout.height(stageHeight: stage.height,
-                        rowsTop: top, bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
-                }
-            }
-            .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
-            .tvFocusSection(alignment: .leading)
-            .offset(x: stage.px(left), y: stage.px(top))
-            if let popup, let row = rows.first(where: { $0.id == popup.id }) {
-                RowPopover(
-                    row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
-                    onPick: { index in pick(row, index) }, onClose: closePopup)
+            } else {
+                content
             }
         }
         .coordinateSpace(.named(Self.space))
-        .screenModal(popup?.focus)
+        .screenModal(searchFocus ?? popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onChange(of: HintKey(focus: focus.focused, popup: popup?.kind), initial: true) {
-            navigator.setHints(ScreenHints(adjustable: ShellHints.adjustable(focused), rowPopup: popup?.kind), from: focus)
+        .onChange(of: HintKey(focus: focus.focused, popup: popup?.kind, searching: searchFocus != nil), initial: true) {
+            navigator.setHints(ScreenHints(adjustable: searchFocus == nil && ShellHints.adjustable(focused), settingsSearch: searchFocus != nil,
+                                           rowPopup: popup?.kind), from: focus)
         }
         .task {
             if device == nil { device = .current }
@@ -149,6 +133,49 @@ struct PlayStationSettingsScreen: View {
             settings.set(SettingKey.frameGeneration.rawValue, form.settings.text(.frameGeneration))
         }
         .onDisappear { navigator.releaseInput(focus) }
+    }
+
+    /// Every tab's rows with the tab they are on, for the search.
+    private var searchRows: [(tab: Int, row: SettingRow)] {
+        tabs.indices.flatMap { index in rows(tab: index).map { (tab: index, row: $0) } }
+    }
+
+    private var content: some View {
+        let margin = SettingsLayout.margin(stage)
+        let left = stage.compact ? margin : margin + stage.safe.leading
+        let right = stage.compact ? margin : margin + stage.safe.trailing
+        let bottom = SettingsLayout.bottom(stage)
+        let top = SettingsLayout.listTop(stage)
+        return ZStack(alignment: .topLeading) {
+            // "Settings", as on PC; the header row (``SettingsHeader``) with the search circle. tvOS: the tabs and the list below are
+            // each a focus section across the stage, so Up and Down always find the other
+            SettingsHeader(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" },
+                           buttonLit: focus.focused == AnyHashable(Self.searchID), onSelect: { select($0) },
+                           title: { HeaderTitle(text: L("settings_screen_title")) },
+                           button: { SearchCircle(focus: focus, id: Self.searchID, action: openSearch) })
+                .offset(y: stage.px(SettingsLayout.top(stage)))
+            // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
+            let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
+            VStack(spacing: stage.px(16)) {
+                HStack(alignment: .top, spacing: stage.px(beside ? SettingsFit.panelGap : 36)) {
+                    list.environment(\.rowValueUnder, beside)
+                    if !stage.compact { help().frame(width: stage.px(SettingsFit.widePanel(stage.width))) }
+                    if beside { help(beside: true).frame(width: stage.px(SettingsFit.panelWidth(stage))) }
+                }
+                if stage.compact && !beside {
+                    help().frame(height: stage.px(HelpDockLayout.height(stageHeight: stage.height,
+                        rowsTop: top, bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
+                }
+            }
+            .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
+            .tvFocusSection(alignment: .leading)
+            .offset(x: stage.px(left), y: stage.px(top))
+            if let popup, let row = rows.first(where: { $0.id == popup.id }) {
+                RowPopover(
+                    row: row, kind: popup.kind, focus: popup.focus, anchor: rowFrames[row.id] ?? .zero, slider: popup.slider,
+                    onPick: { index in pick(row, index) }, onClose: closePopup)
+            }
+        }
     }
     private var list: some View {
         // Worked out once per body; a heading opens each section (PsSettingsScreen.kt:160-166). The list is Settings' own
@@ -227,9 +254,15 @@ struct PlayStationSettingsScreen: View {
         if let first = rows.first { focus.focus(first.id) }
     }
     private func capture(_ command: MenuCommand) -> Bool {
+        if let searchFocus { return captureSearch(command, searchFocus) }
         if let popup { popup.capture(command, navigator: navigator, feedback: layers?.feedback, close: closePopup); return true }
         switch command {
         case .previousTab, .nextTab: select(tab + (command == .nextTab ? 1 : -1)); return true
+        case .toastAction:
+            // Y opens the search, as in Settings, unless the toast that is shown has its own action
+            guard toasts?.current?.action == nil else { return false }
+            openSearch()
+            return true
         case .left, .right:
             guard let focused else { return false }
             // A disabled row takes the arrows without changing; a held arrow speeds a slider up, as in Settings
@@ -245,6 +278,47 @@ struct PlayStationSettingsScreen: View {
             return true
         default: return false
         }
+    }
+
+    // MARK: Search
+
+    /// Y, or the search circle: the field, the letter picker and the rows of every tab (Android `Screen.PsSettingsSearch`); the
+    /// row focused now is kept for the way back.
+    private func openSearch() {
+        layers?.feedback?.play(.open)
+        query = ""
+        focusBeforeSearch = focus.focused
+        searchFocus = FocusModel(initial: AnyHashable(SettingsSearchView.initialFocus))
+    }
+
+    /// The commands while the search is open: B goes back to the row it was opened from, the focus has the rest; typing in the
+    /// field takes the keys (Settings' `captureSearch`).
+    private func captureSearch(_ command: MenuCommand, _ searchFocus: FocusModel) -> Bool {
+        if navigator.isEditingText {
+            if command == .back { navigator.isEditingText = false }
+            return true
+        }
+        switch command {
+        case .back:
+            layers?.feedback?.play(.back)
+            self.searchFocus = nil
+            if let row = focusBeforeSearch { focus.focus(row) }
+        case .accept:
+            guard !navigator.swallowsAccept() else { break }
+            if let feedback = layers?.feedback { feedback.activate(searchFocus.acceptCue) { searchFocus.handle(.accept) } } else { searchFocus.handle(.accept) }
+        case .up, .down, .left, .right:
+            if searchFocus.handle(command) { layers?.feedback?.play(.move) }
+        case .previousTab, .nextTab, .previousSubTab, .nextSubTab, .menu, .options, .toastAction, .mute:
+            break
+        }
+        return true
+    }
+
+    /// A result: its tab opens with the focus on that row.
+    private func openResult(_ row: SettingRow, tab next: Int) {
+        tab = next
+        searchFocus = nil
+        focus.focus(AnyHashable(row.id))
     }
 
     /// A or a click: a switch flips, a choice or a slider steps on.
@@ -299,6 +373,7 @@ struct PlayStationSettingsScreen: View {
     private struct HintKey: Equatable {
         let focus: AnyHashable?
         let popup: RowPopupKind?
+        let searching: Bool
     }
     private func change(_ row: SettingRow, _ direction: Int) {
         guard row.enabled else { return }

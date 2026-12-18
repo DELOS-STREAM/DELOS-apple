@@ -1,0 +1,152 @@
+import SwiftUI
+
+/// The header row of the settings family (Settings, the PlayStation settings, the per-app settings; owner, 2026-12-18; Android
+/// `screens/SettingsHeader.kt · SettingsHeaderLayout`): ONE row at the content area's top (``SettingsLayout/top(_:)``) with the
+/// screen's title flush with the content's left edge, the tab row in the middle and a round button (Search; per app Reset all)
+/// flush with the content's right edge. The tabs keep their labels; a row wider than its room scrolls in it, and only a room too
+/// narrow to show ``minVisibleTabs`` whole labelled tabs shows the unselected ones as icons (``collapses(room:tabWidths:)``).
+enum SettingsHeaderLayout {
+    /// The title on the row (Unbounded SemiBold): smaller than the old 46 px title over the tabs.
+    static let titleSize = 34.0
+    /// Between the title's end and the L1 badge's visible edge.
+    static let titleGap = 32.0
+    /// A scrolling row shows at least this many whole labelled tabs; a narrower room collapses the unselected tabs to their icons.
+    static let minVisibleTabs = 3
+    /// A tab's own padding at each end and between its icon, label and count (``TabRow``'s pill); the padding scales with a
+    /// compact stage.
+    static let tabPad = 25.0, tabContentGap = 14.0
+
+    /// The count beside a tab's label: 9 px at each side of 16 px bold digits (about 10 px each).
+    static func badgeWidth(_ count: Int) -> Double { count <= 0 ? 0 : 18 + 10 * Double(String(count).count) }
+
+    /// The width of a labelled tab (stage px) whose label is [labelWidth] wide, with the room ``TabRow`` keeps around it.
+    static func tabWidth(_ stage: Stage, labelWidth: Double, icon: Bool, badge: Int) -> Double {
+        let caller = (stage.compact ? TabRowLayout.compactTabGap : TabRowLayout.tabGap) * stage.compactScale
+        let count = badgeWidth(badge)
+        return caller + 2 * tabPad * stage.compactScale + (icon ? SettingsLayout.tabIcon + tabContentGap : 0) + labelWidth
+            + (count > 0 ? tabContentGap + count : 0)
+    }
+
+    /// Whether a row of labelled tabs [tabWidths] wide shows its unselected tabs as icons alone: only where its [room] (stage px,
+    /// between the title and the button) is too narrow to show ``minVisibleTabs`` of them even while it scrolls.
+    static func collapses(room: Double, tabWidths: [Double]) -> Bool {
+        tabWidths.count > minVisibleTabs && room < Double(minVisibleTabs) * tabWidths.reduce(0, +) / Double(tabWidths.count)
+    }
+
+    /// ``collapses(room:tabWidths:)`` for [tabs] whose labels are [labelWidths] wide (``TabLabelWidths``).
+    static func collapses<ID: Hashable>(_ stage: Stage, room: Double, tabs: [TabSpec<ID>], labelWidths: [ID: Double]) -> Bool {
+        collapses(room: room, tabWidths: tabs.map { tabWidth(stage, labelWidth: labelWidths[$0.id] ?? 0, icon: $0.icon != nil, badge: $0.badge) })
+    }
+
+    /// The content's left and right edges' distances from the stage's sides: the margin, and on a stage that is not compact the
+    /// safe area too.
+    static func edges(_ stage: Stage) -> (left: Double, right: Double) {
+        let margin = SettingsLayout.margin(stage)
+        return stage.compact ? (margin, margin) : (margin + stage.safe.leading, margin + stage.safe.trailing)
+    }
+
+    /// The room the tabs get between a title [titleWidth] wide and a button [buttonWidth] wide (0: none) on [stage].
+    static func tabsRoom(_ stage: Stage, titleWidth: Double, buttonWidth: Double) -> Double {
+        let e = edges(stage)
+        return stage.width - e.left - e.right - titleWidth - titleGap - (buttonWidth > 0 ? buttonWidth + SettingsLayout.searchGap : 0)
+    }
+}
+
+/// A settings screen's title on its header row (``SettingsHeaderLayout/titleSize``, one line).
+struct HeaderTitle: View {
+    let text: String
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        Text(text).font(DelosFonts.unbounded(stage.tpx(SettingsHeaderLayout.titleSize))).foregroundStyle(colors.text.color).lineLimit(1)
+    }
+}
+
+/// The settings family's header row (``SettingsHeaderLayout``; Android `SettingsHeader`), [height] high: [title] at the content's
+/// left edge (it keeps its whole width, or at most [titleKeeps] stage px where the tabs need the room: an app's name), the [tabs]
+/// placed by ``TabRowLayout`` between it and [button] (centred on the stage while that leaves them in their room, else flush
+/// against the button; scrolling where wider), and [button] (``SettingsLayout/searchSize(_:)`` across) flush with the content's
+/// right edge. A breathing row: while the button has the focus ([buttonLit]) the tabs give way toward the start
+/// (``SettingsLayout/circleGive(_:gap:)``).
+struct SettingsHeader<ID: Hashable, Title: View, Button: View>: View {
+    let tabs: [TabSpec<ID>]
+    let selected: ID
+    let focus: FocusModel
+    let focusID: (ID) -> String
+    var height = SettingsLayout.tabsHeight
+    var titleKeeps = Double.infinity
+    var buttonLit = false
+    let onSelect: (ID) -> Void
+    @ViewBuilder let title: () -> Title
+    @ViewBuilder let button: () -> Button
+    @Environment(\.stage) private var stage
+    /// The title's and the labels' own widths (stage px), measured: the room and the collapse rule are worked out from them.
+    @State private var titleWidth = 0.0
+    @State private var labelWidths: [ID: Double] = [:]
+    /// The tab row's x (stage px), for the title that takes what the row leaves.
+    @State private var tabsX = 0.0
+
+    var body: some View {
+        let edges = SettingsHeaderLayout.edges(stage)
+        let size = SettingsLayout.searchSize(stage)
+        let kept = min(titleWidth, titleKeeps)
+        let left = edges.left + kept + SettingsHeaderLayout.titleGap
+        let right = stage.width - edges.right - size - SettingsLayout.searchGap
+        let collapse = SettingsHeaderLayout.collapses(stage, room: right - left, tabs: tabs, labelWidths: labelWidths)
+        // The title has what the placed row leaves it, never less than it keeps (a row may overhang its room by TabRowLayout.overhang)
+        let titleRoom = max(kept, tabsX + ShoulderLabel.outset - SettingsHeaderLayout.titleGap - edges.left)
+        ZStack(alignment: .leading) {
+            TabRow(tabs: tabs, selected: selected, focus: focus, focusID: focusID, collapse: collapse, left: left, right: right,
+                   onPlace: { tabsX = $0.x }, onSelect: onSelect)
+                .frame(height: stage.targetPx(SettingsLayout.tabsHeight))
+                .tvFocusSection()
+                .breathingOffset(SettingsLayout.circleGive(size, gap: SettingsLayout.searchGap), beforeLit: false, afterLit: buttonLit,
+                                 axis: .horizontal, sign: -1)
+            title()
+                .frame(width: stage.px(titleRoom), alignment: .leading)
+                .offset(x: stage.px(edges.left))
+            button()
+                .offset(x: stage.px(stage.width - edges.right - size))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: stage.px(height))
+        .background(alignment: .topLeading) { measures }
+    }
+
+    /// The title and the labels at their own widths, unseen.
+    private var measures: some View {
+        ZStack(alignment: .topLeading) {
+            title()
+                .fixedSize()
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { titleWidth = $0 / stage.px(1) }
+                .opacity(0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            TabLabelWidths(tabs: tabs, widths: $labelWidths)
+        }
+    }
+}
+
+/// The labels of [tabs] at their own widths, unseen: their widths (stage px) into [widths], for
+/// ``SettingsHeaderLayout/collapses(_:room:tabs:labelWidths:)`` (Android `rememberTabWidths`).
+struct TabLabelWidths<ID: Hashable>: View {
+    let tabs: [TabSpec<ID>]
+    @Binding var widths: [ID: Double]
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(tabs) { tab in
+                Text(tab.label)
+                    .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabLabel), .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .onGeometryChange(for: Double.self) { $0.size.width } action: { widths[tab.id] = $0 / stage.px(1) }
+            }
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

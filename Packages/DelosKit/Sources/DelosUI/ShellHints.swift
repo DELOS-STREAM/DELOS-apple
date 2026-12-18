@@ -173,7 +173,9 @@ enum ShellHints {
         case .pair, .playStationInternetSignIn: return [select, back] + optionsHint
         case .pin, .pairCode: return [hint(.east, L("shell_hint_cancel"))]
         case .playStationSettings:
-            return adjustHint + tabs + [hint(.south, L("shell_hint_change")), back]
+            // The search as in Settings (Android `Screen.PsSettingsSearch`)
+            if c.screenHints.settingsSearch { return [select, back] }
+            return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change")), back]
         case .stream, .playStationStream:
             return c.screenHints.streamResult
                 ? [select, hint(.east, L("shell_hint_back_to_library"), short: L("shell_hint_back"))] : []

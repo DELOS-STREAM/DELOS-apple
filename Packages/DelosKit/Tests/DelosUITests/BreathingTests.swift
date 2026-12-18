@@ -181,7 +181,7 @@ import Testing
             ("stream result details", StreamResultLayout.details), ("problem card rows", ProblemOfferLayout.rows),
             ("search field to keys", LetterPicker.fieldToKeys), ("search field to keys, compact", LetterPicker.compactFieldToKeys),
             ("keys to pills", LetterPicker.keysToPills), ("search circles, compact", LetterPicker.compactCircles),
-            ("artwork sheet header", ArtworkLayout.sheetHeader), ("settings header and tabs", SettingsLayout.headerTabs),
+            ("artwork sheet header", ArtworkLayout.sheetHeader),
             ("overview buttons over the stats", BreathingPair(before: OverviewSpacing.buttonLook, beforeSize: OverviewSpacing.buttonHeight,
                                                               after: nil, afterSize: 0, gap: OverviewSpacing.headerGap)),
             ("tags or ratings over the overview buttons", BreathingPair(before: nil, beforeSize: 0, after: OverviewSpacing.buttonLook,
