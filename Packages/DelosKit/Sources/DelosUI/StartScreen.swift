@@ -27,6 +27,8 @@ struct StartScreen: View {
     @State private var swipeRefused = false
     /// A swipe let go is settling on its page.
     @State private var swipeSettling = false
+    /// A tablet's card follows the circle the focus is on (a PC's id or "pair"); the pill keeps the last one (Android `cardKey`).
+    @State private var cardKey: String?
 
     init(focus: FocusModel, profile: Profile?, defaultPC: String?, actions: ShellActions,
          onPC: @escaping @MainActor (HostRecord) -> Void, onPair: @escaping @MainActor () -> Void,
@@ -116,6 +118,7 @@ struct StartScreen: View {
             actions.navigator.releaseInput(focus)
         }
         .onChange(of: initialPC) { _, next in if !playStation.active { focus.focus(next) } }
+        .onChange(of: focus.focused) { _, focused in if let key = Self.cardKey(focused) { cardKey = key } }
         .task { await hosts.refreshPaired() }
     }
 
@@ -221,6 +224,13 @@ struct StartScreen: View {
     /// The start screen's heading on both sides.
     static func title(_ name: String?) -> String { name.map { L("devices_start_greeting", $0) } ?? L("devices_start_welcome") }
 
+    /// The tablet card's key for a focus id: a PC circle's PC id, "pair" on "Pair a new PC"; nil elsewhere (the card stays).
+    nonisolated static func cardKey(_ focused: AnyHashable?) -> String? {
+        guard let id = focused as? String else { return nil }
+        if id == "pair" { return id }
+        return id.hasPrefix("pc-") ? String(id.dropFirst(3)) : nil
+    }
+
     private var circles: some View {
         let paired = hosts.startOrder
         let pcSide = Self.pcSide(paired, defaultPC: defaultPC)
@@ -230,10 +240,12 @@ struct StartScreen: View {
             CircleRow(beside: plan.beside) {
                 ForEach(Array(paired.enumerated()), id: \.element.id) { index, host in
                     let item = pcSide.items[index]
+                    // Keyed by the PC (the ForEach's id): when the order changes (a PC comes online), a circle's state and
+                    // callbacks stay its PC's (DeviceScreens.kt · StartScreen)
                     FocusItem(id: Self.pcID(host.id), model: focus, menu: { actions.startMenu(host.id) }, action: { onPC(host) }) { focused in
                         CircleItem(
                             icon: Symbols.desktopWindows, label: item.label, meta: item.meta, metaDot: item.metaDot,
-                            selected: host.id == defaultPC, labelGap: CircleRowLayout.labelGap(plan.fit.side),
+                            selected: host.id == defaultPC, width: plan.item, labelGap: CircleRowLayout.labelGap(plan.fit.side),
                             beside: plan.fit.beside, scale: plan.scale, focused: focused
                         )
                     }
@@ -241,7 +253,7 @@ struct StartScreen: View {
                 }
                 FocusItem(id: "pair", model: focus, action: onPair) { focused in
                     CircleItem(
-                        icon: Symbols.addDevice, label: pcSide.items.last!.label, meta: pcSide.items.last!.meta,
+                        icon: Symbols.addDevice, label: pcSide.items.last!.label, meta: pcSide.items.last!.meta, width: plan.item,
                         labelGap: CircleRowLayout.labelGap(plan.fit.side), beside: plan.fit.beside, scale: plan.scale, focused: focused
                     )
                 }
@@ -257,8 +269,100 @@ struct StartScreen: View {
                     PillButton(label: pcSide.pill, icon: Symbols.settings, focused: focused)
                 }
             }
+        } card: { cover in
+            StartPcCard(key: Self.cardKey(focus.focused) ?? cardKey ?? paired.first?.id ?? "pair", paired: paired, cover: cover,
+                        actions: actions)
         }
     }
+}
+
+/// A tablet start screen's card about the focused PC ([key]: an id of [paired]; owner, 2026-12-18, #306; prototype
+/// `build/tablet-proto/start.html`, B; `DeviceScreens.kt · StartPcCard`): its state, name and address; the games last played on it
+/// (``ShellActions/recentApps(hostID:count:)``, their covers); the video the profile streams at (its resolution, frame rate, codec
+/// and HDR: DELOS keeps stream settings per profile, not per PC). On "Pair a new PC" how pairing goes. ``StartFit/cardHeight(_:)``
+/// high (covers [cover] high) for every PC; it crossfades as the focus moves.
+struct StartPcCard: View {
+    let key: String
+    let paired: [HostRecord]
+    let cover: Double
+    let actions: ShellActions
+    @Environment(HostStore.self) private var hosts
+    @Environment(\.stage) private var stage
+    @Environment(\.delosColors) private var colors
+    @Environment(\.reducedMotion) private var reduced
+
+    var body: some View {
+        ZStack {
+            content(paired.first { $0.id == key }).id(key).transition(.opacity)
+        }
+        .animation(.easeInOut(duration: reduced ? Motion.fade / 1000 : 0.28), value: key)
+        .task(id: key) {
+            // The PC's game list as this session loaded it; an online PC's is asked for when none is (Android reads its cached list)
+            guard let shown = paired.first(where: { $0.id == key }), shown.reachability == .online, hosts.apps[shown.id] == nil else { return }
+            _ = try? await hosts.loadApps(shown.id)
+        }
+    }
+
+    @ViewBuilder private func content(_ shown: HostRecord?) -> some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(34), style: .continuous)
+        HStack(alignment: .top, spacing: stage.px(48)) {
+            if let shown {
+                section(shown.reachability == .online ? L("devices_status_online")
+                        : shown.macAddress != nil ? L("devices_status_asleep") : L("devices_status_offline")) {
+                    title(shown.name)
+                    if let address = shown.activeAddress ?? shown.localAddress ?? shown.manualAddress ?? shown.remoteAddress {
+                        line(address.host)
+                    }
+                }
+                .frame(maxWidth: stage.px(420), alignment: .leading)
+                let recent = actions.recentApps(hostID: shown.id, count: 4)
+                if !recent.isEmpty {
+                    divider
+                    section(L("home_badge_last_played")) {
+                        HStack(spacing: stage.px(18)) {
+                            ForEach(recent, id: \.id) { app in
+                                CardArt(hostID: shown.id, app: app, plays: false)
+                                    .frame(width: stage.px(cover * 2 / 3), height: stage.px(cover))
+                                    .clipShape(RoundedRectangle(cornerRadius: stage.px(16), style: .continuous))
+                            }
+                        }
+                    }
+                }
+                divider
+                section(L("settings_section_video")) { ForEach(actions.videoLines(), id: \.self) { line($0) } }
+            } else {
+                section(L("devices_pair_new")) {
+                    title(L("pairing_pc_with_pin"))
+                    line(L("pairing_pin_note"), lines: 2)
+                }
+                .frame(width: stage.px(640), alignment: .leading)
+            }
+        }
+        .padding(.horizontal, stage.px(44))
+        .padding(.vertical, stage.px(StartFit.cardPad))
+        .frame(height: stage.px(StartFit.cardHeight(cover)), alignment: .top)
+        .background { OverviewCard() }
+        .clipShape(shape)
+    }
+
+    /// One part of the card: its [eyebrow] over its content, ``StartFit/cardGap`` apart.
+    private func section(_ eyebrow: String, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(StartFit.cardGap)) {
+            Eyebrow(text: eyebrow.uppercased(), color: colors.text3).frame(height: stage.px(StartFit.cardEyebrow), alignment: .leading)
+            content()
+        }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text).font(DelosFonts.unbounded(stage.tpx(30), .semibold)).foregroundStyle(colors.text.color).lineLimit(1)
+    }
+
+    private func line(_ text: String, lines: Int = 1) -> some View {
+        Text(text).font(DelosFonts.figtree(stage.tpx(24), .semibold)).foregroundStyle(colors.text2.color).lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var divider: some View { colors.line.color.frame(width: stage.px(1)).frame(maxHeight: .infinity) }
 }
 
 extension DelosRoot {
@@ -388,7 +492,8 @@ struct StartPill<Pill: View>: View {
                     .staggerEntrance(index: min(place + 1, Motion.staggerCap))
                     .allowsHitTesting(false)
             }
-            .frame(height: fit?.layout == .today ? nil : stage.px(FocusSpacing.pillHeight + StartBlock.noticeGap + (plan?.notice ?? 0)),
+            .frame(height: fit?.layout == .today ? nil
+                       : stage.px(FocusSpacing.pillHeight + (fit?.noticeGap ?? StartBlock.noticeGap) + (plan?.notice ?? 0)),
                    alignment: .top)
         }
     }
@@ -477,6 +582,12 @@ struct StartPlan: Equatable {
     /// The circles' scale: today's 220 px circle on this stage or a variant's beside its label (Android `StartPlan.scale`).
     var scale: Double { fit.side / CircleRowLayout.bigCircle }
 
+    /// A tablet's column (``StartFit/Layout/tablet``): the circles grown, the card of the focused PC under them.
+    var tablet: Bool { fit.layout == .tablet }
+
+    /// A tablet's item width around its grown circle (``StartFit/tabletItem(_:)``); nil: the item's own.
+    var item: Double? { tablet ? StartFit.tabletItem(fit.side) : nil }
+
     /// The circles' side when their labels stand beside them, else nil.
     var beside: Double? { fit.beside ? fit.side : nil }
 }
@@ -485,15 +596,24 @@ struct StartPlan: Equatable {
 /// `build/audit-protos/start`, variant B): the [heading], the [circles] and the [pill], in the layout ``StartFit`` picks from both
 /// [sides]' parts measured as drawn, so the PC and the PlayStation side always take the same one and stand level (#179). Today's
 /// centred column where it fits; else the labels beside the circles in a column centred in the content area (a compact stage:
-/// under the PC | PlayStation switch), which never scrolls; the last resort scrolls.
-struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
+/// under the PC | PlayStation switch), which never scrolls; the last resort scrolls. A tablet's column (``StartFit/Layout/tablet``)
+/// holds the [card] of the focused PC between the circles and the pill (its covers' height given); a side without one keeps its
+/// room, so both sides stand level.
+struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardView: View>: View {
     let title: String
     let sides: [StartSide]
     @ViewBuilder let heading: (StartPlan) -> HeadingView
     @ViewBuilder let circles: (StartPlan) -> CirclesView
     @ViewBuilder let pill: (StartPlan) -> PillView
+    @ViewBuilder let card: (Double) -> CardView
     @State private var measured: [Part: CGSize] = [:]
     @Environment(\.stage) private var stage
+
+    init(title: String, sides: [StartSide], @ViewBuilder heading: @escaping (StartPlan) -> HeadingView,
+         @ViewBuilder circles: @escaping (StartPlan) -> CirclesView, @ViewBuilder pill: @escaping (StartPlan) -> PillView,
+         @ViewBuilder card: @escaping (Double) -> CardView) {
+        self.title = title; self.sides = sides; self.heading = heading; self.circles = circles; self.pill = pill; self.card = card
+    }
 
     private enum Part: Hashable { case heading, status, below, beside, pill, notice, noticeBeside }
 
@@ -520,7 +640,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
         let parts = StartFit.Parts(heading: Double(heading.height), status: Double(status.height), below: Double(below.height), beside: Double(beside.height),
                                    notice: Double(notice.height), noticeBeside: Double(noticeBeside.height))
         let fit = StartFit.choose(parts, StartFit.Stage(compact: stage.compact, compactScale: stage.compactScale,
-                                                        area: SettingsLayout.area(stage).height))
+                                                        area: SettingsLayout.area(stage).height, width: stage.width))
         return StartPlan(fit: fit, notice: parts.notice, noticeBeside: parts.noticeBeside, noticeWidth: noticeWidth)
     }
 
@@ -547,6 +667,18 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
             }
             .focusable(false)
             .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 0))
+            .contentAreaPadding()
+            .entranceScope()
+        case .tablet:
+            // The column's gap (a tablet's notice keeps it too), the card of the focused PC, the pill; it never scrolls
+            VStack(spacing: 0) {
+                heading(plan)
+                circles(plan).padding(.top, stage.px(fit.gapTop)).padding(.bottom, stage.px(fit.noticeGap))
+                card(fit.cardCover).frame(height: stage.px(StartFit.cardHeight(fit.cardCover)))
+                pill(plan).padding(.top, stage.px(fit.gapPill))
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentAreaPadding()
             .entranceScope()
         case .beside, .besideSmall, .besideNotice:
@@ -619,6 +751,14 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View>: View {
             .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width / k, height: $0.size.height / k) } action: {
                 measured[part] = $0
             }
+    }
+}
+
+extension StartColumn where CardView == EmptyView {
+    /// A side without a card (the PlayStation side): a tablet's column keeps its room, so both sides stand level.
+    init(title: String, sides: [StartSide], @ViewBuilder heading: @escaping (StartPlan) -> HeadingView,
+         @ViewBuilder circles: @escaping (StartPlan) -> CirclesView, @ViewBuilder pill: @escaping (StartPlan) -> PillView) {
+        self.init(title: title, sides: sides, heading: heading, circles: circles, pill: pill) { _ in EmptyView() }
     }
 }
 

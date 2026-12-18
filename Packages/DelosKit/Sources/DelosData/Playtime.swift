@@ -1,3 +1,4 @@
+import DelosHost
 import Foundation
 
 /// What is recorded of one app (`Playtime` of DELOS for Android): the summed connected time and when time was last
@@ -142,6 +143,13 @@ public struct PlayedGames: Sendable {
     public func remove(profile: String) {
         let prefix = "played.\(profile)."
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) { defaults.removeObject(forKey: key) }
+    }
+
+    /// The games of [apps] last started (by [played]), the most recent first, at most [count] and none of the [hidden] ones (the
+    /// start screen's card of the focused PC on a tablet; `PcRepository.recentApps` of DELOS for Android): empty where nothing
+    /// was played.
+    public static func recent(_ apps: [HostApp], played: [Int: Date], hidden: Set<Int>, count: Int) -> [HostApp] {
+        Array(apps.filter { played[$0.id] != nil && !hidden.contains($0.id) }.sorted { played[$0.id]! > played[$1.id]! }.prefix(count))
     }
 
     /// [ids] (the PC's order) with the running game first, then the played ones from the most recent.

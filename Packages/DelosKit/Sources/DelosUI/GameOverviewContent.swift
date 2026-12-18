@@ -277,6 +277,17 @@ enum OverviewNavigation {
     /// under the status bar (it rested a fixed 132 px under the top).
     static func sectionAnchor(_ stage: Stage) -> Double { stage.contentArea(.statusBar, .hintBar).top }
 
+    /// The margin a revealed item keeps from the view's edges (OverviewNav.kt `OverviewScroll.ELEMENT_MARGIN`).
+    static let elementMargin = 160.0
+
+    /// The scroll that shows an item from [start] to [end] in a view [view] high scrolled to [current], [margin] from its edges,
+    /// moving as little as it must (OverviewNav.kt `OverviewScroll.reveal`; a tablet's band under the header).
+    static func reveal(current: Double, start: Double, end: Double, view: Double, margin: Double) -> Double {
+        if start - margin < current { return start - margin }
+        if end + margin > current + view { return end + margin - view }
+        return current
+    }
+
     /// Where the page scrolls to for an item of [section] whose top is [sectionTop] and height [sectionHeight] (page
     /// pixels), the item itself at [itemTop]/[itemHeight], in a viewport [viewport] high: the header scrolls the page
     /// back to its top; a section taller than the viewport reveals the item with a margin; any other comes to rest [anchor]
@@ -539,6 +550,8 @@ enum OverviewSize {
     static let roundSettings = 86.0
     /// The header box: the stage less this, the cue 18 above its bottom.
     static let headerRoom = 160.0
+    /// The cue's room under the header: 24 above its 19 px line, the 18 under it and 24 more (GameOverview.kt `CUE_ROOM`).
+    static let cueRoom = 24 + 19 * 1.2 + 18 + 24
     static let aboutSummaryMin = 640.0
     static let factsW = 560.0
     static let factsStackedMax = 760.0
@@ -548,6 +561,15 @@ enum OverviewSize {
     static let cardPad = 40.0
     static let streamingPartMin = 420.0
     static let streamingGap = 48.0
+    /// Tablet: the band's gap under the header, About's share of the band (beside the gallery, ``bandColumnsGap`` apart).
+    static let bandGap = 56.0
+    static let aboutShare = 0.55
+    static let bandColumnsGap = 64.0
+    /// Tablet: the gallery's thumbnails under the still, and the least share of the gallery's width they keep it before they drop.
+    static let thumbs = 4
+    static let galleryMin = 0.65
+    /// Tablet: the still alone is at least this high; lower, the tablet layout does not fit.
+    static let stillMin = 240.0
 
     /// About: the facts card stacks under the summary when the summary would get less than ``aboutSummaryMin`` beside it.
     static func aboutStacked(_ width: Double) -> Bool { width - aboutGap - factsW < aboutSummaryMin }
@@ -563,17 +585,20 @@ enum OverviewSize {
 /// variant C "essentials first"). ``today``: the cover beside the eyebrow, title, tags, ratings, Play + App settings and the stat row,
 /// 150 px from the sides. ``c``: sides 72; the cover (scaled, L7) beside eyebrow, title, tags and Play + App settings, the whole header
 /// and the cue in the first screen; the ratings and the stat row open the page as the glance strip. ``c2``: the shortest stages; the
-/// tags move to the glance strip too, no cue.
-enum OverviewHeaderLayout: Equatable, Sendable { case today, c, c2 }
+/// tags move to the glance strip too, no cue. ``tablet`` (owner, 2026-12-18, #306; prototype `build/tablet-proto/gameinfo.html`, B
+/// "Header and gallery"): today's header with the cover grown by the room share, then About and the media gallery side by side on
+/// the first page (``OverviewBand``).
+enum OverviewHeaderLayout: Equatable, Sendable { case tablet, today, c, c2 }
 
 /// What the header needs (stage px, as measured): [buttons] Play + App settings with their gap, [ratings] the ratings row,
-/// [titleWord] the title's longest word, [headerToday] today's column height, [columnC] / [columnC2] C's and C2's column height at a
-/// column width, [buttonsRoundSettings] Play + the round App settings, [cue] the cue's room under the header (its gaps included).
+/// [titleWord] the title's longest word, [header] today's column height at a column width, [columnC] / [columnC2] C's and C2's
+/// column height at a column width, [buttonsRoundSettings] Play + the round App settings, [cue] the cue's room under the header
+/// (its gaps included).
 struct OverviewHeaderNeed {
     var buttons: Double
     var ratings: Double
     var titleWord: Double
-    var headerToday: Double
+    var header: (Double) -> Double
     var columnC: (Double) -> Double
     var columnC2: (Double) -> Double
     var buttonsRoundSettings: Double
@@ -588,25 +613,81 @@ struct OverviewHeaderFit: Equatable, Sendable {
     var coverHeight: Double
     var column: Double
     var roundSettings: Bool
+    /// The tablet's About and gallery band; nil in every other layout.
+    var band: OverviewBand? = nil
 
     /// The compact sections (sides 72, About and Your streaming stacked where narrow, pictures × the compact scale) go with C.
-    var compact: Bool { layout != .today }
+    var compact: Bool { layout == .c || layout == .c2 }
 
     static let today = OverviewHeaderFit(layout: .today, side: OverviewSize.side, cover: OverviewSize.coverW, coverHeight: OverviewSize.coverH,
                                          column: 0, roundSettings: false)
 }
 
-/// The header on a stage [stageWidth] wide in a content area [areaHeight] high (stage px) for [need] (Android OverviewHeaderFit.kt
-/// `overviewHeaderFit` at f1b449c1d): today while its column (the stage less the sides, the cover and the gap) holds the buttons, the
-/// ratings row and the title's longest word and its header fits the area; else C, then C2 (with the round App settings where Play and
-/// App settings do not fit side by side).
-func overviewHeaderFit(stageWidth: Double, areaHeight: Double, need: OverviewHeaderNeed) -> OverviewHeaderFit {
+/// The tablet's band under the header (layout ``OverviewHeaderLayout/tablet``; Android `OverviewHeaderFit.kt · OverviewBand`): About
+/// ``about`` wide at the start, ``OverviewSize/bandColumnsGap`` from the gallery at the end: a ``still`` × ``stillHeight`` 16:9
+/// picture and, ``stillGap`` under it, ``thumbs`` thumbnails ``thumb`` × ``thumbHeight`` ``thumbGap`` apart (0: the still alone, where
+/// the room is short). The band starts ``OverviewSize/bandGap`` under the header. Stage px.
+struct OverviewBand: Equatable, Sendable {
+    var about: Double, gallery: Double, still: Double, stillHeight: Double, stillGap: Double
+    var thumbs: Int, thumb: Double, thumbHeight: Double, thumbGap: Double
+}
+
+/// The tablet's band (L12: smaller before a change; Android `overviewBand`): the gallery at its full width where the room under
+/// the header holds it, else scaled down to ``OverviewSize/galleryMin`` of its width, else the still alone down to
+/// ``OverviewSize/stillMin`` high; nil where not even that fits [room]. Gaps keep the focus air of the media tiles (L11,
+/// ``OverviewSpacing/mediaLook``).
+func overviewBand(stageWidth: Double, room: Double) -> OverviewBand? {
     typealias S = OverviewSize
-    let todayColumn = stageWidth - 2 * S.side - S.coverW - S.coverGap
+    let width = stageWidth - 2 * S.side - S.bandColumnsGap
+    let about = width * S.aboutShare
+    let gallery = width - about
+    let look = OverviewSpacing.mediaLook
+    let count = Double(S.thumbs)
+    let thumbGap = look.minGap(gallery / count)
+    func thumbs(_ still: Double) -> Double { (still - (count - 1) * thumbGap) / count }
+    let fullHeight = gallery * 9 / 16
+    let stillGap = look.minGap(fullHeight)
+    let scale = min(1, (room - stillGap) / (fullHeight + thumbs(gallery) * 9 / 16))
+    if scale >= S.galleryMin {
+        // The still and its row of thumbnails scale together; the gaps keep their size
+        var still = gallery * scale
+        while still > 0 && still * 9 / 16 + stillGap + thumbs(still) * 9 / 16 > room + 0.5 { still -= 1 }
+        let thumb = thumbs(still)
+        return OverviewBand(about: about, gallery: gallery, still: still, stillHeight: still * 9 / 16, stillGap: stillGap,
+                            thumbs: S.thumbs, thumb: thumb, thumbHeight: thumb * 9 / 16, thumbGap: thumbGap)
+    }
+    let stillHeight = min(fullHeight, room)
+    guard stillHeight >= S.stillMin else { return nil }
+    return OverviewBand(about: about, gallery: gallery, still: stillHeight * 16 / 9, stillHeight: stillHeight, stillGap: 0,
+                        thumbs: 0, thumb: 0, thumbHeight: 0, thumbGap: 0)
+}
+
+/// The header on a stage [stageWidth] wide in a content area [areaHeight] high (stage px) for [need] (Android OverviewHeaderFit.kt
+/// `overviewHeaderFit`): first the tablet's (``OverviewHeaderLayout/tablet``, on a stage that is not [compact] with a content area
+/// clearly taller than the Odin's, ``RoomShare/tablet(compact:areaHeight:)``) where its column holds the buttons, the ratings row and
+/// the title's longest word and its band fits under the header (``overviewBand(stageWidth:room:)``); then today while its column (the
+/// stage less the sides, the cover and the gap) holds the buttons, the ratings row and the title's longest word and its header fits
+/// the area; else C, then C2 (with the round App settings where Play and App settings do not fit side by side).
+func overviewHeaderFit(stageWidth: Double, areaHeight: Double, need: OverviewHeaderNeed, compact: Bool = false) -> OverviewHeaderFit {
+    typealias S = OverviewSize
     // The column fits with the gaps around the focused buttons open (Android OverviewHeaderFit.kt; today above and below them, in C
     // and C2 above them, the column's last part)
     let breath = OverviewSpacing.headerBreath
-    if todayColumn >= max(need.buttons, need.ratings, need.titleWord) && max(S.coverH, need.headerToday + 2 * breath) + need.cue <= areaHeight {
+    func columnHolds(_ column: Double) -> Bool { column >= max(need.buttons, need.ratings, need.titleWord) }
+    // A tablet (its content area clearly taller than the Odin's): today's header with the cover × the room share, About and the
+    // gallery under it
+    if RoomShare.tablet(compact: compact, areaHeight: areaHeight) {
+        let share = RoomShare.of(stageWidth: stageWidth, areaHeight: areaHeight, cap: RoomShare.coverCap)
+        let cover = S.coverW * share, coverHeight = S.coverH * share
+        let column = stageWidth - 2 * S.side - cover - S.coverGap
+        let header = max(coverHeight, need.header(column) + 2 * breath)
+        if columnHolds(column), let band = overviewBand(stageWidth: stageWidth, room: areaHeight - need.cue - header - S.bandGap) {
+            return OverviewHeaderFit(layout: .tablet, side: S.side, cover: cover, coverHeight: coverHeight, column: column,
+                                     roundSettings: false, band: band)
+        }
+    }
+    let todayColumn = stageWidth - 2 * S.side - S.coverW - S.coverGap
+    if columnHolds(todayColumn) && max(S.coverH, need.header(todayColumn) + 2 * breath) + need.cue <= areaHeight {
         var fit = OverviewHeaderFit.today
         fit.column = todayColumn
         return fit

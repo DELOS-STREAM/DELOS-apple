@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import DelosData
+import DelosHost
 
 @Suite struct PlaytimeTests {
     private func suite() -> String { "delos.tests.\(UUID().uuidString)" }
@@ -86,6 +87,19 @@ import Testing
         #expect(PlayedGames.order([1, 2], played: times, running: 9) == [1, 2])
         played.remove(profile: "a")
         #expect(played.times(profile: "a", hostID: "PC").isEmpty)
+    }
+
+    @Test func recentAppsAreTheLastPlayedFromTheListWithoutTheHiddenOnes() {
+        // Android PcRepositoryTest.recentAppsAreTheLastPlayedFromTheCachedListWithoutTheHiddenOnes
+        let apps = [HostApp(id: 1, title: "Desktop"), HostApp(id: 2, title: "Steam Big Picture"), HostApp(id: 3, title: "Hades")]
+        // Nothing played yet: no recent games
+        #expect(PlayedGames.recent(apps, played: [:], hidden: [], count: 4).isEmpty)
+        let played: [Int: Date] = [3: Date(timeIntervalSince1970: 100), 2: Date(timeIntervalSince1970: 200), 1: Date(timeIntervalSince1970: 300)]
+        // The most recent first, the hidden one left out, at most [count]
+        #expect(PlayedGames.recent(apps, played: played, hidden: [2], count: 4).map(\.title) == ["Desktop", "Hades"])
+        #expect(PlayedGames.recent(apps, played: played, hidden: [2], count: 1).map(\.title) == ["Desktop"])
+        // A PC whose list is not known has none
+        #expect(PlayedGames.recent([], played: played, hidden: [], count: 4).isEmpty)
     }
 }
 

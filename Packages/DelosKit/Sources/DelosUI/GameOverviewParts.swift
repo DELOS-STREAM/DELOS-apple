@@ -415,7 +415,8 @@ enum OverviewRatingsFit {
         var start = 0
         var used = 0.0
         for i in widths.indices {
-            if i > start && used + gap + widths[i] > width {
+            // A hair of tolerance: the flow is placed at the width it measured, and the sum of its items' widths may round past it
+            if i > start && used + gap + widths[i] > width + 0.01 {
                 lines.append(start..<i)
                 start = i
                 used = widths[i]

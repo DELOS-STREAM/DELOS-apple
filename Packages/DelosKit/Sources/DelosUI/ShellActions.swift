@@ -367,6 +367,19 @@ final class ShellActions {
         profiles.current.flatMap { played.last(profile: $0.id, hostID: hostID) }
     }
 
+    /// The games last started on the PC [hostID] in the current profile, the most recent first, at most [count], none of the
+    /// hidden ones (the tablet start card; `PcRepository.recentApps`): from the PC's game list as last loaded.
+    func recentApps(hostID: String, count: Int) -> [HostApp] {
+        guard let profile = profiles.current?.id, let apps = hosts.apps[hostID] else { return [] }
+        return PlayedGames.recent(apps, played: played.times(profile: profile, hostID: hostID),
+                                  hidden: hiding.ids(profile: profile, hostID: hostID), count: count)
+    }
+
+    /// The video the current profile streams at, as its rows name it (the tablet start card; `DeviceScreens.kt · streamLines`).
+    func videoLines() -> [String] {
+        StreamSettingsForm(settings: streams.load(profile: profiles.current?.id ?? ""), device: .current).videoLines
+    }
+
     /// The streaming time of an app in the current profile.
     func playtime(hostID: String, appID: Int) -> Playtime {
         profiles.current.map { playtimes.playtime(profile: $0.id, hostID: hostID, appID: appID) } ?? .none

@@ -133,6 +133,9 @@ enum OverviewSpacing {
 
     /// Screenshots and videos: 520 px thumbnails that grow by 6 %.
     static let mediaWidth = 520.0, mediaScale = 1.06, mediaGap = 48.0
+    /// Their look (Android `OverviewGaps.MEDIA.look`): 1.06, the overview's ring around the grown tile (pad 0 here, the ring
+    /// ``OverviewFocusable`` draws for the media).
+    static let mediaLook = FocusLook(scale: mediaScale, outset: 0, band: ring, ringScales: false)
     /// Similar games: 260 px covers that grow by 6 %.
     /// 36: a focused cover's growth and ring and the focus air (L11) to its neighbour at rest.
     static let similarScale = 1.06, similarGap = 36.0
