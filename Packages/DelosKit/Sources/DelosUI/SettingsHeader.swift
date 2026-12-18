@@ -45,6 +45,14 @@ enum SettingsHeaderLayout {
         return stage.compact ? (margin, margin) : (margin + stage.safe.leading, margin + stage.safe.trailing)
     }
 
+    /// The moves of the list's row at [index] under a header row whose button is the focus item [button]: Up from the first row
+    /// reaches the button (Search, Reset all), which stands at the content's right edge, out of the row's beam, so the nearest
+    /// item above would be the navigation's (Android `FocusedListNavigation.exitUp`); Down from the button returns to the row
+    /// focused last (its own move). A button that is not a focus item (Reset all with nothing to reset) leaves Up to the geometry.
+    static func rowMoves(index: Int, button: String) -> [FocusDirection: AnyHashable] {
+        index == 0 ? [.up: AnyHashable(button)] : [:]
+    }
+
     /// The room the tabs get between a title [titleWidth] wide and a button [buttonWidth] wide (0: none) on [stage].
     static func tabsRoom(_ stage: Stage, titleWidth: Double, buttonWidth: Double) -> Double {
         let e = edges(stage)

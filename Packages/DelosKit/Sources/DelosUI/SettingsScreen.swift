@@ -48,6 +48,8 @@ struct SettingsScreen: View {
     @State private var query = ""
     /// The row that was focused when the search opened: B returns to it (`shell.settingsFocus`).
     @State private var focusBeforeSearch: AnyHashable?
+    /// The row focused last: Down from the search circle returns to it (Android `SearchCircle`'s down).
+    @State private var lastRow: String?
     /// The file picker of Import Custom Keys is open.
     @State private var importingSpecialKeys = false
     /// "Keep diagnostic logs" (device-wide, ``DiagLog``).
@@ -224,7 +226,10 @@ struct SettingsScreen: View {
         }
         #endif
         .onChange(of: tab) { _, next in SettingsSession.shared.tab = next }
-        .onChange(of: focus.focused, initial: true) { sendHints() }
+        .onChange(of: focus.focused, initial: true) { _, now in
+            if let id = now as? String, rows.contains(where: { $0.id == id }) { lastRow = id }
+            sendHints()
+        }
         .onChange(of: searchFocus == nil) { sendHints() }
         .onChange(of: popup?.kind) { sendHints() }
     }
@@ -261,7 +266,7 @@ struct SettingsScreen: View {
                     #endif
                 },
                 title: { HeaderTitle(text: L("settings_screen_title")) },
-                button: { SearchCircle(focus: focus, id: Self.searchID, action: openSearch) })
+                button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader, action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             if compact {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
@@ -314,6 +319,11 @@ struct SettingsScreen: View {
         }
     }
 
+    /// Where Down from the header's circle goes: the row focused last on this tab, else its first row.
+    private var downFromHeader: AnyHashable? {
+        (lastRow.flatMap { id in rows.contains { $0.id == id } ? id : nil } ?? rows.first?.id).map { AnyHashable($0) }
+    }
+
     nonisolated static let space = "settings"
 
 
@@ -327,7 +337,8 @@ struct SettingsScreen: View {
                         SectionHeading(label: row.section)
                     }
                     FocusItem(
-                        id: row.id, model: focus, clickCue: row.value.pressCue, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
+                        id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.searchID),
+                        clickCue: row.value.pressCue, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
                     ) { focused in
                         SettingRowView(
                             row: row, focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
@@ -787,11 +798,13 @@ enum SettingsTabs {
 struct SearchCircle: View {
     let focus: FocusModel
     let id: String
+    /// Where Down goes: the list's row the focus came from (Android: the row focused last).
+    var down: AnyHashable?
     let action: () -> Void
     @Environment(\.stage) private var stage
 
     var body: some View {
-        FocusItem(id: id, model: focus, clickCue: nil, action: action) { focused in
+        FocusItem(id: id, model: focus, moves: down.map { [.down: $0] } ?? [:], clickCue: nil, action: action) { focused in
             CircleIconButton(icon: Symbols.search, focused: focused, size: SettingsLayout.searchSize(stage))
         }
         .accessibilityLabel(L("settings_screen_search"))

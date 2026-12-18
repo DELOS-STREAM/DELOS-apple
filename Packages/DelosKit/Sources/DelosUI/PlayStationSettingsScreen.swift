@@ -40,6 +40,8 @@ struct PlayStationSettingsScreen: View {
     @State private var searchFocus: FocusModel?
     @State private var query = ""
     @State private var focusBeforeSearch: AnyHashable?
+    /// The row focused last: Down from the search circle returns to it.
+    @State private var lastRow: String?
 
     /// Where the settings return after internet play's sign-in screen (Android's `Screen.PsSettings` startTab and startRow):
     /// the Network tab and the switch.
@@ -106,6 +108,9 @@ struct PlayStationSettingsScreen: View {
         .coordinateSpace(.named(Self.space))
         .screenModal(searchFocus ?? popup?.focus)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: focus.focused) { _, now in
+            if let id = now as? String, rows.contains(where: { $0.id == id }) { lastRow = id }
+        }
         .onChange(of: HintKey(focus: focus.focused, popup: popup?.kind, searching: searchFocus != nil), initial: true) {
             navigator.setHints(ScreenHints(adjustable: searchFocus == nil && ShellHints.adjustable(focused), settingsSearch: searchFocus != nil,
                                            rowPopup: popup?.kind), from: focus)
@@ -135,6 +140,12 @@ struct PlayStationSettingsScreen: View {
         .onDisappear { navigator.releaseInput(focus) }
     }
 
+    /// Where Down from the header's circle goes: the row focused last on this tab, else its first row.
+    private var downFromHeader: AnyHashable? {
+        let rows = self.rows
+        return (lastRow.flatMap { id in rows.contains { $0.id == id } ? id : nil } ?? rows.first?.id).map { AnyHashable($0) }
+    }
+
     /// Every tab's rows with the tab they are on, for the search.
     private var searchRows: [(tab: Int, row: SettingRow)] {
         tabs.indices.flatMap { index in rows(tab: index).map { (tab: index, row: $0) } }
@@ -152,7 +163,7 @@ struct PlayStationSettingsScreen: View {
             SettingsHeader(tabs: tabs, selected: tab, focus: focus, focusID: { "ps-tab-\($0)" },
                            buttonLit: focus.focused == AnyHashable(Self.searchID), onSelect: { select($0) },
                            title: { HeaderTitle(text: L("settings_screen_title")) },
-                           button: { SearchCircle(focus: focus, id: Self.searchID, action: openSearch) })
+                           button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader, action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             // The help beside a compact list where its dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
             let beside = SettingsFit.variant(stage, rowsTop: top + 14) == .beside
@@ -188,7 +199,8 @@ struct PlayStationSettingsScreen: View {
                     if index == 0 || rows[index - 1].section != row.section {
                         SectionHeading(label: row.section)
                     }
-                    FocusItem(id: row.id, model: focus, clickCue: row.value.pressCue, action: { activate(row) },
+                    FocusItem(id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.searchID),
+                              clickCue: row.value.pressCue, action: { activate(row) },
                               tap: { wasFocused in tapped(row, wasFocused: wasFocused) }) { on in
                         SettingRowView(row: row, focused: on, hostedPlate: true, entrance: min(index, Motion.staggerCap), onSlide: { value in
                             focus.focus(AnyHashable(row.id))

@@ -192,7 +192,8 @@ struct GameSettingsScreen: View {
     private func resetCircle(count: Int, size: Double) -> some View {
         ZStack(alignment: .topTrailing) {
             if count > 0 {
-                FocusItem(id: Self.resetAllID, model: focus, action: { resetAll() }) { focused in
+                // Down returns to the row focused last (Android: `focusProperties { down = … }`)
+                FocusItem(id: Self.resetAllID, model: focus, moves: [.down: AnyHashable(lastRow ?? Self.firstFocus())], action: { resetAll() }) { focused in
                     CircleIconButton(icon: Symbols.reset, focused: focused, size: size)
                 }
                 .accessibilityLabel(L("settings_game_reset_all") + " · " + GameSettingsText.customLabel(count))
@@ -239,7 +240,7 @@ struct GameSettingsScreen: View {
                         SectionHeading(label: row.section)
                     }
                     FocusItem(
-                        id: row.id, model: focus,
+                        id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.resetAllID),
                         menu: { model.isCustom(row.id) ? resetMenu(row) : nil },
                         clickCue: row.value.pressCue, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
                     ) { focused in
