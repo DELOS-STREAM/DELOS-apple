@@ -296,7 +296,8 @@ struct SettingsScreen: View {
                     x: stage.px(stage.width - right - searchSize),
                     y: stage.px(tabsY + (SettingsLayout.tabsHeight - searchSize) / 2))
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
-                // where the dock leaves fewer than three whole rows the help stands beside the list, the rows on two lines (SettingsFit)
+                // where the dock leaves fewer than three whole rows the help stands beside the list, a row's value under its name where
+                // the two do not fit one line (SettingsFit, RowValueFit)
                 if SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside {
                     HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
                         list.environment(\.rowValueUnder, true)
@@ -847,9 +848,9 @@ struct SettingRowView: View {
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.rowValueUnder) private var rowValueUnder
 
-    /// In a narrow list the value goes under the name (``EnvironmentValues/rowValueUnder``); a switch and an action's chevron stay at
-    /// the right (Rows.kt `valueUnder`).
-    private var valueUnder: Bool {
+    /// In a narrow list the value may go under the name (``EnvironmentValues/rowValueUnder``, ``RowValueFit``); a switch and an
+    /// action's chevron stay at the right (Rows.kt `narrow`).
+    private var narrow: Bool {
         switch row.value {
         case .toggle, .action: false
         default: rowValueUnder
@@ -871,54 +872,26 @@ struct SettingRowView: View {
     }
 
     private func plate(compact: Bool) -> some View {
-        HStack(spacing: stage.cpx(22)) {
+        HStack(spacing: stage.cpx(RowValueFit.gap)) {
             SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2 : colors.accent2.opacity(0.62), filled: focused)
-                .frame(width: stage.cpx(compact ? 44 : 52), alignment: .leading)
+                .frame(width: stage.cpx(compact ? RowValueFit.iconCompact : RowValueFit.icon), alignment: .leading)
                 .modifier(Greyed(on: !row.enabled))
-            VStack(alignment: .leading, spacing: stage.px(4)) {
-                // Cost-bearing rows: the chips on their own line above the title, on the same left edge
-                if let impact = row.impact { ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2)) }
-                MarqueeLabel(text: row.label, active: focused)
-                    .font(DelosFonts.figtree(stage.tpx(28), .semibold))
-                    .foregroundStyle(colors.text.color)
-                if let subtitle = row.productSubtitle {
-                    Text(subtitle)
-                        .font(DelosFonts.figtree(stage.tpx(21)))
-                        .foregroundStyle(colors.text3.color)
-                }
-                // The value's line 6 px under the name; it keeps its colour rules
-                if valueUnder { value.modifier(Greyed(on: !row.enabled)).padding(.top, stage.px(6 - 4)) }
-                if row.id == "list_frame_generation" || row.id == "checkbox_sgsr" {
-                    BetaBadge().padding(.top, stage.px(2))
-                }
-                if let line = row.customLine {
-                    HStack(spacing: stage.px(10)) {
-                        CustomBadge()
-                        Text(line)
-                            .font(DelosFonts.figtree(stage.tpx(21)))
-                            .lineSpacing(stage.tpx(21 * 0.35))
-                            .foregroundStyle(colors.text3.color)
-                            .lineLimit(1)
+            RowBodyLayout(narrow: narrow, gap: stage.cpx(RowValueFit.gap), underGap: stage.px(6), noteGap: stage.px(4)) {
+                name
+                // The benchmark's verdict on DELOS Pearl's switch and DELOS Tide's row (Rows.kt:360 `status`): it keeps its colour
+                HStack(spacing: stage.cpx(RowValueFit.gap)) {
+                    if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone) }
+                    if row.customLine != nil, let onReset {
+                        RowResetButton(focused: focused && row.enabled, onReset: onReset)
                     }
-                } else if let note = row.note {
-                    Text(note)
-                        .font(DelosFonts.figtree(stage.tpx(21)))
-                        .lineSpacing(stage.tpx(21 * 0.35))
-                        .foregroundStyle(colors.text3.color)
+                    value.modifier(Greyed(on: !row.enabled))
                 }
+                notes
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(Greyed(on: !row.enabled))
-            // The benchmark's verdict on DELOS Pearl's switch and DELOS Tide's row (Rows.kt:360 `status`): it keeps its colour
-            if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone) }
-            if row.customLine != nil, let onReset {
-                RowResetButton(focused: focused && row.enabled, onReset: onReset)
-            }
-            if !valueUnder { value.modifier(Greyed(on: !row.enabled)) }
         }
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
-        .padding(.horizontal, stage.cpx(26))
+        .padding(.horizontal, stage.cpx(RowValueFit.padding))
         .padding(.vertical, stage.cpx(14))
         .frame(minHeight: stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92))
         .background {
@@ -942,6 +915,48 @@ struct SettingRowView: View {
         .modifier(RowResetAction(onReset: row.customLine == nil ? nil : onReset))
     }
 
+    /// The badges and the line under the name: beta, a custom row's profile value or the row's note.
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: stage.px(4)) {
+            if row.id == "list_frame_generation" || row.id == "checkbox_sgsr" {
+                BetaBadge().padding(.top, stage.px(2))
+            }
+            if let line = row.customLine {
+                HStack(spacing: stage.px(10)) {
+                    CustomBadge()
+                    Text(line)
+                        .font(DelosFonts.figtree(stage.tpx(21)))
+                        .lineSpacing(stage.tpx(21 * 0.35))
+                        .foregroundStyle(colors.text3.color)
+                        .lineLimit(1)
+                }
+            } else if let note = row.note {
+                Text(note)
+                    .font(DelosFonts.figtree(stage.tpx(21)))
+                    .lineSpacing(stage.tpx(21 * 0.35))
+                    .foregroundStyle(colors.text3.color)
+            }
+        }
+        .modifier(Greyed(on: !row.enabled))
+    }
+
+    /// The row's name: the impact chips above it, the label, a product name's subtitle.
+    private var name: some View {
+        VStack(alignment: .leading, spacing: stage.px(4)) {
+            // Cost-bearing rows: the chips on their own line above the title, on the same left edge
+            if let impact = row.impact { ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2)) }
+            MarqueeLabel(text: row.label, active: focused)
+                .font(DelosFonts.figtree(stage.tpx(28), .semibold))
+                .foregroundStyle(colors.text.color)
+            if let subtitle = row.productSubtitle {
+                Text(subtitle)
+                    .font(DelosFonts.figtree(stage.tpx(21)))
+                    .foregroundStyle(colors.text3.color)
+            }
+        }
+        .modifier(Greyed(on: !row.enabled))
+    }
+
     /// Ignore benchmark limits is risky to turn on: its row and its focus ring are red-orange (owner, 2026-12-14;
     /// SettingsScreen.kt:403 `danger`).
     private var danger: Bool { row.id == SettingKey.ignoreGpuFit.rawValue }
@@ -963,7 +978,7 @@ struct SettingRowView: View {
                         .font(DelosFonts.figtree(stage.tpx(25)))
                         .foregroundStyle(colors.text2.color)
                 }
-                .frame(maxWidth: stage.px(stage.compact ? 260 + (row.swatch == nil ? 0 : 38) : row.swatch == nil ? 360 : 398), alignment: .trailing)
+                .frame(maxWidth: stage.px((stage.compact ? RowValueFit.choiceLabelTight : RowValueFit.choiceLabel) + (row.swatch == nil ? 0 : 38)), alignment: .trailing)
             }
         case let .slider(value, range, step, divisor, unit):
             SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones, focused: focused, onChange: onSlide)
@@ -1131,8 +1146,8 @@ private struct SettingSlider: View {
         let number = dragging ?? value
         let span = Double(max(range.upperBound - range.lowerBound, 1))
         let fraction = min(max(Double(number - range.lowerBound) / span, 0), 1)
-        let track = 220.0 * stage.compactScale
-        HStack(spacing: stage.px(12)) {
+        let track = RowValueFit.sliderTrack * stage.compactScale
+        HStack(spacing: stage.px(RowValueFit.valueGap)) {
             touchable(ZStack(alignment: .leading) {
                 Capsule().fill(colors.surface3.color).frame(height: stage.px(10))
                 if zones.isEmpty {
@@ -1180,7 +1195,7 @@ private struct SettingSlider: View {
                 .font(DelosFonts.figtree(stage.tpx(25)))
                 .foregroundStyle((zones.first(where: { number <= $0.limit })?.color ?? colors.text2).color)
                 .lineLimit(1)
-                .frame(width: stage.px(stage.compact ? 130 : 160), alignment: .trailing)
+                .frame(width: stage.px(stage.compact ? RowValueFit.sliderNumberTight : RowValueFit.sliderNumber), alignment: .trailing)
         }
     }
 
@@ -1703,8 +1718,9 @@ private struct DangerRowTint: View {
 }
 
 extension EnvironmentValues {
-    /// Rows on two lines: a ``SettingRowView`` under this puts its value under its name, so the row fits a narrow list; a switch and an
-    /// action's chevron stay at the right. The settings family sets it while its help panel stands beside a compact list (Android
+    /// A narrow list: a ``SettingRowView`` under this puts its value under its name (at the right edge) only when the two do not fit on
+    /// one line of the row (``RowValueFit``); otherwise the value stays beside the name, as in a wide list. A switch and an action's
+    /// chevron always stay at the right. The settings family sets it while its help panel stands beside a compact list (Android
     /// `ui/Rows.kt · LocalRowValueUnder`, ``SettingsFit/Variant/beside``).
     @Entry var rowValueUnder = false
 }

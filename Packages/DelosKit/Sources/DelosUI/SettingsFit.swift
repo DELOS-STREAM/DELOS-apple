@@ -9,8 +9,9 @@ import Foundation
 ///   (``HelpDockLayout/wholeRows(stageHeight:rowsTop:bottom:rowHeight:)``): the list at full width, the dock under it.
 /// - ``Variant/beside``: a compact stage where the dock leaves fewer (the AYN Thor's lower screen at every interface size, the
 ///   shorter panels): the panel beside the list, ``panelShare`` of the content's width and ``panelGap`` from the list, from the list's
-///   top to the content area's bottom; each row's value goes under its name (``EnvironmentValues/rowValueUnder``), a switch or an
-///   action's chevron stays at the right, and Debug info's rows leave their description to the panel.
+///   top to the content area's bottom; a row's value goes under its name only where the two do not fit on one line of the row
+///   (``EnvironmentValues/rowValueUnder``, ``RowValueFit``), a switch or an action's chevron stays at the right, and Debug info's rows
+///   leave their description to the panel.
 enum SettingsFit {
     enum Variant: Sendable { case wide, dock, beside }
 

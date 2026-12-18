@@ -1,0 +1,64 @@
+import CoreGraphics
+import SwiftUI
+import Testing
+@testable import DelosUI
+
+/// A narrow settings list (the help beside it, ``SettingsFit/Variant/beside``) keeps each row's value beside its name whenever the two
+/// fit on one line, and puts it under the name only when they do not (owner, 2026-12-18; `RowValueFitTest` of DELOS for Android): on
+/// the iPhone's 1803 × 811 phone stage and the AYN Thor's lower screen (1099 × 957). Text widths are estimates of Figtree at interface
+/// size 1 (the name 28 px semibold, about 15.7 px a character; a value 25 px, about 14 px a character); the row measures the real text.
+@Suite struct RowValueFitTests {
+    private func stage(_ width: Double, _ height: Double) -> Stage {
+        let k = Stage.minPointsPerPixel
+        return Stage(size: CGSize(width: width * k, height: height * k))
+    }
+
+    private var phone: Stage { stage(1803, 811) }
+    private var thor: Stage { stage(1099, 957) }
+
+    /// A row of the list beside the panel: the content between the margins, less the panel, its gap and the rows' 18 px inset on each side.
+    private func rowWidth(_ s: Stage) -> Double {
+        s.width - 2 * SettingsLayout.margin(s) - SettingsFit.panelWidth(s) - SettingsFit.panelGap - 2 * 18
+    }
+
+    private func name(_ text: String) -> Double { Double(text.count) * 15.7 }
+    private func choice(_ label: String) -> Double {
+        2 * RowValueFit.arrow + 2 * RowValueFit.valueGap + min(Double(label.count) * 14, RowValueFit.choiceLabelTight)
+    }
+    private func slider(_ s: Stage) -> Double { RowValueFit.sliderTrack * s.compactScale + RowValueFit.valueGap + RowValueFit.sliderNumberTight }
+
+    private func under(_ s: Stage, _ name: Double, _ value: Double) -> Bool {
+        RowValueFit.under(room: RowValueFit.room(rowWidth: rowWidth(s), compactScale: s.compactScale), name: name, value: value,
+                          gap: RowValueFit.gap * s.compactScale)
+    }
+
+    @Test func bothStagesPutTheHelpBesideANarrowList() {
+        for s in [phone, thor] {
+            #expect(SettingsFit.variant(s, rowsTop: SettingsLayout.listTop(s) + 14 + SettingsLayout.sectionHeading) == .beside)
+        }
+        #expect(abs(rowWidth(phone) - 960) <= 0.5)
+        #expect(abs(rowWidth(thor) - 538) <= 0.5)
+    }
+
+    /// The phone's rows have the room: a short choice and a slider stay beside their names, like a wide list.
+    @Test func aPhoneKeepsShortValuesAndSlidersBeside() {
+        #expect(!under(phone, name("Picture fit"), choice("Fit")))
+        #expect(!under(phone, name("Resolution"), choice("1920 × 1080")))
+        #expect(!under(phone, name("Interface size"), slider(phone)))
+        #expect(!under(phone, name("Video bitrate"), slider(phone)))
+    }
+
+    /// Only a name and a value that are both long overflow the phone's row: that one row puts its value under the name.
+    @Test func aPhonePutsALongNameWithALongValueUnder() {
+        #expect(under(phone, name("Leistungsstatistiken beim Streamen anzeigen"), choice("Ausgewogen (Flüssigkeit bevorzugen)")))
+        #expect(under(phone, name("Leistungsstatistiken beim Streamen anzeigen"), slider(phone)))
+    }
+
+    /// The Thor's lower screen: a short choice still fits beside its name; a slider or a long value goes under it.
+    @Test func theThorKeepsAShortChoiceBesideAndPutsASliderUnder() {
+        #expect(!under(thor, name("Picture fit"), choice("Fit")))
+        #expect(under(thor, name("Video bitrate"), slider(thor)))
+        #expect(under(thor, name("Interface size"), slider(thor)))
+        #expect(under(thor, name("Frame pacing"), choice("Balanced (prefer smoothness)")))
+    }
+}
