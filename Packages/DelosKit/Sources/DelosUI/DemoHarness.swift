@@ -128,7 +128,11 @@ enum DemoHarness {
                 navigator.openStream(hostID: hostID, appID: 1)
             }
         case "home": navigator.openHome(hostID: hostID)
+        // Home of the offline PC (its message; Android `preview_screen home --es preview_state offline`)
+        case "homeoffline": navigator.openHome(hostID: "demo-pc-2")
         case "devices": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.devices, focus: actions.devicesFocus())
+        // The device benchmark (with -DelosBenchmarkCannot YES: the page of a device that cannot run it)
+        case "benchmark": navigator.openHome(hostID: hostID); navigator.push(.deviceBenchmark)
         case "profile": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.profile, focus: "change-avatar")
         case "pair": navigator.push(.pair, focus: "address")
         // Start without the welcome (with -DelosPSPreview find / account / pin: the PlayStation pairing steps over it)

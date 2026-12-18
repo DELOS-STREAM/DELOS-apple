@@ -11,8 +11,18 @@ struct PsModelLayer: View {
 
     static func tileID(ps5: Bool) -> AnyHashable { AnyHashable(ps5 ? "ps-model-ps5" : "ps-model-ps4") }
 
+    /// The card's width and side padding and each tile's width (PsModelCard.kt): a compact stage keeps the dialog's margins, the
+    /// card at most the stage less ``Compact/margin`` on each side, the padding 48 so the focused tile's ring stays inside, the two
+    /// tiles sharing what is left, at most 458 each.
+    static func sizes(stageWidth: Double, compact: Bool) -> (card: Double, padX: Double, tile: Double) {
+        let card = compact ? min(1100, stageWidth - 2 * Compact.margin) : 1100
+        let padX = compact ? 48.0 : 64.0
+        return (card, padX, min(458, (card - 2 * padX - 56) / 2))
+    }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(40), style: .continuous)
+        let sizes = Self.sizes(stageWidth: stage.width, compact: stage.compact)
         VStack(alignment: .leading, spacing: 0) {
             // The prototype's card (owner, 2026-12-06): title and question at the left, the two tiles filling the width under them
             Text(L("ps_settings_title"))
@@ -26,14 +36,14 @@ struct PsModelLayer: View {
                 .padding(.bottom, stage.px(40))
                 .staggerEntrance(index: 1, base: Motion.menuDelay)
             HStack(spacing: stage.px(56)) {
-                tile(ps5: false)
-                tile(ps5: true)
+                tile(ps5: false, width: sizes.tile)
+                tile(ps5: true, width: sizes.tile)
             }
             .staggerEntrance(index: 2, base: Motion.menuDelay)
         }
-        .padding(.horizontal, stage.px(64))
-        .padding(.vertical, stage.px(56))
-        .frame(width: stage.px(1100))
+        .padding(.horizontal, stage.px(sizes.padX))
+        .padding(.vertical, stage.px(stage.compact ? 36 : 56))
+        .frame(width: stage.px(sizes.card))
         .background {
             GlassShape(shape, tint: colors.surface, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -46,7 +56,7 @@ struct PsModelLayer: View {
         .contentAreaPadding()
     }
 
-    private func tile(ps5: Bool) -> some View {
+    private func tile(ps5: Bool, width: Double) -> some View {
         FocusItem(id: Self.tileID(ps5: ps5), model: layers.focus, action: { pick(ps5) }) { focused in
             let shape = RoundedRectangle(cornerRadius: stage.px(28), style: .continuous)
             VStack(spacing: stage.px(14)) {
@@ -58,7 +68,7 @@ struct PsModelLayer: View {
                     .font(DelosFonts.figtree(stage.tpx(20)))
                     .foregroundStyle(colors.text3.color)
             }
-            .frame(width: stage.px(458), height: stage.px(260))
+            .frame(width: stage.px(width), height: stage.px(260))
             .background { GlassShape(shape, tint: colors.surface, role: .panel).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1))) }
             .focusLook(focused, scale: 1.055, ring: 5, glowBlur: 50, glowY: 18, corner: 28)
         }

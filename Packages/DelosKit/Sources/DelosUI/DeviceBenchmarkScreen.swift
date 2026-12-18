@@ -195,6 +195,14 @@ struct DeviceBenchmarkScreen: View {
         slide = 0
         slidePosition = 0
         secondsLeft = nil
+        #if DEBUG
+        // -DelosBenchmarkCannot YES: the page of a device that cannot run it (layout screenshots, Android `preview_state cannot`)
+        if DemoHarness.on, UserDefaults.standard.bool(forKey: "DelosBenchmarkCannot") {
+            phase = .cannot
+            place(Self.continueID)
+            return
+        }
+        #endif
         let stop = DeviceBenchmarkStop()
         self.stop = stop
         let started = Date()
@@ -584,24 +592,77 @@ private struct DeviceBenchmarkRunning: View {
     }
 }
 
+/// The cannot page's numbers (Android DeviceBenchmarkScreen.kt `CANNOT_LOGO_GAP`, `CANNOT_LOGO_MIN`, `CANNOT_SCROLL_ROOM`,
+/// `cannotLogoSize`), stage pixels.
+enum DeviceBenchmarkCannotFit {
+    static let logoGap = 30.0
+    /// The smallest mark (L12: still reasonably large).
+    static let logoMin = 120.0
+    /// Room inside the last-resort scroll above the title and under the pill, for the pill's ring and glow.
+    static let scrollRoom = 24.0
+
+    /// The mark's size for a content area [room] high over texts and pill [texts] high (the gap over the title counted in
+    /// [texts]): 240 where it fits, else what is left down to ``logoMin``; nil where even that does not fit (the mark steps out).
+    static func logoSize(room: Double, texts: Double) -> Double? {
+        let size = min(room - texts, 240)
+        return size >= logoMin ? size : nil
+    }
+}
+
 /// It could not run (no Metal device for DELOS Pearl and DELOS Tide): the mark dimmed, why, and Continue
-/// (DeviceBenchmarkScreen.kt:315-336 `CannotPage`).
+/// (DeviceBenchmarkScreen.kt `CannotPage`). Smaller before scrolling (L12): the mark takes what the texts and the pill leave of
+/// the content area, from 240 down to 120, then steps out; only where the texts and the pill alone do not fit does it scroll.
 private struct DeviceBenchmarkCannot: View {
     let focus: FocusModel
     let onContinue: @MainActor () -> Void
+    @State private var textsHeight = 0.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
+        GeometryReader { proxy in
+            let unit = stage.px(1)
+            let logo = DeviceBenchmarkCannotFit.logoSize(room: proxy.size.height / unit, texts: textsHeight / unit)
+            // A scroll clips what reaches out of it (the mark's dot, the pill's ring): it is there only when nothing else fits
+            let scrolls = logo == nil && textsHeight > proxy.size.height
+            Group {
+                if scrolls {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        page(logo: nil).padding(.vertical, stage.px(DeviceBenchmarkCannotFit.scrollRoom)).frame(maxWidth: .infinity)
+                    }
+                } else {
+                    page(logo: logo)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        // The texts and the pill as drawn (with the gap over the title), to know what the mark may take; never seen, never focused
+        .background {
+            texts(gapAbove: true, measuring: true)
+                .fixedSize(horizontal: false, vertical: true)
+                .hidden()
+                .accessibilityHidden(true)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { textsHeight = $0 }
+        }
+    }
+
+    private func page(logo: Double?) -> some View {
+        VStack(spacing: 0) {
+            if let logo { LogoMark(size: logo).opacity(0.7) }
+            texts(gapAbove: logo != nil, measuring: false)
+        }
+        .multilineTextAlignment(.center)
+    }
+
+    @ViewBuilder private func texts(gapAbove: Bool, measuring: Bool) -> some View {
         let step = DeviceBenchmarkLook.entranceStep
         VStack(spacing: 0) {
-            LogoMark(size: 240).opacity(0.7)
             Text(L("device_benchmark_cannot"))
                 .font(DelosFonts.unbounded(stage.tpx(56)))
                 .tracking(-stage.tpx(56) * 0.01)
                 .foregroundStyle(colors.text.color)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.top, stage.px(30))
+                .padding(.top, stage.px(gapAbove ? DeviceBenchmarkCannotFit.logoGap : 0))
                 .staggerEntrance(index: 0, base: 0, step: step)
             Text(L("device_benchmark_cannot_note"))
                 .font(DelosFonts.figtree(stage.tpx(26)))
@@ -610,8 +671,14 @@ private struct DeviceBenchmarkCannot: View {
                 .frame(maxWidth: stage.px(1000))
                 .padding(.top, stage.px(14))
                 .staggerEntrance(index: 1, base: 0, step: step)
-            FocusItem(id: DeviceBenchmarkScreen.continueID, model: focus, action: onContinue) { focused in
-                PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: focused)
+            Group {
+                if measuring {
+                    PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: false)
+                } else {
+                    FocusItem(id: DeviceBenchmarkScreen.continueID, model: focus, action: onContinue) { focused in
+                        PillButton(label: L("device_benchmark_continue"), icon: Symbols.arrowForward, primary: true, focused: focused)
+                    }
+                }
             }
             .padding(.top, stage.px(48))
             .staggerEntrance(index: 2, base: 0, step: step)

@@ -1714,6 +1714,9 @@ private struct HomeMessage: View {
         .multilineTextAlignment(.center)
         .padding(.horizontal, stage.compact ? stage.px(48) : 0)
         .staggerEntrance(index: 0, base: Motion.menuDelay)
+        // Centred in the content area, clear of the status bar and the hint bar (HomeScreen.kt `HomeMessage`, L1–L2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentAreaPadding()
     }
 }
 
@@ -1743,6 +1746,8 @@ private struct FilteredLibraryEmpty: View {
         .frame(maxWidth: stage.px(900))
         .padding(.horizontal, stage.compact ? stage.px(48) : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Centred in the content area (MetadataUi.kt `FilteredLibraryEmpty`, L1–L2)
+        .contentAreaPadding()
         .onAppear {
             art.hero = nil
             focus.focus(LibraryFilterIDs.emptyReset)
