@@ -301,6 +301,10 @@ private struct ArtworkContent: View, Equatable {
     @State private var model: ArtworkModel
     /// The Search pill's width (stage px), for the room the game chip gives up while it has the focus.
     @State private var searchWidth = 0.0
+    /// The compact tab row's x (stage px), for the game chip that takes the rest of the first row.
+    @State private var tabsX = 0.0
+    /// The compact toolbar's text widths (stage px) by key, for the Search pill's label (Android `rememberTextMeasurer`).
+    @State private var textWidths: [String: Double] = [:]
 
     init(hostID: String, app: HostApp, focus: FocusModel, navigator: Navigator, actions: ShellActions) {
         self.hostID = hostID
@@ -316,6 +320,148 @@ private struct ArtworkContent: View, Equatable {
     }
 
     var body: some View {
+        ZStack(alignment: .topLeading) {
+            if stage.compact { compactParts } else { standardParts }
+            ArtworkHintSync(model: model, focus: focus, navigator: navigator)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(SheetModalFocus(model: model))
+        .modifier(ArtworkArtMotion(model: model))
+        .task { await model.lookup { error in report(error) } }
+        .task(id: model.loadKey) { await model.load() }
+        .task(id: actions.artwork.version) { await model.refresh() }
+        .onChange(of: model.readyKey) { _, now in
+            if now.hasPrefix("ready") { focus.focus(model.initialTile()) }
+        }
+        .onChange(of: model.empty) { was, now in
+            // The filters emptied the grid under the focus: Reset is the first thing to reach. Reset or another filter brought
+            // the tiles back: the first choice. An open sheet keeps the focus; closeSheet() places it afterwards
+            guard !model.sheetOpen else { return }
+            if now == .filtered {
+                focus.focus(ArtworkEmpty.resetID)
+            } else if was == .filtered {
+                focus.focus(model.initialTile())
+            }
+        }
+        .onChange(of: model.filters.active) { was, now in
+            // Reset disables itself once nothing is filtered; if it had the focus, the focus goes back to the first option
+            if was, !now, model.sheetOpen, model.sheetFocus.focused == AnyHashable(ArtworkFilterSheet.resetID) {
+                model.sheetFocus.focus(ArtworkFilterSheet.startID(kind: model.tab.kind, filters: model.filters))
+            }
+        }
+        .onAppear {
+            navigator.takeInput(focus) { command in capture(command) }
+        }
+        .onDisappear {
+            navigator.releaseInput(focus)
+        }
+    }
+
+    /// The compact screen (Android ArtworkScreen.kt:472-720, the `compact` branches): no title; the game chip and the tabs (flush
+    /// right) share the first row, the filter strip and the two pills the second; the grid and the info strip follow at full width,
+    /// and a stage too short for a row of covers above the info strip has none.
+    @ViewBuilder private var compactParts: some View {
+        let margin = SettingsLayout.margin(stage)
+        let contentWidth = stage.width - 2 * margin
+        let top = ArtworkLayout.top(stage)
+        let toolbarY = ArtworkLayout.toolbarY(stage)
+        let gridY = ArtworkLayout.gridY(stage)
+        let info = ArtworkLayout.hasInfo(width: contentWidth, stage)
+        let viewport = ArtworkLayout.viewport(stage, info: info)
+        let infoY = stage.height - SettingsLayout.bottom(stage) - ArtworkLayout.infoHeight
+        let grid = ArtworkGrid.compact(width: contentWidth, viewport: viewport, ratio: model.tab.ratio,
+                                       minTile: model.tab.compactMin, maxTile: model.tab.compactMax)
+        let toolbarLit = focus.focused == AnyHashable(ArtworkScreen.searchID) || focus.focused == AnyHashable(ArtworkScreen.filterID)
+        // The first row moves up by the opening while a toolbar pill has the focus (ArtworkScreen.kt:539-545, COMPACT_ROWS)
+        ZStack(alignment: .leading) {
+            // 24 px from the chip to the L1 badge's visible edge; the tabs keep the chip CHIP_MIN (ArtworkScreen.kt:547-553)
+            TabRow(
+                tabs: ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }, selected: model.tab, focus: focus,
+                focusID: ArtworkScreen.tabID, collapse: true, left: margin + ArtworkLayout.chipMin + 24, right: stage.width - margin,
+                centred: false, onPlace: { tabsX = $0.x }) { select($0, sound: .select) }
+                .frame(height: stage.px(ArtworkLayout.tabsHeight))
+                .tvFocusSection()
+            gameChip(compact: true)
+                .frame(width: stage.px(max(tabsX + ShoulderLabel.outset - 24 - margin, 0)))
+                .offset(x: stage.px(margin))
+        }
+        .frame(height: stage.px(ArtworkLayout.tabsHeight))
+        .breathingOffset(ArtworkLayout.compactRows, beforeLit: false, afterLit: toolbarLit, sign: -1)
+        .offset(y: stage.px(top))
+        compactToolbar(contentWidth: contentWidth)
+            .frame(width: stage.px(contentWidth), height: stage.px(ArtworkLayout.toolbarHeight))
+            .offset(x: stage.px(margin), y: stage.px(toolbarY))
+        // The scrolling viewport starts GRID_INSET under the toolbar (ArtworkScreen.kt:627-629)
+        ArtworkGridView(
+            model: model, hostID: hostID, app: app, focus: focus, actions: actions, left: margin, right: margin,
+            compact: ArtworkCompactGrid(grid: grid, viewport: viewport),
+            onReset: resetFilters, onChange: openSheet)
+            .frame(width: stage.px(stage.width), height: stage.px(max(viewport - ArtworkLayout.gridInset, 0)))
+            .offset(y: stage.px(gridY + ArtworkLayout.gridInset))
+        if info {
+            ArtworkInfoStrip(model: model, focus: focus)
+                .frame(width: stage.px(contentWidth), height: stage.px(ArtworkLayout.infoHeight))
+                .offset(x: stage.px(margin), y: stage.px(infoY))
+        }
+        // The sheet lies over the toolbar's row: its own count and Done stand in for it (ArtworkScreen.kt:697-703)
+        ArtworkSheetLayer(model: model, left: margin, right: margin, top: toolbarY, onReset: resetFilters, onClose: closeSheet)
+    }
+
+    private func gameChip(compact: Bool) -> some View {
+        ArtworkGameChip(
+            match: model.match, looking: model.looking, appName: app.title, tab: model.tab,
+            imageCount: model.total ?? (model.filters.active ? nil : model.images?.count), compact: compact)
+    }
+
+    /// The compact toolbar (ArtworkScreen.kt:555-590): the filter strip, scrolling in what the pills leave, then Search and Filter.
+    /// The Search pill takes the longest label the row has room for beside the strip's line; with filters on, the shortest.
+    private func compactToolbar(contentWidth: Double) -> some View {
+        let labels = [L("artwork_search_other"), L("shell_hint_search_name"), L("artwork_search_action")]
+        let filters = model.filters
+        let resultLine = model.images.map { model.tab.resultLine(shown: $0.count, total: model.total, all: true) }
+        // A toolbar pill around its label: 28 px padding on each side, the 30 px icon, two 12 px gaps and the 32 px button glyph
+        let pillChrome = 2 * 28 + 30 * stage.textScale + 2 * 12 + 32.0
+        func width(_ key: String) -> Double { textWidths[key] ?? 0 }
+        let filterWidth = pillChrome + width("filter") + (filters.active ? 32 + 12 : 0)
+        let stripWidth = resultLine == nil ? 0 : filters.active ? .greatestFiniteMagnitude / 4
+            : ArtToolbarLayout.lineWidth(count: width("count"), sort: width("sort"))
+        let choice = ArtToolbarLayout.label(
+            available: contentWidth, fixed: stripWidth + filterWidth,
+            labels: labels.indices.map { pillChrome + width("search\($0)") + 2 * ArtworkLayout.toolbarGap })
+        let pill = DelosFonts.figtree(stage.tpx(24), .semibold)
+        var measured: [(String, String, Font)] = labels.enumerated().map { ("search\($0.offset)", $0.element, pill) }
+        measured.append(("filter", L("artwork_filter"), pill))
+        if let resultLine { measured.append(("count", resultLine, DelosFonts.figtree(stage.tpx(20), .semibold))) }
+        measured.append(("sort", filters.sort.first, DelosFonts.figtree(stage.tpx(21))))
+        return HStack(spacing: stage.px(ArtworkLayout.toolbarGap)) {
+            ZStack(alignment: .leading) {
+                if let images = model.images {
+                    ArtworkFilterStrip(
+                        tab: model.tab, filters: filters, images: images.count, total: model.total, refreshing: model.refreshing,
+                        focus: focus, onClear: { chip in model.filtersByTab[model.tab] = ArtFilterRules.clear(filters, chip) },
+                        onReset: resetFilters, scrolls: true)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .breathingSpace(BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: searchWidth, gap: ArtworkLayout.toolbarGap),
+                            beforeLit: false, afterLit: focus.focused == AnyHashable(ArtworkScreen.searchID), edge: .trailing)
+            ChipGlideHost(look: .pill) {
+                FocusRow(gap: ArtworkLayout.toolbarGap, anchor: .end) { toolbarPills(searchLabel: labels[choice]) }
+            }
+            .fixedSize()
+        }
+        .background {
+            ZStack {
+                ForEach(measured, id: \.0) { key, text, font in
+                    Text(text).font(font).lineLimit(1).fixedSize()
+                        .onGeometryChange(for: Double.self) { $0.size.width } action: { textWidths[key] = $0 / stage.px(1) }
+                }
+            }
+            .hidden()
+        }
+    }
+
+    @ViewBuilder private var standardParts: some View {
         let left = 150 + stage.safe.leading, right = 150 + stage.safe.trailing
         // The header starts at the settings family's top (SettingsLayout.top, the content area under the status bar); the tabs, the
         // toolbar, the strip and the grid keep their distances under it (FamilyLayout.kt · ArtworkLayout). The grid and the info strip
@@ -325,7 +471,6 @@ private struct ArtworkContent: View, Equatable {
         let top = SettingsLayout.top(stage) - 104
         let lowerHeight = stage.height - SettingsLayout.bottom(stage) - (324 + top)
         let filters = model.filters
-        ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("artwork_header"))
                     .font(DelosFonts.figtree(stage.tpx(20), .semibold))
@@ -372,39 +517,6 @@ private struct ArtworkContent: View, Equatable {
             .frame(height: stage.px(lowerHeight))
             .offset(y: stage.px(324 + top))
             ArtworkSheetLayer(model: model, left: left, right: right, top: 280 + top, onReset: resetFilters, onClose: closeSheet)
-            ArtworkHintSync(model: model, focus: focus, navigator: navigator)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .modifier(SheetModalFocus(model: model))
-        .modifier(ArtworkArtMotion(model: model))
-        .task { await model.lookup { error in report(error) } }
-        .task(id: model.loadKey) { await model.load() }
-        .task(id: actions.artwork.version) { await model.refresh() }
-        .onChange(of: model.readyKey) { _, now in
-            if now.hasPrefix("ready") { focus.focus(model.initialTile()) }
-        }
-        .onChange(of: model.empty) { was, now in
-            // The filters emptied the grid under the focus: Reset is the first thing to reach. Reset or another filter brought
-            // the tiles back: the first choice. An open sheet keeps the focus; closeSheet() places it afterwards
-            guard !model.sheetOpen else { return }
-            if now == .filtered {
-                focus.focus(ArtworkEmpty.resetID)
-            } else if was == .filtered {
-                focus.focus(model.initialTile())
-            }
-        }
-        .onChange(of: filters.active) { was, now in
-            // Reset disables itself once nothing is filtered; if it had the focus, the focus goes back to the first option
-            if was, !now, model.sheetOpen, model.sheetFocus.focused == AnyHashable(ArtworkFilterSheet.resetID) {
-                model.sheetFocus.focus(ArtworkFilterSheet.startID(kind: model.tab.kind, filters: filters))
-            }
-        }
-        .onAppear {
-            navigator.takeInput(focus) { command in capture(command) }
-        }
-        .onDisappear {
-            navigator.releaseInput(focus)
-        }
     }
 
     // MARK: Parts
@@ -421,19 +533,17 @@ private struct ArtworkContent: View, Equatable {
         // The pills breathe apart around the focused one and the row keeps its end; the game chip gives up the room the focused
         // Search pill opens toward it (Android ArtworkScreen.kt, `ArtworkLayout.TOOLBAR_GAP`, docs/DESIGN_SYSTEM.md "Breathing row")
         HStack(spacing: stage.px(ArtworkLayout.toolbarGap)) {
-            ArtworkGameChip(
-                match: model.match, looking: model.looking, appName: app.title, tab: model.tab,
-                imageCount: model.total ?? (model.filters.active ? nil : model.images?.count))
+            gameChip(compact: false)
                 .breathingSpace(BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: searchWidth, gap: ArtworkLayout.toolbarGap),
                                 beforeLit: false, afterLit: focus.focused == AnyHashable(ArtworkScreen.searchID), edge: .trailing)
-            FocusRow(gap: ArtworkLayout.toolbarGap, anchor: .end) { toolbarPills }
+            FocusRow(gap: ArtworkLayout.toolbarGap, anchor: .end) { toolbarPills(searchLabel: L("artwork_search_other")) }
         }
     }
 
-    @ViewBuilder private var toolbarPills: some View {
+    @ViewBuilder private func toolbarPills(searchLabel: String) -> some View {
             let enabled = actions.artwork.enabled
             FocusItem(id: ArtworkScreen.searchID, model: focus, clickCue: .open, action: { search() }) { focused in
-                ToolbarPill(label: L("artwork_search_other"), icon: Symbols.searchName, focused: focused, glyph: .west)
+                ToolbarPill(label: searchLabel, icon: Symbols.searchName, focused: focused, glyph: .west)
                     .opacity(enabled ? 1 : 0.4)
             }
             .onGeometryChange(for: Double.self) { $0.size.width } action: { searchWidth = $0 / stage.px(1) }
@@ -571,11 +681,20 @@ private struct ArtworkSheetLayer: View {
             ArtworkFilterSheet(
                 state: ArtworkFilterSheetState(
                     tab: model.tab, filters: model.filters, images: model.images?.count, total: model.total, refreshing: model.refreshing),
-                focus: model.sheetFocus, onChange: { model.filtersByTab[model.tab] = $0 }, onReset: onReset, onClose: onClose)
+                focus: model.sheetFocus, onChange: { model.filtersByTab[model.tab] = $0 }, onReset: onReset, onClose: onClose,
+                optionsMax: optionsMax)
                 .frame(width: stage.px(stage.width - left - right))
                 .offset(x: stage.px(left), y: stage.px(top))
                 .transition(popTransition)
         }
+    }
+
+    /// The compact sheet's options down to the hint bar's room: the header above them is the padding, the 64 px pills and
+    /// 16 px (Android ArtworkScreen.kt:1134-1137).
+    private var optionsMax: Double? {
+        guard stage.compact else { return nil }
+        return max(stage.height - top - SettingsLayout.bottom(stage) - ArtworkLayout.sheetHeader.rest - ArtworkLayout.sheetHeaderBreath
+                   - ArtworkLayout.sheetPadTop - 64 - 16 - 20, 120)
     }
 
     /// `popEnter` / `popExit` from the sheet's top right: it fades in a little faster than it grows from 86 % on the
@@ -606,6 +725,8 @@ private struct ArtworkGridView: View {
     let actions: ShellActions
     let left: Double
     let right: Double
+    /// The compact grid and its viewport (Android ArtworkScreen.kt:485, 627-664); nil on the other shapes.
+    var compact: ArtworkCompactGrid? = nil
     let onReset: @MainActor () -> Void
     let onChange: @MainActor () -> Void
     @Environment(\.stage) private var stage
@@ -623,8 +744,9 @@ private struct ArtworkGridView: View {
             ArtworkMessage(icon: Symbols.error, title: L("artwork_unreachable"), text: text)
         case .ready(_, let images, let total):
             let empty = model.empty
-            let layout = ArtworkGrid(
+            let layout = compact?.grid ?? ArtworkGrid(
                 width: stage.width - left - right, ratio: model.tab.ratio, columns: model.tab.columns(forStageWidth: stage.width))
+            let edges = compact?.edges
             // Takedown placeholders found while the thumbnails load disappear (the chosen image always stays)
             let shown = TakedownPlaceholder.shown(images, chosen: model.chosen, removed: actions.artwork.removedThumbnails)
             let all: [ArtworkTile] = [.none] + shown.map(ArtworkTile.image)
@@ -636,7 +758,8 @@ private struct ArtworkGridView: View {
                 if empty?.showsFirstChoice ?? true {
                     // The top and bottom edges fade where tiles go on behind them
                     // Many tiles may be longer than a GPU texture: each tile dissolves on its own (``EdgeDissolve``)
-                    FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: 30), end: FadeEdge(solid: 70)), dissolvesWhole: false) {
+                    FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: edges?.fadeTop ?? 30), end: FadeEdge(solid: edges?.fadeBottom ?? 70)),
+                                dissolvesWhole: false, anchor: edges?.before) {
                         VStack(alignment: .leading, spacing: stage.px(layout.gapY)) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                                 HStack(spacing: stage.px(layout.gapX)) {
@@ -646,10 +769,10 @@ private struct ArtworkGridView: View {
                         }
                         // A short list (the first choice alone, a single row) starts at the left like the full ones
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, stage.px(left))
-                        .padding(.trailing, stage.px(right))
-                        .padding(.top, stage.px(46))
-                        .padding(.bottom, stage.px(96))
+                        .padding(.leading, stage.px(left - layout.overhang))
+                        .padding(.trailing, stage.px(right - layout.overhang))
+                        .padding(.top, stage.px(edges?.padTop ?? 46))
+                        .padding(.bottom, stage.px(compact?.grid.padBottom ?? 96))
                         // A 2-D grid: Up and Down keep the column
                         .onChange(of: all, initial: true) { _, now in
                             focus.keepColumn(in: "artwork-grid", items: now.map { AnyHashable($0.image.map { ArtworkScreen.tileID($0.id) } ?? ArtworkScreen.noneID) })
@@ -662,7 +785,7 @@ private struct ArtworkGridView: View {
                     NoImages(
                         kind: empty, tab: model.tab, filters: model.filters, total: total,
                         gameName: model.match?.name.isEmpty == false ? model.match!.name : app.title, focus: focus,
-                        left: left, right: right, tile: CGSize(width: layout.tileWidth, height: layout.tileHeight),
+                        left: left, right: right, top: edges?.padTop ?? 46, tile: CGSize(width: layout.tileWidth, height: layout.tileHeight),
                         onReset: onReset, onChange: onChange)
                 }
             }
@@ -768,12 +891,21 @@ private struct ArtworkGameChip: View {
     let appName: String
     let tab: ArtworkTab
     let imageCount: Int?
+    /// The compact stage's chip (ArtworkScreen.kt:815-846): no year and id, and the count only while the whole name fits beside it.
+    var compact = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    /// The chip's width and its name's and count's natural widths (stage px), for the compact chip's count.
+    @State private var widths = (chip: 0.0, name: 0.0, count: 0.0)
 
     var body: some View {
         let name = looking ? L("artwork_chip_looking", appName)
             : match.map { $0.name.isEmpty ? L("artwork_chip_game_id", $0.id) : $0.name } ?? L("artwork_chip_not_found")
+        let count = match != nil ? imageCount.map { tab.count($0) } : nil
+        // The chip's room for the name and the count: its width less the 40 px disc and the gap after it, and its padding; the
+        // count's pill pads its text by 14 px
+        let showsCount = count != nil && (!compact || ArtToolbarLayout.showsCount(
+            inner: widths.chip - 14 - 22 - 40 - 16, nameWidth: widths.name, countWidth: widths.count + 28, gap: 16))
         let shape = RoundedRectangle(cornerRadius: stage.px(22))
         HStack(spacing: stage.px(16)) {
             SymbolView(symbol: Symbols.sportsEsports, size: 24, color: colors.accent2, filled: true)
@@ -783,16 +915,28 @@ private struct ArtworkGameChip: View {
                 .font(DelosFonts.unbounded(stage.tpx(22)))
                 .foregroundStyle(colors.text.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let match {
+            if let match, !compact {
                 if let year = match.year { chip(String(year)) }
                 chip("#\(match.id)")
-                if let imageCount { chip(tab.count(imageCount)) }
             }
+            if showsCount, let count { chip(count) }
         }
         .padding(.leading, stage.px(14))
         .padding(.trailing, stage.px(22))
         .frame(height: stage.px(64))
         .frame(maxWidth: .infinity)
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { widths.chip = $0 / stage.px(1) }
+        .background {
+            if compact {
+                ZStack {
+                    Text(name).font(DelosFonts.unbounded(stage.tpx(22))).lineLimit(1).fixedSize()
+                        .onGeometryChange(for: Double.self) { $0.size.width } action: { widths.name = $0 / stage.px(1) }
+                    Text(count ?? "").font(DelosFonts.figtree(stage.tpx(16), .semibold)).lineLimit(1).fixedSize()
+                        .onGeometryChange(for: Double.self) { $0.size.width } action: { widths.count = $0 / stage.px(1) }
+                }
+                .hidden()
+            }
+        }
         .background {
             GlassShape(shape, tint: colors.surface).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
@@ -820,9 +964,10 @@ private struct NoImages: View {
     let total: Int?
     let gameName: String
     let focus: FocusModel
-    /// The grid's side margins and the first choice's tile (stage px).
+    /// The grid's side margins, its first row's top and the first choice's tile (stage px).
     let left: Double
     let right: Double
+    let top: Double
     let tile: CGSize
     let onReset: @MainActor () -> Void
     let onChange: @MainActor () -> Void
@@ -876,7 +1021,7 @@ private struct NoImages: View {
             .frame(height: stage.px(tile.height))
             .padding(.leading, stage.px(left + tile.width + 48))
             .padding(.trailing, stage.px(right))
-            .padding(.top, stage.px(46))
+            .padding(.top, stage.px(top))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

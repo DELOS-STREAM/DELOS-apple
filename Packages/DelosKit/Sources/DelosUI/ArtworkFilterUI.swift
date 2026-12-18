@@ -339,6 +339,9 @@ struct ArtworkFilterStrip: View {
     let focus: FocusModel
     let onClear: (ActiveFilter) -> Void
     let onReset: @MainActor () -> Void
+    /// The compact toolbar, where the strip has what the pills leave (Android ArtworkScreen.kt:883 `scrolls`): one row that
+    /// scrolls with faded ends when the chips need more.
+    var scrolls = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -346,9 +349,24 @@ struct ArtworkFilterStrip: View {
     static let resetID = "art-chip-reset"
 
     var body: some View {
-        let tint = filters.active ? colors.accent : colors.accent2
         ChipGlideHost {
-            HStack(spacing: stage.px(12)) {
+            if scrolls {
+                // The chips' focus scale and ring have their room above and below while the row scrolls, and 24 px at its faded ends
+                FocusScroll(axis: .horizontal) {
+                    line.fixedSize().padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(12))
+                }
+                .focusable(false)
+            } else {
+                line
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, stage.px(3))
+            }
+        }
+    }
+
+    private var line: some View {
+        let tint = filters.active ? colors.accent : colors.accent2
+        return HStack(spacing: stage.px(12)) {
                 Text(tab.resultLine(shown: images, total: total, all: !filters.active))
                     .font(DelosFonts.figtree(stage.tpx(20), .semibold))
                     .foregroundStyle(colors.accent3.color)
@@ -378,9 +396,6 @@ struct ArtworkFilterStrip: View {
                         }
                     }
                 }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, stage.px(3))
         }
     }
 }
@@ -404,6 +419,9 @@ struct ArtworkFilterSheet: View {
     let onChange: (ArtFilters) -> Void
     let onReset: @MainActor () -> Void
     let onClose: @MainActor () -> Void
+    /// The compact sheet's options' greatest height (stage px; Android ArtworkScreen.kt:1136 `optionsMax`): it lies over the
+    /// toolbar, shows the live count in place of its title and scrolls its options. Nil on the other shapes.
+    var optionsMax: Double? = nil
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -417,16 +435,17 @@ struct ArtworkFilterSheet: View {
     }
 
     var body: some View {
-        let kind = state.tab.kind
         let filters = state.filters
         let shape = RoundedRectangle(cornerRadius: stage.px(40), style: .continuous)
         // The header's pills and the options breathe apart (Android ArtworkScreen.kt `FilterSheetLayer`, `ArtworkLayout.SHEET_HEADER`)
         VStack(alignment: .leading, spacing: stage.px(ArtworkLayout.sheetHeader.rest)) {
             HStack(spacing: stage.px(24)) {
-                Text(L("filters_art_title"))
-                    .font(DelosFonts.unbounded(stage.tpx(34)))
-                    .foregroundStyle(colors.text.color)
-                    .lineLimit(1)
+                if optionsMax == nil {
+                    Text(L("filters_art_title"))
+                        .font(DelosFonts.unbounded(stage.tpx(34)))
+                        .foregroundStyle(colors.text.color)
+                        .lineLimit(1)
+                }
                 if let images = state.images {
                     Text(state.tab.resultLine(shown: images, total: state.total, all: false))
                         .font(DelosFonts.figtree(stage.tpx(22), .semibold))
@@ -454,7 +473,39 @@ struct ArtworkFilterSheet: View {
             .padding(.bottom, stage.px(8))
             .breathingSpace(ArtworkLayout.sheetHeader, beforeLit: focus.focused == AnyHashable(Self.doneID) || focus.focused == AnyHashable(Self.resetID),
                             afterLit: false, edge: .bottom)
-            ChipGlideHost {
+            if let optionsMax {
+                // The compact sheet may be taller than the page leaves it: its options scroll, fading at an edge they continue
+                // behind (ArtworkScreen.kt:1132-1149); 12 px beside and 8 px above and below the rows for a focused chip's ring
+                ViewThatFits(in: .vertical) {
+                    options.padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(8))
+                    // The plain fade: the rows' own scrolling chips dissolve in their rows
+                    FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: 16), end: FadeEdge(solid: 32)), dissolve: false) {
+                        options.padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(8))
+                    }
+                    .focusable(false)
+                }
+                .frame(maxHeight: stage.px(optionsMax))
+                .padding(.horizontal, stage.px(-12))
+            } else {
+                options
+            }
+        }
+        .padding(.horizontal, stage.px(40))
+        .padding(.top, stage.px(optionsMax == nil ? 26 : ArtworkLayout.sheetPadTop))
+        .padding(.bottom, stage.px(optionsMax == nil ? 22 : 20))
+        .background {
+            GlassShape(shape, tint: colors.surface3, role: .panel)
+                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+                // A tap on the panel stays on it; a tap beside it reaches the scrim
+                .contentShape(shape)
+                .onTapGesture {}
+        }
+    }
+
+    private var options: some View {
+        let kind = state.tab.kind
+        let filters = state.filters
+        return ChipGlideHost {
                 // Each divider splits one full chip gap between the neighbouring rows.
                 VStack(alignment: .leading, spacing: stage.px(GlideLook.chipGap / 2)) {
                     if ArtFilterRules.hasType(kind) {
@@ -512,17 +563,6 @@ struct ArtworkFilterSheet: View {
                     }
                 }
             }
-        }
-        .padding(.horizontal, stage.px(40))
-        .padding(.top, stage.px(26))
-        .padding(.bottom, stage.px(22))
-        .background {
-            GlassShape(shape, tint: colors.surface3, role: .panel)
-                .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-                // A tap on the panel stays on it; a tap beside it reaches the scrim
-                .contentShape(shape)
-                .onTapGesture {}
-        }
     }
 
     @ViewBuilder private func resetPill(active: Bool) -> some View {
@@ -547,17 +587,19 @@ struct ArtworkFilterSheet: View {
 
     /// An icon on an accent disc and the row's name, then its options (`SheetRow`).
     private func row<Options: View>(icon: String, title: String, @ViewBuilder options: @escaping () -> Options) -> some View {
-        HStack(spacing: stage.px(30)) {
-            HStack(spacing: stage.px(18)) {
+        // The compact sheet's rows: a narrower disc and gaps, a wider name column (ArtworkScreen.kt:1190-1193)
+        let compact = optionsMax != nil
+        return HStack(spacing: stage.px(compact ? 20 : 30)) {
+            HStack(spacing: stage.px(compact ? 14 : 18)) {
                 SymbolView(symbol: icon, size: 28, color: colors.accent2, filled: true)
-                    .frame(width: stage.px(52), height: stage.px(52))
+                    .frame(width: stage.px(compact ? 44 : 52), height: stage.px(compact ? 44 : 52))
                     .background(Circle().fill(colors.accent.opacity(0.18).color))
                 Text(title)
                     .font(DelosFonts.unbounded(stage.tpx(26)))
                     .foregroundStyle(colors.text.color)
                     .lineLimit(1)
             }
-            .frame(width: stage.px(270), alignment: .leading)
+            .frame(width: stage.px(compact ? 310 : 270), alignment: .leading)
             FocusScroll(axis: .horizontal) {
                 HStack(spacing: stage.px(GlideLook.chipGap)) { options() }
                     .padding(.horizontal, stage.px(12))

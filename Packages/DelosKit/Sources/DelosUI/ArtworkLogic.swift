@@ -162,6 +162,21 @@ enum ArtworkTab: CaseIterable, Hashable {
     func columns(forStageWidth stageWidth: Double) -> Int {
         max(Int((Double(columns) * (stageWidth - 200) / 1720).rounded()), 1)
     }
+
+    /// The narrowest tile of the compact grid (``ArtworkGrid/compact(width:viewport:ratio:minTile:maxTile:)``; Android
+    /// ArtworkScreen.kt:240 `compactMin`): about 0.7 of the 1920 stage's tile, so a small panel shows more of them.
+    var compactMin: Double {
+        switch self {
+        case .cover: ArtworkLayout.coverMin
+        case .wide: ArtworkLayout.wideMin
+        case .hero: ArtworkLayout.heroMin
+        case .logo: ArtworkLayout.logoMin
+        }
+    }
+
+    /// The widest tile of the compact grid (ArtworkScreen.kt:249 `compactMax`): the covers stop at ``ArtworkLayout/coverMax``
+    /// and the room that is left goes into the gaps.
+    var compactMax: Double { self == .cover ? ArtworkLayout.coverMax : .greatestFiniteMagnitude }
 }
 
 /// Where the grid's tiles stand (`ArtGridLayout` of DELOS for Android), stage pixels: the focused tile grows by 6 % and
@@ -177,6 +192,9 @@ struct ArtworkGrid: Equatable {
     let tileHeight: Double
     let gapX: Double
     let gapY: Double
+    /// How far the grid reaches past each edge of the width it was laid out for (Android `ArtGrid.overhang`; 0 here: the
+    /// compact grid fills its width with the rule's gaps).
+    var overhang = 0.0
 
     /// The room between two tiles [size] long on the axis they neighbour on.
     static func gap(_ size: Double) -> Double {
@@ -206,6 +224,100 @@ struct ArtworkGrid: Equatable {
         tileHeight = tile / ratio
         gapX = columns > 1 ? (width - Double(columns) * tile) / Double(columns - 1) : Self.gap(tile)
         gapY = Self.gap(tileHeight)
+    }
+
+    private init(columns: Int, tileWidth: Double, tileHeight: Double, gapX: Double, gapY: Double, overhang: Double) {
+        self.columns = columns
+        self.tileWidth = tileWidth
+        self.tileHeight = tileHeight
+        self.gapX = gapX
+        self.gapY = gapY
+        self.overhang = overhang
+    }
+
+    // MARK: Compact grid (Android FamilyLayout.kt · `ArtGrid`, `ArtGridLayout`)
+
+    /// The tile's focus: 1.06 and its 4 px ring 4 px out, drawn scaled with the tile (`ArtGridLayout.LOOK`).
+    static let look = FocusLook(scale: focusScale, outset: ring / 2, band: ring / 2)
+    /// The room the tiles are sized with, besides 6 % of a tile (`SIZING_GAP`).
+    static let sizingGap = 20.0
+    /// Between neighbouring blocks: the ring of a focused first-row tile ends this far under the toolbar (`BLOCK_GAP`).
+    static let blockGap = 24.0
+    /// The tile's glow (`GLOW_OFFSET`, `GLOW_BLUR`, `GLOW_SPREAD`).
+    static let glowOffset = 18.0, glowBlur = 50.0, glowSpread = -12.0
+    /// How much of the next row shows under a focused row at least (`PEEK`).
+    static let peek = 28.0
+    /// A stage too short for a row of the normal tiles may take tiles down to this share of the kind's smallest width (`SHORT_SHARE`).
+    static let shortShare = 0.72
+
+    /// How far a focused tile of this size grows beyond its resting edge on each side (`growth`).
+    static func growth(_ tile: Double) -> Double { tile * (focusScale - 1) / 2 }
+
+    /// How far the focused tile's ring reaches beyond the tile's resting edge (`ringY`, `ringX`).
+    var ringY: Double { Self.look.reach(tileHeight) }
+    var ringX: Double { Self.look.reach(tileWidth) }
+
+    /// How far its glow reaches beyond the resting edge (`glowSide`, `glowTop`, `glowBottom`).
+    var glowSide: Double { Self.growth(tileWidth) + (Self.glowBlur + Self.glowSpread) * focusScaleLook }
+    var glowTop: Double { Self.growth(tileHeight) + (Self.glowBlur + Self.glowSpread - Self.glowOffset) * focusScaleLook }
+    var glowBottom: Double { Self.growth(tileHeight) + (Self.glowBlur + Self.glowSpread + Self.glowOffset) * focusScaleLook }
+    private var focusScaleLook: Double { Self.look.scale }
+
+    /// The room above the first row, from the compact toolbar's bottom edge (`padTop`): its focused tile's ring ends
+    /// ``blockGap`` under the toolbar, and at least the focus spacing to the toolbar's pills.
+    var padTop: Double {
+        max(Self.blockGap + ringY, Self.look.minGap(tileHeight), FocusSpacing.pill.minGap(ArtworkLayout.toolbarHeight))
+    }
+
+    /// The room under the last row: its focused tile's glow ends inside the viewport (`padBottom`).
+    var padBottom: Double { glowBottom + 4 }
+
+    /// What a viewport needs to show the focused first row whole: its room above, the tile, and its glow or a peek of the next
+    /// row under it (`rowRoom`).
+    var rowRoom: Double { padTop + tileHeight + max(glowBottom, gapY + Self.peek) }
+
+    /// The tile width that [columns] tiles fill [width] with, ``sizingGap`` and 6 % of a tile (at least ``minGap``) between them
+    /// (Android `ArtGridLayout.tileWidth`; ``tileWidth(width:columns:)`` is Android's `fitWidth`).
+    static func sizingWidth(width: Double, columns: Int) -> Double {
+        guard columns > 1 else { return width }
+        let byRule = (width - Double(columns - 1) * sizingGap) / (Double(columns) + Double(columns - 1) * (focusScale - 1))
+        return byRule * (focusScale - 1) + sizingGap > minGap ? byRule : (width - Double(columns - 1) * minGap) / Double(columns)
+    }
+
+    /// The grid of [columns] tiles of [ratio] that fill [width] with the rule's gaps, a tile never over [maxTile] (what is left
+    /// goes into the gaps between them; Android `ArtGridLayout.fitted`).
+    static func fitted(width: Double, ratio: Double, columns: Int, maxTile: Double = .greatestFiniteMagnitude) -> ArtworkGrid {
+        layout(width: width, ratio: ratio, columns: columns, maxTile: maxTile, natural: tileWidth(width: width, columns: columns))
+    }
+
+    /// The same with the tiles ``sizingWidth(width:columns:)`` wide (Android `ArtGridLayout.grid`).
+    static func sized(width: Double, ratio: Double, columns: Int, maxTile: Double = .greatestFiniteMagnitude) -> ArtworkGrid {
+        layout(width: width, ratio: ratio, columns: columns, maxTile: maxTile, natural: sizingWidth(width: width, columns: columns))
+    }
+
+    private static func layout(width: Double, ratio: Double, columns: Int, maxTile: Double, natural: Double) -> ArtworkGrid {
+        let tile = min(natural, maxTile)
+        let height = tile / ratio
+        let gapX = columns > 1 ? max((width - Double(columns) * tile) / Double(columns - 1), gap(tile)) : gap(tile)
+        let overhang = max((Double(columns) * tile + Double(columns - 1) * gapX - width) / 2, 0)
+        return ArtworkGrid(columns: columns, tileWidth: tile, tileHeight: height, gapX: gapX,
+                           gapY: natural > maxTile ? gap(height) : max(gapX, gap(height)), overhang: overhang)
+    }
+
+    /// The compact grid (Android FamilyLayout.kt:268 `ArtGridLayout.compact`): as many columns as keep the tile at [minTile]
+    /// wide or more (and at [maxTile] at most); a [viewport] too short to show a focused row of those whole (``rowRoom``) takes
+    /// more, smaller ones, down to ``shortShare`` of [minTile]. The grid fills [width] with the rule's gaps and takes a column
+    /// fewer where its tiles would be smaller.
+    static func compact(width: Double, viewport: Double, ratio: Double, minTile: Double,
+                        maxTile: Double = .greatestFiniteMagnitude) -> ArtworkGrid {
+        var columns = 1
+        while sizingWidth(width: width, columns: columns + 1) >= minTile { columns += 1 }
+        while sized(width: width, ratio: ratio, columns: columns, maxTile: maxTile).rowRoom > viewport,
+              sizingWidth(width: width, columns: columns + 1) >= minTile * shortShare { columns += 1 }
+        let least = min(sizingWidth(width: width, columns: columns), maxTile)
+        // Less than a stage pixel smaller is the same tile
+        while columns > 1, min(tileWidth(width: width, columns: columns), maxTile) < least - 1 { columns -= 1 }
+        return fitted(width: width, ratio: ratio, columns: columns, maxTile: maxTile)
     }
 }
 
@@ -503,4 +615,84 @@ enum ArtworkLayout {
     /// The filter sheet's header (its pills) over its options at rest (Android `SHEET_HEADER`): it opens under the focused pill.
     static let sheetHeader = BreathingPair(before: FocusSpacing.pill, beforeSize: toolbarHeight, after: GlideLook.chip.focusLook,
                                            afterSize: 44, gap: 32)
+
+    // MARK: Compact (Android FamilyLayout.kt · `ArtworkLayout`)
+
+    /// The tab row's height (`TABS_HEIGHT`).
+    static let tabsHeight = SettingsLayout.tabsHeight
+    /// The first row (the game chip and the tabs) over the toolbar, a breathing gap: while a toolbar pill has the focus the first
+    /// row moves up by the opening (`COMPACT_ROWS`).
+    static let compactRows = BreathingPair(before: nil, beforeSize: 0, after: FocusSpacing.pill, afterSize: toolbarHeight, gap: 26)
+    static var toolbarBelowTabs: Double { tabsHeight + compactRows.rest }
+    /// How far the header of the filter sheet opens under its focused pill (`SHEET_HEADER_BREATH`).
+    static var sheetHeaderBreath: Double { Breathing.target(FocusSpacing.pill, size: toolbarHeight, rest: sheetHeader.rest) }
+    /// The compact grid's scrolling viewport starts this far under the toolbar's bottom edge (`GRID_INSET`).
+    static let gridInset = 8.0
+    /// The compact info strip and the room above it (`INFO_HEIGHT`, `INFO_GAP`).
+    static let infoHeight = 84.0, infoGap = 16.0
+    /// The compact grid's fades (`FADE_TOP`, `FADE_BOTTOM`).
+    static let fadeTop = 28.0, fadeBottom = 40.0
+    /// The compact filter sheet's padding above its header (`SHEET_PAD_TOP`).
+    static let sheetPadTop = 44.0
+    /// The compact grid's tiles (`COVER_MIN` … `LOGO_MIN`).
+    static let coverMin = 190.0, coverMax = 210.0, coverRatio = 600.0 / 900, wideMin = 210.0, heroMin = 290.0, logoMin = 190.0
+    /// The game chip keeps this much of the first row beside the tabs (`CHIP_MIN`).
+    static let chipMin = 300.0
+
+    /// The first row's top (`top`; the compact stage's chip and tabs).
+    static func top(_ stage: Stage) -> Double { SettingsLayout.top(stage) }
+    /// The compact toolbar's top (`toolbarY`).
+    static func toolbarY(_ stage: Stage) -> Double { top(stage) + toolbarBelowTabs }
+    /// Where the compact grid's room starts: the toolbar's bottom edge (`gridY`).
+    static func gridY(_ stage: Stage) -> Double { toolbarY(stage) + toolbarHeight }
+
+    /// The compact grid's height with ([info]) or without the info strip under it, down to the content area's bottom (`viewport`).
+    static func viewport(_ stage: Stage, info: Bool) -> Double {
+        max(stage.height - SettingsLayout.bottom(stage) - (info ? infoHeight + infoGap : 0) - gridY(stage), 0)
+    }
+
+    /// Whether the info strip fits: with it, a focused row of the covers still shows whole at their least width (`hasInfo`).
+    static func hasInfo(width: Double, _ stage: Stage) -> Bool {
+        let viewport = viewport(stage, info: true)
+        return ArtworkGrid.compact(width: width, viewport: viewport, ratio: coverRatio, minTile: coverMin, maxTile: coverMax).rowRoom <= viewport
+    }
+}
+
+/// The compact grid in its [viewport] (stage px from the toolbar's bottom edge; the scrolling view starts
+/// ``ArtworkLayout/gridInset`` lower) and the edges of that scrolling view (Android ArtworkScreen.kt:636-643).
+struct ArtworkCompactGrid: Equatable {
+    let grid: ArtworkGrid
+    let viewport: Double
+
+    /// Its fades, the first row's top padding inside the scrolling view and where a focused row rests.
+    struct Edges: Equatable {
+        let fadeTop: Double
+        let fadeBottom: Double
+        let padTop: Double
+        let before: Double
+    }
+
+    var edges: Edges {
+        let inner = viewport - ArtworkLayout.gridInset
+        // A viewport that just holds one focused row with its glow gets a shorter top fade, so the last row still has its glow whole
+        let fadeTop = min(ArtworkLayout.fadeTop, max(inner - grid.tileHeight - grid.glowBottom - grid.ringY - 2, 0))
+        let padTop = grid.padTop - ArtworkLayout.gridInset
+        return Edges(fadeTop: fadeTop, fadeBottom: ArtworkLayout.fadeBottom, padTop: padTop, before: max(padTop, fadeTop + grid.ringY + 2))
+    }
+}
+
+/// What the compact Artwork toolbar gives up when it is short of room (Android FamilyLayout.kt · `ArtToolbarLayout`).
+enum ArtToolbarLayout {
+    /// Whether the game chip shows the image count: only when the whole name still fits beside it.
+    static func showsCount(inner: Double, nameWidth: Double, countWidth: Double, gap: Double) -> Bool {
+        nameWidth + gap + countWidth <= inner
+    }
+
+    /// The first of [labels] (their widths, longest first) that fits [available] beside the [fixed] rest; the last one when none does.
+    static func label(available: Double, fixed: Double, labels: [Double]) -> Int {
+        labels.firstIndex { fixed + $0 <= available } ?? labels.count - 1
+    }
+
+    /// The filter strip's line: the count's pill (its text padded by 20 px each side), 12 px, the sort (`FilterStripMetrics.lineWidth`).
+    static func lineWidth(count: Double, sort: Double) -> Double { count + 40 + 12 + sort }
 }
