@@ -26,8 +26,8 @@ import Testing
     private var square: Stage { stage(1116 * Stage.minPointsPerPixel, 1116 * Stage.minPointsPerPixel) }
 
     @Test func standardTallAndWideStagesKeepTheKeyboardExactlyAsItWas() {
-        // The Odin 2 Portal (16:9), a 16:10 tablet, a 4:3 handheld, a 20:9 phone and a 21:9 one
-        for (w, h) in [(832.5, 468.3), (1280.0, 800.0), (1024.0, 768.0), (914.0, 411.0), (960.0, 411.0)] {
+        // The Odin 2 Portal (16:9), a 16:10 tablet, a 4:3 handheld and a 21:9 grip; a 20:9 phone at 914 × 411 is compact (lower than 960)
+        for (w, h) in [(832.5, 468.3), (1280.0, 800.0), (1024.0, 768.0), (1100.0, 470.0)] {
             let s = stage(w, h)
             let metrics = fit(s)
             #expect(metrics == today(s))

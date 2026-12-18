@@ -222,7 +222,8 @@ import Testing
         func scrollAllowed(_ name: String, _ s: Double) -> Bool { name.hasPrefix("iPhone") && s > 1 }
         for s in sizes {
             for (name, stage) in apple(s) {
-                #expect(!stage.compact, "\(name)")
+                // An iPhone in landscape is lower than 960 stage px and so compact (owner, 2026-12-18); an iPad and Apple TV are not
+                if !name.hasPrefix("iPhone") { #expect(!stage.compact, "\(name)") }
                 for lang in words.keys {
                     let (p, st) = parts(lang, stage)
                     let fit = StartFit.choose(p, st)

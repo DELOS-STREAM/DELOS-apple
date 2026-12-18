@@ -27,6 +27,9 @@ public struct Stage: Equatable, Sendable {
     public static let minPointsPerPixel = 0.43
     /// A stage narrower than this (stage pixels) is ``StageShape/compact``.
     public static let compactWidth = 1500.0
+    /// A stage lower than this (stage pixels) is ``StageShape/compact`` too: an iPhone in landscape (owner, 2026-12-18; Android
+    /// `StagePlanner.COMPACT_STAGE_HEIGHT`).
+    public static let compactHeight = 960.0
     /// Relative tolerance around 16:9 that still counts as standard.
     public static let standardTolerance = 0.03
     /// The narrow end of ``StageShape/tall``: 4:3.
@@ -114,7 +117,7 @@ public struct Stage: Equatable, Sendable {
     public static func classify(width: Double, height: Double, sideInsets: Double = 0) -> StageShape {
         let aspect = width / height
         let standard = 16.0 / 9.0
-        if width - sideInsets < compactWidth { return .compact }
+        if width - sideInsets < compactWidth || height < compactHeight { return .compact }
         if abs(aspect - standard) <= standard * standardTolerance { return .standard }
         if aspect > standard { return .wide }
         if aspect >= tallLimit * (1 - standardTolerance) { return .tall }

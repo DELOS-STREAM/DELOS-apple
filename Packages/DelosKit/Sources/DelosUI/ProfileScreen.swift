@@ -18,24 +18,65 @@ struct ProfileScreen: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        CenterColumn(gap: 54) {
-            VStack(spacing: stage.px(18 * stage.compactScale)) {
-                AvatarBadge(avatar: .of(profile.avatar), size: 240 * stage.compactScale, iconSize: 120 * stage.compactScale)
-                    .background {
-                        // box-shadow: 0 30px 80px -24px glow: a blur of 80 (sigma 40) of the circle shrunk by the spread
-                        Circle().fill(colors.glow.color)
-                            .padding(stage.px(24))
-                            .blur(radius: stage.px(40))
-                            .offset(y: stage.px(30))
-                    }
-                Text(profile.name)
-                    .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 48 : 64)))
-                    .tracking(-stage.tpx(stage.compact ? 48 : 64) * 0.01)
-                    .foregroundStyle(colors.text.color)
-                Text(L("profile_signed_in", DeviceModel.name, count))
-                    .font(DelosFonts.figtree(stage.tpx(26)))
-                    .foregroundStyle(colors.text2.color)
+        if stage.compact {
+            // Smaller before scrolling (L12; Android ProfileScreen.kt, owner 2026-12-18): the full avatar, the avatar at 120 px, then
+            // the avatar beside the name; the column scrolls only when none of them fits
+            // Each variant is measured with the content area's padding against the whole window; the scrolling column is the last
+            ViewThatFits(in: .vertical) {
+                fixed(content(avatar: 240 * stage.compactScale, beside: false))
+                fixed(content(avatar: min(120, 240 * stage.compactScale), beside: false))
+                fixed(content(avatar: 96, beside: true))
+                CenterColumn(gap: 54) { content(avatar: 96, beside: true) }
             }
+        } else {
+            CenterColumn(gap: 54) { content(avatar: 240, beside: false) }
+        }
+    }
+
+    /// A compact variant that stands whole in the content area (CenterColumn's compact column without its scroll).
+    private func fixed(_ view: some View) -> some View {
+        view
+            .fixedSize(horizontal: false, vertical: true)
+            .entranceScope()
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, stage.px(CenterColumnLayout.side(stage) + CenterColumnLayout.scrollPad))
+            .padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
+            .contentAreaPadding()
+    }
+
+    @ViewBuilder private func content(avatar side: Double, beside: Bool) -> some View {
+        VStack(spacing: stage.px(CenterColumnLayout.gap(54, min: 0, stage))) {
+            header(avatar: side, beside: beside)
+            circles
+        }
+    }
+
+    @ViewBuilder private func header(avatar side: Double, beside: Bool) -> some View {
+        let avatar = AvatarBadge(avatar: .of(profile.avatar), size: side, iconSize: side / 2)
+            .background {
+                // box-shadow: 0 30px 80px -24px glow: a blur of 80 (sigma 40) of the circle shrunk by the spread
+                Circle().fill(colors.glow.color)
+                    .padding(stage.px(24))
+                    .blur(radius: stage.px(40))
+                    .offset(y: stage.px(30))
+            }
+        let texts = VStack(alignment: beside ? .leading : .center, spacing: stage.px(18 * stage.compactScale)) {
+            Text(profile.name)
+                .font(DelosFonts.unbounded(stage.tpx(stage.compact ? 48 : 64)))
+                .tracking(-stage.tpx(stage.compact ? 48 : 64) * 0.01)
+                .foregroundStyle(colors.text.color)
+            Text(L("profile_signed_in", DeviceModel.name, count))
+                .font(DelosFonts.figtree(stage.tpx(26)))
+                .foregroundStyle(colors.text2.color)
+        }
+        if beside {
+            HStack(spacing: stage.px(28)) { avatar; texts }
+        } else {
+            VStack(spacing: stage.px(18 * stage.compactScale)) { avatar; texts }
+        }
+    }
+
+    private var circles: some View {
             CircleRow {
                 FocusItem(id: "change-avatar", model: focus, action: onChangeAvatar) { focused in
                     CircleItem(icon: Symbols.face, label: L("profile_change_avatar"), big: false, focused: focused)
@@ -61,7 +102,6 @@ struct ProfileScreen: View {
                 }
                 .staggerEntrance(index: 4)
             }
-        }
     }
 }
 

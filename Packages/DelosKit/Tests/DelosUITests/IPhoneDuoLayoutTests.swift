@@ -31,7 +31,8 @@ import Testing
         #expect(Stage(size: Self.outer, safeArea: camera).shape == .compact)
         #expect(Stage(size: Self.outer, safeArea: EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)).shape == .compact)
         let mini = Stage(size: CGSize(width: 812, height: 375), safeArea: EdgeInsets(top: 0, leading: 50, bottom: 21, trailing: 50))
-        #expect(mini.shape == .wide)
+        // Lower than 960 stage px: compact (owner, 2026-12-18)
+        #expect(mini.shape == .compact)
         let proMax = Stage(size: CGSize(width: 956, height: 440), safeArea: EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62))
         #expect(proMax.shape == .wide)
     }
