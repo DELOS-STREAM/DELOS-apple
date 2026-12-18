@@ -61,6 +61,7 @@ owner's manual uploads (`10700.1`, `10700.2`, …).
 |---|---|
 | No run starts | The pushed head commit contains `[skip ci]`, or the push did not go to `release/testflight` |
 | "Signing identity" step fails | The certificate secret expired or was replaced: tell the owner |
+| Export fails: "No profiles for 'io.github.meitoncz.delos'" | The App Store profiles in the secrets `PROFILE_IOS_BASE64`, `PROFILE_TVOS_BASE64`, `PROFILE_TOPSHELF_BASE64` ("DELOS iOS / tvOS / TopShelf tvOS App Store CI", valid until 2027-12-16) expired or no longer match the certificate: the owner renews them and the secrets |
 | Upload rejected 90035 | `resign-ipa.sh` did not run on that ipa (see [BUILDING.md](BUILDING.md), "What went wrong") |
 | Upload rejected: build number used | Two runs uploaded the same number; push again (a new run number) |
 | Build in TestFlight but not on your device | You are not in the Internal Testing group, or its automatic distribution is off: tell the owner |

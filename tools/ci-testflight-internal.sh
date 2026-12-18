@@ -3,7 +3,8 @@
 # testing (owner, 2026-12-18: a team member's push to the `release/testflight` branch reaches the internal testers without the
 # owner's Mac). Same steps as tools/release-testflight.sh: archive (Release) → export with the Apple Distribution
 # certificate → re-sign with the team-id requirement (tools/resign-ipa.sh) → upload with the App Store Connect API key.
-# Differences: provisioning goes through the API key (no Xcode account on the runner), the build number is the
+# Differences: signing is manual with the App Store profiles the workflow installs (the API key has no access to
+# cloud-managed certificates, so automatic signing finds no profile on the runner), the build number is the
 # version's base with 1000 + the run number (10700.1042) so it never collides with the owner's manual uploads
 # (10700.1, 10700.2, …), and nothing is sent to the external group: internal testers get the build by the internal
 # group's automatic distribution.
@@ -20,18 +21,25 @@ sed -i '' "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $build/" Co
 auth="-allowProvisioningUpdates -authenticationKeyPath $ASC_KEY_PATH -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cat > "$work/export.plist" <<PLIST
+# The App Store profiles by name ("DELOS … App Store CI", valid until 2027-12-16; docs/INTERNAL_TESTFLIGHT.md); the
+# workflow installs them from the testflight environment's secrets
+export_plist() {
+    cat > "$work/export-$1.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>method</key><string>app-store-connect</string>
 <key>destination</key><string>export</string>
 <key>teamID</key><string>5T7ZKH8N7Y</string>
-<key>signingStyle</key><string>automatic</string>
+<key>signingStyle</key><string>manual</string>
 <key>signingCertificate</key><string>Apple Distribution</string>
+<key>provisioningProfiles</key><dict>$2</dict>
 <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
 PLIST
+}
+export_plist ios "<key>io.github.meitoncz.delos</key><string>DELOS iOS App Store CI</string>"
+export_plist tvos "<key>io.github.meitoncz.delos</key><string>DELOS tvOS App Store CI</string><key>io.github.meitoncz.delos.topshelf</key><string>DELOS TopShelf tvOS App Store CI</string>"
 for platform in iOS tvOS; do
     name=$(echo "$platform" | tr A-Z a-z)
     # tvOS archives unsigned: automatic signing would want a development profile, which needs a registered Apple TV
@@ -41,8 +49,8 @@ for platform in iOS tvOS; do
         -destination "generic/platform=$platform" -archivePath "$work/$name.xcarchive" $auth \
         DELOS_EMBED_KISHI_DRIVER=NO $sign
     # shellcheck disable=SC2086
-    xcodebuild -quiet -exportArchive -archivePath "$work/$name.xcarchive" -exportOptionsPlist "$work/export.plist" \
-        -exportPath "$work/$name" $auth
+    xcodebuild -quiet -exportArchive -archivePath "$work/$name.xcarchive" -exportOptionsPlist "$work/export-$name.plist" \
+        -exportPath "$work/$name"
     ipa="$work/DELOS-$platform-$build.ipa"
     cp "$work/$name/DELOS.ipa" "$ipa"
     sh tools/resign-ipa.sh "$ipa"
