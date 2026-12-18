@@ -42,7 +42,7 @@ struct DialogLayer: View {
     /// Where the focus starts: the first field, or the confirm button of a dialog without fields (a question).
     static func firstFocus(_ spec: DialogSpec) -> AnyHashable { spec.fields.isEmpty ? confirmID : fieldID(0) }
 
-    private var width: Double { stage.compact ? min(760, stage.width - 2 * 48) : 760 }
+    private var width: Double { DialogLayout.cardWidth(stage) }
     private var padding: Double { stage.compact ? 36 : 52 }
 
     var body: some View {
@@ -67,7 +67,7 @@ struct DialogLayer: View {
                     ForEach(spec.fields.indices, id: \.self) { index in
                         DialogFieldView(
                             field: spec.fields[index], value: $values[index], index: index, typing: $typing, focus: layers.focus,
-                            width: width - 2 * padding
+                            width: DialogLayout.fieldWidth
                         ) {
                             // Return in a field before the last types on in the next one, the keyboard stays up (inventory G-18)
                             if index == spec.fields.count - 1 { confirm() } else { layers.focus.focus(Self.fieldID(index + 1)); typing = index + 1 }
@@ -208,6 +208,12 @@ enum DialogLayout {
     /// A text field's focus look (Android `FIELD_LOOK`): 84 px high, 1.05 with a 4 px ring 4 px out inside its scale.
     static let fieldLook = FocusLook(scale: 1.05, outset: 4, band: 4)
     static let fieldHeight = 84.0
+    /// A text field's width (Android `TextFieldPill`'s 560): centred in the card, its focus edge keeps the focus air from the card's
+    /// inner edge on a compact stage too (L13), where a field across the card's whole width came within 10 px of it.
+    static let fieldWidth = 560.0
+
+    /// The card's width: 760, on a compact stage at most the stage less 48 px on each side (Android DialogLayer.kt).
+    static func cardWidth(_ stage: Stage) -> Double { stage.compact ? min(760, stage.width - 2 * 48) : 760 }
 
     /// The card's breathing gaps at rest (Android `DIALOG_FIELDS`, `DIALOG_BUTTONS`, `DIALOG_ALTERNATIVE`, ui/DialogLayer.kt;
     /// docs/DESIGN_SYSTEM.md "Breathing row"; their values before the focus air): between its text fields, from the last one
@@ -260,7 +266,7 @@ struct DialogStack: Layout {
     }
 }
 
-/// One field of a dialog: the shared text pill, filling the dialog's width. A on it starts typing.
+/// One field of a dialog: the shared text pill, ``DialogLayout/fieldWidth`` wide. A on it starts typing.
 private struct DialogFieldView: View {
     let field: DialogField
     @Binding var value: String
