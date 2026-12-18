@@ -48,19 +48,31 @@ import Testing
         #expect(FirstUseHintStore.shows(.home, defaults) && FirstUseHintStore.shows(.gameInfo, defaults))
     }
 
-    @Test func aHintStateShowsOnceReadyAndFinishesForGood() throws {
+    @Test func aHintStateShowsOnceReadyAndFinishesForGood() async throws {
         FirstUseHintStore.resetAll()
         defer { FirstUseHintStore.resetAll() }
         let state = FirstUseHintState(.streamMenu)
         #expect(!state.shown)
+        // It shows Motion.hintDelay after the screen is ready (its entrance is seen), not at once
         state.ready()
+        #expect(!state.shown)
+        // Polled: the delay runs on the main actor, which a loaded test run keeps busy
+        for _ in 0..<100 where !state.shown { try await Task.sleep(for: .milliseconds(50)) }
         #expect(state.shown)
         state.finish()
         #expect(!state.shown && !FirstUseHintStore.shows(.streamMenu))
         // A screen asking again does not bring it back
         let again = FirstUseHintState(.streamMenu)
         again.ready()
+        try await Task.sleep(for: .milliseconds(Int(Motion.hintDelay) + 150))
         #expect(!again.shown)
+        // A screen that stops being ready within the delay waits again
+        FirstUseHintStore.resetAll()
+        let left = FirstUseHintState(.streamMenu)
+        left.ready()
+        left.unready()
+        try await Task.sleep(for: .milliseconds(Int(Motion.hintDelay) + 150))
+        #expect(!left.shown)
     }
 
     @Test func theHostsHintClosesOnBAndOnlyItsOwnKindHidesIt() {
@@ -109,8 +121,8 @@ import Testing
                         #expect(box.top >= area.top - 0.01 && box.bottom <= bottom + 0.01, "\(at)")
                         if case .bottom = place { continue }
                         if case .topStart = place { continue }
-                        // Over its anchor never; beside it, it lands onto its edge by HintSize.onto at most
-                        #expect(!box.overlaps(anchor) || box.left >= anchor.right - HintSize.onto - 0.01, "\(at) over its anchor")
+                        // Over its anchor never; beside it, it lands onto its edge by HintSize.ontoShare of its width at most
+                        #expect(!box.overlaps(anchor) || box.left >= anchor.right - box.width * HintSize.ontoShare - 0.01, "\(at) over its anchor")
                     }
                 }
             }
@@ -123,7 +135,7 @@ import Testing
         #expect(width == HintSize.homeWidth)
         let box = HintLayout.place(.aboveEnd, stageWidth: 1920, areaTop: 100, areaBottom: 980, safeLeft: 0, safeRight: 0,
                                    hintWidth: width!, hintHeight: 200, anchor: cover)
-        #expect(box.left == cover.right - HintSize.onto)
+        #expect(abs(box.left - (cover.right - box.width * HintSize.ontoShare)) < 0.01)
         #expect(abs(box.midY - cover.midY) < 0.01)
         // A narrow stage leaves no room beside it: over it
         #expect(HintLayout.besideWidth(HintBox(left: 300, top: 500, right: 700, bottom: 860), stageWidth: 1050, safeRight: 0) == nil)

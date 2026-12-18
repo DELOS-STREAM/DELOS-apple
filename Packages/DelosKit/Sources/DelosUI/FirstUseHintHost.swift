@@ -48,11 +48,29 @@ final class FirstUseHintState {
     let kind: HintKind
     private(set) var shown = false
     @ObservationIgnored private var decided = false
+    @ObservationIgnored private var waiting: Task<Void, Never>?
 
     init(_ kind: HintKind) { self.kind = kind }
 
-    /// The screen is ready (its element laid out): the hint shows if the store lets it (``FirstUseHints``), counted as one showing.
+    /// The screen is ready (its element laid out, its entrance settled): ``Motion/hintDelay`` later (so the bubble's entrance is seen;
+    /// owner, 2026-12-19) the hint shows if the store lets it (``FirstUseHints``), counted as one showing.
     func ready() {
+        guard !decided, waiting == nil else { return }
+        waiting = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(Int(Motion.hintDelay)))
+            guard let self, !Task.isCancelled else { return }
+            self.waiting = nil
+            self.decide()
+        }
+    }
+
+    /// The screen is no longer ready before the delay ran out: it waits again next time.
+    func unready() {
+        waiting?.cancel()
+        waiting = nil
+    }
+
+    private func decide() {
         guard !decided else { return }
         decided = true
         let forced = FirstUseHintHost.preview == kind
@@ -75,7 +93,7 @@ extension View {
     func firstUseHint(_ state: FirstUseHintState, host: FirstUseHintHost, ready: Bool, content: @autoclosure () -> HintContent?,
                       place: HintPlace?) -> some View {
         let shown = state.shown ? content() : nil
-        return onChange(of: ready, initial: true) { _, now in if now { state.ready() } }
+        return onChange(of: ready, initial: true) { _, now in if now { state.ready() } else { state.unready() } }
             .onChange(of: FirstUseHintSync(content: shown, place: place), initial: true) { _, sync in
                 if let content = sync.content, let place = sync.place {
                     host.show(ShellHint(kind: state.kind, content: content, place: place) { state.finish() })

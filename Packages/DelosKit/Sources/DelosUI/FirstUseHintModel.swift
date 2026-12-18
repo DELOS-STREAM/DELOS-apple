@@ -106,9 +106,9 @@ enum HintSize {
     static let dim = 0.60
     /// The content area's sides, the status bar's and the hint bar's edge (72 px).
     static let side = 72.0
-    /// How far a card beside its anchor lands onto it (owner, 2026-12-19: Home's bubble taps onto the focused cover; `HintSize.ONTO`):
-    /// its pointer's tip this far inside the anchor's edge, where the ripple starts.
-    static let onto = 48.0
+    /// How much of a card beside its anchor lies on it (owner, 2026-12-19: at least a third of Home's bubble on the focused cover;
+    /// `HintSize.ONTO_SHARE`): its pointer's tip this share of its width inside the anchor's edge, where the ripple starts.
+    static let ontoShare = 1.0 / 3
     /// The ripple's rings: their start and end stroke (stage px) and their alpha, the first and the second (`HintSize.RIPPLE_*`).
     static let rippleStroke = 3.0
     static let rippleStrokeEnd = 0.8
@@ -169,7 +169,7 @@ enum HintLayout {
     /// Home's hint width over the covers right of the focused one ([anchor]), or nil where they leave less than ``HintSize/homeMinWidth``.
     static func besideWidth(_ anchor: HintBox?, stageWidth: Double, safeRight: Double) -> Double? {
         guard let anchor else { return nil }
-        let w = min(HintSize.homeWidth, stageWidth - HintSize.side - safeRight - (anchor.right - HintSize.onto))
+        let w = min(HintSize.homeWidth, (stageWidth - HintSize.side - safeRight - anchor.right) / (1 - HintSize.ontoShare))
         return w >= HintSize.homeMinWidth ? w : nil
     }
 
@@ -188,10 +188,10 @@ enum HintLayout {
             x = right - hintWidth
             y = areaTop
         case (.aboveEnd, let a?):
-            // Landing onto the cover's edge, its caret's tip ``HintSize/onto`` inside it (owner, 2026-12-19)
-            if right - (a.right - HintSize.onto) >= hintWidth {
+            // Landing onto the cover, ``HintSize/ontoShare`` of it on the cover (owner, 2026-12-19)
+            if right - a.right >= hintWidth * (1 - HintSize.ontoShare) {
                 // Over the dimmed covers right of the focused one, its middle at the cover's
-                x = a.right - HintSize.onto
+                x = a.right - hintWidth * HintSize.ontoShare
                 y = min(max(a.midY - hintHeight / 2, areaTop), max(areaTop, areaBottom - hintHeight))
             } else {
                 // No room beside it (a compact stage): over it, pointing down at it like ``HintPlace/above``
@@ -231,9 +231,9 @@ enum HintLayout {
         func inside(_ b: HintBox) -> Bool {
             b.left >= area.left - eps && b.right <= area.right + eps && b.top >= area.top - eps && b.bottom <= area.bottom + eps
         }
-        // Off its anchor, but a card beside it lands onto its edge by ``HintSize/onto`` (its caret's tip inside it)
+        // Off its anchor, but a card beside it lands onto it by ``HintSize/ontoShare`` of its width (its caret's tip inside it)
         func clear(_ b: HintBox) -> Bool {
-            inside(b) && !(anchor.map { b.overlaps($0) && b.left < $0.right - HintSize.onto - eps } ?? false)
+            inside(b) && !(anchor.map { b.overlaps($0) && b.left < $0.right - b.width * HintSize.ontoShare - eps } ?? false)
         }
         if clear(preferred) { return Fit(box: preferred, caret: preferredCaret, caretX: anchor?.midX ?? 0) }
         let tip = HintSize.caret / 2
@@ -276,7 +276,7 @@ enum HintLayout {
             // 2. Beside the anchor's end, its caret at the anchor's middle
             for max in widths {
                 let (w, bh) = size(max)
-                let x = anchor.right - HintSize.onto
+                let x = anchor.right - (w + tip) * HintSize.ontoShare
                 let y = clampY(anchor.midY - bh / 2, bh)
                 let box = HintBox(left: x, top: y, right: x + w + tip, bottom: y + bh)
                 if clear(box) { return Fit(box: box, caret: .start) }
