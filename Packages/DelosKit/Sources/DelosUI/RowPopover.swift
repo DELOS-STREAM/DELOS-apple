@@ -143,8 +143,12 @@ struct RowPopover: View {
             let rowRect = CGRect(x: anchor.minX / unit, y: anchor.minY / unit, width: anchor.width / unit, height: anchor.height / unit)
             // In the content area: clear of the status bar and the hint bar by the rule's gap (RowPicker.kt · PickerSheet)
             let area = ContextMenuLayout.area(stageHeight: stage.height, textScale: stage.textScale, safeTop: stage.safe.top, safeBottom: stage.safe.bottom)
-            let top = area.top
-            let bottom = area.bottom
+            // With the keyboard up the usable height already ends at the keyboard: the card may use the room up to the safe area
+            // (over the status bar) and down to the keyboard, each with the side margin, instead of also reserving the hint bar
+            // it covers (inventory G-02: the card was cut to 158 px and its track hung outside it)
+            let typing = keyboardTop != nil
+            let top = typing ? stage.safe.top + RowPopoverLayout.sideMargin : area.top
+            let bottom = typing ? RowPopoverLayout.sideMargin : area.bottom
             let side = RowPopoverLayout.sideMargin + max(stage.safe.leading, stage.safe.trailing)
             let layout = layout(row: rowRect, size: size, top: top, bottom: bottom, side: side)
             let place = layout.placement
@@ -386,6 +390,8 @@ private struct ValueField: View {
                 .accessibilityLabel(tr("row_slider_enter_value"))
             }
         }
+        // -DelosDemoEditValue YES: the field starts typing as the popover opens (layout screenshots with the number pad)
+        .task { if DemoHarness.on, UserDefaults.standard.bool(forKey: "DelosDemoEditValue") { try? await Task.sleep(for: .seconds(1)); begin() } }
         .onChange(of: typing) { _, now in if !now, editing { commit() } }
         // B or Escape while typing leaves the field without applying what was typed
         .onChange(of: navigator.isEditingText) { _, now in if !now, editing { stopFocusing(); editing = false; typing = false } }
