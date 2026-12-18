@@ -342,19 +342,3 @@ struct ValuePill: View {
     }
 }
 
-/// Where the first run goes once its tutorial ends, and where Create goes for a profile added later (`CreateProfileScreen`'s
-/// and `TutorialScreen`'s `onDone` in `Shell.kt`).
-enum FirstRunLanding: Equatable {
-    /// The first run, no PC paired yet: the start screen with the pairing screen above it.
-    case pair
-    /// The first run with PCs paired already (the last profile was deleted, or the PCs were paired in the classic UI):
-    /// the start screen, no pairing needed.
-    case start
-    /// A profile added from the profile screen: back to it.
-    case back
-
-    static func after(fromBoot: Bool, pairedPCs: Bool) -> FirstRunLanding {
-        guard fromBoot else { return .back }
-        return pairedPCs ? .start : .pair
-    }
-}

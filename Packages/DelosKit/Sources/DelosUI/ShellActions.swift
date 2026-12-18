@@ -518,20 +518,19 @@ final class ShellActions {
 
     /// The tutorial's Let's start or Done (`TutorialScreen`'s `onDone` in `Shell.kt:942`): it is seen; a replay returns where it was
     /// opened; the first run and a returning player (1.7.0's tutorial shown once to existing players, owner 2026-12-16) go on to the start
-    /// screen, and pair first where nothing is paired yet; the profile and the paired devices stay as they are.
+    /// screen, whose PC and PlayStation tabs each offer pairing (owner, 2026-12-18: no PC-only pair screen in between; DELOS-android
+    /// b071b5d20); the profile and the paired devices stay as they are.
     func tutorialDone(run: TutorialRun) {
         TutorialStore.markSeen()
         if run == .replay {
             go { if navigator.canGoBack { navigator.back() } else { navigator.reset(to: .start, focus: startFocus()) } }
             return
         }
-        let landing = FirstRunLanding.after(fromBoot: true, pairedPCs: !hosts.paired.isEmpty)
         // The device is measured before pairing (owner, 2026-12-14; Shell.kt:953) where this benchmark has not run yet: the benchmark
         // lies over where the run goes next, and Continue or B goes there
         let benchmark = Self.deviceBenchmarkDue
         go {
             navigator.reset(to: .start, focus: startFocus())
-            if landing == .pair { navigator.push(.pair, focus: PairPCScreen.firstFocus(hosts.hosts)) }
             if benchmark { navigator.push(.deviceBenchmark) }
         }
     }
