@@ -139,7 +139,7 @@ import Testing
         #expect(test.help == L("link_test_detail", "Desk", "Wi-Fi") + "\n\n" + help)
         #expect(use.id == LinkGuidanceRows.useID && use.label == "Use recommended bitrate" && use.icon == Symbols.recommend)
         #expect(use.note == "180 Mbps · link carries 180 Mbps")
-        #expect(use.help == "Fills the bitrate with 180 Mbps: link carries 180 Mbps. Delos never changes the bitrate by itself.")
+        #expect(use.help == L("link_use_detail", "180 Mbps", "link carries 180 Mbps"))
         #expect(use.enabled)
     }
 
@@ -179,7 +179,7 @@ import Testing
         #expect(LinkTester.result(of: HostError.hostStatus(code: 403, message: nil)) == .failed(.denied))
         #expect(LinkTester.result(of: HostError.httpStatus(500)) == .failed(.hostError))
         #expect(LinkTester.result(of: HostError.timedOut) == .failed(.network))
-        #expect(LinkTestRun.failed(.network).failureText == "Delos could not reach the PC.")
+        #expect(LinkTestRun.failed(.network).failureText == L("link_failure_network"))
         #expect(LinkTestRun.noRate(last: nil, bestPassKbps: 0).failureText == "No rate could be tested.")
         #expect(LinkTestRun.cancelled.failureText == nil)
     }

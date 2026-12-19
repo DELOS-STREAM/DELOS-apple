@@ -348,7 +348,9 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
 }
 
 @MainActor @Suite struct LaunchDirectorArrivalTests {
-    /// Waits on the real clock (the director ticks every 16 ms) until `done`, at most `seconds`.
+    /// Waits on the real clock (the director ticks every 16 ms) until `done`, at most `seconds`. The bound only stops a hang: each
+    /// phase of the scene begins at the tick that sees the last one end, and in the full run the main actor is shared with every
+    /// other UI test, so a tick can wait seconds for its turn.
     private func wait(upTo seconds: Double, until done: () -> Bool) async throws {
         let end = LaunchDirector.now() + seconds
         while !done(), LaunchDirector.now() < end { try await Task.sleep(for: .milliseconds(10)) }
@@ -361,7 +363,7 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
         let director = LaunchDirector(line: nil, reducedMotion: false, renderer: renderer)
         director.gameRuns()
         director.framePresented()
-        try await wait(upTo: 10) { !director.isActive }
+        try await wait(upTo: 60) { !director.isActive }
         #expect(!director.isActive)
         #expect(renderer.recorded == ["start 2.2"])
     }
@@ -379,7 +381,7 @@ private final class ArrivalRecorder: VideoRenderer, @unchecked Sendable {
         let director = LaunchDirector(line: nil, reducedMotion: true, renderer: renderer)
         director.gameRuns()
         director.framePresented()
-        try await wait(upTo: 10) { !director.isActive }
+        try await wait(upTo: 60) { !director.isActive }
         #expect(!director.isActive)
         #expect(renderer.recorded.isEmpty)
     }

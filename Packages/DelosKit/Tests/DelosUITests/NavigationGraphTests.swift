@@ -37,7 +37,7 @@ import Testing
             ?? ShellFixture(apps: apps, key: key, metadataOn: metadataOn)
         seed(fx)
         let model = build(fx)
-        let host = ScreenHost(size: d.size, safeArea: d.safe) { fx.environment(ZStack { content(fx, model) }) }
+        let host = ScreenHost(size: d.size, safeArea: d.safe, sizing: d.sizing) { fx.environment(ZStack { content(fx, model) }) }
         if let waitFor { await host.until { model.registeredFrames[waitFor] != nil } }
         let frames = await host.settle(model, atLeast: c.minItems)
         let graph = FocusGraph(model: model, frames: frames)

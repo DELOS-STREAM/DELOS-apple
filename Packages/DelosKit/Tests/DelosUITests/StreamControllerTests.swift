@@ -697,7 +697,7 @@ extension StreamControllerTests {
         #expect(LaunchChoice.of(app: 7, running: 7) == .resume)
         #expect(LaunchChoice.of(app: 7, running: 9) == .otherAppRunning)
         #expect(StreamText.launchFailure(.otherAppRunning, pcName: "PC", appName: "A").sentence
-            == "Another app is already running · quit it from Delos first")
+            == L("scut_other_game_running"))
     }
 }
 

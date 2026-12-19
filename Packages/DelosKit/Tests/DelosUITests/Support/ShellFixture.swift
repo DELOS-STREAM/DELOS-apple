@@ -54,6 +54,9 @@ final class ShellFixture {
     let homeArt: HomeArt
     let metadata: GameMetadataModel
     let actions: ShellActions
+    /// The tab Settings opens on, this fixture's own: the app's ``SettingsSession/shared`` is process-wide, so a test that left
+    /// Settings on another tab opened every later test's Settings there.
+    let settingsSession = SettingsSession()
     let suite = "delos.nav.\(UUID().uuidString)"
     /// Where the hosts keep their game lists (a fresh folder per fixture, never the app's caches).
     let appsDirectory = FileManager.default.temporaryDirectory.appending(path: "delos-apps-\(UUID().uuidString)", directoryHint: .isDirectory)

@@ -24,7 +24,7 @@ final class ShellHarness {
         router.animate = { _, change in change() }
         fixture.navigator.reset(to: root, focus: fixture.actions.startFocus())
         let router = router
-        host = ScreenHost(size: device.size, safeArea: device.safe) {
+        host = ScreenHost(size: device.size, safeArea: device.safe, sizing: device.sizing) {
             HarnessRoot(fx: fixture, router: router)
         }
     }
@@ -127,7 +127,7 @@ struct HarnessRoot: View {
         case .home(let hostID): HomeScreen(hostID: hostID, focus: entry.focus, actions: fx.actions)
         case .settings:
             SettingsScreen(profileID: fx.profiles.current?.id ?? "", appearance: $appearance, focus: entry.focus, navigator: navigator,
-                           feedback: nil, actions: fx.actions, tab: nil)
+                           feedback: nil, actions: fx.actions, tab: nil, session: fx.settingsSession)
         case .artwork(let hostID, let appID):
             if let app = fx.hosts.apps[hostID]?.first(where: { $0.id == appID }) {
                 ArtworkScreen(hostID: hostID, app: app, focus: entry.focus, navigator: navigator, actions: fx.actions)

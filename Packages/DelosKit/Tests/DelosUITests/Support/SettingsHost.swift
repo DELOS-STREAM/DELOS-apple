@@ -12,7 +12,8 @@ struct SettingsHost: View {
     @State private var appearance = Appearance()
 
     var body: some View {
-        SettingsScreen(profileID: fx.profiles.current!.id, appearance: $appearance, focus: focus, navigator: fx.navigator, feedback: nil, actions: fx.actions, tab: tab)
+        SettingsScreen(profileID: fx.profiles.current!.id, appearance: $appearance, focus: focus, navigator: fx.navigator, feedback: nil, actions: fx.actions,
+                       tab: tab, session: fx.settingsSession)
     }
 }
 #endif

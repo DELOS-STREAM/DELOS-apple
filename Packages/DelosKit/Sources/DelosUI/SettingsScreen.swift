@@ -30,6 +30,8 @@ struct SettingsScreen: View {
     let feedback: Feedback?
     /// What the Covers rows do (the API key dialog, the downloads).
     let actions: ShellActions
+    /// Where the tab shown last is remembered for the next visit (the app's one ``SettingsSession/shared``).
+    let session: SettingsSession
     /// The current profile's appearance, owned by ``DelosRoot``.
     @Binding var appearance: Appearance
     @Environment(\.delosColors) private var colors
@@ -67,14 +69,15 @@ struct SettingsScreen: View {
     static let initialFocus = StreamSettingsForm.aspectRatio
 
     init(profileID: String, appearance: Binding<Appearance>, focus: FocusModel, navigator: Navigator, feedback: Feedback?, actions: ShellActions,
-         tab: SettingsTab? = nil) {
+         tab: SettingsTab? = nil, session: SettingsSession = .shared) {
         self.profileID = profileID
+        self.session = session
         _appearance = appearance
         self.focus = focus
         self.navigator = navigator
         self.feedback = feedback
         self.actions = actions
-        let opening = SettingsSession.shared.opening(tab)
+        let opening = session.opening(tab)
         _tab = State(initialValue: opening)
         _turn = State(initialValue: TabTurn(opening))
         _form = State(initialValue: StreamSettingsForm(settings: StreamSettingsStore().load(profile: profileID), device: .current))
@@ -218,7 +221,7 @@ struct SettingsScreen: View {
         .onAppear {
             navigator.takeInput(focus) { command in capture(command) }
             if focusedRow == nil { focus.focus(Self.firstRow(tab)) }
-            SettingsSession.shared.tab = tab
+            session.tab = tab
             #if DEBUG
             // -DelosDemoTextRow <id>: that text row's dialog opens (layout screenshots with the keyboard: -DelosDemoCommands "w2 tap")
             if DemoHarness.on, let id = UserDefaults.standard.string(forKey: "DelosDemoTextRow"), let row = form.catalogRow(id) {
@@ -232,7 +235,7 @@ struct SettingsScreen: View {
             importSpecialKeys(result)
         }
         #endif
-        .onChange(of: tab) { _, next in SettingsSession.shared.tab = next }
+        .onChange(of: tab) { _, next in session.tab = next }
         .onChange(of: focus.focused, initial: true) { _, now in
             if let id = now as? String, rows.contains(where: { $0.id == id }) { lastRow = id }
             sendHints()

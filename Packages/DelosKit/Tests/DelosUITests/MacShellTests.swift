@@ -26,13 +26,16 @@ import Testing
 
     @Test func aStreamThatNeverLeavesDoesNotKeepTheAppOpen() async {
         let shutdown = StreamShutdown()
+        var left = false
         _ = shutdown.register {
             // A disconnect that hangs
             try? await Task.sleep(for: .seconds(60))
+            left = true
         }
-        let start = ContinuousClock.now
         await shutdown.leaveAll(timeout: .milliseconds(100))
-        #expect(ContinuousClock.now - start < .seconds(5))
+        // The time-out let the app go while the disconnect still hangs. Not a wall-clock bound: in the full run the main actor
+        // is shared with every other UI test and the time-out's task waited its turn for over 5 s
+        #expect(!left)
     }
 
     @Test func aStreamThatLeftEarlierIsNotLeftAgain() async {

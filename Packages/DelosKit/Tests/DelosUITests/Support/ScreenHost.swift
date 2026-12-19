@@ -7,15 +7,20 @@ import SwiftUI
 
 /// Lays a real screen out in a window that is never shown and reads what ends up in its ``FocusModel``: the items the
 /// screen registered and their frames, exactly as the app produces them (``FocusItem`` reports each item's frame in the
-/// window). The window is the stage's: its size in points and the safe area the device would give it.
+/// window). The window is the stage's: its size in points and the safe area the device would give it. The bundled fonts are
+/// registered first, as the app does at launch: registration is process-wide, so without it a screen was laid out in the
+/// system's fallback font or in Figtree depending on whether a test that registers them had run (TabRowPlacementTests measured
+/// its reference row before `ControllerFontGlyphTests` registered them and the placed row after).
 @MainActor
 final class ScreenHost {
+    private static let fonts: Void = { _ = DelosFonts.register() }()
     let size: CGSize
     let stage: Stage
     private let window: NSWindow
     private let hosting: NSHostingView<AnyView>
 
     init<Content: View>(size: CGSize, safeArea: EdgeInsets = EdgeInsets(), sizing: StageSizing = StageSizing(), @ViewBuilder content: () -> Content) {
+        _ = Self.fonts
         self.size = size
         stage = Stage(size: size, safeArea: safeArea, sizing: sizing)
         let root = AnyView(content().environment(\.stage, stage).frame(width: size.width, height: size.height))
