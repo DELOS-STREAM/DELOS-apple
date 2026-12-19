@@ -104,10 +104,10 @@ struct GlassShape<S: Shape>: View {
 /// The share of the tint token's alpha that lies over the glass (the token's alpha is meant for a flat fill; glass has its own
 /// body): ONE light share for every glass element, small and large, over the app's backgrounds (the surface tokens) and over the
 /// stream's video (the scrim token) (owner, 2026-12-19: the small glass's 0.65 blue covered the Start screen's circles, the
-/// large glass's 0.7 made panels heavy plates; at 0.1 the large panels had almost no blue): 0.4, between the two (the owner's
+/// large glass's 0.7 made panels heavy plates; at 0.1 the large panels had almost no blue): 0.5, between the two (the owner's
 /// choice on the devices). A contrast problem moves this one value for all, never one element's.
 enum GlassShare {
-    static let tint = 0.4
+    static let tint = 0.5
 }
 
 extension RGBA {
