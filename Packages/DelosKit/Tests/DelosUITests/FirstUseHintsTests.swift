@@ -113,7 +113,7 @@ import Testing
                 for anchor in anchors {
                     for place in [HintPlace.bottom, .topStart, .aboveEnd, .above] {
                         let width = min(HintLayout.width(place, stageWidth: shape.width, safeLeft: 0, safeRight: 0), HintSize.maxWidth)
-                        let height = 2 * 25 * 1.35 + 16 * 1.2 + 34 + 36 + HintSize.caret / 2
+                        let height = 2 * 25 * GlyphText.lineEm + 16 * 1.2 + 34 + 36 + HintSize.caret / 2
                         let box = HintLayout.place(place, stageWidth: shape.width, areaTop: area.top, areaBottom: bottom, safeLeft: 0, safeRight: 0,
                                                    hintWidth: width, hintHeight: height, anchor: anchor)
                         let at = "\(shape.name) \(place)"
@@ -121,8 +121,8 @@ import Testing
                         #expect(box.top >= area.top - 0.01 && box.bottom <= bottom + 0.01, "\(at)")
                         if case .bottom = place { continue }
                         if case .topStart = place { continue }
-                        // Over its anchor never; beside it, it lands onto its edge by HintSize.ontoShare of its width at most
-                        #expect(!box.overlaps(anchor) || box.left >= anchor.right - box.width * HintSize.ontoShare - 0.01, "\(at) over its anchor")
+                        // Over its anchor never; beside or above it, it lands onto it by HintSize.ontoShare at most
+                        #expect(HintLayout.landsOn(box, anchor), "\(at) over its anchor")
                     }
                 }
             }
@@ -137,7 +137,7 @@ import Testing
                                    hintWidth: width!, hintHeight: 200, anchor: cover)
         #expect(abs(box.left - (cover.right - box.width * HintSize.ontoShare)) < 0.01)
         #expect(abs(box.midY - cover.midY) < 0.01)
-        // A narrow stage leaves no room beside it: over it
+        // A narrow stage leaves no room beside it: above it, landing onto it
         #expect(HintLayout.besideWidth(HintBox(left: 300, top: 500, right: 700, bottom: 860), stageWidth: 1050, safeRight: 0) == nil)
     }
 

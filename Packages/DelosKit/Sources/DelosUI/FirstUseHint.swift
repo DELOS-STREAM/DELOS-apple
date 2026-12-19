@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Text that names buttons (``GlyphText``; Android `ui/GlyphText.kt · GlyphTextView`): each `{TOKEN}` drawn as its glyph for the input in
 /// use (a keyboard's key cap, a touch player's tap, a TV remote's key), inline, each `**word**` bold. A glyph's circle is about the
-/// text's line (``GlyphText/glyphEm``), centred on the text, with 4 px of air on each side.
+/// text's line (``GlyphText/glyphEm``), centred on the text, with ``GlyphText/airEm`` of air on each side and to the next line's
+/// circle (`GlyphText.kt:114,126`).
 struct GlyphTextView: View {
     let text: String
     /// The text's size and weight (stage px, zoomed with the interface size), its color and its line height in em.
@@ -37,9 +38,11 @@ struct GlyphTextView: View {
                 }
             }
         }
+        // A line with a glyph is as tall as its circle: spacing it by the glyph's air keeps lines with glyphs ``GlyphText/lineEm`` apart
+        let glyphed = parts.contains { if case .button = $0 { true } else { false } }
         return out
             .foregroundStyle(color.color)
-            .lineSpacing(points * max(lineHeight - 1.2, 0))
+            .lineSpacing(points * max(lineHeight - 1.2, glyphed ? GlyphText.airEm : 0))
             .multilineTextAlignment(alignment)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(GlyphText.plain(text))
@@ -48,10 +51,10 @@ struct GlyphTextView: View {
     /// The glyph drawn once per input, size and colors (``GlyphButton`` rendered to an image, so it flows with the text).
     private func image(_ button: HintButton, points: Double, key: String) -> RenderedGlyph? {
         let ink = GlyphText.glyphEm * points / stage.scale
-        let cacheKey = "\(key)|\(button)|\(ink)|\(colors.text)|\(colors.bg)|\(displayScale)"
+        let cacheKey = "\(key)|\(button)|\(ink)|\(points)|\(colors.text)|\(colors.bg)|\(displayScale)"
         if let hit = GlyphTextCache.images[cacheKey] { return hit }
         let view = GlyphButton(button: button, size: ink)
-            .padding(.horizontal, stage.px(4))
+            .padding(.horizontal, points * GlyphText.airEm)
             .environment(\.stage, stage)
             .environment(\.delosColors, colors)
         let renderer = ImageRenderer(content: view)

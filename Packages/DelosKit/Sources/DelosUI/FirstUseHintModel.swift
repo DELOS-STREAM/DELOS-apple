@@ -106,8 +106,9 @@ enum HintSize {
     static let dim = 0.60
     /// The content area's sides, the status bar's and the hint bar's edge (72 px).
     static let side = 72.0
-    /// How much of a card beside its anchor lies on it (owner, 2026-12-19: at least a third of Home's bubble on the focused cover;
-    /// `HintSize.ONTO_SHARE`): its pointer's tip this share of its width inside the anchor's edge, where the ripple starts.
+    /// How much of a card lies on the anchor it lands onto (owner, 2026-12-19: at least a third of Home's bubble on the focused cover;
+    /// `FirstUseHint.kt:178 · HintSize.ONTO_SHARE`): its pointer's tip this share of its width inside the anchor's edge beside it, of its
+    /// height above it (a stage too narrow for beside), where the ripple starts. Every fallback of ``HintLayout/fit`` keeps it.
     static let ontoShare = 1.0 / 3
     /// The ripple's rings: their start and end stroke (stage px) and their alpha, the first and the second (`HintSize.RIPPLE_*`).
     static let rippleStroke = 3.0
@@ -194,9 +195,10 @@ enum HintLayout {
                 x = a.right - hintWidth * HintSize.ontoShare
                 y = min(max(a.midY - hintHeight / 2, areaTop), max(areaTop, areaBottom - hintHeight))
             } else {
-                // No room beside it (a compact stage): over it, pointing down at it like ``HintPlace/above``
+                // No room beside it (a narrow stage): above it, pointing down into it, the same share of its height on the cover
+                // (`FirstUseHint.kt:604`)
                 x = clampX(a.midX - hintWidth / 2)
-                y = max(areaTop, a.top - HintSize.anchorGap - hintHeight)
+                y = min(max(a.top - hintHeight * (1 - HintSize.ontoShare), areaTop), max(areaTop, areaBottom - hintHeight))
             }
         case (.dockSide, let a?):
             x = a.left + a.right >= stageWidth ? left : right - hintWidth
@@ -221,20 +223,18 @@ enum HintLayout {
 
     /// Where a hint goes (owner, 2026-12-18: anchored to its target, never moved off anything else; `FirstUseHint.kt · HintLayout.fit`,
     /// ported 1:1): [preferred] stands as it is while it is inside [area] and clear of [anchor]. Only where it would leave the content area
-    /// or cover its own anchor does it look for room, each at its own width and then narrower (``HintSize/fitWidths`` down to
-    /// ``HintSize/minWidth``; [measure] gives its width and height at most a width wide, caret not included): 1. right over the anchor,
-    /// pointing down at it, slid along it; 2. beside the anchor's end, pointing at it; 3. anywhere in the area without a caret, nearest to
-    /// the anchor. Where even that fails, [preferred].
+    /// or cover more of its own anchor than it lands onto (``landsOn(_:_:)``) does it look for room, each at its own width and then
+    /// narrower (``HintSize/fitWidths`` down to ``HintSize/minWidth``; [measure] gives its width and height at most a width wide, caret not
+    /// included). Every place with an anchor lands onto it by ``HintSize/ontoShare`` (owner, 2026-12-19); only the content area limits
+    /// it: 1. above the anchor, pointing down into it, slid along it; 2. beside the anchor's end, pointing into it; 3. anywhere in the area
+    /// without a caret, nearest to the anchor, above or below it by the same share first. Where even that fails, [preferred].
     static func fit(preferred: HintBox, preferredCaret: HintCaret.Side?, area: HintBox, anchor: HintBox?, width: Double,
                     measure: (Double) -> (width: Double, height: Double)) -> Fit {
         let eps = 0.5
         func inside(_ b: HintBox) -> Bool {
             b.left >= area.left - eps && b.right <= area.right + eps && b.top >= area.top - eps && b.bottom <= area.bottom + eps
         }
-        // Off its anchor, but a card beside it lands onto it by ``HintSize/ontoShare`` of its width (its caret's tip inside it)
-        func clear(_ b: HintBox) -> Bool {
-            inside(b) && !(anchor.map { b.overlaps($0) && b.left < $0.right - b.width * HintSize.ontoShare - eps } ?? false)
-        }
+        func clear(_ b: HintBox) -> Bool { inside(b) && (anchor.map { landsOn(b, $0) } ?? true) }
         if clear(preferred) { return Fit(box: preferred, caret: preferredCaret, caretX: anchor?.midX ?? 0) }
         let tip = HintSize.caret / 2
         let widths = HintSize.fitWidths.map { $0 * width }.filter { $0 >= min(width, HintSize.minWidth) - eps }
@@ -259,7 +259,7 @@ enum HintLayout {
             for max in widths {
                 let (w, bh) = size(max)
                 let total = bh + tip
-                let y = anchor.top - HintSize.anchorGap - total
+                let y = anchor.top - total * (1 - HintSize.ontoShare)
                 if y < area.top - eps { continue }
                 // The caret leaves the pill on its straight lower edge (HintCaretOutline keeps it off the round ends)
                 let m = bh / 2 + tip * 1.5
@@ -286,13 +286,23 @@ enum HintLayout {
         for max in widths {
             let (w, bh) = size(max)
             var ys = [area.top, area.bottom - bh, cy - bh / 2]
-            if let anchor { ys += [anchor.bottom + HintSize.anchorGap, anchor.top - HintSize.anchorGap - bh] }
+            if let anchor { ys += [anchor.bottom - bh * HintSize.ontoShare, anchor.top - bh * (1 - HintSize.ontoShare)] }
             let best = xs(w).flatMap { x in ys.map { y in HintBox(left: x, top: clampY(y, bh), right: x + w, bottom: clampY(y, bh) + bh) } }
                 .filter(clear)
                 .min { hypot($0.midX - nearX, $0.midY - nearY) < hypot($1.midX - nearX, $1.midY - nearY) }
             if let best { return Fit(box: best, caret: nil) }
         }
         return Fit(box: preferred, caret: preferredCaret, caretX: anchor?.midX ?? 0)
+    }
+
+    /// Whether [box] is off [anchor] or lands onto it (``HintSize/ontoShare``; `FirstUseHint.kt:696 · HintLayout.landsOn`): beside its
+    /// end by at most that share of its width, or above or below it by at most that share of its height.
+    static func landsOn(_ box: HintBox, _ anchor: HintBox) -> Bool {
+        let eps = 0.5
+        return !box.overlaps(anchor)
+            || box.left >= anchor.right - box.width * HintSize.ontoShare - eps
+            || box.bottom <= anchor.top + box.height * HintSize.ontoShare + eps
+            || box.top >= anchor.bottom - box.height * HintSize.ontoShare - eps
     }
 }
 
@@ -390,6 +400,12 @@ enum GlyphText {
     /// An inline glyph's circle in the text's em: about the text's line (owner, 2026-12-18: at ≈ 1.15 × the cap height the glyphs in a
     /// hint were too small to read on a handheld; `GlyphText.kt · GLYPH_EM`; docs/DESIGN_SYSTEM.md "Input glyphs in text").
     static let glyphEm = 1.25
+    /// The air round an inline glyph's circle in the text's em, the same across and down (owner, 2026-12-19: the bigger glyphs crowded
+    /// the lines above and below; `GlyphText.kt:37 · AIR_EM`): between the circle and the text beside it, and between the circle and the
+    /// next line's circle, so a text with a glyph has lines at least ``lineEm`` apart.
+    static let airEm = 0.35
+    /// The least line height of a text with a glyph, in its em: the circle and ``airEm`` (`GlyphText.kt:40 · LINE_EM`).
+    static let lineEm = glyphEm + airEm
 
     /// A piece of the text: plain, bold, or a button's glyph.
     enum Part: Sendable, Hashable {

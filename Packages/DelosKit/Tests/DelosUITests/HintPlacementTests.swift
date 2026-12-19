@@ -11,7 +11,7 @@ import Testing
 @Suite struct HintPlacementTests {
     private var shapes: [(name: String, width: Double, height: Double)] {
         let panels = [TestPanels.odin, TestPanels.phone, TestPanels.thor, TestPanels.retroidMini,
-                      TestPanel(name: "4 in 4:3", widthPx: 960, heightPx: 720, dpi: 300), TestPanels.sixteenTen]
+                      TestPanel(name: "4 in 4:3", widthPx: 960, heightPx: 720, dpi: 300), TestPanels.sixteenTen, narrow]
         let android = panels.flatMap { panel in TestPanels.sizes.map { ("\(panel) at \($0)", panel.stage($0).width, panel.stage($0).height) } }
         let apple = (TestPanels.appleTablets + TestPanels.appleNotTablets).map { ("\($0)", $0.stage().width, $0.stage().height) }
         return android + apple
@@ -22,7 +22,16 @@ import Testing
         let frame = 30.0 + 44 + 56 + 20 + 30 + 20
         let text = 90 * 25 * 0.48
         let lines = Swift.max(ceil(text / (max - frame)), 1)
-        return (Swift.min(max, frame + text), 18 + 18 + 16 * 1.2 + 4 + lines * 25 * 1.35 + 10 + 34)
+        return (Swift.min(max, frame + text), 18 + 18 + 16 * 1.2 + 4 + lines * 25 * GlyphText.lineEm + 10 + 34)
+    }
+
+    /// The showcase's narrow stage (Android preview shape 1240x1080@420): no room for Home's tip beside the cover.
+    private let narrow = TestPanel(name: "1240 × 1080", widthPx: 1240, heightPx: 1080, dpi: 420)
+
+    /// Home on a standard stage, the wide first cover focused (the showcase's Elden Ring) at the row's start, its prototype size
+    /// (Android `HintPlacementTest.wideHome`).
+    private func wideCover(_ area: HintBox) -> HintBox {
+        HintBox(left: HomeLayout.side, top: area.bottom - HomeCompact.coverHeight, right: HomeLayout.side + HomeCompact.wide, bottom: area.bottom)
     }
 
     private func area(_ width: Double, _ height: Double) -> HintBox {
@@ -78,9 +87,35 @@ import Testing
             let cover = HintBox(left: area.left, top: area.bottom - 0.34 * shape.height, right: area.left + 0.3 * shape.width, bottom: area.bottom)
             let fit = fit(.aboveEnd, anchor: cover, area: area, width: shape.width)
             #expect(inside(fit.box, area), "\(shape.name): \(fit.box)")
-            // Beside it, it lands onto the cover's edge (owner, 2026-12-19), never further
-            #expect(!fit.box.overlaps(cover) || fit.box.left >= cover.right - fit.box.width * HintSize.ontoShare - 0.5, "\(shape.name): over the cover")
+            // Beside or above it, it lands onto the cover by a third (owner, 2026-12-19), never further
+            #expect(HintLayout.landsOn(fit.box, cover), "\(shape.name): over the cover")
+            #expect(fit.box.overlaps(cover), "\(shape.name): off the cover")
         }
+    }
+
+    /// Owner, 2026-12-19: at 1240 × 1080 the tip floated above the cover, off it; with no room beside it, it stands above the cover with a
+    /// third of its height on it, its pointer down into the cover, where the ripple starts (Android
+    /// `HintPlacementTest.onANarrowStageHomesHintLandsOntoTheCoverFromAbove`).
+    @Test func onANarrowStageHomesHintLandsOntoTheCoverFromAbove() {
+        let stage = narrow.stage()
+        let area = area(stage.width, stage.height)
+        let cover = wideCover(area)
+        let fit = fit(.aboveEnd, anchor: cover, area: area, width: stage.width)
+        #expect(fit.caret == .down)
+        #expect(abs(fit.box.bottom - (cover.top + fit.box.height * HintSize.ontoShare)) < 0.5)
+        #expect(inside(fit.box, area), "\(fit.box)")
+        #expect(fit.caretX >= cover.left && fit.caretX <= cover.right)
+    }
+
+    /// The same wide cover on the Odin's 16:9 stage leaves room beside it: a third of the bubble's width on the cover's end.
+    @Test func onTheOdinHomesHintLandsOntoTheWideCoverBesideIt() {
+        let stage = TestPanels.odin.stage()
+        let area = area(stage.width, stage.height)
+        let cover = wideCover(area)
+        let fit = fit(.aboveEnd, anchor: cover, area: area, width: stage.width)
+        #expect(fit.caret == .start)
+        #expect(abs(fit.box.left - (cover.right - fit.box.width * HintSize.ontoShare)) < 0.5)
+        #expect(inside(fit.box, area), "\(fit.box)")
     }
 
     /// Owner, 2026-12-19: the bubble taps onto the focused cover, a third of it on the cover (``HintSize/ontoShare``), where the ripple starts.
@@ -92,6 +127,7 @@ import Testing
         #expect(fit.caret == .start)
         #expect(abs(fit.box.left - (cover.right - fit.box.width * HintSize.ontoShare)) < 0.5)
         #expect(inside(fit.box, area))
+        #expect(fit.box.top >= cover.top && fit.box.bottom <= cover.bottom)
     }
 
     @Test func aHintWithRoomStandsWhereItAlwaysStood() {

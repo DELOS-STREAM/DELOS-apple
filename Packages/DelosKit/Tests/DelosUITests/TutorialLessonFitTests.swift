@@ -37,7 +37,8 @@ import Testing
     }
 
     private func text(_ lang: Lang, _ width: Double, pill: Bool) -> Double {
-        let body = lines(lang.body.count, 0.48, 28, width) * 28 * 1.45
+        // A body with a glyph has lines GlyphText.lineEm apart (its glyphs' air)
+        let body = lines(lang.body.count, 0.48, 28, width) * 28 * max(1.45, GlyphText.lineEm)
         let title = lines(lang.title.count, 0.7, 50, width) * 50 * 1.08
         return 22 * 1.2 + 16 + title + 16 + body + (pill ? 16 + 18 + 32 + 48 : 0)
     }
