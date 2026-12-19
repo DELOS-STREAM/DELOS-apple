@@ -12,6 +12,8 @@ RowPopover.swift | Color.black.opacity(0.25) | scrim behind the popover
 RowPopover.swift | shape.fill(colors.bg2.opacity(0.35).color) | tint over the blurred rows behind the popover
 StreamScreen.swift | colors.scrim.color.ignoresSafeArea() | scrim of the stream's result
 StreamScreen.swift | Color.black.ignoresSafeArea().opacity( | the picture's fade to black
+HintLift.swift | Color.black.opacity(dim) | the first-use hint's dim under the lifted element
+ProblemOfferCard.swift | Color.black.opacity(visible ? Self.scrim : 0) | scrim behind the problem offer card (Android OfferScrim)
 
 # Focus plates, glows and knob halos: focus marks, not surfaces
 ContextMenuLayer.swift | shape.fill(color.opacity(0.17).color) | the focused row's plate
@@ -26,6 +28,7 @@ ArtworkScreen.swift | opacity: 0x99 / 255 | a tile's download bar track
 GameOverviewParts.swift | Capsule().fill(Color.white.opacity(0.1)) | fill bar track
 LaunchScene.swift | Capsule().fill(colors.text.opacity(0.16).color) | progress track
 GameOverviewDock.swift | Capsule().fill(Color.white.opacity(0.18)) | the dock timeline's track
+GameOverviewDock.swift | Capsule().fill(colors.text.color).frame(width: stage.px((Self.width - 36) * level), height: stage.px(8)).opacity(level > 0 ? 1 : 0) | the dock volume bar's level, fading out at zero
 GameOverviewDock.swift | Capsule().fill(Color.white.opacity(0.32)).frame(width: w * min(max(video.loaded, 0), 1)) | the dock timeline's buffered part
 GameOverviewDock.swift | media[k].kind == .video ? Color.clear : Color.white.opacity(0.4) | page dot inside the dock's glass
 GameOverviewDock.swift | Circle().fill(Color.white.opacity(focused ? 0.2 : hovered ? 0.18 : 0.08)) | button disc inside the dock's glass
@@ -51,6 +54,8 @@ ContextMenuLayer.swift | Rectangle().fill(.white.opacity(0.10)) | divider inside
 ContextMenuLayer.swift | shape.fill(fill.opacity(0.85).color) | the header's game tile inside the menu card
 FullKeyboard.swift | palette.onLatched.opacity(0.85) | a latched key's bar, on the opaque key
 FullKeyboard.swift | .fill(content.opacity(content.alpha * 0.55).color) | a key's legend mark, on the opaque key
+Components.swift | .background(Capsule().fill(colors.text.opacity(focused ? RowValueFit.pillFillFocused : RowValueFit.pillFill).color)) | a settings row's value pill, a faint tint inside the row
+SegmentedSwitch.swift | .background(Capsule().fill(colors.text.opacity(on ? 1 : 0).color)) | the selected segment, opaque, inside the switch's small glass track
 GameSettingsScreen.swift | .background(shape.fill(custom ? tint.opacity(0.22).color : colors.text.opacity(0.06).color)) | source box inside the glass panel
 LibraryFilterSheet.swift | Capsule().fill((filters.active ? colors.accent.opacity(0.16) : colors.surface).color) | count pill in the filter sheet's header
 LibraryFilterSheet.swift | .background(Circle().fill(colors.accent.opacity(0.18).color)) | row icon disc in the filter sheet
@@ -92,9 +97,9 @@ WelcomeIntro.swift | context.fill(disc(9 * u * halo) | the logo's animated moon 
 TutorialParts.swift | colors.accent.opacity(0.55) : colors.text.opacity(0.16) | the tutorial's progress dots, an indicator track
 TutorialParts.swift | Capsule().fill(tutorialGreen.opacity(0.14).color) | the Connected badge's tint inside the glass choice card
 TutorialParts.swift | context.fill(circle(r), with: .color(.white.opacity(0.38 * state.alpha))) | the ghost finger's disc, an animated cue, not a surface
+FirstUseHint.swift | Color(.sRGB, red: 1, green: 0xD2 / 255.0, blue: 0x7A / 255.0), Color(.sRGB, red: 0x7C / 255.0, green: 0xF3 / 255.0, blue: 1, opacity: 0)] | a gradient stop of the hint rim's shimmer
 TutorialParts.swift | Color(red: 1, green: 0xD5 / 255, blue: 0x8A / 255).opacity(0)] | a gradient stop of the stand-in game's sun
 TutorialParts.swift | Circle().fill(Color.white.opacity(0.3)) | the ghost finger's still disc under reduced motion, a cue, not a surface
-FirstUseHint.swift | context.fill(path, with: .color(.black.opacity(dim)), style: FillStyle(eoFill: true)) | the first-use hint's dim, a scrim with the anchor cut out
 FirstUseHint.swift | Circle().fill(colors.accent2.opacity(0.16).color) | the Tip disc's tint inside the hint's glass
 FirstUseHint.swift | Circle().fill(Color.white.opacity(0.14)) | the Close chip's key disc inside the hint's glass
 FirstUseHint.swift | .background(Capsule().fill(Color.white.opacity(0.08))) | the Close chip's tint inside the hint's glass
@@ -108,5 +113,8 @@ CheckOption.swift | .fill(colors.glow.color.opacity(1 - burst)) | the tick's glo
 
 # DeviceBenchmarkScreen (Android TranslucentSurfaceTest allows the same two)
 DeviceBenchmarkScreen.swift | Capsule().fill(colors.surface3.color) | the progress bar's 6 px track
-DeviceBenchmarkScreen.swift | .background(Capsule().fill(colors.surface3.color)) | the "Your setting" and SDR / HDR tags nested in the result's glass card
+DeviceBenchmarkResult.swift | .background(Capsule().fill(colors.surface3.color)) | the "Your setting" and SDR / HDR tags nested in the result's glass card
+DeviceBenchmarkResult.swift | Capsule().fill(colors.text3.opacity(0.7).color) | the result body's scroll thumb, a position mark
+DeviceBenchmarkResult.swift | RoundedRectangle(cornerRadius: stage.px(3)).fill(colors.text3.color).opacity(on ? 0 : Self.barOff) | a page bar at rest, a small mark
+DeviceBenchmarkResult.swift | RoundedRectangle(cornerRadius: stage.px(3)).fill(colors.accent.color).opacity(on ? 1 : 0) | the shown page's bar, fading in whole
 TutorialScene.swift | .background(Capsule().fill(colors.surface3.color)) | tag inside the tutorial info card's glass (no glass in glass)
