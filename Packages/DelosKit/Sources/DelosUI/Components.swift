@@ -302,7 +302,7 @@ private struct CirclePress: Equatable {
     let pressed: Bool
 }
 
-/// The selector pill of a stacked settings row (Android Rows.kt:650 `SelectorPill`, owner 2026-12-19): the whole width under the name,
+/// The selector pill of a stacked settings row (Android Rows.kt:684 `SelectorPill`, owner 2026-12-19): the whole width under the name,
 /// ``RowValueFit/pillHeight`` high, a faint fill and the line colour at rest, a brighter fill and an accent2 edge on the focused row (the
 /// row's focus animation cross-fades them). A choice puts its arrows at the pill's ends (``ChoiceValue`` `spread`); a slider's track
 /// fills it, its number at the end.

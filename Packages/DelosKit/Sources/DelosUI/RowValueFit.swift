@@ -6,8 +6,11 @@ import SwiftUI
 /// Stage px at interface size 1; the room keeps the row's side paddings, its icon and the gaps, so the focus air of the list (L11/L13)
 /// is untouched.
 enum RowValueFit {
-    /// The row's side padding, its icon column (a compact row's narrower) and the gap after the icon and between the name and the value.
-    static let padding = 26.0, icon = 52.0, iconCompact = 44.0, gap = 22.0
+    /// The row's side padding (``padding`` × `compactScale`), its top and bottom padding (``verticalPadding`` × `compactScale`), its icon
+    /// column (a compact row's narrower) and the gap after the icon and between the name and the value. A stacked row's bottom inset is
+    /// ``padding`` too, the same as its trailing inset, so the pill has as much room under it as to its right inside the focus ring
+    /// (owner, 2026-12-19; Android RowValueFit.kt:12-18).
+    static let padding = 26.0, verticalPadding = 14.0, icon = 52.0, iconCompact = 44.0, gap = 22.0
 
     /// A choice: its two arrows (a 30 px glyph each) 12 px from its label. In a wide list the label is at most ``choiceLabel`` (a compact
     /// stage ``choiceLabelTight``); in a narrow list it has its natural width, beside the name or in the pill, never cut where the row has room.
@@ -17,13 +20,23 @@ enum RowValueFit {
     /// ``sliderNumberTight``).
     static let sliderTrack = 220.0, sliderNumber = 160.0, sliderNumberTight = 130.0
 
-    /// A row that does not fit one line stacks (Android RowValueFit.kt:29-42; prototype `build/stacked-row-proto`, variant A "selector
+    /// A row that does not fit one line stacks (Android RowValueFit.kt:37-50; prototype `build/stacked-row-proto`, variant A "selector
     /// pill"): the name, ``stackGap`` under it the value in a full-width pill ``pillHeight`` high with ``pillPadding`` inside its ends (a
     /// choice's arrows at the ends, a slider's track inset ``pillTrackInset`` more so the focused knob's halo stays inside), ``stackGap``
     /// under it the impact chips. The pill's fill is the text colour at ``pillFill`` (``pillFillFocused`` on the focused row), its edge the
     /// line colour (accent2 at ``pillEdgeFocused`` on the focused row). Stage px, not scaled with a compact stage.
     static let pillHeight = 56.0, pillPadding = 14.0, pillTrackInset = 14.0, stackGap = 10.0
     static let pillFill = 0.06, pillFillFocused = 0.10, pillEdgeFocused = 0.45
+
+    /// A stacked row's inset is ``padding`` on all four sides (owner, 2026-12-19; Android RowValueFit.kt:52-64), measured to what the eye
+    /// sees: from the top edge to the name's tallest letters, from the bottom edge to the last line, from the right edge to the pill's
+    /// end, from the left edge to the icon's ink. ``stackBottom`` is what the row adds to ``verticalPadding`` over and under its content;
+    /// ``nameInk`` is how far the 28 px name's line keeps its tallest letters under its top (Figtree: ascent 950, ascenders and capitals
+    /// about 735 of 1000), ``iconInk`` the side bearing of a 34 px Phosphor glyph.
+    static let stackBottom = padding - verticalPadding, nameInk = 6.0, iconInk = 3.0
+    /// The empty room the impact chips' line keeps under its bars (its 2 px padding and the glyphs' line), part of the bottom inset when
+    /// the chips are the last line (Android RowValueFit.kt `CHIPS_INK`).
+    static let chipsInk = 3.0
 
     /// The width the name and the value share in a row [rowWidth] wide: its side paddings, its icon and the gap after the icon taken off.
     static func room(rowWidth: Double, compactScale: Double, compactRow: Bool = false) -> Double {
@@ -35,11 +48,31 @@ enum RowValueFit {
     static func under(room: Double, name: Double, value: Double, gap: Double) -> Bool { name + gap + value > room }
 }
 
-/// The chips, the name, the value and the notes of a ``SettingRowView`` beside its icon, on one line (Android Rows.kt `SettingRow`'s
-/// Layout, beside): the chips over the name over the notes take what the value (at its natural width, at the right) leaves, all centred on
-/// the row; the chips stand [chipsGap] over the name and the notes [noteGap] under it when they show anything. Its ideal width is the
-/// name's, [gap] and the value's, so in a narrow list a `ViewThatFits` over it and the stacked body picks the stacked one exactly where
-/// ``RowValueFit/under(room:name:value:gap:)`` holds.
+/// One settings list's stacking (Android RowValueFit.kt `RowStack`; lead's decision 2026-12-19): each value row of a narrow list reports
+/// whether it has to stack at its width (``RowValueFit/under(room:name:value:gap:)``); while any of them has to, every value row of the
+/// list stacks. A list where every row fits stays on one line; switches and an action's chevron never report. A row that leaves the list
+/// takes its report with it.
+@MainActor @Observable
+final class RowStack {
+    private var needs: [AnyHashable: Bool] = [:]
+
+    /// True while any value row of the list has to stack.
+    var stacked: Bool { needs.values.contains(true) }
+
+    func report(_ row: AnyHashable, need: Bool) {
+        if needs[row] != need { needs[row] = need }
+    }
+
+    func leave(_ row: AnyHashable) {
+        needs[row] = nil
+    }
+}
+
+/// The chips, the name's line, the value and what stands under the name (a subtitle, the notes) of a ``SettingRowView`` beside its icon,
+/// on one line (Android Rows.kt `oneLineRow`): the text column takes what the value (at its natural width, at the right) leaves; the
+/// column is centred on the row and the value's centre is the name line's (owner, 2026-12-19: every trailing element of a one-line row
+/// shares the name's centre line), the row growing where a tall value would reach past it. The chips stand [chipsGap] over the name and
+/// the notes [noteGap] under it when they show anything.
 struct RowBodyLayout: Layout {
     let gap: CGFloat
     let chipsGap: CGFloat
@@ -57,12 +90,13 @@ struct RowBodyLayout: Layout {
         let o = notes.sizeThatFits(ProposedViewSize(width: textWidth, height: nil))
         let chipsH = c.height > 0 ? c.height + chipsGap : 0
         let column = chipsH + n.height + (o.height > 0 ? noteGap + o.height : 0)
-        let height = max(column, valueSize.height)
-        let top = (height - column) / 2
+        let centre = chipsH + n.height / 2
+        let top = max(0, valueSize.height / 2 - centre)
+        let height = max(column + top, top + centre + valueSize.height / 2)
         return (CGSize(width: width, height: height), [
             CGRect(x: 0, y: top, width: textWidth, height: c.height),
             CGRect(x: 0, y: top + chipsH, width: textWidth, height: n.height),
-            CGRect(x: width - valueSize.width, y: (height - valueSize.height) / 2, width: valueSize.width, height: valueSize.height),
+            CGRect(x: width - valueSize.width, y: top + centre - valueSize.height / 2, width: valueSize.width, height: valueSize.height),
             CGRect(x: 0, y: top + column - o.height, width: textWidth, height: o.height),
         ])
     }

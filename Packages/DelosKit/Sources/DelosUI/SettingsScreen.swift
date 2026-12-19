@@ -277,8 +277,8 @@ struct SettingsScreen: View {
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             if compact {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
-                // where the dock leaves fewer than three whole rows the help stands beside the list, a row stacked where its name and its
-                // value do not fit one line (SettingsFit, RowValueFit)
+                // where the dock leaves fewer than three whole rows the help stands beside the list, the value rows stacked while any of
+                // them does not fit its name and its value on one line (SettingsFit, RowValueFit, RowStack)
                 if SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside {
                     HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
                         list.environment(\.rowValueUnder, true)
@@ -854,9 +854,14 @@ struct SettingRowView: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.rowValueUnder) private var rowValueUnder
+    @Environment(\.rowStack) private var rowStack
+    /// A narrow row's width and its name's and value's natural widths, for ``RowValueFit/under(room:name:value:gap:)``.
+    @State private var rowWidth: CGFloat = 0
+    @State private var nameWidth: CGFloat = 0
+    @State private var valueWidth: CGFloat = 0
 
-    /// In a narrow list the row may stack (``EnvironmentValues/rowValueUnder``, ``RowValueFit``): the name, the value in a
-    /// ``SelectorPill`` under it, the chips under the pill; a switch and an action's chevron stay at the right (Rows.kt `narrow`).
+    /// In a narrow list the row may stack with the rest of its list (``EnvironmentValues/rowValueUnder``, ``RowStack``): the name, the
+    /// value in a ``SelectorPill`` under it, the chips under the pill; a switch and an action's chevron stay at the right (Rows.kt `narrow`).
     private var narrow: Bool {
         switch row.value {
         case .toggle, .action: false
@@ -882,14 +887,25 @@ struct SettingRowView: View {
         HStack(spacing: stage.cpx(RowValueFit.gap)) {
             SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2 : colors.accent2.opacity(0.62), filled: focused)
                 .frame(width: stage.cpx(compact ? RowValueFit.iconCompact : RowValueFit.icon), alignment: .leading)
+                // Stacked, the icon's ink keeps the row's inset from the left edge as the pill does from the right (Rows.kt `iconShift`)
+                .offset(x: narrow && (rowStack?.stacked ?? needsStack) ? -stage.px(RowValueFit.iconInk) : 0)
                 .modifier(Greyed(on: !row.enabled))
             if narrow {
-                // One line where the name and the value fit it, else stacked (RowValueFit.under: the one-line body's ideal width is the
-                // name's, the gap and the value's; Android Rows.kt:456-503)
-                ViewThatFits(in: .horizontal) {
-                    beside
-                    stacked
-                }
+                // One line while every value row of the list fits its name and its value on one line, else stacked (RowValueFit.under per
+                // row, RowStack per list; Android Rows.kt:463-508)
+                Group { if rowStack?.stacked ?? needsStack { stacked } else { beside } }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+                    .background(alignment: .leading) {
+                        // The natural widths, measured as drawn (Android: the text measurer and the value's intrinsic width)
+                        HStack(spacing: 0) {
+                            name.fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { nameWidth = $0 }
+                            valueLine(value).fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { valueWidth = $0 }
+                        }
+                        .hidden()
+                    }
+                    .onChange(of: needsStack, initial: true) { _, now in rowStack?.report(row.id, need: now) }
+                    .onDisappear { rowStack?.leave(row.id) }
             } else {
                 beside
             }
@@ -897,7 +913,7 @@ struct SettingRowView: View {
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
         .padding(.horizontal, stage.cpx(RowValueFit.padding))
-        .padding(.vertical, stage.cpx(14))
+        .padding(.vertical, stage.cpx(RowValueFit.verticalPadding))
         .frame(minHeight: stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92))
         // The impact chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling; M1, Rows.kt `chipsRoom`):
         // their line and the row's least height open and close on the geometry spring; reduced motion snaps them
@@ -923,17 +939,26 @@ struct SettingRowView: View {
         .modifier(RowResetAction(onReset: row.customLine == nil ? nil : onReset))
     }
 
+    /// Whether this row has to stack at its width (``RowValueFit/under(room:name:value:gap:)``); before it is measured, no.
+    private var needsStack: Bool {
+        rowWidth > 0 && RowValueFit.under(room: rowWidth, name: nameWidth, value: valueWidth, gap: stage.cpx(RowValueFit.gap))
+    }
+
     /// The chips, the name, the value at the right and the notes on one line (``RowBodyLayout``).
     private var beside: some View {
         RowBodyLayout(gap: stage.cpx(RowValueFit.gap), chipsGap: stage.px(4), noteGap: stage.px(4)) {
             chips
-            name
+            nameLine
             valueLine(value)
-            notes
+            // A product name's subtitle and the notes under the name's line, so the value centres on the name itself
+            VStack(alignment: .leading, spacing: stage.px(4)) {
+                subtitleLine
+                notes
+            }
         }
     }
 
-    /// A row that does not fit one line (owner, 2026-12-19; Android Rows.kt:456-503): the name, ``RowValueFit/stackGap`` under it the
+    /// A row that does not fit one line (owner, 2026-12-19; Android Rows.kt:463-508): the name, ``RowValueFit/stackGap`` under it the
     /// value's line across the whole width (a choice or a slider in its ``SelectorPill``), ``RowValueFit/stackGap`` under it the chips,
     /// then the notes; everything on the name's left edge.
     private var stacked: some View {
@@ -943,6 +968,9 @@ struct SettingRowView: View {
             chips.padding(.top, row.impact == nil ? 0 : stage.px(RowValueFit.stackGap))
             if hasNotes { notes.padding(.top, stage.px(4)) }
         }
+        // The same inset on all four sides (RowValueFit): the name's tallest letters and the last line that far from the edges
+        .padding(.top, stage.cpx(RowValueFit.stackBottom) - stage.px(RowValueFit.nameInk))
+        .padding(.bottom, stage.cpx(RowValueFit.stackBottom) - (row.impact != nil && !hasNotes ? stage.px(RowValueFit.chipsInk) : 0))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -1025,6 +1053,24 @@ struct SettingRowView: View {
             }
         }
         .modifier(Greyed(on: !row.enabled))
+    }
+
+    /// The row's name on its own line (a one-line row centres its value on it).
+    private var nameLine: some View {
+        MarqueeLabel(text: row.label, active: focused)
+            .font(DelosFonts.figtree(stage.tpx(28), .semibold))
+            .foregroundStyle(colors.text.color)
+            .modifier(Greyed(on: !row.enabled))
+    }
+
+    /// A product name's subtitle ("Frame Generation" under DELOS Tide), or nothing.
+    @ViewBuilder private var subtitleLine: some View {
+        if let subtitle = row.productSubtitle {
+            Text(subtitle)
+                .font(DelosFonts.figtree(stage.tpx(21)))
+                .foregroundStyle(colors.text3.color)
+                .modifier(Greyed(on: !row.enabled))
+        }
     }
 
     /// The row's name: the label, a product name's subtitle.
@@ -1861,10 +1907,12 @@ private struct DangerRowTint: View {
 }
 
 extension EnvironmentValues {
-    /// A narrow list: a ``SettingRowView`` under this stacks (the name, the value in a ``SelectorPill`` under it, the impact chips under
-    /// the pill) only when the name and the value do not fit on one line of the row (``RowValueFit``); otherwise the value stays beside the
-    /// name, as in a wide list. A switch and an action's
+    /// A narrow list: its ``SettingRowView``s stack (the name, the value in a ``SelectorPill`` under it, the impact chips under the pill)
+    /// while any value row does not fit its name and its value on one line (``RowValueFit``, ``RowStack``); otherwise every value stays
+    /// beside its name, as in a wide list. A switch and an action's
     /// chevron always stay at the right. The settings family sets it while its help panel stands beside a compact list (Android
     /// `ui/Rows.kt · LocalRowValueUnder`, ``SettingsFit/Variant/beside``).
     @Entry var rowValueUnder = false
+    /// The stacking of the settings list the row is in (``RowStack``; Android `ui/Rows.kt · LocalRowStack`); none outside a list.
+    @Entry var rowStack: RowStack? = nil
 }

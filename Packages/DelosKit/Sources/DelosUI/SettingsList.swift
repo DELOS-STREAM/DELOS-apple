@@ -55,6 +55,7 @@ struct SettingsListScroll: ViewModifier {
     /// Where the list is scrolling to (nil: at rest): a new focus is judged against it, not against where the spring is now.
     @State private var goal: Double?
     @State private var frames = SettingsRowFrames()
+    @State private var rowStack = RowStack()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
@@ -84,6 +85,8 @@ struct SettingsListScroll: ViewModifier {
             // never dimmed; the mask reaches to the sides for the plate's glow
             .scrollEdgeFade(.vertical, FadeEdges(fade))
             .environment(\.settingsRowFrames, frames)
+            // The list stacks as a whole (``RowStack``; Android `SettingRowList`)
+            .environment(\.rowStack, rowStack)
             .onDisappear { focus.setUnreachable(nil) }
             .onChange(of: focus.focused) { _, now in
                 // The pointer's move leaves the list where it is (``FocusModel/pointerMoved``)
