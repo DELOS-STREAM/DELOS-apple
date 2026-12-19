@@ -712,4 +712,41 @@ import Testing
         let paused = shown(.video(playing: false, muted: true))
         #expect(paused[1].label == L("overview_hint_play") && paused[2].label == L("overview_hint_unmute"))
     }
+
+    /// Back to Home: the overview stays until every leaving part has gone (the page's fade, the hero's, the flight back), also when the
+    /// flight's spring reports itself landed early, and with reduced motion (a tablet's band stood whole, then vanished in one frame).
+    @Test func closingRemovesTheOverviewOnlyOnceEveryPartHasLeft() {
+        for reduced in [false, true] {
+            let total = OverviewMotion.closeTotal(reduced: reduced)
+            #expect(OverviewMotion.pageFade(reduced: reduced) <= total)
+            #expect(OverviewMotion.heroLeave(reduced: reduced) <= total)
+            // A flight that looks landed at any point: the removal never comes before the closing's total has run
+            for landed in stride(from: 0.0, through: total + 200, by: 20) {
+                #expect(landed + OverviewMotion.removalWait(elapsed: landed, reduced: reduced) >= total)
+            }
+        }
+        #expect(OverviewMotion.flightBack <= OverviewMotion.closeTotal(reduced: false))
+        // The card shows under the flying cover only once the flight has settled on it: its place swings 2.5 times the spring's
+        // overshoot, and when the spring merely looked landed (1.2 % past) the card showed under a cover about 20 points off
+        #expect(abs(OverviewMotion.flightClose.value(target: 1.0, time: OverviewMotion.closeSettle / 1000) - 1) < 0.002)
+        // A flight landing after the total still hands back over the card before the overview goes
+        #expect(OverviewMotion.removalWait(elapsed: 900, reduced: false) == OverviewMotion.handBackHold)
+    }
+
+    /// The flight takes the picture the row's cover holds when the art's memory cache has let it go: the card never flies as the
+    /// placeholder; the header starts from it when the card is the same portrait cover, never from a wide card's art.
+    @Test func flightAndHeaderKeepTheRowsPicture() throws {
+        func image() throws -> CGImage {
+            let context = try #require(CGContext(data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 8,
+                                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            return try #require(context.makeImage())
+        }
+        let frame = try image(), held = try image(), cached = try image()
+        #expect(OverviewMotion.cardPicture(frame: nil, shown: held, cached: nil) === held)
+        #expect(OverviewMotion.cardPicture(frame: frame, shown: held, cached: cached) === frame)
+        #expect(OverviewMotion.cardPicture(frame: nil, shown: nil, cached: cached) === cached)
+        #expect(OverviewMotion.headerStill(cached: nil, card: held, wide: false) === held)
+        #expect(OverviewMotion.headerStill(cached: nil, card: held, wide: true) == nil)
+        #expect(OverviewMotion.headerStill(cached: cached, card: held, wide: true) === cached)
+    }
 }

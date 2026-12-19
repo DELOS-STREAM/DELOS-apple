@@ -433,10 +433,11 @@ struct HomeScreen: View {
     }
 
     /// The card's picture as the row shows it now, for the flight (``OverviewSession/flightFrom``): its animation's frame
-    /// while it plays, else its still.
-    private func cardPicture(_ app: HostApp, wide: Bool) -> CGImage? {
-        AnimatedFrames.last(art.animationKey(hostID: hostID, appID: app.id, kind: wide ? .wide : .cover))
-            ?? art.cachedCard(hostID: hostID, app: app, wide: wide)
+    /// while it plays, else the still its cover holds (the memory cache may have let it go: the flight then flew the placeholder).
+    private func cardPicture(_ app: HostApp, wide: Bool, playing: Bool = true) -> CGImage? {
+        OverviewMotion.cardPicture(
+            frame: playing ? AnimatedFrames.last(art.animationKey(hostID: hostID, appID: app.id, kind: wide ? .wide : .cover)) : nil,
+            shown: launcher.pictures[app.id], cached: art.cachedCard(hostID: hostID, app: app, wide: wide))
     }
 
     /// The focused cover's game, when the focus is on one.
@@ -473,8 +474,9 @@ struct HomeScreen: View {
         // memory yet (the first opening of a game whose card is its wide art) flies as the card's own picture instead of
         // crossfading into the placeholder art, and loads meanwhile for the header it lands in
         session.wide = source.width > source.height
-        session.coverStill = art.cachedCard(hostID: hostID, app: app, wide: false)
         session.flightFrom = cardPicture(app, wide: session.wide)
+        session.coverStill = OverviewMotion.headerStill(cached: art.cachedCard(hostID: hostID, app: app, wide: false),
+                                                        card: cardPicture(app, wide: false, playing: false), wide: session.wide)
         session.flightTo = session.coverStill ?? session.flightFrom
         if session.coverStill == nil {
             Task { @MainActor in
@@ -566,7 +568,7 @@ struct HomeScreen: View {
                 // library's animations were released while the overview was open)
                 session.wide = session.source.width > session.source.height
                 session.flightTo = AnimatedFrames.last(art.animationKey(hostID: hostID, appID: session.app.id, kind: .cover)) ?? session.coverStill
-                session.flightFrom = art.cachedCard(hostID: hostID, app: session.app, wide: session.wide)
+                session.flightFrom = cardPicture(session.app, wide: session.wide, playing: false)
                 if let release, !reducedMotion {
                     let handoff = OverviewMotion.pullHandoff(
                         slot: session.headerSlot ?? OverviewMotion.headerSlot(stage, .today), pull: release.pull, scale: OverviewMotion.pullScale(release.pull / stage.scale),
@@ -585,25 +587,29 @@ struct HomeScreen: View {
             #endif
             let spring: Animation = reducedMotion ? .easeIn(duration: 0.24)
                 : release != nil && wasOpen ? OverviewMotion.pullCloseSpring(velocity: velocity) : OverviewMotion.flightCloseSpring
-            withAnimation(spring, completionCriteria: .logicallyComplete) {
-                session.flight = 0
-            } completion: {
-                handBack(session)
-            }
+            let leaving = ContinuousClock.now
+            withAnimation(spring) { session.flight = 0 }
             session.shown = false
+            // The card shows under the flying cover only once the flight has settled on it (``OverviewMotion/closeSettle``): the
+            // cover's place swings past the card by 2.5 times the spring's overshoot, still about 20 points when the spring looked
+            // landed, and the card shown under it there doubled it (Android `OverviewMotion.HAND_BACK_START`)
+            try? await Task.sleep(for: .milliseconds(Int(reducedMotion ? 240 : OverviewMotion.closeSettle)))
+            handBack(session, leaving: leaving)
         }
     }
 
-    /// The flight back has landed: the card shows again under the flying cover, which fades out over it; then the
-    /// overview goes.
-    private func handBack(_ session: OverviewSession) {
+    /// The flight back has landed: the card shows again under the flying cover, which fades out over it; then, once every
+    /// part of the page that began [leaving] has left too (``OverviewMotion/removalWait(elapsed:reduced:)``), the overview goes.
+    private func handBack(_ session: OverviewSession, leaving: ContinuousClock.Instant) {
         guard overview === session else { return }
         #if DEBUG && canImport(UIKit)
         OverviewFrameLog.shared.mark("handBack")
         #endif
         withAnimation(reducedMotion ? nil : OverviewMotion.handBack) { session.handedBack = true }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(reducedMotion ? 0 : 140))
+            let elapsed = leaving.duration(to: .now)
+            let millis = Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15
+            try? await Task.sleep(for: .milliseconds(Int(OverviewMotion.removalWait(elapsed: millis, reduced: reducedMotion).rounded(.up))))
             #if DEBUG && canImport(UIKit)
             OverviewFrameLog.shared.mark("removed")
             #endif
@@ -1648,6 +1654,9 @@ private struct Cover: View {
         }
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
+        // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
+        .onChange(of: shown.map(ObjectIdentifier.init), initial: true) { _, _ in launcher?.pictures[app.id] = shown }
+        .onDisappear { launcher?.pictures[app.id] = nil }
         .task(id: touchCueActive) {
             guard touchCueActive, !touchLiftShown else { return }
             touchLiftShown = true
@@ -1753,8 +1762,9 @@ private struct Cover: View {
         .background { if focused { FocusPulse(corner: geometry.corner) } }
         // Android's TILE_FOCUS_SCALE; the wide first cover grows only to the left, so it never covers its neighbour. The
         // ring is `FocusRing(5, 5)` with the gap in the background color, the glow `FocusGlow(30, 80, -18)`
-        .focusLook(focused, scale: 1.055, ring: 5, glowBlur: 80, glowY: 30, corner: geometry.corner, anchor: wide ? .trailing : .center, sweep: true,
-                   glowSpread: -18, gap: 5)
+        .focusLook(focused, scale: CoverGeometry.focusScale, ring: CoverGeometry.ring, glowBlur: 80, glowY: 30, corner: geometry.corner,
+                   anchor: wide ? .trailing : .center, sweep: true,
+                   glowSpread: -18, gap: CoverGeometry.ringGap)
         .offset(y: stage.px(cueLift))
     }
 

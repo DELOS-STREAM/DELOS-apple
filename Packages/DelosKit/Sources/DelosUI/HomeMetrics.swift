@@ -10,6 +10,9 @@ struct CoverGeometry: Equatable {
 
     static let prototypeTile = 300.0, prototypeHeight = 450.0, prototypeGap = 44.0, prototypeCorner = 26.0
     static let focusScale = 1.055
+    /// The focused cover's ring (``View/focusLook(_:scale:ring:glowBlur:glowY:corner:anchor:sweep:glowSpread:gap:)``): its accent band
+    /// and the background's gap inside it, stage pixels (Android `FocusRing()`); the overview's flying ring lands as it.
+    static let ring = 5.0, ringGap = 5.0
 
     var tile: Double { Self.prototypeTile * scale }
     var height: Double { Self.prototypeHeight * scale }

@@ -212,6 +212,9 @@ final class OverviewLauncher {
     @ObservationIgnored var restFrames: [Int: CGRect] = [:]
     /// A cover's frame at rest moved (its app id): an open overview's flight back lands where the card is now.
     @ObservationIgnored var restMoved: (Int) -> Void = { _ in }
+    /// The picture each cover of the row shows now, by app id (its own decoded image, the wide art of the wide first cover): the
+    /// flight starts from it and lands on it. The art's memory cache may have let it go meanwhile; the row's cover still holds it.
+    @ObservationIgnored var pictures: [Int: CGImage] = [:]
 
     /// Whether a finger may swipe [app]'s cover now: it has an overview and the focus.
     func canSwipe(_ app: HostApp) -> Bool { canOpen(app) && isFocused(app) }
@@ -370,6 +373,7 @@ struct GameOverview: View {
                             session.sectionFrames[OverviewContent.Section.glance.rawValue] = $0
                         }
                         .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                        .modifier(PageLeave(shown: session.shown))
                 }
                 if let content, session.belowFold {
                     // A tablet shows About and the launch trailer in its band under the header (OverviewBand): the page lists every
@@ -382,9 +386,11 @@ struct GameOverview: View {
                             }
                             // GameOverview.kt:326–333: sections fade only after the flight lands.
                             .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                            .modifier(PageLeave(shown: session.shown))
                     }
                     credit.padding(.top, stage.px(80))
                         .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                        .modifier(PageLeave(shown: session.shown))
                 }
             }
             .padding(.leading, stage.px(side))
@@ -551,6 +557,8 @@ struct GameOverview: View {
                 }
                 .padding(.top, stage.px(OverviewSize.bandGap))
                 .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
+                // It stands on the first page: it fades out as the page sinks, never left whole until the overview goes
+                .modifier(PageLeave(shown: session.shown))
             }
           }
           .padding(.top, stage.px(stage.contentArea().top))
@@ -1207,6 +1215,21 @@ struct Rise: ViewModifier {
     }
 }
 
+/// What of the page does not rise with the header (the glance strip, the sections, the credit, a tablet's band) fades out as the
+/// page sinks while the overview closes (GameOverview.kt `pageMotion`, the page's opacity, over ``OverviewMotion/pageFade(reduced:)``),
+/// so the whole page has left before the overview goes and nothing of it pops away with it (M1). Opening, these parts fade in by
+/// their own transition once the flight has landed.
+struct PageLeave: ViewModifier {
+    let shown: Bool
+    @Environment(\.reducedMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        content.animation(shown ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.pageFade(reduced: reduced) / 1000)) {
+            $0.opacity(shown ? 1 : 0)
+        }
+    }
+}
+
 /// The storyline opening and closing ("Read the story"): its height runs from 0 to the text's by [open], and while
 /// text continues below the clipped edge the last [fade] points fade out (as the dashboard row's ends do); fully open,
 /// nothing is masked.
@@ -1488,7 +1511,7 @@ private struct OverviewBackdrop: View {
         }
         .opacity(session.shown ? 1 : 0)
         .animation(session.shown ? Motion.out(OverviewMotion.heroIn)
-                   : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.heroOut / 1000), value: session.shown)
+                   : .timingCurve(0.65, 0, 0.35, 1, duration: OverviewMotion.heroLeave(reduced: reduced) / 1000), value: session.shown)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .allowsHitTesting(false)
@@ -1775,6 +1798,9 @@ private struct OverviewFlightLayer: View {
                        fromCorner: stage.px(covers.corner * CoverGeometry.focusScale), toCorner: stage.px(30),
                        fromArt: session.flightFrom, toArt: session.flightTo, wide: session.wide, coverScale: covers.scale,
                        fromOpacity: session.fromOpacity, probe: session.drawn, progress: session.flight)
+            // One layer: handed back, it fades out over the card as a whole (each part fading by itself let its black shadow fill
+            // darken the card under it halfway through)
+            .compositingGroup()
             .opacity(session.landed || session.handedBack ? 0 : 1)
     }
 }
@@ -1831,9 +1857,15 @@ struct OverviewFlight: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipShape(clip)
-            clip.stroke(colors.accent.color, lineWidth: stage.px(5))
-                .shadow(color: colors.glow.color.opacity(1 - p), radius: stage.px(30))
-                .opacity(1 - p)
+            // The card's own ring at its focus scale (``CoverGeometry/ring``): the background's gap, then the accent band outside it,
+            // so at the card the ring stands where the card's does (flush on the frame, the two rings showed side by side in the hand back)
+            let gap = stage.px(CoverGeometry.ringGap * CoverGeometry.focusScale), band = stage.px(CoverGeometry.ring * CoverGeometry.focusScale)
+            ZStack {
+                clip.outset(gap / 2).stroke(colors.bg.color, lineWidth: gap)
+                clip.outset(gap + band / 2).stroke(colors.accent.color, lineWidth: band)
+                    .shadow(color: colors.glow.color.opacity(1 - p), radius: stage.px(30))
+            }
+            .opacity(1 - p)
         }
         .modifier(FlightOpacity(from: fromOpacity, progress: progress))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1905,6 +1937,15 @@ private struct FlightClip: Shape {
     let toCorner: Double
     let probe: FlightProbe?
     var progress: Double
+    /// How far outside the frame the outline runs (points; the ring's bands), its corner grown by as much.
+    var outset = 0.0
+
+    /// The same outline [points] outside the frame.
+    func outset(_ points: Double) -> FlightClip {
+        var clip = self
+        clip.outset = points
+        return clip
+    }
 
     var animatableData: Double {
         get { progress }
@@ -1917,7 +1958,8 @@ private struct FlightClip: Shape {
         OverviewFrameLog.drew(progress)
         #endif
         // The spring may pass its end a little; the corners never do
-        return RoundedRectangle(cornerRadius: Motion.lerp(fromCorner, toCorner, min(max(progress, 0), 1)), style: .continuous).path(in: path.frame(progress))
+        return RoundedRectangle(cornerRadius: Motion.lerp(fromCorner, toCorner, min(max(progress, 0), 1)) + outset, style: .continuous)
+            .path(in: path.frame(progress).insetBy(dx: -outset, dy: -outset))
     }
 }
 
@@ -2058,6 +2100,34 @@ extension OverviewMotion {
     static let leave = Animation.timingCurve(0.5, 0, 0.75, 0, duration: 0.24)
     /// Reduced motion: no springs, 280 ms fades.
     static let reducedFade = Animation.easeOut(duration: 0.28)
+
+    /// The page's fade while it closes (``PageLeave``): with its sink; reduced motion, the exit fade (GameOverview.kt
+    /// `OverviewMotion.page`: `Motion.EXIT`).
+    static func pageFade(reduced: Bool) -> Double { reduced ? Motion.exit : pageSink }
+    /// The hero's fade while the overview closes; reduced motion, one fade (GameOverview.kt `OverviewMotion.backdrop`).
+    static func heroLeave(reduced: Bool) -> Double { reduced ? Motion.fade : heroOut }
+    /// How long the closing runs until every part of the overview has left: the flight back, the page's sink and fade, the hero's
+    /// fade (OverviewController.kt `closeTotal`). The overview is taken away only after it, so nothing of it pops away (M1).
+    static func closeTotal(reduced: Bool) -> Double {
+        reduced ? max(pageFade(reduced: true), heroLeave(reduced: true)) : max(flightBack, pageFade(reduced: false), heroLeave(reduced: false))
+    }
+    /// The flight back is within 0.2 % of the card this long after it began (OverviewNav.kt `CLOSE_SETTLE`): the card shows under it then.
+    static let closeSettle = 700.0
+    /// The flying cover's fade over the card once the flight back has landed (``handBack``) and the frame after it.
+    static let handBackHold = 140.0
+    /// How long the overview stays once its cover has handed back to the card, [elapsed] ms after the page began to leave: the hand
+    /// back's fade, and whatever of ``closeTotal(reduced:)`` is still left (a spring that looks landed early must not cut the page's
+    /// fade or the hero's short).
+    static func removalWait(elapsed: Double, reduced: Bool) -> Double {
+        max(reduced ? 0 : handBackHold, closeTotal(reduced: reduced) - elapsed)
+    }
+    /// The card's picture the flight starts from or lands on: its animation's current frame, else the picture its cover in the row shows
+    /// (held by the cover itself), else the art's memory cache. Never the placeholder while the row shows a picture (HomeScreen.kt: the
+    /// flight draws the card as the row drew it).
+    static func cardPicture(frame: CGImage?, shown: CGImage?, cached: CGImage?) -> CGImage? { frame ?? shown ?? cached }
+    /// The header cover's picture from its first frame: the cover in memory, else the row's picture when the card is that same cover
+    /// (not the wide first card), so the header never starts on the placeholder and reloads after the flight.
+    static func headerStill(cached: CGImage?, card: CGImage?, wide: Bool) -> CGImage? { cached ?? (wide ? nil : card) }
 
     /// The header cover's slot (where the flight lands) for the header's [fit] (``OverviewHeaderFit``), points: its side, the content
     /// area's top, the cover's size.
