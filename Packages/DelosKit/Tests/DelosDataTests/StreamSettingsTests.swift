@@ -28,9 +28,8 @@ import Testing
         #expect(decoded == s)
     }
 
-    @Test func theStatisticsOverlayGoesOffFullCompactAndIsKeptByTheProfile() throws {
+    @Test func theStatisticsOverlayIsKeptByTheProfile() throws {
         #expect(StreamSettings().statisticsOverlay == .off)
-        #expect(StatisticsOverlay.off.next == .full && StatisticsOverlay.full.next == .compact && StatisticsOverlay.compact.next == .off)
         #expect(!StatisticsOverlay.off.isShown && StatisticsOverlay.full.isShown && StatisticsOverlay.compact.isShown)
         var s = StreamSettings()
         s.statisticsOverlay = .compact

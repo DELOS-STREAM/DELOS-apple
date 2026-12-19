@@ -389,6 +389,10 @@ enum SettingsCatalog {
                 id: "checkbox_enable_perf_overlay_lite", tab: .display, category: "category_perf_monitor_settings", section: L("category_perf_monitor_settings"), icon: Symbols.overlayCompact,
                 label: L("title_checkbox_enable_perf_overlay_lite"), help: L("help_checkbox_enable_perf_overlay_lite"), kind: .typed, dependency: "checkbox_enable_perf_overlay"),
             CatalogSpec(
+                id: SettingKey.statsSize.rawValue, tab: .display, category: "category_perf_monitor_settings", section: L("category_perf_monitor_settings"), icon: Symbols.formatSize,
+                label: L("title_seekbar_stats_size"), help: String(format: L("help_seekbar_stats_size")),
+                kind: .slider(range: StatsSize.min...StatsSize.max, step: StatsSize.step, divisor: 1, unit: " %"), dependency: "checkbox_enable_perf_overlay"),
+            CatalogSpec(
                 id: "video_format", tab: .stream, category: "category_advanced_settings", section: L("category_advanced_settings"), icon: Symbols.codec,
                 label: L("title_video_format"), help: L("help_video_format"), kind: .typed),
             CatalogSpec(

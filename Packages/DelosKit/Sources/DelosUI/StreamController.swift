@@ -123,8 +123,13 @@ final class StreamController {
     var menuVariant: StreamMenuVariant = .pc
     var playStationActions: (any PlayStationStreamActions)?
     var playStationSettings = PlayStationSettings()
-    /// What the statistics overlay shows: nothing, the full panel or the compact line (the Overlay tile goes round them).
+    /// What the statistics overlay shows: nothing, the full panel or the compact line (the Statistics page switches them).
     private(set) var statisticsOverlay = StatisticsOverlay.off
+    /// The statistics overlay's size in percent (``StatsSize``), set live by the Statistics page.
+    private(set) var statisticsSize = StatsSize.defaultPercent
+    /// The mode the Statistics page turns the overlay back on in: the page's last Full or Compact while it is off (Android
+    /// `PageRows` `offCompact`, StreamMenuRoot.kt:893-917). Set when the page opens.
+    @ObservationIgnored private var statisticsOffCompact = false
     /// The popover of the stream menu: which page is open and what has the focus in it.
     let menu = StreamMenuState()
     let screenshot = StreamScreenshot()
@@ -274,6 +279,7 @@ final class StreamController {
             case .frameGeneration: frameGeneration.saveValues
             case .gyroSmoothing: [.gyroSmoothing: .int(min(max(controllerOptions.gyroSmoothing, 0), 100))]
             case .ambient: Self.ambientValues(ambient)
+            case .statisticsSize: [.statsSize: .int(statisticsSize)]
             }
         },
         write: { [unowned self] values in saveMenuSettings?(values) })
@@ -281,7 +287,8 @@ final class StreamController {
 
     init(
         capabilities: StreamMenuCapabilities = .platform, brightness: (any ScreenBrightness)? = nil,
-        statisticsOverlay: StatisticsOverlay = .off, playtime: PlaytimeTracker? = nil, playtimeFlushInterval: Duration = .seconds(30),
+        statisticsOverlay: StatisticsOverlay = .off, statisticsSize: Int = StatsSize.defaultPercent,
+        playtime: PlaytimeTracker? = nil, playtimeFlushInterval: Duration = .seconds(30),
         menuButtons: Set<ShortcutButton> = [], menuSwipe: Bool = true, onScreenControls: OnScreenControls? = nil,
         upscaler: (any UpscalerControl)? = nil, frameGeneration: StreamFrameGeneration = StreamFrameGeneration(),
         fullKeyboard: FullKeyboardState = FullKeyboardState(), stops: StreamStops = StreamStops(),
@@ -292,6 +299,7 @@ final class StreamController {
         self.makeSteps = makeSteps
         self.stops = stops
         self.statisticsOverlay = statisticsOverlay
+        self.statisticsSize = StatsSize.clamp(statisticsSize)
         self.menuButtons = menuButtons
         self.menuSwipe = menuSwipe
         self.brightness = brightness
@@ -643,7 +651,7 @@ final class StreamController {
     @ObservationIgnored private var menuOpenedAt = Date.distantPast
     /// Called when the menu opens: the screen cancels the repeats of the direction that is held.
     @ObservationIgnored var menuOpened: (@MainActor () -> Void)?
-    /// Called with the overlay the Overlay tile chose: the screen keeps it where its value comes from (MenuSaveRule).
+    /// Called with the overlay the Statistics page chose: the screen keeps it where its value comes from (MenuSaveRule).
     @ObservationIgnored var statisticsChosen: (@MainActor (StatisticsOverlay) -> Void)?
 
     /// Whether the menu has been open long enough for its commands to be the player's choices.
@@ -748,10 +756,54 @@ final class StreamController {
         row.set?(value)
     }
 
-    /// The Overlay tile: off → full → compact → off (`toggleHUD` of DELOS for Android). The choice is kept for the next streams.
-    func cycleStatistics() {
-        statisticsOverlay = statisticsOverlay.next
-        statisticsChosen?(statisticsOverlay)
+    /// The Statistics page's Enabled and Mode: the overlay shows [overlay] at once and it is kept for the next streams (Android
+    /// switches through `toggleHUD`'s cycle, `setOverlay`; the outcome is the same).
+    func setStatistics(_ overlay: StatisticsOverlay) {
+        guard overlay != statisticsOverlay else { return }
+        statisticsOverlay = overlay
+        statisticsChosen?(overlay)
+    }
+
+    /// The Statistics page's Size: the overlay redraws at once and the size is kept where its value comes from, like the
+    /// upscaler (MenuAutoSave; in the PlayStation settings on a console; StreamMenu.android.kt `setOverlaySize`).
+    func setStatisticsSize(_ percent: Int) {
+        statisticsSize = StatsSize.clamp(percent)
+        if menuVariant == .playStation {
+            playStationSettings.set(SettingKey.statsSize.rawValue, statisticsSize)
+            return
+        }
+        menuSettingChanged(.statisticsSize)
+    }
+
+    /// The Statistics page (StreamMenuRoot.kt:893-917): Enabled, Mode (Full / Compact) and Size, the last two greyed out while
+    /// the overlay is off.
+    var statisticsRows: [StreamMenuRow] {
+        let shown = statisticsOverlay.isShown
+        let compact = shown ? statisticsOverlay == .compact : statisticsOffCompact
+        let modes = [L("stream_menu_overlay_full"), L("stream_menu_overlay_compact")]
+        func pick(_ toCompact: Bool) {
+            statisticsOffCompact = toCompact
+            setStatistics(toCompact ? .compact : .full)
+        }
+        return [
+            StreamMenuRow(
+                id: MenuRowID.statisticsEnabled.rawValue, icon: Symbols.overlay, label: L("stream_menu_row_enabled"), value: .toggle(shown),
+                help: L("stream_help_overlay_on"),
+                activate: { [self] in
+                    statisticsOffCompact = compact
+                    setStatistics(shown ? .off : compact ? .compact : .full)
+                }),
+            StreamMenuRow(
+                id: MenuRowID.statisticsMode.rawValue, icon: Symbols.overlayCompact, label: L("stream_menu_row_mode"),
+                value: .choice(label: modes[compact ? 1 : 0], options: modes, selected: compact ? 1 : 0), enabled: shown,
+                help: L("stream_help_overlay_mode"),
+                activate: { pick(!compact) }, set: { pick($0 == 1) }, step: { _ in pick(!compact) }),
+            StreamMenuRow(
+                id: MenuRowID.statisticsSize.rawValue, icon: Symbols.formatSize, label: L("stream_menu_row_size"),
+                value: .slider(value: statisticsSize, range: StatsSize.min...StatsSize.max, step: StatsSize.step, unit: " %"), enabled: shown,
+                // The text carries a literal percent sign: formatted so it reads once
+                help: String(format: L("stream_help_overlay_size")), activate: {}, set: { [self] in setStatisticsSize($0) }),
+        ]
     }
 
     // MARK: Pages of the menu
@@ -775,6 +827,8 @@ final class StreamController {
             return .rows(category.rows(
                 in: menuVariant == .playStation ? playStationMoreRows : moreRows,
                 playStation: menuVariant == .playStation))
+        case .overlay:
+            return .rows(statisticsRows)
         case .brightness:
             return .rows([
                 StreamMenuRow(
@@ -1208,6 +1262,7 @@ final class StreamController {
         }
         picker = nil
         playCue?(page.parent == .main ? .menuOpen : .open)
+        if page == .overlay { statisticsOffCompact = statisticsOverlay == .compact }
         menu.open(page, focusing: firstFocus(page))
         // SpecialKeys.kt:33: a custom key file that could not be read
         if page == .keys, specialKeysFailed { toast?(L("wrong_import_format"), .warning, ToastTiming.streamShortMs) }

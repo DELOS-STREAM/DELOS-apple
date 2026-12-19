@@ -176,6 +176,7 @@ private struct PopoverContent: View {
         case .category(let category): category.label
         case .keys: L("stream_menu_title_keys")
         case .commands: L("stream_menu_title_commands")
+        case .overlay: L("stream_menu_title_overlay")
         case .brightness: L("stream_menu_title_brightness")
         case .bitrate: L("stream_menu_title_bitrate")
         // DELOS Pearl in both cases; the subtitle says whether it upscales or supersamples (StreamMenuLayout.kt:816-817)

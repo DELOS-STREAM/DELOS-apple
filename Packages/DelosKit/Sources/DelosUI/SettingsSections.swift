@@ -38,7 +38,7 @@ enum SettingsSections {
             "display_main_screen", "display_companion_dim", "display_companion_dim_minutes",
         ]),
         Section(titleKey: "settings_native_section_statistics", keys: [
-            "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "ui_stats_position",
+            "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "seekbar_stats_size", "ui_stats_position",
         ]),
         Section(titleKey: "settings_section_stream_audio", keys: [
             "list_audio_config", "checkbox_enable_audiofx", "checkbox_sound_on_device", "checkbox_host_audio",

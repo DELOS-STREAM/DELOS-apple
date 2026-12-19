@@ -74,7 +74,7 @@ public struct GameSettingsOverride: Codable, Equatable, Sendable {
             Key("list_frame_generation"), Key(SettingKey.ignoreGpuFit.rawValue),
             Key("list_vrr"), Key("checkbox_reduce_refresh_rate"), Key("checkbox_enforce_display_mode"),
             Key("checkbox_use_virtual_display"), Key("checkbox_enable_pip"),
-            .perfOverlay, .perfOverlayLite, Key("ui_stats_position"),
+            .perfOverlay, .perfOverlayLite, Key(SettingKey.statsSize.rawValue), Key("ui_stats_position"),
         ]
 
         /// `AUDIO_KEYS`: Stream audio.

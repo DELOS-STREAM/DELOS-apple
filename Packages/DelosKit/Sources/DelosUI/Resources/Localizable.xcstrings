@@ -39539,61 +39539,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zobrazí statistiky streamování, jako jsou FPS, 1%% low FPS, bitrate, ztráta paketů a latence. Použij je k prošetření nerovnoměrného obrazu nebo problémů se sítí. Celková latence je polovina doby cesty po síti tam a zpět, zpracování v PC a čas od příchodu snímku, než ho DELOS předá displeji. Nezahrnuje gamepad, hru ani vlastní zpoždění displeje, takže to není celé zpoždění od stisku tlačítka po zobrazení výsledku. Menu streamu přepíná plné, kompaktní a vypnuté."
+            "value": "Zobrazí statistiky streamování, jako jsou FPS, 1%% low FPS, bitrate, ztráta paketů a latence. Použij je k prošetření nerovnoměrného obrazu nebo problémů se sítí. Celková latence je polovina doby cesty po síti tam a zpět, zpracování v PC a čas od příchodu snímku, než ho DELOS předá displeji. Nezahrnuje gamepad, hru ani vlastní zpoždění displeje, takže to není celé zpoždění od stisku tlačítka po zobrazení výsledku. Stránka Overlay v menu streamu je zapne nebo vypne, přepne plné a kompaktní a nastaví jejich velikost."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt Stream-Statistiken wie FPS, 1%% Low FPS, Bitrate, Paketverlust und Latenz. Nutze sie, um ruckelndes Video oder Netzwerkprobleme zu untersuchen. Die Gesamtlatenz ist die halbe Netzwerk-Umlaufzeit, die Verarbeitung im PC und die Zeit vom Eintreffen eines Frames, bis DELOS ihn an das Display übergibt. Controller, Spiel und die eigene Verzögerung des Displays sind nicht enthalten, daher ist sie nicht die volle Verzögerung vom Tastendruck bis zum sichtbaren Ergebnis. Das Stream-Menü wechselt zwischen voll, kompakt und aus."
+            "value": "Zeigt Stream-Statistiken wie FPS, 1%% Low FPS, Bitrate, Paketverlust und Latenz. Nutze sie, um ruckelndes Video oder Netzwerkprobleme zu untersuchen. Die Gesamtlatenz ist die halbe Netzwerk-Umlaufzeit, die Verarbeitung im PC und die Zeit vom Eintreffen eines Frames, bis DELOS ihn an das Display übergibt. Controller, Spiel und die eigene Verzögerung des Displays sind nicht enthalten, daher ist sie nicht die volle Verzögerung vom Tastendruck bis zum sichtbaren Ergebnis. Die Overlay-Seite im Stream-Menü schaltet sie ein oder aus, wechselt zwischen voll und kompakt und legt ihre Größe fest."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows streaming statistics such as FPS, 1%% low FPS, bitrate, packet loss and latency. Use them to investigate uneven video or network problems. Total latency is half the network round trip, the PC's processing and the time from a frame's arrival until DELOS hands it to the display. It leaves out the controller, the game and the display's own delay, so it is not the full delay from pressing a button to seeing the result. The stream menu cycles full, compact and off."
+            "value": "Shows streaming statistics such as FPS, 1%% low FPS, bitrate, packet loss and latency. Use them to investigate uneven video or network problems. Total latency is half the network round trip, the PC's processing and the time from a frame's arrival until DELOS hands it to the display. It leaves out the controller, the game and the display's own delay, so it is not the full delay from pressing a button to seeing the result. The stream menu's Overlay page turns them on or off, switches full and compact and sets their size."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra estadísticas del stream como FPS, FPS del 1%% más bajo, bitrate, pérdida de paquetes y latencia. Úsalas para investigar vídeo irregular o problemas de red. La latencia total es la mitad del tiempo de ida y vuelta de la red, el procesamiento del PC y el tiempo desde que llega un fotograma hasta que DELOS lo entrega a la pantalla. No incluye el mando, el juego ni el retraso propio de la pantalla, así que no es el retraso completo desde que pulsas un botón hasta ver el resultado. El menú del stream alterna entre completo, compacto y desactivado."
+            "value": "Muestra estadísticas del stream como FPS, FPS del 1%% más bajo, bitrate, pérdida de paquetes y latencia. Úsalas para investigar vídeo irregular o problemas de red. La latencia total es la mitad del tiempo de ida y vuelta de la red, el procesamiento del PC y el tiempo desde que llega un fotograma hasta que DELOS lo entrega a la pantalla. No incluye el mando, el juego ni el retraso propio de la pantalla, así que no es el retraso completo desde que pulsas un botón hasta ver el resultado. La página Superposición del menú del stream las activa o desactiva, alterna entre completas y compactas y ajusta su tamaño."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche des statistiques de streaming comme les FPS, les FPS 1 %% low, le débit, la perte de paquets et la latence. Utilise-les pour analyser une vidéo saccadée ou des problèmes réseau. La latence totale est la moitié de l'aller-retour réseau, le traitement sur le PC et le temps entre l'arrivée d'une image et le moment où DELOS la transmet à l'écran. Elle n'inclut ni la manette, ni le jeu, ni le délai propre de l'écran : ce n'est donc pas le délai complet entre l'appui sur un bouton et l'affichage du résultat. Le menu du stream alterne entre complet, compact et désactivé."
+            "value": "Affiche des statistiques de streaming comme les FPS, les FPS 1 %% low, le débit, la perte de paquets et la latence. Utilise-les pour analyser une vidéo saccadée ou des problèmes réseau. La latence totale est la moitié de l'aller-retour réseau, le traitement sur le PC et le temps entre l'arrivée d'une image et le moment où DELOS la transmet à l'écran. Elle n'inclut ni la manette, ni le jeu, ni le délai propre de l'écran : ce n'est donc pas le délai complet entre l'appui sur un bouton et l'affichage du résultat. La page Overlay du menu du stream les active ou les désactive, alterne entre complet et compact et règle leur taille."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ネットワーク往復時間の半分、PCでの処理時間、そしてフレームが届いてから DELOS がディスプレイに渡すまでの時間の合計です。コントローラー、ゲーム、ディスプレイ自体の遅延は含まないため、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューで、フル、コンパクト、オフを切り替えられます。"
+            "value": "FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ネットワーク往復時間の半分、PCでの処理時間、そしてフレームが届いてから DELOS がディスプレイに渡すまでの時間の合計です。コントローラー、ゲーム、ディスプレイ自体の遅延は含まないため、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューのオーバーレイページで、オン・オフ、フルとコンパクトの切り替え、サイズの変更ができます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, PC의 처리 시간, 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴에서 전체, 간단히, 꺼짐을 전환해요."
+            "value": "FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, PC의 처리 시간, 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴의 오버레이 페이지에서 켜고 끄기, 전체와 간단 전환, 크기 조절을 할 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra estatísticas do stream, como FPS, FPS 1%% low, bitrate, perda de pacotes e latência. Use-as para investigar vídeo irregular ou problemas de rede. A latência total é a metade do tempo de ida e volta da rede, o processamento do PC e o tempo desde a chegada de um quadro até o DELOS entregá-lo à tela. Ela não inclui o controle, o jogo nem o atraso próprio da tela, então não é o atraso completo entre apertar um botão e ver o resultado. O menu do stream alterna entre completo, compacto e desativado."
+            "value": "Mostra estatísticas do stream, como FPS, FPS 1%% low, bitrate, perda de pacotes e latência. Use-as para investigar vídeo irregular ou problemas de rede. A latência total é a metade do tempo de ida e volta da rede, o processamento do PC e o tempo desde a chegada de um quadro até o DELOS entregá-lo à tela. Ela não inclui o controle, o jogo nem o atraso próprio da tela, então não é o atraso completo entre apertar um botão e ver o resultado. A página Overlay no menu do stream as liga ou desliga, alterna entre completo e compacto e define o tamanho."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показує статистику стріму: FPS, 1%% low FPS, бітрейт, втрату пакетів і затримку. Використовуй її, щоб дослідити нерівне відео чи проблеми з мережею. Загальна затримка — це половина часу проходження мережею туди й назад, обробка на ПК і час від надходження кадру до моменту, коли DELOS передає його на екран. Вона не враховує контролер, гру й власну затримку екрана, тож це не повна затримка від натискання кнопки до результату. Меню стріму перемикає повний, компактний режим і вимкнення."
+            "value": "Показує статистику стріму: FPS, 1%% low FPS, бітрейт, втрату пакетів і затримку. Використовуй її, щоб дослідити нерівне відео чи проблеми з мережею. Загальна затримка — це половина часу проходження мережею туди й назад, обробка на ПК і час від надходження кадру до моменту, коли DELOS передає його на екран. Вона не враховує контролер, гру й власну затримку екрана, тож це не повна затримка від натискання кнопки до результату. Сторінка «Накладка» в меню стріму вмикає або вимикає її, перемикає повний і компактний режим та задає її розмір."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、电脑的处理时间，以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单可在完整、精简和关闭之间切换。"
+            "value": "显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、电脑的处理时间，以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单的浮层页面可开关统计、在完整和紧凑之间切换并调整大小。"
           }
         }
       }
@@ -39604,61 +39604,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Místo plného panelu použije jeden kompaktní řádek statistik nahoře uprostřed. Vyber ho, aby ze hry bylo vidět víc. Menu streamu přepíná mezi plnými statistikami, kompaktními statistikami a vypnutím."
+            "value": "Místo plného panelu použije jeden kompaktní řádek statistik nahoře uprostřed. Vyber ho, aby ze hry bylo vidět víc. Stránka Overlay v menu streamu přepíná mezi plnými a kompaktními statistikami."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt statt des vollen Panels eine kompakte Statistikzeile oben in der Mitte. Wähle das, damit mehr vom Spiel sichtbar bleibt. Das Stream-Menü wechselt zwischen vollen Statistiken, kompakten Statistiken und aus."
+            "value": "Zeigt statt des vollen Panels eine kompakte Statistikzeile oben in der Mitte. Wähle das, damit mehr vom Spiel sichtbar bleibt. Die Overlay-Seite im Stream-Menü wechselt zwischen voller und kompakter Statistik."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses one compact statistics line at the top center instead of the full panel. Choose it to keep more of the game visible. The stream menu cycles between full statistics, compact statistics and off."
+            "value": "Uses one compact statistics line at the top center instead of the full panel. Choose it to keep more of the game visible. The stream menu's Overlay page switches between full and compact statistics."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa una sola línea compacta de estadísticas arriba en el centro en lugar del panel completo. Elígelo para ver más parte del juego. El menú del stream alterna entre estadísticas completas, estadísticas compactas y desactivado."
+            "value": "Usa una sola línea compacta de estadísticas arriba en el centro en lugar del panel completo. Elígelo para ver más parte del juego. La página Superposición del menú del stream alterna entre estadísticas completas y compactas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche une seule ligne de statistiques compacte en haut au centre au lieu du panneau complet. Choisis cette option pour garder une plus grande partie du jeu visible. Le menu du stream alterne entre statistiques complètes, statistiques compactes et désactivé."
+            "value": "Affiche une seule ligne de statistiques compacte en haut au centre au lieu du panneau complet. Choisis cette option pour garder une plus grande partie du jeu visible. La page Overlay du menu du stream alterne entre statistiques complètes et compactes."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フルパネルの代わりに、画面上部中央に1行のコンパクトな統計を表示します。ゲーム画面をより多く見せたい場合に選んでください。ストリームメニューで、フル統計、コンパクト統計、オフを切り替えられます。"
+            "value": "フルパネルの代わりに、画面上部中央に1行のコンパクトな統計を表示します。ゲーム画面をより多く見せたい場合に選んでください。ストリームメニューのオーバーレイページで、フル統計とコンパクト統計を切り替えられます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "전체 패널 대신 상단 중앙에 간단한 통계 한 줄을 사용해요. 게임 화면을 더 많이 보고 싶을 때 선택하세요. 스트림 메뉴에서 전체 통계, 간단한 통계, 꺼짐을 전환해요."
+            "value": "전체 패널 대신 상단 중앙에 간단한 통계 한 줄을 사용해요. 게임 화면을 더 많이 보고 싶을 때 선택하세요. 스트림 메뉴의 오버레이 페이지에서 전체 통계와 간단한 통계를 전환해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa uma linha compacta de estatísticas no centro superior em vez do painel completo. Escolha para deixar mais do jogo visível. O menu do stream alterna entre estatísticas completas, compactas e desativadas."
+            "value": "Usa uma linha compacta de estatísticas no centro superior em vez do painel completo. Escolha para deixar mais do jogo visível. A página Overlay no menu do stream alterna entre estatísticas completas e compactas."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показує один компактний рядок статистики вгорі по центру замість повної панелі. Вибери це, щоб бачити більше гри. Меню стріму перемикає повну статистику, компактну статистику й вимкнення."
+            "value": "Показує один компактний рядок статистики вгорі по центру замість повної панелі. Вибери це, щоб бачити більше гри. Сторінка «Накладка» в меню стріму перемикає повну й компактну статистику."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在顶部中央用一行精简统计信息代替完整面板。选择此项可露出更多游戏画面。串流菜单可在完整统计信息、精简统计信息和关闭之间切换。"
+            "value": "在顶部中央用一行精简统计信息代替完整面板。选择此项可露出更多游戏画面。串流菜单的浮层页面可在完整统计信息和紧凑统计信息之间切换。"
           }
         }
       }
@@ -49279,6 +49279,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "在始终开启的 DELOS Pearl 自带锐化之上再添加锐化。0 不添加；过多会使边缘生硬或产生噪点。在仅锐化模式下，叠加在该模式自带的 50%% 之上。每种模式各自保存数值。"
+          }
+        }
+      }
+    },
+    "help_seekbar_stats_size": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmenší nebo zvětší plný panel statistik i kompaktní řádek, od 80 do 120 %%. Větší se čte snáz, s menším je vidět víc ze hry. Během streamu ji mění stránka Overlay v menu streamu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeichnet das volle Statistik-Panel und die kompakte Zeile kleiner oder größer, von 80 bis 120 %%. Größer ist leichter lesbar, kleiner lässt mehr vom Spiel frei. Die Overlay-Seite im Stream-Menü ändert sie während eines Streams."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draws the full statistics panel and the compact line smaller or larger, from 80 to 120 %%. Larger reads more easily; smaller keeps more of the game visible. The stream menu's Overlay page changes it during a stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibuja el panel completo de estadísticas y la línea compacta más pequeños o más grandes, del 80 al 120 %%. Más grande se lee mejor; más pequeño deja ver más del juego. La página Superposición del menú del stream lo cambia durante un stream."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche le panneau de statistiques complet et la ligne compacte plus petits ou plus grands, de 80 à 120 %%. Plus grand se lit mieux ; plus petit laisse voir davantage le jeu. La page Overlay du menu du stream la change pendant un stream."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フル統計パネルとコンパクト表示を80〜120 %%の範囲で小さく、または大きく表示します。大きいほど読みやすく、小さいほどゲーム画面が多く見えます。ストリーム中はストリームメニューのオーバーレイページで変更できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 통계 패널과 간단 통계 줄을 80~120 %% 범위에서 작게 또는 크게 표시해요. 크게 하면 읽기 쉽고, 작게 하면 게임 화면이 더 많이 보여요. 스트림 중에는 스트림 메뉴의 오버레이 페이지에서 바꿀 수 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desenha o painel completo de estatísticas e a linha compacta menores ou maiores, de 80 a 120 %%. Maior é mais fácil de ler; menor deixa mais do jogo visível. A página Overlay no menu do stream muda isso durante um stream."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показує повну панель статистики й компактний рядок меншими або більшими, від 80 до 120 %%. Більший легше читати, менший залишає видимою більшу частину гри. Під час стріму його змінює сторінка «Накладка» в меню стріму."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将完整统计面板和紧凑行显示得更小或更大，范围 80 到 120 %%。越大越易读，越小露出的游戏画面越多。串流时可在串流菜单的浮层页面中更改。"
           }
         }
       }
@@ -119912,61 +119977,256 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přepíná plné statistiky, kompaktní statistiky, vypnuto. FPS dolního 1 %% pokrývá nejpomalejší snímky za zhruba deset sekund."
+            "value": "Statistiky: zapnuto nebo vypnuto, plné nebo kompaktní a jejich velikost. FPS dolního 1 %% pokrývá nejpomalejší snímky za zhruba deset sekund."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Statistik: voll, kompakt, aus. 1%% Low FPS zeigt die langsamsten Bilder aus etwa zehn Sekunden."
+            "value": "Statistik: an oder aus, voll oder kompakt, und ihre Größe. 1%% Low FPS zeigt die langsamsten Bilder aus etwa zehn Sekunden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cycles full statistics, compact statistics, off. 1%% low FPS covers the slowest frames of about ten seconds."
+            "value": "Statistics: on or off, full or compact, and their size. 1%% low FPS covers the slowest frames of about ten seconds."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alterna entre estadísticas completas, estadísticas compactas y desactivadas. El 1%% más bajo de FPS abarca los fotogramas más lentos de unos diez segundos."
+            "value": "Estadísticas: activadas o desactivadas, completas o compactas, y su tamaño. El 1%% más bajo de FPS abarca los fotogramas más lentos de unos diez segundos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alterne stats complètes, compactes, arrêt. FPS 1 %% bas : images les plus lentes sur environ 10 s."
+            "value": "Stats : activées ou non, complètes ou compactes, et leur taille. FPS 1 %% bas : images les plus lentes sur environ 10 s."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フル統計、コンパクト統計、オフを順に切り替えます。下位1%%のFPSは、約10秒間で最も遅いフレームが対象です。"
+            "value": "統計のオン・オフ、フルかコンパクトか、サイズを設定します。下位1%%のFPSは、約10秒間で最も遅いフレームが対象です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "전체 통계, 간단 통계, 끄기를 순환해요. 하위 1%% FPS는 약 10초 동안 가장 느린 프레임을 기준으로 해요."
+            "value": "통계 켜기/끄기, 전체 또는 간단, 크기를 정해요. 하위 1%% FPS는 약 10초 동안 가장 느린 프레임을 기준으로 해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alterna estatísticas completas, compactas e desligadas. FPS 1%% inferior resume os quadros mais lentos de cerca de dez segundos."
+            "value": "Estatísticas: ligadas ou desligadas, completas ou compactas e o tamanho. FPS 1%% inferior resume os quadros mais lentos de cerca de dez segundos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перемикає: повна статистика, компактна статистика, вимкнено. FPS 1%% low охоплює найповільніші кадри приблизно за десять секунд."
+            "value": "Статистика: увімкнено чи вимкнено, повна чи компактна, і її розмір. FPS 1%% low охоплює найповільніші кадри приблизно за десять секунд."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在完整统计、精简统计、关闭之间循环切换。1%% Low FPS 涵盖约十秒内最慢的那些帧。"
+            "value": "统计的开关、完整或紧凑，以及大小。1%% Low FPS 涵盖约十秒内最慢的那些帧。"
+          }
+        }
+      }
+    },
+    "stream_help_overlay_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plné: panel v rohu. Kompaktní: jeden řádek nahoře uprostřed. Platí hned a uloží se."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voll: das Panel in seiner Ecke. Kompakt: eine Zeile oben mittig. Gilt sofort und wird gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full: the panel in its corner. Compact: one line at the top center. Applies at once and is kept."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completa: el panel en su esquina. Compacta: una línea arriba en el centro. Se aplica al instante y se conserva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complet : le panneau dans son coin. Compact : une ligne en haut au centre. Immédiat, gardé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フル：隅にパネルを表示。コンパクト：上部中央に1行で表示。すぐに反映され、保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체: 모서리에 패널을 표시해요. 간단: 상단 가운데에 한 줄로 표시해요. 바로 적용되고 저장돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completo: o painel no canto. Compacto: uma linha no centro superior. Aplica na hora e é salvo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повна: панель у своєму куті. Компактна: один рядок угорі по центру. Діє одразу й зберігається."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整：面板显示在角落。紧凑：顶部中央一行。立即生效并保留。"
+          }
+        }
+      }
+    },
+    "stream_help_overlay_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hned zobrazí nebo skryje statistiky streamu; zůstane i pro další streamy."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt oder verbirgt die Stream-Statistik sofort; bleibt für spätere Streams."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows or hides the streaming statistics at once; kept for later streams."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra u oculta al instante las estadísticas del stream; se conserva para próximos streams."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche ou masque les stats du stream ; immédiat, gardé pour les prochains streams."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリーム統計をすぐに表示または非表示にし、次回以降のストリームにも保存します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트리밍 통계를 바로 표시하거나 숨겨요. 다음 스트림에도 유지돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra ou oculta as estatísticas do stream na hora; mantido para os próximos streams."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одразу показує або ховає статистику стріму; зберігається для наступних стрімів."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即显示或隐藏串流统计，并保留到之后的串流。"
+          }
+        }
+      }
+    },
+    "stream_help_overlay_size": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmenší nebo zvětší statistiky, 80 až 120 %%. Platí hned a uloží se."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeichnet die Statistik kleiner oder größer, 80 bis 120 %%. Gilt sofort und wird gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draws the statistics smaller or larger, 80 to 120 %%. Applies at once and is kept."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibuja las estadísticas más pequeñas o más grandes, del 80 al 120 %%. Se aplica al instante y se conserva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche les stats plus petites ou plus grandes, de 80 à 120 %%. Immédiat, gardé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統計を80〜120 %%の範囲で小さく、または大きく表示します。すぐに反映され、保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "통계를 80~120 %% 범위에서 작게 또는 크게 표시해요. 바로 적용되고 저장돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desenha as estatísticas menores ou maiores, de 80 a 120 %%. Aplica na hora e é salvo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показує статистику меншою або більшою, від 80 до 120 %%. Діє одразу й зберігається."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将统计显示得更小或更大，范围 80 到 120 %%。立即生效并保留。"
           }
         }
       }
@@ -125951,6 +126211,71 @@
         }
       }
     },
+    "stream_menu_overlay_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plné"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voll"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повна"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整"
+          }
+        }
+      }
+    },
     "stream_menu_row_apply": {
       "extractionState": "manual",
       "localizations": {
@@ -127117,6 +127442,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "锐度"
+          }
+        }
+      }
+    },
+    "stream_menu_row_size": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velikost"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大小"
           }
         }
       }
@@ -129327,6 +129717,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "鼠标与触控"
+          }
+        }
+      }
+    },
+    "stream_menu_title_overlay": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistiky"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistik"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistics"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estadísticas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistiques"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統計"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "통계"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estatísticas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статистика"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "统计信息"
           }
         }
       }
@@ -141807,6 +142262,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "计费网络下的码率"
+          }
+        }
+      }
+    },
+    "title_seekbar_stats_size": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velikost statistik"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistikgröße"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistics size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño de las estadísticas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille des statistiques"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統計のサイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "통계 크기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho das estatísticas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір статистики"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "统计大小"
           }
         }
       }

@@ -436,21 +436,49 @@ private func streaming(
         #expect(!desktop.menuOpen && !desktop.fullKeyboard.open)
     }
 
-    @Test func theOverlayTileGoesRoundOffFullCompactAndTellsTheProfile() async {
+    /// The rows of the open page by their id.
+    private func row(_ controller: StreamController, _ id: MenuRowID) -> StreamMenuRow? {
+        guard case let .rows(rows) = controller.menuContent(controller.menu.page) else { return nil }
+        return rows.first { $0.id == id.rawValue }
+    }
+
+    @Test func theOverlayTileOpensTheStatisticsPageWhoseRowsSwitchTheOverlayAndTellTheProfile() async {
         let (controller, _) = await streaming()
         var kept: [StatisticsOverlay] = []
         controller.statisticsChosen = { kept.append($0) }
-        #expect(controller.statisticsOverlay == .off)
-        for _ in 0..<4 { controller.cycleStatistics() }
-        #expect(kept == [.full, .compact, .off, .full], "Android's order: off, full, compact, off")
+        controller.openMenu()
+        controller.openMenuPage(BarItem.overlay.page!)
+        #expect(controller.menu.page == .overlay)
+        #expect(row(controller, .statisticsMode)?.enabled == false && row(controller, .statisticsSize)?.enabled == false, "greyed out while off")
+        row(controller, .statisticsEnabled)?.activate()
         #expect(controller.statisticsOverlay == .full)
+        row(controller, .statisticsMode)?.set?(1)
+        #expect(controller.statisticsOverlay == .compact)
+        // Off and on again comes back in the mode the page showed, not always Full
+        row(controller, .statisticsEnabled)?.activate()
+        #expect(controller.statisticsOverlay == .off)
+        row(controller, .statisticsEnabled)?.activate()
+        #expect(controller.statisticsOverlay == .compact)
+        #expect(kept == [.full, .compact, .off, .compact])
     }
 
-    @Test func aStreamStartsWithTheOverlayOfTheProfile() async {
-        let (compact, _) = await streaming(overlay: .compact)
+    @Test func theSizeRowRedrawsTheOverlayAndIsKeptOnceItSettles() async {
+        let (controller, _) = await streaming(overlay: .full)
+        var saved: [[SettingKey: StoredSetting]] = []
+        controller.saveMenuSettings = { saved.append($0) }
+        controller.openMenu()
+        controller.openMenuPage(.overlay)
+        row(controller, .statisticsSize)?.set?(117)
+        #expect(controller.statisticsSize == 115, "on the slider's steps")
+        controller.flushAutoSave()
+        #expect(saved.last?[.statsSize] == .int(115))
+    }
+
+    @Test func aStreamStartsWithTheOverlayAndSizeOfTheProfile() async {
+        let steps = RunningSteps()
+        let compact = StreamController(statisticsOverlay: .compact, statisticsSize: 200) { steps }
         #expect(compact.statisticsOverlay == .compact)
-        compact.cycleStatistics()
-        #expect(compact.statisticsOverlay == .off)
+        #expect(compact.statisticsSize == 120)
     }
 
     @Test func theOverlayTilesPillSaysOffOnOrCompact() {

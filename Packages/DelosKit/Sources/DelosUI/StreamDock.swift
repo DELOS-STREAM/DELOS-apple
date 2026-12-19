@@ -444,7 +444,7 @@ struct StreamMenu: View {
     private func cue(_ item: BarItem) -> Cue {
         switch item {
         case .resume: .back
-        case .brightness, .bitrate, .upscaler, .frameGeneration, .more: controller.menu.page == item.page ? .menuClose : .menuOpen
+        case .overlay, .brightness, .bitrate, .upscaler, .frameGeneration, .more: controller.menu.page == item.page ? .menuClose : .menuOpen
         default: .select
         }
     }
@@ -454,8 +454,8 @@ struct StreamMenu: View {
         switch item {
         case .resume: controller.closeMenu()
         case .keyboard: controller.toggleFullKeyboard()
-        case .overlay: controller.cycleStatistics()
-        case .brightness, .bitrate, .upscaler, .frameGeneration, .more:
+        // The Statistics page: on or off, Full or Compact, and their size (owner, 2026-12-19; StreamMenuRoot.kt:399-402)
+        case .overlay, .brightness, .bitrate, .upscaler, .frameGeneration, .more:
             if let page = item.page { controller.openMenuPage(page) }
         case .disconnect: Task { await controller.leaveFromMenu(quit: false) }
         case .quit:

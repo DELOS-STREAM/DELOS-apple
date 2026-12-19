@@ -548,7 +548,7 @@ struct PlayStationSettingsScreen: View {
                 DeviceBenchmarkSetting.id, SettingKey.ignoreGpuFit.rawValue,
             ]),
             Section(titleKey: "settings_native_section_displays", keys: ["checkbox_enable_pip"]),
-            Section(titleKey: "settings_native_section_statistics", keys: ["checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite"]),
+            Section(titleKey: "settings_native_section_statistics", keys: ["checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", SettingKey.statsSize.rawValue]),
         ],
         // Network
         [

@@ -43,33 +43,37 @@ extension StreamMenuLayout {
     /// the safe area (``maxHeight(stageHeight:lift:top:margin:)``).
     static func tallestCardTop(safeTop: Double, margin: Double = popoverMargin) -> Double { max(margin, safeTop + margin / 2) }
 
-    /// The bottom edge of the Compact statistics notch, which hangs from the stage's safe top (Android `compactStatsBottom`).
-    static func compactStatsBottom(safeTop: Double) -> Double { safeTop + statsCompactHeight }
+    /// The bottom edge of the Compact statistics notch, which hangs from the stage's safe top (Android `compactStatsBottom`), drawn
+    /// at [scale] (its size, ``StatsSize/scale(_:)``): its own stage is zoomed, so its height grows and the safe inset stays.
+    static func compactStatsBottom(safeTop: Double, scale: Double) -> Double { safeTop + statsCompactHeight * scale }
 
     /// Whether the Compact statistics notch stays in view over the open stream menu (Android `compactStatsClearOfMenu`, owner
     /// 2026-12-05/06): only where it touches no part of the menu: it ends above the tallest popover card and above the dock's
     /// head ([headTop]). It hides where it would not fit (a deep cutout at the top).
-    static func compactStatsClearOfMenu(safeTop: Double, headTop: Double, margin: Double = popoverMargin) -> Bool {
-        let bottom = compactStatsBottom(safeTop: safeTop)
+    static func compactStatsClearOfMenu(safeTop: Double, headTop: Double, scale: Double, margin: Double = popoverMargin) -> Bool {
+        let bottom = compactStatsBottom(safeTop: safeTop, scale: scale)
         return bottom < tallestCardTop(safeTop: safeTop, margin: margin) && bottom < headTop
     }
 
-    /// Whether Full statistics in the top-left corner, rolled up to their header (``statsMenuBox(compact:safe:stageWidth:)``),
+    /// Whether Full statistics in the top-left corner, rolled up to their header (``statsMenuBox(compact:safe:stageWidth:scale:)``),
     /// stay in view over the open stream menu (Android StreamMenuLayout.kt `fullStatsClearOfMenu`): like the Compact notch, only
     /// where the header ends above the tallest popover card and above the dock's head ([headTop]).
-    static func fullStatsClearOfMenu(safe: EdgeInsets, stageWidth: Double, headTop: Double, margin: Double = popoverMargin) -> Bool {
-        let bottom = statsMenuBox(compact: false, safe: safe, stageWidth: stageWidth).bottom
+    static func fullStatsClearOfMenu(safe: EdgeInsets, stageWidth: Double, headTop: Double, scale: Double, margin: Double = popoverMargin) -> Bool {
+        let bottom = statsMenuBox(compact: false, safe: safe, stageWidth: stageWidth, scale: scale).bottom
         return bottom < tallestCardTop(safeTop: safe.top, margin: margin) && bottom < headTop
     }
 
     /// Where the statistics overlay that stays over the open menu lies on a stage [stageWidth] across with [safe] insets
-    /// (Android `statsMenuBox`): the Compact notch across the top, or Full in the top-left corner rolled up to its header.
-    static func statsMenuBox(compact: Bool, safe: EdgeInsets, stageWidth: Double) -> StageBox {
-        let left = statsEdgeInset + safe.leading
-        let top = statsEdgeInset + safe.top
+    /// (Android `statsMenuBox`): the Compact notch across the top, or Full in the top-left corner rolled up to its header. The
+    /// overlay is drawn at [scale] (its size, ``StatsSize/scale(_:)``) on a zoomed stage: its insets and sizes grow by [scale],
+    /// the window's safe insets stay.
+    static func statsMenuBox(compact: Bool, safe: EdgeInsets, stageWidth: Double, scale: Double) -> StageBox {
+        let inset = statsEdgeInset * scale
+        let left = inset + safe.leading
+        let top = inset + safe.top
         return compact
-            ? StageBox(left: left, top: safe.top, right: stageWidth - statsEdgeInset - safe.trailing, bottom: compactStatsBottom(safeTop: safe.top))
-            : StageBox(left: left, top: top, right: left + statsFullWidth, bottom: top + statsFullHeaderHeight)
+            ? StageBox(left: left, top: safe.top, right: stageWidth - inset - safe.trailing, bottom: compactStatsBottom(safeTop: safe.top, scale: scale))
+            : StageBox(left: left, top: top, right: left + statsFullWidth * scale, bottom: top + statsFullHeaderHeight * scale)
     }
 
     /// The Screenshot button, [width] wide (Android `screenshotButtonBox`, owner 2026-12-05): its right end on the last

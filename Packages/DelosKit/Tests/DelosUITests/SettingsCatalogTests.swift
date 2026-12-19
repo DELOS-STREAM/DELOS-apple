@@ -40,7 +40,7 @@ import Testing
         keyboard_axi_list checkbox_enable_keyboard_square option_reset_osc import_keyboard_file export_keyboard_file \
         checkbox_enable_touch_sensitivity checkbox_enable_global_touch_sensitivity checkbox_enable_touch_sensitivity_rotation_auto \
         seekbar_touch_sensitivity_opacity_x seekbar_touch_sensitivity_opacity_y seekbar_touchpad_sensitivity_opacity \
-        seekbar_touchpad_sensitivity_y_opacity checkbox_enable_perf_overlay checkbox_enable_perf_overlay_lite video_format \
+        seekbar_touchpad_sensitivity_y_opacity checkbox_enable_perf_overlay checkbox_enable_perf_overlay_lite seekbar_stats_size video_format \
         list_pyrowave_chroma checkbox_unlock_fps checkbox_reduce_refresh_rate checkbox_full_range checkbox_prevent_packet_loss \
         list_languages import_special_button_file option_help_custom_keys pref_debug_info
         """.split(separator: " ").map(String.init)
@@ -107,7 +107,7 @@ import Testing
             "checkbox_use_virtual_display",
             "checkbox_enable_view_top_center", "seekbar_resolution_scale_factor", "list_video_scale_mode", "list_display_cutout", "list_vrr",
             "checkbox_enforce_display_mode", "checkbox_enable_fullexdisplay", "checkbox_enable_pip",
-            "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "checkbox_reduce_refresh_rate", "checkbox_full_range",
+            "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "seekbar_stats_size", "checkbox_reduce_refresh_rate", "checkbox_full_range",
         ])
     }
 

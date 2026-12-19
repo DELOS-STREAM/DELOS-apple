@@ -116,6 +116,9 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case preventPacketLoss = "checkbox_prevent_packet_loss"
     /// Settings → Display → Statistics: the corner of the full statistics panel (`ui_stats_position`).
     case statsPosition = "ui_stats_position"
+    /// Settings → Display → Statistics and the stream menu's Statistics page: the overlay's size in percent
+    /// (``StatsSize``, Android `StatsSize`, StreamStats.kt).
+    case statsSize = "seekbar_stats_size"
     /// Settings → Appearance → Ambient mode, also the stream menu's More → Visuals (DELOS-android #174): the bars of a
     /// fitted picture filled from the game, its style, opacity and blur.
     case ambientMode = "checkbox_ambient_mode"
@@ -209,6 +212,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .fullRange: .bool(false)
         case .preventPacketLoss: .bool(false)
         case .statsPosition: .text("TOP_LEFT")
+        case .statsSize: .int(StatsSize.defaultPercent)
         case .ambientMode: .bool(false)
         case .ambientStyle: .text("blur")
         case .ambientOpacity: .int(60)
@@ -232,6 +236,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .onscreenKeyboardHeight: 150...400
         case .onscreenKeyboardWidth: 150...1000
         case .oscOpacity: 0...100
+        case .statsSize: StatsSize.min...StatsSize.max
         case .freeAnalogStickOpacity: 0...100
         case .touchSensitivityOpacityX: 10...300
         case .touchSensitivityOpacityY: 10...300

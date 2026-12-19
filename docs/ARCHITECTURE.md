@@ -1495,8 +1495,12 @@ closes the menu, and B while connecting leaves.
 
 ### Stream statistics
 
-The stream menu's Overlay tile goes round Android's three overlays (`StatisticsOverlay`, `toggleHUD`): off, Full and Compact,
-then off again; its pill says Off, On or Compact. `StreamStatsOverlay` is DELOS for Android's overlay of #162
+The stream menu's Overlay tile opens the Statistics page (Android `MenuPage.OVERLAY`, owner 2026-12-19): Enabled, Mode (Full /
+Compact) and Size (80–120 % in steps of 5, `StatsSize`, the setting `seekbar_stats_size` per game over the profile, on a console in
+the PlayStation settings); Mode and Size are greyed out while the overlay is off, and Enabled turns it back on in the mode the page
+last showed (`StreamController.statisticsRows`). Size applies live, kept like the upscaler (`MenuAutoSave`), and draws the overlay
+on its own stage zoomed by it (`Stage.zoomed(by:)`); the menu's boxes for it (`statsMenuBox`) scale by the same factor. The tile's
+pill says Off, On or Compact (`StatisticsOverlay`). `StreamStatsOverlay` is DELOS for Android's overlay of #162
 (`StatsOverlay.kt`), ported 1:1:
 
 - **Full** is the C panel in the profile's corner (`ui_stats_position`), 46 px plus the safe area from the edges: 660 stage

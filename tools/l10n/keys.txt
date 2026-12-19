@@ -702,6 +702,7 @@ stream_menu_tile_resume
 stream_menu_tile_keyboard
 stream_menu_tile_overlay
 stream_menu_overlay_compact
+stream_menu_overlay_full
 stream_menu_tile_brightness
 stream_menu_tile_more
 stream_menu_tile_disconnect
@@ -709,6 +710,7 @@ stream_menu_tile_quit
 stream_menu_title_more
 stream_menu_title_keys
 stream_menu_title_commands
+stream_menu_title_overlay
 stream_menu_title_brightness
 stream_menu_row_send_keys
 stream_menu_row_commands
@@ -986,6 +988,7 @@ help_checkbox_enable_fullexdisplay
 help_checkbox_enable_global_touch_sensitivity
 help_checkbox_enable_perf_overlay
 help_checkbox_enable_perf_overlay_lite
+help_seekbar_stats_size
 help_checkbox_enable_sticky_modifier_key_virtual_keyboard
 help_checkbox_enable_touch_sensitivity
 help_checkbox_enable_touch_sensitivity_rotation_auto
@@ -1162,6 +1165,7 @@ title_auto_touch_sensitivity
 title_checkbox_absolute_mouse_mode
 title_checkbox_disable_warnings
 title_checkbox_enable_perf_overlay_lite
+title_seekbar_stats_size
 title_checkbox_enable_pip
 title_checkbox_enable_sticky_modifier_key_virtual_keyboard
 title_checkbox_enforce_display_mode
@@ -1576,6 +1580,9 @@ stream_help_mode
 stream_help_more
 stream_help_mouse_mode
 stream_help_overlay
+stream_help_overlay_on
+stream_help_overlay_mode
+stream_help_overlay_size
 stream_help_rumble_feel
 stream_help_send_clipboard
 stream_help_sharpness
@@ -1598,6 +1605,7 @@ stream_menu_row_get_clipboard
 stream_menu_row_gyro_smoothing
 stream_menu_row_local_cursor
 stream_menu_row_mode
+stream_menu_row_size
 stream_menu_row_mouse_mode
 stream_menu_row_send_clipboard
 stream_menu_row_sharpness

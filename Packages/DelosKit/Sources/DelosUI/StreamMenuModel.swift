@@ -32,6 +32,7 @@ enum BarItem: Int, CaseIterable, Sendable {
     /// The page this tile opens in the popover; nil: the tile acts at once.
     var page: MenuPage? {
         switch self {
+        case .overlay: .overlay
         case .brightness: .brightness
         case .bitrate: .bitrate
         case .upscaler: .upscaler
@@ -68,7 +69,7 @@ struct StreamMenuCapabilities: Equatable, Sendable {
 
 /// What the popover above the dock shows; ``main`` is no popover (the dock alone). `MenuPage` of StreamMenuLayout.kt:26.
 enum MenuPage: Equatable, Sendable {
-    case main, more, keys, commands, brightness, bitrate, upscaler, frameGeneration, mouse, rumble
+    case main, more, keys, commands, overlay, brightness, bitrate, upscaler, frameGeneration, mouse, rumble
     case category(StreamMoreSection)
 
     /// The page B goes back to: the dock for the pages of a tile, More for the pages that More opens.
@@ -79,7 +80,7 @@ enum MenuPage: Equatable, Sendable {
         case .commands: .category(.pc)
         case .rumble: .category(.controller)
         case .category: .more
-        case .more, .brightness, .bitrate, .upscaler, .frameGeneration: .main
+        case .more, .overlay, .brightness, .bitrate, .upscaler, .frameGeneration: .main
         }
     }
 
@@ -88,6 +89,7 @@ enum MenuPage: Equatable, Sendable {
         switch self {
         case .main: nil
         case .more, .category, .keys, .commands, .mouse, .rumble: .more
+        case .overlay: .overlay
         case .brightness: .brightness
         case .bitrate: .bitrate
         case .upscaler: .upscaler
@@ -138,6 +140,10 @@ enum MenuRowID: String, Sendable {
     case ambientOpacity = "more-ambient-opacity"
     case ambientBlur = "more-ambient-blur"
     case ambientRemoveLetterbox = "more-ambient-remove-letterbox"
+    /// The Statistics page behind the Overlay tile (Android `MenuKey.OVERLAY_ON`, `OVERLAY_MODE`, `OVERLAY_SIZE`).
+    case statisticsEnabled = "statistics-enabled"
+    case statisticsMode = "statistics-mode"
+    case statisticsSize = "statistics-size"
     case brightness = "brightness-screen"
     case bitrate = "bitrate-bitrate"
     case applyBitrate = "bitrate-apply"
@@ -244,7 +250,7 @@ enum StreamMenuLayout {
     static let popoverBottom = 322.0
     static let caretMinInset = 72.0
     /// The card's gap to the left, right and top edges of the stage. It clears the Compact statistics notch at the top edge
-    /// (bottom edge 64, ``compactStatsBottom(safeTop:)``) by 56, so the notch can stay over the open menu.
+    /// (bottom edge 64, ``compactStatsBottom(safeTop:scale:)``) by 56, so the notch can stay over the open menu.
     static let popoverMargin = 120.0
     /// A compact stage's popover margin (Android `DockGeometry.COMPACT_MARGIN`): its card keeps the room a short stage has.
     static let compactPopoverMargin = 48.0
@@ -282,6 +288,7 @@ enum StreamMenuLayout {
         let natural = switch page {
         case .main: 0.0
         case .brightness: 780.0
+        case .overlay: 860.0
         case .bitrate: 860.0
         case .upscaler: 980.0
         case .frameGeneration: 920.0

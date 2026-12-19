@@ -179,7 +179,8 @@ struct StreamScreen: View {
             stream: StreamResolution(width: options.streamWidth, height: options.streamHeight),
             displayWidth: screen.width, displayHeight: screen.height, scaleMode: options.scaleMode)
         let controller = StreamController(
-            brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, playtime: playtime,
+            brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, statisticsSize: settings.int(.statsSize),
+            playtime: playtime,
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
             onScreenControls: makeOnScreenControls(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
             frameGeneration: StreamFrameGeneration(renderer: renderer), stops: .shared
@@ -592,6 +593,8 @@ struct StreamContent: View {
                         StreamStatsOverlay(statistics: statistics, compact: statsCompact, position: settings.statsPosition, sentFPS: sentFPS,
                                            motion: statsMotion, ticker: statsTicker)
                             .modifier(PlayStationStatsColors(on: controller.menuVariant == .playStation))
+                            // Drawn on its own stage zoomed by its size (Android `StreamStatsPanel.Hosted`, `StageMetrics.zoomed`)
+                            .environment(\.stage, stage.zoomed(by: statsScale))
                     }
                     if let notice = controller.connectionNotice {
                         StreamConnectionNotice(text: notice)
@@ -744,10 +747,15 @@ struct StreamContent: View {
         let position = settings.statsPosition
         guard controller.statisticsOverlay == .compact else {
             return position == .topLeft && StreamMenuLayout.fullStatsClearOfMenu(
-                safe: stage.safe, stageWidth: stage.width, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), margin: StreamMenuLayout.popoverMargin(stage))
+                safe: stage.safe, stageWidth: stage.width, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), scale: statsScale,
+                margin: StreamMenuLayout.popoverMargin(stage))
         }
-        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines), margin: StreamMenuLayout.popoverMargin(stage))
+        return StreamMenuLayout.compactStatsClearOfMenu(safeTop: stage.safe.top, headTop: StreamMenu.headTop(stage, labelLines: dockLabelLines),
+                                                        scale: statsScale, margin: StreamMenuLayout.popoverMargin(stage))
     }
+
+    /// The statistics overlay's zoom: its size from the Statistics page (``StatsSize``).
+    private var statsScale: Double { StatsSize.scale(controller.statisticsSize) }
 
     /// The lines the stream menu's tile labels take (``DockLabels``), for where its head stands.
     private var dockLabelLines: Int {
@@ -759,7 +767,7 @@ struct StreamContent: View {
     private var statsMenuBox: StageBox? {
         guard controller.statisticsOverlay.isShown, controller.statistics != nil, statsStaysInMenu else { return nil }
         return StreamMenuLayout.statsMenuBox(compact: controller.statisticsOverlay == .compact, safe: stage.safe,
-                                             stageWidth: stage.width)
+                                             stageWidth: stage.width, scale: statsScale)
     }
 
     /// The launch scene is up while the stream connects and opens over the picture.

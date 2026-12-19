@@ -42,6 +42,13 @@ struct PlayStationMenuDemo: View {
                     controller.menu.open(.frameGeneration, focusing: StreamMenuState.rowID(MenuRowID.frameGenerationEnabled.rawValue))
                 } else if page == "upscaler" {
                     controller.menu.open(.upscaler, focusing: StreamMenuState.rowID(MenuRowID.upscalerEnabled.rawValue))
+                } else if page == "statistics" {
+                    // -DelosStatsOverlay full|compact|off and -DelosStatsSize 80...120: the Statistics page's state
+                    let overlay = StatisticsOverlay(rawValue: UserDefaults.standard.string(forKey: "DelosStatsOverlay") ?? "full") ?? .full
+                    controller.setStatistics(overlay)
+                    let size = UserDefaults.standard.integer(forKey: "DelosStatsSize")
+                    controller.setStatisticsSize(size == 0 ? StatsSize.defaultPercent : size)
+                    controller.menu.open(.overlay, focusing: StreamMenuState.rowID(MenuRowID.statisticsEnabled.rawValue))
                 }
             }
         }

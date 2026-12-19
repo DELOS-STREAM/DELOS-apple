@@ -1,4 +1,5 @@
 import DelosCore
+import DelosData
 import Foundation
 import SwiftUI
 import Testing
@@ -231,13 +232,13 @@ import Testing
     }
 
     @Test func theNotchStaysClearOfTheTallestCardAndTheHeadOnEveryStage() {
-        #expect(M.compactStatsBottom(safeTop: 0) == M.statsCompactHeight)
+        #expect(M.compactStatsBottom(safeTop: 0, scale: 1) == M.statsCompactHeight)
         for size in sizes {
             for (name, stage) in stages(size) {
                 let head = StreamMenu.headTop(stage)
-                #expect(M.compactStatsBottom(safeTop: 0) < M.tallestCardTop(safeTop: 0), "\(name)")
-                #expect(M.compactStatsBottom(safeTop: 0) < head, "\(name) at \(size)")
-                #expect(M.compactStatsClearOfMenu(safeTop: 0, headTop: head), "\(name) at \(size)")
+                #expect(M.compactStatsBottom(safeTop: 0, scale: 1) < M.tallestCardTop(safeTop: 0), "\(name)")
+                #expect(M.compactStatsBottom(safeTop: 0, scale: 1) < head, "\(name) at \(size)")
+                #expect(M.compactStatsClearOfMenu(safeTop: 0, headTop: head, scale: 1), "\(name) at \(size)")
             }
         }
     }
@@ -245,9 +246,48 @@ import Testing
     @Test func aDeepCutoutAtTheTopPushesThePillIntoTheCardSoItHides() {
         let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080)))
         // The card's margin is 120 from the stage's top (Android CompactStatsMenuTest: 55 stays, 56 hides)
-        #expect(M.compactStatsClearOfMenu(safeTop: 55, headTop: head))
-        #expect(!M.compactStatsClearOfMenu(safeTop: 56, headTop: head))
-        #expect(!M.compactStatsClearOfMenu(safeTop: 90, headTop: head))
+        #expect(M.compactStatsClearOfMenu(safeTop: 55, headTop: head, scale: 1))
+        #expect(!M.compactStatsClearOfMenu(safeTop: 56, headTop: head, scale: 1))
+        #expect(!M.compactStatsClearOfMenu(safeTop: 90, headTop: head, scale: 1))
+    }
+
+    /// Android CompactStatsMenuTest `aLargerNotchHidesUnderAShallowerCutoutASmallerOneUnderADeeperOne`.
+    @Test func aLargerNotchHidesUnderAShallowerCutoutASmallerOneUnderADeeperOne() {
+        let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080)))
+        // 120 %: the notch is 76.8 high, so it ends above the card's 120 margin only under a cutout up to 43 px. 80 %: 51.2 high,
+        // under the half margin the card keeps below a deep cutout (``tallestCardTop``), so it stays even under 90 px, where 100 % hides
+        #expect(M.compactStatsClearOfMenu(safeTop: 43, headTop: head, scale: StatsSize.scale(120)))
+        #expect(!M.compactStatsClearOfMenu(safeTop: 44, headTop: head, scale: StatsSize.scale(120)))
+        #expect(M.compactStatsClearOfMenu(safeTop: 90, headTop: head, scale: StatsSize.scale(80)))
+        #expect(!M.compactStatsClearOfMenu(safeTop: 90, headTop: head, scale: 1))
+    }
+
+    /// Android CompactStatsMenuTest `theMenuBoxesGrowWithTheOverlayWhileTheWindowsInsetsStay`.
+    @Test func theMenuBoxesGrowWithTheOverlayWhileTheWindowsInsetsStay() {
+        let safe = EdgeInsets(top: 10, leading: 30, bottom: 0, trailing: 20)
+        let full = M.statsMenuBox(compact: false, safe: safe, stageWidth: 1920, scale: 1.2)
+        #expect(abs(full.left - (M.statsEdgeInset * 1.2 + 30)) < 0.01)
+        #expect(abs(full.top - (M.statsEdgeInset * 1.2 + 10)) < 0.01)
+        #expect(abs(full.right - full.left - M.statsFullWidth * 1.2) < 0.01)
+        #expect(abs(full.bottom - full.top - M.statsFullHeaderHeight * 1.2) < 0.01)
+        let compact = M.statsMenuBox(compact: true, safe: safe, stageWidth: 1920, scale: 0.8)
+        #expect(abs(compact.left - (M.statsEdgeInset * 0.8 + 30)) < 0.01)
+        #expect(abs(compact.right - (1920 - M.statsEdgeInset * 0.8 - 20)) < 0.01)
+        #expect(compact.top == 10)
+        #expect(abs(compact.bottom - (10 + M.statsCompactHeight * 0.8)) < 0.01)
+        // At 120 % Full's header (46 + 56 grown to 122.4) reaches the 16:9 card's 120 margin, so it hides; 115 % still stays
+        let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080)))
+        #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: 1920, headTop: head, scale: StatsSize.scale(120)))
+        #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: 1920, headTop: head, scale: StatsSize.scale(115)))
+    }
+
+    /// Android StatsOverlayPageTest `aStoredSizeIsKeptInsideTheSlidersRangeOnItsSteps`.
+    @Test func aStoredSizeIsKeptInsideTheSlidersRangeOnItsSteps() {
+        #expect(StatsSize.clamp(StatsSize.defaultPercent) == 100)
+        #expect(StatsSize.clamp(0) == 80 && StatsSize.clamp(500) == 120)
+        #expect(StatsSize.clamp(82) == 80 && StatsSize.clamp(83) == 85 && StatsSize.clamp(117) == 115 && StatsSize.clamp(118) == 120)
+        for percent in stride(from: StatsSize.min, through: StatsSize.max, by: StatsSize.step) { #expect(StatsSize.clamp(percent) == percent) }
+        #expect(StatsSize.scale(120) == 1.2 && StatsSize.scale(60) == 0.8)
     }
 
     /// Android CompactStatsMenuTest `fullStatsStayOverTheMenuOnlyWhereTheirHeaderEndsAboveTheTallestCard`. The popover keeps its
@@ -255,7 +295,7 @@ import Testing
     @Test func fullStatsStayOverTheMenuOnlyWhereTheirHeaderEndsAboveTheTallestCard() {
         for size in sizes {
             for (name, stage) in stages(size) where !stage.compact {
-                #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: stage.width, headTop: StreamMenu.headTop(stage)), "\(name) at \(size)")
+                #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: stage.width, headTop: StreamMenu.headTop(stage), scale: 1), "\(name) at \(size)")
             }
         }
         // A compact stage's card reaches 48 px from the top (Android): Full would lie over its back button and title, so it hides
@@ -263,12 +303,12 @@ import Testing
         for (w, h) in [(1098.6, 956.8), (1082.5, 721.6)] {
             let compact = Stage(size: CGSize(width: w * k, height: h * k))
             #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(), stageWidth: compact.width, headTop: StreamMenu.headTop(compact),
-                                             margin: M.popoverMargin(compact)))
+                                             scale: 1, margin: M.popoverMargin(compact)))
         }
         // A cutout at the top moves the header down with it: on the 16:9 dock the header (46 + 56) keeps 18 px under the card's margin
         let head = StreamMenu.headTop(Stage(size: CGSize(width: 1920, height: 1080)))
-        #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(top: 17, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, headTop: head))
-        #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(top: 18, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, headTop: head))
+        #expect(M.fullStatsClearOfMenu(safe: EdgeInsets(top: 17, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, headTop: head, scale: 1))
+        #expect(!M.fullStatsClearOfMenu(safe: EdgeInsets(top: 18, leading: 0, bottom: 0, trailing: 0), stageWidth: 1920, headTop: head, scale: 1))
     }
 
     @Test func theHeadTopFollowsTheDock() {
@@ -308,7 +348,7 @@ import Testing
                     // The longest name (900 px) with its hints, every focused tile's ring, Full or Compact over the menu
                     let head = M.dockHeadBox(g, tilesTop: top, headTop: StreamMenu.headTop(stage), headWidth: M.titleMaxWidth)
                     let stats = [true, false].map {
-                        M.statsMenuBox(compact: $0, safe: EdgeInsets(), stageWidth: stage.width)
+                        M.statsMenuBox(compact: $0, safe: EdgeInsets(), stageWidth: stage.width, scale: 1)
                     }
                     for index in 0..<(g.scrolls ? 0 : count) {
                         let ring = M.tileRingBox(tileCenter: g.tileCenter(index), tilesTop: top, shift: 0)
