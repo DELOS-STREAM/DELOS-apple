@@ -2231,7 +2231,9 @@ games never looked up when it loads; a cover waits for the lookup (up to 20 s) b
 ### Choosing artwork by hand
 
 The game menu's Artwork opens `ArtworkScreen` (Android's `ArtworkScreen.kt`): a tab per kind (cover, wide cover,
-background, logo; L1 and R1) over a toolbar with the matched SteamGridDB game and "Search for another name" (X), the grid
+background, logo; L1 and R1; an anchored `TabRow` placed by `ArtworkLayout.placeTabs`: flush with the content's right edge
+where it fits, else scrolling between the game chip's least width and that edge with L1 and R1 standing outside the scroll, as
+the settings header's row) over a toolbar with the matched SteamGridDB game and "Search for another name" (X), the grid
 of every still image SteamGridDB has for the matched game, best rated first (`ArtworkStore.choices`), behind the first
 choice (the PC's box art, or the game's name for a logo), and a strip about the focused image (style, size, file type,
 score, author, date: what the reply contained). A or a tap downloads and uses the image (`apply`); the image in use has the

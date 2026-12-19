@@ -616,6 +616,14 @@ enum ArtworkLayout {
     static let sheetHeader = BreathingPair(before: FocusSpacing.pill, beforeSize: toolbarHeight, after: GlideLook.chip.focusLook,
                                            afterSize: 44, gap: 32)
 
+    /// Where the tab row [rowWidth] wide goes between [left] (the game chip's least width and its gap, or the content's edge) and
+    /// [right] (the content's right edge), stage px: flush with [right] where it fits, else scrolling in that room with L1 at its
+    /// start and R1 at its end, the settings header's rule (``SettingsHeaderLayout/place(_:rowWidth:left:right:)``, anchored). Never
+    /// past [right]: a row that spilled over the stage's side once hid its last tab and R1 off the iPhone's screen (2026-12-19).
+    static func placeTabs(_ stage: Stage, rowWidth: Double, left: Double, right: Double) -> TabRowLayout.Placement {
+        TabRowLayout.place(stageWidth: stage.width, rowWidth: rowWidth, outset: ShoulderLabel.outset, left: left, right: right, centred: false)
+    }
+
     // MARK: Compact (Android FamilyLayout.kt · `ArtworkLayout`)
 
     /// The tab row's height (`TABS_HEIGHT`).

@@ -384,11 +384,12 @@ private struct ArtworkContent: View, Equatable {
             // 24 px from the chip to the L1 badge's visible edge; the tabs keep the chip CHIP_MIN (ArtworkScreen.kt:547-553). They keep
             // their labels and scroll; only a room too narrow for three of them shows icons (SettingsHeaderLayout)
             let tabs = ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }
+            let left = margin + ArtworkLayout.chipMin + 24, right = stage.width - margin
             TabRow(
                 tabs: tabs, selected: selected, focus: focus, focusID: ArtworkScreen.tabID,
                 collapse: SettingsHeaderLayout.collapses(stage, room: contentWidth - 24 - ArtworkLayout.chipMin, tabs: tabs, labelWidths: tabLabelWidths),
-                left: margin + ArtworkLayout.chipMin + 24, right: stage.width - margin,
-                centred: false, onPlace: { tabsX = $0.x }) { select($0, sound: .select) }
+                left: left, right: right, centred: false, onPlace: { tabsX = $0.x },
+                place: { ArtworkLayout.placeTabs(stage, rowWidth: $0, left: left, right: right) }, anchored: true) { select($0, sound: .select) }
                 .frame(height: stage.px(ArtworkLayout.tabsHeight))
                 .tvFocusSection()
                 .background(alignment: .topLeading) { TabLabelWidths(tabs: tabs, widths: $tabLabelWidths) }
@@ -499,7 +500,8 @@ private struct ArtworkContent: View, Equatable {
             // The tabs end exactly at the content's right edge, on every stage width
             TabRow(
                 tabs: ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }, selected: selected, focus: focus,
-                focusID: ArtworkScreen.tabID, left: left, right: stage.width - right, centred: false) { select($0, sound: .select) }
+                focusID: ArtworkScreen.tabID, left: left, right: stage.width - right, centred: false,
+                place: { ArtworkLayout.placeTabs(stage, rowWidth: $0, left: left, right: stage.width - right) }, anchored: true) { select($0, sound: .select) }
                 .frame(height: stage.px(66))
                 .tvFocusSection()
                 .offset(y: stage.px(124 + top))
