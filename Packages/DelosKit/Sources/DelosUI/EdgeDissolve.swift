@@ -165,6 +165,9 @@ extension EnvironmentValues {
     /// (AppKit and UIKit draw it) nor its whole content (a long row exceeds a GPU texture). Nil outside such a scroll view and
     /// inside an item that dissolves already.
     @Entry var scrollDissolve: FadeDissolve?
+    /// The item dissolves through a static mirror of its own (``View/edgeDissolveMirrored(room:mirror:)``): the
+    /// ``FocusItem`` around it leaves it alone.
+    @Entry var dissolveMirrored = false
 }
 
 /// The dissolve of an element's faded strips drawn on the element itself (``EdgeDissolve``): its content blurred by
@@ -199,6 +202,7 @@ private struct EdgeDissolveItem: ViewModifier {
     /// False: this view does not dissolve, its focusable items do (fixed for each use).
     let whole: Bool
     @Environment(\.scrollDissolve) private var dissolve
+    @Environment(\.dissolveMirrored) private var mirrored
     @Environment(\.displayScale) private var displayScale
     @Environment(\.stage) private var stage
 
@@ -206,8 +210,54 @@ private struct EdgeDissolveItem: ViewModifier {
     func body(content: Content) -> some View {
         // Outside a dissolving scroll view, no layer at all: a layer effect, even disabled, draws the item into a layer of its
         // own, and Liquid Glass inside it sees no backdrop and draws a flat grey plate (every focusable glass card and chip,
-        // owner 2026-12-15). Turning the setting on or off makes the items anew (their state goes), a rare change.
-        if whole, let dissolve { content.dissolvedItem(dissolve, room: stage.px(room), displayScale: displayScale) } else { content }
+        // owner 2026-12-15). Turning the setting on or off makes the items anew (their state goes), a rare change. An item that
+        // dissolves through its own mirror is left alone.
+        if whole, !mirrored, let dissolve { content.dissolvedItem(dissolve, room: stage.px(room), displayScale: displayScale) } else { content }
+    }
+}
+
+/// An item of a dissolving scroll view whose live content is never inside an effect layer (``View/edgeDissolveMirrored(room:mirror:)``):
+/// while it overlaps a faded strip, a second instance of it drawn from the same values ([mirror]) dissolves in its place and the live
+/// one is hidden; elsewhere the mirror does not exist. A view under a layer effect is drawn into one texture in the app's process
+/// again on every frame anything in it moves (the focus look's scale, ring, glow and sweep), enabled or not: the stutter of the Home
+/// row on the iPad (55–90 hitches per 2 s of a held D-pad; Fable's analysis, 2026-12-19). The switch is seamless: the dissolve is
+/// zero where a strip begins, so the mirror looks exactly like the live item when it appears.
+private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
+    let room: Double
+    let mirror: Mirror
+    @Environment(\.scrollDissolve) private var dissolve
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.stage) private var stage
+    @State private var inStrip = false
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let dissolve {
+            let room = stage.px(room)
+            content
+                .environment(\.dissolveMirrored, false)
+                .opacity(inStrip ? 0 : 1)
+                .overlay {
+                    if inStrip {
+                        mirror.environment(\.dissolveMirrored, false)
+                            .dissolvedItem(dissolve, room: room, displayScale: displayScale)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                // Read while it scrolls, no layout: true only while the item with its room overlaps a strip
+                .onGeometryChange(for: Bool.self) { proxy in
+                    let horizontal = dissolve.axis == .horizontal
+                    let frame = proxy.frame(in: .scrollView(axis: dissolve.axis)).insetBy(dx: -room, dy: -room)
+                    let viewport = proxy.bounds(of: .scrollView(axis: dissolve.axis))?.size ?? .zero
+                    let from = Double(horizontal ? frame.minX : frame.minY), to = Double(horizontal ? frame.maxX : frame.maxY)
+                    return dissolve.passes(length: Double(horizontal ? viewport.width : viewport.height), origin: -from, pixel: 1) { strip in
+                        to > strip.drawFrom && from < strip.drawTo
+                    } != nil
+                } action: { inStrip = $0 }
+        } else {
+            content.environment(\.dissolveMirrored, false)
+        }
     }
 }
 
@@ -270,6 +320,13 @@ extension View {
     /// inside.
     func edgeDissolveItem(room: Double = 0, whole: Bool = true) -> some View {
         modifier(EdgeDissolveItem(room: room, whole: whole))
+    }
+
+    /// This item of a dissolving scroll view dissolves through [mirror], a second instance of it made from its own values (no state
+    /// that loads by itself), while it overlaps a faded strip (``MirroredDissolveItem``), with [room] stage pixels of layer around it.
+    /// The ``FocusItem`` around it must carry `.environment(\.dissolveMirrored, true)` so it does not dissolve the item itself.
+    func edgeDissolveMirrored<Mirror: View>(room: Double, @ViewBuilder mirror: () -> Mirror) -> some View {
+        modifier(MirroredDissolveItem(room: room, mirror: mirror()))
     }
 
     /// The content of a scroll view nested in a dissolving one along the other axis blurs in the outer scroll view's faded strips

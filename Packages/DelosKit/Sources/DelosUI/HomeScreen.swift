@@ -1235,6 +1235,9 @@ private struct LibraryCovers: View, Equatable {
                 // Touch: a first tap only focuses the cover (its hero, info and chips follow), a tap on the focused one starts
                 // or resumes it, as a settings row's; a tap meant to look at a game never launches it
                 .focusingOnFirstTap()
+                // The cover dissolves in the row's faded edges through a mirror of its own (``Cover``), so its focus look never
+                // sits in an effect layer
+                .environment(\.dissolveMirrored, true)
                 // Left to right, as Android's lazy row composes them
                 .staggerEntrance(index: min(index, Motion.staggerCap))
                 .modifier(CoverDescent(app: app, distance: abs(index - focusedIndex), descent: descent))
@@ -1652,6 +1655,9 @@ private struct Cover: View {
         } copy: {
             HintLiftFocus { face(focused: $0, copy: true) }
         }
+        // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
+        // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
+        .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true) }
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
         // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
