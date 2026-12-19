@@ -1633,28 +1633,70 @@ struct HeaderRatings: View {
     }
 }
 
-/// About's facts card (developer, publisher, released, ported, engine, series), its padding inside the card; the labels' column is
-/// as wide as the longest label in the current language (`.factlist`, `auto 1fr`), 28 px from the values (GameOverview.kt
-/// `FactsCard`). Game info's About and a tablet home's details column.
+/// The facts card's measures, stage px (GameOverview.kt · FactTile).
+enum FactTile {
+    static let cardPad = 24.0
+    static let gap = 14.0
+    static let padV = 18.0
+    static let padH = 20.0
+    static let radius = 22.0
+    static let disc = 48.0
+    static let icon = 24.0
+    static let iconGap = 16.0
+    static let label = 14.0
+    static let value = 21.0
+    static let valueTop = 5.0
+}
+
+/// About's facts card (developer, publisher, released, ported, engine, series), its padding inside the card (GameOverview.kt
+/// `FactsCard`): two columns of quiet tiles (white 4 %, hairline 6 %), each with its icon in a 48 px second-accent disc and the
+/// label over the value; the tiles of a row share its height, an odd last tile takes the whole row, values wrap instead of being
+/// cut. Game info's About and a tablet home's details column.
 struct FactsCard: View {
     let content: OverviewContent
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let rows = stride(from: 0, to: content.facts.count, by: 2).map { Array(content.facts[$0..<min($0 + 2, content.facts.count)]) }
+        VStack(spacing: stage.px(FactTile.gap)) {
+            ForEach(rows, id: \.first!.label) { pair in
+                HStack(spacing: stage.px(FactTile.gap)) {
+                    ForEach(pair, id: \.label) { FactTileView(fact: $0).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(stage.px(FactTile.cardPad))
+    }
+}
+
+/// One fact's tile (GameOverview.kt · FactTileView).
+private struct FactTileView: View {
+    let fact: OverviewContent.Fact
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
 
     var body: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: stage.px(28), verticalSpacing: stage.px(16)) {
-            ForEach(content.facts, id: \.label) { fact in
-                GridRow {
-                    Text(fact.label.uppercased()).font(DelosFonts.figtree(stage.tpx(17), .semibold)).tracking(stage.px(1.7))
-                        .foregroundStyle(colors.text3.color)
-                    (Text(fact.value).foregroundStyle(colors.text.color)
-                        + Text(fact.note.map { " · \($0)" } ?? "").foregroundStyle(colors.text3.color).font(DelosFonts.figtree(stage.tpx(18), .medium)))
-                        .font(DelosFonts.figtree(stage.tpx(22), .semibold))
-                }
+        let shape = RoundedRectangle(cornerRadius: stage.px(FactTile.radius), style: .continuous)
+        let value = fact.note.map { L("home_meta_join", fact.value, $0) } ?? fact.value
+        HStack(spacing: stage.px(FactTile.iconGap)) {
+            SymbolView(symbol: fact.icon, size: FactTile.icon, color: colors.accent2.opacity(0.85))
+                .frame(width: stage.px(FactTile.disc), height: stage.px(FactTile.disc))
+                .background(Circle().fill(colors.accent2.opacity(0.12).color))
+            VStack(alignment: .leading, spacing: stage.px(FactTile.valueTop)) {
+                Text(fact.label.uppercased()).font(DelosFonts.figtree(stage.tpx(FactTile.label), .bold)).tracking(stage.px(FactTile.label * 0.16))
+                    .foregroundStyle(colors.text3.color)
+                Text(value).font(DelosFonts.figtree(stage.tpx(FactTile.value), .medium))
+                    .foregroundStyle(colors.text.color)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, stage.px(40))
-        .padding(.vertical, stage.px(36))
+        .padding(.horizontal, stage.px(FactTile.padH))
+        .padding(.vertical, stage.px(FactTile.padV))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(shape.fill(Color.white.opacity(0.04)))
+        .overlay(shape.strokeBorder(Color.white.opacity(0.06), lineWidth: stage.px(1)))
     }
 }
 

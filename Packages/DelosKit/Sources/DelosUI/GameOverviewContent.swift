@@ -20,6 +20,8 @@ struct OverviewContent: Equatable {
     }
 
     struct Fact: Equatable {
+        /// The fact's glyph in its tile (``Symbols``, GameOverview.kt · FactTileView).
+        let icon: String
         let label: String
         let value: String
         /// A muted note after the value ("· self-published").
@@ -88,15 +90,15 @@ struct OverviewContent: Equatable {
 
         var facts: [Fact] = []
         let devs = details.developers, pubs = details.publishers
-        if !devs.isEmpty { facts.append(Fact(label: L("overview_fact_developer"), value: devs.joined(separator: ", "))) }
+        if !devs.isEmpty { facts.append(Fact(icon: Symbols.factDeveloper, label: L("overview_fact_developer"), value: devs.joined(separator: ", "))) }
         if !pubs.isEmpty {
-            facts.append(Fact(label: L("overview_fact_publisher"), value: pubs.joined(separator: ", "),
+            facts.append(Fact(icon: Symbols.factPublisher, label: L("overview_fact_publisher"), value: pubs.joined(separator: ", "),
                               note: pubs == devs ? L("overview_self_published") : nil))
         }
-        if let date = details.firstReleaseDate { facts.append(Fact(label: L("overview_fact_released"), value: Self.date(date))) }
-        if !details.porters.isEmpty { facts.append(Fact(label: L("overview_fact_ported"), value: details.porters.joined(separator: ", "))) }
-        if !details.engines.isEmpty { facts.append(Fact(label: L("overview_fact_engine"), value: details.engines.joined(separator: ", "))) }
-        if let series = details.series { facts.append(Fact(label: L("overview_fact_series"), value: series)) }
+        if let date = details.firstReleaseDate { facts.append(Fact(icon: Symbols.factReleased, label: L("overview_fact_released"), value: Self.date(date))) }
+        if !details.porters.isEmpty { facts.append(Fact(icon: Symbols.factPorted, label: L("overview_fact_ported"), value: details.porters.joined(separator: ", "))) }
+        if !details.engines.isEmpty { facts.append(Fact(icon: Symbols.factEngine, label: L("overview_fact_engine"), value: details.engines.joined(separator: ", "))) }
+        if let series = details.series { facts.append(Fact(icon: Symbols.factSeries, label: L("overview_fact_series"), value: series)) }
         self.facts = facts
 
         var groups: [DetailGroup] = []
