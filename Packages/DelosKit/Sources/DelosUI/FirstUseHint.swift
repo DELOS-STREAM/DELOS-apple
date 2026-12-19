@@ -100,12 +100,14 @@ struct GlyphAlternatives: View {
     }
 }
 
-/// The hint's outline (owner, 2026-12-15/16; `FirstUseHint.kt · HintCaretShape`): always the full pill (both ends fully round), and with a
-/// caret the caret is part of the one contour, so the glass, the fill and the border all follow the same line. [caret] in points: down
-/// from the lower edge at its x, or from the start end's apex; [tip] the caret's height in points.
+/// The hint's outline (owner, 2026-12-15/16/19; `FirstUseHint.kt · HintCaretShape`): the full pill for a one-line hint, a taller one with
+/// the same [corner] on straight sides (``HintSize/corner``, never a bigger arc), and with a caret the caret is part of the one contour,
+/// so the glass, the fill and the border all follow the same line. [caret] in points: down from the lower edge at its x, or from the
+/// start end's apex (its straight start side on a taller card); [tip] the caret's height and [corner] the corner in points.
 struct HintOutline: Shape {
     var caret: HintCaret?
     var tip: Double
+    var corner: Double
 
     /// The caret slides along the edge while the card glides to another anchor (``HintPlacement``).
     var animatableData: Double {
@@ -115,19 +117,26 @@ struct HintOutline: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        guard let caret else { return Path(roundedRect: rect, cornerRadius: rect.height / 2, style: .circular) }
+        guard let caret else { return Path(roundedRect: rect, cornerRadius: min(corner, rect.height / 2, rect.width / 2), style: .circular) }
         let w = rect.width, h = rect.height
-        switch caret.side {
-        case .down:
-            for command in HintCaretOutline.commands(width: w, height: h, corner: .greatestFiniteMagnitude, caretX: caret.at, tip: tip) {
+        // The down contour, or ([turned]) the same turned a quarter for a start caret on a straight start side: (u, v) of a down outline
+        // h × w is (w − v, u)
+        func contour(turned: Bool) {
+            func pt(_ u: Double, _ v: Double) -> CGPoint { turned ? CGPoint(x: w - v, y: u) : CGPoint(x: u, y: v) }
+            for command in HintCaretOutline.commands(width: turned ? h : w, height: turned ? w : h, corner: corner, caretX: caret.at, tip: tip) {
                 switch command {
-                case .move(let x, let y): path.move(to: CGPoint(x: x, y: y))
-                case .line(let x, let y): path.addLine(to: CGPoint(x: x, y: y))
-                case .quad(let cx, let cy, let x, let y): path.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: cx, y: cy))
-                case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y):
-                    path.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: c1x, y: c1y), control2: CGPoint(x: c2x, y: c2y))
+                case .move(let x, let y): path.move(to: pt(x, y))
+                case .line(let x, let y): path.addLine(to: pt(x, y))
+                case .quad(let cx, let cy, let x, let y): path.addQuadCurve(to: pt(x, y), control: pt(cx, cy))
+                case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y): path.addCurve(to: pt(x, y), control1: pt(c1x, c1y), control2: pt(c2x, c2y))
                 }
             }
+        }
+        switch caret.side {
+        case .down:
+            contour(turned: false)
+        case .start where corner < h / 2:
+            contour(turned: true)
         case .start:
             // A pill with its caret coming out of the round start end's apex. The tail is the down caret's (HintCaretOutline.tail) turned
             // a quarter: the same size, fillets and rounded tip (owner, 2026-12-18: one pointer shape in every direction); the end has no
@@ -241,9 +250,10 @@ func hintRim(_ accent2: RGBA) -> Color {
     return Color(.sRGB, red: 1 + (accent2.red - 1) * t, green: 1 + (accent2.green - 1) * t, blue: 1 + (accent2.blue - 1) * t, opacity: alpha)
 }
 
-/// The first-use hint (`FirstUseHint.kt · FirstUseHintCard`; docs/DESIGN_SYSTEM.md "First-use hint"): one full glass pill with the accent2
-/// Tip disc centred on the text, the TIP kicker, the text, rows and a note for a card, its Close chip under the text (B, a remote's Back,
-/// an X disc for a finger), and the controls that do it at its end. It never takes the focus and blocks no input but B; it has no timer.
+/// The first-use hint (`FirstUseHint.kt · FirstUseHintCard`; docs/DESIGN_SYSTEM.md "First-use hint"): one glass pill (``HintOutline``) with
+/// the accent2 Tip disc centred on the text, the TIP kicker, the text, rows and a note for a card, the controls that do it at its end, and
+/// its Close chip at its bottom centre (B, a remote's Back, an X disc for a finger). It never takes the focus and blocks no input but B; it
+/// has no timer.
 /// [caret] in stage px from the hint's start (down) or top (start).
 struct FirstUseHintCard: View {
     let content: HintContent
@@ -257,18 +267,18 @@ struct FirstUseHintCard: View {
     var body: some View {
         let down = caret?.side == .down ? HintSize.caret / 2 : 0
         let side = caret?.side == .start ? HintSize.caret / 2 : 0
-        let shape = HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2))
-        // The full pill's round ends need more air than the prototype's card corners: the Tip disc and the end glyphs keep clear of the arc
+        let shape = HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2), corner: stage.px(HintSize.corner))
+        // The round corners need more air than the prototype's card corners: the Tip disc and the end glyphs keep clear of the arc
         let card = content.isCard
-        HStack(alignment: .center, spacing: stage.px(20)) {
-            ZStack {
-                Circle().fill(colors.accent2.opacity(0.16).color)
-                SymbolView(symbol: content.icon, size: 30, color: colors.accent2, filled: true)
-            }
-            .frame(width: stage.px(56), height: stage.px(56))
-            // The Close chip is the bubble's action, at the end of the text's width, ``HintSize/closeGap`` under it (owner, 2026-12-19;
-            // `FirstUseHint.kt:333`)
-            VStack(alignment: .trailing, spacing: stage.px(4 + HintSize.closeGap)) {
+        // The Close chip is the bubble's action at its bottom centre, the body's middle, ``HintSize/closeGap`` under the text and the
+        // controls (owner, 2026-12-19: the same place in every hint; `FirstUseHint.kt · FirstUseHintCard`)
+        VStack(alignment: .center, spacing: stage.px(HintSize.closeGap)) {
+            HStack(alignment: .center, spacing: stage.px(20)) {
+                ZStack {
+                    Circle().fill(colors.accent2.opacity(0.16).color)
+                    SymbolView(symbol: content.icon, size: 30, color: colors.accent2, filled: true)
+                }
+                .frame(width: stage.px(56), height: stage.px(56))
                 VStack(alignment: .leading, spacing: stage.px(4)) {
                     Text(L("hint_tip").uppercased())
                         .font(DelosFonts.figtree(stage.tpx(16), .bold))
@@ -290,14 +300,15 @@ struct FirstUseHintCard: View {
                             .padding(.top, stage.px(4))
                     }
                 }
-                HintCloseChip(onClose: onClose)
+                .layoutPriority(1)
+                let sideGlyphs = content.sideGlyphs
+                if !sideGlyphs.isEmpty { GlyphAlternatives(alternatives: sideGlyphs, size: 30) }
             }
-            .layoutPriority(1)
-            let sideGlyphs = content.sideGlyphs
-            if !sideGlyphs.isEmpty { GlyphAlternatives(alternatives: sideGlyphs, size: 30) }
+            .padding(.leading, stage.px(card ? 44 : 30))
+            .padding(.trailing, stage.px(card ? 56 : 44))
+            HintCloseChip(onClose: onClose)
         }
-        .padding(.leading, stage.px((card ? 44 : 30) + side))
-        .padding(.trailing, stage.px(card ? 56 : 44))
+        .padding(.leading, stage.px(side))
         .padding(.top, stage.px(card ? 26 : 18))
         .padding(.bottom, stage.px((card ? 28 : 18) + down))
         .background(LiquidGlass(shape: shape, landedAt: landedAt))
@@ -379,6 +390,8 @@ struct FirstUseHintLayer: View {
     var dim = HintSize.dim
     /// The glass's outline in this layer's points once placed (the stream menu blurs itself under it).
     var onGlass: ((Path?) -> Void)?
+    /// Where the card stands (stage px) once placed, for a host that lays another hint beside it (`FirstUseHint.kt · onPlaced`).
+    var onPlaced: ((HintBox) -> Void)?
     let onClose: @MainActor () -> Void
     @State private var shown: (content: HintContent, place: HintPlace)?
     @Environment(\.reducedMotion) private var reduced
@@ -392,7 +405,7 @@ struct FirstUseHintLayer: View {
             if let shown {
                 let anchored = shown.place.anchored
                 HintPlacement(content: shown.content, place: shown.place, lift: anchored ? lift : nil, alternate: anchored ? alternate : nil,
-                              header: header, footer: footer, dim: dim, onGlass: onGlass, onClose: onClose)
+                              header: header, footer: footer, dim: dim, onGlass: onGlass, onPlaced: onPlaced, onClose: onClose)
                     // The dim and the copy fade; the card deflates into its pointer as the layer leaves (HintLeaving)
                     .transition(.opacity.animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(Motion.fade))
                         .combined(with: .modifier(active: HintLeaving(leaving: true), identity: HintLeaving(leaving: false))))
@@ -435,6 +448,7 @@ private struct HintPlacement: View {
     let footer: ScreenFooter
     let dim: Double
     let onGlass: ((Path?) -> Void)?
+    let onPlaced: ((HintBox) -> Void)?
     let onClose: @MainActor () -> Void
     /// The hint without a caret at each width it may try (``HintSize/fitWidths``; index 0: its own), in points.
     @State private var sizes: [Int: CGSize] = [:]
@@ -563,10 +577,14 @@ private struct HintPlacement: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: box, initial: true) { _, box in
+            if let box { onPlaced?(box) }
+        }
         .onChange(of: box) { _, box in
             guard let box, let onGlass else { return }
             let rect = CGRect(x: stage.px(box.left), y: stage.px(box.top), width: stage.px(box.width), height: stage.px(box.height))
-            onGlass(HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2)).path(in: rect))
+            onGlass(HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2),
+                                corner: stage.px(HintSize.corner)).path(in: rect))
         }
         .onChange(of: box != nil, initial: true) { _, placed in
             guard placed, !popped else { return }

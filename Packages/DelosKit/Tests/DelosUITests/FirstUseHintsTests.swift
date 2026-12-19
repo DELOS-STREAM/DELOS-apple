@@ -111,7 +111,7 @@ import Testing
                                HintBox(left: shape.width / 2 - 75, top: bottom - 150, right: shape.width / 2 + 75, bottom: bottom),
                                HintBox(left: shape.width / 2 - 200, top: bottom - 40, right: shape.width / 2 + 200, bottom: bottom)]
                 for anchor in anchors {
-                    for place in [HintPlace.bottom, .topStart, .aboveEnd, .above] {
+                    for place in [HintPlace.bottom, .center(), .center(below: 200), .aboveEnd, .above] {
                         let width = min(HintLayout.width(place, stageWidth: shape.width, safeLeft: 0, safeRight: 0), HintSize.maxWidth)
                         let height = 2 * 25 * GlyphText.lineEm + 16 * 1.2 + 34 + 36 + HintSize.caret / 2
                         let box = HintLayout.place(place, stageWidth: shape.width, areaTop: area.top, areaBottom: bottom, safeLeft: 0, safeRight: 0,
@@ -120,12 +120,37 @@ import Testing
                         #expect(box.left >= HintSize.side - 0.01 && box.right <= shape.width - HintSize.side + 0.01, "\(at)")
                         #expect(box.top >= area.top - 0.01 && box.bottom <= bottom + 0.01, "\(at)")
                         if case .bottom = place { continue }
-                        if case .topStart = place { continue }
+                        if case .center = place { continue }
                         // Over its anchor never; beside or above it, it lands onto it by HintSize.ontoShare at most
                         #expect(HintLayout.landsOn(box, anchor), "\(at) over its anchor")
                     }
                 }
             }
+        }
+    }
+
+    /// A first PlayStation stream (owner, 2026-12-19; `TutorialRemasterFitTest.theCentredStreamHintStandsAboveTheBottomOne`): the
+    /// PlayStation card centred in the stream's content area, in the room above the stream menu's hint where both show, never over it and
+    /// never above the area's top, on every shape.
+    @Test func theCentredStreamHintStandsAboveTheBottomOne() throws {
+        for shape in shapes {
+            let area = ContentArea(stageHeight: shape.height, safeTop: 0, safeBottom: 0, header: .edge, footer: .edge)
+            let bottom = shape.height - area.bottom
+            let low = HintLayout.place(.bottom, stageWidth: shape.width, areaTop: area.top, areaBottom: bottom, safeLeft: 0, safeRight: 0,
+                                       hintWidth: 800, hintHeight: 150, anchor: nil)
+            let alone = HintLayout.place(.center(), stageWidth: shape.width, areaTop: area.top, areaBottom: bottom, safeLeft: 0, safeRight: 0,
+                                         hintWidth: 800, hintHeight: 360, anchor: nil)
+            #expect(abs((alone.top - area.top) - (bottom - alone.bottom)) < 0.01, "\(shape.name)")
+            #expect(abs(alone.midX - shape.width / 2) < 0.01, "\(shape.name)")
+            // Alone it takes no room below; with the stream's hint it waits for that one's height, then stands above it
+            #expect(HintLayout.stackBelow(bottomShown: false, bottomHeight: nil) == 0)
+            #expect(HintLayout.stackBelow(bottomShown: true, bottomHeight: nil) == nil)
+            let room = try #require(HintLayout.stackBelow(bottomShown: true, bottomHeight: low.height))
+            let both = HintLayout.place(.center(below: room), stageWidth: shape.width, areaTop: area.top, areaBottom: bottom,
+                                        safeLeft: 0, safeRight: 0, hintWidth: 800, hintHeight: 360, anchor: nil)
+            #expect(both.top >= area.top - 0.01, "\(shape.name)")
+            #expect(both.bottom <= low.top - HintSize.stackGap + 0.01, "\(shape.name): \(both) over \(low)")
+            #expect(abs((both.top - area.top) - (low.top - HintSize.stackGap - both.bottom)) < 0.01, "\(shape.name)")
         }
     }
 
@@ -181,6 +206,30 @@ import Testing
             let tip = points.max { $0.1 < $1.1 }!
             #expect((34...766).contains(tip.0), "caret \(caret) tip \(tip.0)")
         }
+    }
+
+    /// The outline drawn (owner, 2026-12-19: the PlayStation card four rows tall was a huge oval; Android `HintCaretShapeTest`): every hint
+    /// keeps the one corner and its pointer at its anchor; only a one-line hint is the full pill, its start pointer on the round end's apex.
+    @Test func everyHintKeepsTheOneCornerAndItsPointerAtItsAnchor() {
+        let tip = HintSize.caret / 2
+        let down = HintOutline(caret: HintCaret(side: .down, at: 450), tip: tip, corner: HintSize.corner)
+            .path(in: CGRect(x: 0, y: 0, width: 900, height: 360 + tip))
+        #expect(down.contains(CGPoint(x: 10.5, y: 60.5)))
+        #expect(!down.contains(CGPoint(x: 2.5, y: 2.5)))
+        #expect(down.contains(CGPoint(x: 450.5, y: 360 + tip - 5.5)))
+        #expect(!down.contains(CGPoint(x: 390.5, y: 360 + tip - 5.5)))
+        // A tall card's start pointer leaves its straight side at the anchor's middle, not at the card's middle
+        let start = HintOutline(caret: HintCaret(side: .start, at: 110), tip: tip, corner: HintSize.corner)
+            .path(in: CGRect(x: 0, y: 0, width: 900 + tip, height: 360))
+        #expect(start.contains(CGPoint(x: tip + 10.5, y: 60.5)))
+        #expect(start.contains(CGPoint(x: 6.5, y: 110.5)))
+        #expect(!start.contains(CGPoint(x: 6.5, y: 180.5)))
+        // A one-line pill: its start end one round arc, the pointer on its apex
+        let pill = HintOutline(caret: HintCaret(side: .start, at: 40), tip: tip, corner: HintSize.corner)
+            .path(in: CGRect(x: 0, y: 0, width: 600 + tip, height: 150))
+        #expect(pill.contains(CGPoint(x: 6.5, y: 75.5)))
+        #expect(!pill.contains(CGPoint(x: 6.5, y: 40.5)))
+        #expect(!pill.contains(CGPoint(x: tip + 10.5, y: 20.5)))
     }
 
     @Test func aButtonTokenIsItsGlyphAndAWordInStarsIsBold() {

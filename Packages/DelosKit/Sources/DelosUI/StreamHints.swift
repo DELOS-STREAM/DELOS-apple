@@ -4,8 +4,9 @@ import Observation
 import SwiftUI
 
 /// The stream's first-use hints (owner, 2026-12-16; Android `StreamHints.android.kt`, `StreamMenuRoot.kt:506`): a second after the
-/// first picture, how the input in hand opens the stream menu (bottom centre) and, on a PlayStation stream, its PS, touchpad and Create
-/// buttons (top start); and the stream menu's own on its first openings (over the Upscaler tile). Each stays until its feature is used
+/// first picture, how the input in hand opens the stream menu (bottom centre, where the menu opens) and, on a PlayStation stream, its
+/// PS, touchpad and Create buttons (centred: they are on the controller, nothing on the screen; owner, 2026-12-19); and the stream
+/// menu's own on its first openings (over the Upscaler tile). Each stays until its feature is used
 /// (the stream menu opened, the Upscaler page opened) or it is closed: B, Escape, or the remote's Back where Back is not what it teaches,
 /// which then never reaches the game.
 @MainActor
@@ -76,6 +77,22 @@ struct StreamHintLayers: View {
     /// The lifted elements of the stream menu under this layer (``HintLiftKey``).
     var lifts: [HintLiftSlot: HintLiftValue] = [:]
     @Environment(\.reducedMotion) private var reduced
+    /// The bottom hint's height (stage px) once placed, and the room a centred hint leaves under it, taken once as both appear so it
+    /// never jumps when the other goes (`StreamHints.android.kt · StreamHintLayer`).
+    @State private var bottomHeight: Double?
+    @State private var centerBelow: Double?
+
+    /// Where a stream's hint of [kind] stands: the stream menu's at the bottom, the PlayStation buttons' centred, above the stream's
+    /// hint shown with it; nil while that one's height is not known yet (a frame).
+    private func place(_ kind: HintKind) -> HintPlace? {
+        guard kind == .playStation else { return .bottom }
+        return (centerBelow ?? below).map { .center(below: $0) }
+    }
+
+    /// The room under a centred hint now: none without the stream's hint, else its height and the gap once placed.
+    private var below: Double? {
+        HintLayout.stackBelow(bottomShown: hints.shown.contains { $0.kind == .stream }, bottomHeight: bottomHeight)
+    }
 
     var body: some View {
         ZStack {
@@ -87,13 +104,20 @@ struct StreamHintLayers: View {
                     }
                 }
                 ForEach(hints.shown, id: \.kind) { hint in
-                    FirstUseHintLayer(kind: hint.kind, content: hint.content, place: hint.kind == .playStation ? .topStart : .bottom, header: .edge,
-                                      footer: .edge, dim: 0) { hints.finish(hint.kind) }
+                    FirstUseHintLayer(kind: hint.kind, content: hint.content, place: place(hint.kind), header: .edge, footer: .edge, dim: 0,
+                                      onPlaced: hint.kind == .stream ? { bottomHeight = $0.height } : nil) { hints.finish(hint.kind) }
                 }
             }
             // Over the Upscaler tile it points at, on every stage (placement by context); the bottom where the tile is not there
             FirstUseHintLayer(kind: .streamMenu, content: menuOpen && !menuBusy ? hints.menuHint : nil,
                               place: lifts[HintLiftSlot(.streamMenu)] != nil ? .above : .bottom, lifts: lifts, header: .edge, footer: .edge) { hints.endMenuHint() }
+        }
+        // The centred hint's room is taken once, as it appears; the next stream's hints take it again
+        .onChange(of: below, initial: true) { _, below in
+            if centerBelow == nil, hints.shown.contains(where: { $0.kind == .playStation }) { centerBelow = below }
+        }
+        .onChange(of: hints.shown.isEmpty) { _, empty in
+            if empty { centerBelow = nil; bottomHeight = nil }
         }
     }
 }

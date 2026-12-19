@@ -81,16 +81,18 @@ enum HintPlace: Sendable, Hashable {
     case dockSide
     /// Beside the anchor to its end, its caret pointing at it; over it where there is no room (Home: the focused cover).
     case aboveEnd
-    /// At the content area's bottom, centred (a stream).
+    /// At the content area's bottom, centred (a stream: where the stream menu it teaches opens).
     case bottom
-    /// At the content area's top start corner (a PlayStation stream).
-    case topStart
+    /// Centred in the content area, for a tip about nothing on the screen (a PlayStation stream: the buttons of the controller in hand;
+    /// owner, 2026-12-19: in the top start corner it floated in a random place; `FirstUseHint.kt · HintPlace.Center`). [below] (stage
+    /// px): the room a ``bottom`` hint shown with it takes at the area's bottom, its gap included; it is centred in the room above.
+    case center(below: Double = 0)
 
     /// Whether it points at a lifted element (`FirstUseHint.kt · anchored`).
     var anchored: Bool {
         switch self {
         case .above, .dockSide, .aboveEnd: true
-        case .bottom, .topStart: false
+        case .bottom, .center: false
         }
     }
 }
@@ -111,6 +113,11 @@ enum HintSize {
     static let dim = 0.60
     /// The content area's sides, the status bar's and the hint bar's edge (72 px).
     static let side = 72.0
+    /// Every hint's corner (owner, 2026-12-19: a tall PlayStation card drawn as a full pill was a huge oval; `FirstUseHint.kt ·
+    /// HintSize.CORNER`): a one-line hint is the full pill, a taller one keeps the same round corners on straight sides.
+    static let corner = 84.0
+    /// The air between two of a stream's hints that stand one above the other (``HintPlace/center(below:)`` over ``HintPlace/bottom``).
+    static let stackGap = 32.0
     /// How much of a card lies on the anchor it lands onto (owner, 2026-12-19: at least a third of Home's bubble on the focused cover;
     /// `FirstUseHint.kt:178 · HintSize.ONTO_SHARE`): its pointer's tip this share of its width inside the anchor's edge beside it, of its
     /// height above it (a stage too narrow for beside), where the ripple starts. Every fallback of ``HintLayout/fit`` keeps it.
@@ -121,9 +128,9 @@ enum HintSize {
     static let rippleAlpha = [0.55, 0.3]
     /// The Close chip's glyph (its label is 17 px): 1.6 × the label at least, as the hint bar's (`FirstUseHint.kt · HintSize.CLOSE_GLYPH`).
     static let closeGlyph = 28.0
-    /// The air over the Close chip, apart from the text above it, on top of the column's 4 px (owner, 2026-12-19: the B badge sat on
-    /// the text; it stands at the text's end, the bubble's action; `FirstUseHint.kt:195 · HintSize.CLOSE_GAP`).
-    static let closeGap = 18.0
+    /// The air over the Close chip, apart from the text and the controls above it (owner, 2026-12-19: the B badge sat on the text; it is
+    /// the bubble's action, at its bottom centre; `FirstUseHint.kt · HintSize.CLOSE_GAP`).
+    static let closeGap = 22.0
     /// The narrowest a hint gets while it looks for room clear of what it must not cover (``HintLayout/fit``).
     static let minWidth = 480.0
     /// The widths a hint tries, as fractions of its own, while it looks for room (``HintLayout/fit``), widest first.
@@ -214,11 +221,18 @@ enum HintLayout {
         case (.bottom, _), (.above, nil), (.dockSide, nil):
             x = (stageWidth - hintWidth) / 2
             y = areaBottom - hintHeight
-        case (.topStart, _):
-            x = left
-            y = areaTop
+        case (.center(let below), _):
+            x = (stageWidth - hintWidth) / 2
+            y = min(max(areaTop + (areaBottom - below - areaTop - hintHeight) / 2, areaTop), max(areaTop, areaBottom - hintHeight))
         }
         return HintBox(left: x, top: y, right: x + hintWidth, bottom: y + hintHeight)
+    }
+
+    /// The room a ``HintPlace/center(below:)`` hint leaves under it (stage px; `FirstUseHint.kt · HintLayout.stackBelow`): none where no
+    /// ``HintPlace/bottom`` hint shows with it ([bottomShown]), else that one's [bottomHeight] and ``HintSize/stackGap``; nil while its
+    /// height is not known yet.
+    static func stackBelow(bottomShown: Bool, bottomHeight: Double?) -> Double? {
+        bottomShown ? bottomHeight.map { $0 + HintSize.stackGap } : 0
     }
 
     /// Where ``fit(preferred:preferredCaret:area:anchor:width:measure:)`` put the hint: its [box] (its caret included) and where its
@@ -266,7 +280,7 @@ enum HintLayout {
         // Above the anchor at [y], its caret down into it (within the anchor's span and the pill's straight lower edge: HintCaretOutline
         // keeps it off the round ends), slid along it, nearest to the anchor's middle (`FirstUseHint.kt:662 · above`)
         func above(_ anchor: HintBox, _ w: Double, _ bh: Double, _ y: Double, _ ok: (HintBox) -> Bool) -> Fit? {
-            let m = bh / 2 + tip * 1.5
+            let m = Swift.min(bh / 2, HintSize.corner) + HintCaretOutline.baseHalf(tip)
             let best = (xs(w) + [anchor.left - w + m, anchor.right - m].map { clampX($0, w) })
                 .filter { x in Swift.max(anchor.left, x + m) <= Swift.min(anchor.right, x + w - m) }
                 .map { x in HintBox(left: x, top: y, right: x + w, bottom: y + bh + tip) }
