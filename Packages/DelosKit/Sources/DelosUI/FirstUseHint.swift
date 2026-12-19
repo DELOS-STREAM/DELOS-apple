@@ -176,10 +176,11 @@ struct LiquidGlass<S: Shape>: View {
     var body: some View {
         let w = stage.px(1)
         ZStack {
-            // A large surface's regular Liquid Glass, the backdrop blurred behind it, and Android's gradient at a lighter share for
-            // the text's contrast
+            // A large surface's regular Liquid Glass, the backdrop blurred behind it, and Android's gradient (.42 → .5) as its tint,
+            // at the one glass share every tinted glass has (G1; `GlassShare.tint`, Android's `GLASS_TINT_SHARE`)
             GlassShape(shape, tint: Self.bottom, role: .panel, share: 0)
-            shape.fill(LinearGradient(colors: [Self.top.opacity(0.24).color, Self.bottom.opacity(0.34).color], startPoint: .top, endPoint: .bottom))
+            shape.fill(LinearGradient(colors: [Self.top.opacity(0.42 * GlassShare.tint).color, Self.bottom.opacity(0.5 * GlassShare.tint).color],
+                                      startPoint: .top, endPoint: .bottom))
             // The top light: the outline stroked with a gradient that fades within 3 px, smooth at any corner
             shape.stroke(LinearGradient(stops: [.init(color: .white.opacity(0.22), location: 0), .init(color: .clear, location: 1)],
                                         startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0)), lineWidth: 2 * w)
