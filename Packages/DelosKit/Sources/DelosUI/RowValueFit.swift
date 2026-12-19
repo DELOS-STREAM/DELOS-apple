@@ -52,6 +52,24 @@ enum RowValueFit {
     /// True when the name ([name] wide), [gap] (``gap`` × `compactScale`) and the value ([value], at its natural width) do not fit
     /// [room]: the row stacks. Any one unit for all four.
     static func under(room: Double, name: Double, value: Double, gap: Double) -> Bool { name + gap + value > room }
+
+    /// Where a one-line row puts its parts (``oneLine(block:value:extra:lineMin:)``): its height, the text column's top and the value's
+    /// top, all from the row's top (Android RowValueFit.kt `OneLine`).
+    struct OneLine: Equatable {
+        let height: CGFloat
+        let blockTop: CGFloat
+        let valueTop: CGFloat
+    }
+
+    /// A one-line ``SettingRowView``'s vertical placement (Android RowValueFit.kt `oneLine`; owner, 2026-12-19): the text column (the
+    /// chips, the name, what stands under it; [block] high, its name's lines after the first adding [extra]) and the value ([value] high:
+    /// its arrows, a slider, a switch, a reset pill) are both centred on the row, never the value on the name's line. The row is as tall
+    /// as the column or the value; a name on two lines adds only its second line to the least content height [lineMin].
+    static func oneLine(block: CGFloat, value: CGFloat, extra: CGFloat, lineMin: CGFloat) -> OneLine {
+        let base = extra > 0 ? max(block - extra, lineMin) + extra : block
+        let height = max(base, value)
+        return OneLine(height: height, blockTop: (height - block) / 2, valueTop: (height - value) / 2)
+    }
 }
 
 /// One settings list's stacking (Android RowValueFit.kt `RowStack`; lead's decision 2026-12-19): each value row of a narrow list reports
@@ -103,14 +121,13 @@ struct RowBodyLayout: Layout {
         let column = chipsH + n.height + (o.height > 0 ? noteGap + o.height : 0)
         // What the name's lines after its first add (0 on one line): the row grows by them over its one-line height
         let extra = max(0, n.height - name.sizeThatFits(ProposedViewSize(width: nil, height: nil)).height)
-        let base = extra > 0 ? max(column - extra, minHeight) + extra : column
         // The column and the value centred on the row, which grows where the value is taller
-        let height = max(base, valueSize.height)
-        let top = (height - column) / 2
-        return (CGSize(width: width, height: height), [
+        let at = RowValueFit.oneLine(block: column, value: valueSize.height, extra: extra, lineMin: minHeight)
+        let top = at.blockTop
+        return (CGSize(width: width, height: at.height), [
             CGRect(x: 0, y: top, width: textWidth, height: c.height),
             CGRect(x: 0, y: top + chipsH, width: textWidth, height: n.height),
-            CGRect(x: width - valueSize.width, y: (height - valueSize.height) / 2, width: valueSize.width, height: valueSize.height),
+            CGRect(x: width - valueSize.width, y: at.valueTop, width: valueSize.width, height: valueSize.height),
             CGRect(x: 0, y: top + column - o.height, width: textWidth, height: o.height),
         ])
     }

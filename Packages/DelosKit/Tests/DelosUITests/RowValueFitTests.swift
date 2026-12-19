@@ -74,4 +74,30 @@ import Testing
         #expect(under(thor, name("Interface size"), slider(thor)))
         #expect(under(thor, name("Frame pacing"), choice("Balanced (prefer smoothness)")))
     }
+
+    /// Regression (the name line's centre put a row's value high when a note stood under its name): in a one-line row the value and the
+    /// text column share the row's centre, whatever stands over or under the name (Android `aOneLineRowCentresItsValueOnTheWholeRow`).
+    /// Heights in px: the impact chips 28, the name 34, a note 26, a choice's arrows 40, a reset pill with its arrows 60.
+    @Test func aOneLineRowCentresItsValueOnTheWholeRow() {
+        let rows: [(String, CGFloat)] = [("neither", 34), ("meters", 28 + 34), ("note", 34 + 26), ("meters and note", 28 + 34 + 26)]
+        for (kind, block) in rows {
+            for value: CGFloat in [40, 60] {
+                let at = RowValueFit.oneLine(block: block, value: value, extra: 0, lineMin: 52)
+                #expect(at.height == max(block, value), "\(kind), \(value)")
+                #expect(at.valueTop + value / 2 == at.height / 2, "\(kind), \(value): value")
+                #expect(at.blockTop + block / 2 == at.height / 2, "\(kind), \(value): column")
+            }
+        }
+        // The note's row: the value is not on the name's line (its centre 17 px under the column's top) but half the note lower
+        let note = RowValueFit.oneLine(block: 34 + 26, value: 40, extra: 0, lineMin: 52)
+        #expect(note.valueTop + 20 - note.blockTop == 30)
+    }
+
+    /// A name on two lines adds only its second line to the row's least content height; the value stays on the two lines' centre.
+    @Test func aTwoLineNameAddsItsSecondLineOnly() {
+        let at = RowValueFit.oneLine(block: 68, value: 40, extra: 34, lineMin: 52)
+        #expect(at.height == CGFloat(52 + 34))
+        #expect(at.blockTop + 34 == at.height / 2)
+        #expect(at.valueTop + 20 == at.height / 2)
+    }
 }
