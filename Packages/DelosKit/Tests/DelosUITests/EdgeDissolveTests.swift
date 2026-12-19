@@ -89,38 +89,6 @@ import Testing
         #expect(EdgeDissolve.sigma(.strong, lowPower: true, reducedMotion: false) == 0)
         #expect(EdgeDissolve.sigma(.strong, lowPower: false, reducedMotion: true) == 0)
     }
-
-    /// A row's blur strips on iOS (``EdgeBlurStrips``) lie over its faded ends, from where each fade starts to where it is clear,
-    /// at the home row's fades (start 120, end 260 clear from 20) in a 1000 point row, σ 8.
-    @Test func aRowsBlurStripsLieOverItsFadedEnds() {
-        let fade = FadeDissolve(axis: .horizontal, start: FadeEdge(solid: 120), end: FadeEdge(solid: 260, clear: 20), strengthStart: 1,
-                                strengthEnd: 1, sigma: 8)
-        let strips = EdgeDissolve.blurStrips(fade, length: 1000)
-        #expect(strips.start == BlurStrip(from: 0, length: 120, sigma: 8))
-        #expect(strips.end == BlurStrip(from: 740, length: 240, sigma: 8))
-    }
-
-    /// Near the row's end its edge thins out (``FadeGrowth/row``): the strip shrinks towards the edge and its blur with it; at the
-    /// end, nothing is left to draw.
-    @Test func aBlurStripThinsOutWithItsEdge() {
-        var fade = FadeDissolve(axis: .horizontal, start: FadeEdge(solid: 120), end: FadeEdge(solid: 260, clear: 20), strengthStart: 0,
-                                strengthEnd: 0.5, sigma: 8)
-        var strips = EdgeDissolve.blurStrips(fade, length: 1000)
-        #expect(strips.end == BlurStrip(from: 870, length: 120, sigma: 4))
-        #expect(strips.start.sigma == 0 && strips.start.length == 0)
-        fade.strengthEnd = 0
-        strips = EdgeDissolve.blurStrips(fade, length: 1000)
-        #expect(strips.end.sigma == 0)
-    }
-
-    /// In a row shorter than its two fades each strip keeps to its half, so the two never overlap.
-    @Test func aShortRowsBlurStripsKeepToTheirHalves() {
-        let fade = FadeDissolve(axis: .horizontal, start: FadeEdge(solid: 120), end: FadeEdge(solid: 260, clear: 20), strengthStart: 1,
-                                strengthEnd: 1, sigma: 8)
-        let strips = EdgeDissolve.blurStrips(fade, length: 200)
-        #expect(strips.start == BlurStrip(from: 0, length: 100, sigma: 8))
-        #expect(strips.end == BlurStrip(from: 100, length: 80, sigma: 8))
-    }
 }
 
 #if os(macOS)

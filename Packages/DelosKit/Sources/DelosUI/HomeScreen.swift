@@ -1025,11 +1025,10 @@ struct GameLibrary: View {
             // long-pressed cover opens its menu where it will rest
             .anchoredRow(follow, position: $position)
             // The ends fade where covers go on behind them, so the first and the last cover's ring and glow stay whole; the
-            // mask reaches far above and below the row for the focused cover's glow and ring. The blur strips' feather lies in
-            // the row's own pad above and below the covers
+            // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
                 start: FadeEdge(solid: RowFade.start), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
-                growth: .row, outset: 1000, stripsAcross: 0)
+                growth: .row, outset: 1000)
             .padding(.top, stage.px(metrics.coverTop - metrics.rowPad))
             .opacity(rowAlpha)
             .offset(x: stage.px(rowBounce))

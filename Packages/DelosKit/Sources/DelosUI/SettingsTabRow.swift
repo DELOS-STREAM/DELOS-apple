@@ -77,8 +77,7 @@ struct TabRow<ID: Hashable>: View {
             }
         }
         .fixedSize()
-        // In a scrolling row's faded edges the tabs and the selected tab's pill dissolve as one where a row's items dissolve (Apple
-        // TV, the Mac; on iOS the row's blur strips do it, ``EdgeBlurStrips``) (``EdgeDissolve``): a touch tab is
+        // In a scrolling row's faded edges the tabs and the selected tab's pill dissolve as one (``EdgeDissolve``): a touch tab is
         // no ``FocusItem``, which would dissolve itself, and the pill lies behind the tabs
         .edgeDissolveItem(room: EdgeDissolve.focusRoom)
         #if os(tvOS)

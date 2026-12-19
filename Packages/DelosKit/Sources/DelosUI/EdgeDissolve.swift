@@ -22,16 +22,6 @@ enum EdgeDissolve {
     static let taps = 96
     /// The layer a dissolving ``FocusItem`` keeps around itself, stage pixels: its focus ring, glow and scale-up.
     static let focusRoom = 60.0
-    /// A scrolling row may dissolve by the compositor's blur strips (``EdgeBlurStrips``): iOS's thinnest material, held at a share
-    /// of its blur. tvOS has no untinted material and AppKit no blur of a set strength, so on Apple TV and the Mac the row's
-    /// items dissolve themselves.
-    #if os(iOS)
-    static let compositorStrips = true
-    #else
-    static let compositorStrips = false
-    #endif
-    /// The blur strips' sides fade in over this many stage pixels, so the blurred page behind a row shows no box.
-    static let stripFeather = 40.0
 
     /// The blur this interface draws at a fade's outer end, stage pixels (0: the plain fade): the profile's [setting], unless
     /// Low Power Mode is on or motion is reduced (`EdgeFadeNode.sigma`, EdgeDissolve.kt:308-319, and `dissolveDeviceBlock`,
@@ -118,29 +108,6 @@ extension EdgeDissolve {
         let reach = (Self.reach * sigma).rounded(.up)
         return (strip(start: true, rampFrom: z.startSolid, rampTo: z.startClear, clear: z.startClear, length: length, reach: reach),
                 strip(start: false, rampFrom: z.endSolid, rampTo: z.endClear, clear: z.endClear, length: length, reach: reach))
-    }
-}
-
-/// One blur strip of a row (``EdgeDissolve/compositorStrips``): its place along the row's axis, points from the row's start
-/// ([from], [length]), and its blur at full mask ([sigma], points; 0 draws nothing).
-struct BlurStrip: Equatable {
-    var from: Double
-    var length: Double
-    var sigma: Double
-}
-
-extension EdgeDissolve {
-    /// The two blur strips of a row [length] points long that fades by [fade]: each lies from where its edge's fade starts to
-    /// where it is clear (``FadeDissolve/zones``, at most half the row each), its blur the fade's σ scaled with the edge's
-    /// strength; less than a point long, it draws nothing.
-    static func blurStrips(_ fade: FadeDissolve, length: Double) -> (start: BlurStrip, end: BlurStrip) {
-        let z = zones(fade.zones, length: length)
-        func strip(from: Double, to: Double, strength: Double) -> BlurStrip {
-            let long = max(to - from, 0)
-            return BlurStrip(from: from, length: long, sigma: long >= 1 ? fade.sigma * min(max(strength, 0), 1) : 0)
-        }
-        return (strip(from: z.startClear, to: z.startSolid, strength: fade.strengthStart),
-                strip(from: length - z.endSolid, to: length - z.endClear, strength: fade.strengthEnd))
     }
 }
 
