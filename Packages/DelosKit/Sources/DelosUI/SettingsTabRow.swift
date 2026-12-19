@@ -80,8 +80,6 @@ struct TabRow<ID: Hashable>: View {
         // In a scrolling row's faded edges the tabs and the selected tab's pill dissolve as one (``EdgeDissolve``): a touch tab is
         // no ``FocusItem``, which would dissolve itself, and the pill lies behind the tabs
         .edgeDissolveItem(room: EdgeDissolve.focusRoom)
-        // An anchored row measures itself with ``measuringRow`` in either form, so its form never flips with the measurement
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { if !anchored { natural = $0 } }
         #if os(tvOS)
         // Up from the list returns to the tab the focus went down from, not to the tab nearest the row (Android's row-first
         // rule remembers the element the last vertical move left, RowNavigation.kt); before any tab had the focus, a new row
@@ -127,7 +125,9 @@ struct TabRow<ID: Hashable>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(alignment: .topLeading) { if anchored { measuringRow } }
+        // Every placed row measures itself with ``measuringRow``, whatever form it is drawn in: measured from the drawn row, the
+        // artwork's tabs kept a placement from their collapsed width while they drew their labels and ran off the iPhone's screen
+        .background(alignment: .topLeading) { measuringRow }
         .opacity(natural > 0 ? 1 : 0)
         .onChange(of: placement, initial: true) { _, now in if natural > 0 { onPlace?(now) } }
     }
@@ -162,8 +162,8 @@ struct TabRow<ID: Hashable>: View {
         .onChange(of: starts[selected]) { _, _ in if !anchoredOnce { anchorSelected() } }
     }
 
-    /// An anchored row's natural width, measured the same whether it scrolls or not: its badges and its tabs' pills with their
-    /// rest gaps, unseen and without their focus items.
+    /// A placed row's natural width, measured the same whether it scrolls or not, anchored or not: its badges and its tabs' pills
+    /// with their rest gaps, unseen and without their focus items.
     private var measuringRow: some View {
         HStack(spacing: 0) {
             ShoulderLabel(role: buttons.previous)
