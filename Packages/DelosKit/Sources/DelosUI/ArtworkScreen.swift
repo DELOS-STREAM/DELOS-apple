@@ -619,6 +619,8 @@ private struct ArtworkContent: View, Equatable {
 
     /// The controller's and keyboard's commands, before the focus gets them: what each does is ``ArtworkCommand``'s.
     private func capture(_ command: MenuCommand) -> Bool {
+        // The grid of the kind before is still leaving: the moves wait for the new kind's grid (``TabTurn/holds(_:selected:)``)
+        if turn.holds(command, selected: selected) { return true }
         let feedback = actions.layers.feedback
         let action = ArtworkCommand.route(command, sheetOpen: model.sheetOpen, toastOwnsY: actions.toasts.current?.action != nil)
         switch action {

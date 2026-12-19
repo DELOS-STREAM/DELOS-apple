@@ -239,7 +239,9 @@ struct GameSettingsScreen: View {
     // MARK: List
 
     private func list(_ rows: [SettingRow], current: SettingsTab) -> some View {
-        ScrollView(.vertical, showsIndicators: false) {
+        // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
+        let reachable = current == tab ? rows : model.rows(tab, compact: stage.compact)
+        return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     // Settings' section headings, over the first row of each section (GameSettingsScreen.kt:300-306)
@@ -279,7 +281,7 @@ struct GameSettingsScreen: View {
             .id(current)
         }
         .settingsListScroll(
-            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(current),
+            focus: focus, contains: { id in reachable.contains { $0.id == id } }, resetKey: AnyHashable(current),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact)
         .frame(maxWidth: .infinity)
@@ -300,6 +302,8 @@ struct GameSettingsScreen: View {
     /// The controller's and the keyboard's commands, before the focus gets them.
     private func capture(_ command: MenuCommand) -> Bool {
         if let popup { popup.capture(command, navigator: navigator, feedback: actions.feedback, close: closePopup); return true }
+        // The tab before is still leaving: the moves wait for the new tab's rows (``TabTurn/holds(_:selected:)``)
+        if turn.holds(command, selected: tab) { return true }
         switch command {
         case .previousTab, .nextTab:
             select(GameSettingsModel.step(tab, by: command == .nextTab ? 1 : -1), sound: .tab)

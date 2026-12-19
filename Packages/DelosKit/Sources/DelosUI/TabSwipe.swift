@@ -1,4 +1,5 @@
 import SwiftUI
+import DelosInput
 
 /// The touch swipe between the tabs of a tab row (docs/DESIGN_SYSTEM.md L16 of DELOS for Android, `screens/TabSwipe.kt`): a clearly
 /// horizontal drag over a screen's content goes to the neighbouring tab, as L1 / R1 do. Pure arithmetic in points (finger travel and
@@ -100,6 +101,17 @@ enum TabSwipe {
     @ObservationIgnored private var generation = 0
 
     init(_ first: Tab) { shown = first }
+
+    /// Whether [command] waits while the content of the tab before leaves ([selected] is another): the controller's moves never
+    /// land on a leaving row nor, with no row of the new tab in yet, on the header (Android: the focus holder's moves cancel,
+    /// `FocusTransferTarget(holds)`). The new tab's rows take the moves once they are in.
+    func holds(_ command: MenuCommand, selected: Tab) -> Bool {
+        guard shown != selected else { return false }
+        switch command {
+        case .up, .down, .left, .right: return true
+        default: return false
+        }
+    }
 
     /// The selected tab is [tab] now: the content turns to it, the way from [travel] (``TabSwipe/travel``), [distance] points.
     func select(_ tab: Tab, travel: Int, look: TabSwipe.Look, distance: Double) {
@@ -206,6 +218,8 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
                     }
                 })
             #endif
+            // The leaving content is drawn only: no tap or click reaches its rows (their focus: the list's reach, ``SettingsListScroll``)
+            .allowsHitTesting(turn.shown == selected)
             .offset(x: turn.drag + turn.slide)
             .opacity(TabSwipe.alpha(offset: turn.drag + turn.slide, width: width) * turn.fade)
     }

@@ -198,6 +198,8 @@ struct PlayStationSettingsScreen: View {
         // (`SettingRowList` on Android, PsSettingsScreen.kt:160-170): one plate glides between the rows, the same padding, fades
         // and scroll margins; the rows report their frames in the content, where the scroll reads them
         let rows = self.rows(tab: turn.shown)
+        // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
+        let reachable = turn.shown == tab ? rows : self.rows
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -236,7 +238,7 @@ struct PlayStationSettingsScreen: View {
             .id(turn.shown)
         }
         .settingsListScroll(
-            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
+            focus: focus, contains: { id in reachable.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact)
         .frame(maxWidth: .infinity)
@@ -275,6 +277,8 @@ struct PlayStationSettingsScreen: View {
     private func capture(_ command: MenuCommand) -> Bool {
         if let searchFocus { return captureSearch(command, searchFocus) }
         if let popup { popup.capture(command, navigator: navigator, feedback: layers?.feedback, close: closePopup); return true }
+        // The tab before is still leaving: the moves wait for the new tab's rows (``TabTurn/holds(_:selected:)``)
+        if turn.holds(command, selected: tab) { return true }
         switch command {
         case .previousTab, .nextTab: select(tab + (command == .nextTab ? 1 : -1)); return true
         case .toastAction:

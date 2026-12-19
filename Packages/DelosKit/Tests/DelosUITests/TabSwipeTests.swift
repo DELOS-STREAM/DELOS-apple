@@ -1,3 +1,4 @@
+import DelosInput
 import Testing
 @testable import DelosUI
 
@@ -62,6 +63,16 @@ import Testing
         let reduced = TabSwipe.look(reducedMotion: true)
         #expect(!reduced.slides)
         #expect(reduced.outMs == Motion.infoOut && reduced.inMs == Motion.fade)
+    }
+
+    @MainActor @Test func theMovesWaitWhileTheTabBeforeLeaves() {
+        let turn = TabTurn(0)
+        // Tab 1 selected, tab 0's content still drawn: the moves wait, the rest goes through
+        for move in [MenuCommand.up, .down, .left, .right] { #expect(turn.holds(move, selected: 1)) }
+        #expect(!turn.holds(.accept, selected: 1))
+        #expect(!turn.holds(.nextTab, selected: 1))
+        // The content of the selected tab is in: nothing waits
+        #expect(!turn.holds(.down, selected: 0))
     }
 
     @Test func aLongEnoughDragTurnsTheTabAndAShortOneSpringsBack() {

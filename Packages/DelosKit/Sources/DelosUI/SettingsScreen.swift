@@ -347,6 +347,8 @@ struct SettingsScreen: View {
     private var list: some View {
         // Worked out once per body: each row of the ForEach used to build the tab's whole list again for its section check
         let rows = self.rows(for: turn.shown)
+        // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
+        let reachable = turn.shown == tab ? rows : self.rows
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -388,7 +390,7 @@ struct SettingsScreen: View {
             .id(turn.shown)
         }
         .settingsListScroll(
-            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
+            focus: focus, contains: { id in reachable.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
         .frame(maxWidth: .infinity)
@@ -400,6 +402,8 @@ struct SettingsScreen: View {
     private func capture(_ command: MenuCommand) -> Bool {
         if let searchFocus { return captureSearch(command, searchFocus) }
         if let popup { popup.capture(command, navigator: navigator, feedback: feedback, close: closePopup); return true }
+        // The tab before is still leaving: the moves wait for the new tab's rows (``TabTurn/holds(_:selected:)``)
+        if turn.holds(command, selected: tab) { return true }
         switch command {
         case .previousTab, .nextTab:
             select(tab.step(command == .nextTab ? 1 : -1), sound: .tab)

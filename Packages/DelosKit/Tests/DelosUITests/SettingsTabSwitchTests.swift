@@ -34,7 +34,16 @@ import Testing
         for tab in 1..<tabs {
             shell.press(.nextTab)
             await turns(shell, 4)
+            // While the tab before leaves (``TabTurn``) the moves wait: Down neither reaches its rows nor the header
+            let was = shell.focused
+            shell.press(.down)
+            await turns(shell, 4)
+            #expect(shell.focused == was, "\(name) tab \(tab): a move while the tab before leaves went to \(String(describing: shell.focused))")
+            // The new tab's content in, its rows take the moves
+            try? await Task.sleep(for: .milliseconds(Int(Motion.infoOut) * 3))
+            await turns(shell, 4)
             let rows = await walkDown(shell)
+            #expect(!rows.isEmpty, "\(name) tab \(tab): no row of the new tab reached")
             let stale = rows.filter(before.contains)
             #expect(stale.isEmpty, "\(name) tab \(tab): reached \(stale) of the tab before")
             before = Set(rows)
