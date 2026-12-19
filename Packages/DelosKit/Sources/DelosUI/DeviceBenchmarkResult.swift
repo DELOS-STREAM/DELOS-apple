@@ -911,7 +911,7 @@ struct PagerCorner: View {
         SymbolView(symbol: icon, size: 24, color: colors.text)
             .frame(width: stage.px(Self.arrow), height: stage.px(Self.arrow))
             .background {
-                GlassShape(Circle(), tint: colors.surface2, role: .panel)
+                GlassShape(Circle(), tint: colors.surface2)
                     .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
             }
             .opacity(target != nil ? 1 : Self.arrowOff)

@@ -354,7 +354,7 @@ struct OverviewTag: View {
         .background {
             let fill = genre ? colors.accent2.opacity(0.18) : RGBA(red: 1, green: 1, blue: 1, alpha: 0.06)
             let edge = Capsule().strokeBorder((genre ? colors.accent2.opacity(0.45) : colors.line).color, lineWidth: stage.px(1))
-            if onCard { Capsule().fill(fill.color).overlay(edge) } else { GlassShape(Capsule(), tint: fill, share: 1).overlay(edge) }
+            if onCard { Capsule().fill(fill.color).overlay(edge) } else { GlassShape(Capsule(), tint: fill, role: .badge, share: 1).overlay(edge) }
         }
         .fixedSize()
     }
@@ -622,7 +622,7 @@ struct GameInfoHint: View {
         .padding(.trailing, stage.px(18))
         .frame(height: stage.px(48))
         .background {
-            GlassShape(Capsule(), tint: .overArt(hovered ? 0.78 : 0.6), role: .panel, share: 1)
+            GlassShape(Capsule(), tint: .overArt(hovered ? 0.78 : 0.6), share: 1)
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: stage.px(1)))
         }
         .contentShape(Capsule())

@@ -1111,7 +1111,7 @@ struct ArtworkTileView: View, Equatable {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, stage.px(8))
-                    .background(GlassShape(Rectangle(), tint: .overArt(0.65), role: .panel, share: 1))
+                    .background(GlassShape(Rectangle(), tint: .overArt(0.65), role: .badge, share: 1))
                     .frame(maxHeight: .infinity, alignment: .bottom)
             }
             if loading {
@@ -1133,7 +1133,7 @@ struct ArtworkTileView: View, Equatable {
                 .fixedSize()
                 .padding(.horizontal, stage.px(tab == .cover ? 6 : 12))
                 .padding(.vertical, stage.px(4))
-                .background(GlassShape(Capsule(), tint: .overArt(0xB3 / 255), role: .panel, share: 1))
+                .background(GlassShape(Capsule(), tint: .overArt(0xB3 / 255), role: .badge, share: 1))
                 .padding(stage.px(12))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
@@ -1338,7 +1338,7 @@ private struct ArtworkInfoStrip: View {
         .padding(.vertical, stage.px(ArtworkInfoLayout.padding))
         .frame(maxWidth: .infinity, minHeight: stage.px(ArtworkInfoLayout.minHeight), alignment: .leading)
         .background {
-            GlassShape(shape, tint: colors.surface).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            GlassShape(shape, tint: colors.surface, role: .panel).overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
     }
 

@@ -336,7 +336,7 @@ struct VolumeDial: View {
         let look = playStation ? Look.playStation : Look.delos
         let muted = VolumeDialModel.percent(level) == 0
         ZStack {
-            // The body is the top bar's chrome glass (one glass pass, its own rim and light), in the palette's tint: the ring,
+            // The body is the top bar's glass (one glass pass, its own rim and light), in the palette's tint: the ring,
             // the icon and the percentage lie on it
             ChromeGlass(Circle(), tint: look.glass)
             Circle()

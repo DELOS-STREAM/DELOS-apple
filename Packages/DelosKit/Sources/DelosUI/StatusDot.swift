@@ -120,7 +120,7 @@ struct StatusPill: View {
         .padding(.horizontal, stage.px(16))
         .padding(.vertical, stage.px(8))
         .background {
-            GlassShape(Capsule(), tint: colors.surface2, role: .control)
+            GlassShape(Capsule(), tint: colors.surface2, role: .badge)
                 .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
         .accessibilityElement(children: .ignore)

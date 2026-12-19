@@ -705,7 +705,7 @@ private struct BadgePill: View {
             .padding(.horizontal, stage.px(18))
             .padding(.vertical, stage.px(8))
             .background {
-                GlassShape(Capsule(), tint: colors.surface)
+                GlassShape(Capsule(), tint: colors.surface, role: .badge)
                     .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
             }
     }
@@ -729,7 +729,7 @@ private struct PcPill: View {
         .padding(.horizontal, stage.px(18))
         .padding(.vertical, stage.px(8))
         .background {
-            GlassShape(Capsule(), tint: colors.surface)
+            GlassShape(Capsule(), tint: colors.surface, role: .badge)
                 .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
     }
@@ -751,7 +751,7 @@ private struct PcDot: View {
         .padding(.horizontal, stage.px(14))
         .padding(.vertical, stage.px(8))
         .background {
-            GlassShape(Capsule(), tint: colors.surface)
+            GlassShape(Capsule(), tint: colors.surface, role: .badge)
                 .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
         .accessibilityElement()

@@ -393,7 +393,7 @@ private struct PhoneKeyStep: View {
                         .padding(.horizontal, stage.px(20))
                         .padding(.vertical, stage.px(12))
                         .background {
-                            GlassShape(shape, tint: colors.surface2, role: .panel)
+                            GlassShape(shape, tint: colors.surface2, role: .badge)
                                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                         }
                 }

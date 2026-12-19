@@ -1709,7 +1709,7 @@ private struct Cover: View {
             if art.artwork.isBusy(hostID: hostID, appID: app.id) {
                 RingSpinner(size: 32)
                     .frame(width: stage.px(56), height: stage.px(56))
-                    .background(GlassShape(Circle(), tint: .overArt(0.55), role: .panel, share: 1))
+                    .background(GlassShape(Circle(), tint: .overArt(0.55), role: .badge, share: 1))
                     .padding(stage.px(16))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             } else if !marks.isEmpty {
@@ -1719,7 +1719,7 @@ private struct Cover: View {
                         SymbolView(symbol: mark.icon, size: 22, color: RGBA(red: 1, green: 1, blue: 1, alpha: mark.opacity), filled: true)
                             .padding(.horizontal, stage.px(14))
                             .padding(.vertical, stage.px(6))
-                            .background(GlassShape(Capsule(), tint: .overArt(0.55), role: .panel, share: 1))
+                            .background(GlassShape(Capsule(), tint: .overArt(0.55), role: .badge, share: 1))
                             .accessibilityElement()
                             .accessibilityLabel(mark.label)
                     }
@@ -1736,7 +1736,7 @@ private struct Cover: View {
                 }
                 .padding(.horizontal, stage.px(14))
                 .padding(.vertical, stage.px(6))
-                .background(GlassShape(Capsule(), tint: .overArt(0.55), role: .panel, share: 1))
+                .background(GlassShape(Capsule(), tint: .overArt(0.55), role: .badge, share: 1))
                 .padding(stage.px(18))
             }
             ZStack(alignment: .bottom) {
@@ -1859,7 +1859,7 @@ struct InfoChip: View {
         .padding(.horizontal, stage.px(16))
         .padding(.vertical, stage.px(6))
         .background {
-            GlassShape(Capsule(), tint: colors.surface)
+            GlassShape(Capsule(), tint: colors.surface, role: .badge)
                 .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
     }

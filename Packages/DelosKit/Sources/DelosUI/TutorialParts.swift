@@ -276,7 +276,7 @@ private struct TutorialStageCard<Content: View>: View {
         ZStack {
             // The glass is never clipped: Liquid Glass under a clip renders as a flat grey plate (the backdrop unseen); the pool
             // and the scene are clipped on their own
-            GlassShape(shape, tint: colors.surface.opacity(0.55))
+            GlassShape(shape, tint: colors.surface.opacity(0.55), role: .panel)
             ZStack {
             TimelineView(.animation(paused: reduced)) { timeline in
                 let period = StreamDockLayout.breathe * 2 / 1000
@@ -388,7 +388,7 @@ struct TutorialTryPill: View {
         .padding(.leading, stage.px(20))
         .padding(.trailing, stage.px(32))
         .padding(.vertical, stage.px(16))
-        .background(GlassShape(shape, tint: tint.opacity(0.12)))
+        .background(GlassShape(shape, tint: tint.opacity(0.12), role: .badge))
         .overlay(shape.strokeBorder(tint.opacity(0.45).color, lineWidth: stage.px(1.5)))
         .fixedSize()
         .id(success)
@@ -528,7 +528,7 @@ struct TutorialChoiceCard: View {
         let shape = RoundedRectangle(cornerRadius: stage.px(TutorialInputFit.cardCorner * scale), style: .continuous)
         ZStack(alignment: .topLeading) {
             // Never clipped: Liquid Glass under a clip renders as a flat grey plate, the backdrop unseen
-            GlassShape(shape, tint: colors.surface)
+            GlassShape(shape, tint: colors.surface, role: .panel)
             if focused {
                 RadialGradient(colors: [colors.accent.opacity(0.16).color, .clear], center: UnitPoint(x: 0.25, y: 0.3),
                                startRadius: 0, endRadius: stage.px(stage.compact ? 540 : 400 * scale))
@@ -811,7 +811,7 @@ struct TutorialChip: View {
         }
         .padding(.horizontal, stage.px(26))
         .padding(.vertical, stage.px(14))
-        .background(GlassShape(Capsule(), tint: colors.surface2))
+        .background(GlassShape(Capsule(), tint: colors.surface2, role: .badge))
         .overlay(Capsule().strokeBorder(tint.opacity(0.5).color, lineWidth: stage.px(1)))
         .transition(.move(edge: .top).combined(with: .opacity))
     }

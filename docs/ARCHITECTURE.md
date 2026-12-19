@@ -1894,26 +1894,28 @@ Physical-device media volume, silent-switch behavior, first-cue latency and mixi
 ## Glass
 
 Where DELOS for Android blurs the background behind a surface (`Modifier.glass`), the Apple app uses Liquid Glass
-(`GlassShape`, iOS, iPadOS and tvOS 26 and later); before 26 the surface token is a plain fill. Every glass surface has
-one role, so the same kind of element looks the same everywhere:
+(`GlassShape`, iOS, iPadOS and tvOS 26 and later); before 26 the surface token is a plain fill. The glass follows the element's
+size (rule G1 "Glass by size" in DELOS for Android's `docs/DESIGN_SYSTEM.md`, owner 2026-12-19, the same on every platform; its
+element table lists every component's class):
 
 | Role | Elements | Glass |
 |---|---|---|
-| `control` | Circles, chips, secondary pills, the back button, text fields: what can be pressed or focused | Clear (the background shows through, with the system's lensing and highlights), tinted with the surface token at 40 % of its alpha, interactive on iPhone and iPad (it reacts to touch) |
-| `chrome` | The top navigation: the app's own bar | Regular, tinted at only 10 %, interactive on iPhone and iPad: see-through and strongly refracting, and it adapts to the background (clear glass does not, and the icons vanished over a bright game background) |
-| `panel` | Cards, panels, the context menu and the dialog, the PIN digits: what is read | Clear, tinted at 55 %, not interactive, for text contrast |
-| over the video (`glassOverMedia`) | The stream menu and anything shown over the stream | Clear (the picture shows through), tinted with the scrim token for contrast |
+| `control` | Small and pressable: icon circles, chips, small pills, the back button, small round buttons, tabs, key caps, text fields | Clear (the background shows through, with the system's lensing and highlights), the surface token at 65 % of its alpha over it, interactive on iPhone and iPad (it reacts to touch) |
+| `badge` | Small and only read: badges, status and info pills, the pills over cover art, the PIN boxes, page dots | Clear as `control`, not interactive |
+| `panel` | Large: hint bubbles, the help panel and docks, cards, dialogs, context menus and popovers, the side menu, sheets, the stream's panels and statistics, the PIN pad's body, the top navigation (`ChromeGlass`) | Regular (blurs what is behind it and adapts its shade to it, as the system's menus), the surface token at 70 %, not interactive: its text reads over a bright game background as over a dark one |
+| over the video (`glassOverMedia`) | Anything shown over the stream | Large: regular with the scrim token at 70 %. Small: clear tinted with the scrim token at 85 %, the picture showing through |
 
-Regular glass with the token's tint read as a solid dark plate, the background's lines gone: the glass is clear, so the background
-shows through every surface, and the tint alone keeps the text legible. A focus glow is drawn over the glass and outside every
-surface, never under one: glass lenses a glow under it into coloured rings (the tutorial's input cards, `TutorialCardGlows`).
+The tint is a plain translucent fill over the glass, never the glass's own tint (`Glass.tint` turned the glass into a solid grey
+plate). Reduce Transparency and Increase Contrast are the system's: Liquid Glass turns frosted and opaque by itself. A focus glow
+is drawn over the glass and outside every surface, never under one: glass lenses a glow under it into coloured rings (the
+tutorial's input cards, `TutorialCardGlows`).
 
 The circles and the profile chip are `control` glass tinted with the token at its whole alpha (`GlassShape(share: 1)`), so they keep
-Android's fill color on the glass material.
+Android's fill color on the glass material. The share changes only the tint's strength, never the glass.
 
 A card with a caret (the context menus, the stream menu's popover, the popovers of the settings rows) has its glass only in the
-rounded body (`CaretCardGlass`, shapes conforming to `CaretCard`); the caret is drawn over the glass's edge in a material and the
-glass's tint (over the video a thin material in the scrim). Glass in the outline of the body with its caret has the system work
+rounded body (`CaretCardGlass`, shapes conforming to `CaretCard`); the caret is drawn over the glass's edge in the regular material
+and the body's tint (over the video in the scrim). Glass in the outline of the body with its caret has the system work
 out that outline before the first frame, which held a menu's first opening 300-480 ms on a fresh iPad simulator.
 
 Over the game overview the top bar's glass is a plain fill of its token (`glassFlat`, the prototype's `.sb-nav`): the page

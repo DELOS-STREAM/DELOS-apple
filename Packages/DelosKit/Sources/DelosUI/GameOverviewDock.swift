@@ -322,7 +322,7 @@ struct DockGlass: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        // The side menu's panel glass (TopNav SideMenu: clear Liquid Glass with the surface3 token at the panel's share): the dock
+        // The side menu's panel glass (TopNav SideMenu: regular Liquid Glass with the surface3 token at the panel's share): the dock
         // over a bright screenshot needs a panel's contrast, and a lighter navy tint left its text unreadable (owner's iPhone,
         // 2026-12-16)
         GlassShape(shape, tint: colors.surface3, role: .panel)

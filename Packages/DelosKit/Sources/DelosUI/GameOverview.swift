@@ -1384,7 +1384,7 @@ private struct SimilarCover: View {
                 Text(L("overview_in_library"))
                     .font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.accent.color)
                     .padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(5))
-                    .background(GlassShape(Capsule(), tint: .overArt(0.6), role: .panel, share: 1))
+                    .background(GlassShape(Capsule(), tint: .overArt(0.6), role: .badge, share: 1))
                     .padding(stage.px(15))
             }
         }
@@ -1748,7 +1748,7 @@ private struct MediaThumb: View {
                             .shadow(color: colors.accent.color.opacity(focused ? 0.7 : 0.35), radius: stage.px(focused ? 16 : 10))
                             .frame(width: stage.px(72), height: stage.px(72))
                             .background {
-                                GlassShape(Circle(), tint: .overArt(0.20), share: 1)
+                                GlassShape(Circle(), tint: .overArt(0.20), role: .badge, share: 1)
                                     .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: stage.px(1)))
                             }
                             .scaleEffect(focused && !reduced ? 1.08 : 1)

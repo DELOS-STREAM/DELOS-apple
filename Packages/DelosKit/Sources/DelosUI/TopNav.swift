@@ -155,7 +155,7 @@ struct TopNav: View {
                     .fixedSize()
                     .padding(.horizontal, stage.px(14))
                     .padding(.vertical, stage.px(6))
-                    .background(GlassShape(Capsule(), tint: colors.surface3))
+                    .background(GlassShape(Capsule(), tint: colors.surface3, role: .badge))
                     .offset(y: stage.px(size + 20))
                     .transition(.asymmetric(
                         insertion: reduceMotion ? Self.tipFade(Motion.fade)

@@ -283,7 +283,7 @@ private struct TutorialInfoCard: View {
         }
         .padding(stage.px(36))
         .frame(width: stage.px(640), alignment: .leading)
-        .background(GlassShape(shape, tint: colors.surface2))
+        .background(GlassShape(shape, tint: colors.surface2, role: .panel))
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
     }
 
@@ -294,7 +294,7 @@ private struct TutorialInfoCard: View {
         }
         .padding(.horizontal, stage.px(16))
         .padding(.vertical, stage.px(8))
-        .background(GlassShape(Capsule(), tint: colors.surface3))
+        .background(GlassShape(Capsule(), tint: colors.surface3, role: .badge))
     }
 }
 

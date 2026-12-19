@@ -37,7 +37,7 @@ struct InfoPill: View {
         .padding(.horizontal, stage.px(16))
         .padding(.vertical, stage.px(6))
         .background {
-            GlassShape(Capsule(), tint: colors.surface)
+            GlassShape(Capsule(), tint: colors.surface, role: .badge)
                 .overlay { if let fill { Capsule().fill(fill.color) } }
                 .overlay(Capsule().strokeBorder(border.color, lineWidth: stage.px(1)))
         }

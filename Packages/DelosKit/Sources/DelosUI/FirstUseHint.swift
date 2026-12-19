@@ -176,7 +176,8 @@ struct LiquidGlass<S: Shape>: View {
     var body: some View {
         let w = stage.px(1)
         ZStack {
-            // Clear Liquid Glass, the backdrop showing through, and Android's gradient at a lighter share for the text's contrast
+            // A large surface's regular Liquid Glass, the backdrop blurred behind it, and Android's gradient at a lighter share for
+            // the text's contrast
             GlassShape(shape, tint: Self.bottom, role: .panel, share: 0)
             shape.fill(LinearGradient(colors: [Self.top.opacity(0.24).color, Self.bottom.opacity(0.34).color], startPoint: .top, endPoint: .bottom))
             // The top light: the outline stroked with a gradient that fades within 3 px, smooth at any corner

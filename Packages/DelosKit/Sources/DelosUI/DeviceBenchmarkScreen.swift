@@ -726,7 +726,7 @@ private struct DeviceBenchmarkSlideDots: View {
         .padding(.horizontal, stage.px(21))
         .frame(height: stage.px(56))
         .background {
-            GlassShape(Capsule(), tint: colors.surface2, role: .panel)
+            GlassShape(Capsule(), tint: colors.surface2, role: .badge)
                 .overlay(Capsule().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
         .accessibilityElement(children: .ignore)

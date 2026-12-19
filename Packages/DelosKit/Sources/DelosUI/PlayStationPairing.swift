@@ -551,7 +551,7 @@ struct PlayStationPairingScreen: View {
                 .font(DelosFonts.unbounded(stage.tpx(40), .semibold))
                 .foregroundStyle((index < digits.count ? colors.text : colors.text3).color)
                 .frame(width: stage.px(PinStepSize.boxW), height: stage.px(PinStepSize.boxH))
-                .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: colors.surface2) }
+                .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(18)), tint: colors.surface2, role: .badge) }
                 .overlay(RoundedRectangle(cornerRadius: stage.px(18)).strokeBorder(
                     (next ? colors.accent : colors.line).color, lineWidth: stage.px(next ? 2 : 1)))
         }
@@ -597,7 +597,7 @@ struct PlayStationPairingScreen: View {
             }
         }
         .padding(stage.px(PinKey.pad))
-        .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(36)), tint: colors.surface) }
+        .background { GlassShape(RoundedRectangle(cornerRadius: stage.px(36)), tint: colors.surface, role: .panel) }
         .overlay(RoundedRectangle(cornerRadius: stage.px(36)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
     }
 
