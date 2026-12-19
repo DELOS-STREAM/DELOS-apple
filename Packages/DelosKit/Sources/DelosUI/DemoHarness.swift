@@ -29,6 +29,8 @@ import UniformTypeIdentifiers
 ///                                       the focused one that way and focuses it; nothing scrolls)
 ///                                       hold-up, hold-down (the direction held 2 s, repeating at ``MenuInput``'s pace; on iOS the
 ///                                       frame times of the hold and its settling are logged under the category `OverviewMotion`)
+///                                       frames-start, frames-stop (on iOS the frame times of the commands between them, logged
+///                                       the same way as `frames`)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
 ///   -DelosDemoProblem YES               the offer to report a crash of the last run (``ProblemOfferCard``) over the first screen
@@ -321,6 +323,16 @@ enum DemoHarness {
         try? await Task.sleep(for: .seconds(1))
         #if canImport(UIKit)
         OverviewFrameLog.shared.stop()
+        #endif
+        return true
+    }
+
+    /// `frames-start` and `frames-stop`: the frame times of the commands between them are logged as `frames`
+    /// (``OverviewFrameLog``; iOS only, elsewhere they do nothing). True when [name] was one.
+    @MainActor static func frames(_ name: String) -> Bool {
+        guard name == "frames-start" || name == "frames-stop" else { return false }
+        #if canImport(UIKit)
+        if name == "frames-start" { OverviewFrameLog.shared.start("frames") } else { OverviewFrameLog.shared.stop() }
         #endif
         return true
     }

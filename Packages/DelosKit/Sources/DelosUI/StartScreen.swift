@@ -902,13 +902,15 @@ public struct DelosRoot: View {
         var settingsTab: SettingsTab?
         #if DEBUG
         // Screenshots (docs/BUILDING.md): -DelosBackground <kind>, -DelosTheme light, -DelosPalette <name>,
-        // -DelosScale <percent>, -DelosClock <system|h12|h24>, and -DelosSettings <tab> opens Settings on that tab,
+        // -DelosScale <percent>, -DelosClock <system|h12|h24>, -DelosEdgeBlur <off|soft|strong> (frame-time comparisons),
+        // and -DelosSettings <tab> opens Settings on that tab,
         // focused on its first row or on -DelosFocus <row id>
         let defaults = UserDefaults.standard
         if let kind = defaults.string(forKey: "DelosBackground").flatMap(BackgroundKind.init(rawValue:)) {
             appearance.background = kind
         }
         if defaults.string(forKey: "DelosTheme") == "light" { appearance.dark = false }
+        if let blur = defaults.string(forKey: "DelosEdgeBlur").flatMap(EdgeBlur.init(rawValue:)) { appearance.edgeBlur = blur }
         if let palette = defaults.string(forKey: "DelosPalette").flatMap(PaletteName.init(rawValue:)) {
             appearance.palette = palette
         }
@@ -1213,7 +1215,7 @@ public struct DelosRoot: View {
                     toasts.show(L("profile_deleted", "Player"), icon: Symbols.delete, action: ToastAction(label: L("profile_undo")) {})
                     continue
                 }
-                if DemoHarness.input(step.command) { continue }
+                if DemoHarness.input(step.command) || DemoHarness.frames(step.command) { continue }
                 await DemoHarness.waitForTarget(navigator: navigator, actions: actions)
                 if DemoHarness.streamMenu(step.command, navigator: navigator, router: router) { continue }
                 if await DemoHarness.sideDrag(step.command, router: router) { continue }
