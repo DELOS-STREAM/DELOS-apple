@@ -108,6 +108,10 @@ struct EdgeFadeMask: ViewModifier, Animatable {
     var dissolve = true
     /// The content is a scroll view, whose items dissolve themselves (``View/edgeDissolveItem(room:)``).
     var items = false
+    /// The scroll view's ends dissolve by the compositor's blur strips laid over them (``EdgeBlurStrips``), not by its items; the
+    /// strips reach [stripsAcross] points beyond its sides. Only where the platform has them (``EdgeDissolve/compositorStrips``).
+    var strips = false
+    var stripsAcross = 0.0
     @Environment(\.edgeBlur) private var edgeBlur
     @Environment(\.stage) private var stage
 
@@ -124,10 +128,11 @@ struct EdgeFadeMask: ViewModifier, Animatable {
             ? FadeDissolve(axis: axis, start: start, end: end, strengthStart: strength.start, strengthEnd: strength.end, bleed: bleed,
                            sigma: stage.px(edgeBlur))
             : nil
-        // [items] is fixed for each use, so the view stays the same whatever the fade does
+        let strips = strips && EdgeDissolve.compositorStrips
+        // [items] and [strips] are fixed for each use, so the view stays the same whatever the fade does
         Group {
             if items {
-                content.environment(\.scrollDissolve, fade)
+                content.environment(\.scrollDissolve, strips ? nil : fade)
             } else {
                 content.edgeDissolve(fade, along: bleed, across: outset)
             }
@@ -143,6 +148,11 @@ struct EdgeFadeMask: ViewModifier, Animatable {
                     .padding(horizontal ? .horizontal : .vertical, -bleed)
                     .padding(horizontal ? .vertical : .horizontal, -outset)
             }
+        }
+        .overlay {
+            #if os(iOS)
+            if strips, let fade { EdgeBlurStrips(fade: fade, across: stripsAcross) }
+            #endif
         }
     }
 }
@@ -180,6 +190,8 @@ private struct ScrollEdgeFade: ViewModifier {
     let bleed: Double
     let outset: Double
     let dissolve: Bool
+    let strips: Bool
+    let stripsAcross: Double
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @State private var hidden = Hidden()
@@ -196,7 +208,8 @@ private struct ScrollEdgeFade: ViewModifier {
         if case .always = growth {
             content.modifier(EdgeFadeMask(
                 hiddenStart: whole.start, hiddenEnd: whole.end, axis: axis, start: start, end: end,
-                bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true))
+                bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true, strips: strips,
+                stripsAcross: stage.px(stripsAcross)))
         } else {
             content
                 .onScrollGeometryChange(for: Hidden.self) { geometry in
@@ -234,7 +247,8 @@ private struct ScrollEdgeFade: ViewModifier {
                 }
                 .modifier(EdgeFadeMask(
                     hiddenStart: hidden.start, hiddenEnd: hidden.end, axis: axis, start: start, end: end,
-                    bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true))
+                    bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true, strips: strips,
+                    stripsAcross: stage.px(stripsAcross)))
         }
     }
 }
@@ -245,11 +259,13 @@ extension View {
     /// [bleed] is how far the mask reaches beyond the edges along [axis] (a scroll view that does not clip its content shows
     /// a ring or glow there), [outset] how far beyond its sides across it. Its items dissolve where they fade (``EdgeDissolve``,
     /// each by ``View/edgeDissolveItem(room:)``) unless [dissolve] is false: a whole-screen scroll (inside elements yes,
-    /// whole-screen scroll no).
+    /// whole-screen scroll no). A row (horizontal) dissolves by the compositor's blur strips over its ends instead where the
+    /// platform has them (``EdgeBlurStrips``), reaching [stripsAcross] stage pixels beyond the scroll view's sides: by default
+    /// their feather, so the row's own height is blurred whole; a row with room for its glow inside (the home row) passes less.
     func scrollEdgeFade(_ axis: Axis, _ fades: FadeEdges, growth: FadeGrowth? = nil, bleed: Double = 0, outset: Double = 400,
-                        dissolve: Bool = true) -> some View
+                        dissolve: Bool = true, stripsAcross: Double = EdgeDissolve.stripFeather) -> some View
     {
         modifier(ScrollEdgeFade(axis: axis, fades: fades, growth: growth ?? .standard(axis), bleed: bleed, outset: outset,
-                                dissolve: dissolve))
+                                dissolve: dissolve, strips: axis == .horizontal, stripsAcross: stripsAcross))
     }
 }

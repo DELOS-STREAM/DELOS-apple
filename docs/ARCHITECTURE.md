@@ -193,7 +193,7 @@ The shared patterns (Android docs/DESIGN_SYSTEM.md, "Patterns": one implementati
 | Anchored row inertia, long-press menu at rest | `AnchorRow.swift`: `RowAnchor`, `View.anchoredRow(_:position:)`, `AnchorRow.menuRest` | `AnchorRowTests` |
 | Directional fade-through | `AnyTransition.directionalFadeThrough(travel:distance:)`, `Motion.infoTravel` | `AnchorRowTests` |
 | Unified list fades | `View.scrollEdgeFade(_:_:growth:outset:)` | `SettingsListFadeTests` |
-| Edge dissolve | `EdgeDissolve.swift` + `EdgeDissolve.metal`: `EdgeFadeMask(dissolve:)`, `scrollEdgeFade(dissolve:)`, `View.edgeDissolveItem(room:whole:)`, `View.edgeDissolve(_:)` | `EdgeDissolveTests`, `EdgeDissolveSceneTests`, `AppearanceTests` |
+| Edge dissolve | `EdgeDissolve.swift` + `EdgeDissolve.metal`: `EdgeFadeMask(dissolve:)`, `scrollEdgeFade(dissolve:stripsAcross:)`, `View.edgeDissolveItem(room:whole:)`, `View.edgeDissolve(_:)`; rows on iOS: `EdgeBlurStrip.swift` (`EdgeBlurStrips`, `EdgeBlurStripView`) | `EdgeDissolveTests`, `EdgeDissolveSceneTests`, `AppearanceTests` |
 
 A breathing group rests at its design gap (never under 24) and opens the gaps beside its focused element by
 `Breathing.target` (its edge at the focus spring's top keeps the air): an element signals its look and whether it is lit
@@ -2849,6 +2849,17 @@ is drawn again only when its content changes (a scroll, an animation), not at re
 (the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`). Apple TV dissolves and
 offers the Edge blur row as the iPad does: Android's TV keeps the plain fade because its boxes are slow, an Apple TV is not
 (owner, 2026-12-16).
+
+Rows on iOS (every horizontal `scrollEdgeFade`: the home and overview rows, the tab rows, chip and gallery rows, the stream
+dock's row) dissolve by the compositor instead (2026-12-19, `EdgeDissolve.compositorStrips`): an item's layer effect follows
+its place in the scroll view, so SwiftUI drew every cover again on the main thread at every frame of a glide (the iPad Pro
+13's Home row: 60–80 hitches per 2 s D-pad hold, 18–22 with the strips, 19–27 without any blur). Over each faded end lies `EdgeBlurStrips`:
+a `UIVisualEffectView` of the thinnest material (no tint layer), its blur held at the edge's σ × 0.75 by a paused property
+animator and scaled with the edge's strength, masked along the strip (nothing at the fade's start, whole from 40 % to 80 %,
+nothing again at its clear end, so the page shows no seam) and feathered 40 px at its sides (`EdgeDissolve.stripFeather`,
+outside the row unless the row has room inside, as the home row's pad). The row's items get no layer at all. Unlike the
+shader, the strip also blurs a little of the page behind the row's ends. tvOS has no untinted material and AppKit no blur of
+a set strength, so Apple TV and the Mac keep the items' shader.
 
 ## Strings
 
