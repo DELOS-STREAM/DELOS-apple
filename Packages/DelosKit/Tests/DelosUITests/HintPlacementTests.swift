@@ -22,7 +22,7 @@ import Testing
         let frame = 30.0 + 44 + 56 + 20 + 30 + 20
         let text = 90 * 25 * 0.48
         let lines = Swift.max(ceil(text / (max - frame)), 1)
-        return (Swift.min(max, frame + text), 18 + 18 + 16 * 1.2 + 4 + lines * 25 * GlyphText.lineEm + 10 + 34)
+        return (Swift.min(max, frame + text), 18 + 18 + 16 * 1.2 + 4 + lines * 25 * GlyphText.lineEm + HintSize.closeGap + 34)
     }
 
     /// The showcase's narrow stage (Android preview shape 1240x1080@420): no room for Home's tip beside the cover.
@@ -52,6 +52,13 @@ import Testing
 
     private func inside(_ box: HintBox, _ area: HintBox) -> Bool {
         box.left >= area.left - 0.5 && box.right <= area.right + 0.5 && box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5
+    }
+
+    /// [fit] lands onto [anchor] (``HintLayout/landsOn(_:_:)``), or stands above it pushed down by the area's top: at least a third on
+    /// it, its caret's tip still inside it (Android `HintPlacementTest.lands`).
+    private func lands(_ fit: HintLayout.Fit, _ anchor: HintBox, _ area: HintBox) -> Bool {
+        HintLayout.landsOn(fit.box, anchor) || (fit.caret == .down && fit.box.top <= area.top + 0.5
+            && fit.box.bottom >= anchor.top + fit.box.height * HintSize.ontoShare - 0.5 && fit.box.bottom <= anchor.bottom + 0.5)
     }
 
     private func cue(_ width: Double, _ area: HintBox) -> HintBox {
@@ -88,7 +95,7 @@ import Testing
             let fit = fit(.aboveEnd, anchor: cover, area: area, width: shape.width)
             #expect(inside(fit.box, area), "\(shape.name): \(fit.box)")
             // Beside or above it, it lands onto the cover by a third (owner, 2026-12-19), never further
-            #expect(HintLayout.landsOn(fit.box, cover), "\(shape.name): over the cover")
+            #expect(lands(fit, cover, area), "\(shape.name): over the cover")
             #expect(fit.box.overlaps(cover), "\(shape.name): off the cover")
         }
     }
@@ -102,7 +109,9 @@ import Testing
         let cover = wideCover(area)
         let fit = fit(.aboveEnd, anchor: cover, area: area, width: stage.width)
         #expect(fit.caret == .down)
-        #expect(abs(fit.box.bottom - (cover.top + fit.box.height * HintSize.ontoShare)) < 0.5)
+        // At least a third of it on the cover; more only where the area's top pushes it down (the taller glyph lines)
+        #expect(fit.box.bottom >= cover.top + fit.box.height * HintSize.ontoShare - 0.5, "\(fit.box)")
+        #expect(lands(fit, cover, area), "\(fit.box)")
         #expect(inside(fit.box, area), "\(fit.box)")
         #expect(fit.caretX >= cover.left && fit.caretX <= cover.right)
     }

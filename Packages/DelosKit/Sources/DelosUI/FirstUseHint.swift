@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Text that names buttons (``GlyphText``; Android `ui/GlyphText.kt · GlyphTextView`): each `{TOKEN}` drawn as its glyph for the input in
 /// use (a keyboard's key cap, a touch player's tap, a TV remote's key), inline, each `**word**` bold. A glyph's circle is about the
-/// text's line (``GlyphText/glyphEm``), centred on the text, with ``GlyphText/airEm`` of air on each side and to the next line's
-/// circle (`GlyphText.kt:114,126`).
+/// text's line (``GlyphText/glyphEm``), centred on the text, with ``GlyphText/airEm`` of air on each side and ``GlyphText/lineAirEm``
+/// to the next line's circle (`GlyphText.kt:116,128`).
 struct GlyphTextView: View {
     let text: String
     /// The text's size and weight (stage px, zoomed with the interface size), its color and its line height in em.
@@ -38,11 +38,11 @@ struct GlyphTextView: View {
                 }
             }
         }
-        // A line with a glyph is as tall as its circle: spacing it by the glyph's air keeps lines with glyphs ``GlyphText/lineEm`` apart
+        // A line with a glyph is as tall as its circle: spacing it by the glyph's air down keeps lines with glyphs ``GlyphText/lineEm`` apart
         let glyphed = parts.contains { if case .button = $0 { true } else { false } }
         return out
             .foregroundStyle(color.color)
-            .lineSpacing(points * max(lineHeight - 1.2, glyphed ? GlyphText.airEm : 0))
+            .lineSpacing(points * max(lineHeight - 1.2, glyphed ? GlyphText.lineAirEm : 0))
             .multilineTextAlignment(alignment)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(GlyphText.plain(text))
@@ -264,27 +264,31 @@ struct FirstUseHintCard: View {
                 SymbolView(symbol: content.icon, size: 30, color: colors.accent2, filled: true)
             }
             .frame(width: stage.px(56), height: stage.px(56))
-            VStack(alignment: .leading, spacing: stage.px(4)) {
-                Text(L("hint_tip").uppercased())
-                    .font(DelosFonts.figtree(stage.tpx(16), .bold))
-                    .tracking(stage.tpx(16) * 0.2)
-                    .foregroundStyle(colors.accent2.color)
-                GlyphTextView(text: content.text, size: 25, weight: .medium, color: colors.text)
-                if !content.rows.isEmpty {
-                    VStack(alignment: .leading, spacing: stage.px(10)) {
-                        ForEach(Array(content.rows.enumerated()), id: \.offset) { _, row in HintRowLine(row: row) }
+            // The Close chip is the bubble's action, at the end of the text's width, ``HintSize/closeGap`` under it (owner, 2026-12-19;
+            // `FirstUseHint.kt:333`)
+            VStack(alignment: .trailing, spacing: stage.px(4 + HintSize.closeGap)) {
+                VStack(alignment: .leading, spacing: stage.px(4)) {
+                    Text(L("hint_tip").uppercased())
+                        .font(DelosFonts.figtree(stage.tpx(16), .bold))
+                        .tracking(stage.tpx(16) * 0.2)
+                        .foregroundStyle(colors.accent2.color)
+                    GlyphTextView(text: content.text, size: 25, weight: .medium, color: colors.text)
+                    if !content.rows.isEmpty {
+                        VStack(alignment: .leading, spacing: stage.px(10)) {
+                            ForEach(Array(content.rows.enumerated()), id: \.offset) { _, row in HintRowLine(row: row) }
+                        }
+                        .padding(.top, stage.px(10))
                     }
-                    .padding(.top, stage.px(10))
+                    if let note = content.note {
+                        Text(note)
+                            .font(DelosFonts.figtree(stage.tpx(21)))
+                            .lineSpacing(stage.tpx(21) * 0.15)
+                            .foregroundStyle(colors.text2.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, stage.px(4))
+                    }
                 }
-                if let note = content.note {
-                    Text(note)
-                        .font(DelosFonts.figtree(stage.tpx(21)))
-                        .lineSpacing(stage.tpx(21) * 0.15)
-                        .foregroundStyle(colors.text2.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, stage.px(4))
-                }
-                HintCloseChip(onClose: onClose).padding(.top, stage.px(10))
+                HintCloseChip(onClose: onClose)
             }
             .layoutPriority(1)
             if !content.glyphs.isEmpty { GlyphAlternatives(alternatives: content.glyphs, size: 30) }
