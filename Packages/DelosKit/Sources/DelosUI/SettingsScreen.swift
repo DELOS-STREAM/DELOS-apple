@@ -294,8 +294,9 @@ struct SettingsScreen: View {
                 } else {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
-                    CompactHelpDock(tab: turn.shown, row: shownRow, appearance: appearance, ambient: form.settings.ambientSettings)
-                        .frame(height: stage.px(HelpDockLayout.height(
+                    CompactHelpDock(tab: turn.shown, row: shownRow, appearance: appearance, ambient: form.settings.ambientSettings,
+                                    rows: rows(for: turn.shown).map(Optional.some) + [nil])
+                        .frame(maxHeight: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
@@ -914,7 +915,7 @@ struct SettingRowView: View {
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (reduceMotion ? Motion.fade : Motion.rowFocus) / 1000), value: focused)
         .padding(.horizontal, stage.cpx(RowValueFit.padding))
         .padding(.vertical, stage.cpx(RowValueFit.verticalPadding))
-        .frame(minHeight: stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92))
+        .frame(minHeight: rowMinHeight(compact: compact))
         // The impact chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling; M1, Rows.kt `chipsRoom`):
         // their line and the row's least height open and close on the geometry spring; reduced motion snaps them
         .animation(reduceMotion ? nil : geometrySpring, value: row.impact != nil)
@@ -946,7 +947,8 @@ struct SettingRowView: View {
 
     /// The chips, the name, the value at the right and the notes on one line (``RowBodyLayout``).
     private var beside: some View {
-        RowBodyLayout(gap: stage.cpx(RowValueFit.gap), chipsGap: stage.px(4), noteGap: stage.px(4)) {
+        RowBodyLayout(gap: stage.cpx(RowValueFit.gap), chipsGap: stage.px(4), noteGap: stage.px(4),
+                      minHeight: rowMinHeight(compact: compact || row.attached) - 2 * stage.cpx(RowValueFit.verticalPadding)) {
             chips
             nameLine
             valueLine(value)
@@ -1056,8 +1058,19 @@ struct SettingRowView: View {
     }
 
     /// The row's name on its own line (a one-line row centres its value on it).
+    /// The row's least height: a compact (attached) row's, one with impact chips, or the usual one.
+    private func rowMinHeight(compact: Bool) -> CGFloat { stage.targetPx(compact ? 80 : row.impact != nil ? 120 : 92) }
+
+    /// The name: a switch's or a chevron's row never stacks, so its long name wraps beside it on up to two lines (RowValueFit.nameLines;
+    /// Rows.kt `nameLine`); the rest keep one line that scrolls while focused.
     private var nameLine: some View {
-        MarqueeLabel(text: row.label, active: focused)
+        Group {
+            if row.value.wrapsName {
+                Text(row.label).lineLimit(RowValueFit.nameLines).truncationMode(.tail)
+            } else {
+                MarqueeLabel(text: row.label, active: focused)
+            }
+        }
             .font(DelosFonts.figtree(stage.tpx(28), .semibold))
             .foregroundStyle(colors.text.color)
             .modifier(Greyed(on: !row.enabled))
@@ -1146,6 +1159,14 @@ struct SettingRowView: View {
 extension SettingValue {
     var isToggle: Bool {
         if case .toggle = self { true } else { false }
+    }
+
+    /// A switch or an action's chevron: its row's name wraps beside it on up to ``RowValueFit/nameLines`` lines.
+    var wrapsName: Bool {
+        switch self {
+        case .toggle, .action: true
+        default: false
+        }
     }
 }
 
@@ -1455,6 +1476,12 @@ enum HelpDockLayout {
     static let listGap = 16.0, bodyGap = 14.0, rowGap = 10.0
     static let padX = 24.0, padY = 14.0, disc = 48.0, titleGap = 14.0, legendGap = 24.0, fade = 36.0
 
+    /// The dock's one height for a list whose tallest help area is [tallest] points (``TallestHelp``): the header, the body gap and the
+    /// padding added; nil until it is measured. Its caller's ``height(stageHeight:rowsTop:bottom:rowHeight:)`` caps it (Android `HelpDock`).
+    static func fitHeight(_ tallest: Double, stage: Stage) -> CGFloat? {
+        tallest > 0 ? stage.px(2 * padY + disc + bodyGap) + tallest : nil
+    }
+
     /// About a quarter of the stage's height.
     static func height(stageHeight: Double) -> Double { min(max(stageHeight * 0.25, minHeight), maxHeight) }
 
@@ -1486,13 +1513,45 @@ internal struct CompactHelpDock: View {
     var ambient = AmbientSettings()
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    /// Every row whose help the dock may show (nil: the tab's own help): the dock takes the height of the longest.
+    var rows: [SettingRow?] = [nil]
     @State private var titleWidth = 0.0
     @State private var legendWidth = 0.0
     @State private var innerWidth = 0.0
+    @State private var tallest = 0.0
 
     /// Whether the legend sits at the right of the name (`legendInHeader`); otherwise it goes into the body.
     private var legendInHeader: Bool {
         row?.impact != nil && stage.px(HelpDockLayout.disc + HelpDockLayout.titleGap + HelpDockLayout.legendGap) + titleWidth + legendWidth <= innerWidth
+    }
+
+    /// The scrolling area of [row]: the benchmark's result, the help, a held value, the extras and the chips' legend.
+    private func area(_ row: SettingRow?, legendInHeader: Bool) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
+            if let note = row?.gpuFit { GpuFitHelp(note: note) }
+            Text(row?.help ?? tab.help)
+                .font(DelosFonts.figtree(stage.tpx(23)))
+                .lineSpacing(stage.tpx(23 * 0.45))
+                .foregroundStyle(colors.text2.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if row?.enabled == false {
+                Text(L("settings_screen_unavailable"))
+                    .font(DelosFonts.figtree(stage.tpx(18)))
+                    .foregroundStyle(colors.text3.color)
+            }
+            if let text = row?.value.heldText {
+                Text(text)
+                    .font(DelosFonts.figtree(stage.tpx(24)))
+                    .lineSpacing(stage.tpx(24 * 0.3))
+                    .foregroundStyle(colors.accent.color)
+            }
+            HelpExtras(row: row, appearance: appearance, ambient: ambient, dock: true)
+            // The legend goes into the body when the header has no room for it
+            if row?.impact != nil {
+                if !legendInHeader { ImpactLegend(sentence: false) }
+                ImpactLegendSentence()
+            }
+        }
     }
 
     var body: some View {
@@ -1522,37 +1581,20 @@ internal struct CompactHelpDock: View {
                     .frame(width: 0, height: 0)
             }
             AutoScrollingHelp(identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? tab.help)", edgeFade: HelpDockLayout.fade) {
-                VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
-                    if let note = row?.gpuFit { GpuFitHelp(note: note) }
-                    Text(row?.help ?? tab.help)
-                        .font(DelosFonts.figtree(stage.tpx(23)))
-                        .lineSpacing(stage.tpx(23 * 0.45))
-                        .foregroundStyle(colors.text2.color)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if row?.enabled == false {
-                        Text(L("settings_screen_unavailable"))
-                            .font(DelosFonts.figtree(stage.tpx(18)))
-                            .foregroundStyle(colors.text3.color)
-                    }
-                    if let text = row?.value.heldText {
-                        Text(text)
-                            .font(DelosFonts.figtree(stage.tpx(24)))
-                            .lineSpacing(stage.tpx(24 * 0.3))
-                            .foregroundStyle(colors.accent.color)
-                    }
-                    HelpExtras(row: row, appearance: appearance, ambient: ambient, dock: true)
-                    // The legend goes into the body when the header has no room for it
-                    if row?.impact != nil {
-                        if !legendInHeader { ImpactLegend(sentence: false) }
-                        ImpactLegendSentence()
-                    }
-                }
+                area(row, legendInHeader: legendInHeader)
+            }
+            // The tallest help of the list, measured hidden at the area's width: the dock's one height (Android `HelpDock`)
+            .background(alignment: .top) {
+                TallestHelp(count: rows.count, height: $tallest) { area(rows[$0], legendInHeader: false) }
             }
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { innerWidth = $0 }
         .padding(.horizontal, stage.px(HelpDockLayout.padX))
         .padding(.vertical, stage.px(HelpDockLayout.padY))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // ONE height per list (Android `HelpDock`): the longest help of [rows], up to what its caller allows (HelpDockLayout.height as a
+        // maximum); the top edge never moves while the focus walks the rows
+        .frame(maxHeight: HelpDockLayout.fitHeight(tallest, stage: stage))
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(28)), tint: colors.surface, role: .panel)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(28)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))

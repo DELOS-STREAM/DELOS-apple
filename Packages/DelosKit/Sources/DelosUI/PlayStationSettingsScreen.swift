@@ -177,7 +177,7 @@ struct PlayStationSettingsScreen: View {
                     if beside { help(beside: true).frame(width: stage.px(SettingsFit.panelWidth(stage))) }
                 }
                 if stage.compact && !beside {
-                    help().frame(height: stage.px(HelpDockLayout.height(stageHeight: stage.height,
+                    help().frame(maxHeight: stage.px(HelpDockLayout.height(stageHeight: stage.height,
                         rowsTop: top, bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
             }
@@ -247,7 +247,9 @@ struct PlayStationSettingsScreen: View {
     private func help(beside: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: stage.px(10)) {
             if stage.compact && !beside {
-                CompactHelpDock(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings)
+                // One height for the list: the longest of its rows' help (Android `HelpDock`)
+                CompactHelpDock(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
+                                rows: rows(tab: turn.shown).map(Optional.some) + [tabHelpRow])
             } else {
                 // The autosave note at the panel's foot, in its scroll (Android PsSettingsScreen.kt `PsSettingsPanel`)
                 DescriptionPanel(tab: .stream, row: helpRow, appearance: Appearance(), ambient: settings.streamSettings.ambientSettings,
@@ -263,9 +265,13 @@ struct PlayStationSettingsScreen: View {
     }
     private var helpRow: SettingRow {
         // The content that is drawn (``TabTurn/shown``): the help leaves with the old tab's content
+        (turn.shown == tab ? focused : nil) ?? tabHelpRow
+    }
+    /// The help with nothing focused: the shown tab's name over the console's note.
+    private var tabHelpRow: SettingRow {
         let shown = min(turn.shown, tabs.count - 1)
-        return (turn.shown == tab ? focused : nil) ?? SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[shown].icon ?? "",
-                              label: tabs[shown].label, value: .toggle(false), help: L("ps_settings_note"))
+        return SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[shown].icon ?? "",
+                          label: tabs[shown].label, value: .toggle(false), help: L("ps_settings_note"))
     }
     private func select(_ value: Int) {
         let next = (value + tabs.count) % tabs.count

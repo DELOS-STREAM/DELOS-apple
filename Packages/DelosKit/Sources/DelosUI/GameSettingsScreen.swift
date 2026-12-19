@@ -32,6 +32,8 @@ struct GameSettingsScreen: View {
     @State private var rowFrames: [String: CGRect] = [:]
     /// The row last focused, which Reset all gives the focus back to.
     @State private var lastRow: String?
+    /// The compact help dock's laid-out height (points; 0 before it is laid out): the list ends over it.
+    @State private var dockShown: CGFloat = 0
 
     static let resetAllID = "game-reset-all"
     nonisolated static let space = "game-settings"
@@ -79,10 +81,11 @@ struct GameSettingsScreen: View {
             stageHeight: stage.height, rowsTop: listTop + GameSettingsLayout.innerTop(compact),
             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))
         let besideList = compact && SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside
-        let panel = GameSettingsPanel(
-            app: app.title, row: focusedRow.map { row in
-                (row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row))
-            }, counts: counts, docked: compact && !besideList)
+        let docked = compact && !besideList
+        let info = { (row: SettingRow) in (row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row)) }
+        // The compact dock measures every row's help for its one height
+        let panel = GameSettingsPanel(app: app.title, row: focusedRow.map(info), counts: counts, docked: docked,
+                                      rows: docked ? rows.map { Optional(info($0)) } + [nil] : [nil])
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
             // The eyebrow and the app's name (it keeps at least ``GameSettingsLayout/titleMin`` where the tabs need the room), the
@@ -116,9 +119,11 @@ struct GameSettingsScreen: View {
                         .frame(width: stage.px(stage.width - 2 * (margin - 18)))
                         .padding(.leading, stage.px(margin - 18))
                         .tvFocusSection(alignment: .leading)
-                        .padding(.bottom, stage.px(bottom + dockHeight + HelpDockLayout.listGap))
+                        // The dock has one height per list (its longest help): the list ends listGap over its top (GameSettingsScreen.kt `listBox`)
+                        .padding(.bottom, stage.px(bottom + HelpDockLayout.listGap) + (dockShown > 0 ? dockShown : stage.px(dockHeight)))
                     panel
-                        .frame(height: stage.px(dockHeight))
+                        .frame(maxHeight: stage.px(dockHeight))
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockShown = $0 }
                         .padding(.horizontal, stage.px(margin))
                         .padding(.bottom, stage.px(bottom))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -456,13 +461,17 @@ struct GameSettingsScreen: View {
 /// (`HelpDock`): one scrolling body under the name, where the value comes from first, then the help, what the impact chips
 /// mean and the autosave note.
 private struct GameSettingsPanel: View {
+    typealias RowInfo = (row: SettingRow, custom: Bool, profile: String, current: String)
     let app: String
-    let row: (row: SettingRow, custom: Bool, profile: String, current: String)?
+    let row: RowInfo?
     /// The custom counts of Stream, Display, Audio and Controls.
     let counts: [Int]
     /// The compact dock under the list; otherwise the panel beside it (16:9, or a compact stage's ``SettingsFit`` beside; Android
     /// GameSettingsScreen.kt `GameSettingsPanel(dock)`).
     let docked: Bool
+    /// Every row the compact dock may show (nil: nothing focused): the dock takes the height of the longest help (Android `HelpDock`).
+    var rows: [RowInfo?] = [nil]
+    @State private var tallest = 0.0
     private var count: Int { counts.reduce(0, +) }
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -487,25 +496,18 @@ private struct GameSettingsPanel: View {
             }
             .frame(height: stage.px(HelpDockLayout.disc))
             AutoScrollingHelp(identity: "\(row?.row.id ?? "game"):\(row?.row.help ?? "")", edgeFade: HelpDockLayout.fade) {
-                VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
-                    if let note = row?.row.gpuFit { GpuFitHelp(note: note) }
-                    sourceBox
-                    Text(helpText)
-                        .font(DelosFonts.figtree(stage.tpx(21)))
-                        .lineSpacing(stage.tpx(21 * 0.45))
-                        .foregroundStyle(colors.text2.color)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if row?.row.impact != nil {
-                        ImpactLegend(sentence: false)
-                        ImpactLegendSentence()
-                    }
-                    savedNote
-                }
+                area(row)
+            }
+            // The tallest help of the list, measured hidden at the area's width: the dock's one height (Android `HelpDock`)
+            .background(alignment: .top) {
+                TallestHelp(count: rows.count, height: $tallest) { area(rows[$0]) }
             }
         }
         .padding(.horizontal, stage.px(HelpDockLayout.padX))
         .padding(.vertical, stage.px(HelpDockLayout.padY))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // ONE height per list (Android `HelpDock`): the longest help of [rows], up to the dock's height; the list above follows its top
+        .frame(maxHeight: HelpDockLayout.fitHeight(tallest, stage: stage))
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(28)), tint: colors.surface, role: .panel)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(28)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
@@ -525,8 +527,8 @@ private struct GameSettingsPanel: View {
 
     private var panel: some View {
         SettingsHelpPanel(icon: row?.row.icon ?? Symbols.tune, identity: "\(row?.row.id ?? "game"):\(row?.row.help ?? "")",
-                          title: row?.row.label ?? L("settings_game_panel_title"), gpuFit: row?.row.gpuFit, source: AnyView(sourceBox)) {
-            Text(helpText)
+                          title: row?.row.label ?? L("settings_game_panel_title"), gpuFit: row?.row.gpuFit, source: AnyView(sourceBox(row))) {
+            Text(helpText(row))
                 .font(DelosFonts.figtree(stage.tpx(22)))
                 .lineSpacing(stage.tpx(22 * 0.45))
                 .foregroundStyle(colors.text2.color)
@@ -542,13 +544,31 @@ private struct GameSettingsPanel: View {
         }
     }
 
-    private var helpText: String {
+    /// The dock's scrolling area of [row]: the benchmark's result, where the value comes from, the help, the chips' legend, the note.
+    private func area(_ row: RowInfo?) -> some View {
+        VStack(alignment: .leading, spacing: stage.px(HelpDockLayout.rowGap)) {
+            if let note = row?.row.gpuFit { GpuFitHelp(note: note) }
+            sourceBox(row)
+            Text(helpText(row))
+                .font(DelosFonts.figtree(stage.tpx(21)))
+                .lineSpacing(stage.tpx(21 * 0.45))
+                .foregroundStyle(colors.text2.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if row?.row.impact != nil {
+                ImpactLegend(sentence: false)
+                ImpactLegendSentence()
+            }
+            savedNote
+        }
+    }
+
+    private func helpText(_ row: RowInfo?) -> String {
         let help = row?.row.help ?? ""
         return help.isEmpty ? L("settings_game_only_this_game", app) : help
     }
 
     /// The panel's source box (`.src`): a quiet frame, violet while the value is custom.
-    private var sourceBox: some View {
+    private func sourceBox(_ row: RowInfo?) -> some View {
         let custom = row?.custom ?? (count > 0)
         let tint = colors.accent3
         let icon = row == nil ? (count > 0 ? Symbols.tune : Symbols.checkCircle) : custom ? Symbols.tune : Symbols.accountCircle

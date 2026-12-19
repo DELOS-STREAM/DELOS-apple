@@ -38,6 +38,12 @@ enum RowValueFit {
     /// the chips are the last line (Android RowValueFit.kt `CHIPS_INK`).
     static let chipsInk = 3.0
 
+    /// A switch or an action's chevron keeps its small fixed place at the right, so a name too long for the room beside it wraps between
+    /// words onto at most this many lines (Android `RowValueFit.NAME_LINES`, lead's decision 2026-12-19): text never shrinks, scrolls or
+    /// fades, the switch stays on the name block's centre line and the row grows by the added line only; an ellipsis ends what even two
+    /// lines cannot hold.
+    static let nameLines = 2
+
     /// The width the name and the value share in a row [rowWidth] wide: its side paddings, its icon and the gap after the icon taken off.
     static func room(rowWidth: Double, compactScale: Double, compactRow: Bool = false) -> Double {
         rowWidth - (2 * padding + (compactRow ? iconCompact : icon) + gap) * compactScale
@@ -77,6 +83,10 @@ struct RowBodyLayout: Layout {
     let gap: CGFloat
     let chipsGap: CGFloat
     let noteGap: CGFloat
+    /// The content's least height in the row (the row's least height less its vertical padding): a name on two lines
+    /// (``RowValueFit/nameLines``) adds its second line to it, so the row keeps the insets it has with the name on one line
+    /// (Rows.kt `oneLineRow` `lineMin`).
+    var minHeight: CGFloat = 0
 
     private func arrange(_ proposed: CGFloat?, _ subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
         let chips = subviews[0], name = subviews[1], value = subviews[2], notes = subviews[3]
@@ -91,8 +101,11 @@ struct RowBodyLayout: Layout {
         let chipsH = c.height > 0 ? c.height + chipsGap : 0
         let column = chipsH + n.height + (o.height > 0 ? noteGap + o.height : 0)
         let centre = chipsH + n.height / 2
-        let top = max(0, valueSize.height / 2 - centre)
-        let height = max(column + top, top + centre + valueSize.height / 2)
+        // What the name's lines after its first add (0 on one line): the row grows by them over its one-line height
+        let extra = max(0, n.height - name.sizeThatFits(ProposedViewSize(width: nil, height: nil)).height)
+        let base = extra > 0 ? max(column - extra, minHeight) + extra : column
+        let top = max((base - column) / 2, valueSize.height / 2 - centre)
+        let height = max(base, column + top, top + centre + valueSize.height / 2)
         return (CGSize(width: width, height: height), [
             CGRect(x: 0, y: top, width: textWidth, height: c.height),
             CGRect(x: 0, y: top + chipsH, width: textWidth, height: n.height),

@@ -328,8 +328,8 @@ struct DebugInfoScreen: View {
             } else if compact {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
-                    DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll)
-                        .frame(height: stage.px(HelpDockLayout.height(
+                    DebugDetails(row: focusedRow, compact: true, dpad: detailsScroll, rows: rows.map(Optional.some) + [nil])
+                        .frame(maxHeight: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
                 }
@@ -440,6 +440,9 @@ private struct DebugDetails: View {
     let row: DebugRow?
     let compact: Bool
     let dpad: DpadScroll
+    /// Every row the compact dock may show (nil: nothing focused): the dock takes the height of the longest (Android `HelpDock`).
+    var rows: [DebugRow?] = [nil]
+    @State private var tallest = 0.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     /// The room above and below the text in the panel (stage px), which is also the scrolling text's fade.
@@ -464,29 +467,33 @@ private struct DebugDetails: View {
             }
             let identity = "\(row?.id ?? "debug"):\(description):\(row?.details ?? "")"
             if compact {
-                AutoScrollingHelp(identity: identity, edgeFade: HelpDockLayout.fade, dpad: dpad) { text(description) }
+                AutoScrollingHelp(identity: identity, edgeFade: HelpDockLayout.fade, dpad: dpad) { text(row) }
+                    // The tallest help of the list, measured hidden at the area's width: the dock's one height
+                    .background(alignment: .top) { TallestHelp(count: rows.count, height: $tallest) { text(rows[$0]) } }
             } else {
                 // The panel ends under its text; only text taller than the room fills the panel's height and scrolls. Both
                 // keep the same inset, so the text does not move when it starts to scroll
                 ViewThatFits(in: .vertical) {
-                    text(description).padding(.vertical, stage.px(Self.textInset))
-                    AutoScrollingHelp(identity: identity, inset: Self.textInset, dpad: dpad) { text(description) }
+                    text(row).padding(.vertical, stage.px(Self.textInset))
+                    AutoScrollingHelp(identity: identity, inset: Self.textInset, dpad: dpad) { text(row) }
                 }
             }
         }
         .padding(.horizontal, stage.px(compact ? HelpDockLayout.padX : 44))
         .padding(.vertical, stage.px(compact ? HelpDockLayout.padY : 44))
-        .frame(maxWidth: .infinity, maxHeight: compact ? .infinity : nil, alignment: .topLeading)
+        // The dock: ONE height per list (its longest help, up to its caller's maximum; Android `HelpDock`)
+        .frame(maxHeight: compact ? HelpDockLayout.fitHeight(tallest, stage: stage) : nil)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(compact ? 28 : 34)), tint: colors.surface, role: .panel)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(compact ? 28 : 34)).strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         }
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxHeight: compact ? nil : .infinity, alignment: .top)
     }
 
-    private func text(_ description: String) -> some View {
+    private func text(_ row: DebugRow?) -> some View {
         VStack(alignment: .leading, spacing: stage.px(compact ? HelpDockLayout.rowGap : 18)) {
-            Text(description)
+            Text(row?.description ?? L("debug_panel_default"))
                 .font(DelosFonts.figtree(stage.tpx(compact ? 21 : 22)))
                 .lineSpacing(stage.tpx((compact ? 21 : 22) * 0.45))
                 .foregroundStyle(colors.text2.color)

@@ -283,3 +283,20 @@ struct AutoScrollingHelp<Content: View>: View {
         }
     }
 }
+
+/// The tallest of [count] help areas at the width it is given, laid out hidden (``fixedSize`` vertically) and reported to [height]: the
+/// compact help dock takes ONE height per list from it, never one per row (Android `HelpDock`, lead's decision 2026-12-19).
+struct TallestHelp<Content: View>: View {
+    let count: Int
+    @Binding var height: Double
+    @ViewBuilder let content: (Int) -> Content
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            ForEach(0..<count, id: \.self) { content($0).fixedSize(horizontal: false, vertical: true) }
+        }
+        .hidden()
+        .accessibilityHidden(true)
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+    }
+}
