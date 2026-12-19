@@ -52,7 +52,6 @@ ContextMenuLayer.swift | shape.fill(fill.opacity(0.85).color) | the header's gam
 FullKeyboard.swift | palette.onLatched.opacity(0.85) | a latched key's bar, on the opaque key
 FullKeyboard.swift | .fill(content.opacity(content.alpha * 0.55).color) | a key's legend mark, on the opaque key
 GameSettingsScreen.swift | .background(shape.fill(custom ? tint.opacity(0.22).color : colors.text.opacity(0.06).color)) | source box inside the glass panel
-Glass.swift | caret.fill( | the caret of a glass card: material and tint drawn over the glass's edge
 LibraryFilterSheet.swift | Capsule().fill((filters.active ? colors.accent.opacity(0.16) : colors.surface).color) | count pill in the filter sheet's header
 LibraryFilterSheet.swift | .background(Circle().fill(colors.accent.opacity(0.18).color)) | row icon disc in the filter sheet
 MetadataChips.swift | .overlay(Capsule().fill(Color.black.opacity(0.12))) | shade over the opaque HDR badge

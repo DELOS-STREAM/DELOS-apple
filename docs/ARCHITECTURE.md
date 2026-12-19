@@ -284,7 +284,7 @@ stays where it was, so the element a menu belongs to keeps its focus look and ha
 
 | Layer | Opens | Port of |
 |---|---|---|
-| Context menu (`ContextMenuLayer`) | The right menu button, X or the menu key on the focused item, a long press on touch (`FocusItem`'s `menu`, built when it opens), or an item's own action (the profile chip, Switch profile) | `ContextMenuLayer`, `ContextMenuPlacement`: the glass card (Liquid Glass in the card's rounded body, its caret drawn over the edge, `MenuCardShape` and `CaretCardGlass`), 470 to 640 px as wide as its longest row, a header with the subject's tile, status and facts, rows on one gliding plate (red under a destructive row), submenus in the same card (B or the back chip goes up, the button that opened it closes all). `placeContextMenu` places it beside the element or, for `below`, under or above it; it opens from the caret's tip and shrinks back into it |
+| Context menu (`ContextMenuLayer`) | The right menu button, X or the menu key on the focused item, a long press on touch (`FocusItem`'s `menu`, built when it opens), or an item's own action (the profile chip, Switch profile) | `ContextMenuLayer`, `ContextMenuPlacement`: the glass card (one Liquid Glass in the card's outline with its caret, `MenuCardShape` and `CaretCardGlass`), 470 to 640 px as wide as its longest row, a header with the subject's tile, status and facts, rows on one gliding plate (red under a destructive row), submenus in the same card (B or the back chip goes up, the button that opened it closes all). `placeContextMenu` places it beside the element or, for `below`, under or above it; it opens from the caret's tip and shrinks back into it |
 | Dialog (`DialogLayer`) | `Layers.openDialog(DialogSpec)` | `DialogLayer`: title, note, fields (the shared `TextPill`), the confirm button and Cancel; the focus starts on the first field, A or a tap types, Return in the last field confirms, and the card moves above the system keyboard |
 
 `ShellActions` builds the menus and dialogs of the screens and runs their actions (Android's `DeviceActions`,
@@ -1914,10 +1914,11 @@ tutorial's input cards, `TutorialCardGlows`).
 The circles and the profile chip are `control` glass tinted with the token at its whole alpha (`GlassShape(share: 1)`), so they keep
 Android's fill color on the glass material. The share changes only the tint's strength, never the glass.
 
-A card with a caret (the context menus, the stream menu's popover, the popovers of the settings rows) has its glass only in the
-rounded body (`CaretCardGlass`, shapes conforming to `CaretCard`); the caret is drawn over the glass's edge in the regular material
-and the body's tint (over the video in the scrim). Glass in the outline of the body with its caret has the system work
-out that outline before the first frame, which held a menu's first opening 300-480 ms on a fresh iPad simulator.
+A card with a caret (the context menus, the stream menu's popover, the popovers of the settings rows) is ONE Liquid Glass in
+its outline with the caret (`CaretCardGlass`, shapes conforming to `CaretCard`; owner, 2026-12-19: a caret of another material
+read as a piece stuck onto the card). The glass in the rounded body with a material caret (November: glass in this outline held a
+menu's first opening 300-480 ms on a fresh iPad simulator) is gone: on iOS 27.2 the first popover opens as fast either way.
+Liquid Glass ignores a clip, so it is never a larger glass cut to an outline.
 
 Over the game overview the top bar's glass is a plain fill of its token (`glassFlat`, the prototype's `.sb-nav`): the page
 is masked out under the bar, so the glass would only blur the still backdrop while the content moves past unseen.

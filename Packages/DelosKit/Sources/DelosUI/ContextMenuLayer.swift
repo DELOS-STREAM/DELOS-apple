@@ -129,13 +129,12 @@ struct MenuCardShape: CaretCard {
     let caret: CGFloat
     /// Points per stage pixel.
     let unit: CGFloat
-    var part = CardPart.whole
 
     func path(in rect: CGRect) -> Path {
         let d = ContextMenuLayout.caretDepth * unit
         let card = rect.insetBy(dx: d, dy: d)
         let center = side == .left || side == .right ? card.minY + caret : card.minX + caret
-        return CardCaret.path(part, card: card, radius: ContextMenuLayout.corner * unit, side: side, center: center, unit: unit)
+        return CardCaret.outline(card: card, radius: ContextMenuLayout.corner * unit, side: side, center: center, unit: unit)
     }
 }
 

@@ -46,7 +46,6 @@ struct RowCardShape: CaretCard {
     var flipped = false
     /// Points per stage pixel.
     let unit: CGFloat
-    var part = CardPart.whole
 
     var animatableData: CGFloat {
         get { caretY }
@@ -56,8 +55,7 @@ struct RowCardShape: CaretCard {
     func path(in rect: CGRect) -> Path {
         let d = CardCaret.depth * unit
         let card = CGRect(x: flipped ? 0 : d, y: 0, width: max(rect.width - d, 0), height: rect.height)
-        return CardCaret.path(
-            part, card: card, radius: StreamMenuLayout.popoverRadius * unit, side: flipped ? .right : .left, center: caretY, unit: unit)
+        return CardCaret.outline(card: card, radius: StreamMenuLayout.popoverRadius * unit, side: flipped ? .right : .left, center: caretY, unit: unit)
     }
 }
 

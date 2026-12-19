@@ -131,28 +131,18 @@ struct GlassGroup<Content: View>: View {
     }
 }
 
-/// The panel glass of a card with a caret (``CaretCard``): Liquid Glass in the card's rounded body only, the caret drawn over the
-/// glass's edge in its blur and tint (a material as the regular glass, in the body's tint; over the stream's video in the scrim). Glass in any
-/// other outline (the body with its caret) has the system work out that outline first, which held the first opening of a context
-/// menu 300-480 ms without a frame on a fresh iPad simulator. Before 26 the tint fills the whole outline, as ``GlassShape`` does.
+/// The panel glass of a card with a caret (``CaretCard``): ONE Liquid Glass in the card's outline with its caret (owner, 2026-12-19: a
+/// caret of another material read as a piece stuck onto the card; `Layers.kt · CaretCardGlass`), as the hint's (``LiquidGlass``). In
+/// November glass in this outline held a context menu's first opening 300-480 ms on a fresh iPad simulator, so the glass went in the
+/// rounded body and the caret was a material; on iOS 27.2 the first row popover opens as fast either way (fresh iPad Pro 13 simulator,
+/// a loaded Mac: 180-212 ms with the outline, 158-850 ms with body and material). Liquid Glass ignores a clip (`clipShape`), so it
+/// cannot be a larger glass cut to the outline as on Android. Before 26 the tint fills the outline, as ``GlassShape`` does.
 struct CaretCardGlass<S: CaretCard>: View {
     let shape: S
     let tint: RGBA
-    @Environment(\.glassOverMedia) private var overMedia
-    @Environment(\.delosColors) private var colors
 
     var body: some View {
-        if #available(iOS 26, tvOS 26, macOS 26, *) {
-            let caret = shape.only(.caret)
-            ZStack {
-                GlassShape(shape.only(.body), tint: tint, role: .panel)
-                caret.fill(.regularMaterial)
-                let fill = overMedia ? colors.scrim : tint
-                caret.fill(fill.opacity(fill.alpha * GlassShare.tint).color)
-            }
-        } else {
-            GlassShape(shape, tint: tint, role: .panel)
-        }
+        GlassShape(shape, tint: tint, role: .panel)
     }
 }
 
