@@ -55,6 +55,8 @@ final class ShellFixture {
     let metadata: GameMetadataModel
     let actions: ShellActions
     let suite = "delos.nav.\(UUID().uuidString)"
+    /// Where the hosts keep their game lists (a fresh folder per fixture, never the app's caches).
+    let appsDirectory = FileManager.default.temporaryDirectory.appending(path: "delos-apps-\(UUID().uuidString)", directoryHint: .isDirectory)
     /// The console's settings, in their own defaults (the PlayStation settings screen edits these).
     private(set) lazy var playStationSettings = PlayStationSettings(
         defaults: UserDefaults(suiteName: "\(suite).ps")!, profileID: nil, streamStore: StreamSettingsStore(suiteName: "\(suite).stream"))
@@ -66,7 +68,7 @@ final class ShellFixture {
         let defaults = UserDefaults(suiteName: suite)!
         profiles = ProfileStore(suiteName: suite)
         if profile { profiles.create(name: "Player", avatar: 3) }
-        hosts = HostStore(defaults: defaults)
+        hosts = HostStore(defaults: defaults, appsDirectory: appsDirectory)
         for pc in pcs {
             let xml = """
             <root status_code="200"><hostname>\(pc.name)</hostname><uniqueid>\(pc.id)</uniqueid><HttpsPort>47984</HttpsPort>\

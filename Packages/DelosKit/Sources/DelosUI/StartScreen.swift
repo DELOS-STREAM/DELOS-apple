@@ -297,11 +297,18 @@ struct StartPcCard: View {
             content(paired.first { $0.id == key }).id(key).transition(.opacity)
         }
         .animation(.easeInOut(duration: reduced ? Motion.fade / 1000 : 0.28), value: key)
-        .task(id: key) {
-            // The PC's game list as this session loaded it; an online PC's is asked for when none is (Android reads its cached list)
+        .task(id: LoadKey(id: key, online: paired.first { $0.id == key }?.reachability == .online)) {
+            // The PC's game list as last loaded (kept on disk, as Android reads its cached list); a PC that never sent one is
+            // asked once it is online (it comes back offline at launch, so the task runs again when it answers)
             guard let shown = paired.first(where: { $0.id == key }), shown.reachability == .online, hosts.apps[shown.id] == nil else { return }
             _ = try? await hosts.loadApps(shown.id)
         }
+    }
+
+    /// What the game list's load waits on: the shown PC and whether it is online.
+    private struct LoadKey: Equatable {
+        let id: String
+        let online: Bool
     }
 
     @ViewBuilder private func content(_ shown: HostRecord?) -> some View {

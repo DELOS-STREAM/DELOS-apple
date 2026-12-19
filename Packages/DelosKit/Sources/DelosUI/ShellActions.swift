@@ -368,7 +368,8 @@ final class ShellActions {
     }
 
     /// The games last started on the PC [hostID] in the current profile, the most recent first, at most [count], none of the
-    /// hidden ones (the tablet start card; `PcRepository.recentApps`): from the PC's game list as last loaded.
+    /// hidden ones (the tablet start card; `PcRepository.kt:346 recentApps`): from the PC's game list as last loaded, which
+    /// ``HostStore`` keeps on disk, so it is there at launch before the library opens.
     func recentApps(hostID: String, count: Int) -> [HostApp] {
         guard let profile = profiles.current?.id, let apps = hosts.apps[hostID] else { return [] }
         return PlayedGames.recent(apps, played: played.times(profile: profile, hostID: hostID),

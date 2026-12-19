@@ -115,6 +115,44 @@ import Testing
         #expect(HostStore(defaults: defaults).hosts.isEmpty)
     }
 
+    private func appsFolder() -> URL {
+        FileManager.default.temporaryDirectory.appending(path: "delos-apps-\(UUID().uuidString)", directoryHint: .isDirectory)
+    }
+
+    private static let games = [HostApp(id: 1, title: "Desktop"), HostApp(id: 7, title: "Hades", uuid: "U-7", isHDRSupported: true)]
+
+    /// Android `PcRepository.recentApps` reads the "applist" cache file, so a paired PC's games are there at launch.
+    @Test func aPairedPCsGameListComesBackAfterALaunch() throws {
+        let defaults = suite(), folder = appsFolder()
+        let store = HostStore(defaults: defaults, appsDirectory: folder)
+        let pin = HostPin(certificate: Data([1, 2, 3]), httpsPort: 47984)
+        store.store(try record(id: "6F9619FF-8B86-D011-B42D-00C04FC964FF", name: "Desk PC").paired(with: pin))
+        store.keepApps(Self.games, for: "6F9619FF-8B86-D011-B42D-00C04FC964FF")
+
+        #expect(HostStore(defaults: defaults, appsDirectory: folder).apps["6F9619FF-8B86-D011-B42D-00C04FC964FF"] == Self.games)
+        #expect(HostStore(defaults: suite(), appsDirectory: folder).apps.isEmpty)
+    }
+
+    @Test func unpairingOrRemovingAPCDropsItsKeptGameList() async throws {
+        let defaults = suite(), folder = appsFolder()
+        let store = HostStore(defaults: defaults, identities: Self.identities, appsDirectory: folder)
+        let pin = HostPin(certificate: Data([1, 2, 3]), httpsPort: 47984)
+        // The unpair request goes to a closed loopback port and fails at once
+        let closed = HostAddress(host: "127.0.0.1", port: 1)
+        store.store(try record(id: "AAAA", name: "Attic PC", address: closed).paired(with: pin).markedOffline())
+        store.store(try record(id: "BBBB", name: "Desk PC", address: closed).paired(with: pin).markedOffline())
+        store.keepApps(Self.games, for: "AAAA")
+        store.keepApps(Self.games, for: "BBBB")
+
+        await store.unpair("AAAA")
+        store.remove("BBBB")
+        #expect(store.apps.isEmpty)
+        // Paired again, neither brings the old list back
+        store.store(try record(id: "AAAA", name: "Attic PC").paired(with: pin))
+        store.store(try record(id: "BBBB", name: "Desk PC").paired(with: pin))
+        #expect(HostStore(defaults: defaults, appsDirectory: folder).apps.isEmpty)
+    }
+
     @Test func aPCThatIsNotOnlineOrNotPairedIsNotAskedToUnpair() async throws {
         let store = HostStore(defaults: suite())
         let pin = HostPin(certificate: Data([1, 2, 3]), httpsPort: 47984)

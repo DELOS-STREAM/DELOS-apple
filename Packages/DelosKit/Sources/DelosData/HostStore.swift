@@ -9,7 +9,9 @@ import Observation
 public final class HostStore {
     /// Every known PC, paired first, then by name.
     public private(set) var hosts: [HostRecord] = []
-    /// The apps of each PC as last loaded, by host id.
+    /// The apps of each PC as last loaded, by host id: a paired PC's list is kept on disk and comes back at launch, so the
+    /// start screen's card has its games before the library opens (Android `PcRepository.recentApps` reads the "applist"
+    /// cache file `ComputerManagerService.java:1001` writes).
     public internal(set) var apps: [String: [HostApp]] = [:]
     /// Called when a PC sent a game list that differs from the one kept before (the Top Shelf drops games it no longer lists).
     @ObservationIgnored public var appsChanged: (@MainActor (String, [HostApp]) -> Void)?
@@ -23,13 +25,25 @@ public final class HostStore {
     /// dropped: its answer was asked for under the old trust.
     @ObservationIgnored private var trustGenerations: [String: Int] = [:]
     @ObservationIgnored private let deviceName: String
+    @ObservationIgnored private let appsDirectory: URL
     private static let key = "hosts"
 
-    public init(defaults: UserDefaults = .standard, identities: ClientIdentityStore = ClientIdentityStore(), deviceName: String = "DELOS") {
+    /// - Parameter appsDirectory: where the paired PCs' game lists are kept (nil: ``defaultAppsDirectory``).
+    public init(defaults: UserDefaults = .standard, identities: ClientIdentityStore = ClientIdentityStore(), deviceName: String = "DELOS",
+                appsDirectory: URL? = nil) {
         self.defaults = defaults
         self.identities = identities
         self.deviceName = deviceName
+        self.appsDirectory = appsDirectory ?? Self.defaultAppsDirectory
         hosts = Self.load(defaults)
+        for record in hosts where record.pin != nil {
+            if let list = loadKeptApps(record.id) { apps[record.id] = list }
+        }
+    }
+
+    /// Caches/delos-app-lists, like Android's cache directory: a lost list is loaded again when the PC answers.
+    public static var defaultAppsDirectory: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "delos-app-lists", directoryHint: .isDirectory)
     }
 
     public var paired: [HostRecord] { hosts.filter { $0.pin != nil } }
@@ -154,7 +168,7 @@ public final class HostStore {
         guard let record = host(id) else { return }
         trustChanged(id)
         store(record.unpaired())
-        apps[id] = nil
+        forgetApps(id)
         if let address = record.activeAddress ?? record.localAddress { try? await client(address).unpair() }
     }
 
@@ -186,7 +200,7 @@ public final class HostStore {
         }
         trustChanged(id)
         if let current = host(id) { store(current.unpaired()) }
-        apps[id] = nil
+        forgetApps(id)
         return .unpaired
     }
 
@@ -247,10 +261,38 @@ public final class HostStore {
         let list = try await client(address).appList(pin: pin)
         // The apps of a PC that was unpaired meanwhile are not kept
         if trustGeneration(id) == generation, apps[id] != list {
-            apps[id] = list
+            keepApps(list, for: id)
             appsChanged?(id, list)
         }
         return list
+    }
+
+    /// Takes [list] as the PC's apps and keeps it on disk for the next launch (`ComputerManagerService.java:1001` writes the
+    /// "applist" cache file of DELOS for Android).
+    func keepApps(_ list: [HostApp], for id: String) {
+        apps[id] = list
+        guard let file = appsFile(id), let data = try? JSONEncoder().encode(list) else { return }
+        try? FileManager.default.createDirectory(at: appsDirectory, withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    /// Drops the PC's apps, here and on disk (unpaired or removed: its list was loaded under the old trust).
+    private func forgetApps(_ id: String) {
+        apps[id] = nil
+        if let file = appsFile(id) { try? FileManager.default.removeItem(at: file) }
+    }
+
+    /// The list kept for [id] (`PcRepository.loadCachedApps` of DELOS for Android); nil when there is none or it does not decode.
+    private func loadKeptApps(_ id: String) -> [HostApp]? {
+        guard let file = appsFile(id), let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode([HostApp].self, from: data)
+    }
+
+    /// The file of [id]'s list; the id comes from the PC, so it is percent-encoded to one safe file name
+    /// (`CacheHelper.requireSafeComponent` of DELOS for Android).
+    private func appsFile(_ id: String) -> URL? {
+        guard !id.isEmpty, let name = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+        return appsDirectory.appending(path: name + ".json", directoryHint: .notDirectory)
     }
 
     /// A client for a paired PC's requests (launch, resume, quit, box art).
@@ -269,7 +311,7 @@ public final class HostStore {
         guard host(id) != nil else { return }
         trustChanged(id)
         hosts.removeAll { $0.id == id }
-        apps[id] = nil
+        forgetApps(id)
         persist()
     }
 
