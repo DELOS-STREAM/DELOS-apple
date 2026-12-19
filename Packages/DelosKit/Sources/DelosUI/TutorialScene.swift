@@ -294,7 +294,8 @@ private struct TutorialInfoCard: View {
         }
         .padding(.horizontal, stage.px(16))
         .padding(.vertical, stage.px(8))
-        .background(GlassShape(Capsule(), tint: colors.surface3, role: .badge))
+        // A tag on the card's glass is a plain tint, never glass in glass (G1)
+        .background(Capsule().fill(colors.surface3.color))
     }
 }
 

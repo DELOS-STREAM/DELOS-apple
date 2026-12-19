@@ -1902,7 +1902,8 @@ element table lists every component's class):
 |---|---|---|
 | `control` | Small and pressable: icon circles, chips, small pills, the back button, small round buttons, tabs, key caps, text fields | Clear (the background shows through, with the system's lensing and highlights), the surface token at 65 % of its alpha over it, interactive on iPhone and iPad (it reacts to touch) |
 | `badge` | Small and only read: badges, status and info pills, the pills over cover art, the PIN boxes, page dots | Clear as `control`, not interactive |
-| `panel` | Large: hint bubbles, the help panel and docks, cards, dialogs, context menus and popovers, the side menu, sheets, the stream's panels and statistics, the PIN pad's body, the top navigation (`ChromeGlass`) | Regular (blurs what is behind it and adapts its shade to it, as the system's menus), the surface token at 70 %, not interactive: its text reads over a bright game background as over a dark one |
+| `panel` | Large, with text: hint bubbles, the help panel and docks, cards, dialogs, context menus and popovers, the side menu, sheets, the stream's panels and statistics, the PIN pad's body | Regular (blurs what is behind it and adapts its shade to it, as the system's menus), the surface token at 70 %, not interactive: its text reads over a bright game background as over a dark one |
+| `bar` | Large, the app's own bars (`ChromeGlass`): the top navigation, the volume dial's body | Regular, the surface token at only 10 %, interactive on iPhone and iPad: the background still shows through and refracts |
 | over the video (`glassOverMedia`) | Anything shown over the stream | Large: regular with the scrim token at 70 %. Small: clear tinted with the scrim token at 85 %, the picture showing through |
 
 The tint is a plain translucent fill over the glass, never the glass's own tint (`Glass.tint` turned the glass into a solid grey

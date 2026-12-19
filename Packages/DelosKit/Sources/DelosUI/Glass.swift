@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// What a glass surface is, by its size (owner, 2026-12-19; docs/DESIGN_SYSTEM.md "Glass on Apple"). A small element is clear,
-/// refracting glass; a large surface is the regular glass that blurs what is behind it, in the DELOS tint, as the system's own
-/// menus, so its text reads over any background. Each kind has one look, so the same kind of element looks the same everywhere
-/// (docs/ARCHITECTURE.md, "Glass").
+/// What a glass surface is, by its size (owner, 2026-12-19; DELOS for Android's docs/DESIGN_SYSTEM.md, rule G1 "Glass by size").
+/// A small element is clear, refracting glass; a large surface is the regular glass that blurs what is behind it, as the system's
+/// own menus: a panel in the DELOS tint, so its text reads over any background, the app's bars almost untinted. Each kind has one
+/// look, so the same kind of element looks the same everywhere (docs/ARCHITECTURE.md, "Glass").
 enum GlassRole {
     /// A small element to press or to focus: icon circles, chips, small pills, the back button, small round buttons, tabs, key
     /// caps, text fields. Clear glass that reacts to touch (`interactive`), tinted with the surface token.
@@ -11,10 +11,16 @@ enum GlassRole {
     /// A small element that is only read: badges, status and info pills, the pills over cover art, the PIN boxes, the page dots.
     /// Clear glass as ``control``, not interactive.
     case badge
-    /// A large surface: hint bubbles, the help panel and help dock, cards, dialogs, context menus and popovers, the side menu,
-    /// sheets, the stream's panels and stats, the PIN pad's body, the top navigation (``ChromeGlass``). Regular glass, not
-    /// interactive, with the surface token over it: the blur behind it and the tint keep its text legible.
+    /// A large surface with text to read: hint bubbles, the help panel and help dock, cards, dialogs, context menus and popovers,
+    /// the side menu, sheets, the stream's panels and stats, the PIN pad's body. Regular glass, not interactive, with the surface
+    /// token over it: the blur behind it and the tint keep its text legible.
     case panel
+    /// A large bar of the app's own (``ChromeGlass``: the top navigation, the volume dial's body): regular glass with almost no
+    /// tint, interactive on iPhone and iPad, so the background still shows through and refracts; its icons need no panel's tint.
+    case bar
+
+    /// A large surface: regular glass.
+    var large: Bool { self == .panel || self == .bar }
 }
 
 extension EnvironmentValues {
@@ -68,7 +74,7 @@ struct GlassShape<S: Shape>: View {
 
     @available(iOS 26, tvOS 26, macOS 26, *)
     private var look: (glass: Glass, fill: RGBA?) {
-        let large = role == .panel
+        let large = role.large
         // Small: clear glass, the background showing through with the system's lensing and highlights. Large: regular glass, which
         // blurs what is behind it and adapts its shade to it (clear glass does not), so its text reads over a bright game
         // background as over a dark one (owner, 2026-12-19: the hint and the help panel read poorly on clear glass)
@@ -76,19 +82,19 @@ struct GlassShape<S: Shape>: View {
         if overMedia {
             // Over the stream's video: the scrim token instead of the surface's, darker on the small glass, whose picture
             // shows through
-            let scrim = colors.scrim.opacity(tint.alpha * (share ?? GlassShare.overMedia(large: large)))
+            let scrim = colors.scrim.opacity(tint.alpha * (share ?? GlassShare.overMedia(role)))
             return (interactive(large ? base : base.tint(scrim.color)), large ? scrim : nil)
         }
         // The token's alpha is meant for a flat fill; glass has its own body, so it gets a share of it. The tint lies over the
         // glass as a plain translucent fill: as the glass's own tint (`Glass.tint`) it turned the glass into a solid grey plate
-        let share = self.share ?? GlassShare.surface(large: large)
+        let share = self.share ?? GlassShare.surface(role)
         return (interactive(base), share > 0 ? tint.opacity(tint.alpha * share) : nil)
     }
 
     @available(iOS 26, tvOS 26, macOS 26, *)
     private func interactive(_ glass: Glass) -> Glass {
         #if os(iOS)
-        role == .control ? glass.interactive() : glass
+        role == .control || role == .bar ? glass.interactive() : glass
         #else
         glass
         #endif
@@ -96,13 +102,20 @@ struct GlassShape<S: Shape>: View {
 }
 
 /// The share of a glass surface's tint token alpha that lies over the glass (the token's alpha is meant for a flat fill; glass
-/// has its own body), by the surface's size class.
+/// has its own body), by the surface's kind.
 enum GlassShare {
-    /// Over the app's backgrounds: on a large surface the regular glass's blur does part of the tint's work; the small clear
-    /// glass needs a denser tint for its label (owner, 2026-12-16: 0.55 / 0.4 left the text hard to read).
-    static func surface(large: Bool) -> Double { large ? 0.7 : 0.65 }
-    /// Over the stream's video, of the scrim token.
-    static func overMedia(large: Bool) -> Double { large ? 0.7 : 0.85 }
+    /// Over the app's backgrounds: on a panel the regular glass's blur does part of the tint's work; the small clear glass needs a
+    /// denser tint for its label (owner, 2026-12-16: 0.55 / 0.4 left the text hard to read); a bar keeps almost none, so it stays
+    /// see-through (lead, 2026-12-19: at 0.7 the top bar turned a heavy navy plate).
+    static func surface(_ role: GlassRole) -> Double {
+        switch role {
+        case .control, .badge: 0.65
+        case .panel: 0.7
+        case .bar: 0.1
+        }
+    }
+    /// Over the stream's video, of the scrim token: darker on the small clear glass, whose picture shows through.
+    static func overMedia(_ role: GlassRole) -> Double { role.large ? 0.7 : 0.85 }
 }
 
 extension RGBA {
@@ -141,8 +154,8 @@ struct CaretCardGlass<S: CaretCard>: View {
             ZStack {
                 GlassShape(shape.only(.body), tint: tint, role: .panel)
                 caret.fill(.regularMaterial)
-                caret.fill(overMedia ? colors.scrim.opacity(tint.alpha * GlassShare.overMedia(large: true)).color
-                                     : tint.opacity(tint.alpha * GlassShare.surface(large: true)).color)
+                caret.fill(overMedia ? colors.scrim.opacity(tint.alpha * GlassShare.overMedia(.panel)).color
+                                     : tint.opacity(tint.alpha * GlassShare.surface(.panel)).color)
             }
         } else {
             GlassShape(shape, tint: tint, role: .panel)
@@ -150,8 +163,8 @@ struct CaretCardGlass<S: CaretCard>: View {
     }
 }
 
-/// The glass of the app's own bars (the top navigation's pill) with its rim: a large surface (``GlassRole/panel``) and the
-/// line token's 1 px edge. The volume dial's body wears it too, so it reads as pronounced as the bar.
+/// The glass of the app's own bars (the top navigation's pill) with its rim: ``GlassRole/bar`` glass and the line token's 1 px
+/// edge. The volume dial's body wears it too, so it reads as pronounced as the bar.
 /// [tint] defaults to the surface token (the dial passes its palette's).
 struct ChromeGlass<S: InsettableShape>: View {
     let shape: S
@@ -165,7 +178,7 @@ struct ChromeGlass<S: InsettableShape>: View {
     }
 
     var body: some View {
-        GlassShape(shape, tint: tint ?? colors.surface, role: .panel)
+        GlassShape(shape, tint: tint ?? colors.surface, role: .bar)
             .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
     }
 }
