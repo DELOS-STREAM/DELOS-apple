@@ -44,7 +44,7 @@ struct StreamCamera: View {
                 }
                 .overlay { Capsule().stroke(focused ? colors.accent.color : .clear, lineWidth: stage.px(4)).padding(-stage.px(9)) }
                 .shadow(color: focused ? colors.accent.opacity(0.22).color : .clear, radius: stage.px(30))
-                .shadow(color: .black.opacity(0.55), radius: stage.px(20), y: stage.px(18))
+                .shadow(color: .black.opacity(0.28), radius: stage.px(20), y: stage.px(18))
                 .scaleEffect((focused ? 1.04 : 1) * (reduced ? 1 : Self.pulse(elapsed)), anchor: .topTrailing)
                 .animation(reduced ? nil : Motion.spring(Motion.focus), value: focused)
                 .animation(reduced ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.38), value: screenshot.saved)

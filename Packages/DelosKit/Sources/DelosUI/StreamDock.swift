@@ -578,6 +578,12 @@ private struct DockHead: View {
 /// The caption under the tiles: the complete help of the focused tile, centered, in a box as tall as three lines. A new text
 /// slides up 18 px out of a 6 px blur; it rises 20 px from 520 ms; while a popover is open it is gone.
 private struct DockCaption: View {
+    /// [text] with a number and the word after it joined by a no-break space ("60 fps", "4.85 ms", "30 %"), so a line never
+    /// ends on a number with its unit on the next line (owner, 2026-12-19).
+    static func unitsKept(_ text: String) -> String {
+        text.replacing(/(\d) (?=[\p{L}%])/) { "\($0.output.1)\u{00A0}" }
+    }
+
     let text: String
     let popOpen: Bool
     let t: Double
@@ -593,7 +599,7 @@ private struct DockCaption: View {
         let p = Motion.progress(t, delay: 520, duration: D.enter, Motion.easeOut)
         let leaving = Motion.progress(exitT, delay: 0, duration: D.leave, Motion.ease)
         ZStack {
-            Text(text)
+            Text(Self.unitsKept(text))
                 .font(DelosFonts.figtree(stage.tpx(M.captionSize), .medium))
                 .lineSpacing(stage.tpx(M.captionSize) * (M.captionLineHeight - 1.2))
                 .multilineTextAlignment(.center)
@@ -741,8 +747,9 @@ struct DockTile: View {
         }
         .animation(.easeOut(duration: Motion.fade / 1000), value: focused)
         .animation(.easeOut(duration: Motion.fade / 1000), value: on)
-        // 0 18 40 −14 black at rest; focused 0 26 56 −14 and the accent glow
-        .shadow(color: .black.opacity(focused ? 0.6 : 0.55), radius: stage.px(focused ? 28 : 20), y: stage.px(focused ? 26 : 18))
+        // 0 18 40 −14 black at rest; focused 0 26 56 −14 and the accent glow; half the prototype's opacity (owner, 2026-12-19:
+        // the full shadow was far too heavy under glass, G1)
+        .shadow(color: .black.opacity(focused ? 0.30 : 0.28), radius: stage.px(focused ? 28 : 20), y: stage.px(focused ? 26 : 18))
         .shadow(color: focused ? colors.accent.opacity(0.22).color : .clear, radius: stage.px(30))
         .animation(Motion.out(Motion.focus), value: focused)
     }
