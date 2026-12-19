@@ -45,8 +45,9 @@ struct GlassShape<S: Shape>: View {
     let shape: S
     let tint: RGBA
     let role: GlassRole
-    /// The share of the tint token's alpha the glass gets; nil: the role's. 1 keeps Android's fill color (the token's own
-    /// alpha) on the glass, for the surfaces whose color the Android screenshots fix (the circles, the profile chip).
+    /// The share of the tint's alpha the glass gets; nil: the one glass share (``GlassShare/tint``). Only for a colour that is not
+    /// the surface tint (an accent wash, the dark navy over cover art): 1 keeps that colour's own alpha. Never for the surface
+    /// tokens, whose share is the one for all glass (owner, 2026-12-19).
     let share: Double?
     @Environment(\.glassOverMedia) private var overMedia
     @Environment(\.glassFlat) private var flat
@@ -80,14 +81,13 @@ struct GlassShape<S: Shape>: View {
         // background as over a dark one (owner, 2026-12-19: the hint and the help panel read poorly on clear glass)
         let base: Glass = large ? .regular : .clear
         if overMedia {
-            // Over the stream's video: the scrim token instead of the surface's, dense on the small glass, whose picture shows
-            // through, light on the large glass, whose blur keeps the text readable
-            let scrim = colors.scrim.opacity(tint.alpha * (share ?? GlassShare.overMedia(role)))
+            // Over the stream's video: the scrim token instead of the surface's, at the same one share
+            let scrim = colors.scrim.opacity(tint.alpha * (share ?? GlassShare.tint))
             return (interactive(large ? base : base.tint(scrim.color)), large ? scrim : nil)
         }
         // The token's alpha is meant for a flat fill; glass has its own body, so it gets a share of it. The tint lies over the
         // glass as a plain translucent fill: as the glass's own tint (`Glass.tint`) it turned the glass into a solid grey plate
-        let share = self.share ?? GlassShare.surface(role)
+        let share = self.share ?? GlassShare.tint
         return (interactive(base), share > 0 ? tint.opacity(tint.alpha * share) : nil)
     }
 
@@ -101,15 +101,13 @@ struct GlassShape<S: Shape>: View {
     }
 }
 
-/// The share of a glass surface's tint token alpha that lies over the glass (the token's alpha is meant for a flat fill; glass
-/// has its own body), by the surface's kind.
+/// The share of the tint token's alpha that lies over the glass (the token's alpha is meant for a flat fill; glass has its own
+/// body): ONE light share for every glass element, small and large, over the app's backgrounds (the surface tokens) and over the
+/// stream's video (the scrim token) (owner, 2026-12-19: the small glass's 0.65 blue covered the Start screen's circles, the
+/// large glass's 0.7 made panels heavy plates; at 0.1 the large panels had almost no blue): 0.4, between the two (the owner's
+/// choice on the devices). A contrast problem moves this one value for all, never one element's.
 enum GlassShare {
-    /// Over the app's backgrounds: the small clear glass needs a dense tint for its label (owner, 2026-12-16: 0.55 / 0.4 left the
-    /// text hard to read); large glass only a light one, its blur is what makes it readable (owner, 2026-12-19: panels at 0.7
-    /// looked like heavy plates).
-    static func surface(_ role: GlassRole) -> Double { role.large ? 0.1 : 0.65 }
-    /// Over the stream's video, of the scrim token: dense on the small clear glass, light on the large glass.
-    static func overMedia(_ role: GlassRole) -> Double { role.large ? 0.1 : 0.85 }
+    static let tint = 0.4
 }
 
 extension RGBA {
@@ -148,8 +146,8 @@ struct CaretCardGlass<S: CaretCard>: View {
             ZStack {
                 GlassShape(shape.only(.body), tint: tint, role: .panel)
                 caret.fill(.regularMaterial)
-                caret.fill(overMedia ? colors.scrim.opacity(tint.alpha * GlassShare.overMedia(.panel)).color
-                                     : tint.opacity(tint.alpha * GlassShare.surface(.panel)).color)
+                let fill = overMedia ? colors.scrim : tint
+                caret.fill(fill.opacity(fill.alpha * GlassShare.tint).color)
             }
         } else {
             GlassShape(shape, tint: tint, role: .panel)

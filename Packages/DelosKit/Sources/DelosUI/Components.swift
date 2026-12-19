@@ -152,9 +152,9 @@ struct CircleItem: View {
             if let avatar {
                 AvatarBadge(avatar: avatar, size: side, iconSize: iconSize)
             } else {
-                // `glass(colors.surface2)` on Android: the surface token over a blurred background; here Liquid Glass tinted
-                // with the token at its whole alpha, so the disc keeps Android's color
-                GlassShape(Circle(), tint: colors.surface2, share: 1)
+                // `glass(colors.surface2)` on Android: the surface token over a blurred background; here Liquid Glass with the one
+                // light glass tint (owner, 2026-12-19: the token at its whole alpha covered the circles)
+                GlassShape(Circle(), tint: colors.surface2)
                     .overlay(Circle().strokeBorder(colors.line.color, lineWidth: stage.px(1)))
                 SymbolView(symbol: icon, size: iconSize, color: colors.text, filled: focused)
             }

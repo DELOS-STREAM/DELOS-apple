@@ -28,7 +28,7 @@ struct NetworkWarningPill: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, stage.px(24))
         .frame(height: stage.px(56))
-        .background { GlassShape(Capsule(), tint: colors.surface, role: .badge, share: 0.45) }
+        .background { GlassShape(Capsule(), tint: colors.surface, role: .badge) }
         .overlay {
             Capsule().stroke(
                 colors.line.color.mix(with: problem == .noRoute ? Self.bad : Self.warning, by: 0.36),
