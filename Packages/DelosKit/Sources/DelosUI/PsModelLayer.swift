@@ -47,7 +47,6 @@ struct PsModelLayer: View {
         .background {
             GlassShape(shape, tint: colors.surface, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-                .background { shape.fill(.black.opacity(0.7)).padding(stage.px(30)).blur(radius: stage.px(50)).offset(y: stage.px(40)) }
                 .contentShape(shape)
                 .onTapGesture {}
         }

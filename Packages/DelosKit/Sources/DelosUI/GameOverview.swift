@@ -1038,7 +1038,7 @@ struct OverviewCard: View {
             }
             shape.strokeBorder(Color.white.opacity(0.1), lineWidth: stage.px(1))
         }
-        .shadow(color: .black.opacity(0.4), radius: stage.px(40), y: stage.px(30))
+        // No drop shadow: the glass's edge and rim set it apart, as every large glass surface (G1)
     }
 }
 

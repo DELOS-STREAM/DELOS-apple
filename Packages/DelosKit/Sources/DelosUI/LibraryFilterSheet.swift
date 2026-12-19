@@ -171,8 +171,6 @@ struct LibraryFilterSheet: View {
         .background {
             GlassShape(shape, tint: colors.surface3, role: .panel)
                 .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
-                // box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .7), like the dialogs
-                .background { shape.fill(.black.opacity(0.7)).padding(stage.px(30)).blur(radius: stage.px(50)).offset(y: stage.px(40)) }
                 // A tap on the panel stays on it; a tap beside it reaches the scrim
                 .contentShape(shape)
                 .onTapGesture {}

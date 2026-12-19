@@ -79,7 +79,7 @@ struct ContextMenuLayer: View {
 }
 
 /// The card's glass with its caret: Liquid Glass in the card's rounded body, the caret in the glass's blur and tint, a white
-/// sheen from the top, a 1 px rim and the soft shadow (`0 40px 90px -20px`).
+/// sheen from the top and a 1 px rim; no drop shadow (G1).
 private struct CardGlass: View {
     let side: CaretSide
     let caret: Double
@@ -109,7 +109,7 @@ private struct CardGlass: View {
                     }
                     .allowsHitTesting(false)
             }
-            .background { shape.fill(.black.opacity(0.66)).blur(radius: stage.px(45)).offset(y: stage.px(40)).padding(stage.px(20)) }
+            // No drop shadow: the glass's edge and rim set it apart, as every large glass surface (G1)
             // Taps on the card (between the rows) stay on it; a tap beside it reaches the scrim
             .contentShape(shape)
             .onTapGesture {}

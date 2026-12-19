@@ -5,7 +5,7 @@ import UIKit
 #endif
 
 /// The card of a popover: Liquid Glass in the card's rounded body, its caret in the glass's blur and tint (``CaretCardGlass``; the
-/// stream menu's material: the glass panel role), a pale sheen from the top, a 1 px rim and the soft shadow (`0 40px 90px -20px`).
+/// stream menu's material: the glass panel role), a pale sheen from the top and a 1 px rim; no drop shadow (G1).
 /// The stream menu's popover and the popovers of the settings rows share it. [blurred]: a card over the rows of a list also blurs
 /// what is behind it where the glass does not (before iOS 26, a material), and dims it a little so its values keep their contrast.
 struct PopoverGlass<S: CaretCard>: View {
@@ -35,7 +35,6 @@ struct PopoverGlass<S: CaretCard>: View {
             .allowsHitTesting(false)
         }
         .overlay { shape.stroke(.white.opacity(0.11), lineWidth: stage.px(1)) }
-        .background { shape.fill(.black.opacity(0.62)).blur(radius: stage.px(45)).offset(y: stage.px(40)).padding(stage.px(20)) }
     }
 }
 
