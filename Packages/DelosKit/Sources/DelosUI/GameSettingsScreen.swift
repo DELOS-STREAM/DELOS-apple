@@ -51,6 +51,8 @@ struct GameSettingsScreen: View {
     }
 
     @State private var tab = SettingsTab.stream
+    /// The content's turn to the selected [tab] (L16, ``TabTurn``): the header follows [tab] at once, the list and its help ``TabTurn/shown``.
+    @State private var turn = TabTurn(SettingsTab.stream)
     @State private var heroBlur: Int
     private var rows: [SettingRow] { model.rows(tab, compact: stage.compact) }
     private var focusedRow: SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
@@ -64,9 +66,10 @@ struct GameSettingsScreen: View {
         // GameSettingsScreen.kt:118-139: the shown tab's rows once, and every tab's custom count for its badge.
         // A stored GPU measurement redraws the rows (GpuFitRunner)
         let _ = GpuFitRunner.shared.revision
-        let current = tab
+        // The header follows the selected tab at once, the content (rows, help) the one it shows (``TabTurn``)
+        let current = turn.shown
         let rows = model.rows(current, compact: compact)
-        let focusedRow = rows.first { focus.focused == AnyHashable($0.id) }
+        let focusedRow = current == tab ? rows.first { focus.focused == AnyHashable($0.id) } : nil
         let count = model.overrides.count
         let counts = model.customCounts
         // One header row on the banner (``SettingsHeader``: the name, the tabs and Reset all as a circle); compact: the list at full
@@ -85,13 +88,13 @@ struct GameSettingsScreen: View {
             // tabs with their custom counts and Reset all as a circle, its accent badge the count of custom settings
             SettingsHeader(
                 tabs: GameSettingsModel.tabs.enumerated().map { index, tab in TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index]) },
-                selected: current, focus: focus, focusID: { "game-tab-\($0)" }, height: GameSettingsLayout.headHeight(stage),
+                selected: tab, focus: focus, focusID: { "game-tab-\($0)" }, height: GameSettingsLayout.headHeight(stage),
                 titleKeeps: GameSettingsLayout.titleMin, buttonLit: focus.focused == AnyHashable(Self.resetAllID),
                 // Choosing a tab moves the focus silently into its rows, as in Settings (Android `selectTab`)
                 onSelect: { next in select(next, sound: .select, intoRows: true) },
                 title: { title }, button: { resetCircle(count: count, size: SettingsLayout.searchSize(stage)) })
                 .offset(y: stage.px(headTop))
-            // The content under the header row switches the tab with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
+            // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
             ZStack(alignment: .topLeading) {
                 if compact, SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside {
                     // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
@@ -136,7 +139,9 @@ struct GameSettingsScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .tabSwipe { select(GameSettingsModel.step(tab, by: $0), sound: .tab) }
+            .tabSwipe(turn: turn, selected: tab, place: { GameSettingsModel.tabs.firstIndex(of: $0) ?? 0 }, count: GameSettingsModel.tabs.count) {
+                select(GameSettingsModel.step(tab, by: $0), sound: .tab)
+            }
             .padding(.top, stage.px(listTop))
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(

@@ -38,6 +38,8 @@ struct SettingsScreen: View {
     @Environment(Layers.self) private var layers: Layers?
     @State private var form: StreamSettingsForm
     @State private var tab: SettingsTab
+    /// The content's turn to the selected [tab] (L16, ``TabTurn``): the header follows [tab] at once, the list and its help ``TabTurn/shown``.
+    @State private var turn: TabTurn<SettingsTab>
     /// The popover that is open on a row (its options, or its slider), and the focus inside the options.
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
@@ -72,7 +74,9 @@ struct SettingsScreen: View {
         self.navigator = navigator
         self.feedback = feedback
         self.actions = actions
-        _tab = State(initialValue: SettingsSession.shared.opening(tab))
+        let opening = SettingsSession.shared.opening(tab)
+        _tab = State(initialValue: opening)
+        _turn = State(initialValue: TabTurn(opening))
         _form = State(initialValue: StreamSettingsForm(settings: StreamSettingsStore().load(profile: profileID), device: .current))
     }
 
@@ -186,6 +190,8 @@ struct SettingsScreen: View {
             + SettingsTab.availableCases.flatMap { catalogRows(for: $0) }
     }
     private var focusedRow: SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
+    /// The focused row of the content that is drawn (``TabTurn/shown``): its help leaves with the old tab's content.
+    private var shownRow: SettingRow? { turn.shown == tab ? focusedRow : nil }
 
     static let searchID = "settings-search"
 
@@ -276,19 +282,19 @@ struct SettingsScreen: View {
                 if SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside {
                     HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
                         list.environment(\.rowValueUnder, true)
-                        DescriptionPanel(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
+                        DescriptionPanel(tab: turn.shown, row: shownRow, appearance: appearance, ambient: form.settings.ambientSettings)
                             .frame(width: stage.px(SettingsFit.panelWidth(stage)))
                     }
                     .padding(.leading, stage.px(left))
                     .padding(.trailing, stage.px(right))
                     .tvFocusSection()
-                    .tabSwipe(onStep: swipeTab)
+                    .tabSwipe(turn: turn, selected: tab, place: Self.place, count: SettingsTab.availableCases.count, onStep: swipeTab)
                     .padding(.top, stage.px(listTop))
                     .padding(.bottom, stage.px(bottom))
                 } else {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
                     list
-                    CompactHelpDock(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
+                    CompactHelpDock(tab: turn.shown, row: shownRow, appearance: appearance, ambient: form.settings.ambientSettings)
                         .frame(height: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
@@ -296,14 +302,14 @@ struct SettingsScreen: View {
                 .padding(.leading, stage.px(left))
                 .padding(.trailing, stage.px(right))
                 .tvFocusSection()
-                .tabSwipe(onStep: swipeTab)
+                .tabSwipe(turn: turn, selected: tab, place: Self.place, count: SettingsTab.availableCases.count, onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
                 }
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
                     list
-                    DescriptionPanel(tab: tab, row: focusedRow, appearance: appearance, ambient: form.settings.ambientSettings)
+                    DescriptionPanel(tab: turn.shown, row: shownRow, appearance: appearance, ambient: form.settings.ambientSettings)
                         .frame(width: stage.px(SettingsFit.widePanel(stage)))
                 }
                 .padding(.leading, stage.px(left))
@@ -311,8 +317,8 @@ struct SettingsScreen: View {
                 // tvOS: the list and its help span the stage as one focus section, so Down from any tab, also one above the
                 // help, lands on the list's nearest row, as on an Android TV
                 .tvFocusSection()
-                // The content under the header switches the tab with a horizontal swipe (L16, ``TabSwipe``)
-                .tabSwipe(onStep: swipeTab)
+                // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``)
+                .tabSwipe(turn: turn, selected: tab, place: Self.place, count: SettingsTab.availableCases.count, onStep: swipeTab)
                 .padding(.top, stage.px(listTop))
                 .padding(.bottom, stage.px(bottom))
             }
@@ -329,6 +335,9 @@ struct SettingsScreen: View {
         (lastRow.flatMap { id in rows.contains { $0.id == id } ? id : nil } ?? rows.first?.id).map { AnyHashable($0) }
     }
 
+    /// A tab's place in the row (``TabTurn``).
+    private static func place(_ tab: SettingsTab) -> Int { SettingsTab.availableCases.firstIndex(of: tab) ?? 0 }
+
     /// A tab swipe's step (``TabSwipe``): the same as L1 / R1.
     private func swipeTab(_ dir: Int) { select(tab.step(dir), sound: .tab) }
 
@@ -337,7 +346,7 @@ struct SettingsScreen: View {
 
     private var list: some View {
         // Worked out once per body: each row of the ForEach used to build the tab's whole list again for its section check
-        let rows = self.rows
+        let rows = self.rows(for: turn.shown)
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -365,7 +374,7 @@ struct SettingsScreen: View {
                 GeometryReader { proxy in
                     let anchor = (focus.focused as? String).flatMap { anchors[$0] }
                     SettingsFocusPlate(anchor: anchor, in: proxy)
-                        .id(tab)
+                        .id(turn.shown)
                 }
             }
             // Room for the focused row's scale and glow, which the scroll view would cut
@@ -376,10 +385,10 @@ struct SettingsScreen: View {
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
             // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`)
             .entranceScope()
-            .id(tab)
+            .id(turn.shown)
         }
         .settingsListScroll(
-            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(tab),
+            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
         .frame(maxWidth: .infinity)

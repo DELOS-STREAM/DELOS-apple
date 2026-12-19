@@ -22,6 +22,8 @@ struct PlayStationSettingsScreen: View {
     @State private var store: Store
     private var settings: PlayStationSettings { store.settings }
     @State private var tab = 0
+    /// The content's turn to the selected [tab] (L16, ``TabTurn``): the header follows [tab] at once, the list and its help ``TabTurn/shown``.
+    @State private var turn = TabTurn(0)
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
     /// Internet play is on: switched on with a PSN sign-in kept (``PSNTokenStore``); follows its changes.
@@ -68,6 +70,7 @@ struct PlayStationSettingsScreen: View {
         if let back = Self.returnTo {
             Self.returnTo = nil
             _tab = State(wrappedValue: back.tab)
+            _turn = State(wrappedValue: TabTurn(back.tab))
             _startRow = State(wrappedValue: back.row)
         }
     }
@@ -180,8 +183,8 @@ struct PlayStationSettingsScreen: View {
             }
             .frame(width: stage.px(stage.width - left - right), height: stage.px(stage.height - top - bottom))
             .tvFocusSection(alignment: .leading)
-            // The content under the header switches the tab with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
-            .tabSwipe { select(tab + $0) }
+            // The content under the header turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
+            .tabSwipe(turn: turn, selected: tab, place: { $0 }, count: tabs.count) { select(tab + $0) }
             .offset(x: stage.px(left), y: stage.px(top))
             if let popup, let row = rows.first(where: { $0.id == popup.id }) {
                 RowPopover(
@@ -194,7 +197,7 @@ struct PlayStationSettingsScreen: View {
         // Worked out once per body; a heading opens each section (PsSettingsScreen.kt:160-166). The list is Settings' own
         // (`SettingRowList` on Android, PsSettingsScreen.kt:160-170): one plate glides between the rows, the same padding, fades
         // and scroll margins; the rows report their frames in the content, where the scroll reads them
-        let rows = self.rows
+        let rows = self.rows(tab: turn.shown)
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -219,7 +222,7 @@ struct PlayStationSettingsScreen: View {
                 GeometryReader { proxy in
                     let anchor = (focus.focused as? String).flatMap { anchors[$0] }
                     SettingsFocusPlate(anchor: anchor, in: proxy)
-                        .id(tab)
+                        .id(turn.shown)
                 }
             }
             // Room for the focused row's scale and glow, which the scroll view would cut
@@ -230,10 +233,10 @@ struct PlayStationSettingsScreen: View {
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
             // A tab that is switched starts a new entrance
             .entranceScope()
-            .id(tab)
+            .id(turn.shown)
         }
         .settingsListScroll(
-            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(tab),
+            focus: focus, contains: { id in rows.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact)
         .frame(maxWidth: .infinity)
@@ -257,8 +260,10 @@ struct PlayStationSettingsScreen: View {
         }
     }
     private var helpRow: SettingRow {
-        focused ?? SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[tab].icon ?? "",
-                              label: tabs[tab].label, value: .toggle(false), help: L("ps_settings_note"))
+        // The content that is drawn (``TabTurn/shown``): the help leaves with the old tab's content
+        let shown = min(turn.shown, tabs.count - 1)
+        return (turn.shown == tab ? focused : nil) ?? SettingRow(id: "ps-tab-help", tab: .stream, section: "", icon: tabs[shown].icon ?? "",
+                              label: tabs[shown].label, value: .toggle(false), help: L("ps_settings_note"))
     }
     private func select(_ value: Int) {
         let next = (value + tabs.count) % tabs.count

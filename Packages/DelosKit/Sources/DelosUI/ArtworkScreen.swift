@@ -299,6 +299,10 @@ private struct ArtworkContent: View, Equatable {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @State private var model: ArtworkModel
+    /// The selected kind (the tab strip, L1 / R1, taps) and the grid's turn to it (L16, ``TabTurn``): the model, its grid and what it
+    /// loads take the kind the turn shows, so the old grid leaves before the new one comes in.
+    @State private var selected = ArtworkTab.cover
+    @State private var turn = TabTurn(ArtworkTab.cover)
     /// The Search pill's width (stage px), for the room the game chip gives up while it has the focus.
     @State private var searchWidth = 0.0
     /// The compact tab row's x (stage px), for the game chip that takes the rest of the first row.
@@ -331,6 +335,7 @@ private struct ArtworkContent: View, Equatable {
         .modifier(ArtworkArtMotion(model: model))
         .task { await model.lookup { error in report(error) } }
         .task(id: model.loadKey) { await model.load() }
+        .onChange(of: turn.shown) { _, now in model.tab = now }
         .task(id: actions.artwork.version) { await model.refresh() }
         .onChange(of: model.readyKey) { _, now in
             if now.hasPrefix("ready") { focus.focus(model.initialTile()) }
@@ -380,7 +385,7 @@ private struct ArtworkContent: View, Equatable {
             // their labels and scroll; only a room too narrow for three of them shows icons (SettingsHeaderLayout)
             let tabs = ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }
             TabRow(
-                tabs: tabs, selected: model.tab, focus: focus, focusID: ArtworkScreen.tabID,
+                tabs: tabs, selected: selected, focus: focus, focusID: ArtworkScreen.tabID,
                 collapse: SettingsHeaderLayout.collapses(stage, room: contentWidth - 24 - ArtworkLayout.chipMin, tabs: tabs, labelWidths: tabLabelWidths),
                 left: margin + ArtworkLayout.chipMin + 24, right: stage.width - margin,
                 centred: false, onPlace: { tabsX = $0.x }) { select($0, sound: .select) }
@@ -403,7 +408,8 @@ private struct ArtworkContent: View, Equatable {
             compact: ArtworkCompactGrid(grid: grid, viewport: viewport),
             onReset: resetFilters, onChange: openSheet)
             .frame(width: stage.px(stage.width), height: stage.px(max(viewport - ArtworkLayout.gridInset, 0)))
-            .tabSwipe(canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
+            .tabSwipe(turn: turn, selected: selected, place: Self.place, count: ArtworkTab.allCases.count,
+                      canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
             .offset(y: stage.px(gridY + ArtworkLayout.gridInset))
         if info {
             ArtworkInfoStrip(model: model, focus: focus)
@@ -492,7 +498,7 @@ private struct ArtworkContent: View, Equatable {
             .offset(x: stage.px(left), y: stage.px(104 + top))
             // The tabs end exactly at the content's right edge, on every stage width
             TabRow(
-                tabs: ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }, selected: model.tab, focus: focus,
+                tabs: ArtworkTab.allCases.map { TabSpec(id: $0, icon: $0.icon, label: $0.label) }, selected: selected, focus: focus,
                 focusID: ArtworkScreen.tabID, left: left, right: stage.width - right, centred: false) { select($0, sound: .select) }
                 .frame(height: stage.px(66))
                 .tvFocusSection()
@@ -518,7 +524,8 @@ private struct ArtworkContent: View, Equatable {
                     onReset: resetFilters, onChange: openSheet)
                     .frame(maxHeight: .infinity)
                     // A horizontal swipe over the grid switches the kind (L16, ``TabSwipe``), as L1 / R1 do
-                    .tabSwipe(canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
+                    .tabSwipe(turn: turn, selected: selected, place: Self.place, count: ArtworkTab.allCases.count,
+                      canStep: { _ in !model.sheetOpen }, onStep: swipeTab)
                 ArtworkInfoStrip(model: model, focus: focus)
                     .padding(.horizontal, stage.px(left))
                     .padding(.trailing, stage.px(right - left))
@@ -569,13 +576,16 @@ private struct ArtworkContent: View, Equatable {
     // MARK: Input
 
     /// A tab swipe's step (``TabSwipe``): L1 / R1's.
-    private func swipeTab(_ dir: Int) { select(model.tab.step(dir), sound: .move) }
+    private func swipeTab(_ dir: Int) { select(selected.step(dir), sound: .move) }
+
+    /// A kind's place in the row (``TabTurn``).
+    private static func place(_ tab: ArtworkTab) -> Int { ArtworkTab.allCases.firstIndex(of: tab) ?? 0 }
 
     private func select(_ next: ArtworkTab, sound: Cue) {
-        guard next != model.tab else { return }
+        guard next != selected else { return }
         actions.layers.feedback?.play(.tab)
         if model.sheetOpen { model.sheetOpen = false }
-        model.tab = next
+        selected = next
     }
 
     private func search() {
@@ -612,7 +622,7 @@ private struct ArtworkContent: View, Equatable {
         let feedback = actions.layers.feedback
         let action = ArtworkCommand.route(command, sheetOpen: model.sheetOpen, toastOwnsY: actions.toasts.current?.action != nil)
         switch action {
-        case .tab(let step): select(model.tab.step(step), sound: .move)
+        case .tab(let step): select(selected.step(step), sound: .move)
         case .search: search()
         case .openSheet: openSheet()
         case .closeSheet: closeSheet()
