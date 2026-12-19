@@ -2836,7 +2836,10 @@ A layer effect cannot draw a scroll view (AppKit and UIKit draw it) nor a long s
 `scrollEdgeFade` hands the fade to its content (`EnvironmentValues.scrollDissolve`) and each item dissolves itself where it
 lies in a strip: every `FocusItem`, with 60 px of layer for its ring and glow (`EdgeDissolve.focusRoom`), and content that is
 not focusable by `edgeDissolveItem` (section headings, help text, the PIN step, benchmark rows); a `FocusScroll` dissolves its
-short content as one (the artwork grid, which may be long, per tile). An item outside the strips gets no layer, and a layer
+short content as one (the artwork grid, which may be long, per tile), and a `TabRow` its tabs with the selected tab's pill (touch
+tabs are plain buttons, no `FocusItem`). Whatever is visible in a dissolving scroll view and is no dissolve item only fades, never
+blurs. Every pass of `delosEdgeDissolve` is built by `EdgeDissolve.shader`, so no call disagrees with the Metal function's
+arguments. An item outside the strips gets no layer, and a layer
 is drawn again only when its content changes (a scroll, an animation), not at rest. Off, Low Power Mode and reduced motion
 (the profile's Animations or the system's Reduce Motion) draw the plain fade (`EdgeDissolve.sigma`). Apple TV dissolves and
 offers the Edge blur row as the iPad does: Android's TV keeps the plain fade because its boxes are slow, an Apple TV is not

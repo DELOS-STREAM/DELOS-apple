@@ -30,6 +30,15 @@ enum EdgeDissolve {
         guard !lowPower, !reducedMotion else { return 0 }
         return setting.sigma
     }
+
+    /// One pass of `delosEdgeDissolve` (EdgeDissolve.metal), its arguments in the shader's order: the one place they are listed,
+    /// so a pass and the idle shader never disagree with the function.
+    static func shader(dir: CGPoint, horizontal: Bool, origin: Double, start: Shader.Argument, end: Shader.Argument,
+                       startSigma: Double, endSigma: Double, pixel: Double) -> Shader
+    {
+        ShaderLibrary.bundle(.module).delosEdgeDissolve(
+            .float2(dir), .float(horizontal ? 0 : 1), .float(origin), start, end, .float(startSigma), .float(endSigma), .float(pixel))
+    }
 }
 
 extension EnvironmentValues {
@@ -142,9 +151,8 @@ struct FadeDissolve: Equatable {
         guard strips.start.map(overlaps) == true || strips.end.map(overlaps) == true else { return nil }
         let horizontal = axis == .horizontal
         func pass(_ dir: CGPoint) -> Shader {
-            ShaderLibrary.bundle(.module).delosEdgeDissolve(
-                .float2(dir), .float(horizontal ? 0 : 1), .float(origin), strips.start?.shaderValue ?? DissolveStrip.none,
-                strips.end?.shaderValue ?? DissolveStrip.none, .float(startSigma), .float(endSigma), .float(pixel))
+            EdgeDissolve.shader(dir: dir, horizontal: horizontal, origin: origin, start: strips.start?.shaderValue ?? DissolveStrip.none,
+                                end: strips.end?.shaderValue ?? DissolveStrip.none, startSigma: startSigma, endSigma: endSigma, pixel: pixel)
         }
         return (pass(horizontal ? CGPoint(x: 0, y: 1) : CGPoint(x: 1, y: 0)), pass(horizontal ? CGPoint(x: 1, y: 0) : CGPoint(x: 0, y: 1)),
                 (EdgeDissolve.reach * reachSigma).rounded(.up))
@@ -242,8 +250,8 @@ private extension VisualEffect {
     /// The two passes of the dissolve, or nothing ([passes] nil: no layer).
     func dissolved(_ passes: (across: Shader, along: Shader, reach: Double)?) -> some VisualEffect {
         let reach = passes?.reach ?? 0, offset = CGSize(width: reach, height: reach)
-        let idle = ShaderLibrary.bundle(.module).delosEdgeDissolve(
-            .float2(0, 0), .float(0), .float(0), DissolveStrip.none, DissolveStrip.none, .float(0), .float(1))
+        let idle = EdgeDissolve.shader(dir: .zero, horizontal: true, origin: 0, start: DissolveStrip.none, end: DissolveStrip.none,
+                                       startSigma: 0, endSigma: 0, pixel: 1)
         return layerEffect(passes?.across ?? idle, maxSampleOffset: offset, isEnabled: passes != nil)
             .layerEffect(passes?.along ?? idle, maxSampleOffset: offset, isEnabled: passes != nil)
     }

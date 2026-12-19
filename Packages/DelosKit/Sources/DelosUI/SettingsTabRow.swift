@@ -77,6 +77,9 @@ struct TabRow<ID: Hashable>: View {
             }
         }
         .fixedSize()
+        // In a scrolling row's faded edges the tabs and the selected tab's pill dissolve as one (``EdgeDissolve``): a touch tab is
+        // no ``FocusItem``, which would dissolve itself, and the pill lies behind the tabs
+        .edgeDissolveItem(room: EdgeDissolve.focusRoom)
         // An anchored row measures itself with ``measuringRow`` in either form, so its form never flips with the measurement
         .onGeometryChange(for: Double.self) { $0.size.width } action: { if !anchored { natural = $0 } }
         #if os(tvOS)
@@ -105,8 +108,9 @@ struct TabRow<ID: Hashable>: View {
                 anchoredRow(width: stage.px(placement.width))
                     .offset(x: stage.px(placement.x))
             } else if placement.scrolls {
-                // Fading at the edge that has more tabs behind it, fade and blur coming and going animated (`tabScroll`); the selected tab is brought into
-                // view (Android `TabPill`'s bringIntoView), so L1 / R1 never select a tab out of sight
+                // Fading and dissolving at the edge that has more tabs behind it, thinning out with the scroll left to that end
+                // (`tabScroll`); the selected tab is brought into view (Android `TabPill`'s bringIntoView), so L1 / R1 never select
+                // a tab out of sight
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) { row }
                         .scrollEdgeFade(.horizontal, .tabs, growth: .row)
@@ -143,6 +147,10 @@ struct TabRow<ID: Hashable>: View {
                     }
                     .coordinateSpace(.named(TabRowLayout.anchoredSpace))
                 }
+                // The tabs and the pill dissolve in the row's faded edges as one, as the scrolling row's do; at their own size, never
+                // squeezed by the dissolve's room
+                .fixedSize()
+                .edgeDissolveItem(room: EdgeDissolve.focusRoom)
             }
             .anchoredRow(anchor, position: $position)
             .scrollEdgeFade(.horizontal, .tabs, growth: .row)
