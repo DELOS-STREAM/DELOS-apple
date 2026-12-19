@@ -136,7 +136,8 @@ struct CircleItem: View {
             // one slides down by ``CircleRowLayout/labelSlide`` to the focus air (Android Controls.kt `CircleItem`, L11)
             VStack(spacing: stage.px(labelGap ?? CircleRowLayout.labelGap(side))) {
                 circle(side: side, iconSize: iconSize, badgeScale: k)
-                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit)
+                CircleItemText(label: label, meta: meta, metaDot: metaDot, big: big, beside: false, lit: lit,
+                               width: max(width ?? CircleRowLayout.itemWidth, side))
                     .labelSlide(focused, distance: CircleRowLayout.labelSlide)
             }
             .frame(width: stage.px(max(width ?? CircleRowLayout.itemWidth, side)))
@@ -201,8 +202,9 @@ struct CircleItem: View {
 }
 
 /// A ``CircleItem``'s label and status line ([meta] with its [metaDot]; Android `CircleItemText`): under the circle, centred in
-/// the item's width, or [beside] it, start-aligned and at most ``CircleRowLayout/besideText`` wide. [lit]: focused or selected.
-/// Also measured as it is drawn by the start screen's fit (``StartFit``).
+/// the item's [width] (stage px), or [beside] it, start-aligned and at most ``CircleRowLayout/besideText`` wide. [lit]: focused or
+/// selected. A full-size label breaks at spaces and after hyphens only (``LabelWrap``). Also measured as it is drawn by the start
+/// screen's fit (``StartFit``).
 struct CircleItemText: View {
     let label: String
     var meta: String?
@@ -210,6 +212,7 @@ struct CircleItemText: View {
     var big = true
     var beside = false
     var lit = false
+    var width: Double = CircleRowLayout.itemWidth
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
@@ -218,7 +221,8 @@ struct CircleItemText: View {
         if beside {
             CappedWidth(max: stage.px(CircleRowLayout.besideText)) {
                 VStack(alignment: .leading, spacing: stage.px(8)) {
-                    labelText.multilineTextAlignment(.leading).lineLimit(CircleRowLayout.labelLines).truncationMode(.tail)
+                    labelText(wrapped: CircleRowLayout.besideText).multilineTextAlignment(.leading).lineLimit(CircleRowLayout.labelLines)
+                        .truncationMode(.tail)
                     if let meta {
                         HStack(alignment: .center, spacing: stage.px(8)) {
                             if let metaDot { Circle().fill(metaDot.color).frame(width: stage.px(12), height: stage.px(12)) }
@@ -233,8 +237,10 @@ struct CircleItemText: View {
             }
         } else {
             VStack(spacing: stage.px(8)) {
-                // Full size: two lines broken between words, an ellipsis where even they are too short (Android CircleItemText)
-                labelText.multilineTextAlignment(.center).lineLimit(stage.compact ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
+                // Full size: two lines of the item's width broken at spaces and hyphens only, an ellipsis where even they are too
+                // short (Android CircleItemText)
+                labelText(wrapped: stage.compact ? nil : width).multilineTextAlignment(.center)
+                    .lineLimit(stage.compact ? 1 : CircleRowLayout.labelLines).truncationMode(.tail)
                 if let meta {
                     HStack(alignment: .top, spacing: stage.px(8)) {
                         // On the first line's middle, also when two lines are reserved
@@ -251,9 +257,18 @@ struct CircleItemText: View {
         }
     }
 
-    private var labelText: some View {
-        Text(label)
-            .font(DelosFonts.figtree(stage.tpx(28), .semibold))
+    /// The label, broken into its lines [wrapped] stage px wide (``LabelWrap``, one line per `\n`), or as it is (nil).
+    private func labelText(wrapped: Double?) -> some View {
+        let size = stage.tpx(28)
+        let shown = wrapped.map { width in
+            LabelWrap.lines(label, width: stage.px(width), maxLines: CircleRowLayout.labelLines) {
+                LabelWrap.figtreeWidth($0, size: size, weight: 600)
+            }.joined(separator: "\n")
+        } ?? label
+        return Text(shown)
+            .font(DelosFonts.figtree(size, .semibold))
+            // Its lines fit by measure; a rounding difference must not break one of them again inside a word
+            .fixedSize(horizontal: wrapped != nil, vertical: false)
             .foregroundStyle(colors.text.color)
             .opacity(lit ? 1 : 0.55)
             .offset(y: lit ? 0 : -stage.px(6))
