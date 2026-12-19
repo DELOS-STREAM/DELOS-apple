@@ -302,6 +302,26 @@ private struct CirclePress: Equatable {
     let pressed: Bool
 }
 
+/// The selector pill of a stacked settings row (Android Rows.kt:650 `SelectorPill`, owner 2026-12-19): the whole width under the name,
+/// ``RowValueFit/pillHeight`` high, a faint fill and the line colour at rest, a brighter fill and an accent2 edge on the focused row (the
+/// row's focus animation cross-fades them). A choice puts its arrows at the pill's ends (``ChoiceValue`` `spread`); a slider's track
+/// fills it, its number at the end.
+struct SelectorPill<Content: View>: View {
+    let focused: Bool
+    @ViewBuilder let content: () -> Content
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        HStack(spacing: stage.px(RowValueFit.valueGap)) { content() }
+            .padding(.horizontal, stage.px(RowValueFit.pillPadding))
+            .frame(maxWidth: .infinity)
+            .frame(height: stage.px(RowValueFit.pillHeight))
+            .background(Capsule().fill(colors.text.opacity(focused ? RowValueFit.pillFillFocused : RowValueFit.pillFill).color))
+            .overlay(Capsule().strokeBorder((focused ? colors.accent2.opacity(RowValueFit.pillEdgeFocused) : colors.line).color, lineWidth: stage.px(1)))
+    }
+}
+
 /// The value of a choice between its two chevrons (`valueSlide` and `chevronBump` of DELOS for Android): when the
 /// selection steps to [index] the new value fades in sliding ``Motion/valueSlideDistance`` stage pixels from the side the
 /// step came from (300 ms), and the chevron that was pressed nudges ``Motion/chevronBumpDistance`` toward it (320 ms).
@@ -313,6 +333,9 @@ struct ChoiceValue<Value: View>: View {
     let arrows: RGBA
     /// A touch on an arrow (-1 left, +1 right) steps the choice by itself; nil: the arrows are only drawn.
     var onStep: ((Int) -> Void)? = nil
+    /// In a stacked row's ``SelectorPill``: the arrows at the pill's ends and the value centred between them (Android Rows.kt `RowValueView`,
+    /// `pill`); else the arrows hug the value.
+    var spread = false
     @ViewBuilder let value: () -> Value
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
@@ -330,11 +353,13 @@ struct ChoiceValue<Value: View>: View {
     var body: some View {
         // Read here: the animators' closures are not on the main actor
         let slide = reduceMotion ? 0 : Double(direction) * stage.px(Motion.valueSlideDistance)
-        HStack(spacing: stage.px(12)) {
+        HStack(spacing: stage.px(RowValueFit.valueGap)) {
             chevron(Symbols.chevronLeft, side: -1)
+            if spread { Spacer(minLength: 0) }
             value().modifier(ValueSlide(steps: steps, slide: slide))
+            if spread { Spacer(minLength: 0) }
             chevron(Symbols.chevronRight, side: 1)
-                .offset(x: stage.px(9))
+                .offset(x: spread ? 0 : stage.px(9))
         }
         .onChange(of: index) { old, new in
             direction = Self.direction(from: old, to: new, count: count)

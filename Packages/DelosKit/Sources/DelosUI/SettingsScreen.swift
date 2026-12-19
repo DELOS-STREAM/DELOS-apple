@@ -277,8 +277,8 @@ struct SettingsScreen: View {
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             if compact {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
-                // where the dock leaves fewer than three whole rows the help stands beside the list, a row's value under its name where
-                // the two do not fit one line (SettingsFit, RowValueFit)
+                // where the dock leaves fewer than three whole rows the help stands beside the list, a row stacked where its name and its
+                // value do not fit one line (SettingsFit, RowValueFit)
                 if SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside {
                     HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
                         list.environment(\.rowValueUnder, true)
@@ -855,8 +855,8 @@ struct SettingRowView: View {
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.rowValueUnder) private var rowValueUnder
 
-    /// In a narrow list the value may go under the name (``EnvironmentValues/rowValueUnder``, ``RowValueFit``); a switch and an
-    /// action's chevron stay at the right (Rows.kt `narrow`).
+    /// In a narrow list the row may stack (``EnvironmentValues/rowValueUnder``, ``RowValueFit``): the name, the value in a
+    /// ``SelectorPill`` under it, the chips under the pill; a switch and an action's chevron stay at the right (Rows.kt `narrow`).
     private var narrow: Bool {
         switch row.value {
         case .toggle, .action: false
@@ -883,17 +883,15 @@ struct SettingRowView: View {
             SymbolView(symbol: row.icon, size: 34, color: focused ? colors.accent2 : colors.accent2.opacity(0.62), filled: focused)
                 .frame(width: stage.cpx(compact ? RowValueFit.iconCompact : RowValueFit.icon), alignment: .leading)
                 .modifier(Greyed(on: !row.enabled))
-            RowBodyLayout(narrow: narrow, gap: stage.cpx(RowValueFit.gap), underGap: stage.px(6), noteGap: stage.px(4)) {
-                name
-                // The benchmark's verdict on DELOS Pearl's switch and DELOS Tide's row (Rows.kt:360 `status`): it keeps its colour
-                HStack(spacing: stage.cpx(RowValueFit.gap)) {
-                    if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone) }
-                    if row.customLine != nil, let onReset {
-                        RowResetButton(focused: focused && row.enabled, onReset: onReset)
-                    }
-                    value.modifier(Greyed(on: !row.enabled))
+            if narrow {
+                // One line where the name and the value fit it, else stacked (RowValueFit.under: the one-line body's ideal width is the
+                // name's, the gap and the value's; Android Rows.kt:456-503)
+                ViewThatFits(in: .horizontal) {
+                    beside
+                    stacked
                 }
-                notes
+            } else {
+                beside
             }
         }
         // The icon and the arrows change color as the plate glides (Motion.ROW_FOCUS, CSS ease)
@@ -925,6 +923,85 @@ struct SettingRowView: View {
         .modifier(RowResetAction(onReset: row.customLine == nil ? nil : onReset))
     }
 
+    /// The chips, the name, the value at the right and the notes on one line (``RowBodyLayout``).
+    private var beside: some View {
+        RowBodyLayout(gap: stage.cpx(RowValueFit.gap), chipsGap: stage.px(4), noteGap: stage.px(4)) {
+            chips
+            name
+            valueLine(value)
+            notes
+        }
+    }
+
+    /// A row that does not fit one line (owner, 2026-12-19; Android Rows.kt:456-503): the name, ``RowValueFit/stackGap`` under it the
+    /// value's line across the whole width (a choice or a slider in its ``SelectorPill``), ``RowValueFit/stackGap`` under it the chips,
+    /// then the notes; everything on the name's left edge.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            name
+            valueLine(pillValue).padding(.top, stage.px(RowValueFit.stackGap))
+            chips.padding(.top, row.impact == nil ? 0 : stage.px(RowValueFit.stackGap))
+            if hasNotes { notes.padding(.top, stage.px(4)) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The value with what stands before it: the benchmark's verdict on DELOS Pearl's switch and DELOS Tide's row (Rows.kt `status`,
+    /// it keeps its colour) and a custom row's reset.
+    private func valueLine(_ content: some View) -> some View {
+        HStack(spacing: stage.cpx(RowValueFit.gap)) {
+            if let note = row.gpuFit, StreamSettingsForm.showsGpuFitDot(row.id) { ToneDot(tone: note.state.tone) }
+            if row.customLine != nil, let onReset {
+                RowResetButton(focused: focused && row.enabled, onReset: onReset)
+            }
+            content.modifier(Greyed(on: !row.enabled))
+        }
+    }
+
+    /// The stacked row's value: a choice or a slider in its ``SelectorPill``, anything else at its natural width on the name's edge.
+    @ViewBuilder private var pillValue: some View {
+        switch row.value {
+        case .choice(let label, let options, let selected):
+            SelectorPill(focused: focused) {
+                ChoiceValue(index: selected ?? 0, count: options.count, arrows: focused ? colors.accent2 : colors.text3, onStep: onStep, spread: true) {
+                    HStack(spacing: stage.px(12)) {
+                        if let swatch = row.swatch {
+                            Circle().fill(swatch.color).frame(width: stage.px(26), height: stage.px(26))
+                        }
+                        MarqueeLabel(text: label, active: focused)
+                            .font(DelosFonts.figtree(stage.tpx(25)))
+                            .foregroundStyle(colors.text.color)
+                    }
+                }
+            }
+        case let .slider(value, range, step, divisor, unit):
+            SelectorPill(focused: focused) {
+                SettingSlider(value: value, range: range, step: step, divisor: divisor, unit: unit, minText: row.sliderMinText, zones: row.sliderZones,
+                              focused: focused, fill: true, onChange: onSlide)
+            }
+        default:
+            value.fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// Whether the notes show anything (``notes``).
+    private var hasNotes: Bool {
+        row.id == "list_frame_generation" || row.id == "checkbox_sgsr" || row.customLine != nil || row.note != nil
+    }
+
+    /// The impact chips of a cost-bearing row: over the name on one line, under the pill stacked.
+    private var chips: some View {
+        VStack(spacing: 0) {
+            if let impact = row.impact {
+                ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2))
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(Motion.out(Motion.insetRowIn).delay((reduceMotion ? 0 : Motion.insetRowDelay) / 1000)),
+                        removal: .opacity.animation(LayerHost.easeIn(Motion.insetRowOut))))
+            }
+        }
+        .modifier(Greyed(on: !row.enabled))
+    }
+
     /// The badges and the line under the name: beta, a custom row's profile value or the row's note.
     private var notes: some View {
         VStack(alignment: .leading, spacing: stage.px(4)) {
@@ -950,16 +1027,9 @@ struct SettingRowView: View {
         .modifier(Greyed(on: !row.enabled))
     }
 
-    /// The row's name: the impact chips above it, the label, a product name's subtitle.
+    /// The row's name: the label, a product name's subtitle.
     private var name: some View {
         VStack(alignment: .leading, spacing: stage.px(4)) {
-            // Cost-bearing rows: the chips on their own line above the title, on the same left edge
-            if let impact = row.impact {
-                ImpactChips(impact: impact, focused: focused).padding(.bottom, stage.px(2))
-                    .transition(.asymmetric(
-                        insertion: .opacity.animation(Motion.out(Motion.insetRowIn).delay((reduceMotion ? 0 : Motion.insetRowDelay) / 1000)),
-                        removal: .opacity.animation(LayerHost.easeIn(Motion.insetRowOut))))
-            }
             MarqueeLabel(text: row.label, active: focused)
                 .font(DelosFonts.figtree(stage.tpx(28), .semibold))
                 .foregroundStyle(colors.text.color)
@@ -1140,7 +1210,8 @@ private struct SettingSwitch: View {
 
 /// A slider's track and value (`RowValue.Slider` of DELOS for Android): a 220 px track (scaled on a compact stage) filled with
 /// the main into the secondary color over 160 ms, the knob that grows by 18 % on the focused row inside a soft halo, the number
-/// with its unit. Touch: a tap or a drag on the track sets the value, which is kept when the finger lifts.
+/// with its unit. Touch: a tap or a drag on the track sets the value, which is kept when the finger lifts. [fill]: in a stacked row's
+/// ``SelectorPill`` the track takes the pill's width, inset ``RowValueFit/pillTrackInset`` (Android Rows.kt `RowValueView`, `pill`).
 private struct SettingSlider: View {
     let value: Int
     let range: ClosedRange<Int>
@@ -1151,6 +1222,7 @@ private struct SettingSlider: View {
     var minText: String? = nil
     var zones: [SliderZone] = []
     let focused: Bool
+    var fill = false
     let onChange: (Int) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -1162,59 +1234,71 @@ private struct SettingSlider: View {
 
     var body: some View {
         let number = dragging ?? value
-        let span = Double(max(range.upperBound - range.lowerBound, 1))
-        let fraction = min(max(Double(number - range.lowerBound) / span, 0), 1)
-        let track = RowValueFit.sliderTrack * stage.compactScale
         HStack(spacing: stage.px(RowValueFit.valueGap)) {
-            touchable(ZStack(alignment: .leading) {
-                Capsule().fill(colors.surface3.color).frame(height: stage.px(10))
-                if zones.isEmpty {
-                    Capsule()
-                        .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: stage.px(track * fraction), height: stage.px(10))
-                } else {
-                    Canvas { context, size in
-                        var start = range.lowerBound
-                        for zone in zones {
-                            let end = min(max(zone.limit, start), range.upperBound)
-                            let x = Double(start - range.lowerBound) / span * size.width
-                            let width = Double(end - start) / span * size.width
-                            context.fill(Path(CGRect(x: x, y: 0, width: width, height: size.height)), with: .color(zone.color.color))
-                            start = end
-                        }
-                    }
-                    .frame(width: stage.px(track), height: stage.px(10))
-                    .clipShape(Capsule())
-                    ForEach(zones.indices, id: \.self) { index in
-                        let zone = zones[index]
-                        if zone.limit > range.lowerBound && zone.limit < range.upperBound {
-                            let x = Double(zone.limit - range.lowerBound) / span * track
-                            Rectangle().fill(colors.text.color.opacity(0.7))
-                                .frame(width: stage.px(2), height: stage.px(16)).offset(x: stage.px(x - 1))
-                        }
-                    }
+            if fill {
+                GeometryReader { geometry in
+                    trackView(number, track: geometry.size.width / stage.px(1))
                 }
-                // The knob (radius 14) inside a halo of 6 more, which exists only while the row is focused; both grow together
-                let scale = focused ? Self.knobFocusScale : 1
-                ZStack {
-                    if focused { Circle().fill(colors.accent3.opacity(0.4).color).frame(width: stage.px(40), height: stage.px(40)) }
-                    Circle().fill(.black.opacity(0.3)).frame(width: stage.px(28), height: stage.px(28)).offset(y: stage.px(3 / scale))
-                    Circle().fill(colors.text.color).frame(width: stage.px(28), height: stage.px(28))
-                }
-                .frame(width: stage.px(40), height: stage.px(40))
-                .scaleEffect(scale)
-                .animation(reduceMotion ? nil : Motion.spring(Motion.focus), value: focused)
-                .offset(x: stage.px(track * fraction - 20))
+                .frame(height: stage.px(48))
+                .padding(.leading, stage.px(RowValueFit.pillTrackInset))
+            } else {
+                trackView(number, track: RowValueFit.sliderTrack * stage.compactScale)
             }
-            .frame(width: stage.px(track), height: stage.px(48))
-            .contentShape(Rectangle()), width: stage.px(track))
-            .animation(dragging == nil && !reduceMotion ? Motion.out(160) : nil, value: number)
             Text(label(number))
                 .font(DelosFonts.figtree(stage.tpx(25)))
-                .foregroundStyle((zones.first(where: { number <= $0.limit })?.color ?? colors.text2).color)
+                .foregroundStyle((zones.first(where: { number <= $0.limit })?.color ?? (fill ? colors.text : colors.text2)).color)
                 .lineLimit(1)
                 .frame(width: stage.px(stage.compact ? RowValueFit.sliderNumberTight : RowValueFit.sliderNumber), alignment: .trailing)
         }
+    }
+
+    /// The track [track] stage px wide: its fill or zones, the milestones and the knob, with its touch.
+    private func trackView(_ number: Int, track: Double) -> some View {
+        let span = Double(max(range.upperBound - range.lowerBound, 1))
+        let fraction = min(max(Double(number - range.lowerBound) / span, 0), 1)
+        return touchable(ZStack(alignment: .leading) {
+            Capsule().fill(colors.surface3.color).frame(height: stage.px(10))
+            if zones.isEmpty {
+                Capsule()
+                    .fill(LinearGradient(colors: [colors.accent.color, colors.accent2.color], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: stage.px(track * fraction), height: stage.px(10))
+            } else {
+                Canvas { context, size in
+                    var start = range.lowerBound
+                    for zone in zones {
+                        let end = min(max(zone.limit, start), range.upperBound)
+                        let x = Double(start - range.lowerBound) / span * size.width
+                        let width = Double(end - start) / span * size.width
+                        context.fill(Path(CGRect(x: x, y: 0, width: width, height: size.height)), with: .color(zone.color.color))
+                        start = end
+                    }
+                }
+                .frame(width: stage.px(track), height: stage.px(10))
+                .clipShape(Capsule())
+                ForEach(zones.indices, id: \.self) { index in
+                    let zone = zones[index]
+                    if zone.limit > range.lowerBound && zone.limit < range.upperBound {
+                        let x = Double(zone.limit - range.lowerBound) / span * track
+                        Rectangle().fill(colors.text.color.opacity(0.7))
+                            .frame(width: stage.px(2), height: stage.px(16)).offset(x: stage.px(x - 1))
+                    }
+                }
+            }
+            // The knob (radius 14) inside a halo of 6 more, which exists only while the row is focused; both grow together
+            let scale = focused ? Self.knobFocusScale : 1
+            ZStack {
+                if focused { Circle().fill(colors.accent3.opacity(0.4).color).frame(width: stage.px(40), height: stage.px(40)) }
+                Circle().fill(.black.opacity(0.3)).frame(width: stage.px(28), height: stage.px(28)).offset(y: stage.px(3 / scale))
+                Circle().fill(colors.text.color).frame(width: stage.px(28), height: stage.px(28))
+            }
+            .frame(width: stage.px(40), height: stage.px(40))
+            .scaleEffect(scale)
+            .animation(reduceMotion ? nil : Motion.spring(Motion.focus), value: focused)
+            .offset(x: stage.px(track * fraction - 20))
+        }
+        .frame(width: stage.px(track), height: stage.px(48))
+        .contentShape(Rectangle()), width: stage.px(track))
+        .animation(dragging == nil && !reduceMotion ? Motion.out(160) : nil, value: number)
     }
 
     /// A tap or a drag on the track (there is no touch on tvOS).
@@ -1777,8 +1861,9 @@ private struct DangerRowTint: View {
 }
 
 extension EnvironmentValues {
-    /// A narrow list: a ``SettingRowView`` under this puts its value under its name (at the right edge) only when the two do not fit on
-    /// one line of the row (``RowValueFit``); otherwise the value stays beside the name, as in a wide list. A switch and an action's
+    /// A narrow list: a ``SettingRowView`` under this stacks (the name, the value in a ``SelectorPill`` under it, the impact chips under
+    /// the pill) only when the name and the value do not fit on one line of the row (``RowValueFit``); otherwise the value stays beside the
+    /// name, as in a wide list. A switch and an action's
     /// chevron always stay at the right. The settings family sets it while its help panel stands beside a compact list (Android
     /// `ui/Rows.kt · LocalRowValueUnder`, ``SettingsFit/Variant/beside``).
     @Entry var rowValueUnder = false
