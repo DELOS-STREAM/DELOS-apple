@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What a glass surface is, by its size (owner, 2026-12-19; DELOS for Android's docs/DESIGN_SYSTEM.md, rule G1 "Glass by size").
 /// A small element is clear, refracting glass; a large surface is the regular glass that blurs what is behind it, as the system's
-/// own menus: a panel in the DELOS tint, so its text reads over any background, the app's bars almost untinted. Each kind has one
+/// own menus, with only a light DELOS tint: the blur makes its text readable, a heavy tint would only make it a plate. Each kind has one
 /// look, so the same kind of element looks the same everywhere (docs/ARCHITECTURE.md, "Glass").
 enum GlassRole {
     /// A small element to press or to focus: icon circles, chips, small pills, the back button, small round buttons, tabs, key
@@ -12,11 +12,11 @@ enum GlassRole {
     /// Clear glass as ``control``, not interactive.
     case badge
     /// A large surface with text to read: hint bubbles, the help panel and help dock, cards, dialogs, context menus and popovers,
-    /// the side menu, sheets, the stream's panels and stats, the PIN pad's body. Regular glass, not interactive, with the surface
-    /// token over it: the blur behind it and the tint keep its text legible.
+    /// the side menu, sheets, the stream's panels and stats, the PIN pad's body. Regular glass, not interactive, with a light
+    /// surface tint: the blur behind it keeps its text legible.
     case panel
-    /// A large bar of the app's own (``ChromeGlass``: the top navigation, the volume dial's body): regular glass with almost no
-    /// tint, interactive on iPhone and iPad, so the background still shows through and refracts; its icons need no panel's tint.
+    /// A large bar of the app's own (``ChromeGlass``: the top navigation, the volume dial's body): the panel's glass and tint,
+    /// interactive on iPhone and iPad.
     case bar
 
     /// A large surface: regular glass.
@@ -25,7 +25,7 @@ enum GlassRole {
 
 extension EnvironmentValues {
     /// True over the stream's video: small glass there is clear (the picture shows through) and large glass regular, both in
-    /// the scrim token for contrast.
+    /// the scrim token instead of the surface's.
     @Entry var glassOverMedia = false
     /// Interface motion is reduced: the profile's Animations setting (Settings → Appearance) or the system's Reduce
     /// Motion (``DelosRoot`` sets it; `LocalReducedMotion` of DELOS for Android). The animated background keeps its
@@ -80,8 +80,8 @@ struct GlassShape<S: Shape>: View {
         // background as over a dark one (owner, 2026-12-19: the hint and the help panel read poorly on clear glass)
         let base: Glass = large ? .regular : .clear
         if overMedia {
-            // Over the stream's video: the scrim token instead of the surface's, darker on the small glass, whose picture
-            // shows through
+            // Over the stream's video: the scrim token instead of the surface's, dense on the small glass, whose picture shows
+            // through, light on the large glass, whose blur keeps the text readable
             let scrim = colors.scrim.opacity(tint.alpha * (share ?? GlassShare.overMedia(role)))
             return (interactive(large ? base : base.tint(scrim.color)), large ? scrim : nil)
         }
@@ -104,18 +104,12 @@ struct GlassShape<S: Shape>: View {
 /// The share of a glass surface's tint token alpha that lies over the glass (the token's alpha is meant for a flat fill; glass
 /// has its own body), by the surface's kind.
 enum GlassShare {
-    /// Over the app's backgrounds: on a panel the regular glass's blur does part of the tint's work; the small clear glass needs a
-    /// denser tint for its label (owner, 2026-12-16: 0.55 / 0.4 left the text hard to read); a bar keeps almost none, so it stays
-    /// see-through (lead, 2026-12-19: at 0.7 the top bar turned a heavy navy plate).
-    static func surface(_ role: GlassRole) -> Double {
-        switch role {
-        case .control, .badge: 0.65
-        case .panel: 0.7
-        case .bar: 0.1
-        }
-    }
-    /// Over the stream's video, of the scrim token: darker on the small clear glass, whose picture shows through.
-    static func overMedia(_ role: GlassRole) -> Double { role.large ? 0.7 : 0.85 }
+    /// Over the app's backgrounds: the small clear glass needs a dense tint for its label (owner, 2026-12-16: 0.55 / 0.4 left the
+    /// text hard to read); large glass only a light one, its blur is what makes it readable (owner, 2026-12-19: panels at 0.7
+    /// looked like heavy plates).
+    static func surface(_ role: GlassRole) -> Double { role.large ? 0.1 : 0.65 }
+    /// Over the stream's video, of the scrim token: dense on the small clear glass, light on the large glass.
+    static func overMedia(_ role: GlassRole) -> Double { role.large ? 0.1 : 0.85 }
 }
 
 extension RGBA {
