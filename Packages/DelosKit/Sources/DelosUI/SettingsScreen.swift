@@ -42,6 +42,10 @@ struct SettingsScreen: View {
     @State private var tab: SettingsTab
     /// The content's turn to the selected [tab] (L16, ``TabTurn``): the header follows [tab] at once, the list and its help ``TabTurn/shown``.
     @State private var turn: TabTurn<SettingsTab>
+    /// The drawn tab's list is built over a few frames (``PacedRows``).
+    @State private var paced = PacedRows()
+    /// What the rows do, behind one reference (``SettingsRowActions``).
+    @State private var rowActions = SettingsRowActions()
     /// The popover that is open on a row (its options, or its slider), and the focus inside the options.
     @State private var popup: RowPopupState?
     @State private var rowFrames: [String: CGRect] = [:]
@@ -192,9 +196,9 @@ struct SettingsScreen: View {
             + SettingsSearch.shellOrder.flatMap { shellRows(for: $0) }
             + SettingsTab.availableCases.flatMap { catalogRows(for: $0) }
     }
-    private var focusedRow: SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
-    /// The focused row of the content that is drawn (``TabTurn/shown``): its help leaves with the old tab's content.
-    private var shownRow: SettingRow? { turn.shown == tab ? focusedRow : nil }
+    private var focusedRow: SettingRow? { focusedRow(in: rows) }
+    /// The focused row among [rows] (the selected tab's, built once by the caller).
+    private func focusedRow(in rows: [SettingRow]) -> SettingRow? { rows.first { focus.focused == AnyHashable($0.id) } }
 
     static let searchID = "settings-search"
 
@@ -203,7 +207,9 @@ struct SettingsScreen: View {
             if let searchFocus {
                 SettingsSearchView(rows: searchableRows, focus: searchFocus, navigator: navigator, query: $query, onOpen: openResult)
             } else {
-                content
+                // The selected tab's rows, built once for the whole screen: a build reads every row's state and the GPU verdict, and
+                // each part of the screen used to build them again (the press of L1 / R1 took a long frame for it)
+                content(rows)
             }
         }
         .coordinateSpace(.named(Self.space))
@@ -237,8 +243,9 @@ struct SettingsScreen: View {
         #endif
         .onChange(of: tab) { _, next in session.tab = next }
         .onChange(of: focus.focused, initial: true) { _, now in
+            let rows = self.rows
             if let id = now as? String, rows.contains(where: { $0.id == id }) { lastRow = id }
-            sendHints()
+            sendHints(focused: focusedRow(in: rows))
         }
         .onChange(of: searchFocus == nil) { sendHints() }
         .onChange(of: popup?.kind) { sendHints() }
@@ -246,7 +253,10 @@ struct SettingsScreen: View {
 
     /// The hint bar: the search's own set while it is open (`Screen.SettingsSearch`), a row popover's while one is open, else
     /// the focused row's.
-    private func sendHints() {
+    private func sendHints() { sendHints(focused: focusedRow) }
+
+    /// ``sendHints()`` with the focused row [focusedRow] found by the caller.
+    private func sendHints(focused focusedRow: SettingRow?) {
         let searching = searchFocus != nil
         navigator.setHints(
             ScreenHints(
@@ -255,8 +265,12 @@ struct SettingsScreen: View {
             from: focus)
     }
 
-    private var content: some View {
+    /// The screen with the selected tab's [rows] (``rows``).
+    private func content(_ rows: [SettingRow]) -> some View {
         let compact = stage.compact
+        // The rows of the content that is drawn (``TabTurn/shown``) and its focused row, whose help leaves with the old tab's content
+        let shownRows = turn.shown == tab ? rows : self.rows(for: turn.shown)
+        let shownRow = turn.shown == tab ? focusedRow(in: rows) : nil
         let left = compact ? SettingsLayout.margin(stage) : SettingsLayout.margin(stage) + stage.safe.leading
         let right = compact ? SettingsLayout.margin(stage) : SettingsLayout.margin(stage) + stage.safe.trailing
         let bottom = SettingsLayout.bottom(stage)
@@ -276,7 +290,7 @@ struct SettingsScreen: View {
                     #endif
                 },
                 title: { HeaderTitle(text: L("settings_screen_title")) },
-                button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader, action: openSearch) })
+                button: { SearchCircle(focus: focus, id: Self.searchID, down: downFromHeader(rows), action: openSearch) })
                 .offset(y: stage.px(SettingsLayout.top(stage)))
             if compact {
                 // The list takes the full width; the help is a dock under it, so the focused row and its help are on screen together;
@@ -284,7 +298,7 @@ struct SettingsScreen: View {
                 // them does not fit its name and its value on one line (SettingsFit, RowValueFit, RowStack)
                 if SettingsFit.variant(stage, rowsTop: listTop + 14 + SettingsLayout.sectionHeading) == .beside {
                     HStack(alignment: .top, spacing: stage.px(SettingsFit.panelGap)) {
-                        list.environment(\.rowValueUnder, true)
+                        list(shownRows, reachable: rows).environment(\.rowValueUnder, true)
                         DescriptionPanel(tab: turn.shown, row: shownRow, appearance: appearance, ambient: form.settings.ambientSettings)
                             .frame(width: stage.px(SettingsFit.panelWidth(stage)))
                     }
@@ -296,9 +310,9 @@ struct SettingsScreen: View {
                     .padding(.bottom, stage.px(bottom))
                 } else {
                 VStack(spacing: stage.px(HelpDockLayout.listGap)) {
-                    list
+                    list(shownRows, reachable: rows)
                     CompactHelpDock(tab: turn.shown, row: shownRow, appearance: appearance, ambient: form.settings.ambientSettings,
-                                    rows: rows(for: turn.shown).map(Optional.some) + [nil])
+                                    rows: shownRows.map(Optional.some) + [nil])
                         .frame(maxHeight: stage.px(HelpDockLayout.height(
                             stageHeight: stage.height, rowsTop: listTop + 14 + SettingsLayout.sectionHeading,
                             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))))
@@ -312,7 +326,7 @@ struct SettingsScreen: View {
                 }
             } else {
                 HStack(alignment: .top, spacing: stage.px(56)) {
-                    list
+                    list(shownRows, reachable: rows)
                     DescriptionPanel(tab: turn.shown, row: shownRow, appearance: appearance, ambient: form.settings.ambientSettings)
                         .frame(width: stage.px(SettingsFit.widePanel(stage)))
                 }
@@ -334,8 +348,8 @@ struct SettingsScreen: View {
         }
     }
 
-    /// Where Down from the header's circle goes: the row focused last on this tab, else its first row.
-    private var downFromHeader: AnyHashable? {
+    /// Where Down from the header's circle goes: the row focused last on this tab, else its first row ([rows]: the tab's).
+    private func downFromHeader(_ rows: [SettingRow]) -> AnyHashable? {
         (lastRow.flatMap { id in rows.contains { $0.id == id } ? id : nil } ?? rows.first?.id).map { AnyHashable($0) }
     }
 
@@ -348,32 +362,26 @@ struct SettingsScreen: View {
     nonisolated static let space = "settings"
 
 
-    private var list: some View {
-        // Worked out once per body: each row of the ForEach used to build the tab's whole list again for its section check
-        let rows = self.rows(for: turn.shown)
-        // Reached by the controller: the selected tab's rows only; the leaving tab's are drawn, never reached (``TabTurn``)
-        let reachable = turn.shown == tab ? rows : self.rows
+    /// The list of [rows] (the drawn tab's, ``TabTurn/shown``); the controller reaches only [reachable], the selected tab's rows:
+    /// the leaving tab's are drawn, never reached (``TabTurn``).
+    private func list(_ rows: [SettingRow], reachable: [SettingRow]) -> some View {
+        // The first rows now, the rest over the next frames (``PacedRows``)
+        let built = paced.built(AnyHashable(turn.shown), total: rows.count, through: rows.firstIndex { focus.focused == AnyHashable($0.id) })
+        // The rows call this drawing's handlers
+        rowActions.activate = activate
+        rowActions.tap = tapped
+        rowActions.slide = slide
+        rowActions.step = steppedByTouch
+        rowActions.frame = { id, frame in rowFrames[id] = frame }
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                ForEach(Array(rows.prefix(built).enumerated()), id: \.element.id) { index, row in
                     if index == 0 || rows[index - 1].section != row.section {
                         SectionHeading(label: row.section)
                     }
-                    FocusItem(
-                        id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: Self.searchID),
-                        clickCue: row.value.pressCue, action: { activate(row) }, tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
-                    ) { focused in
-                        SettingRowView(
-                            row: row, focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
-                            onSlide: { value in
-                                focus.focus(AnyHashable(row.id))
-                                slide(row.id, to: value)
-                            }, onStep: { direction in steppedByTouch(row, direction) })
-                    }
-                    .accessibilityStepper(row.adjustable) { direction in steppedByTouch(row, direction) }
-                    .id(row.id)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { rowFrames[row.id] = $0 }
-                    .reportsRowFrame(row.id)
+                    SettingsListRow(row: row, index: index, focus: focus, actions: rowActions)
+                        .equatable()
+                        .id(row.id)
                 }
             }
             .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
@@ -389,14 +397,17 @@ struct SettingsScreen: View {
             .padding(.bottom, stage.px(140))
             .focusDrivenScroll()
             .coordinateSpace(.named(SettingsListScroll.contentSpace))
-            // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`)
-            .entranceScope()
+            // A tab that is switched starts a new entrance (`rememberEntranceStagger(tab)`), its rows at their places' times
+            // however many frames they are built after the list (``PacedRows``)
+            .entranceScope(anchored: true)
             .id(turn.shown)
         }
         .settingsListScroll(
             focus: focus, contains: { id in reachable.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
+        .task(id: turn.shown) { await paced.grow(AnyHashable(turn.shown), total: rows.count) }
+        .onDisappear { paced.leave() }
         .frame(maxWidth: .infinity)
     }
 
@@ -836,6 +847,50 @@ struct SearchCircle: View {
             CircleIconButton(icon: Symbols.search, focused: focused, size: SettingsLayout.searchSize(stage))
         }
         .accessibilityLabel(L("settings_screen_search"))
+    }
+}
+
+/// What the rows of the settings list do: the screen's handlers of its latest drawing, behind one reference that stays the same,
+/// so a row (``SettingsListRow``) is drawn again only when it changes, not at every drawing of the screen (a tab's press, a
+/// move of the focus, a frame of ``PacedRows``).
+@MainActor
+final class SettingsRowActions {
+    var activate: (SettingRow) -> Void = { _ in }
+    var tap: (SettingRow, _ wasFocused: Bool) -> Void = { _, _ in }
+    var slide: (_ id: String, _ value: Int) -> Void = { _, _ in }
+    var step: (SettingRow, _ direction: Int) -> Void = { _, _ in }
+    /// The row's frame in the screen (``SettingsScreen/space``), where its popover opens.
+    var frame: (_ id: String, CGRect) -> Void = { _, _ in }
+}
+
+/// One row of the settings list: the focus item and its ``SettingRowView``. Equal while its row and place are: the screen's
+/// drawings leave it alone (``SettingsRowActions``); its focus redraws it by itself (``FocusItem``).
+struct SettingsListRow: View, Equatable {
+    let row: SettingRow
+    let index: Int
+    let focus: FocusModel
+    let actions: SettingsRowActions
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.row == b.row && a.index == b.index && a.focus === b.focus && a.actions === b.actions
+    }
+
+    var body: some View {
+        FocusItem(
+            id: row.id, model: focus, moves: SettingsHeaderLayout.rowMoves(index: index, button: SettingsScreen.searchID),
+            clickCue: row.value.pressCue, action: { [actions, row] in actions.activate(row) },
+            tap: { [actions, row] wasFocused in actions.tap(row, wasFocused) }
+        ) { [row, index, focus, actions] focused in
+            SettingRowView(
+                row: row, focused: focused, hostedPlate: true, entrance: min(index, Motion.staggerCap),
+                onSlide: { value in
+                    focus.focus(AnyHashable(row.id))
+                    actions.slide(row.id, value)
+                }, onStep: { direction in actions.step(row, direction) })
+        }
+        .accessibilityStepper(row.adjustable) { [actions, row] direction in actions.step(row, direction) }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SettingsScreen.space)) } action: { [actions, row] in actions.frame(row.id, $0) }
+        .reportsRowFrame(row.id)
     }
 }
 

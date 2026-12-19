@@ -7,6 +7,62 @@ final class SettingsRowFrames {
     var frames: [String: CGRect] = [:]
 }
 
+/// A settings list built over a few frames, first rows first (iPhone, iPad, Apple TV): the frame a tab's list appeared in made and
+/// laid out every row of it at once, a frame of 50 to 150 ms on an iPad Pro (the Controls tab the longest), so the tab switch's
+/// fade-through stuttered. The list shows ``first`` rows in the frame it appears in and ``perFrame`` more in each frame the display
+/// shows after it. Its rows are still hidden then (their staggered entrance starts ``Motion/rowDelay`` after the list appears, at
+/// their places' times however late they are made: ``View/entranceScope(lateAfterMs:anchored:)``), so the player sees the same
+/// entrance; the focused row is always built. A Mac makes the whole list at once, as before.
+@MainActor @Observable
+final class PacedRows {
+    /// The rows made in the frame a list appears in: the first rows on screen, which enter first.
+    static let first = 4
+    /// The rows added in each frame after it: about 3.5 ms each to make and lay out on an iPad Pro, one keeps a 120 Hz frame.
+    static let perFrame = 1
+
+    /// The list being built and how many of its rows are; ``Int/max`` once all are (rows that come later, a switch turned on
+    /// that shows more rows, are made at once).
+    private var key: AnyHashable?
+    private var count = 0
+    @ObservationIgnored private let display = DisplayFrames()
+
+    /// How many of the [total] rows of the list [key] are built now: at least the first ``first`` and the rows through the
+    /// focused one at [through].
+    func built(_ key: AnyHashable, total: Int, through: Int?) -> Int {
+        #if os(macOS)
+        total
+        #else
+        min(total, max(self.key == key ? count : Self.first, (through ?? -1) + 1))
+        #endif
+    }
+
+    /// Builds the list [key] of [total] rows, ``perFrame`` more in each frame the display shows.
+    func grow(_ key: AnyHashable, total: Int) async {
+        #if !os(macOS)
+        self.key = key
+        count = Self.first
+        guard total > Self.first, let frames = display.frames() else {
+            count = .max
+            return
+        }
+        for await _ in frames {
+            guard !Task.isCancelled else { break }
+            if count + Self.perFrame >= total {
+                count = .max
+                break
+            }
+            count += Self.perFrame
+        }
+        display.stop()
+        #endif
+    }
+
+    /// The list left the screen (the search opened over it): drawn again, it is built anew, over a few frames.
+    func leave() {
+        key = nil
+    }
+}
+
 extension EnvironmentValues {
     /// Where the rows of a ``settingsListScroll(focus:contains:resetKey:fade:compact:reveal:)`` list report their frames
     /// in the list's content (see ``View/reportsRowFrame(_:)``).

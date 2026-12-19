@@ -82,7 +82,9 @@ struct SettingsRowPlate: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        if !hosted || entrance?.active == true {
+        // A hosted row draws its plate only while it enters with the focus: every row of a list making a hidden glass plate and glow
+        // made a tab's list slow to appear (``PacedRows``); the focus moving during the entrance fades it in and out all the same
+        if hosted ? entrance?.active == true && focused : true {
             GlassShape(RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2, role: .panel)
                 .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
                 .background { GeometryReader { PlateGlow(size: $0.size, tint: tint) } }

@@ -332,8 +332,10 @@ struct StreamSettingsForm: Equatable {
     /// The video the settings stream at as their rows name it: the resolution, the frame rate, the codec (and HDR where it is on;
     /// the tablet start card's, `DeviceScreens.kt · streamLines`).
     var videoLines: [String] {
+        let gpu = gpuVerdict
         func label(_ id: String) -> String? {
-            guard let spec = SettingsCatalog.all.first(where: { $0.id == id }), case .choice(let label, _, _)? = row(spec)?.value else { return nil }
+            guard let spec = SettingsCatalog.all.first(where: { $0.id == id }), case .choice(let label, _, _)? = row(spec, gpu: gpu)?.value
+            else { return nil }
             return label
         }
         let codec = label(Self.codec)
@@ -350,8 +352,10 @@ struct StreamSettingsForm: Equatable {
     /// The catalog rows of [tab] in Android's order, without the ones this device does not have, with their cost chips.
     func catalogRows(_ tab: SettingsTab) -> [SettingRow] {
         let context = impactContext
+        // Read once for the whole list: each read decodes the stored GPU measurements (every row asked twice, at every redraw)
+        let gpu = gpuVerdict
         return SettingsCatalog.all.filter { $0.tab == tab && visible($0) }.compactMap { spec in
-            guard var row = row(spec) else { return nil }
+            guard var row = row(spec, gpu: gpu) else { return nil }
             row.impact = settingImpact(id: row.id, context: context)
             return row
         }
@@ -359,7 +363,7 @@ struct StreamSettingsForm: Equatable {
 
     /// Every catalog row of every tab, by id (the App settings screen picks its rows from them).
     func catalogRow(_ id: String) -> SettingRow? {
-        guard let spec = SettingsCatalog.spec(id), visible(spec), var row = row(spec) else { return nil }
+        guard let spec = SettingsCatalog.spec(id), visible(spec), var row = row(spec, gpu: gpuVerdict) else { return nil }
         row.impact = settingImpact(id: row.id, context: impactContext)
         return row
     }
@@ -617,10 +621,10 @@ struct StreamSettingsForm: Equatable {
 
     // MARK: Rows
 
-    /// The row of [spec], nil for a row another part of the app builds (the language row, the rumble rows of
-    /// ``typedRow(_:)``).
-    private func row(_ spec: CatalogSpec) -> SettingRow? {
-        let enabled = isEnabled(spec)
+    /// The row of [spec] with this device's GPU verdict [gpu] (``gpuVerdict``), nil for a row another part of the app builds (the
+    /// language row, the rumble rows of ``typedRow(_:)``).
+    private func row(_ spec: CatalogSpec, gpu: GpuVerdict?) -> SettingRow? {
+        let enabled = isEnabled(spec, gpu: gpu)
         let row: SettingRow?
         switch spec.kind {
         case .typed:
@@ -658,7 +662,7 @@ struct StreamSettingsForm: Equatable {
         }
         guard var row else { return nil }
         row.enabled = row.enabled && enabled
-        row.gpuFit = gpuFit(spec.id)
+        row.gpuFit = Self.gpuFit(spec.id, pearlMode: settings.upscalerSettings.mode == .pearl, gpu: gpu)
         return row
     }
 
@@ -840,7 +844,10 @@ struct StreamSettingsForm: Equatable {
 
     /// Whether the row can change (`StreamSettingsStore.enabled`): the rules between settings, then the dependency chain
     /// (`android:dependency`: the row it depends on is on, and so is that one's).
-    func isEnabled(_ spec: CatalogSpec) -> Bool {
+    func isEnabled(_ spec: CatalogSpec) -> Bool { isEnabled(spec, gpu: gpuVerdict) }
+
+    /// ``isEnabled(_:)`` with the verdict [gpu] (``gpuVerdict``) read once by the caller.
+    private func isEnabled(_ spec: CatalogSpec, gpu: GpuVerdict?) -> Bool {
         let pyro = settings.codec == .pyroWave
         switch spec.id {
         // PyroWave has its own decoder; the hardware decoder's options do not apply
@@ -865,7 +872,7 @@ struct StreamSettingsForm: Equatable {
         // What this device's GPU cannot fit greys out (StreamSettingsStore.kt:64-70 enabled with its GpuVerdict, owner 2026-12-13):
         // Pearl's switch and neural model in its Pearl mode, the Mode row then stays open for Sharpen only; DELOS Tide without room
         // or fit. A row whose feature is on stays open, so it can be turned off (a stream starts without it anyway, GpuFitStore.apply)
-        if let gpu = gpuVerdict {
+        if let gpu {
             let pearlMode = settings.upscalerSettings.mode == .pearl
             let pearlOn = settings.bool(.upscaler)
             if !gpu.pearlFits, pearlMode, !pearlOn, spec.id == SettingKey.upscaler.rawValue || spec.id == SettingKey.pearlNet.rawValue { return false }
@@ -982,11 +989,13 @@ struct StreamSettingsForm: Equatable {
     /// why not (no room for Tide's frames at this frame rate, or the GPU cannot keep up). Nil for other rows, no verdict (a nil
     /// [gpu]) and sizes not measured yet.
     static func gpuFit(_ id: String, pearlMode: Bool, gpu: GpuVerdict?) -> GpuFitNote? {
-        guard let gpu else { return nil }
+        // Every row of a tab asks, a few have a note: the sentences are made only for those (each is a localized lookup)
+        let pearlRow = pearlRows.contains(id) && (pearlMode || id == SettingKey.upscalerMode.rawValue)
+        guard let gpu, pearlRow || id == SettingKey.frameGeneration.rawValue else { return nil }
         let size = L("help_gpu_stream_size", gpu.lines, gpu.fps)
         let testing = GpuFitNote(state: .testing, text: L("help_note_gpu_testing", size))
         // The Mode row tells Pearl's result in Sharpen only too: it is the choice Pearl's verdict closes (SettingsHelp.kt:72-73)
-        if pearlRows.contains(id) && (pearlMode || id == SettingKey.upscalerMode.rawValue) {
+        if pearlRow {
             if gpu.measured {
                 switch gpu.pearl {
                 case .fits: return GpuFitNote(state: .fits, text: L("help_note_gpu_pearl_fits", size))
@@ -996,7 +1005,6 @@ struct StreamSettingsForm: Equatable {
             }
             return gpu.testing ? testing : nil
         }
-        guard id == SettingKey.frameGeneration.rawValue else { return nil }
         if !gpu.tideRoom { return GpuFitNote(state: .tooSlow, text: L("help_note_tide_no_room", gpu.fps, gpu.refreshHz)) }
         if !gpu.measured { return gpu.testing ? testing : nil }
         switch gpu.tide {

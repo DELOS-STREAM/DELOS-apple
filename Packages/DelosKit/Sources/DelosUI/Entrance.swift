@@ -17,12 +17,16 @@ extension Motion {
 @MainActor
 final class EntranceWindow {
     private let lateAfterMs: Double
+    /// The places' times count from when the window opened, not from when each element appears: a list built over a few
+    /// frames (``PacedRows``) enters as one made at once.
+    private let anchored: Bool
     private let clock: () -> Double
     private let created: Double
 
     /// [clock]: the time in milliseconds.
-    init(lateAfterMs: Double = Motion.staggerWindow, clock: @escaping () -> Double = EntranceWindow.uptime) {
+    init(lateAfterMs: Double = Motion.staggerWindow, anchored: Bool = false, clock: @escaping () -> Double = EntranceWindow.uptime) {
         self.lateAfterMs = lateAfterMs
+        self.anchored = anchored
         self.clock = clock
         created = clock()
     }
@@ -31,6 +35,10 @@ final class EntranceWindow {
 
     /// Whether an element that appears now still takes part in the entrance.
     var isOpen: Bool { clock() - created <= lateAfterMs }
+
+    /// How long an element appearing now waits for its entrance that starts [delayMs] after it appears: in an ``anchored``
+    /// window, after the window opened.
+    func wait(_ delayMs: Double) -> Double { anchored ? max(delayMs - (clock() - created), 0) : delayMs }
 }
 
 /// What an element of a staggered entrance looks like at [progress] (0…1, already eased): it fades in and rises
@@ -67,8 +75,8 @@ extension EnvironmentValues {
 private struct EntranceScope: ViewModifier {
     @State private var window: EntranceWindow
 
-    init(lateAfterMs: Double) {
-        _window = State(initialValue: EntranceWindow(lateAfterMs: lateAfterMs))
+    init(lateAfterMs: Double, anchored: Bool) {
+        _window = State(initialValue: EntranceWindow(lateAfterMs: lateAfterMs, anchored: anchored))
     }
 
     func body(content: Content) -> some View {
@@ -114,11 +122,15 @@ private struct StaggerEntrance: ViewModifier {
                     return
                 }
                 state = .waiting
-                let delay = Motion.staggerDelay(index, base: base, step: step) / 1000
+                let planned = Motion.staggerDelay(index, base: base, step: step)
+                let delay = (window?.wait(planned) ?? planned) / 1000
                 withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: Motion.rowIn / 1000).delay(delay), completionCriteria: .removed) {
                     state = .shown
                 } completion: {
-                    presentation.finish()
+                    // On the main queue's next turn, not inside the frame that completed the animation: there each hand-off
+                    // updated and laid out the whole screen at once, and the rows of a long list that end their entrance
+                    // together made one frame of 50 to 100 ms; queued, they are one update
+                    DispatchQueue.main.async { presentation.finish() }
                 }
             }
     }
@@ -142,8 +154,10 @@ private struct EntranceEffect: ViewModifier {
 extension View {
     /// Makes this the root of a screen or a page whose elements enter one after the other: an element inside that appears
     /// later than [lateAfterMs] after this was made (a PC found by the discovery, a row revealed by a switch) just appears.
-    func entranceScope(lateAfterMs: Double = Motion.staggerWindow) -> some View {
-        modifier(EntranceScope(lateAfterMs: lateAfterMs))
+    /// [anchored]: the elements enter at their places' times from when this was made, however late within the window they
+    /// appear (a list built over a few frames, ``PacedRows``).
+    func entranceScope(lateAfterMs: Double = Motion.staggerWindow, anchored: Bool = false) -> some View {
+        modifier(EntranceScope(lateAfterMs: lateAfterMs, anchored: anchored))
     }
 
     /// The entrance of one element of a staggered list: it rises ``Motion/rise`` stage pixels and fades in over

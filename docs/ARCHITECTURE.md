@@ -2052,7 +2052,11 @@ are a `TabRow` placed by `TabRowLayout` (centred on the stage, or flush right be
 between tabs. Rows are Android's: icon, name, value, the cost chips (GPU, latency, network) of the stream rows that have them
 (`SettingImpact`, and their legend in the panel), a switch whose knob springs over 420 ms, a slider that fills in 160 ms and
 whose knob grows by 18 % inside a halo, one plate behind the focused row whose glow is clipped outside it (`PlateGlow`: blur
-50, offset 20, spread -24), and an entrance staggered per tab. Y, or the Search button (a glass circle on a compact stage),
+50, offset 20, spread -24), and an entrance staggered per tab. On iPhone, iPad and Apple TV a tab's list is made over a few
+frames (`PacedRows`: four rows in the frame it appears in, two more in each frame after it, the focused row always), so a tab
+switch never makes and lays out a whole list in one frame (the Controls tab took 140 to 155 ms on an iPad Pro); its rows keep
+their entrance times however late they are made (`entranceScope(anchored:)`), and a row (`SettingsListRow`) is drawn again
+only when it changes, not at every drawing of the screen. Y, or the Search button (a glass circle on a compact stage),
 opens the search (`SettingsSearchView`): a letter picker and a field share one query, and every row of every tab that
 contains all its words is listed (kana, Hangul initials and pinyin initials for Japanese, Korean and Chinese). The Devices tab
 has Manage devices and Pair a new PC; Android's default PC and Skip the start screen need a start screen that connects by
