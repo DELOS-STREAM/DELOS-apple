@@ -1223,7 +1223,13 @@ public struct DelosRoot: View {
                 if DemoHarness.tap(step.command, navigator: navigator, router: router) { continue }
                 if DemoHarness.hover(step.command) { continue }
                 if await DemoHarness.hold(step.command, router: router) { continue }
-                if let command = DemoHarness.command(step.command) { router.route(command, repeatCount: 0) }
+                if let command = DemoHarness.command(step.command) {
+                    #if canImport(UIKit)
+                    // The frame log's trace says when each command went (the long frames of a tab switch after its R1)
+                    OverviewFrameLog.shared.mark(step.command)
+                    #endif
+                    router.route(command, repeatCount: 0)
+                }
             }
         }
         #endif
