@@ -170,7 +170,8 @@ struct BadgeStrip<Facts: View, Tags: View>: View {
         // overflow and ran to the screen's edge without its fade or its motion (owner's iPhone, Home variant B, 2026-12-16)
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { room = $0 }
-        // MarqueeContent's fade (FADE_START 28, FADE_END 36), cut at the strip's own ends like its `clipToBounds`
+        // MarqueeContent's fade (FADE_START 28, FADE_END 36), cut at the strip's own ends like its `clipToBounds`; its badges' glass
+        // is the flat tint there (EdgeFadeMask)
         .modifier(EdgeFadeMask(
             hiddenStart: shifted ? overflow : 0, hiddenEnd: shifted ? 0 : overflow, axis: .horizontal,
             start: FadeEdge(solid: stage.px(28)), end: FadeEdge(solid: stage.px(36)), outset: stage.px(40)))

@@ -1,7 +1,12 @@
 import SwiftUI
 
-/// Red of a destructive row and of its plate (the prototype's `--danger`).
-private let menuDanger = RGBA(red: 1, green: 0x8F / 255, blue: 0x86 / 255)
+extension DelosColors {
+    /// Red of a destructive row and of its plate (the prototype's `--danger`; `menuDanger` of DELOS for Android), per theme so
+    /// the row's label holds WCAG AA (4.5:1) on its card (2026-12-19): on the dark glass a light coral, #FFB0A8 (the prototype's
+    /// #FF8F86 measured 3.9:1 there, this one 4.9:1); on the light glass, measured about #BFC0CE behind the row, a deep red
+    /// (the coral read at 1.25:1, the deep red 5.4:1).
+    var menuDanger: RGBA { dark ? RGBA(red: 1, green: 0xB0 / 255, blue: 0xA8 / 255) : hsl(3, 80, 30) }
+}
 
 /// The glyph color on a [fill]: near black on a light one, white on a dark one (`onColor` of DELOS for Android).
 func onColor(_ fill: RGBA) -> RGBA {
@@ -189,7 +194,7 @@ private struct MenuCard: View {
         .backgroundPreferenceValue(MenuRowEntrances.self) { entrances in
             GeometryReader { _ in
                 if let focusedIndex {
-                    RowPlate(color: danger ? menuDanger : colors.accent)
+                    RowPlate(color: danger ? colors.menuDanger : colors.accent)
                         .frame(height: stage.px(L.rowHeight))
                         .padding(.horizontal, stage.px(10))
                         .offset(y: stage.px(6 + Double(focusedIndex) * (L.rowHeight + L.rowGap)))
@@ -251,13 +256,13 @@ private struct MenuRow: View {
     private typealias L = ContextMenuLayout
 
     var body: some View {
-        let iconColor = item.danger ? menuDanger : focused ? colors.accent : colors.text2
+        let iconColor = item.danger ? colors.menuDanger : focused ? colors.accent : colors.text2
         HStack(spacing: stage.px(18)) {
             SymbolView(symbol: item.icon, size: 30, color: iconColor, filled: focused)
             // Scrolls while focused when it does not fit (ContextMenuLayer.kt:513-517)
             MarqueeLabel(text: item.label, active: focused)
                 .font(DelosFonts.figtree(stage.tpx(25), .semibold))
-                .foregroundStyle((item.danger ? menuDanger : colors.text).color)
+                .foregroundStyle((item.danger ? colors.menuDanger : colors.text).color)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if item.children != nil { SymbolView(symbol: Symbols.chevronRight, size: 26, color: colors.text3) }
         }
@@ -266,7 +271,7 @@ private struct MenuRow: View {
         .frame(height: stage.px(L.rowHeight))
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(RoundedRectangle(cornerRadius: stage.px(L.rowRadius)))
-        .background { EnteringMenuPlate(index: index, focused: focused, color: item.danger ? menuDanger : colors.accent) }
+        .background { EnteringMenuPlate(index: index, focused: focused, color: item.danger ? colors.menuDanger : colors.accent) }
         .staggerEntrance(index: Self.place(index), base: Motion.menuDelay)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)

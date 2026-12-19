@@ -33,7 +33,8 @@ extension EnvironmentValues {
     @Entry var reducedMotion = false
     /// The surfaces here lie over a backdrop that is blurred already (the game overview's page): the tint alone, no Liquid
     /// Glass. One glass pass per pill, chip and card over a playing game background cost the page its smoothness, and over
-    /// a blurred backdrop the glass shows nothing the tint does not.
+    /// a blurred backdrop the glass shows nothing the tint does not. Also inside a layer effect (an edge dissolve,
+    /// ``EdgeFadeMask``): glass in a layer of its own sees no backdrop and draws a dark grey plate whatever the theme.
     @Entry var glassFlat = false
 }
 

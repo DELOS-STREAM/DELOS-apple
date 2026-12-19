@@ -134,7 +134,10 @@ struct EdgeFadeMask: ViewModifier, Animatable {
             if items {
                 content.environment(\.scrollDissolve, strips ? nil : fade)
             } else {
-                content.edgeDissolve(fade, along: bleed, across: outset)
+                // The dissolve draws the content into a layer of its own (even while it is off), and Liquid Glass inside a layer sees
+                // no backdrop: a light-theme chip came out a dark grey plate under its dark text (Home's info chips, 2026-12-19).
+                // The glass there is its tint token alone, the theme's own colour (``EnvironmentValues/glassFlat``)
+                content.environment(\.glassFlat, true).edgeDissolve(fade, along: bleed, across: outset)
             }
         }
         .mask {

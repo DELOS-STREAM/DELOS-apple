@@ -1,4 +1,5 @@
 import DelosData
+import Foundation
 import Testing
 @testable import DelosUI
 
@@ -50,6 +51,29 @@ import Testing
         let c = DelosColors(palette: .delos, dark: false)
         #expect(c.accent == hsl(34, 92, 52))
         #expect(c.onAccent3 == RGBA(red: 1, green: 1, blue: 1))
+    }
+
+    /// A context menu's destructive row (Quit app) reads on the menu's card, WCAG AA (4.5:1), in every palette and both themes
+    /// (PaletteColorsTest of DELOS for Android): the card's surface at the one glass share over the menu's scrim over the
+    /// theme's background (the light card measured #BFC0CE on the iPad, this model #C0C4CD), and the regular glass as measured
+    /// behind the row on the iPad (dark #414F47, which the model leaves darker; light #BFC0CE).
+    @Test(arguments: Palette.allCases, [true, false])
+    func menuDangerReadsOnItsSurface(palette: Palette, dark: Bool) {
+        func over(_ top: RGBA, _ below: RGBA) -> RGBA {
+            RGBA(red: top.red * top.alpha + below.red * (1 - top.alpha), green: top.green * top.alpha + below.green * (1 - top.alpha),
+                 blue: top.blue * top.alpha + below.blue * (1 - top.alpha))
+        }
+        func luminance(_ c: RGBA) -> Double {
+            func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(c.red) + 0.7152 * linear(c.green) + 0.0722 * linear(c.blue)
+        }
+        let c = DelosColors(palette: palette, dark: dark)
+        let measured = dark ? RGBA(red: 0x41 / 255, green: 0x4F / 255, blue: 0x47 / 255) : RGBA(red: 0xBF / 255, green: 0xC0 / 255, blue: 0xCE / 255)
+        let cards = [c.surface, c.surface2, c.surface3].map { over($0.opacity($0.alpha * GlassShare.tint), over(c.scrim, c.bg)) } + [measured]
+        for card in cards {
+            let a = luminance(c.menuDanger), b = luminance(card)
+            #expect((max(a, b) + 0.05) / (min(a, b) + 0.05) >= 4.5, "\(palette) dark=\(dark) on \(card)")
+        }
     }
 
     @Test func hueInterpolationTakesTheShortWay() {
