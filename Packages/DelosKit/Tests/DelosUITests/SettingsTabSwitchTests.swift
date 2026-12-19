@@ -33,8 +33,9 @@ import Testing
         var before = Set(await walkDown(shell))
         for tab in 1..<tabs {
             shell.press(.nextTab)
-            await turns(shell, 4)
-            // While the tab before leaves (``TabTurn``) the moves wait: Down neither reaches its rows nor the header
+            // While the tab before leaves (``TabTurn``, Motion.infoOut) the moves wait: Down neither reaches its rows nor the header.
+            // Down goes right after R1, while the leave surely runs: a few turns of the loop in between outlast the 120 ms leave on
+            // a busy machine, and Down then rightly reached the new tab's rows
             let was = shell.focused
             shell.press(.down)
             await turns(shell, 4)
