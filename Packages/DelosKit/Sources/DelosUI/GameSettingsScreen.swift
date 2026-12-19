@@ -78,10 +78,11 @@ struct GameSettingsScreen: View {
         let dockHeight = HelpDockLayout.height(
             stageHeight: stage.height, rowsTop: listTop + GameSettingsLayout.innerTop(compact),
             bottom: bottom, rowHeight: SettingsLayout.tallRow(stage))
+        let besideList = compact && SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside
         let panel = GameSettingsPanel(
             app: app.title, row: focusedRow.map { row in
                 (row, model.isCustom(row.id), model.profileLabel(row.id), GameSettingsModel.valueLabel(row))
-            }, counts: counts)
+            }, counts: counts, docked: compact && !besideList)
         ZStack(alignment: .topLeading) {
             GameBanner(hostID: hostID, app: app, blur: heroBlur)
             // The eyebrow and the app's name (it keeps at least ``GameSettingsLayout/titleMin`` where the tabs need the room), the
@@ -96,7 +97,7 @@ struct GameSettingsScreen: View {
                 .offset(y: stage.px(headTop))
             // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, ``TabSwipe``): the same as L1 / R1
             ZStack(alignment: .topLeading) {
-                if compact, SettingsFit.variant(stage, rowsTop: listTop + GameSettingsLayout.compactListInnerTop) == .beside {
+                if besideList {
                     // The panel beside the list where the dock leaves fewer than three whole rows, the rows on two lines (SettingsFit)
                     let panelWidth = SettingsFit.panelWidth(stage)
                     list(rows, current: current)
@@ -459,12 +460,15 @@ private struct GameSettingsPanel: View {
     let row: (row: SettingRow, custom: Bool, profile: String, current: String)?
     /// The custom counts of Stream, Display, Audio and Controls.
     let counts: [Int]
+    /// The compact dock under the list; otherwise the panel beside it (16:9, or a compact stage's ``SettingsFit`` beside; Android
+    /// GameSettingsScreen.kt `GameSettingsPanel(dock)`).
+    let docked: Bool
     private var count: Int { counts.reduce(0, +) }
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
-        if stage.compact { dock } else { panel }
+        if docked { dock } else { panel }
     }
 
     private var dock: some View {
@@ -520,16 +524,8 @@ private struct GameSettingsPanel: View {
     }
 
     private var panel: some View {
-        SettingsHelpPanel(icon: row?.row.icon ?? Symbols.tune, identity: "\(row?.row.id ?? "game"):\(row?.row.help ?? "")") {
-            // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
-            if let note = row?.row.gpuFit { GpuFitHelp(note: note).padding(.top, stage.px(GpuFitHelp.gap)) }
-            Text(row?.row.label ?? L("settings_game_panel_title"))
-                .font(DelosFonts.unbounded(stage.tpx(30)))
-                .foregroundStyle(colors.text.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, stage.px(8))
-            sourceBox
-        } help: {
+        SettingsHelpPanel(icon: row?.row.icon ?? Symbols.tune, identity: "\(row?.row.id ?? "game"):\(row?.row.help ?? "")",
+                          title: row?.row.label ?? L("settings_game_panel_title"), gpuFit: row?.row.gpuFit, source: AnyView(sourceBox)) {
             Text(helpText)
                 .font(DelosFonts.figtree(stage.tpx(22)))
                 .lineSpacing(stage.tpx(22 * 0.45))

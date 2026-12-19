@@ -20,6 +20,28 @@ enum Compact {
 /// benchmark) (Android `ui/ContentArea.kt · ScreenHeader`).
 enum ScreenHeader: Sendable { case statusBar, edge }
 
+/// The tallest thing a screen's status bar can show, which sets how far its visible content reaches (L1; owner, 2026-12-19;
+/// Android `ui/ContentArea.kt · BarReach`): ``inset`` is how far that thing stops above the bar's lower edge before ``BarZoom``.
+/// Taken per screen from what its bar CAN show, never from what it shows this frame, so a pill or the back button coming and
+/// going (a controller taken up or put down) never moves the content.
+public enum BarReach: Sendable {
+    /// The navigation, the connected PC's pill or a settings badge (and the start screen's mode pill).
+    case pills
+    /// At most the round back button, 68 centred in the bar (StatusBar.swift `TopBar` back; Android `StatusBarLayout.BACK_SIZE`).
+    case back
+    /// Only the brand and the status icons: the logo's 40 px ring centred in the bar, its moon 1 px past it (measured on the
+    /// Odin, 2026-12-19).
+    case brand
+
+    var inset: Double {
+        switch self {
+        case .pills: ScreenInsets.statusBarInset
+        case .back: (Compact.statusBar - 68) / 2
+        case .brand: (Compact.statusBar - 40) / 2 - 1
+        }
+    }
+}
+
 /// What is below a screen's content: the shell's hint bar, a page's own hint bar lifted ``ScreenInsets/pageHintLift`` (the
 /// tutorial, the benchmark), or only the bottom edge (Android `ui/ContentArea.kt · ScreenFooter`).
 enum ScreenFooter: Sendable { case hintBar, pageHintBar, edge }
@@ -57,10 +79,10 @@ enum ScreenInsets {
         return safeBottom + bar
     }
 
-    /// The lowest visible pixel of the header from the top of the stage: ``header(_:safeTop:)`` less the bar's
-    /// ``statusBarInset``, zoomed.
-    static func headerContent(_ header: ScreenHeader, safeTop: Double) -> Double {
-        self.header(header, safeTop: safeTop) - (header == .statusBar ? statusBarInset * BarZoom.factor : 0)
+    /// The lowest visible pixel of the header from the top of the stage: ``header(_:safeTop:)`` less the [bar]'s
+    /// ``BarReach/inset``, zoomed.
+    static func headerContent(_ header: ScreenHeader, safeTop: Double, bar: BarReach = .pills) -> Double {
+        self.header(header, safeTop: safeTop) - (header == .statusBar ? bar.inset * BarZoom.factor : 0)
     }
 
     /// The highest visible pixel of the footer from the bottom of the stage: ``footer(_:safeBottom:)`` less the bar's
@@ -87,18 +109,30 @@ struct ContentArea: Equatable, Sendable {
     /// The ``ContentArea`` of a stage [stageHeight] high with [header] and [footer], for content whose focused element reaches
     /// [reach] (Android `contentArea`).
     init(stageHeight: Double, safeTop: Double, safeBottom: Double,
-         header: ScreenHeader, footer: ScreenFooter, reach: Double = 0) {
-        top = ScreenInsets.headerContent(header, safeTop: safeTop) + ScreenInsets.gapTop + reach
+         header: ScreenHeader, footer: ScreenFooter, reach: Double = 0, bar: BarReach = .pills) {
+        top = ScreenInsets.headerContent(header, safeTop: safeTop, bar: bar) + ScreenInsets.gapTop + reach
         bottom = ScreenInsets.footerContent(footer, safeBottom: safeBottom) + ScreenInsets.gapBottom + reach
         self.stageHeight = stageHeight
     }
 }
 
 extension Stage {
-    /// This stage's ``ContentArea`` (Android `StageMetrics.contentArea`).
+    /// This stage's ``ContentArea`` under what this screen's status bar can show (``barReach``; Android `StageMetrics.contentArea`).
     func contentArea(_ header: ScreenHeader = .statusBar, _ footer: ScreenFooter = .hintBar, reach: Double = 0) -> ContentArea {
         ContentArea(stageHeight: height, safeTop: safe.top, safeBottom: safe.bottom,
-                    header: header, footer: footer, reach: reach)
+                    header: header, footer: footer, reach: reach, bar: barReach)
+    }
+}
+
+/// Gives a screen's stage the reach of its own status bar (Android Shell.kt `screenStage`), the same for as long as it is open.
+struct ScreenBarReach: ViewModifier {
+    let reach: BarReach
+    @Environment(\.stage) private var stage
+
+    func body(content: Content) -> some View {
+        var screenStage = stage
+        screenStage.barReach = reach
+        return content.environment(\.stage, screenStage)
     }
 }
 

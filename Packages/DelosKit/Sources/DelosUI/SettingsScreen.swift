@@ -1571,6 +1571,10 @@ enum SettingsPanelLayout {
     /// The smallest the icon disc gets (stage px, L12 smaller before scrolling; Android `SettingsPanelLayout.DISC_MIN`): where
     /// the scrolling area's content does not fit, the disc gives it room first, down to this; only what still does not fit scrolls.
     static let discMin = 56.0
+    /// A panel's name beside its smallest disc (``PanelBeside``): this far from it; over the name in the head, this much padding
+    /// (Android `SettingsPanelLayout.TITLE_GAP`, `TITLE_TOP`).
+    static let titleGap = 14.0
+    static let titleTop = 8.0
     /// The disc's size (stage px) at [full] when the scrolling area's content is [overflow] px taller than the area leaves it with
     /// the full disc (negative: it fits): [full] while it fits, smaller by the overflow, never under ``discMin`` (nor over [full]).
     static func disc(full: Double, overflow: Double) -> Double {
@@ -1594,14 +1598,22 @@ enum SettingsPanelLayout {
 }
 
 /// The description panel beside a list of Settings, the PlayStation settings and the per-game settings (Android
-/// SettingsScreen.kt `SettingsHelpPanel`). Only the icon disc stays put; [head] (the benchmark's result and the name, the
-/// per-game source box), [help] (the help) and [foot] (the chips' legend, the autosave note) are ONE area under it that scrolls
-/// as a whole, as the compact dock's body does, so a long name, verdict or source box never leaves the help without room. While
-/// everything fits it looks as it always did: [foot] at the panel's bottom, nothing faded.
-struct SettingsHelpPanel<Head: View, Help: View, Foot: View>: View {
+/// SettingsScreen.kt `SettingsHelpPanel`). Only the icon disc stays put; the head (the benchmark's result [gpuFit], the [title] and
+/// the per-game [source] box), [help] (the help) and [foot] (the chips' legend, the autosave note) are ONE area under it that
+/// scrolls as a whole, as the compact dock's body does, so a long name, verdict or source box never leaves the help without room.
+/// While everything fits it looks as it always did: [foot] at the panel's bottom, nothing faded.
+///
+/// Smaller before scrolling (L12): where the area overflows, the disc gives it the overflow down to
+/// ``SettingsPanelLayout/discMin``, gliding there; where even that does not fit (owner, 2026-12-19), the name moves beside that
+/// smallest disc (``SettingsPanelLayout/titleGap`` apart, centred on each other); only what still does not fit scrolls, from the
+/// top. Decided from what the area needs with the name above the smallest disc, measured in either arrangement (the name beside
+/// the disc is never shorter than above it), so it never flips back and forth.
+struct SettingsHelpPanel<Help: View, Foot: View>: View {
     let icon: String
     let identity: String
-    @ViewBuilder let head: () -> Head
+    let title: String
+    let gpuFit: GpuFitNote?
+    var source: AnyView? = nil
     @ViewBuilder let help: () -> Help
     @ViewBuilder let foot: () -> Foot
     @Environment(\.delosColors) private var colors
@@ -1613,27 +1625,51 @@ struct SettingsHelpPanel<Head: View, Help: View, Foot: View>: View {
     @State private var viewport = 0.0
     /// The disc's size (stage px) where the help needs its room (``SettingsPanelLayout/disc(full:overflow:)``); nil: full.
     @State private var shrunk: Double?
+    /// The name beside the disc, and the heights (points) of that name and of the row it shares with the disc.
+    @State private var beside = false
+    @State private var titleHeight = 0.0
+    @State private var headerHeight = 0.0
 
     private var full: Double { SettingsPanelLayout.disc * stage.compactScale }
 
     var body: some View {
         let disc = shrunk ?? full
+        let discView = ZStack {
+            Circle().fill(colors.accent.color)
+            SymbolView(symbol: icon, size: stage.compact ? 52 : 64, color: colors.onAccent, filled: true)
+                .scaleEffect(disc / full)
+        }
+        // On a compact stage (the panel beside the list, SettingsFit.beside) the disc scales with the stage, its glyph is 52;
+        // smaller where the help needs the room (L12)
+        .frame(width: stage.px(disc), height: stage.px(disc))
+        let name = Text(title)
+            .font(DelosFonts.unbounded(stage.tpx(30)))
+            .foregroundStyle(colors.text.color)
+            .fixedSize(horizontal: false, vertical: true)
         VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) {
-            ZStack {
-                Circle().fill(colors.accent.color)
-                SymbolView(symbol: icon, size: stage.compact ? 52 : 64, color: colors.onAccent, filled: true)
-                    .scaleEffect(disc / full)
+            if beside {
+                HStack(spacing: stage.px(SettingsPanelLayout.titleGap)) {
+                    discView
+                    name
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { titleHeight = $0 }
+                }
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { headerHeight = $0 }
+            } else {
+                discView
             }
-            // On a compact stage (the panel beside the list, SettingsFit.beside) the disc scales with the stage, its glyph is 52;
-            // smaller where the help needs the room (L12)
-            .frame(width: stage.px(disc), height: stage.px(disc))
             GeometryReader { proxy in
                 AutoScrollingHelp(identity: identity, edgeFade: SettingsPanelLayout.fade, firstPause: SettingsPanelLayout.firstPause) {
                     // At least the area's height, so the foot rests at the bottom while everything fits and follows the help when it
                     // does not
                     VStack(alignment: .leading, spacing: 0) {
                         VStack(alignment: .leading, spacing: 0) {
-                            VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { head() }
+                            VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) {
+                                // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
+                                if let gpuFit { GpuFitHelp(note: gpuFit).padding(.top, beside ? 0 : stage.px(GpuFitHelp.gap)) }
+                                if !beside { name.padding(.top, stage.px(SettingsPanelLayout.titleTop)) }
+                                if let source { source }
+                            }
                             VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { help() }
                                 .padding(.top, stage.px(SettingsPanelLayout.helpTop))
                         }
@@ -1651,8 +1687,23 @@ struct SettingsHelpPanel<Head: View, Help: View, Foot: View>: View {
         // Smaller before scrolling (L12; Android `SettingsHelpPanel`): the disc gives the area what its content overflows, down to
         // ``SettingsPanelLayout/discMin``, gliding there (at once with reduced motion); only the rest scrolls. The area was laid out
         // under the disc as it is now, which the overflow with the full disc adds back
-        .onChange(of: [content, footHeight, viewport, full], initial: true) {
+        .onChange(of: [content, footHeight, viewport, full, titleHeight, headerHeight], initial: true) {
             guard viewport > 0, stage.scale > 0 else { return }
+            let least = min(SettingsPanelLayout.discMin, full)
+            // Above the name in the head: its padding, the gap after the benchmark's result or before the source box, the result's
+            // own padding
+            let nameAbove = SettingsPanelLayout.titleTop + (gpuFit != nil || source != nil ? SettingsPanelLayout.gap : 0)
+                + (gpuFit != nil ? GpuFitHelp.gap : 0)
+            // What the area overflows with the name above the smallest disc (stage px): above, measured as drawn; beside, the
+            // header's room back in the area (the gap under it is the same either way), the name and what stands above it back
+            let overflow = beside
+                ? (content + titleHeight + footHeight - viewport - headerHeight) / stage.scale + nameAbove + least
+                : (content + footHeight - viewport) / stage.scale + least - disc
+            if (overflow > 0) != beside { beside = overflow > 0 }
+            if beside {
+                if abs(least - disc) > 0.5 { withAnimation(reduced ? nil : .easeInOut(duration: Motion.fade / 1000)) { shrunk = least } }
+                return
+            }
             let target = SettingsPanelLayout.disc(full: full, overflow: (content + footHeight - viewport) / stage.scale + (full - disc))
             guard abs(target - disc) > 0.5 else { return }
             withAnimation(reduced ? nil : .easeInOut(duration: Motion.fade / 1000)) { shrunk = target >= full ? nil : target }
@@ -1682,15 +1733,8 @@ internal struct DescriptionPanel: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        SettingsHelpPanel(icon: row?.icon ?? tab.icon, identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? tab.help)") {
-            // The benchmark's result between the disc and the title (owner, 2026-12-14; GPU_FIT_HELP_GAP)
-            if let note = row?.gpuFit { GpuFitHelp(note: note).padding(.top, stage.px(GpuFitHelp.gap)) }
-            Text(row?.label ?? tab.label)
-                .font(DelosFonts.unbounded(stage.tpx(30)))
-                .foregroundStyle(colors.text.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, stage.px(8))
-        } help: {
+        SettingsHelpPanel(icon: row?.icon ?? tab.icon, identity: "\(row?.id ?? String(describing: tab)):\(row?.help ?? tab.help)",
+                          title: row?.label ?? tab.label, gpuFit: row?.gpuFit) {
             Text(row?.help ?? tab.help)
                 .font(DelosFonts.figtree(stage.tpx(24)))
                 .lineSpacing(stage.tpx(24 * 0.45))

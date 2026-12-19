@@ -961,6 +961,8 @@ public struct DelosRoot: View {
                         }
                         let entry = navigator.stack[navigator.stack.count - 1]
                         screen(entry)
+                            // Its content area follows what its own bar can show (L1), the same for as long as it is open
+                            .modifier(ScreenBarReach(reach: entry.screen.barReach(canGoBack: navigator.canGoBack)))
                             .id(ObjectIdentifier(entry.focus))
                             .transition(ScreenMotion.transition(reduced: systemReduceMotion || appearance.reducedMotion))
                             .zIndex(librarySheetOpen ? 1 : 0)

@@ -92,6 +92,15 @@ public enum Screen: Hashable, Sendable {
         capturingBack || canGoBack
     }
 
+    /// The tallest thing this screen's status bar can show (L1, ``BarReach``; Android ShellState.kt `Screen.barReach`): the
+    /// navigation and the PC on the main screens, the settings badge (PC and PlayStation settings), the start screen's mode pill;
+    /// else the back button where the screen goes back ([canGoBack]: shown without a controller); else only the brand.
+    func barReach(canGoBack: Bool) -> BarReach {
+        if showsNavigation || self == .start { return .pills }
+        if case .playStationSettings = self { return .pills }
+        return canGoBack ? .back : .brand
+    }
+
     /// The top bar's back button animates in and out here: on the dashboard it comes and goes only with game info.
     var animatesTopBarBack: Bool {
         if case .home = self { return true }

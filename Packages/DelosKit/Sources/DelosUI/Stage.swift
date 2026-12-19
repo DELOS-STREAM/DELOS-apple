@@ -90,6 +90,9 @@ public struct Stage: Equatable, Sendable {
     /// read from the sofa (Apple's tvOS guidelines name 23 as the smallest size), so the caption sizes of the 1920 × 1080
     /// design, which was made for a handheld, are raised to it.
     public let minimumText: Double
+    /// What the status bar of the screen in this stage can show, for its ``contentArea(_:_:reach:)`` (the shell sets it per
+    /// screen, ``ScreenBarReach``; Android `StageMetrics.barReach`).
+    public internal(set) var barReach: BarReach = .pills
 
     /// The smallest text size on this platform: ``tvMinimumText`` on tvOS, none elsewhere.
     public static let platformMinimumText: Double = {
@@ -220,11 +223,13 @@ public struct Stage: Equatable, Sendable {
     /// [zoom] times larger, so the bar has as many stage pixels across as the zoomed bar really has room for. The layout
     /// family stays the window's.
     public func zoomed(by zoom: Double) -> Stage {
-        Stage(
+        var zoomed = Stage(
             scale: scale * zoom, width: width / zoom, height: height / zoom, shape: shape,
             safe: EdgeInsets(top: safe.top / zoom, leading: safe.leading / zoom,
                              bottom: safe.bottom / zoom, trailing: safe.trailing / zoom),
             minimumText: minimumText)
+        zoomed.barReach = barReach
+        return zoomed
     }
 }
 
