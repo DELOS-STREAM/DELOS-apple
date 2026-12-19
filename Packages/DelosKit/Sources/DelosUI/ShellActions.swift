@@ -16,7 +16,12 @@ final class ShellActions {
     /// Connecting to a PC: the portal, the wake-up and the wait.
     let connection: ConnectFlow
     private let playtimes = PlaytimeStore()
+    #if DEBUG
+    /// -DelosDemo: the demo's own suite (seeded by ``DemoHarness/seed(hosts:profiles:)``), so the app's own played games are never read or written.
+    private let played = DemoHarness.on ? PlayedGames(suiteName: DemoHarness.suite) : PlayedGames()
+    #else
     private let played = PlayedGames()
+    #endif
     let streams = StreamSettingsStore()
     let gameSettings = GameSettingsStore()
     /// The games started, for the Apple TV Top Shelf, and the signatures of DELOS's own launch links.

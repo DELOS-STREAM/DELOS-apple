@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 /// generated artwork and fake SteamGridDB answers, fake game metadata and a command script that drives the real command
 /// router, so every screen can be opened with real-looking content in a simulator. Nothing here touches the network, the
 /// client identity or the real pairing data: the PC has no address, the stores are a separate suite, the artwork a temporary directory.
-///   -DelosDemo YES                      the fake PC and its library, a profile
+///   -DelosDemo YES                      the fake PC and its library (three of its games played, as Android's previews), a profile
 ///   -DelosScreen <name>                 (with -DelosDemo) start (default), home, devices, profile, pair, settings:<tab>, artwork, appsettings, osc, stats,
 ///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does),
 ///                                       phonekey (Enter from phone: the SteamGridDB key by QR code)
@@ -100,6 +100,20 @@ enum DemoHarness {
         hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: apps, running: apps.count > 3 ? apps[3].id : 0)
         hosts.demoInstall(id: "demo-pc-2", name: "Living room PC", online: false, apps: [], running: 0)
         profiles.setDefaultPC(hostID)
+        seedPlayed(profile: profiles.current?.id)
+    }
+
+    /// The played games of Android's previews (`PreviewFixtures.PLAYED_IDS`: Hades, Cyberpunk 2077, DOOM Eternal, most recent first,
+    /// an hour apart), so the tablet start card's "Last played" and Home's played order match them.
+    @MainActor private static func seedPlayed(profile: String?) {
+        guard let profile else { return }
+        let played = PlayedGames(suiteName: suite)
+        played.remove(profile: profile)
+        let now = Date()
+        for (i, title) in ["Hades", "Cyberpunk 2077", "Doom Eternal"].enumerated() {
+            guard let app = apps.first(where: { $0.title == title }) else { continue }
+            played.markStarted(profile: profile, hostID: hostID, appID: app.id, at: now.addingTimeInterval(Double(-i) * 3600))
+        }
     }
 
     /// -DelosDemoInput: the kind of input the hints are drawn for at launch. Once only: the root view is made again whenever
