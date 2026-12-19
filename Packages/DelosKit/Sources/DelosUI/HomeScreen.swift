@@ -103,6 +103,10 @@ struct HomeLayout: Equatable {
     static let columnsGap = 96.0
     /// Tablet (A): between the ratings and the facts in the right column.
     static let detailsGap = 40.0
+    /// Tablet (A): the right column's width (the ratings and the facts card, which fills it whatever its text): the prototype's on the
+    /// iPad Pro stage it was drawn for (2405 wide: the room beside the left column), less only where the room beside the left column
+    /// is less (`HomeStandard.DETAILS_WIDTH`).
+    static let detailsWidth = 788.0
 
     static func ringReach(_ height: Double) -> Double { HomeCompact.ringReach(height) }
 
@@ -143,7 +147,7 @@ struct HomeLayout: Equatable {
         let scale = RoomShare.of(stageWidth: stageWidth, areaHeight: area.height, cap: RoomShare.coverCap)
         let band = ringTop(stageHeight: stageHeight, safeBottom: safeBottom, scale: scale) - infoRingGap - area.top
         let column = min(columnMax, (stageWidth - 2 * side) * columnShare)
-        let details = stageWidth - 2 * side - column - columnsGap
+        let details = min(detailsWidth, stageWidth - 2 * side - column - columnsGap)
         for lines in stride(from: aboutLines, through: 1, by: -1) {
             let box = min(titleBoxMax, band - 2 * tabletGap - HomeCompact.blockHeight - Double(lines) * aboutLine)
             if box >= titleNeed - 0.01 {
@@ -215,8 +219,9 @@ struct HomeLayout: Equatable {
 /// `HomeStandardInfo.kt · HomeTablet`): the covers grow by the room share (``coverScale``, ``RoomShare/coverCap``); in the band
 /// above them (``bandTop``, ``band`` high: the content area's top to ``HomeLayout/infoRingGap`` above the focused cover's ring) a
 /// ``column`` wide left column holds the title box (``titleBox``), the info row and ``lines`` lines of the game's description, and a
-/// ``details`` wide right column the critics' and players' rings, the age rating and the facts (where they fit the band), both
-/// centred on the band. Stage pixels.
+/// ``details`` wide right column (``HomeLayout/detailsWidth``, or the room beside the left column where that is less) the critics' and
+/// players' rings, the age rating and the facts (where they fit the band), both centred on the band; the right column ends at the
+/// content's end (``HomeLayout/side`` from the stage's edge). Stage pixels.
 struct HomeTablet: Equatable, Sendable {
     let coverScale: Double, bandTop: Double, band: Double, titleBox: Double, lines: Int, column: Double, details: Double
 }
@@ -1367,7 +1372,8 @@ private struct GameInfo: View {
 
 /// A tablet home's right column (variant A, ``HomeTablet``; HomeScreen.kt · HomeTabletDetails): the critics' and players' rings and
 /// the age rating as Game info's header shows them, their rings filling as the game comes in, and under them About's facts card
-/// while it fits the [band] (stage px).
+/// while it fits the [band] (stage px). The card fills the column whatever its text (HomeScreen.kt measures it at the column's width);
+/// long values wrap inside it.
 private struct HomeTabletDetails: View {
     let content: OverviewContent
     let band: Double
@@ -1380,7 +1386,7 @@ private struct HomeTabletDetails: View {
             if !content.facts.isEmpty {
                 VStack(alignment: .leading, spacing: stage.px(HomeLayout.detailsGap)) {
                     HeaderRatings(content: content, active: active)
-                    FactsCard(content: content).background(OverviewCard())
+                    FactsCard(content: content).frame(maxWidth: .infinity, alignment: .leading).background(OverviewCard())
                 }
             }
             HeaderRatings(content: content, active: active)

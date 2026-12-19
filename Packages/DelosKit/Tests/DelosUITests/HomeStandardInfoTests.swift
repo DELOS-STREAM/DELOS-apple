@@ -45,8 +45,10 @@ import Testing
             #expect(t.lines == H.aboutLines, "\(s.name)")
             #expect(t.titleBox >= H.titleNeed - 0.01 && t.titleBox <= H.titleBoxMax, "\(s.name)")
             #expect(t.titleBox + 2 * H.tabletGap + HomeCompact.blockHeight + Double(t.lines) * H.aboutLine <= t.band + 0.01, "\(s.name)")
-            // The two columns share the room between the sides
-            #expect(close(s.width - 2 * H.side, t.column + H.columnsGap + t.details), "\(s.name)")
+            // The right column is DETAILS_WIDTH wide, less only where the room beside the left column is less (it ends at the content's
+            // end; the gap between the columns grows where the stage is wider)
+            let room = s.width - 2 * H.side - t.column - H.columnsGap
+            #expect(close(min(H.detailsWidth, room), t.details), "\(s.name)")
             #expect(t.details > 0, "\(s.name)")
         }
         // The prototype's stages have the full title box
@@ -66,6 +68,30 @@ import Testing
                         "\(panel) at \(size)")
             }
         }
+    }
+
+    @Test func theRightColumnKeepsItsWidthAndEndsAtTheContentEnd() {
+        // The prototype's stages (build/tablet-proto, Home A): the column is the room beside the left one, 788 on the 2405 wide stage
+        #expect(abs(H.tablet(stageWidth: 2405, stageHeight: 1680)!.details - H.detailsWidth) < 0.5)
+        #expect(close(H.tablet(stageWidth: 1990, stageHeight: 1390)!.details, 1990 - 2 * H.side - min(H.columnMax, (1990 - 2 * H.side) * H.columnShare) - H.columnsGap))
+        // The iPad Pro 13 and Air 11 at every interface size where they take variant A: the ratings and the facts card keep one column
+        // width, never wider than the prototype's however wide the stage, and never closer than the columns' gap to the left column
+        var capped = 0
+        for panel in TestPanels.appleTablets {
+            for size in TestPanels.sizes {
+                let s = panel.stage(size)
+                guard !s.compact, let t = H.tablet(stageWidth: s.width, stageHeight: s.height, safeTop: s.safe.top, safeBottom: s.safe.bottom)
+                else { continue }
+                let room = s.width - 2 * H.side - t.column - H.columnsGap
+                #expect(close(min(H.detailsWidth, room), t.details), "\(panel) at \(size)")
+                #expect(t.details > 0 && t.details <= H.detailsWidth, "\(panel) at \(size)")
+                if t.details == H.detailsWidth { capped += 1 }
+            }
+        }
+        // The iPad Pro 13 at a smaller interface size has more room than the column: its card keeps the prototype's width
+        let pro = TestPanels.iPadPro13.stage(0.8)
+        #expect(H.tablet(stageWidth: pro.width, stageHeight: pro.height, safeTop: pro.safe.top, safeBottom: pro.safe.bottom)?.details == H.detailsWidth)
+        #expect(capped >= 1)
     }
 
     @Test func aLowTabletBandGivesUpTheLogosRoomBeforeTheDescription() {
