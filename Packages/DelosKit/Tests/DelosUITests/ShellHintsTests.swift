@@ -13,6 +13,21 @@ import Testing
         #expect(buttons(context) == [.pad(.south), .pad(.menuLeft), .pad(.menuRight), .pad(.east)])
     }
 
+    @Test func theStartScreensANamesWhatItDoesOnTheFocusedElement() {
+        // Steam Deck, 2026-12-19 (Android StartFocusTest): "Connect" showed while PC settings was focused
+        func south(_ focused: String?) -> String? {
+            var context = ShellHints.Context(screen: .start)
+            context.focused = focused
+            return ShellHints.hints(context, kind: .controller).first { $0.button == .pad(.south) }?.label
+        }
+        #expect(south(StartScreen.pcID("h")) == L("shell_hint_connect"))
+        #expect(south("ps-console") == L("shell_hint_connect"))
+        #expect(south(nil) == L("shell_hint_connect"))
+        #expect(south("pair") == L("shell_hint_pair") && south("ps-pair") == L("shell_hint_pair"))
+        #expect(south(StartFocus.pcSettings) == L("shell_hint_open") && south(StartFocus.psSettings) == L("shell_hint_open"))
+        #expect(south("profile") == L("shell_hint_open"))
+    }
+
     @Test func layersAndThePortalComeFirst() {
         var context = ShellHints.Context(screen: .settings)
         context.layer = .context(root: true)

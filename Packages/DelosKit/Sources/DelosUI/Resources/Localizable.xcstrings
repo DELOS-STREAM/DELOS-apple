@@ -12266,61 +12266,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Druhý panel, který je součástí tohoto zařízení. Delos na něj nikdy nestreamuje jako na externí displej. Špatně? Změň „Druhý displej“ v nastavení obrazu."
+            "value": "Druhý panel, který je součástí tohoto zařízení. DELOS na něj nikdy nestreamuje jako na externí displej. Špatně? Změň „Druhý displej“ v nastavení obrazu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein zweites Panel, das Teil dieses Geräts ist. Delos streamt nie darauf wie auf ein externes Display. Falsch? Ändere „Zweites Display“ in den Anzeige-Einstellungen."
+            "value": "Ein zweites Panel, das Teil dieses Geräts ist. DELOS streamt nie darauf wie auf ein externes Display. Falsch? Ändere „Zweites Display“ in den Anzeige-Einstellungen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A second panel that is part of this device. Delos never streams to it as to an external display. Wrong? Change Second display in the display settings."
+            "value": "A second panel that is part of this device. DELOS never streams to it as to an external display. Wrong? Change Second display in the display settings."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segundo panel que forma parte de este dispositivo. Delos nunca hace stream a él como a una pantalla externa. ¿Mal? Cambia «Segunda pantalla» en los ajustes de pantalla."
+            "value": "Un segundo panel que forma parte de este dispositivo. DELOS nunca hace stream a él como a una pantalla externa. ¿Mal? Cambia «Segunda pantalla» en los ajustes de pantalla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un second panneau qui fait partie de cet appareil. Delos n’y diffuse jamais le stream comme sur un écran externe. Faux ? Change « Second écran » dans les réglages d’affichage."
+            "value": "Un second panneau qui fait partie de cet appareil. DELOS n’y diffuse jamais le stream comme sur un écran externe. Faux ? Change « Second écran » dans les réglages d’affichage."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この本体の一部である2つ目のパネルです。 Delos が外部ディスプレイのようにストリームを送ることはありません。違っている場合は、「表示」設定の「セカンドディスプレイ」を変更してください。"
+            "value": "この本体の一部である2つ目のパネルです。 DELOS が外部ディスプレイのようにストリームを送ることはありません。違っている場合は、「表示」設定の「セカンドディスプレイ」を変更してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 기기의 일부인 두 번째 패널이에요. Delos 는 외부 디스플레이처럼 스트림을 보내지 않아요. 잘못됐다면 디스플레이 설정에서 보조 디스플레이를 바꿔 주세요."
+            "value": "이 기기의 일부인 두 번째 패널이에요. DELOS 는 외부 디스플레이처럼 스트림을 보내지 않아요. 잘못됐다면 디스플레이 설정에서 보조 디스플레이를 바꿔 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um segundo painel que faz parte deste dispositivo. Delos nunca usa esse painel como tela externa para o stream. Errado? Altere “Segunda tela” nas configurações de tela."
+            "value": "Um segundo painel que faz parte deste dispositivo. DELOS nunca usa esse painel como tela externa para o stream. Errado? Altere “Segunda tela” nas configurações de tela."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Друга панель, що є частиною цього пристрою. Delos ніколи не стрімить на неї як на зовнішній екран. Неправильно? Зміни «Другий екран» у налаштуваннях екрана."
+            "value": "Друга панель, що є частиною цього пристрою. DELOS ніколи не стрімить на неї як на зовнішній екран. Неправильно? Зміни «Другий екран» у налаштуваннях екрана."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "属于本设备的第二块面板。 Delos 绝不会像对待外接显示器那样向它串流。有误请在显示设置中更改“副屏”。"
+            "value": "属于本设备的第二块面板。 DELOS 绝不会像对待外接显示器那样向它串流。有误请在显示设置中更改“副屏”。"
           }
         }
       }
@@ -12396,61 +12396,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Výchozí displej. Používá ho rozhraní Delos a stream, pokud ho režim externího displeje nepřesune jinam."
+            "value": "Výchozí displej. Používá ho rozhraní DELOS a stream, pokud ho režim externího displeje nepřesune jinam."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Standard-Display. Die Delos-Oberfläche und, sofern der Modus für externe Displays ihn nicht verlegt, der Stream nutzen es."
+            "value": "Das Standard-Display. Die DELOS-Oberfläche und, sofern der Modus für externe Displays ihn nicht verlegt, der Stream nutzen es."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The default display. The Delos interface and, unless the external display mode moves it, the stream use it."
+            "value": "The default display. The DELOS interface and, unless the external display mode moves it, the stream use it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La pantalla predeterminada. La interfaz de Delos y, salvo que el modo de pantalla externa lo mueva, el stream la usan."
+            "value": "La pantalla predeterminada. La interfaz de DELOS y, salvo que el modo de pantalla externa lo mueva, el stream la usan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’écran par défaut. L’interface de Delos et, sauf si le mode écran externe le déplace, le stream l’utilisent."
+            "value": "L’écran par défaut. L’interface de DELOS et, sauf si le mode écran externe le déplace, le stream l’utilisent."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "標準のディスプレイです。 Delos の画面と、外部ディスプレイモードで移されていなければストリームもここを使います。"
+            "value": "標準のディスプレイです。 DELOS の画面と、外部ディスプレイモードで移されていなければストリームもここを使います。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기본 디스플레이예요. Delos 화면과, 외부 디스플레이 모드가 옮기지 않는 한 스트림도 여기에 표시돼요."
+            "value": "기본 디스플레이예요. DELOS 화면과, 외부 디스플레이 모드가 옮기지 않는 한 스트림도 여기에 표시돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A tela padrão. A interface do Delos e, a menos que o modo de tela externa a mova, o stream a usam."
+            "value": "A tela padrão. A interface do DELOS e, a menos que o modo de tela externa a mova, o stream a usam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Екран за замовчуванням. Інтерфейс Delos і, якщо режим зовнішнього екрана його не переносить, стрім використовують його."
+            "value": "Екран за замовчуванням. Інтерфейс DELOS і, якщо режим зовнішнього екрана його не переносить, стрім використовують його."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "默认显示屏。 Delos 界面以及（除非外接显示器模式将其移走）串流都使用它。"
+            "value": "默认显示屏。 DELOS 界面以及（除非外接显示器模式将其移走）串流都使用它。"
           }
         }
       }
@@ -12721,61 +12721,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Překryvný, virtuální nebo soukromý displej. Delos na něj nikdy nedává stream."
+            "value": "Překryvný, virtuální nebo soukromý displej. DELOS na něj nikdy nedává stream."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Overlay-, virtuelles oder privates Display. Delos legt den Stream nie darauf."
+            "value": "Ein Overlay-, virtuelles oder privates Display. DELOS legt den Stream nie darauf."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An overlay, virtual or private display. Delos never puts the stream on it."
+            "value": "An overlay, virtual or private display. DELOS never puts the stream on it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una pantalla superpuesta, virtual o privada. Delos nunca pone el stream en ella."
+            "value": "Una pantalla superpuesta, virtual o privada. DELOS nunca pone el stream en ella."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un écran superposé, virtuel ou privé. Delos n’y place jamais le stream."
+            "value": "Un écran superposé, virtuel ou privé. DELOS n’y place jamais le stream."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "オーバーレイ、仮想、またはプライベートなディスプレイです。 Delos がストリームを表示することはありません。"
+            "value": "オーバーレイ、仮想、またはプライベートなディスプレイです。 DELOS がストリームを表示することはありません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "오버레이, 가상 또는 비공개 디스플레이예요. Delos 는 스트림을 표시하지 않아요."
+            "value": "오버레이, 가상 또는 비공개 디스플레이예요. DELOS 는 스트림을 표시하지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uma tela sobreposta, virtual ou privada. Delos nunca coloca o stream nela."
+            "value": "Uma tela sobreposta, virtual ou privada. DELOS nunca coloca o stream nela."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Накладений, віртуальний або приватний екран. Delos ніколи не виводить на нього стрім."
+            "value": "Накладений, віртуальний або приватний екран. DELOS ніколи не виводить на нього стрім."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "叠加层、虚拟或私有显示屏。 Delos 绝不会把串流放到上面。"
+            "value": "叠加层、虚拟或私有显示屏。 DELOS 绝不会把串流放到上面。"
           }
         }
       }
@@ -14281,61 +14281,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Události a chyby, které si aplikace Delos uložila na tomto zařízení, s odstraněnými adresami a jmény. Přesně tohle odešle Sdílet."
+            "value": "Události a chyby, které si aplikace DELOS uložila na tomto zařízení, s odstraněnými adresami a jmény. Přesně tohle odešle Sdílet."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ereignisse und Fehler, die Delos auf diesem Gerät gespeichert hat, ohne Adressen und Namen. Das sendet „Teilen“."
+            "value": "Ereignisse und Fehler, die DELOS auf diesem Gerät gespeichert hat, ohne Adressen und Namen. Das sendet „Teilen“."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Events and errors Delos kept on this device, with addresses and names removed. This is what Share sends."
+            "value": "Events and errors DELOS kept on this device, with addresses and names removed. This is what Share sends."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eventos y errores que Delos ha guardado en este dispositivo, sin direcciones ni nombres. Esto es lo que envía Compartir."
+            "value": "Eventos y errores que DELOS ha guardado en este dispositivo, sin direcciones ni nombres. Esto es lo que envía Compartir."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Événements et erreurs que Delos a gardés sur cet appareil, sans adresses ni noms. C’est ce que Partager envoie."
+            "value": "Événements et erreurs que DELOS a gardés sur cet appareil, sans adresses ni noms. C’est ce que Partager envoie."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos がこの端末に保存したイベントとエラーです。アドレスと名前は削除されています。「共有」で送信されるのはこの内容です。"
+            "value": "DELOS がこの端末に保存したイベントとエラーです。アドレスと名前は削除されています。「共有」で送信されるのはこの内容です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "주소와 이름을 제거하고 Delos 가 이 기기에 보관한 이벤트와 오류예요. 공유를 누르면 이 내용이 전송돼요."
+            "value": "주소와 이름을 제거하고 DELOS 가 이 기기에 보관한 이벤트와 오류예요. 공유를 누르면 이 내용이 전송돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eventos e erros que o app Delos guardou neste dispositivo, sem endereços e nomes. É isto que Compartilhar envia."
+            "value": "Eventos e erros que o app DELOS guardou neste dispositivo, sem endereços e nomes. É isto que Compartilhar envia."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Події та помилки, які Delos зберіг на цьому пристрої, без адрес і імен. Саме це надсилає «Поділитися»."
+            "value": "Події та помилки, які DELOS зберіг на цьому пристрої, без адрес і імен. Саме це надсилає «Поділитися»."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 在此设备上保留的事件和错误，已去除地址和名称。分享时发送的就是这些内容。"
+            "value": "DELOS 在此设备上保留的事件和错误，已去除地址和名称。分享时发送的就是这些内容。"
           }
         }
       }
@@ -24159,61 +24159,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ukazuje, co aplikace Delos zjistila o tomto zařízení: název, systém, procesor, grafický čip a ovladač, displej a paměť. Při hlášení problému tyto údaje přilož."
+            "value": "Ukazuje, co aplikace DELOS zjistila o tomto zařízení: název, systém, procesor, grafický čip a ovladač, displej a paměť. Při hlášení problému tyto údaje přilož."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt, was Delos auf diesem Gerät gefunden hat: Name, System, Prozessor, Grafikchip und -treiber, Bildschirm und Arbeitsspeicher. Füge diese Angaben bei, wenn du ein Problem meldest."
+            "value": "Zeigt, was DELOS auf diesem Gerät gefunden hat: Name, System, Prozessor, Grafikchip und -treiber, Bildschirm und Arbeitsspeicher. Füge diese Angaben bei, wenn du ein Problem meldest."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows what Delos found on this device: its name, system, processor, graphics chip and driver, display and memory. Include these details when reporting a problem."
+            "value": "Shows what DELOS found on this device: its name, system, processor, graphics chip and driver, display and memory. Include these details when reporting a problem."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra lo que Delos encontró en este dispositivo: nombre, sistema, procesador, chip gráfico y controlador, pantalla y memoria. Incluye estos detalles al informar de un problema."
+            "value": "Muestra lo que DELOS encontró en este dispositivo: nombre, sistema, procesador, chip gráfico y controlador, pantalla y memoria. Incluye estos detalles al informar de un problema."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche ce que l’app Delos a trouvé sur cet appareil : nom, système, processeur, puce graphique et pilote, écran et mémoire. Joins ces détails quand tu signales un problème."
+            "value": "Affiche ce que l’app DELOS a trouvé sur cet appareil : nom, système, processeur, puce graphique et pilote, écran et mémoire. Joins ces détails quand tu signales un problème."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos がこの端末で検出した情報（名前、システム、プロセッサ、グラフィックチップとドライバー、ディスプレイ、メモリ）を表示します。問題を報告するときはこの情報を含めてください。"
+            "value": "DELOS がこの端末で検出した情報（名前、システム、プロセッサ、グラフィックチップとドライバー、ディスプレイ、メモリ）を表示します。問題を報告するときはこの情報を含めてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 이 기기에서 찾은 정보(이름, 시스템, 프로세서, 그래픽 칩과 드라이버, 디스플레이, 메모리)를 보여줘요. 문제를 신고할 때 이 정보를 함께 보내 주세요."
+            "value": "DELOS 가 이 기기에서 찾은 정보(이름, 시스템, 프로세서, 그래픽 칩과 드라이버, 디스플레이, 메모리)를 보여줘요. 문제를 신고할 때 이 정보를 함께 보내 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra o que o app Delos encontrou neste dispositivo: nome, sistema, processador, chip gráfico e driver, tela e memória. Inclua esses detalhes ao relatar um problema."
+            "value": "Mostra o que o app DELOS encontrou neste dispositivo: nome, sistema, processador, chip gráfico e driver, tela e memória. Inclua esses detalhes ao relatar um problema."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показує, що застосунок Delos знайшов на цьому пристрої: назву, систему, процесор, графічний чип і драйвер, екран і пам’ять. Додавайте ці дані до звіту про проблему."
+            "value": "Показує, що застосунок DELOS знайшов на цьому пристрої: назву, систему, процесор, графічний чип і драйвер, екран і пам’ять. Додавайте ці дані до звіту про проблему."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示 Delos 在此设备上检测到的信息：名称、系统、处理器、图形芯片和驱动程序、显示屏和内存。报告问题时请附上这些信息。"
+            "value": "显示 DELOS 在此设备上检测到的信息：名称、系统、处理器、图形芯片和驱动程序、显示屏和内存。报告问题时请附上这些信息。"
           }
         }
       }
@@ -24679,61 +24679,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Co aplikace Delos zjistila o tomto zařízení. Při hlášení problému tyto údaje přilož."
+            "value": "Co aplikace DELOS zjistila o tomto zařízení. Při hlášení problému tyto údaje přilož."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Was Delos auf diesem Gerät gefunden hat. Füge diese Angaben bei, wenn du ein Problem meldest."
+            "value": "Was DELOS auf diesem Gerät gefunden hat. Füge diese Angaben bei, wenn du ein Problem meldest."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "What Delos found on this device. Include these details when reporting a problem."
+            "value": "What DELOS found on this device. Include these details when reporting a problem."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo que Delos encontró en este dispositivo. Incluye estos detalles al informar de un problema."
+            "value": "Lo que DELOS encontró en este dispositivo. Incluye estos detalles al informar de un problema."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce que l’app Delos a trouvé sur cet appareil. Joins ces détails quand tu signales un problème."
+            "value": "Ce que l’app DELOS a trouvé sur cet appareil. Joins ces détails quand tu signales un problème."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos がこの端末で検出した情報です。問題を報告するときはこの情報を含めてください。"
+            "value": "DELOS がこの端末で検出した情報です。問題を報告するときはこの情報を含めてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 이 기기에서 찾은 정보예요. 문제를 신고할 때 이 정보를 함께 보내 주세요."
+            "value": "DELOS 가 이 기기에서 찾은 정보예요. 문제를 신고할 때 이 정보를 함께 보내 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O que o app Delos encontrou neste dispositivo. Inclua esses detalhes ao relatar um problema."
+            "value": "O que o app DELOS encontrou neste dispositivo. Inclua esses detalhes ao relatar um problema."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Що застосунок Delos знайшов на цьому пристрої. Додавайте ці дані до звіту про проблему."
+            "value": "Що застосунок DELOS знайшов на цьому пристрої. Додавайте ці дані до звіту про проблему."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 在此设备上检测到的信息。报告问题时请附上这些信息。"
+            "value": "DELOS 在此设备上检测到的信息。报告问题时请附上这些信息。"
           }
         }
       }
@@ -25654,61 +25654,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos se spouští s %1$@"
+            "value": "Aplikace DELOS se spouští s %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos startet mit %1$@"
+            "value": "DELOS startet mit %1$@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos starts with %1$@"
+            "value": "DELOS starts with %1$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos se inicia con %1$@"
+            "value": "DELOS se inicia con %1$@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos démarre avec %1$@"
+            "value": "DELOS démarre avec %1$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos を%1$@で起動します"
+            "value": "DELOS を%1$@で起動します"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 %1$@로 시작해요"
+            "value": "DELOS 가 %1$@로 시작해요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos inicia com %1$@"
+            "value": "O app DELOS inicia com %1$@"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos запускається з %1$@"
+            "value": "DELOS запускається з %1$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 将随 %1$@ 启动"
+            "value": "DELOS 将随 %1$@ 启动"
           }
         }
       }
@@ -26239,7 +26239,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nespouštět Delos s tímto PC"
+            "value": "Nespouštět DELOS s tímto PC"
           }
         },
         "de": {
@@ -26304,61 +26304,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spouštět Delos s tímto PC"
+            "value": "Spouštět DELOS s tímto PC"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos mit diesem PC starten"
+            "value": "DELOS mit diesem PC starten"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start Delos with this PC"
+            "value": "Start DELOS with this PC"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Iniciar Delos con este PC"
+            "value": "Iniciar DELOS con este PC"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Démarrer Delos avec ce PC"
+            "value": "Démarrer DELOS avec ce PC"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このPCで Delos を起動"
+            "value": "このPCで DELOS を起動"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 PC로 Delos 시작"
+            "value": "이 PC로 DELOS 시작"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Iniciar o app Delos com este PC"
+            "value": "Iniciar o app DELOS com este PC"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Запускати Delos з цим ПК"
+            "value": "Запускати DELOS з цим ПК"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "随此 PC 启动 Delos"
+            "value": "随此 PC 启动 DELOS"
           }
         }
       }
@@ -26434,61 +26434,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odebrat z aplikace Delos"
+            "value": "Odebrat z aplikace DELOS"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aus Delos entfernen"
+            "value": "Aus DELOS entfernen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove from Delos"
+            "value": "Remove from DELOS"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitar de Delos"
+            "value": "Quitar de DELOS"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retirer de Delos"
+            "value": "Retirer de DELOS"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos から削除"
+            "value": "DELOS から削除"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 에서 제거"
+            "value": "DELOS 에서 제거"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remover do app Delos"
+            "value": "Remover do app DELOS"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Прибрати з Delos"
+            "value": "Прибрати з DELOS"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从 Delos 中删除"
+            "value": "从 DELOS 中删除"
           }
         }
       }
@@ -26694,61 +26694,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC spárovaná s aplikací Delos. Názvy, které tu nastavíš, zůstávají jen na tomto zařízení."
+            "value": "PC spárovaná s aplikací DELOS. Názvy, které tu nastavíš, zůstávají jen na tomto zařízení."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit Delos gekoppelte PCs. Namen, die du hier vergibst, gelten nur auf diesem Gerät."
+            "value": "Mit DELOS gekoppelte PCs. Namen, die du hier vergibst, gelten nur auf diesem Gerät."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCs paired with Delos. Names you set here stay on this device only."
+            "value": "PCs paired with DELOS. Names you set here stay on this device only."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC emparejados con Delos. Los nombres que pongas aquí solo se guardan en este dispositivo."
+            "value": "PC emparejados con DELOS. Los nombres que pongas aquí solo se guardan en este dispositivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC associés à Delos. Les noms que tu définis ici restent sur cet appareil."
+            "value": "PC associés à DELOS. Les noms que tu définis ici restent sur cet appareil."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos とペアリング済みのPCです。ここで付けた名前は、この端末にのみ保存されます。"
+            "value": "DELOS とペアリング済みのPCです。ここで付けた名前は、この端末にのみ保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 와 페어링된 PC예요. 여기서 정한 이름은 이 기기에만 적용돼요."
+            "value": "DELOS 와 페어링된 PC예요. 여기서 정한 이름은 이 기기에만 적용돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCs pareados com o app Delos. Os nomes definidos aqui ficam só neste dispositivo."
+            "value": "PCs pareados com o app DELOS. Os nomes definidos aqui ficam só neste dispositivo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "ПК, спарені з Delos. Імена, які ти задаєш тут, діють лише на цьому пристрої."
+            "value": "ПК, спарені з DELOS. Імена, які ти задаєш тут, діють лише на цьому пристрої."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已与 Delos 配对的 PC。在此设置的名称仅保存在本设备上。"
+            "value": "已与 DELOS 配对的 PC。在此设置的名称仅保存在本设备上。"
           }
         }
       }
@@ -27539,61 +27539,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nový název se používá jen v aplikaci Delos na tomto zařízení. Prázdné pole vrátí vlastní název PC (%1$@)."
+            "value": "Nový název se používá jen v aplikaci DELOS na tomto zařízení. Prázdné pole vrátí vlastní název PC (%1$@)."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der neue Name gilt nur in Delos auf diesem Gerät. Lass das Feld leer, um den eigenen Namen des PCs (%1$@) zu verwenden."
+            "value": "Der neue Name gilt nur in DELOS auf diesem Gerät. Lass das Feld leer, um den eigenen Namen des PCs (%1$@) zu verwenden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The new name is only used in Delos on this device. Leave it empty for the PC's own name (%1$@)."
+            "value": "The new name is only used in DELOS on this device. Leave it empty for the PC's own name (%1$@)."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El nombre nuevo solo se usa en Delos en este dispositivo. Déjalo vacío para usar el nombre del propio PC (%1$@)."
+            "value": "El nombre nuevo solo se usa en DELOS en este dispositivo. Déjalo vacío para usar el nombre del propio PC (%1$@)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le nouveau nom n’est utilisé que dans Delos sur cet appareil. Laisse vide pour le nom du PC lui-même (%1$@)."
+            "value": "Le nouveau nom n’est utilisé que dans DELOS sur cet appareil. Laisse vide pour le nom du PC lui-même (%1$@)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "新しい名前は、この端末の Delos でのみ使われます。空欄にすると、PC本来の名前（%1$@）になります。"
+            "value": "新しい名前は、この端末の DELOS でのみ使われます。空欄にすると、PC本来の名前（%1$@）になります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "새 이름은 이 기기의 Delos 에서만 사용돼요. 비워 두면 PC 원래 이름(%1$@)을 사용해요."
+            "value": "새 이름은 이 기기의 DELOS 에서만 사용돼요. 비워 두면 PC 원래 이름(%1$@)을 사용해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O novo nome é usado apenas no app Delos neste dispositivo. Deixe vazio para usar o nome do próprio PC (%1$@)."
+            "value": "O novo nome é usado apenas no app DELOS neste dispositivo. Deixe vazio para usar o nome do próprio PC (%1$@)."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нове ім’я діє лише в Delos на цьому пристрої. Залиш поле порожнім, щоб використати власне ім’я ПК (%1$@)."
+            "value": "Нове ім’я діє лише в DELOS на цьому пристрої. Залиш поле порожнім, щоб використати власне ім’я ПК (%1$@)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新名称仅在本设备的 Delos 中使用。留空则使用 PC 自身的名称（%1$@）。"
+            "value": "新名称仅在本设备的 DELOS 中使用。留空则使用 PC 自身的名称（%1$@）。"
           }
         }
       }
@@ -28059,61 +28059,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos se ještě spouští, zkus to znovu"
+            "value": "Aplikace DELOS se ještě spouští, zkus to znovu"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos startet noch, versuch es erneut"
+            "value": "DELOS startet noch, versuch es erneut"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos is still starting, try again"
+            "value": "DELOS is still starting, try again"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos aún se está iniciando, inténtalo de nuevo"
+            "value": "DELOS aún se está iniciando, inténtalo de nuevo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos démarre encore, réessaie"
+            "value": "DELOS démarre encore, réessaie"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos はまだ起動中です。もう一度お試しください"
+            "value": "DELOS はまだ起動中です。もう一度お試しください"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 아직 시작 중이에요. 다시 시도해 주세요"
+            "value": "DELOS 가 아직 시작 중이에요. 다시 시도해 주세요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos ainda está iniciando, tente novamente"
+            "value": "O app DELOS ainda está iniciando, tente novamente"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos ще запускається, спробуй ще раз"
+            "value": "DELOS ще запускається, спробуй ще раз"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 仍在启动，请重试"
+            "value": "DELOS 仍在启动，请重试"
           }
         }
       }
@@ -29438,61 +29438,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos minule přestala reagovat."
+            "value": "Aplikace DELOS minule přestala reagovat."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos hat beim letzten Mal nicht mehr reagiert."
+            "value": "DELOS hat beim letzten Mal nicht mehr reagiert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos stopped responding the last time."
+            "value": "DELOS stopped responding the last time."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos dejó de responder la última vez."
+            "value": "DELOS dejó de responder la última vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app Delos a cessé de répondre la dernière fois."
+            "value": "L’app DELOS a cessé de répondre la dernière fois."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos は前回、応答しなくなりました。"
+            "value": "DELOS は前回、応答しなくなりました。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 지난번에 응답하지 않았어요."
+            "value": "DELOS 가 지난번에 응답하지 않았어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos parou de responder da última vez."
+            "value": "O app DELOS parou de responder da última vez."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Застосунок Delos минулого разу перестав відповідати."
+            "value": "Застосунок DELOS минулого разу перестав відповідати."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 上次停止响应了。"
+            "value": "DELOS 上次停止响应了。"
           }
         }
       }
@@ -29503,61 +29503,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos se minule neočekávaně zastavila."
+            "value": "Aplikace DELOS se minule neočekávaně zastavila."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos wurde beim letzten Mal unerwartet beendet."
+            "value": "DELOS wurde beim letzten Mal unerwartet beendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos stopped unexpectedly the last time."
+            "value": "DELOS stopped unexpectedly the last time."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos se detuvo de forma inesperada la última vez."
+            "value": "DELOS se detuvo de forma inesperada la última vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app Delos s’est arrêtée de façon inattendue la dernière fois."
+            "value": "L’app DELOS s’est arrêtée de façon inattendue la dernière fois."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos は前回、予期せず停止しました。"
+            "value": "DELOS は前回、予期せず停止しました。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 지난번에 예기치 않게 중지됐어요."
+            "value": "DELOS 가 지난번에 예기치 않게 중지됐어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos parou inesperadamente da última vez."
+            "value": "O app DELOS parou inesperadamente da última vez."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Застосунок Delos минулого разу несподівано зупинився."
+            "value": "Застосунок DELOS минулого разу несподівано зупинився."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 上次意外停止了。"
+            "value": "DELOS 上次意外停止了。"
           }
         }
       }
@@ -29568,61 +29568,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos minule spadla v nativním kódu."
+            "value": "Aplikace DELOS minule spadla v nativním kódu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos ist beim letzten Mal im nativen Code abgestürzt."
+            "value": "DELOS ist beim letzten Mal im nativen Code abgestürzt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos crashed in its native code the last time."
+            "value": "DELOS crashed in its native code the last time."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos falló en su código nativo la última vez."
+            "value": "DELOS falló en su código nativo la última vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app Delos a planté dans son code natif la dernière fois."
+            "value": "L’app DELOS a planté dans son code natif la dernière fois."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos は前回、ネイティブコードでクラッシュしました。"
+            "value": "DELOS は前回、ネイティブコードでクラッシュしました。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 지난번에 네이티브 코드에서 충돌했어요."
+            "value": "DELOS 가 지난번에 네이티브 코드에서 충돌했어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos falhou no código nativo da última vez."
+            "value": "O app DELOS falhou no código nativo da última vez."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Застосунок Delos минулого разу аварійно завершився в нативному коді."
+            "value": "Застосунок DELOS минулого разу аварійно завершився в нативному коді."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 上次在原生代码中崩溃了。"
+            "value": "DELOS 上次在原生代码中崩溃了。"
           }
         }
       }
@@ -30283,61 +30283,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos se minule neukončila normálně."
+            "value": "Aplikace DELOS se minule neukončila normálně."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos wurde beim letzten Mal nicht normal beendet."
+            "value": "DELOS wurde beim letzten Mal nicht normal beendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos did not close normally the last time."
+            "value": "DELOS did not close normally the last time."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos no se cerró con normalidad la última vez."
+            "value": "DELOS no se cerró con normalidad la última vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app Delos ne s’est pas fermée normalement la dernière fois."
+            "value": "L’app DELOS ne s’est pas fermée normalement la dernière fois."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos は前回、正常に終了しませんでした。"
+            "value": "DELOS は前回、正常に終了しませんでした。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 지난번에 정상적으로 종료되지 않았어요."
+            "value": "DELOS 가 지난번에 정상적으로 종료되지 않았어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos não foi fechado normalmente da última vez."
+            "value": "O app DELOS não foi fechado normalmente da última vez."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Застосунок Delos минулого разу закрився не належним чином."
+            "value": "Застосунок DELOS минулого разу закрився не належним чином."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 上次没有正常关闭。"
+            "value": "DELOS 上次没有正常关闭。"
           }
         }
       }
@@ -39734,61 +39734,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Předává vibrace vyžádané hrou kompatibilním gamepadům. Dostupné efekty závisí na gamepadu, jeho připojení a ovladači. Nesouvisí to s vibracemi při navigaci v menu aplikace Delos."
+            "value": "Předává vibrace vyžádané hrou kompatibilním gamepadům. Dostupné efekty závisí na gamepadu, jeho připojení a ovladači. Nesouvisí to s vibracemi při navigaci v menu aplikace DELOS."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gibt vom Spiel angeforderte Vibration an kompatible Controller weiter. Die verfügbaren Effekte hängen vom Controller, seiner Verbindung und dem Treiber ab. Das ist unabhängig von der Vibration bei der Navigation in Delos-Menüs."
+            "value": "Gibt vom Spiel angeforderte Vibration an kompatible Controller weiter. Die verfügbaren Effekte hängen vom Controller, seiner Verbindung und dem Treiber ab. Das ist unabhängig von der Vibration bei der Navigation in DELOS-Menüs."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passes rumble requested by the game to compatible controllers. Available effects depend on the controller, its connection and driver. This is separate from vibration when navigating Delos menus."
+            "value": "Passes rumble requested by the game to compatible controllers. Available effects depend on the controller, its connection and driver. This is separate from vibration when navigating DELOS menus."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transmite a los mandos compatibles la vibración que pide el juego. Los efectos disponibles dependen del mando, su conexión y su controlador. Es independiente de la vibración al navegar por los menús de Delos."
+            "value": "Transmite a los mandos compatibles la vibración que pide el juego. Los efectos disponibles dependen del mando, su conexión y su controlador. Es independiente de la vibración al navegar por los menús de DELOS."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transmet aux manettes compatibles les vibrations demandées par le jeu. Les effets disponibles dépendent de la manette, de sa connexion et de son pilote. C'est distinct des vibrations lors de la navigation dans les menus de l'app Delos."
+            "value": "Transmet aux manettes compatibles les vibrations demandées par le jeu. Les effets disponibles dépendent de la manette, de sa connexion et de son pilote. C'est distinct des vibrations lors de la navigation dans les menus de l'app DELOS."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ゲームが要求する振動を対応コントローラーに伝えます。利用できる効果はコントローラー、接続方法、ドライバーによって異なります。 Delos のメニュー操作時の振動とは別の設定です。"
+            "value": "ゲームが要求する振動を対応コントローラーに伝えます。利用できる効果はコントローラー、接続方法、ドライバーによって異なります。 DELOS のメニュー操作時の振動とは別の設定です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임이 요청한 럼블을 호환 컨트롤러로 전달해요. 사용할 수 있는 효과는 컨트롤러, 연결 방식, 드라이버에 따라 달라요. Delos 메뉴를 탐색할 때의 진동과는 별개예요."
+            "value": "게임이 요청한 럼블을 호환 컨트롤러로 전달해요. 사용할 수 있는 효과는 컨트롤러, 연결 방식, 드라이버에 따라 달라요. DELOS 메뉴를 탐색할 때의 진동과는 별개예요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repassa a vibração solicitada pelo jogo para controles compatíveis. Os efeitos disponíveis dependem do controle, da conexão e do driver. Isso é separado da vibração ao navegar pelos menus do app Delos."
+            "value": "Repassa a vibração solicitada pelo jogo para controles compatíveis. Os efeitos disponíveis dependem do controle, da conexão e do driver. Isso é separado da vibração ao navegar pelos menus do app DELOS."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Передає запитану грою вібрацію на сумісні контролери. Доступні ефекти залежать від контролера, підключення та драйвера. Це окремо від вібрації під час навігації в меню Delos."
+            "value": "Передає запитану грою вібрацію на сумісні контролери. Доступні ефекти залежать від контролера, підключення та драйвера. Це окремо від вібрації під час навігації в меню DELOS."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将游戏请求的震动传递给兼容的手柄。可用效果取决于手柄及其连接方式和驱动。这与在 Delos 菜单中导航时的振动无关。"
+            "value": "将游戏请求的震动传递给兼容的手柄。可用效果取决于手柄及其连接方式和驱动。这与在 DELOS 菜单中导航时的振动无关。"
           }
         }
       }
@@ -40059,61 +40059,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prohodí A s B a X s Y pro vstup do hry a ovládání na obrazovce podle rozložení tlačítek Nintendo. Navigace v menu aplikace Delos se nemění."
+            "value": "Prohodí A s B a X s Y pro vstup do hry a ovládání na obrazovce podle rozložení tlačítek Nintendo. Navigace v menu aplikace DELOS se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tauscht A mit B und X mit Y für Spieleingaben und die Bildschirmsteuerung, passend zur Nintendo-Tastenanordnung. Die Navigation in den Delos-Menüs bleibt unverändert."
+            "value": "Tauscht A mit B und X mit Y für Spieleingaben und die Bildschirmsteuerung, passend zur Nintendo-Tastenanordnung. Die Navigation in den DELOS-Menüs bleibt unverändert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swaps A with B and X with Y for game input and on-screen controls, matching the Nintendo button arrangement. Navigation in Delos menus is unchanged."
+            "value": "Swaps A with B and X with Y for game input and on-screen controls, matching the Nintendo button arrangement. Navigation in DELOS menus is unchanged."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Intercambia A con B y X con Y en la entrada del juego y los controles en pantalla, según la disposición de botones de Nintendo. La navegación por los menús de Delos no cambia."
+            "value": "Intercambia A con B y X con Y en la entrada del juego y los controles en pantalla, según la disposición de botones de Nintendo. La navegación por los menús de DELOS no cambia."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inverse A et B ainsi que X et Y pour les entrées de jeu et les commandes à l'écran, selon la disposition des boutons Nintendo. La navigation dans les menus de l'app Delos ne change pas."
+            "value": "Inverse A et B ainsi que X et Y pour les entrées de jeu et les commandes à l'écran, selon la disposition des boutons Nintendo. La navigation dans les menus de l'app DELOS ne change pas."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ゲーム入力と画面上のコントロールでAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 Delos のメニュー操作は変わりません。"
+            "value": "ゲーム入力と画面上のコントロールでAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 DELOS のメニュー操作は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임 입력과 화면 컨트롤에서 A와 B, X와 Y를 바꿔 Nintendo 버튼 배치에 맞춰요. Delos 메뉴 탐색은 바뀌지 않아요."
+            "value": "게임 입력과 화면 컨트롤에서 A와 B, X와 Y를 바꿔 Nintendo 버튼 배치에 맞춰요. DELOS 메뉴 탐색은 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Troca A por B e X por Y na entrada do jogo e nos controles na tela, seguindo o layout de botões da Nintendo. A navegação nos menus do app Delos não muda."
+            "value": "Troca A por B e X por Y na entrada do jogo e nos controles na tela, seguindo o layout de botões da Nintendo. A navegação nos menus do app DELOS não muda."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Міняє місцями A з B та X з Y для ігрового введення й екранного керування, як у розкладці кнопок Nintendo. Навігація в меню Delos не змінюється."
+            "value": "Міняє місцями A з B та X з Y для ігрового введення й екранного керування, як у розкладці кнопок Nintendo. Навігація в меню DELOS не змінюється."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在游戏输入和屏幕按键中交换A与B、X与Y，以符合Nintendo的按键布局。 Delos 菜单中的导航不受影响。"
+            "value": "在游戏输入和屏幕按键中交换A与B、X与Y，以符合Nintendo的按键布局。 DELOS 菜单中的导航不受影响。"
           }
         }
       }
@@ -44414,61 +44414,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vybere jazyk menu, nápovědy a zpráv při streamování v aplikaci Delos. Platí pro celou aplikaci, nejen pro aktuální profil streamování."
+            "value": "Vybere jazyk menu, nápovědy a zpráv při streamování v aplikaci DELOS. Platí pro celou aplikaci, nejen pro aktuální profil streamování."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wählt die Sprache für Menüs, Hilfe und Stream-Meldungen der Delos-App. Sie gilt für die ganze App, nicht nur für das aktuelle Stream-Profil."
+            "value": "Wählt die Sprache für Menüs, Hilfe und Stream-Meldungen der DELOS-App. Sie gilt für die ganze App, nicht nur für das aktuelle Stream-Profil."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chooses the language used by Delos menus, help and streaming messages. It applies to the whole app, not only the current streaming profile."
+            "value": "Chooses the language used by DELOS menus, help and streaming messages. It applies to the whole app, not only the current streaming profile."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige el idioma de los menús, la ayuda y los mensajes de stream de Delos. Se aplica a toda la app, no solo al perfil de stream actual."
+            "value": "Elige el idioma de los menús, la ayuda y los mensajes de stream de DELOS. Se aplica a toda la app, no solo al perfil de stream actual."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisit la langue des menus, de l'aide et des messages de streaming de l'app Delos. Elle s'applique à toute l'appli, pas seulement au profil de streaming actuel."
+            "value": "Choisit la langue des menus, de l'aide et des messages de streaming de l'app DELOS. Elle s'applique à toute l'appli, pas seulement au profil de streaming actuel."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos のメニュー、ヘルプ、ストリーミングメッセージで使う言語を選択します。現在のストリーミングプロフィールだけでなく、アプリ全体に適用されます。"
+            "value": "DELOS のメニュー、ヘルプ、ストリーミングメッセージで使う言語を選択します。現在のストリーミングプロフィールだけでなく、アプリ全体に適用されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 메뉴, 도움말, 스트리밍 메시지에 사용할 언어를 선택해요. 현재 스트리밍 프로필뿐 아니라 앱 전체에 적용돼요."
+            "value": "DELOS 메뉴, 도움말, 스트리밍 메시지에 사용할 언어를 선택해요. 현재 스트리밍 프로필뿐 아니라 앱 전체에 적용돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolhe o idioma dos menus, da ajuda e das mensagens de stream do app Delos. Vale para o app inteiro, não só para o perfil de stream atual."
+            "value": "Escolhe o idioma dos menus, da ajuda e das mensagens de stream do app DELOS. Vale para o app inteiro, não só para o perfil de stream atual."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вибирає мову меню, довідки та повідомлень стріму в застосунку Delos. Застосовується до всього застосунку, а не лише до поточного профілю стріму."
+            "value": "Вибирає мову меню, довідки та повідомлень стріму в застосунку DELOS. Застосовується до всього застосунку, а не лише до поточного профілю стріму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择 Delos 菜单、帮助和串流消息所用的语言。适用于整个应用，而不仅是当前串流个人资料。"
+            "value": "选择 DELOS 菜单、帮助和串流消息所用的语言。适用于整个应用，而不仅是当前串流个人资料。"
           }
         }
       }
@@ -50394,61 +50394,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Níž** najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám."
+            "value": "{DOWN} najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrolle nach unten für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück zu deinen Spielen."
+            "value": "Drücke {DOWN} für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück zu deinen Spielen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Scroll down** for the story, screenshots and similar games. {B} takes you back to your games."
+            "value": "Press {DOWN} for the story, screenshots and similar games. {B} takes you back to your games."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desplázate hacia abajo para ver la historia, capturas y juegos similares. {B} te devuelve a tus juegos."
+            "value": "Pulsa {DOWN} para ver la historia, capturas y juegos similares. {B} te devuelve a tus juegos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fais défiler vers le bas pour l’histoire, les captures et les jeux similaires. {B} te ramène à tes jeux."
+            "value": "Appuie sur {DOWN} pour l’histoire, les captures et les jeux similaires. {B} te ramène à tes jeux."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "下にスクロールすると、ストーリー、スクリーンショット、似たゲームが見られます。{B}でゲーム一覧に戻ります。"
+            "value": "{DOWN}を押すと、ストーリー、スクリーンショット、似たゲームが見られます。{B}でゲーム一覧に戻ります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "아래로 스크롤하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}를 누르면 게임 목록으로 돌아가요."
+            "value": "{DOWN} 버튼을 누르면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}를 누르면 게임 목록으로 돌아가요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Role para baixo para ver a história, capturas e jogos parecidos. {B} volta para seus jogos."
+            "value": "Aperte {DOWN} para ver a história, capturas e jogos parecidos. {B} volta para seus jogos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Прокрути вниз, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає до твоїх ігор."
+            "value": "Натисни {DOWN}, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає до твоїх ігор."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向下滚动可查看故事、截图和类似游戏。{B} 返回游戏列表。"
+            "value": "按{DOWN}可查看故事、截图和类似游戏。{B}返回游戏列表。"
           }
         }
       }
@@ -50459,61 +50459,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Níž** najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám."
+            "value": "{DOWN} najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrolle nach unten für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück zu deinen Spielen."
+            "value": "Drücke {DOWN} für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück zu deinen Spielen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Scroll down** for the story, screenshots and similar games. {B} takes you back to your games."
+            "value": "Press {DOWN} for the story, screenshots and similar games. {B} takes you back to your games."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desplázate hacia abajo para ver la historia, capturas y juegos similares. {B} te devuelve a tus juegos."
+            "value": "Pulsa {DOWN} para ver la historia, capturas y juegos similares. {B} te devuelve a tus juegos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fais défiler vers le bas pour l’histoire, les captures et les jeux similaires. {B} te ramène à tes jeux."
+            "value": "Appuie sur {DOWN} pour l’histoire, les captures et les jeux similaires. {B} te ramène à tes jeux."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "下にスクロールすると、ストーリー、スクリーンショット、似たゲームが見られます。{B}でゲーム一覧に戻ります。"
+            "value": "{DOWN}を押すと、ストーリー、スクリーンショット、似たゲームが見られます。{B}でゲーム一覧に戻ります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "아래로 스크롤하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}을 누르면 게임 목록으로 돌아가요."
+            "value": "{DOWN} 버튼을 누르면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}을 누르면 게임 목록으로 돌아가요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Role para baixo para ver a história, capturas e jogos parecidos. {B} volta para seus jogos."
+            "value": "Aperte {DOWN} para ver a história, capturas e jogos parecidos. {B} volta para seus jogos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Прокрути вниз, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає до твоїх ігор."
+            "value": "Натисни {DOWN}, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає до твоїх ігор."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向下滚动可查看故事、截图和类似游戏。{B}返回游戏列表。"
+            "value": "按{DOWN}可查看故事、截图和类似游戏。{B}返回游戏列表。"
           }
         }
       }
@@ -55529,61 +55529,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos se stále připojuje k %1$@"
+            "value": "Aplikace DELOS se stále připojuje k %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos verbindet sich noch mit %1$@"
+            "value": "DELOS verbindet sich noch mit %1$@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos is still connecting to %1$@"
+            "value": "DELOS is still connecting to %1$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos aún se está conectando a %1$@"
+            "value": "DELOS aún se está conectando a %1$@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos se connecte encore à %1$@"
+            "value": "DELOS se connecte encore à %1$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos はまだ%1$@に接続中です"
+            "value": "DELOS はまだ%1$@に接続中です"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 아직 %1$@에 연결하는 중이에요"
+            "value": "DELOS 가 아직 %1$@에 연결하는 중이에요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos ainda está conectando a %1$@"
+            "value": "O app DELOS ainda está conectando a %1$@"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos ще підключається до %1$@"
+            "value": "DELOS ще підключається до %1$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 仍在连接 %1$@"
+            "value": "DELOS 仍在连接 %1$@"
           }
         }
       }
@@ -58329,61 +58329,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos se nedokázala spojit s PC."
+            "value": "Aplikace DELOS se nedokázala spojit s PC."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos konnte den PC nicht erreichen."
+            "value": "DELOS konnte den PC nicht erreichen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos could not reach the PC."
+            "value": "DELOS could not reach the PC."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos no ha podido conectar con el PC."
+            "value": "DELOS no ha podido conectar con el PC."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos n’a pas pu joindre le PC."
+            "value": "DELOS n’a pas pu joindre le PC."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos がPCに接続できませんでした。"
+            "value": "DELOS がPCに接続できませんでした。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 PC에 연결하지 못했어요."
+            "value": "DELOS 가 PC에 연결하지 못했어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos não conseguiu acessar o PC."
+            "value": "O app DELOS não conseguiu acessar o PC."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos не зміг підключитися до ПК."
+            "value": "DELOS не зміг підключитися до ПК."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 无法连接到 PC。"
+            "value": "DELOS 无法连接到 PC。"
           }
         }
       }
@@ -60734,61 +60734,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toto PC vyžaduje pro test spojení novější aplikaci Delos."
+            "value": "Toto PC vyžaduje pro test spojení novější aplikaci DELOS."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser PC braucht eine neuere Delos-Version für den Verbindungstest."
+            "value": "Dieser PC braucht eine neuere DELOS-Version für den Verbindungstest."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This PC needs a newer Delos for the link test."
+            "value": "This PC needs a newer DELOS for the link test."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este PC necesita una versión más reciente de Delos para probar el enlace."
+            "value": "Este PC necesita una versión más reciente de DELOS para probar el enlace."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce PC a besoin d’une version plus récente de Delos pour tester la liaison."
+            "value": "Ce PC a besoin d’une version plus récente de DELOS pour tester la liaison."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このPCで回線テストを行うには、より新しい Delos が必要です。"
+            "value": "このPCで回線テストを行うには、より新しい DELOS が必要です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 PC에서 연결 테스트를 하려면 더 최신 버전의 Delos 가 필요해요."
+            "value": "이 PC에서 연결 테스트를 하려면 더 최신 버전의 DELOS 가 필요해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este PC precisa de uma versão mais nova do app Delos para o teste de link."
+            "value": "Este PC precisa de uma versão mais nova do app DELOS para o teste de link."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для перевірки каналу цьому ПК потрібна новіша версія Delos."
+            "value": "Для перевірки каналу цьому ПК потрібна новіша версія DELOS."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此 PC 需要更新版本的 Delos 才能进行链路测试。"
+            "value": "此 PC 需要更新版本的 DELOS 才能进行链路测试。"
           }
         }
       }
@@ -60864,61 +60864,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Doplní bitrate hodnotou %1$@: %2$@. Aplikace Delos nikdy nemění bitrate sama."
+            "value": "Doplní bitrate hodnotou %1$@: %2$@. Aplikace DELOS nikdy nemění bitrate sama."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setzt die Bitrate auf %1$@: %2$@. Delos ändert die Bitrate nie von selbst."
+            "value": "Setzt die Bitrate auf %1$@: %2$@. DELOS ändert die Bitrate nie von selbst."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fills the bitrate with %1$@: %2$@. Delos never changes the bitrate by itself."
+            "value": "Fills the bitrate with %1$@: %2$@. DELOS never changes the bitrate by itself."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rellena el bitrate con %1$@: %2$@. Delos nunca cambia el bitrate por su cuenta."
+            "value": "Rellena el bitrate con %1$@: %2$@. DELOS nunca cambia el bitrate por su cuenta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Règle le débit sur %1$@ : %2$@. Delos ne change jamais le débit tout seul."
+            "value": "Règle le débit sur %1$@ : %2$@. DELOS ne change jamais le débit tout seul."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ビットレートを%1$@に設定します（%2$@）。 Delos がビットレートを自動で変更することはありません。"
+            "value": "ビットレートを%1$@に設定します（%2$@）。 DELOS がビットレートを自動で変更することはありません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "비트레이트를 %1$@(으)로 채워요: %2$@. Delos 는 비트레이트를 스스로 바꾸지 않아요."
+            "value": "비트레이트를 %1$@(으)로 채워요: %2$@. DELOS 는 비트레이트를 스스로 바꾸지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preenche o bitrate com %1$@: %2$@. O app Delos nunca altera o bitrate sozinho."
+            "value": "Preenche o bitrate com %1$@: %2$@. O app DELOS nunca altera o bitrate sozinho."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заповнює бітрейт значенням %1$@: %2$@. Delos ніколи не змінює бітрейт сам."
+            "value": "Заповнює бітрейт значенням %1$@: %2$@. DELOS ніколи не змінює бітрейт сам."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将码率填为 %1$@：%2$@。 Delos 绝不会自行更改码率。"
+            "value": "将码率填为 %1$@：%2$@。 DELOS 绝不会自行更改码率。"
           }
         }
       }
@@ -71881,25 +71881,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Aplikace Delos našla ve tvé síti %1$d PC."
+                  "value": "Aplikace DELOS našla ve tvé síti %1$d PC."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Aplikace Delos našla ve tvé síti %1$d PC."
+                  "value": "Aplikace DELOS našla ve tvé síti %1$d PC."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Aplikace Delos našla ve tvé síti %1$d PC."
+                  "value": "Aplikace DELOS našla ve tvé síti %1$d PC."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Aplikace Delos našla ve tvé síti %1$d PC."
+                  "value": "Aplikace DELOS našla ve tvé síti %1$d PC."
                 }
               }
             }
@@ -71911,13 +71911,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos hat %1$d PC in deinem Netzwerk gefunden."
+                  "value": "DELOS hat %1$d PC in deinem Netzwerk gefunden."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos hat %1$d PCs in deinem Netzwerk gefunden."
+                  "value": "DELOS hat %1$d PCs in deinem Netzwerk gefunden."
                 }
               }
             }
@@ -71929,13 +71929,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos found %1$d PC on your network."
+                  "value": "DELOS found %1$d PC on your network."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos found %1$d PCs on your network."
+                  "value": "DELOS found %1$d PCs on your network."
                 }
               }
             }
@@ -71947,19 +71947,19 @@
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos ha encontrado %1$d PC en tu red."
+                  "value": "DELOS ha encontrado %1$d PC en tu red."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos ha encontrado %1$d PC en tu red."
+                  "value": "DELOS ha encontrado %1$d PC en tu red."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos ha encontrado %1$d PC en tu red."
+                  "value": "DELOS ha encontrado %1$d PC en tu red."
                 }
               }
             }
@@ -71971,19 +71971,19 @@
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos a trouvé %1$d de PC sur ton réseau."
+                  "value": "DELOS a trouvé %1$d de PC sur ton réseau."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos a trouvé %1$d PC sur ton réseau."
+                  "value": "DELOS a trouvé %1$d PC sur ton réseau."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos a trouvé %1$d PC sur ton réseau."
+                  "value": "DELOS a trouvé %1$d PC sur ton réseau."
                 }
               }
             }
@@ -71995,7 +71995,7 @@
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos がネットワーク上で%1$d台のPCを見つけました。"
+                  "value": "DELOS がネットワーク上で%1$d台のPCを見つけました。"
                 }
               }
             }
@@ -72007,7 +72007,7 @@
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos 가 네트워크에서 PC %1$d대를 찾았어요."
+                  "value": "DELOS 가 네트워크에서 PC %1$d대를 찾았어요."
                 }
               }
             }
@@ -72019,19 +72019,19 @@
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "O app Delos encontrou %1$d PCs na sua rede."
+                  "value": "O app DELOS encontrou %1$d PCs na sua rede."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "O app Delos encontrou %1$d PC na sua rede."
+                  "value": "O app DELOS encontrou %1$d PC na sua rede."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "O app Delos encontrou %1$d PCs na sua rede."
+                  "value": "O app DELOS encontrou %1$d PCs na sua rede."
                 }
               }
             }
@@ -72043,25 +72043,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos знайшов у твоїй мережі ПК: %1$d."
+                  "value": "DELOS знайшов у твоїй мережі ПК: %1$d."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos знайшов у твоїй мережі ПК: %1$d."
+                  "value": "DELOS знайшов у твоїй мережі ПК: %1$d."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos знайшов у твоїй мережі ПК: %1$d."
+                  "value": "DELOS знайшов у твоїй мережі ПК: %1$d."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos знайшов у твоїй мережі ПК: %1$d."
+                  "value": "DELOS знайшов у твоїй мережі ПК: %1$d."
                 }
               }
             }
@@ -72073,7 +72073,7 @@
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Delos 在你的网络中发现了 %1$d 台 PC。"
+                  "value": "DELOS 在你的网络中发现了 %1$d 台 PC。"
                 }
               }
             }
@@ -74687,61 +74687,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos klíč ověří a uloží tady."
+            "value": "Aplikace DELOS klíč ověří a uloží tady."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos prüft und speichert den Schlüssel hier."
+            "value": "DELOS prüft und speichert den Schlüssel hier."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos checks the key and saves it here."
+            "value": "DELOS checks the key and saves it here."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos comprueba y guarda la clave aquí."
+            "value": "DELOS comprueba y guarda la clave aquí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos vérifie et enregistre la clé ici."
+            "value": "DELOS vérifie et enregistre la clé ici."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos がキーを確認し、この端末に保存します。"
+            "value": "DELOS がキーを確認し、この端末に保存します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos가 키를 확인하고 이 기기에 저장합니다."
+            "value": "DELOS가 키를 확인하고 이 기기에 저장합니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos verifica e salva a chave aqui."
+            "value": "DELOS verifica e salva a chave aqui."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos перевірить і збереже ключ тут."
+            "value": "DELOS перевірить і збереже ключ тут."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 会验证密钥并将它保存在此设备上。"
+            "value": "DELOS 会验证密钥并将它保存在此设备上。"
           }
         }
       }
@@ -89647,61 +89647,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hra %1$@ už běží · nejdřív ji ukonči v aplikaci Delos"
+            "value": "Hra %1$@ už běží · nejdřív ji ukonči v aplikaci DELOS"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ läuft bereits · beende es zuerst in Delos"
+            "value": "%1$@ läuft bereits · beende es zuerst in DELOS"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ is already running · quit it from Delos first"
+            "value": "%1$@ is already running · quit it from DELOS first"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ ya se está ejecutando · ciérralo primero desde Delos"
+            "value": "%1$@ ya se está ejecutando · ciérralo primero desde DELOS"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ est déjà lancé · quitte-le d’abord depuis Delos"
+            "value": "%1$@ est déjà lancé · quitte-le d’abord depuis DELOS"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@はすでに実行中です · 先に Delosで終了してください"
+            "value": "%1$@はすでに実行中です · 先に DELOSで終了してください"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@이(가) 이미 실행 중이에요 · 먼저 Delos에서 종료해 주세요"
+            "value": "%1$@이(가) 이미 실행 중이에요 · 먼저 DELOS에서 종료해 주세요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ já está em execução · saia dele pelo app Delos primeiro"
+            "value": "%1$@ já está em execução · saia dele pelo app DELOS primeiro"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ уже запущено · спершу заверши її в Delos"
+            "value": "%1$@ уже запущено · спершу заверши її в DELOS"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 已在运行 · 请先在 Delos 中退出"
+            "value": "%1$@ 已在运行 · 请先在 DELOS 中退出"
           }
         }
       }
@@ -89842,61 +89842,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Už běží jiná aplikace · nejdřív ji ukonči v aplikaci Delos"
+            "value": "Už běží jiná aplikace · nejdřív ji ukonči v aplikaci DELOS"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es läuft bereits eine andere App · beende sie zuerst in Delos"
+            "value": "Es läuft bereits eine andere App · beende sie zuerst in DELOS"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Another app is already running · quit it from Delos first"
+            "value": "Another app is already running · quit it from DELOS first"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ya hay otra app en ejecución · ciérrala primero desde Delos"
+            "value": "Ya hay otra app en ejecución · ciérrala primero desde DELOS"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une autre appli est déjà lancée · quitte-la d’abord depuis Delos"
+            "value": "Une autre appli est déjà lancée · quitte-la d’abord depuis DELOS"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "別のアプリがすでに実行中です · 先に Delosで終了してください"
+            "value": "別のアプリがすでに実行中です · 先に DELOSで終了してください"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다른 앱이 이미 실행 중이에요 · 먼저 Delos에서 종료해 주세요"
+            "value": "다른 앱이 이미 실행 중이에요 · 먼저 DELOS에서 종료해 주세요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outro app já está em execução · saia dele pelo app Delos primeiro"
+            "value": "Outro app já está em execução · saia dele pelo app DELOS primeiro"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Інший застосунок уже запущено · спершу заверши його в Delos"
+            "value": "Інший застосунок уже запущено · спершу заверши його в DELOS"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "另一个应用已在运行 · 请先在 Delos 中退出"
+            "value": "另一个应用已在运行 · 请先在 DELOS 中退出"
           }
         }
       }
@@ -93900,61 +93900,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uvádí open-source projekty pro streamování her, na kterých je aplikace Delos založena. Jejich kód je šířen pod licencí GNU General Public License verze 3."
+            "value": "Uvádí open-source projekty pro streamování her, na kterých je aplikace DELOS založena. Jejich kód je šířen pod licencí GNU General Public License verze 3."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nennt die Open-Source-Game-Streaming-Projekte, auf denen Delos basiert. Ihr Code wird unter der GNU General Public License Version 3 verbreitet."
+            "value": "Nennt die Open-Source-Game-Streaming-Projekte, auf denen DELOS basiert. Ihr Code wird unter der GNU General Public License Version 3 verbreitet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identifies the open-source game-streaming projects Delos is based on. Their code is distributed under the GNU General Public License version 3."
+            "value": "Identifies the open-source game-streaming projects DELOS is based on. Their code is distributed under the GNU General Public License version 3."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indica los proyectos de streaming de juegos de código abierto en los que se basa Delos. Su código se distribuye bajo la Licencia Pública General de GNU versión 3."
+            "value": "Indica los proyectos de streaming de juegos de código abierto en los que se basa DELOS. Su código se distribuye bajo la Licencia Pública General de GNU versión 3."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indique les projets open source de streaming de jeux sur lesquels repose l'app Delos. Leur code est distribué sous la licence publique générale GNU version 3."
+            "value": "Indique les projets open source de streaming de jeux sur lesquels repose l'app DELOS. Leur code est distribué sous la licence publique générale GNU version 3."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos のベースとなっているオープンソースのゲームストリーミングプロジェクトを示します。これらのコードは GNU General Public License バージョン3 の下で配布されています。"
+            "value": "DELOS のベースとなっているオープンソースのゲームストリーミングプロジェクトを示します。これらのコードは GNU General Public License バージョン3 の下で配布されています。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 의 기반이 된 오픈 소스 게임 스트리밍 프로젝트를 안내해요. 해당 코드는 GNU 일반 공중 사용 허가서 버전 3에 따라 배포돼요."
+            "value": "DELOS 의 기반이 된 오픈 소스 게임 스트리밍 프로젝트를 안내해요. 해당 코드는 GNU 일반 공중 사용 허가서 버전 3에 따라 배포돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identifica os projetos de código aberto de streaming de jogos em que o app Delos se baseia. O código deles é distribuído sob a GNU General Public License versão 3."
+            "value": "Identifica os projetos de código aberto de streaming de jogos em que o app DELOS se baseia. O código deles é distribuído sob a GNU General Public License versão 3."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вказує проєкти з відкритим кодом для стрімінгу ігор, на яких базується застосунок Delos. Їхній код поширюється за ліцензією GNU General Public License версії 3."
+            "value": "Вказує проєкти з відкритим кодом для стрімінгу ігор, на яких базується застосунок DELOS. Їхній код поширюється за ліцензією GNU General Public License версії 3."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "列出 Delos 所基于的开源游戏串流项目。其代码依据GNU通用公共许可证第3版发布。"
+            "value": "列出 DELOS 所基于的开源游戏串流项目。其代码依据GNU通用公共许可证第3版发布。"
           }
         }
       }
@@ -94940,61 +94940,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přidá odezvu vibracemi při procházení a výběru v aplikaci Delos. Vyžaduje funkční vibrační motor. Je to oddělené od vibrací gamepadu, které posílají hry."
+            "value": "Přidá odezvu vibracemi při procházení a výběru v aplikaci DELOS. Vyžaduje funkční vibrační motor. Je to oddělené od vibrací gamepadu, které posílají hry."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gibt Vibrationsfeedback beim Navigieren und Auswählen in Delos. Erfordert einen nutzbaren Vibrationsmotor. Das ist unabhängig von der Controller-Vibration, die Spiele senden."
+            "value": "Gibt Vibrationsfeedback beim Navigieren und Auswählen in DELOS. Erfordert einen nutzbaren Vibrationsmotor. Das ist unabhängig von der Controller-Vibration, die Spiele senden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adds vibration feedback when navigating and selecting in Delos. Requires a usable vibration motor. This is separate from controller rumble sent by games."
+            "value": "Adds vibration feedback when navigating and selecting in DELOS. Requires a usable vibration motor. This is separate from controller rumble sent by games."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade vibración al navegar y seleccionar en Delos. Requiere un motor de vibración funcional. Es independiente de la vibración del mando enviada por los juegos."
+            "value": "Añade vibración al navegar y seleccionar en DELOS. Requiere un motor de vibración funcional. Es independiente de la vibración del mando enviada por los juegos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute un retour par vibration lors de la navigation et de la sélection dans l'app Delos. Nécessite un moteur de vibration utilisable. C'est indépendant des vibrations de manette envoyées par les jeux."
+            "value": "Ajoute un retour par vibration lors de la navigation et de la sélection dans l'app DELOS. Nécessite un moteur de vibration utilisable. C'est indépendant des vibrations de manette envoyées par les jeux."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos での操作や選択時に振動フィードバックを加えます。使用可能な振動モーターが必要です。ゲームから送られるコントローラーの振動とは別の機能です。"
+            "value": "DELOS での操作や選択時に振動フィードバックを加えます。使用可能な振動モーターが必要です。ゲームから送られるコントローラーの振動とは別の機能です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 에서 탐색하고 선택할 때 진동 피드백을 줘요. 사용 가능한 진동 모터가 필요해요. 게임이 보내는 컨트롤러 럼블과는 별개예요."
+            "value": "DELOS 에서 탐색하고 선택할 때 진동 피드백을 줘요. 사용 가능한 진동 모터가 필요해요. 게임이 보내는 컨트롤러 럼블과는 별개예요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adiciona vibração ao navegar e selecionar no app Delos. Requer um motor de vibração funcional. Isso é separado da vibração do controle enviada pelos jogos."
+            "value": "Adiciona vibração ao navegar e selecionar no app DELOS. Requer um motor de vibração funcional. Isso é separado da vibração do controle enviada pelos jogos."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Додає вібровідгук під час навігації та вибору в застосунку Delos. Потрібен справний вібромотор. Це окремо від вібрації контролера, яку надсилають ігри."
+            "value": "Додає вібровідгук під час навігації та вибору в застосунку DELOS. Потрібен справний вібромотор. Це окремо від вібрації контролера, яку надсилають ігри."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Delos 中导航和选择时提供震动反馈。需要可用的震动马达。这与游戏发送的手柄震动无关。"
+            "value": "在 DELOS 中导航和选择时提供震动反馈。需要可用的震动马达。这与游戏发送的手柄震动无关。"
           }
         }
       }
@@ -97605,61 +97605,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uvádí IGDB jako zdroj informací o hrách a žánrů zobrazených v aplikaci Delos. Tyto údaje popisují hru, ne možnosti tvého aktuálního streamu."
+            "value": "Uvádí IGDB jako zdroj informací o hrách a žánrů zobrazených v aplikaci DELOS. Tyto údaje popisují hru, ne možnosti tvého aktuálního streamu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nennt IGDB als Quelle der Spielinformationen und Genres, die in Delos angezeigt werden. Diese Angaben beschreiben das Spiel, nicht die Fähigkeiten deines aktuellen Streams."
+            "value": "Nennt IGDB als Quelle der Spielinformationen und Genres, die in DELOS angezeigt werden. Diese Angaben beschreiben das Spiel, nicht die Fähigkeiten deines aktuellen Streams."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identifies IGDB as a source of game information and genres shown in Delos. These details describe the game, not the capabilities of your current stream."
+            "value": "Identifies IGDB as a source of game information and genres shown in DELOS. These details describe the game, not the capabilities of your current stream."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indica que IGDB es una fuente de la información y los géneros de juegos que se muestran en Delos. Estos datos describen el juego, no las capacidades de tu stream actual."
+            "value": "Indica que IGDB es una fuente de la información y los géneros de juegos que se muestran en DELOS. Estos datos describen el juego, no las capacidades de tu stream actual."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indique qu'IGDB est une source des informations et genres de jeux affichés dans l'app Delos. Ces détails décrivent le jeu, pas les capacités de ton stream actuel."
+            "value": "Indique qu'IGDB est une source des informations et genres de jeux affichés dans l'app DELOS. Ces détails décrivent le jeu, pas les capacités de ton stream actuel."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "IGDBを、 Delos に表示されるゲーム情報とジャンルの情報源として示します。これらの情報はゲームの説明であり、現在のストリームの機能を示すものではありません。"
+            "value": "IGDBを、 DELOS に表示されるゲーム情報とジャンルの情報源として示します。これらの情報はゲームの説明であり、現在のストリームの機能を示すものではありません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 에 표시되는 게임 정보와 장르의 출처로 IGDB를 표시해요. 이 정보는 게임에 대한 설명이며 현재 스트림의 성능을 나타내지 않아요."
+            "value": "DELOS 에 표시되는 게임 정보와 장르의 출처로 IGDB를 표시해요. 이 정보는 게임에 대한 설명이며 현재 스트림의 성능을 나타내지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identifica o IGDB como fonte das informações e gêneros de jogos exibidos no app Delos. Esses detalhes descrevem o jogo, não os recursos da sua transmissão atual."
+            "value": "Identifica o IGDB como fonte das informações e gêneros de jogos exibidos no app DELOS. Esses detalhes descrevem o jogo, não os recursos da sua transmissão atual."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вказує IGDB як джерело інформації про ігри та жанрів, показаних у застосунку Delos. Ці дані описують гру, а не можливості твого поточного стріму."
+            "value": "Вказує IGDB як джерело інформації про ігри та жанрів, показаних у застосунку DELOS. Ці дані описують гру, а не можливості твого поточного стріму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "标明 IGDB 是 Delos 中所显示游戏信息和类型的来源之一。这些信息描述的是游戏本身，而不是当前串流的能力。"
+            "value": "标明 IGDB 是 DELOS 中所显示游戏信息和类型的来源之一。这些信息描述的是游戏本身，而不是当前串流的能力。"
           }
         }
       }
@@ -97930,61 +97930,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otevře seznam PC, kde se můžeš připojit, přejmenovat zařízení, poslat požadavek na probuzení, zrušit spárování nebo ho odebrat z aplikace Delos. Odebráním PC se aplikace na něm nesmažou."
+            "value": "Otevře seznam PC, kde se můžeš připojit, přejmenovat zařízení, poslat požadavek na probuzení, zrušit spárování nebo ho odebrat z aplikace DELOS. Odebráním PC se aplikace na něm nesmažou."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffnet deine PC-Liste, damit du dich verbinden, ein Gerät umbenennen, eine Weckanfrage senden, die Kopplung aufheben oder es aus Delos entfernen kannst. Das Entfernen eines PCs löscht keine Apps auf diesem PC."
+            "value": "Öffnet deine PC-Liste, damit du dich verbinden, ein Gerät umbenennen, eine Weckanfrage senden, die Kopplung aufheben oder es aus DELOS entfernen kannst. Das Entfernen eines PCs löscht keine Apps auf diesem PC."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens your PC list so you can connect, rename a device, send a wake request, unpair it or remove it from Delos. Removing a PC does not delete apps on that PC."
+            "value": "Opens your PC list so you can connect, rename a device, send a wake request, unpair it or remove it from DELOS. Removing a PC does not delete apps on that PC."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre tu lista de PC para conectar, cambiar el nombre de un dispositivo, enviar una solicitud de reactivación, desemparejarlo o quitarlo de Delos. Quitar un PC no elimina las apps de ese PC."
+            "value": "Abre tu lista de PC para conectar, cambiar el nombre de un dispositivo, enviar una solicitud de reactivación, desemparejarlo o quitarlo de DELOS. Quitar un PC no elimina las apps de ese PC."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre ta liste de PC pour te connecter, renommer un appareil, envoyer une demande de réveil, le dissocier ou le retirer de l'app Delos. Retirer un PC ne supprime pas les applis de ce PC."
+            "value": "Ouvre ta liste de PC pour te connecter, renommer un appareil, envoyer une demande de réveil, le dissocier ou le retirer de l'app DELOS. Retirer un PC ne supprime pas les applis de ce PC."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC の一覧を開き、接続、デバイス名の変更、起動リクエストの送信、ペアリング解除、 Delos からの削除を行えます。PC を削除しても、その PC 上のアプリは削除されません。"
+            "value": "PC の一覧を開き、接続、デバイス名の変更、起動リクエストの送信、ペアリング解除、 DELOS からの削除を行えます。PC を削除しても、その PC 上のアプリは削除されません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC 목록을 열어 연결하거나 기기 이름을 바꾸고, 깨우기 요청을 보내거나 페어링을 해제하거나 Delos 에서 제거할 수 있어요. PC를 제거해도 해당 PC의 앱은 삭제되지 않아요."
+            "value": "PC 목록을 열어 연결하거나 기기 이름을 바꾸고, 깨우기 요청을 보내거나 페어링을 해제하거나 DELOS 에서 제거할 수 있어요. PC를 제거해도 해당 PC의 앱은 삭제되지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre sua lista de PCs para você conectar, renomear um dispositivo, enviar um pedido de ativação, desparear ou removê-lo do app Delos. Remover um PC não exclui apps desse PC."
+            "value": "Abre sua lista de PCs para você conectar, renomear um dispositivo, enviar um pedido de ativação, desparear ou removê-lo do app DELOS. Remover um PC não exclui apps desse PC."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відкриває список ПК, щоб підключитися, перейменувати пристрій, надіслати запит на пробудження, скасувати пару чи видалити його із застосунку Delos. Видалення ПК не видаляє застосунки на ньому."
+            "value": "Відкриває список ПК, щоб підключитися, перейменувати пристрій, надіслати запит на пробудження, скасувати пару чи видалити його із застосунку DELOS. Видалення ПК не видаляє застосунки на ньому."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开电脑列表，可连接、重命名设备、发送唤醒请求、取消配对或从 Delos 中移除。移除电脑不会删除该电脑上的应用。"
+            "value": "打开电脑列表，可连接、重命名设备、发送唤醒请求、取消配对或从 DELOS 中移除。移除电脑不会删除该电脑上的应用。"
           }
         }
       }
@@ -99295,61 +99295,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Používá informace z PCGamingWiki jako doklad nativní podpory HDR ve hře. Zobrazený stav je interpretace aplikace Delos, ne test tvého PC nebo displeje. Licence zdroje: CC BY-NC-SA 3.0."
+            "value": "Používá informace z PCGamingWiki jako doklad nativní podpory HDR ve hře. Zobrazený stav je interpretace aplikace DELOS, ne test tvého PC nebo displeje. Licence zdroje: CC BY-NC-SA 3.0."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt Informationen von PCGamingWiki als Hinweis auf native HDR-Unterstützung in einem Spiel. Der angezeigte Status ist eine Interpretation durch Delos, kein Test deines PCs oder Displays. Quelllizenz: CC BY-NC-SA 3.0."
+            "value": "Nutzt Informationen von PCGamingWiki als Hinweis auf native HDR-Unterstützung in einem Spiel. Der angezeigte Status ist eine Interpretation durch DELOS, kein Test deines PCs oder Displays. Quelllizenz: CC BY-NC-SA 3.0."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses PCGamingWiki information as evidence of native HDR support in a game. The displayed status is the interpretation by Delos, not a test of your PC or display. Source license: CC BY-NC-SA 3.0."
+            "value": "Uses PCGamingWiki information as evidence of native HDR support in a game. The displayed status is the interpretation by DELOS, not a test of your PC or display. Source license: CC BY-NC-SA 3.0."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa la información de PCGamingWiki como indicio de compatibilidad nativa con HDR en un juego. El estado mostrado es la interpretación que hace Delos, no una prueba de tu PC o pantalla. Licencia de la fuente: CC BY-NC-SA 3.0."
+            "value": "Usa la información de PCGamingWiki como indicio de compatibilidad nativa con HDR en un juego. El estado mostrado es la interpretación que hace DELOS, no una prueba de tu PC o pantalla. Licencia de la fuente: CC BY-NC-SA 3.0."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise les informations de PCGamingWiki comme indice de prise en charge native du HDR dans un jeu. Le statut affiché est l'interprétation de l'app Delos, pas un test de ton PC ou de ton écran. Licence de la source : CC BY-NC-SA 3.0."
+            "value": "Utilise les informations de PCGamingWiki comme indice de prise en charge native du HDR dans un jeu. Le statut affiché est l'interprétation de l'app DELOS, pas un test de ton PC ou de ton écran. Licence de la source : CC BY-NC-SA 3.0."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCGamingWikiの情報を、ゲームのネイティブHDR対応の根拠として使用します。表示されるステータスは Delos による解釈であり、お使いのPCやディスプレイをテストした結果ではありません。出典ライセンス：CC BY-NC-SA 3.0。"
+            "value": "PCGamingWikiの情報を、ゲームのネイティブHDR対応の根拠として使用します。表示されるステータスは DELOS による解釈であり、お使いのPCやディスプレイをテストした結果ではありません。出典ライセンス：CC BY-NC-SA 3.0。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게임의 네이티브 HDR 지원 근거로 PCGamingWiki 정보를 사용해요. 표시되는 상태는 Delos 의 해석이며 PC나 디스플레이를 테스트한 결과가 아니에요. 출처 라이선스: CC BY-NC-SA 3.0."
+            "value": "게임의 네이티브 HDR 지원 근거로 PCGamingWiki 정보를 사용해요. 표시되는 상태는 DELOS 의 해석이며 PC나 디스플레이를 테스트한 결과가 아니에요. 출처 라이선스: CC BY-NC-SA 3.0."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa informações do PCGamingWiki como indício de suporte nativo a HDR em um jogo. O status exibido é a interpretação do app Delos, não um teste do seu PC ou tela. Licença da fonte: CC BY-NC-SA 3.0."
+            "value": "Usa informações do PCGamingWiki como indício de suporte nativo a HDR em um jogo. O status exibido é a interpretação do app DELOS, não um teste do seu PC ou tela. Licença da fonte: CC BY-NC-SA 3.0."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує дані PCGamingWiki як свідчення нативної підтримки HDR у грі. Показаний статус — це тлумачення застосунку Delos, а не перевірка твого ПК чи екрана. Ліцензія джерела: CC BY-NC-SA 3.0."
+            "value": "Використовує дані PCGamingWiki як свідчення нативної підтримки HDR у грі. Показаний статус — це тлумачення застосунку DELOS, а не перевірка твого ПК чи екрана. Ліцензія джерела: CC BY-NC-SA 3.0."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 PCGamingWiki 的信息作为游戏原生支持 HDR 的依据。显示的状态是 Delos 的解读，并非对你的电脑或显示器的测试。来源许可：CC BY-NC-SA 3.0。"
+            "value": "使用 PCGamingWiki 的信息作为游戏原生支持 HDR 的依据。显示的状态是 DELOS 的解读，并非对你的电脑或显示器的测试。来源许可：CC BY-NC-SA 3.0。"
           }
         }
       }
@@ -99555,61 +99555,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         }
       }
@@ -100465,61 +100465,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uloží tvůj osobní API klíč SteamGridDB, aby aplikace Delos mohla stahovat obaly, široké obaly, pozadí a loga. Klíč zůstává v tomto zařízení a sdílejí ho jeho profily. Nech pole prázdné, pokud už SteamGridDB nechceš používat."
+            "value": "Uloží tvůj osobní API klíč SteamGridDB, aby aplikace DELOS mohla stahovat obaly, široké obaly, pozadí a loga. Klíč zůstává v tomto zařízení a sdílejí ho jeho profily. Nech pole prázdné, pokud už SteamGridDB nechceš používat."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speichert deinen persönlichen SteamGridDB-API-Schlüssel, damit Delos Cover, breite Cover, Hintergründe und Logos herunterladen kann. Der Schlüssel bleibt auf diesem Gerät und wird von dessen Profilen gemeinsam genutzt. Lass das Feld leer, um SteamGridDB nicht mehr zu nutzen."
+            "value": "Speichert deinen persönlichen SteamGridDB-API-Schlüssel, damit DELOS Cover, breite Cover, Hintergründe und Logos herunterladen kann. Der Schlüssel bleibt auf diesem Gerät und wird von dessen Profilen gemeinsam genutzt. Lass das Feld leer, um SteamGridDB nicht mehr zu nutzen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stores your personal SteamGridDB API key so Delos can download covers, wide covers, backgrounds and logos. The key stays on this device and is shared by its profiles. Leave it empty to stop using SteamGridDB."
+            "value": "Stores your personal SteamGridDB API key so DELOS can download covers, wide covers, backgrounds and logos. The key stays on this device and is shared by its profiles. Leave it empty to stop using SteamGridDB."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda tu clave API personal de SteamGridDB para que Delos pueda descargar portadas, portadas panorámicas, fondos y logotipos. La clave se queda en este dispositivo y la comparten sus perfiles. Déjala vacía para dejar de usar SteamGridDB."
+            "value": "Guarda tu clave API personal de SteamGridDB para que DELOS pueda descargar portadas, portadas panorámicas, fondos y logotipos. La clave se queda en este dispositivo y la comparten sus perfiles. Déjala vacía para dejar de usar SteamGridDB."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistre ta clé API SteamGridDB personnelle pour que l'app Delos puisse télécharger jaquettes, jaquettes larges, arrière-plans et logos. La clé reste sur cet appareil et est partagée par ses profils. Laisse-la vide pour ne plus utiliser SteamGridDB."
+            "value": "Enregistre ta clé API SteamGridDB personnelle pour que l'app DELOS puisse télécharger jaquettes, jaquettes larges, arrière-plans et logos. La clé reste sur cet appareil et est partagée par ses profils. Laisse-la vide pour ne plus utiliser SteamGridDB."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos がカバー、ワイドカバー、背景、ロゴをダウンロードできるよう、個人の SteamGridDB API キーを保存します。キーはこのデバイスに保存され、デバイス内のプロフィールで共有されます。SteamGridDB の使用をやめるには空欄にしてください。"
+            "value": "DELOS がカバー、ワイドカバー、背景、ロゴをダウンロードできるよう、個人の SteamGridDB API キーを保存します。キーはこのデバイスに保存され、デバイス内のプロフィールで共有されます。SteamGridDB の使用をやめるには空欄にしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 커버, 와이드 커버, 배경, 로고를 다운로드할 수 있도록 개인 SteamGridDB API 키를 저장해요. 키는 이 기기에만 저장되며 기기의 모든 프로필이 함께 사용해요. SteamGridDB를 사용하지 않으려면 비워 두세요."
+            "value": "DELOS 가 커버, 와이드 커버, 배경, 로고를 다운로드할 수 있도록 개인 SteamGridDB API 키를 저장해요. 키는 이 기기에만 저장되며 기기의 모든 프로필이 함께 사용해요. SteamGridDB를 사용하지 않으려면 비워 두세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Armazena sua chave de API pessoal do SteamGridDB para que o app Delos possa baixar capas, capas largas, fundos e logos. A chave fica neste dispositivo e é compartilhada pelos perfis dele. Deixe em branco para deixar de usar o SteamGridDB."
+            "value": "Armazena sua chave de API pessoal do SteamGridDB para que o app DELOS possa baixar capas, capas largas, fundos e logos. A chave fica neste dispositivo e é compartilhada pelos perfis dele. Deixe em branco para deixar de usar o SteamGridDB."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Зберігає твій особистий API-ключ SteamGridDB, щоб застосунок Delos міг завантажувати обкладинки, широкі обкладинки, тло й логотипи. Ключ лишається на цьому пристрої і спільний для всіх його профілів. Залиш поле порожнім, щоб не використовувати SteamGridDB."
+            "value": "Зберігає твій особистий API-ключ SteamGridDB, щоб застосунок DELOS міг завантажувати обкладинки, широкі обкладинки, тло й логотипи. Ключ лишається на цьому пристрої і спільний для всіх його профілів. Залиш поле порожнім, щоб не використовувати SteamGridDB."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存你的个人SteamGridDB API密钥，以便 Delos 下载封面、宽封面、背景和标志。密钥仅保存在此设备上，并由设备上的各个个人资料共享。留空则停止使用SteamGridDB。"
+            "value": "保存你的个人SteamGridDB API密钥，以便 DELOS 下载封面、宽封面、背景和标志。密钥仅保存在此设备上，并由设备上的各个个人资料共享。留空则停止使用SteamGridDB。"
           }
         }
       }
@@ -100985,61 +100985,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Po spuštění aplikace Delos se zkusí připojit k výchozímu zařízení, místo čekání na úvodní obrazovce. Nejdřív nastav výchozí zařízení; aby se připojení podařilo, musí být dostupné."
+            "value": "Po spuštění aplikace DELOS se zkusí připojit k výchozímu zařízení, místo čekání na úvodní obrazovce. Nejdřív nastav výchozí zařízení; aby se připojení podařilo, musí být dostupné."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versucht beim Start von Delos, sich mit deinem Standardgerät zu verbinden, statt auf dem Startbildschirm zu warten. Lege zuerst ein Standardgerät fest; es muss erreichbar sein, damit die Verbindung gelingt."
+            "value": "Versucht beim Start von DELOS, sich mit deinem Standardgerät zu verbinden, statt auf dem Startbildschirm zu warten. Lege zuerst ein Standardgerät fest; es muss erreichbar sein, damit die Verbindung gelingt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tries to connect to your default device when Delos starts instead of waiting on the start screen. Set a default device first; it must be reachable for the connection to succeed."
+            "value": "Tries to connect to your default device when DELOS starts instead of waiting on the start screen. Set a default device first; it must be reachable for the connection to succeed."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Intenta conectar con tu dispositivo predeterminado al iniciar Delos en lugar de esperar en la pantalla de inicio. Primero define un dispositivo predeterminado; debe estar accesible para que la conexión funcione."
+            "value": "Intenta conectar con tu dispositivo predeterminado al iniciar DELOS en lugar de esperar en la pantalla de inicio. Primero define un dispositivo predeterminado; debe estar accesible para que la conexión funcione."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tente de se connecter à ton appareil par défaut au lancement de l'app Delos au lieu d'attendre sur l'écran de démarrage. Définis d'abord un appareil par défaut ; il doit être joignable pour que la connexion réussisse."
+            "value": "Tente de se connecter à ton appareil par défaut au lancement de l'app DELOS au lieu d'attendre sur l'écran de démarrage. Définis d'abord un appareil par défaut ; il doit être joignable pour que la connexion réussisse."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos の起動時にスタート画面で待たず、デフォルトのデバイスへの接続を試みます。先にデフォルトのデバイスを設定してください。接続するにはそのデバイスに到達できる必要があります。"
+            "value": "DELOS の起動時にスタート画面で待たず、デフォルトのデバイスへの接続を試みます。先にデフォルトのデバイスを設定してください。接続するにはそのデバイスに到達できる必要があります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 가 시작되면 시작 화면에서 기다리지 않고 기본 기기에 바로 연결을 시도해요. 먼저 기본 기기를 설정하세요. 연결하려면 기기에 접속할 수 있어야 해요."
+            "value": "DELOS 가 시작되면 시작 화면에서 기다리지 않고 기본 기기에 바로 연결을 시도해요. 먼저 기본 기기를 설정하세요. 연결하려면 기기에 접속할 수 있어야 해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tenta conectar ao seu dispositivo padrão quando o app Delos inicia, em vez de esperar na tela inicial. Defina primeiro um dispositivo padrão; ele precisa estar acessível para a conexão funcionar."
+            "value": "Tenta conectar ao seu dispositivo padrão quando o app DELOS inicia, em vez de esperar na tela inicial. Defina primeiro um dispositivo padrão; ele precisa estar acessível para a conexão funcionar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Під час запуску застосунок Delos намагається підключитися до основного пристрою, а не чекає на стартовому екрані. Спершу вибери основний пристрій; він має бути доступним для успішного підключення."
+            "value": "Під час запуску застосунок DELOS намагається підключитися до основного пристрою, а не чекає на стартовому екрані. Спершу вибери основний пристрій; він має бути доступним для успішного підключення."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 启动时尝试连接默认设备，而不是停留在开始屏幕。请先设置默认设备；该设备必须可连接才能成功连接。"
+            "value": "DELOS 启动时尝试连接默认设备，而不是停留在开始屏幕。请先设置默认设备；该设备必须可连接才能成功连接。"
           }
         }
       }
@@ -101115,61 +101115,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Při procházení nabídek aplikace Delos přehrává tiché kliknutí. Vypni to pro tiché ovládání; zvuk streamované hry se nemění."
+            "value": "Při procházení nabídek aplikace DELOS přehrává tiché kliknutí. Vypni to pro tiché ovládání; zvuk streamované hry se nemění."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spielt leise Klickgeräusche beim Navigieren in den Delos-Menüs ab. Schalte es aus für lautlose Navigation; der Ton des gestreamten Spiels ist nicht betroffen."
+            "value": "Spielt leise Klickgeräusche beim Navigieren in den DELOS-Menüs ab. Schalte es aus für lautlose Navigation; der Ton des gestreamten Spiels ist nicht betroffen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plays quiet feedback clicks while navigating Delos menus. Turn it off for silent navigation; streamed game audio is unaffected."
+            "value": "Plays quiet feedback clicks while navigating DELOS menus. Turn it off for silent navigation; streamed game audio is unaffected."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproduce clics suaves al navegar por los menús de Delos. Desactívalo para navegar en silencio; el audio del juego transmitido no se ve afectado."
+            "value": "Reproduce clics suaves al navegar por los menús de DELOS. Desactívalo para navegar en silencio; el audio del juego transmitido no se ve afectado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Joue de légers clics de retour lors de la navigation dans les menus de l'app Delos. Désactive-le pour naviguer en silence ; le son du jeu streamé n'est pas affecté."
+            "value": "Joue de légers clics de retour lors de la navigation dans les menus de l'app DELOS. Désactive-le pour naviguer en silence ; le son du jeu streamé n'est pas affecté."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos のメニュー操作中に小さなクリック音を鳴らします。無音で操作したい場合はオフにしてください。ストリーミング中のゲーム音声には影響しません。"
+            "value": "DELOS のメニュー操作中に小さなクリック音を鳴らします。無音で操作したい場合はオフにしてください。ストリーミング中のゲーム音声には影響しません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 메뉴를 탐색할 때 조용한 클릭음을 재생해요. 소리 없이 탐색하려면 꺼 주세요. 스트리밍되는 게임 오디오에는 영향이 없어요."
+            "value": "DELOS 메뉴를 탐색할 때 조용한 클릭음을 재생해요. 소리 없이 탐색하려면 꺼 주세요. 스트리밍되는 게임 오디오에는 영향이 없어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproduz cliques suaves ao navegar pelos menus do app Delos. Desative para navegar em silêncio; o áudio do jogo transmitido não é afetado."
+            "value": "Reproduz cliques suaves ao navegar pelos menus do app DELOS. Desative para navegar em silêncio; o áudio do jogo transmitido não é afetado."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відтворює тихі клацання під час навігації меню застосунку Delos. Вимкни для беззвучної навігації; звук гри в стрімі не змінюється."
+            "value": "Відтворює тихі клацання під час навігації меню застосунку DELOS. Вимкни для беззвучної навігації; звук гри в стрімі не змінюється."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Delos 菜单中导航时播放轻微的点击提示音。关闭后导航无声；串流游戏音频不受影响。"
+            "value": "在 DELOS 菜单中导航时播放轻微的点击提示音。关闭后导航无声；串流游戏音频不受影响。"
           }
         }
       }
@@ -101635,61 +101635,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Používá veřejné uživatelské štítky Steam pro žánry a témata na kartách, pokud existuje stránka na Steamu, prostřednictvím metadatové služby Delos. Jde o neoficiální data a štítky se mohou měnit. Když štítky Steam nejsou k dispozici, použije se IGDB."
+            "value": "Používá veřejné uživatelské štítky Steam pro žánry a témata na kartách, pokud existuje stránka na Steamu, prostřednictvím metadatové služby DELOS. Jde o neoficiální data a štítky se mohou měnit. Když štítky Steam nejsou k dispozici, použije se IGDB."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzt öffentliche Steam-Nutzertags über den Delos-Metadatendienst für Genres und Themen auf Karten, wenn eine Steam-Seite verfügbar ist. Das sind inoffizielle Daten, und Tags können sich ändern. Ohne Steam-Tags wird IGDB verwendet."
+            "value": "Nutzt öffentliche Steam-Nutzertags über den DELOS-Metadatendienst für Genres und Themen auf Karten, wenn eine Steam-Seite verfügbar ist. Das sind inoffizielle Daten, und Tags können sich ändern. Ohne Steam-Tags wird IGDB verwendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses public Steam user tags for card genres and themes when a Steam page is available, through the Delos metadata service. This is unofficial data and tags can change. IGDB is used when Steam tags are unavailable."
+            "value": "Uses public Steam user tags for card genres and themes when a Steam page is available, through the DELOS metadata service. This is unofficial data and tags can change. IGDB is used when Steam tags are unavailable."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa las etiquetas públicas de usuarios de Steam para los géneros y temas de las tarjetas cuando hay una página de Steam disponible, a través del servicio de metadatos de Delos. Son datos no oficiales y las etiquetas pueden cambiar. Se usa IGDB cuando no hay etiquetas de Steam."
+            "value": "Usa las etiquetas públicas de usuarios de Steam para los géneros y temas de las tarjetas cuando hay una página de Steam disponible, a través del servicio de metadatos de DELOS. Son datos no oficiales y las etiquetas pueden cambiar. Se usa IGDB cuando no hay etiquetas de Steam."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise les tags publics des utilisateurs Steam pour les genres et thèmes des cartes quand une page Steam existe, via le service de métadonnées Delos. Ces données sont non officielles et les tags peuvent changer. IGDB est utilisé quand les tags Steam ne sont pas disponibles."
+            "value": "Utilise les tags publics des utilisateurs Steam pour les genres et thèmes des cartes quand une page Steam existe, via le service de métadonnées DELOS. Ces données sont non officielles et les tags peuvent changer. IGDB est utilisé quand les tags Steam ne sont pas disponibles."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Steamページがある場合、 Delos のメタデータサービスを通じて、Steamの公開ユーザータグをカードのジャンルとテーマに使用します。非公式のデータであり、タグは変わることがあります。Steamタグがない場合はIGDBを使用します。"
+            "value": "Steamページがある場合、 DELOS のメタデータサービスを通じて、Steamの公開ユーザータグをカードのジャンルとテーマに使用します。非公式のデータであり、タグは変わることがあります。Steamタグがない場合はIGDBを使用します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Steam 페이지가 있으면 Delos 메타데이터 서비스를 통해 공개 Steam 사용자 태그를 카드 장르와 테마에 사용해요. 비공식 데이터이며 태그는 바뀔 수 있어요. Steam 태그를 쓸 수 없으면 IGDB를 사용해요."
+            "value": "Steam 페이지가 있으면 DELOS 메타데이터 서비스를 통해 공개 Steam 사용자 태그를 카드 장르와 테마에 사용해요. 비공식 데이터이며 태그는 바뀔 수 있어요. Steam 태그를 쓸 수 없으면 IGDB를 사용해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa tags públicas de usuários da Steam para gêneros e temas dos cards quando há uma página na Steam, por meio do serviço de metadados do app Delos. São dados não oficiais e as tags podem mudar. O IGDB é usado quando não há tags da Steam."
+            "value": "Usa tags públicas de usuários da Steam para gêneros e temas dos cards quando há uma página na Steam, por meio do serviço de metadados do app DELOS. São dados não oficiais e as tags podem mudar. O IGDB é usado quando não há tags da Steam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує публічні теги користувачів Steam для жанрів і тем карток, якщо є сторінка в Steam, через сервіс метаданих Delos. Це неофіційні дані, і теги можуть змінюватися. Якщо тегів Steam немає, використовується IGDB."
+            "value": "Використовує публічні теги користувачів Steam для жанрів і тем карток, якщо є сторінка в Steam, через сервіс метаданих DELOS. Це неофіційні дані, і теги можуть змінюватися. Якщо тегів Steam немає, використовується IGDB."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当存在 Steam 页面时，通过 Delos 元数据服务使用公开的 Steam 用户标签作为卡片的类型和主题。这些是非官方数据，标签可能会变化。没有 Steam 标签时使用 IGDB。"
+            "value": "当存在 Steam 页面时，通过 DELOS 元数据服务使用公开的 Steam 用户标签作为卡片的类型和主题。这些是非官方数据，标签可能会变化。没有 Steam 标签时使用 IGDB。"
           }
         }
       }
@@ -101830,61 +101830,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vybere tmavé nebo světlé plochy pro nabídky aplikace Delos. Mění kontrast rozhraní, ne barvy ani jas streamované hry."
+            "value": "Vybere tmavé nebo světlé plochy pro nabídky aplikace DELOS. Mění kontrast rozhraní, ne barvy ani jas streamované hry."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wählt dunkle oder helle Flächen für die Delos-Menüs. Das ändert den Kontrast der Oberfläche, nicht die Farben oder Helligkeit des gestreamten Spiels."
+            "value": "Wählt dunkle oder helle Flächen für die DELOS-Menüs. Das ändert den Kontrast der Oberfläche, nicht die Farben oder Helligkeit des gestreamten Spiels."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chooses dark or light surfaces for Delos menus. This changes interface contrast, not the colors or brightness of the streamed game."
+            "value": "Chooses dark or light surfaces for DELOS menus. This changes interface contrast, not the colors or brightness of the streamed game."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige superficies oscuras o claras para los menús de Delos. Cambia el contraste de la interfaz, no los colores ni el brillo del juego transmitido."
+            "value": "Elige superficies oscuras o claras para los menús de DELOS. Cambia el contraste de la interfaz, no los colores ni el brillo del juego transmitido."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisit des surfaces sombres ou claires pour les menus de l'app Delos. Cela modifie le contraste de l'interface, pas les couleurs ni la luminosité du jeu streamé."
+            "value": "Choisit des surfaces sombres ou claires pour les menus de l'app DELOS. Cela modifie le contraste de l'interface, pas les couleurs ni la luminosité du jeu streamé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos のメニューの表示を暗い色または明るい色から選びます。変わるのはインターフェースのコントラストで、ストリーミング中のゲームの色や明るさは変わりません。"
+            "value": "DELOS のメニューの表示を暗い色または明るい色から選びます。変わるのはインターフェースのコントラストで、ストリーミング中のゲームの色や明るさは変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 메뉴의 화면을 어둡게 또는 밝게 설정해요. 인터페이스 대비만 바뀌고, 스트리밍되는 게임의 색상이나 밝기는 바뀌지 않아요."
+            "value": "DELOS 메뉴의 화면을 어둡게 또는 밝게 설정해요. 인터페이스 대비만 바뀌고, 스트리밍되는 게임의 색상이나 밝기는 바뀌지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolhe superfícies escuras ou claras para os menus do app Delos. Isso altera o contraste da interface, não as cores nem o brilho do jogo transmitido."
+            "value": "Escolhe superfícies escuras ou claras para os menus do app DELOS. Isso altera o contraste da interface, não as cores nem o brilho do jogo transmitido."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вибирає темні або світлі поверхні для меню застосунку Delos. Це змінює контраст інтерфейсу, а не кольори чи яскравість гри в стрімі."
+            "value": "Вибирає темні або світлі поверхні для меню застосунку DELOS. Це змінює контраст інтерфейсу, а не кольори чи яскравість гри в стрімі."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为 Delos 菜单选择深色或浅色界面。这会改变界面对比度，不会改变串流游戏的颜色或亮度。"
+            "value": "为 DELOS 菜单选择深色或浅色界面。这会改变界面对比度，不会改变串流游戏的颜色或亮度。"
           }
         }
       }
@@ -103325,61 +103325,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos"
+            "value": "DELOS"
           }
         }
       }
@@ -106849,61 +106849,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos je fork aplikací Artemis a Moonlight, licencovaný pod GPLv3."
+            "value": "DELOS je fork aplikací Artemis a Moonlight, licencovaný pod GPLv3."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos ist ein Fork von Artemis und Moonlight unter der GPLv3."
+            "value": "DELOS ist ein Fork von Artemis und Moonlight unter der GPLv3."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos is a fork of Artemis and Moonlight, licensed under the GPLv3."
+            "value": "DELOS is a fork of Artemis and Moonlight, licensed under the GPLv3."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos es una bifurcación de Artemis y Moonlight, con licencia GPLv3."
+            "value": "DELOS es una bifurcación de Artemis y Moonlight, con licencia GPLv3."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos est un fork d’Artemis et Moonlight, sous licence GPLv3."
+            "value": "DELOS est un fork d’Artemis et Moonlight, sous licence GPLv3."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos はArtemisとMoonlightのフォークで、GPLv3でライセンスされています。"
+            "value": "DELOS はArtemisとMoonlightのフォークで、GPLv3でライセンスされています。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 는 Artemis와 Moonlight의 포크이며 GPLv3 라이선스를 따라요."
+            "value": "DELOS 는 Artemis와 Moonlight의 포크이며 GPLv3 라이선스를 따라요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Delos é um fork do Artemis e do Moonlight, licenciado sob a GPLv3."
+            "value": "O DELOS é um fork do Artemis e do Moonlight, licenciado sob a GPLv3."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos — форк Artemis і Moonlight з ліцензією GPLv3."
+            "value": "DELOS — форк Artemis і Moonlight з ліцензією GPLv3."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 是 Artemis 和 Moonlight 的分支，采用 GPLv3 许可。"
+            "value": "DELOS 是 Artemis 和 Moonlight 的分支，采用 GPLv3 许可。"
           }
         }
       }
@@ -107109,61 +107109,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zvuk z PC a zvuky rozhraní aplikace Delos."
+            "value": "Zvuk z PC a zvuky rozhraní aplikace DELOS."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton vom PC und die Klänge der Delos-Oberfläche."
+            "value": "Ton vom PC und die Klänge der DELOS-Oberfläche."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sound from the PC and the sounds of the Delos interface."
+            "value": "Sound from the PC and the sounds of the DELOS interface."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El sonido del PC y los sonidos de la interfaz de Delos."
+            "value": "El sonido del PC y los sonidos de la interfaz de DELOS."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le son du PC et les sons de l’interface Delos."
+            "value": "Le son du PC et les sons de l’interface DELOS."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCの音声と、 Delos のインターフェース音です。"
+            "value": "PCの音声と、 DELOS のインターフェース音です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC 소리와 Delos 인터페이스 효과음을 설정해요."
+            "value": "PC 소리와 DELOS 인터페이스 효과음을 설정해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Som do PC e sons da interface do Delos."
+            "value": "Som do PC e sons da interface do DELOS."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Звук з ПК і звуки інтерфейсу Delos."
+            "value": "Звук з ПК і звуки інтерфейсу DELOS."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来自电脑的声音和 Delos 界面的音效。"
+            "value": "来自电脑的声音和 DELOS 界面的音效。"
           }
         }
       }
@@ -107499,61 +107499,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spárovaná PC a co se stane při spuštění aplikace Delos."
+            "value": "Spárovaná PC a co se stane při spuštění aplikace DELOS."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gekoppelte PCs und was beim Start von Delos passiert."
+            "value": "Gekoppelte PCs und was beim Start von DELOS passiert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paired PCs and what happens when Delos starts."
+            "value": "Paired PCs and what happens when DELOS starts."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC emparejados y qué ocurre al iniciar Delos."
+            "value": "PC emparejados y qué ocurre al iniciar DELOS."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC associés et ce qui se passe au démarrage de Delos."
+            "value": "PC associés et ce qui se passe au démarrage de DELOS."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ペアリング済みのPCと、 Delos 起動時の動作です。"
+            "value": "ペアリング済みのPCと、 DELOS 起動時の動作です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "페어링된 PC와 Delos 시작 시 동작을 설정해요."
+            "value": "페어링된 PC와 DELOS 시작 시 동작을 설정해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCs pareados e o que acontece quando o app Delos inicia."
+            "value": "PCs pareados e o que acontece quando o app DELOS inicia."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Спарені ПК і що відбувається під час запуску Delos."
+            "value": "Спарені ПК і що відбувається під час запуску DELOS."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已配对的电脑，以及 Delos 启动时的行为。"
+            "value": "已配对的电脑，以及 DELOS 启动时的行为。"
           }
         }
       }
@@ -109573,6 +109573,71 @@
         }
       }
     },
+    "shell_hint_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otevřít"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开"
+          }
+        }
+      }
+    },
     "shell_hint_options": {
       "extractionState": "manual",
       "localizations": {
@@ -109634,6 +109699,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "选项"
+          }
+        }
+      }
+    },
+    "shell_hint_pair": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spárovat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppeln"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emparejar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Associer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリング"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페어링"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parear"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "З’єднати"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对"
           }
         }
       }
@@ -110812,61 +110942,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odkaz žádá aplikaci Delos o spárování s tímto PC. Pokračuj jen v případě, že tento odkaz pochází od tebe."
+            "value": "Odkaz žádá aplikaci DELOS o spárování s tímto PC. Pokračuj jen v případě, že tento odkaz pochází od tebe."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Link fordert Delos auf, mit diesem PC zu koppeln. Fahr nur fort, wenn du ihn selbst geöffnet hast."
+            "value": "Ein Link fordert DELOS auf, mit diesem PC zu koppeln. Fahr nur fort, wenn du ihn selbst geöffnet hast."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A link asks Delos to pair with this PC. Continue only if you opened it yourself."
+            "value": "A link asks DELOS to pair with this PC. Continue only if you opened it yourself."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un enlace pide a Delos que se empareje con este PC. Continúa solo si lo has abierto tú."
+            "value": "Un enlace pide a DELOS que se empareje con este PC. Continúa solo si lo has abierto tú."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un lien demande à Delos de s’associer à ce PC. Continue seulement si tu l’as ouvert toi-même."
+            "value": "Un lien demande à DELOS de s’associer à ce PC. Continue seulement si tu l’as ouvert toi-même."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リンクにより、 Delos がPCとペアリングするよう求められています。ご自身で開いた場合のみ続行してください。"
+            "value": "リンクにより、 DELOS がPCとペアリングするよう求められています。ご自身で開いた場合のみ続行してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "링크가 Delos 에 이 PC와 페어링하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
+            "value": "링크가 DELOS 에 이 PC와 페어링하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um link pede ao app Delos para parear com este PC. Continue só se você mesmo o abriu."
+            "value": "Um link pede ao app DELOS para parear com este PC. Continue só se você mesmo o abriu."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Посилання просить Delos створити пару з цим ПК. Продовжуй, лише якщо відкрив його сам."
+            "value": "Посилання просить DELOS створити пару з цим ПК. Продовжуй, лише якщо відкрив його сам."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有链接请求 Delos 与此 PC 配对。仅在你自己打开该链接时才继续。"
+            "value": "有链接请求 DELOS 与此 PC 配对。仅在你自己打开该链接时才继续。"
           }
         }
       }
@@ -111007,61 +111137,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odkaz žádá aplikaci Delos o spuštění %1$@ na %2$@. Pokračuj jen v případě, že tento odkaz pochází od tebe."
+            "value": "Odkaz žádá aplikaci DELOS o spuštění %1$@ na %2$@. Pokračuj jen v případě, že tento odkaz pochází od tebe."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Link fordert Delos auf, %1$@ auf %2$@ zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast."
+            "value": "Ein Link fordert DELOS auf, %1$@ auf %2$@ zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A link asks Delos to start %1$@ on %2$@. Continue only if you opened it yourself."
+            "value": "A link asks DELOS to start %1$@ on %2$@. Continue only if you opened it yourself."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un enlace pide a Delos que inicie %1$@ en %2$@. Continúa solo si lo has abierto tú."
+            "value": "Un enlace pide a DELOS que inicie %1$@ en %2$@. Continúa solo si lo has abierto tú."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un lien demande à Delos de lancer %1$@ sur %2$@. Continue seulement si tu l’as ouvert toi-même."
+            "value": "Un lien demande à DELOS de lancer %1$@ sur %2$@. Continue seulement si tu l’as ouvert toi-même."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リンクにより、 Delos が%2$@で%1$@を開始するよう求められています。ご自身で開いた場合のみ続行してください。"
+            "value": "リンクにより、 DELOS が%2$@で%1$@を開始するよう求められています。ご自身で開いた場合のみ続行してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "링크가 Delos 에 %2$@에서 %1$@을(를) 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
+            "value": "링크가 DELOS 에 %2$@에서 %1$@을(를) 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um link pede ao app Delos para iniciar %1$@ em %2$@. Continue só se você mesmo o abriu."
+            "value": "Um link pede ao app DELOS para iniciar %1$@ em %2$@. Continue só se você mesmo o abriu."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Посилання просить Delos запустити %1$@ на %2$@. Продовжуй, лише якщо відкрив його сам."
+            "value": "Посилання просить DELOS запустити %1$@ на %2$@. Продовжуй, лише якщо відкрив його сам."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有链接请求 Delos 在 %2$@ 上启动 %1$@。仅在你自己打开该链接时才继续。"
+            "value": "有链接请求 DELOS 在 %2$@ 上启动 %1$@。仅在你自己打开该链接时才继续。"
           }
         }
       }
@@ -111072,61 +111202,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odkaz žádá aplikaci Delos o spuštění %1$@ na PC. Pokračuj jen v případě, že tento odkaz pochází od tebe."
+            "value": "Odkaz žádá aplikaci DELOS o spuštění %1$@ na PC. Pokračuj jen v případě, že tento odkaz pochází od tebe."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Link fordert Delos auf, %1$@ auf einem PC zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast."
+            "value": "Ein Link fordert DELOS auf, %1$@ auf einem PC zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A link asks Delos to start %1$@ on a PC. Continue only if you opened it yourself."
+            "value": "A link asks DELOS to start %1$@ on a PC. Continue only if you opened it yourself."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un enlace pide a Delos que inicie %1$@ en un PC. Continúa solo si lo has abierto tú."
+            "value": "Un enlace pide a DELOS que inicie %1$@ en un PC. Continúa solo si lo has abierto tú."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un lien demande à Delos de lancer %1$@ sur un PC. Continue seulement si tu l’as ouvert toi-même."
+            "value": "Un lien demande à DELOS de lancer %1$@ sur un PC. Continue seulement si tu l’as ouvert toi-même."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リンクにより、 Delos がPCで%1$@を開始するよう求められています。ご自身で開いた場合のみ続行してください。"
+            "value": "リンクにより、 DELOS がPCで%1$@を開始するよう求められています。ご自身で開いた場合のみ続行してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "링크가 Delos 에 PC에서 %1$@을(를) 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
+            "value": "링크가 DELOS 에 PC에서 %1$@을(를) 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um link pede ao app Delos para iniciar %1$@ em um PC. Continue só se você mesmo o abriu."
+            "value": "Um link pede ao app DELOS para iniciar %1$@ em um PC. Continue só se você mesmo o abriu."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Посилання просить Delos запустити %1$@ на ПК. Продовжуй, лише якщо відкрив його сам."
+            "value": "Посилання просить DELOS запустити %1$@ на ПК. Продовжуй, лише якщо відкрив його сам."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有链接请求 Delos 在 PC 上启动 %1$@。仅在你自己打开该链接时才继续。"
+            "value": "有链接请求 DELOS 在 PC 上启动 %1$@。仅在你自己打开该链接时才继续。"
           }
         }
       }
@@ -111137,61 +111267,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odkaz žádá aplikaci Delos o spuštění aplikace na %1$@. Pokračuj jen v případě, že tento odkaz pochází od tebe."
+            "value": "Odkaz žádá aplikaci DELOS o spuštění aplikace na %1$@. Pokračuj jen v případě, že tento odkaz pochází od tebe."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Link fordert Delos auf, eine App auf %1$@ zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast."
+            "value": "Ein Link fordert DELOS auf, eine App auf %1$@ zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A link asks Delos to start an app on %1$@. Continue only if you opened it yourself."
+            "value": "A link asks DELOS to start an app on %1$@. Continue only if you opened it yourself."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un enlace pide a Delos que inicie una app en %1$@. Continúa solo si lo has abierto tú."
+            "value": "Un enlace pide a DELOS que inicie una app en %1$@. Continúa solo si lo has abierto tú."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un lien demande à Delos de lancer une appli sur %1$@. Continue seulement si tu l’as ouvert toi-même."
+            "value": "Un lien demande à DELOS de lancer une appli sur %1$@. Continue seulement si tu l’as ouvert toi-même."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リンクにより、 Delos が%1$@でアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。"
+            "value": "リンクにより、 DELOS が%1$@でアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "링크가 Delos 에 %1$@에서 앱을 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
+            "value": "링크가 DELOS 에 %1$@에서 앱을 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um link pede ao app Delos para iniciar um app em %1$@. Continue só se você mesmo o abriu."
+            "value": "Um link pede ao app DELOS para iniciar um app em %1$@. Continue só se você mesmo o abriu."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Посилання просить Delos запустити застосунок на %1$@. Продовжуй, лише якщо відкрив його сам."
+            "value": "Посилання просить DELOS запустити застосунок на %1$@. Продовжуй, лише якщо відкрив його сам."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有链接请求 Delos 在 %1$@ 上启动应用。仅在你自己打开该链接时才继续。"
+            "value": "有链接请求 DELOS 在 %1$@ 上启动应用。仅在你自己打开该链接时才继续。"
           }
         }
       }
@@ -111202,61 +111332,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odkaz žádá aplikaci Delos o spuštění aplikace na PC. Pokračuj jen v případě, že tento odkaz pochází od tebe."
+            "value": "Odkaz žádá aplikaci DELOS o spuštění aplikace na PC. Pokračuj jen v případě, že tento odkaz pochází od tebe."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Link fordert Delos auf, eine App auf einem PC zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast."
+            "value": "Ein Link fordert DELOS auf, eine App auf einem PC zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A link asks Delos to start an app on a PC. Continue only if you opened it yourself."
+            "value": "A link asks DELOS to start an app on a PC. Continue only if you opened it yourself."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un enlace pide a Delos que inicie una app en un PC. Continúa solo si lo has abierto tú."
+            "value": "Un enlace pide a DELOS que inicie una app en un PC. Continúa solo si lo has abierto tú."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un lien demande à Delos de lancer une appli sur un PC. Continue seulement si tu l’as ouvert toi-même."
+            "value": "Un lien demande à DELOS de lancer une appli sur un PC. Continue seulement si tu l’as ouvert toi-même."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リンクにより、 Delos がPCでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。"
+            "value": "リンクにより、 DELOS がPCでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "링크가 Delos 에 PC에서 앱을 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
+            "value": "링크가 DELOS 에 PC에서 앱을 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um link pede ao app Delos para iniciar um app em um PC. Continue só se você mesmo o abriu."
+            "value": "Um link pede ao app DELOS para iniciar um app em um PC. Continue só se você mesmo o abriu."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Посилання просить Delos запустити застосунок на ПК. Продовжуй, лише якщо відкрив його сам."
+            "value": "Посилання просить DELOS запустити застосунок на ПК. Продовжуй, лише якщо відкрив його сам."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有链接请求 Delos 在 PC 上启动应用。仅在你自己打开该链接时才继续。"
+            "value": "有链接请求 DELOS 在 PC 上启动应用。仅在你自己打开该链接时才继续。"
           }
         }
       }
@@ -111852,61 +111982,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů Delos (uchová se 30 dní a přečte ho každý, kdo má odkaz) a otevře koncept na GitHubu ke kontrole. Nic se neodešle, dokud nevybereš."
+            "value": "Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů DELOS (uchová se 30 dní a přečte ho každý, kdo má odkaz) a otevře koncept na GitHubu ke kontrole. Nic se neodešle, dokud nevybereš."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„Melden“ sendet ein bereinigtes Protokoll an den Delos-Meldedienst (30 Tage gespeichert, für jeden lesbar, der den Link hat) und öffnet einen GitHub-Entwurf zur Prüfung. Vor deiner Wahl wird nichts gesendet."
+            "value": "„Melden“ sendet ein bereinigtes Protokoll an den DELOS-Meldedienst (30 Tage gespeichert, für jeden lesbar, der den Link hat) und öffnet einen GitHub-Entwurf zur Prüfung. Vor deiner Wahl wird nichts gesendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report sends a cleaned log to the Delos report service (kept 30 days, readable by anyone who has the link) and opens a GitHub draft for you to check. Nothing is sent before you choose."
+            "value": "Report sends a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and opens a GitHub draft for you to check. Nothing is sent before you choose."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informar envía un registro limpio al servicio de informes de Delos (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y abre en GitHub un borrador para que lo revises. No se envía nada hasta que lo elijas."
+            "value": "Informar envía un registro limpio al servicio de informes de DELOS (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y abre en GitHub un borrador para que lo revises. No se envía nada hasta que lo elijas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Signaler » envoie un journal nettoyé au service de rapports Delos (conservé 30 jours, lisible par toute personne qui a le lien) et ouvre un brouillon GitHub à vérifier. Rien n’est envoyé avant ton choix."
+            "value": "« Signaler » envoie un journal nettoyé au service de rapports DELOS (conservé 30 jours, lisible par toute personne qui a le lien) et ouvre un brouillon GitHub à vérifier. Rien n’est envoyé avant ton choix."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「報告」を押すと、整理済みのログが、 Delos の報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、確認用のGitHubの下書きがブラウザで開きます。あなたが選ぶまで何も送信されません。"
+            "value": "「報告」を押すと、整理済みのログが、 DELOS の報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、確認用のGitHubの下書きがブラウザで開きます。あなたが選ぶまで何も送信されません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "신고를 누르면 정리된 로그를 Delos 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) 확인할 수 있는 GitHub 초안을 열어요. 선택하기 전에는 아무것도 전송되지 않아요."
+            "value": "신고를 누르면 정리된 로그를 DELOS 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) 확인할 수 있는 GitHub 초안을 열어요. 선택하기 전에는 아무것도 전송되지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relatar envia um log limpo ao serviço de relatórios Delos (guardado por 30 dias e legível por quem tiver o link) e abre um rascunho no GitHub para você conferir. Nada é enviado antes de você escolher."
+            "value": "Relatar envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e abre um rascunho no GitHub para você conferir. Nada é enviado antes de você escolher."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "«Повідомити» надсилає очищений журнал до служби звітів Delos (зберігається 30 днів, його може прочитати кожен, хто має посилання) і відкриває чернетку GitHub для перевірки. Нічого не надсилається, доки ти не обереш."
+            "value": "«Повідомити» надсилає очищений журнал до служби звітів DELOS (зберігається 30 днів, його може прочитати кожен, хто має посилання) і відкриває чернетку GitHub для перевірки. Нічого не надсилається, доки ти не обереш."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击“报告”会把清理后的日志发送到 Delos 报告服务（保存 30 天，任何拿到链接的人都能查看），并打开 GitHub 草稿供你检查。在你选择之前不会发送任何内容。"
+            "value": "点击“报告”会把清理后的日志发送到 DELOS 报告服务（保存 30 天，任何拿到链接的人都能查看），并打开 GitHub 草稿供你检查。在你选择之前不会发送任何内容。"
           }
         }
       }
@@ -112047,61 +112177,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikace Delos narazila na problém"
+            "value": "Aplikace DELOS narazila na problém"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei Delos ist ein Problem aufgetreten"
+            "value": "Bei DELOS ist ein Problem aufgetreten"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos had a problem"
+            "value": "DELOS had a problem"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos ha tenido un problema"
+            "value": "DELOS ha tenido un problema"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos a rencontré un problème"
+            "value": "DELOS a rencontré un problème"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos で問題が発生しました"
+            "value": "DELOS で問題が発生しました"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 에 문제가 생겼어요"
+            "value": "DELOS 에 문제가 생겼어요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Delos teve um problema"
+            "value": "O app DELOS teve um problema"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У Delos сталася проблема"
+            "value": "У DELOS сталася проблема"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 出现问题"
+            "value": "DELOS 出现问题"
           }
         }
       }
@@ -118807,61 +118937,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zastaví streamování a vrátí se do knihovny aplikace Delos. Aplikace na PC dál běží."
+            "value": "Zastaví streamování a vrátí se do knihovny aplikace DELOS. Aplikace na PC dál běží."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zurück zur Delos-Bibliothek. Die App auf dem PC läuft weiter."
+            "value": "Zurück zur DELOS-Bibliothek. Die App auf dem PC läuft weiter."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stops streaming and returns to the Delos library. The app keeps running on the PC."
+            "value": "Stops streaming and returns to the DELOS library. The app keeps running on the PC."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detiene el streaming y vuelve a la biblioteca de Delos. La app sigue ejecutándose en el PC."
+            "value": "Detiene el streaming y vuelve a la biblioteca de DELOS. La app sigue ejecutándose en el PC."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrête le stream et revient à Delos. Le jeu reste ouvert sur le PC."
+            "value": "Arrête le stream et revient à DELOS. Le jeu reste ouvert sur le PC."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ストリーミングを停止して、 Delos のライブラリに戻ります。アプリはPCで実行されたままです。"
+            "value": "ストリーミングを停止して、 DELOS のライブラリに戻ります。アプリはPCで実行されたままです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "스트리밍을 중단하고 Delos 라이브러리로 돌아가요. 앱은 PC에서 계속 실행돼요."
+            "value": "스트리밍을 중단하고 DELOS 라이브러리로 돌아가요. 앱은 PC에서 계속 실행돼요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Encerra o stream e volta à biblioteca do Delos. O app segue no PC."
+            "value": "Encerra o stream e volta à biblioteca do DELOS. O app segue no PC."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Зупиняє стрім і повертає до бібліотеки Delos. Застосунок продовжує працювати на ПК."
+            "value": "Зупиняє стрім і повертає до бібліотеки DELOS. Застосунок продовжує працювати на ПК."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止串流并返回 Delos 应用库。应用会继续在 PC 上运行。"
+            "value": "停止串流并返回 DELOS 应用库。应用会继续在 PC 上运行。"
           }
         }
       }
@@ -129987,61 +130117,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tato síť pravděpodobně blokuje aplikaci Delos."
+            "value": "Tato síť pravděpodobně blokuje aplikaci DELOS."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieses Netzwerk blockiert Delos anscheinend."
+            "value": "Dieses Netzwerk blockiert DELOS anscheinend."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This network seems to block Delos."
+            "value": "This network seems to block DELOS."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parece que esta red bloquea Delos."
+            "value": "Parece que esta red bloquea DELOS."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce réseau semble bloquer Delos."
+            "value": "Ce réseau semble bloquer DELOS."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このネットワークは Delos をブロックしているようです。"
+            "value": "このネットワークは DELOS をブロックしているようです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 네트워크가 Delos 를 차단하는 것 같아요."
+            "value": "이 네트워크가 DELOS 를 차단하는 것 같아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta rede parece bloquear o app Delos."
+            "value": "Esta rede parece bloquear o app DELOS."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Схоже, ця мережа блокує Delos."
+            "value": "Схоже, ця мережа блокує DELOS."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此网络似乎屏蔽了 Delos。"
+            "value": "此网络似乎屏蔽了 DELOS。"
           }
         }
       }
@@ -130052,61 +130182,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aktuální síťové připojení tvého zařízení blokuje aplikaci Delos. Streamování přes internet nemusí na této síti fungovat."
+            "value": "Aktuální síťové připojení tvého zařízení blokuje aplikaci DELOS. Streamování přes internet nemusí na této síti fungovat."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die aktuelle Netzwerkverbindung deines Geräts blockiert Delos. Streaming übers Internet funktioniert in diesem Netzwerk womöglich nicht."
+            "value": "Die aktuelle Netzwerkverbindung deines Geräts blockiert DELOS. Streaming übers Internet funktioniert in diesem Netzwerk womöglich nicht."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your device's current network connection is blocking Delos. Streaming over the Internet may not work while connected to this network."
+            "value": "Your device's current network connection is blocking DELOS. Streaming over the Internet may not work while connected to this network."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La conexión de red actual de tu dispositivo está bloqueando Delos. Puede que el streaming por Internet no funcione mientras estés conectado a esta red."
+            "value": "La conexión de red actual de tu dispositivo está bloqueando DELOS. Puede que el streaming por Internet no funcione mientras estés conectado a esta red."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La connexion réseau actuelle de ton appareil bloque Delos. Le streaming via Internet peut ne pas fonctionner sur ce réseau."
+            "value": "La connexion réseau actuelle de ton appareil bloque DELOS. Le streaming via Internet peut ne pas fonctionner sur ce réseau."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "お使いの端末の現在のネットワーク接続は、 Delos をブロックしています。このネットワークに接続している間は、インターネット経由のストリーミングが動作しない可能性があります。"
+            "value": "お使いの端末の現在のネットワーク接続は、 DELOS をブロックしています。このネットワークに接続している間は、インターネット経由のストリーミングが動作しない可能性があります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "현재 기기의 네트워크 연결이 Delos 를 차단하고 있어요. 이 네트워크에 연결된 동안에는 인터넷 스트리밍이 작동하지 않을 수 있어요."
+            "value": "현재 기기의 네트워크 연결이 DELOS 를 차단하고 있어요. 이 네트워크에 연결된 동안에는 인터넷 스트리밍이 작동하지 않을 수 있어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A conexão de rede atual do seu dispositivo está bloqueando o app Delos. A transmissão pela Internet pode não funcionar enquanto você estiver nesta rede."
+            "value": "A conexão de rede atual do seu dispositivo está bloqueando o app DELOS. A transmissão pela Internet pode não funcionar enquanto você estiver nesta rede."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поточне мережеве з’єднання твого пристрою блокує Delos. Стрімінг через інтернет може не працювати, поки ти в цій мережі."
+            "value": "Поточне мережеве з’єднання твого пристрою блокує DELOS. Стрімінг через інтернет може не працювати, поки ти в цій мережі."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设备当前的网络连接正在屏蔽 Delos。连接此网络时，可能无法通过互联网串流。"
+            "value": "设备当前的网络连接正在屏蔽 DELOS。连接此网络时，可能无法通过互联网串流。"
           }
         }
       }
@@ -130442,61 +130572,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC nedovolilo aplikaci Delos spustit aplikaci."
+            "value": "PC nedovolilo aplikaci DELOS spustit aplikaci."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der PC hat Delos nicht erlaubt, die App zu starten."
+            "value": "Der PC hat DELOS nicht erlaubt, die App zu starten."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The PC didn't allow Delos to start the app."
+            "value": "The PC didn't allow DELOS to start the app."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El PC no ha permitido que Delos inicie la aplicación."
+            "value": "El PC no ha permitido que DELOS inicie la aplicación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le PC n’a pas autorisé Delos à lancer l’appli."
+            "value": "Le PC n’a pas autorisé DELOS à lancer l’appli."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PCが Delos によるアプリの起動を許可しませんでした。"
+            "value": "PCが DELOS によるアプリの起動を許可しませんでした。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "PC가 Delos 의 앱 시작을 허용하지 않았어요."
+            "value": "PC가 DELOS 의 앱 시작을 허용하지 않았어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O PC não permitiu que o app Delos iniciasse o aplicativo."
+            "value": "O PC não permitiu que o app DELOS iniciasse o aplicativo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "ПК не дозволив Delos запустити застосунок."
+            "value": "ПК не дозволив DELOS запустити застосунок."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电脑不允许 Delos 启动该应用。"
+            "value": "电脑不允许 DELOS 启动该应用。"
           }
         }
       }
@@ -152987,136 +153117,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "开"
-          }
-        }
-      }
-    },
-    "welcome_press_begin": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stiskni %1$@ a začni"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drücke %1$@ zum Starten"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Press %1$@ to begin"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pulsa %1$@ para empezar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appuie sur %1$@ pour commencer"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ を押して開始"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 버튼을 눌러 시작하세요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pressione %1$@ para começar"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Натисни %1$@, щоб почати"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按 %1$@ 开始"
-          }
-        }
-      }
-    },
-    "welcome_tap_begin": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Začni klepnutím na obrazovku"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tippe zum Starten auf den Bildschirm"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap the screen to begin"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca la pantalla para empezar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touche l’écran pour commencer"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面をタップして開始"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면을 터치해 시작하세요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toque na tela para começar"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Торкнися екрана, щоб почати"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "轻触屏幕开始"
           }
         }
       }

@@ -292,7 +292,8 @@ struct FirstUseHintCard: View {
                 HintCloseChip(onClose: onClose)
             }
             .layoutPriority(1)
-            if !content.glyphs.isEmpty { GlyphAlternatives(alternatives: content.glyphs, size: 30) }
+            let sideGlyphs = content.sideGlyphs
+            if !sideGlyphs.isEmpty { GlyphAlternatives(alternatives: sideGlyphs, size: 30) }
         }
         .padding(.leading, stage.px((card ? 44 : 30) + side))
         .padding(.trailing, stage.px(card ? 56 : 44))
@@ -312,7 +313,8 @@ private struct HintRowLine: View {
 
     var body: some View {
         HStack(spacing: stage.px(14)) {
-            if !row.glyphs.isEmpty { GlyphAlternatives(alternatives: row.glyphs, size: 28) }
+            let sideGlyphs = row.sideGlyphs
+            if !sideGlyphs.isEmpty { GlyphAlternatives(alternatives: sideGlyphs, size: 28) }
             if let icon = row.icon { SymbolView(symbol: icon, size: 30, color: colors.accent, filled: true) }
             GlyphTextView(text: row.text, size: 21, weight: .medium, color: colors.text2, lineHeight: 1.2)
                 .layoutPriority(1)

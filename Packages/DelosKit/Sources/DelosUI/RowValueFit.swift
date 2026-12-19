@@ -76,9 +76,10 @@ final class RowStack {
 
 /// The chips, the name's line, the value and what stands under the name (a subtitle, the notes) of a ``SettingRowView`` beside its icon,
 /// on one line (Android Rows.kt `oneLineRow`): the text column takes what the value (at its natural width, at the right) leaves; the
-/// column is centred on the row and the value's centre is the name line's (owner, 2026-12-19: every trailing element of a one-line row
-/// shares the name's centre line), the row growing where a tall value would reach past it. The chips stand [chipsGap] over the name and
-/// the notes [noteGap] under it when they show anything.
+/// column and the value are both centred on the row (owner, 2026-12-19, replacing the same day's "the name line's centre", which put
+/// the value high in a row with a note under its name: every trailing element of a one-line row sits on the whole text column's centre,
+/// with equal room above and below inside the focus ring), the row growing where a tall value would reach past it. The chips stand
+/// [chipsGap] over the name and the notes [noteGap] under it when they show anything.
 struct RowBodyLayout: Layout {
     let gap: CGFloat
     let chipsGap: CGFloat
@@ -100,16 +101,16 @@ struct RowBodyLayout: Layout {
         let o = notes.sizeThatFits(ProposedViewSize(width: textWidth, height: nil))
         let chipsH = c.height > 0 ? c.height + chipsGap : 0
         let column = chipsH + n.height + (o.height > 0 ? noteGap + o.height : 0)
-        let centre = chipsH + n.height / 2
         // What the name's lines after its first add (0 on one line): the row grows by them over its one-line height
         let extra = max(0, n.height - name.sizeThatFits(ProposedViewSize(width: nil, height: nil)).height)
         let base = extra > 0 ? max(column - extra, minHeight) + extra : column
-        let top = max((base - column) / 2, valueSize.height / 2 - centre)
-        let height = max(base, column + top, top + centre + valueSize.height / 2)
+        // The column and the value centred on the row, which grows where the value is taller
+        let height = max(base, valueSize.height)
+        let top = (height - column) / 2
         return (CGSize(width: width, height: height), [
             CGRect(x: 0, y: top, width: textWidth, height: c.height),
             CGRect(x: 0, y: top + chipsH, width: textWidth, height: n.height),
-            CGRect(x: width - valueSize.width, y: top + centre - valueSize.height / 2, width: valueSize.width, height: valueSize.height),
+            CGRect(x: width - valueSize.width, y: (height - valueSize.height) / 2, width: valueSize.width, height: valueSize.height),
             CGRect(x: 0, y: top + column - o.height, width: textWidth, height: o.height),
         ])
     }

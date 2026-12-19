@@ -193,6 +193,21 @@ import Testing
         #expect(GlyphText.parse("{NOPE}") == [.plain("{NOPE}")])
     }
 
+    @Test func aKeyIsNamedOnceATextWithGlyphsDrawsNoControlsBesideIt() {
+        // Steam Deck, 2026-12-19: the text said "press ↓ / S" and the bubble's end showed ↓ / S / wheel again (Android FirstUseHintsTest)
+        let down: [[HintButton]] = [[.dpadDown]]
+        #expect(HintContent(text: "**Scroll** or press {DOWN} for more. {B} takes you back.", glyphs: down).sideGlyphs.isEmpty)
+        #expect(HintRow(text: "**Hold** {GUIDE} for Guide.", glyphs: [[.pad(.guide)]]).sideGlyphs.isEmpty)
+        // A gesture or a key named by its label keeps the controls beside it: they are the only place the key shows
+        #expect(HintContent(text: "**Swipe up** for more.", glyphs: down).sideGlyphs == down)
+        #expect(HintRow(text: "Hold PS", glyphs: down).sideGlyphs == down)
+        #expect(HintContent(text: "{NOPE}", glyphs: down).sideGlyphs == down)
+        // Game info names its keys in the text for every input but touch
+        for key in ["hint_game_info_pad", "hint_game_info_ps", "hint_game_info_keys", "hint_game_info_remote"] {
+            #expect(GlyphText.parse(L(key)).contains(.button(.dpadDown)), "\(key)")
+        }
+    }
+
     @Test func everyTokenInTheHintAndLessonTextsIsKnown() {
         // Every {TOKEN} of the tutorial's and the hints' strings is a glyph (a stray token would show as written)
         let keys = ["hint_home_pad", "hint_home_ps", "hint_home_keys", "hint_home_remote", "hint_game_info_pad", "hint_game_info_keys",

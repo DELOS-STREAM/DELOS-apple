@@ -31,8 +31,8 @@ import Testing
         guard case let .choice(theme, themes, selectedTheme) = rows[0].value else { Issue.record("theme"); return }
         #expect(theme == "Dark" && themes == ["Dark", "Light"] && selectedTheme == 0)
         guard case let .choice(palette, palettes, selectedPalette) = rows[1].value else { Issue.record("palette"); return }
-        #expect(palette == "Delos" && selectedPalette == 0)
-        #expect(palettes == ["Delos", "Cinder", "Peony", "Nebula", "Twilight", "Cobalt", "Glacier", "Seafoam"])
+        #expect(palette == "DELOS" && selectedPalette == 0)
+        #expect(palettes == ["DELOS", "Cinder", "Peony", "Nebula", "Twilight", "Cobalt", "Glacier", "Seafoam"])
         guard case let .choice(clock, clocks, selectedClock) = rows[3].value else { Issue.record("clock"); return }
         #expect(clock == "System" && clocks == ["System", "12-hour", "24-hour"] && selectedClock == 0)
         guard case let .choice(background, backgrounds, selectedBackground) = rows[4].value else { Issue.record("background"); return }

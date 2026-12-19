@@ -405,6 +405,17 @@ final class StartFocus {
     private var lastPC: String?
     private var lastConsole: String?
 
+    /// What A does on the start screen's focused element [focused] of either side, as the hint bar's label key
+    /// (`DeviceScreens.kt · StartFocus.aHint`): connect to a PC or console, pair a new one, open the settings or the profiles
+    /// (Steam Deck, 2026-12-19: "Connect" showed on PC settings).
+    static func southLabel(_ focused: String?) -> String {
+        switch focused {
+        case "pair", "ps-pair": "shell_hint_pair"
+        case pcSettings, psSettings, "profile": "shell_hint_open"
+        default: "shell_hint_connect"
+        }
+    }
+
     func keep(_ focused: AnyHashable?) {
         guard let id = focused as? String else { return }
         if id == "pair" || id == Self.pcSettings || id.hasPrefix("pc-") { lastPC = id }
@@ -1489,7 +1500,7 @@ public struct DelosRoot: View {
             screen: navigator.current, layer: layer, sideMenu: sideMenu != nil,
             sideMenuAdjustable: ShellHints.adjustable(sideMenu.flatMap { side in QuickSettings.rows(appearance).first { $0.id == side.focused as? String } }),
             portalCancellable: actions.connection.portal.map(\.cancellable), canGoBack: navigator.canGoBack,
-            hasContextMenu: focus.focusedHasMenu, screenHints: navigator.screenHints))
+            hasContextMenu: focus.focusedHasMenu, focused: focus.focused as? String, screenHints: navigator.screenHints))
     }
 
     /// The library's note on the hint bar: how many apps the PC has, of how many while a filter is on (the home screen with

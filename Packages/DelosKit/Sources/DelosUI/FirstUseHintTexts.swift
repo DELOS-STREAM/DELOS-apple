@@ -82,7 +82,8 @@ enum TutorialHardware {
         return HintContent(text: L(text))
     }
 
-    /// Game info's first visit (prototype "First Game info"): scroll for more, Back.
+    /// Game info's first visit (prototype "First Game info"): scroll for more, Back. The text names the keys ({DOWN}, {B}); only touch,
+    /// whose text names a gesture, draws the swipe beside it (``GlyphText/sideGlyphs(_:_:)``, `FirstUseHintTexts.kt · gameInfoHint`).
     static func gameInfo() -> HintContent {
         let input = currentTutorialInput()
         let text = switch input {
@@ -91,12 +92,7 @@ enum TutorialHardware {
         case .remote: "hint_game_info_remote"
         case .controller: playStationPad ? "hint_game_info_ps" : "hint_game_info_pad"
         }
-        let glyphs: [[HintButton]] = switch input {
-        case .touch: [[.icon(Symbols.swipeUp)]]
-        case .keyboard: [[.key(.arrowDown)], [.key(.scrollDown)]]
-        default: [[.dpadDown]]
-        }
-        return HintContent(text: L(text), glyphs: glyphs)
+        return HintContent(text: L(text), glyphs: input == .touch ? [[.icon(Symbols.swipeUp)]] : [])
     }
 
     /// The first stream (prototype "First stream"): how [input] opens the stream menu on [device]; nil where it cannot.

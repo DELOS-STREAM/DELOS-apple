@@ -82,6 +82,31 @@ import Testing
     private let gyro = SliderSpec(value: 0, min: 0, max: 100, step: 5, unit: " %", minText: "Off")
     private let us = Locale(identifier: "en_US")
     private let de = Locale(identifier: "de_DE")
+    /// The settings' and the stream menu's bitrate as it is today: 1–1000 Mbit/s (``StreamSettings/bitrateRange``).
+    private let pcBitrate = SliderSpec(value: 80_000, min: 1_000, max: 1_000_000, step: 1_000, divisor: 1_000, unit: " Mbps")
+
+    @Test func theWideBitrateRangeKeepsItsKnobWhereTheValuesAre() {
+        // Steam Deck, 2026-12-19 (Android RowPickerLogicTest): 80 Mbit/s drew the knob at 8 % of a linear track, at its start
+        #expect(pcBitrate.logScale)
+        #expect(abs(pcBitrate.fraction(80_000) - 0.634) < 0.01)
+        #expect(abs(pcBitrate.fraction(10_000) - 0.333) < 0.01)
+        #expect(pcBitrate.fraction(1_000) == 0 && pcBitrate.fraction(1_000_000) == 1)
+        // The metered bitrate starts at 0 (off): still a log track from its start
+        let metered = SliderSpec(value: 0, min: 0, max: 1_000_000, step: 1_000, divisor: 1_000, unit: " Mbps")
+        #expect(metered.fraction(0) == 0 && abs(metered.fraction(79_000) - 0.634) < 0.01)
+    }
+
+    @Test func aDragLandsOnTheValueUnderTheFingerOnTheGrid() {
+        for value in [1_000, 5_000, 25_000, 80_000, 95_000, 150_000, 500_000, 1_000_000] {
+            #expect(pcBitrate.value(at: pcBitrate.fraction(value)) == value)
+        }
+        #expect(pcBitrate.value(at: -0.5) == 1_000 && pcBitrate.value(at: 2) == 1_000_000)
+    }
+
+    @Test func aSmallRangeStaysLinear() {
+        #expect(!bitrate.logScale && !percent.logScale)
+        #expect(percent.fraction(60) == 0.5 && percent.value(at: 0.5) == 60)
+    }
 
     @Test func steppingMovesOneGridStepEitherWay() {
         #expect(bitrate.stepped(from: 40_000, by: 1) == 41_000)

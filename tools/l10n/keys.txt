@@ -821,6 +821,8 @@ shell_hint_adjust
 shell_hint_previous_tab
 shell_hint_next_tab
 shell_hint_connect
+shell_hint_open
+shell_hint_pair
 shell_hint_choose
 shell_hint_use_image
 shell_hint_search_name

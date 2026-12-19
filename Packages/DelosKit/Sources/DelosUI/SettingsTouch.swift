@@ -125,6 +125,33 @@ struct SliderSpec: Equatable {
         return snap(moved)
     }
 
+    /// A slider of this many grid steps or more draws its track on a logarithmic scale (`RowPickerLogic.kt · SliderEdit.LOG_STEPS`):
+    /// on a linear one the useful values crowd into its first few pixels (Steam Deck, 2026-12-19: the bitrate's 1–1000 Mbit/s put
+    /// 80 Mbit/s at 8 % of the track, the knob at its start).
+    static let logSteps = 500
+
+    /// Whether the track is logarithmic (``logSteps``).
+    var logScale: Bool { (max - min) / grid >= Self.logSteps }
+
+    /// Where [value] lies on the track, 0 at its start and 1 at its end (`SliderEdit.fraction`): linear, or on a ``logScale`` slider
+    /// ln(1 + steps from min) of ln(1 + steps of the range): the bitrate's 10 Mbit/s at a third, 80 Mbit/s at 63 %, 500 Mbit/s at 90 %.
+    func fraction(_ value: Int) -> Double {
+        let range = Double(Swift.max(max - min, 1))
+        let from = Swift.min(Swift.max(Double(value) - Double(min), 0), range)
+        guard logScale else { return from / range }
+        let step = Double(grid)
+        return Foundation.log(1 + from / step) / Foundation.log(1 + range / step)
+    }
+
+    /// The value at [fraction] of the track (``fraction(_:)``'s inverse), on the grid (`SliderEdit.valueAt`).
+    func value(at fraction: Double) -> Int {
+        let f = Swift.min(Swift.max(fraction, 0), 1)
+        let range = Double(Swift.max(max - min, 1))
+        let step = Double(grid)
+        let from = logScale ? step * (Foundation.exp(f * Foundation.log(1 + range / step)) - 1) : f * range
+        return snap(Int((Double(min) + from).rounded()))
+    }
+
     /// The number of [value] as the player reads it: whole in the readable unit when it is, else one decimal.
     func numberText(_ value: Int, locale: Locale = .current) -> String {
         value % divisor == 0 ? String(value / divisor) : String(format: "%.1f", locale: locale, Double(value) / Double(divisor))

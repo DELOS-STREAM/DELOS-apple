@@ -56,6 +56,8 @@ enum ShellHints {
         var canGoBack = false
         /// The focused item has a context menu (the right menu button and X open it).
         var hasContextMenu = false
+        /// The focused item's id: on the start screen it says what A does (``StartFocus/southLabel(_:)``).
+        var focused: String?
         var screenHints = ScreenHints()
     }
 
@@ -167,7 +169,7 @@ enum ShellHints {
             if c.screenHints.settingsSearch { return [select, back] }
             return adjustHint + tabs + [hint(.north, L("shell_hint_search")), hint(.south, L("shell_hint_change"))]
                 + (c.screenHints.rowOptions ? [options] : []) + [back]
-        case .start: return [hint(.south, L("shell_hint_connect")), menu] + optionsHint
+        case .start: return [hint(.south, L(StartFocus.southLabel(c.focused))), menu] + optionsHint
         case .boot: return [select] + (c.canGoBack ? [back] : [])
         case .createProfile: return [select, back]
         case .pair, .playStationInternetSignIn: return [select, back] + optionsHint

@@ -524,7 +524,7 @@ private struct PopoverSlider: View {
 
     var body: some View {
         let shown = dragging ?? value
-        let fraction = min(max(Double(shown - range.lowerBound) / Double(max(range.upperBound - range.lowerBound, 1)), 0), 1)
+        let fraction = spec.fraction(shown)
         let width = stage.px(M.sliderWidth)
         let knob = stage.px(M.knob) * (focused ? 1.18 : 1)
         ZStack(alignment: .leading) {
@@ -555,12 +555,11 @@ private struct PopoverSlider: View {
         #endif
     }
 
+    /// The track's scale: linear, or logarithmic for a wide range such as the bitrate (``SliderSpec/fraction(_:)``).
+    private var spec: SliderSpec { SliderSpec(value: value, min: range.lowerBound, max: range.upperBound, step: step, unit: "") }
+
     /// The value under the finger, on the slider's grid.
-    private func snapped(at x: CGFloat, width: CGFloat) -> Int {
-        let raw = Double(range.lowerBound) + Double(range.upperBound - range.lowerBound) * Double(min(max(x / width, 0), 1))
-        let snapped = range.lowerBound + Int(((raw - Double(range.lowerBound)) / Double(step)).rounded()) * step
-        return min(max(snapped, range.lowerBound), range.upperBound)
-    }
+    private func snapped(at x: CGFloat, width: CGFloat) -> Int { spec.value(at: Double(x / width)) }
 }
 
 /// One choice of the Send keys or Commands page: text on a pale capsule; the focused one wears the gliding plate. The

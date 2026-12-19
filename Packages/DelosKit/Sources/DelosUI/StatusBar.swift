@@ -622,8 +622,9 @@ private struct StatusCluster: View {
 
 /// The battery in the style of iOS (`BatteryIndicator` of DELOS for Android): a light outline with a small cap, filled
 /// green to the charge level (red when low). While charging a bolt sits inside, the green pulses, and once a cycle a
-/// ring goes out from the outline.
-private struct BatteryIndicator: View {
+/// ring goes out from the outline. The rest of the inside is an opaque neutral well (``well(text:)``): left clear, a red
+/// hero showed through it and a charging 61 % read as a red battery (Steam Deck, 2026-12-19).
+struct BatteryIndicator: View {
     let battery: BatteryStatus
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -633,6 +634,15 @@ private struct BatteryIndicator: View {
     /// `EaseOut` of DELOS for Android's motion: cubic-bezier(0.16, 1, 0.3, 1).
     static let easeOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.16, y: 1), endControlPoint: UnitPoint(x: 0.3, y: 1))
     static let lowRed = RGBA(red: 0xFF / 255, green: 0x45 / 255, blue: 0x3A / 255)
+
+    /// The empty well (`Bars.kt · batteryWell`): the bar's [text] colour taken 80 % of the way to black (to white on a light
+    /// theme), opaque, so the art or theme colour behind the bar never shows through the battery as a colour.
+    static func well(text: RGBA) -> RGBA {
+        let light = 0.2126 * text.red + 0.7152 * text.green + 0.0722 * text.blue > 0.5
+        let to = light ? 0.0 : 1.0
+        func mix(_ c: Double) -> Double { c + (to - c) * 0.8 }
+        return RGBA(red: mix(text.red), green: mix(text.green), blue: mix(text.blue))
+    }
 
     var body: some View {
         ZStack {
@@ -680,9 +690,11 @@ private struct BatteryIndicator: View {
             context.fill(
                 rounded(CGRect(x: body.width + 1.5 * k, y: size.height * 0.32, width: cap, height: size.height * 0.36), 1.5 * k),
                 with: .color(colors.text.opacity(colors.text.alpha * 0.6).color))
-            // The charge, inset from the outline
+            // The charge, inset from the outline, on its well
             let inset = stroke + 2 * k
             let inner = CGSize(width: body.width - inset * 2, height: body.height - inset * 2)
+            context.fill(rounded(CGRect(x: inset, y: inset, width: inner.width, height: inner.height), 4 * k),
+                         with: .color(Self.well(text: colors.text).color))
             context.fill(
                 rounded(CGRect(x: inset, y: inset, width: inner.width * battery.fill, height: inner.height), 4 * k),
                 with: .color(fill.opacity(pulse).color))

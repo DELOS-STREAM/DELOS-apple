@@ -1319,10 +1319,13 @@ private struct SettingSlider: View {
         }
     }
 
+    /// The track's scale: linear, or logarithmic for a wide range (``SliderSpec/fraction(_:)``).
+    private var spec: SliderSpec { SliderSpec(value: value, min: range.lowerBound, max: range.upperBound, step: step, unit: unit) }
+
     /// The track [track] stage px wide: its fill or zones, the milestones and the knob, with its touch.
     private func trackView(_ number: Int, track: Double) -> some View {
-        let span = Double(max(range.upperBound - range.lowerBound, 1))
-        let fraction = min(max(Double(number - range.lowerBound) / span, 0), 1)
+        let curve = spec
+        let fraction = curve.fraction(number)
         return touchable(ZStack(alignment: .leading) {
             Capsule().fill(colors.surface3.color).frame(height: stage.px(10))
             if zones.isEmpty {
@@ -1334,8 +1337,8 @@ private struct SettingSlider: View {
                     var start = range.lowerBound
                     for zone in zones {
                         let end = min(max(zone.limit, start), range.upperBound)
-                        let x = Double(start - range.lowerBound) / span * size.width
-                        let width = Double(end - start) / span * size.width
+                        let x = curve.fraction(start) * size.width
+                        let width = (curve.fraction(end) - curve.fraction(start)) * size.width
                         context.fill(Path(CGRect(x: x, y: 0, width: width, height: size.height)), with: .color(zone.color.color))
                         start = end
                     }
@@ -1345,7 +1348,7 @@ private struct SettingSlider: View {
                 ForEach(zones.indices, id: \.self) { index in
                     let zone = zones[index]
                     if zone.limit > range.lowerBound && zone.limit < range.upperBound {
-                        let x = Double(zone.limit - range.lowerBound) / span * track
+                        let x = curve.fraction(zone.limit) * track
                         Rectangle().fill(colors.text.color.opacity(0.7))
                             .frame(width: stage.px(2), height: stage.px(16)).offset(x: stage.px(x - 1))
                     }
@@ -1385,11 +1388,7 @@ private struct SettingSlider: View {
         #endif
     }
 
-    private func snapped(_ fraction: Double) -> Int {
-        let raw = Double(range.lowerBound) + Double(range.upperBound - range.lowerBound) * min(max(fraction, 0), 1)
-        let steps = ((raw - Double(range.lowerBound)) / Double(step)).rounded()
-        return min(max(range.lowerBound + Int(steps) * step, range.lowerBound), range.upperBound)
-    }
+    private func snapped(_ fraction: Double) -> Int { spec.value(at: fraction) }
 
     private func label(_ number: Int) -> String {
         if number == range.lowerBound, let minText { return minText }

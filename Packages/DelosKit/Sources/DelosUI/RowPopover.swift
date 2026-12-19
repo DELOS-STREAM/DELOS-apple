@@ -521,8 +521,7 @@ private struct SliderTrackView: View {
     var body: some View {
         GeometryReader { proxy in
             let spec = model.spec
-            let span = Double(Swift.max(spec.max - spec.min, 1))
-            let fraction = Swift.min(Swift.max(Double(model.value - spec.min) / span, 0), 1)
+            let fraction = spec.fraction(model.value)
             let knob = stage.px(L.knob)
             let usable = Swift.max(proxy.size.width - knob, 1)
             ZStack(alignment: .leading) {
@@ -537,7 +536,7 @@ private struct SliderTrackView: View {
             .contentShape(Rectangle())
             .touching(onChanged: { location in
                 let f = Swift.min(Swift.max((location.x - knob / 2) / usable, 0), 1)
-                _ = model.apply(spec.min + Int((Double(spec.max - spec.min) * f).rounded()), deferred: true)
+                _ = model.apply(spec.value(at: f), deferred: true)
             }, onEnded: { model.commit() })
         }
         .accessibilityElement()

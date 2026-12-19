@@ -46,6 +46,9 @@ struct HintRow: Sendable, Hashable {
     var glyphs: [[HintButton]] = []
     var icon: String? = nil
     var result: String? = nil
+
+    /// The controls drawn beside the text (``GlyphText/sideGlyphs(_:_:)``).
+    var sideGlyphs: [[HintButton]] { GlyphText.sideGlyphs(text, glyphs) }
 }
 
 /// What a hint says (`FirstUseHint.kt · HintContent`): [text], the controls that do it ([glyphs], drawn at its end), [rows] and a
@@ -61,6 +64,8 @@ struct HintContent: Sendable, Hashable {
 
     /// A card (rows and a note, more padding) where it has rows or asks to be one.
     var isCard: Bool { card ?? !rows.isEmpty }
+    /// The controls drawn at the text's end (``GlyphText/sideGlyphs(_:_:)``).
+    var sideGlyphs: [[HintButton]] { GlyphText.sideGlyphs(text, glyphs) }
 }
 
 /// Where a hint stands in the content area (stage px): over an element with a caret, or at an edge (`FirstUseHint.kt · HintPlace`). The
@@ -453,6 +458,16 @@ enum GlyphText {
         }
         if at < text.endIndex { parts.append(.plain(String(text[at...]))) }
         return parts
+    }
+
+    /// The controls drawn beside a hint's [text] or a row's (`FirstUseHint.kt · FirstUseHints.sideGlyphs`): [glyphs], or none where the
+    /// text names buttons itself (a `{B}` token). A key is named in one place only (Steam Deck, 2026-12-19: "Scroll or press ↓ / S" with
+    /// "↓ / S / wheel" again at the bubble's end): the text keeps the keys, the side cluster stays only for a text without glyphs (a
+    /// gesture, a key named by its label), for every input.
+    static func sideGlyphs(_ text: String, _ glyphs: [[HintButton]]) -> [[HintButton]] {
+        if glyphs.isEmpty { return [] }
+        let named = parse(text).contains { if case .button = $0 { true } else { false } }
+        return named ? [] : glyphs
     }
 
     /// [text] without its markup, the buttons as [name] calls them (for measuring and for screen readers).
