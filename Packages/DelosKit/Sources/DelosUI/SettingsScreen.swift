@@ -1425,6 +1425,14 @@ enum SettingsPanelLayout {
     static let pad = 44.0
     static let compactPadX = 36.0
     static let disc = 120.0
+    /// The smallest the icon disc gets (stage px, L12 smaller before scrolling; Android `SettingsPanelLayout.DISC_MIN`): where
+    /// the scrolling area's content does not fit, the disc gives it room first, down to this; only what still does not fit scrolls.
+    static let discMin = 56.0
+    /// The disc's size (stage px) at [full] when the scrolling area's content is [overflow] px taller than the area leaves it with
+    /// the full disc (negative: it fits): [full] while it fits, smaller by the overflow, never under ``discMin`` (nor over [full]).
+    static func disc(full: Double, overflow: Double) -> Double {
+        min(max(full - max(overflow, 0), min(discMin, full)), full)
+    }
     /// Between the panel's blocks.
     static let gap = 18.0
     /// How far the scrolling area fades at an edge it continues behind.
@@ -1455,30 +1463,56 @@ struct SettingsHelpPanel<Head: View, Help: View, Foot: View>: View {
     @ViewBuilder let foot: () -> Foot
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reduced
+    /// The natural heights (points) of the head with the help, of the foot, and the scrolling area's height.
+    @State private var content = 0.0
+    @State private var footHeight = 0.0
+    @State private var viewport = 0.0
+    /// The disc's size (stage px) where the help needs its room (``SettingsPanelLayout/disc(full:overflow:)``); nil: full.
+    @State private var shrunk: Double?
+
+    private var full: Double { SettingsPanelLayout.disc * stage.compactScale }
 
     var body: some View {
+        let disc = shrunk ?? full
         VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) {
             ZStack {
                 Circle().fill(colors.accent.color)
                 SymbolView(symbol: icon, size: stage.compact ? 52 : 64, color: colors.onAccent, filled: true)
+                    .scaleEffect(disc / full)
             }
-            // On a compact stage (the panel beside the list, SettingsFit.beside) the disc scales with the stage, its glyph is 52
-            .frame(width: stage.cpx(SettingsPanelLayout.disc), height: stage.cpx(SettingsPanelLayout.disc))
+            // On a compact stage (the panel beside the list, SettingsFit.beside) the disc scales with the stage, its glyph is 52;
+            // smaller where the help needs the room (L12)
+            .frame(width: stage.px(disc), height: stage.px(disc))
             GeometryReader { proxy in
                 AutoScrollingHelp(identity: identity, edgeFade: SettingsPanelLayout.fade, firstPause: SettingsPanelLayout.firstPause) {
                     // At least the area's height, so the foot rests at the bottom while everything fits and follows the help when it
                     // does not
                     VStack(alignment: .leading, spacing: 0) {
-                        VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { head() }
-                        VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { help() }
-                            .padding(.top, stage.px(SettingsPanelLayout.helpTop))
+                        VStack(alignment: .leading, spacing: 0) {
+                            VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { head() }
+                            VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { help() }
+                                .padding(.top, stage.px(SettingsPanelLayout.helpTop))
+                        }
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { content = $0 }
                         Spacer(minLength: 0)
                         VStack(alignment: .leading, spacing: stage.px(SettingsPanelLayout.gap)) { foot() }
                             .padding(.top, Foot.self == EmptyView.self ? 0 : stage.px(SettingsPanelLayout.footGap))
+                            .onGeometryChange(for: Double.self) { $0.size.height } action: { footHeight = $0 }
                     }
                     .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .topLeading)
                 }
             }
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { viewport = $0 }
+        }
+        // Smaller before scrolling (L12; Android `SettingsHelpPanel`): the disc gives the area what its content overflows, down to
+        // ``SettingsPanelLayout/discMin``, gliding there (at once with reduced motion); only the rest scrolls. The area was laid out
+        // under the disc as it is now, which the overflow with the full disc adds back
+        .onChange(of: [content, footHeight, viewport, full], initial: true) {
+            guard viewport > 0, stage.scale > 0 else { return }
+            let target = SettingsPanelLayout.disc(full: full, overflow: (content + footHeight - viewport) / stage.scale + (full - disc))
+            guard abs(target - disc) > 0.5 else { return }
+            withAnimation(reduced ? nil : .easeInOut(duration: Motion.fade / 1000)) { shrunk = target >= full ? nil : target }
         }
         // 44 px on every side; the narrow panel beside a compact list scales it with the stage and keeps 36 at the sides
         // (SettingsScreen.kt `settingsPanelPadding`)

@@ -1272,12 +1272,14 @@ struct CardArt: View {
     /// Some of it is on screen (its scroll view's).
     @State private var visible = false
 
-    init(hostID: String, app: HostApp, still: CGImage? = nil, plays: Bool = true) {
+    /// [onScreen]: a card outside any scroll view (the tablet start card), which no scroll visibility reports, is on screen.
+    init(hostID: String, app: HostApp, still: CGImage? = nil, plays: Bool = true, onScreen: Bool = false) {
         self.hostID = hostID
         self.app = app
         self.plays = plays
         initialStill = still
         _image = State(initialValue: still)
+        _visible = State(initialValue: onScreen)
     }
 
     var body: some View {

@@ -272,10 +272,15 @@ struct ShoulderLabel: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    /// The badge's text for [role] now: the keyboard's [ or ] (a trigger has no key), else the controller's own name for it.
+    @MainActor static func text(_ role: GlyphRole) -> String {
+        ControllerGlyphs.shared.kind == .keyboard ? (role == .leftShoulder ? "[" : "]") : ControllerGlyphs.shared.mark(role).text ?? ""
+    }
+
     var body: some View {
         let keyboard = ControllerGlyphs.shared.kind == .keyboard
         let trigger = role == .leftTrigger || role == .rightTrigger
-        Text(keyboard ? (role == .leftShoulder ? "[" : "]") : ControllerGlyphs.shared.mark(role).text ?? "")
+        Text(Self.text(role))
             .font(DelosFonts.figtree(stage.tpx(SettingsLayout.tabShoulder), .bold))
             .foregroundStyle(colors.text3.color)
             .padding(.horizontal, stage.px(14))

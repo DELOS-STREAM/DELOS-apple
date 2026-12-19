@@ -130,10 +130,29 @@ private struct MarqueeTrack<Key: Equatable, Content: View>: View {
     }
 }
 
-/// Help loops at reading speed and always accepts finger scrolling; reduced motion leaves it manually scrollable.
-/// [edgeFade] (stage px) is the compact dock's look: no padding above or below, and each edge fades only as far as the
-/// content continues behind it (nothing at rest at the top, growing with the first pixels scrolled), and the first
-/// pause is 8 s, to read the text whole.
+/// The reading pace of ``AutoScrollingHelp`` (Android `HelpPaging`): the animated help travels at 20 stage px a second; with
+/// reduced motion it pages instead, each page resting as long as that travel would take. Distances in points ([scale] a stage px).
+enum HelpPaging {
+    /// Stage px a second: the help's reading speed.
+    static let speed = 20.0
+
+    /// The seconds the animated help takes to travel [distance] (at least 0.3, at most two minutes).
+    static func travel(_ distance: Double, scale: Double) -> Double { min(max(distance / (speed * scale), 0.3), 120) }
+
+    /// How long a page [page] high rests before the next: as long as the travel over it would take.
+    static func rest(page: Double, scale: Double) -> Double { travel(page, scale: scale) }
+
+    /// The position after [value] in a text whose scroll ends at [end]: a [page] further, the end at most; from the end back to
+    /// the top.
+    static func next(_ value: Double, end: Double, page: Double) -> Double {
+        value >= end - 0.5 ? 0 : min(value + max(page, 1), end)
+    }
+}
+
+/// Help loops at reading speed and always accepts finger scrolling; reduced motion pages it instead (``HelpPaging``), so a
+/// controller still reaches every line without movement. [edgeFade] (stage px) is the compact dock's look: no padding above or
+/// below, and each edge fades only as far as the content continues behind it (nothing at rest at the top, growing with the
+/// first pixels scrolled), and the first pause is 8 s, to read the text whole.
 struct AutoScrollingHelp<Content: View>: View {
     let identity: String
     /// The padding above and below the text, which is also the width of the fades at both ends (stage px).
@@ -220,16 +239,37 @@ struct AutoScrollingHelp<Content: View>: View {
             }
         }
         .task(id: Run(identity: identity, extent: extent, scale: stage.scale, reduced: reduced, interacting: interacting, touched: touched)) {
-            guard dpad == nil, extent.overflow > 0, !reduced, !interacting else { return }
+            guard dpad == nil, extent.overflow > 0, !interacting else { return }
             var pause = touched ? SettingsReadingMotion.helpTouchPause
                 : firstPause ?? (edgeFade == nil ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.dockFirstPause)
+            if reduced {
+                // Reduced motion pages instead of travelling (``HelpPaging``): a view at a time, less both fades so the line that
+                // rested under the lower fade shows whole, after as long a rest as the travel over it would take; a controller, which
+                // never focuses the help, still reaches every line
+                let page = extent.viewport - 2 * Double(stage.px(edgeFade ?? inset))
+                do {
+                    while !Task.isCancelled {
+                        try await Task.sleep(for: .seconds(max(pause, HelpPaging.rest(page: min(page, extent.overflow), scale: stage.scale))))
+                        try Task.checkCancellation()
+                        let next = HelpPaging.next(offset, end: extent.overflow, page: page)
+                        pause = next == 0 ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.helpEndPause
+                        var jump = Transaction(animation: nil)
+                        jump.disablesAnimations = true
+                        withTransaction(jump) { position.scrollTo(y: next) }
+                        offset = next
+                    }
+                } catch {
+                    // A new selection, size or reduced-motion setting, a touch or disappearance ends the paging.
+                }
+                return
+            }
             var down = offset < extent.overflow - 1
             do {
                 while !Task.isCancelled {
                     try await Task.sleep(for: .seconds(pause))
                     try Task.checkCancellation()
                     let target = down ? extent.overflow : 0
-                    let duration = min(max(abs(target - offset) / (20 * stage.scale), 0.3), 120)
+                    let duration = HelpPaging.travel(abs(target - offset), scale: stage.scale)
                     withAnimation(.linear(duration: duration)) { position.scrollTo(y: target) }
                     try await Task.sleep(for: .seconds(duration))
                     pause = down ? SettingsReadingMotion.helpEndPause : SettingsReadingMotion.helpFirstPause

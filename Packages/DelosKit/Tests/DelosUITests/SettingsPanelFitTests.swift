@@ -10,6 +10,31 @@ import Testing
     /// Unbounded's ascender + descender (hhea), em.
     private let unboundedInk = 1.24
 
+    @Test func discGivesTheHelpItsOverflowBeforeItScrollsNeverUnderItsFloor() {
+        // The Retroid Pocket Mini's beside panel (compactScale .75): the full disc while the help fits
+        #expect(SettingsPanelLayout.disc(full: 90, overflow: -12) == 90)
+        #expect(SettingsPanelLayout.disc(full: 90, overflow: 0) == 90)
+        // Smaller by exactly what overflows, so nothing scrolls
+        #expect(SettingsPanelLayout.disc(full: 90, overflow: 20) == 70)
+        // Never under 56: what is left scrolls
+        #expect(SettingsPanelLayout.disc(full: 90, overflow: 47) == SettingsPanelLayout.discMin)
+        #expect(SettingsPanelLayout.disc(full: 120, overflow: 400) == SettingsPanelLayout.discMin)
+        // A disc already under the floor keeps its size instead of growing
+        #expect(SettingsPanelLayout.disc(full: 50, overflow: 30) == 50)
+    }
+
+    /// With reduced motion the help pages instead of travelling (Android HelpPagingTest): a controller reaches every line.
+    @Test func reducedMotionPagesReachTheEndThenTheTop() {
+        var value = 0.0, positions: [Double] = []
+        for _ in 0..<5 { positions.append(value); value = HelpPaging.next(value, end: 500, page: 200) }
+        #expect(positions == [0, 200, 400, 500, 0])
+        // A page never stands still
+        #expect(HelpPaging.next(0, end: 10, page: 0) == 1)
+        // A page rests as long as the animated help travels over it: 20 stage px a second, 200 points at 2 points a px is 5 s
+        #expect(HelpPaging.rest(page: 200, scale: 2) == 5)
+        #expect(HelpPaging.rest(page: 1, scale: 2) == 0.3)
+    }
+
     private let wide = [TestPanels.odin, TestPanels.sixteenTen, TestPanel(name: "21:9", widthPx: 2520, heightPx: 1080, dpi: 369)]
     private let compact = TestPanels.small + [TestPanel(name: "DDS bottom", widthPx: 960, heightPx: 720, dpi: 300),
                                               TestPanel(name: "DDS top", widthPx: 1200, heightPx: 720, dpi: 300)]

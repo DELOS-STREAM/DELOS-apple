@@ -23,6 +23,9 @@ struct StartScreen: View {
     @State private var playStation: PlayStationWorld
     @State private var pairing: PlayStationPairing?
     @Environment(\.reducedMotion) private var reducedMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(Layers.self) private var layers
+    @Environment(\.shellCoversArt) private var shellCoversArt
     /// The touch drag on the start screen is a vertical one (not a swipe between the worlds) until the finger lifts.
     @State private var swipeRefused = false
     /// A swipe let go is settling on its page.
@@ -137,7 +140,9 @@ struct StartScreen: View {
             let label = DelosFonts.figtreeFont(stage.tpx(SettingsLayout.tabLabel), weight: 600)
             let shoulder = DelosFonts.figtreeFont(stage.tpx(SettingsLayout.tabShoulder), weight: 700)
             return PsSwitchWidth.row(pc: width(L("ps_mode_pc"), label), playStation: width(L("ps_mode_playstation"), label),
-                                     shoulder: width("L1", shoulder)) > right - left
+                                     // The wider badge as it is named now (LB / RB, L1 / R1, [ / ]: ``ShoulderLabel``)
+                                     shoulder: max(width(ShoulderLabel.text(.leftShoulder), shoulder),
+                                                   width(ShoulderLabel.text(.rightShoulder), shoulder))) > right - left
         }()
         return TabRow(tabs: [
             TabSpec(id: false, icon: Symbols.desktopWindows, label: L("ps_mode_pc")),
@@ -273,6 +278,11 @@ struct StartScreen: View {
         } card: { cover in
             StartPcCard(key: Self.cardKey(focus.focused) ?? cardKey ?? paired.first?.id ?? "pair", paired: paired, cover: cover,
                         actions: actions)
+                // Its covers play their animated artwork as on Home (Android `rememberArtworkMotion`): only while the PC side shows
+                // and nothing covers it, never with reduced motion
+                .environment(\.artMotion, AnimatedPlayback.shouldPlay(
+                    visible: !playStation.showsPlayStation && !shellCoversArt && !AnimatedPlayback.layerStopsLibraryArt(layers.layer),
+                    foreground: true, streaming: false, reducedMotion: reducedMotion, systemReduceMotion: systemReduceMotion))
         }
     }
 }
@@ -329,7 +339,7 @@ struct StartPcCard: View {
                     section(L("home_badge_last_played")) {
                         HStack(spacing: stage.px(18)) {
                             ForEach(recent, id: \.id) { app in
-                                CardArt(hostID: shown.id, app: app, plays: false)
+                                CardArt(hostID: shown.id, app: app, onScreen: true)
                                     .frame(width: stage.px(cover * 2 / 3), height: stage.px(cover))
                                     .clipShape(RoundedRectangle(cornerRadius: stage.px(16), style: .continuous))
                             }
