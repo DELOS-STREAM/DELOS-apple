@@ -199,12 +199,12 @@ struct OverviewViewer: View {
 
     /// Whether [item]'s picture flies to and from its tile (the tile is on screen and motion is not reduced).
     private func flies(_ item: OverviewContent.Media, target: CGRect) -> Bool {
-        guard !reduced, let tile = session.thumbFrames[item.id] else { return false }
+        guard !reduced, let tile = session.tileFrame(item) else { return false }
         return tile.offsetBy(dx: -origin.x, dy: -origin.y).intersects(target)
     }
 
     private func picture(_ item: OverviewContent.Media, tall: Bool, target: CGRect) -> some View {
-        let thumb = session.thumbFrames[item.id].map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
+        let thumb = session.tileFrame(item).map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
         let from = thumb.flatMap { $0.intersects(target) ? $0 : nil }
         let z = reduced || from == nil ? 1 : zoom
         // The tile shows the picture filling it, enlarged by its parallax rim: the flight starts and ends at that size, so

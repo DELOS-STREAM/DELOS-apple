@@ -98,6 +98,24 @@ import Testing
         #expect(bare.eyebrow == nil)
     }
 
+    @Test func aTabletsBandTakesAboutOffThePageButScreenshotsAndVideosStay() {
+        let sections: [OverviewContent.Section] = [.about, .media, .details, .streaming, .links, .similar]
+        #expect(OverviewContent.pageSections(sections, banded: false) == sections)
+        #expect(OverviewContent.pageSections(sections, banded: true) == [.media, .details, .streaming, .links, .similar])
+    }
+
+    @Test func theBandShowsTheLaunchTrailerElseATrailerElseTheFirstVideoElseTheFirstScreenshot() {
+        func video(_ name: String?) -> OverviewContent.Media { OverviewContent.Media(kind: .video, id: name ?? "v", name: name) }
+        let shot = OverviewContent.Media(kind: .screenshot, id: "1", name: nil)
+        #expect(OverviewContent.launchTrailer([video("Gameplay"), video("Official Trailer"), video("Launch Trailer"), shot]) == 2)
+        #expect(OverviewContent.launchTrailer([video("Gameplay"), video("Announcement TRAILER"), shot]) == 1)
+        #expect(OverviewContent.launchTrailer([video("Gameplay"), video(nil), shot]) == 0)
+        #expect(OverviewContent.launchTrailer([shot, shot]) == 0)
+        #expect(OverviewContent.launchTrailer([]) == nil)
+        // A "Launch" video that is not a trailer does not beat a trailer
+        #expect(OverviewContent.launchTrailer([video("Launch Day Stream"), video("Story Trailer")]) == 1)
+    }
+
     @Test func steamLinkFallsBackToTheAppID() {
         let d = GameDetails(id: 1, name: "G", externalGames: [.init(uid: "620", source: 1)])
         let links = OverviewContent(details: d, library: [], region: nil).links

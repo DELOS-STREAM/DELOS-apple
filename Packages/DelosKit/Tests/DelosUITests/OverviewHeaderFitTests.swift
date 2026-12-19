@@ -75,7 +75,7 @@ import Testing
         }
     }
 
-    @Test func aTabletGrowsTheHeaderAndBringsAboutAndTheGalleryOntoTheFirstPage() {
+    @Test func aTabletGrowsTheHeaderAndBringsAboutAndTheTrailerOntoTheFirstPage() {
         // The prototype's 11 in iPad Pro at 120 % and at 145 % of the Odin's size (build/tablet-proto, Game info B), and the 13 in and
         // 11 in iPads as they are
         let n = need()
@@ -96,24 +96,14 @@ import Testing
             #expect(share > 1, "\(shape.name)")
             #expect(abs(OverviewSize.coverW * share - f.cover) < 0.01 && abs(OverviewSize.coverH * share - f.coverHeight) < 0.01)
             #expect(f.column >= max(n.buttons, n.ratings, n.titleWord), "\(shape.name)")
-            // The band under the header fits the first page above the cue, the gallery's gaps keep the media tiles' focus air (L11)
+            // The band under the header fits the first page above the cue: the launch trailer's 16:9 still alone, at most its column's
+            // width, smaller where the first page is short (L12)
             guard let band = f.band else { Issue.record("\(shape.name): no band"); continue }
             let header = max(f.coverHeight, n.header(f.column) + 2 * breath)
-            let gallery = band.stillHeight + (band.thumbs > 0 ? band.stillGap + band.thumbHeight : 0)
-            #expect(header + OverviewSize.bandGap + gallery + n.cue <= area + 0.5, "\(shape.name) gallery \(gallery)")
-            #expect(abs(shape.width - 2 * OverviewSize.side - (band.about + OverviewSize.bandColumnsGap + band.gallery)) < 0.01)
-            #expect(band.still <= band.gallery + 0.01 && band.still >= band.gallery * OverviewSize.galleryMin - 1, "\(shape.name)")
-            // The prototype's stages hold the thumbnails; the 11 in iPad with its status bar and home indicator keeps the still alone
-            // (L12: the gallery's thumbnails drop before the band does)
-            if shape.name.contains("×") { #expect(band.thumbs == OverviewSize.thumbs, "\(shape.name)") }
-            if band.thumbs > 0 {
-                #expect(band.thumbs == OverviewSize.thumbs, "\(shape.name)")
-                #expect(band.thumbGap >= OverviewSpacing.mediaLook.minGap(band.thumb) - 0.01)
-                #expect(band.stillGap >= OverviewSpacing.mediaLook.minGap(band.stillHeight) - 0.01)
-                #expect(abs(band.still - (Double(OverviewSize.thumbs) * band.thumb + Double(OverviewSize.thumbs - 1) * band.thumbGap)) < 0.01)
-            } else {
-                #expect(band.stillHeight >= OverviewSize.stillMin && abs(band.still - band.stillHeight * 16 / 9) < 0.01, "\(shape.name)")
-            }
+            #expect(header + OverviewSize.bandGap + band.stillHeight + n.cue <= area + 0.5, "\(shape.name) still \(band.stillHeight)")
+            #expect(abs(shape.width - 2 * OverviewSize.side - (band.about + OverviewSize.bandColumnsGap + band.trailer)) < 0.01)
+            #expect(band.still <= band.trailer + 0.01 && band.stillHeight >= OverviewSize.stillMin, "\(shape.name)")
+            #expect(abs(band.still - band.stillHeight * 16 / 9) < 0.01, "\(shape.name)")
         }
         // Never on the Odin (Automatic and larger), a phone, Thor or 16:10 at 1920 × 1200, compact stages included
         for (panel, sizes) in TestPanels.notTablet {
@@ -135,12 +125,12 @@ import Testing
                                   compact: true).layout != .tablet)
     }
 
-    @Test func aShortBandKeepsTheStillAloneOrFallsBackToToday() {
+    @Test func aShortBandShrinksTheTrailerOrFallsBackToToday() {
         let wide = 2052.0
-        // Room for the still and its thumbnails: both; less: the still alone, down to its least height; less still: no band
-        #expect(overviewBand(stageWidth: wide, room: 600)?.thumbs == OverviewSize.thumbs)
+        // Room for the full still: its column's width; less: smaller, down to its least height; less still: no band
+        let full = overviewBand(stageWidth: wide, room: 600)!
+        #expect(abs(full.still - full.trailer) < 0.01)
         let still = overviewBand(stageWidth: wide, room: 300)!
-        #expect(still.thumbs == 0)
         #expect(abs(still.stillHeight - 300) < 0.01 && abs(still.still - 300 * 16 / 9) < 0.01)
         #expect(overviewBand(stageWidth: wide, room: OverviewSize.stillMin - 1) == nil)
     }

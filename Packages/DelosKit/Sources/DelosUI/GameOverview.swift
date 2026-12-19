@@ -127,6 +127,15 @@ final class OverviewSession {
     @ObservationIgnored var sectionFrames: [String: CGRect] = [:]
     /// The thumbnails' frames in the home's space by media id, for the viewer's zoom.
     @ObservationIgnored var thumbFrames: [String: CGRect] = [:]
+    /// The viewer was opened from a tablet's launch trailer in the band: it zooms back into that tile (``bandFrame``, the item
+    /// ``bandItem``), the carousel stays where it is (GameOverview.kt `viewerFromBand`).
+    var viewerFromBand = false
+    @ObservationIgnored var bandFrame: CGRect?
+    @ObservationIgnored var bandItem: String?
+    /// The tile [item] zooms out of and back into: the band's trailer when the viewer was opened there, else the carousel's.
+    func tileFrame(_ item: OverviewContent.Media) -> CGRect? {
+        viewerFromBand ? (item.id == bandItem ? bandFrame : nil) : thumbFrames[item.id]
+    }
     var storyOpen = false
 
     init(hostID: String, app: HostApp, coverID: AnyHashable, source: CGRect, details: GameDetails?) {
@@ -363,8 +372,9 @@ struct GameOverview: View {
                         .transition(.opacity.animation(Motion.fastOutSlowIn(Motion.fade)))
                 }
                 if let content, session.belowFold {
-                    // A tablet shows About and the media in its band under the header (OverviewBand): the page lists the other sections
-                    ForEach(content.sections.filter { !inBand($0) }, id: \.self) { section in
+                    // A tablet shows About and the launch trailer in its band under the header (OverviewBand): the page lists every
+                    // other section, Screenshots and videos included (owner, 2026-12-19)
+                    ForEach(OverviewContent.pageSections(content.sections, banded: layout.band != nil), id: \.self) { section in
                         sectionView(section, content: content)
                             .padding(.top, stage.px(70))
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverviewRing.space)) } action: {
@@ -461,14 +471,14 @@ struct GameOverview: View {
     /// The page's viewport top in global points.
     @State private var globalTop = 0.0
 
-    /// [section] stands in a tablet's band under the header (``OverviewBand``: About and the media), not on the page.
-    private func inBand(_ section: OverviewContent.Section) -> Bool { layout.band != nil && (section == .about || section == .media) }
+    /// [section] stands in a tablet's band under the header (``OverviewBand``: About, with the launch trailer as one of its parts).
+    private func inBand(_ section: OverviewContent.Section) -> Bool { layout.band != nil && section == .about }
 
     private func sectionOf(_ id: String) -> OverviewContent.Section? {
         switch id {
         case OverviewNavigation.play, OverviewNavigation.settings: nil
         case OverviewNavigation.glance: .glance
-        case OverviewNavigation.summary, OverviewNavigation.story, OverviewNavigation.facts: .about
+        case OverviewNavigation.summary, OverviewNavigation.story, OverviewNavigation.facts, OverviewNavigation.bandTrailer: .about
         case OverviewNavigation.details: .details
         case OverviewNavigation.streaming: .streaming
         default:
@@ -535,8 +545,8 @@ struct GameOverview: View {
                         if content.sections.contains(.about) { sectionFrame(.about) { sectionView(.about, content: content) } }
                     }
                     .frame(width: stage.px(band.about), alignment: .topLeading)
-                    if content.sections.contains(.media) {
-                        sectionFrame(.media) { MediaGallery(session: session, media: content.media, band: band) }
+                    if let trailer = OverviewContent.launchTrailer(content.media) {
+                        BandTrailer(session: session, media: content.media, index: trailer, band: band)
                     }
                 }
                 .padding(.top, stage.px(OverviewSize.bandGap))
@@ -546,8 +556,9 @@ struct GameOverview: View {
           .padding(.top, stage.px(stage.contentArea().top))
           .padding(.bottom, stage.px(fit.band != nil ? OverviewSize.cueRoom : 0))
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            // The cue names the page's main sections: About · Media · Details · Similar games (none on the shortest stages, C2)
-            let cue = content?.sections.compactMap { section -> String? in
+            // The cue names the page's main sections: About · Media · Details · Similar games (none on the shortest stages, C2); a
+            // tablet's, the ones below its band (GameOverview.kt `pageSections`)
+            let cue = content.map { OverviewContent.pageSections($0.sections, banded: fit.band != nil) }?.compactMap { section -> String? in
                 switch section {
                 case .media: L("overview_cue_media")
                 case .about, .details, .similar: sectionTitle(section)
@@ -1519,6 +1530,7 @@ private struct OverviewCarousel: View {
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { session.thumbFrames[item.id] = $0 }
                     } action: {
                         session.viewerMedia = media
+                        session.viewerFromBand = false
                         session.viewer = index
                     }
                     .id("ov-media-\(index)")
@@ -1540,8 +1552,10 @@ private struct OverviewCarousel: View {
             reveal(index)
         }
         .onChange(of: session.viewer) { _, now in
-            // The viewer's index is into its own list: the same item here can sit elsewhere once a video is left out
-            guard let now, session.viewerMedia.indices.contains(now), let here = media.firstIndex(of: session.viewerMedia[now]) else { return }
+            // The viewer's index is into its own list: the same item here can sit elsewhere once a video is left out. Opened from
+            // a tablet's band, the carousel stays where it is
+            guard let now, !session.viewerFromBand, session.viewerMedia.indices.contains(now),
+                  let here = media.firstIndex(of: session.viewerMedia[now]) else { return }
             reveal(here, animated: false)
         }
         .onChange(of: media.map(\.id)) { _, ids in
@@ -1621,39 +1635,32 @@ struct FactsCard: View {
     }
 }
 
-/// A tablet's gallery beside About (``OverviewBand``; prototype `build/tablet-proto/gameinfo.html`, B; GameOverview.kt ·
-/// MediaGallery): the first picture large, under it the next ``OverviewBand/thumbs`` as thumbnails; each is focusable as the
-/// carousel's tiles are and opens the viewer, which pages through every picture and video.
-private struct MediaGallery: View {
+/// A tablet's launch trailer beside About (``OverviewBand``, ``OverviewContent/launchTrailer(_:)``; GameOverview.kt · BandTrailer;
+/// owner 2026-12-19): one 16:9 tile, no pictures under it, focusable as the carousel's tiles are and opening the viewer, which pages
+/// through every picture and video. It is one of About's parts: the Screenshots and videos section on the page keeps every item.
+private struct BandTrailer: View {
     let session: OverviewSession
     let media: [OverviewContent.Media]
+    let index: Int
     let band: OverviewBand
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
 
     var body: some View {
-        let thumbs = min(band.thumbs, media.count - 1)
-        VStack(alignment: .trailing, spacing: stage.px(band.stillGap)) {
-            tile(0, width: band.still, height: band.stillHeight)
-            if thumbs > 0 {
-                HStack(spacing: stage.px(band.thumbGap)) {
-                    ForEach(1...thumbs, id: \.self) { tile($0, width: band.thumb, height: band.thumbHeight) }
-                }
-            }
-        }
-        .frame(width: stage.px(band.gallery), alignment: .trailing)
-    }
-
-    private func tile(_ index: Int, width: Double, height: Double) -> some View {
         let item = media[index]
-        let focused = session.viewer == nil && session.focus.focused == AnyHashable(OverviewNavigation.media(index))
-        return OverviewFocusable(id: OverviewNavigation.media(index), focus: session.focus, corner: 22, pad: 0, scale: OverviewSpacing.mediaScale) {
-            MediaThumb(item: item, tall: true, focused: focused, reduced: reduced, size: CGSize(width: width, height: height))
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { session.thumbFrames[item.id] = $0 }
+        let focused = session.viewer == nil && session.focus.focused == AnyHashable(OverviewNavigation.bandTrailer)
+        OverviewFocusable(id: OverviewNavigation.bandTrailer, focus: session.focus, corner: 22, pad: 0, scale: OverviewSpacing.mediaScale) {
+            MediaThumb(item: item, tall: true, focused: focused, reduced: reduced, size: CGSize(width: band.still, height: band.stillHeight))
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    session.bandFrame = $0
+                    session.bandItem = item.id
+                }
         } action: {
             session.viewerMedia = media
+            session.viewerFromBand = true
             session.viewer = index
         }
+        .frame(width: stage.px(band.trailer), alignment: .trailing)
     }
 }
 

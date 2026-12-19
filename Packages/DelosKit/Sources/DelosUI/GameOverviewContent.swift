@@ -140,6 +140,25 @@ struct OverviewContent: Equatable {
         self.sections = sections
     }
 
+    /// The sections the page lists under the header (Android OverviewModel.kt `pageSections`): a tablet's band ([banded]) holds
+    /// About, so the page leaves it out. Screenshots and videos stay on the page in every layout (owner, 2026-12-19: the band shows
+    /// only the launch trailer, never in place of the gallery).
+    static func pageSections(_ sections: [Section], banded: Bool) -> [Section] {
+        banded ? sections.filter { $0 != .about } : sections
+    }
+
+    /// The item a tablet's band shows beside About (Android OverviewModel.kt `launchTrailer`; owner, 2026-12-19): the launch
+    /// trailer, else another trailer, else the first video, else the first screenshot; nil without any media. Steam names its
+    /// trailers ("Launch Trailer", "Official Trailer").
+    static func launchTrailer(_ media: [Media]) -> Int? {
+        func named(_ words: String...) -> Int? {
+            media.firstIndex { m in
+                m.kind == .video && m.name.map { name in words.allSatisfy { name.range(of: $0, options: .caseInsensitive) != nil } } == true
+            }
+        }
+        return named("launch", "trailer") ?? named("trailer") ?? media.firstIndex { $0.kind == .video } ?? (media.isEmpty ? nil : 0)
+    }
+
     /// IGDB's "Role-playing (RPG)" reads "Role-playing".
     static func genreName(_ name: String) -> String { name.replacingOccurrences(of: " (RPG)", with: "") }
     /// "Massively Multiplayer Online (MMO)" reads "MMO".
@@ -234,6 +253,8 @@ enum OverviewNavigation {
     static let streaming = "ov-streaming"
     /// The glance strip's ratings under a compact header (``OverviewHeaderFit/compact``).
     static let glance = "ov-glance"
+    /// A tablet's launch trailer in the band beside About (``OverviewBand``): one of About's parts, not the carousel's.
+    static let bandTrailer = "ov-band-trailer"
     static func media(_ index: Int) -> String { "ov-media-\(index)" }
     static func link(_ index: Int) -> String { "ov-link-\(index)" }
     static func similar(_ index: Int) -> String { "ov-similar-\(index)" }
@@ -562,14 +583,11 @@ enum OverviewSize {
     static let cardPad = 40.0
     static let streamingPartMin = 420.0
     static let streamingGap = 48.0
-    /// Tablet: the band's gap under the header, About's share of the band (beside the gallery, ``bandColumnsGap`` apart).
+    /// Tablet: the band's gap under the header, About's share of the band (beside the trailer, ``bandColumnsGap`` apart).
     static let bandGap = 56.0
     static let aboutShare = 0.55
     static let bandColumnsGap = 64.0
-    /// Tablet: the gallery's thumbnails under the still, and the least share of the gallery's width they keep it before they drop.
-    static let thumbs = 4
-    static let galleryMin = 0.65
-    /// Tablet: the still alone is at least this high; lower, the tablet layout does not fit.
+    /// Tablet: the trailer's still is at least this high; lower, the tablet layout does not fit.
     static let stillMin = 240.0
 
     /// About: the facts card stacks under the summary when the summary would get less than ``aboutSummaryMin`` beside it.
@@ -587,8 +605,8 @@ enum OverviewSize {
 /// 150 px from the sides. ``c``: sides 72; the cover (scaled, L7) beside eyebrow, title, tags and Play + App settings, the whole header
 /// and the cue in the first screen; the ratings and the stat row open the page as the glance strip. ``c2``: the shortest stages; the
 /// tags move to the glance strip too, no cue. ``tablet`` (owner, 2026-12-18, #306; prototype `build/tablet-proto/gameinfo.html`, B
-/// "Header and gallery"): today's header with the cover grown by the room share, then About and the media gallery side by side on
-/// the first page (``OverviewBand``).
+/// "Header and gallery"): today's header with the cover grown by the room share, then About and the launch trailer side by side on
+/// the first page (``OverviewBand``); the Screenshots and videos section stays on the page under them (owner, 2026-12-19).
 enum OverviewHeaderLayout: Equatable, Sendable { case tablet, today, c, c2 }
 
 /// What the header needs (stage px, as measured): [buttons] Play + App settings with their gap, [ratings] the ratings row,
@@ -614,7 +632,7 @@ struct OverviewHeaderFit: Equatable, Sendable {
     var coverHeight: Double
     var column: Double
     var roundSettings: Bool
-    /// The tablet's About and gallery band; nil in every other layout.
+    /// The tablet's band of About and the launch trailer; nil in every other layout.
     var band: OverviewBand? = nil
 
     /// The compact sections (sides 72, About and Your streaming stacked where narrow, pictures × the compact scale) go with C.
@@ -625,42 +643,23 @@ struct OverviewHeaderFit: Equatable, Sendable {
 }
 
 /// The tablet's band under the header (layout ``OverviewHeaderLayout/tablet``; Android `OverviewHeaderFit.kt · OverviewBand`): About
-/// ``about`` wide at the start, ``OverviewSize/bandColumnsGap`` from the gallery at the end: a ``still`` × ``stillHeight`` 16:9
-/// picture and, ``stillGap`` under it, ``thumbs`` thumbnails ``thumb`` × ``thumbHeight`` ``thumbGap`` apart (0: the still alone, where
-/// the room is short). The band starts ``OverviewSize/bandGap`` under the header. Stage px.
+/// ``about`` wide at the start, ``OverviewSize/bandColumnsGap`` from the trailer's column ``trailer`` wide at the end, which holds
+/// the launch trailer (``OverviewContent/launchTrailer(_:)``) as one ``still`` × ``stillHeight`` 16:9 tile, no pictures under it. The
+/// band starts ``OverviewSize/bandGap`` under the header. Stage px.
 struct OverviewBand: Equatable, Sendable {
-    var about: Double, gallery: Double, still: Double, stillHeight: Double, stillGap: Double
-    var thumbs: Int, thumb: Double, thumbHeight: Double, thumbGap: Double
+    var about: Double, trailer: Double, still: Double, stillHeight: Double
 }
 
-/// The tablet's band (L12: smaller before a change; Android `overviewBand`): the gallery at its full width where the room under
-/// the header holds it, else scaled down to ``OverviewSize/galleryMin`` of its width, else the still alone down to
-/// ``OverviewSize/stillMin`` high; nil where not even that fits [room]. Gaps keep the focus air of the media tiles (L11,
-/// ``OverviewSpacing/mediaLook``).
+/// The tablet's band (L12: smaller before a change; Android `overviewBand`): the trailer's still at its column's full width where
+/// the room under the header holds it, else smaller down to ``OverviewSize/stillMin`` high; nil where not even that fits [room].
 func overviewBand(stageWidth: Double, room: Double) -> OverviewBand? {
     typealias S = OverviewSize
     let width = stageWidth - 2 * S.side - S.bandColumnsGap
     let about = width * S.aboutShare
-    let gallery = width - about
-    let look = OverviewSpacing.mediaLook
-    let count = Double(S.thumbs)
-    let thumbGap = look.minGap(gallery / count)
-    func thumbs(_ still: Double) -> Double { (still - (count - 1) * thumbGap) / count }
-    let fullHeight = gallery * 9 / 16
-    let stillGap = look.minGap(fullHeight)
-    let scale = min(1, (room - stillGap) / (fullHeight + thumbs(gallery) * 9 / 16))
-    if scale >= S.galleryMin {
-        // The still and its row of thumbnails scale together; the gaps keep their size
-        var still = gallery * scale
-        while still > 0 && still * 9 / 16 + stillGap + thumbs(still) * 9 / 16 > room + 0.5 { still -= 1 }
-        let thumb = thumbs(still)
-        return OverviewBand(about: about, gallery: gallery, still: still, stillHeight: still * 9 / 16, stillGap: stillGap,
-                            thumbs: S.thumbs, thumb: thumb, thumbHeight: thumb * 9 / 16, thumbGap: thumbGap)
-    }
-    let stillHeight = min(fullHeight, room)
+    let trailer = width - about
+    let stillHeight = min(trailer * 9 / 16, room)
     guard stillHeight >= S.stillMin else { return nil }
-    return OverviewBand(about: about, gallery: gallery, still: stillHeight * 16 / 9, stillHeight: stillHeight, stillGap: 0,
-                        thumbs: 0, thumb: 0, thumbHeight: 0, thumbGap: 0)
+    return OverviewBand(about: about, trailer: trailer, still: stillHeight * 16 / 9, stillHeight: stillHeight)
 }
 
 /// The header on a stage [stageWidth] wide in a content area [areaHeight] high (stage px) for [need] (Android OverviewHeaderFit.kt
