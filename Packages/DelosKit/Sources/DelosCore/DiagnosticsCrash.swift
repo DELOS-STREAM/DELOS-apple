@@ -37,7 +37,9 @@ public enum CrashFile {
     /// A stack trace is cut here, so one crash cannot fill the log (`CrashText.MAX_TRACE_CHARS`).
     public static let maxTraceCharacters = 6_000
 
-    static let title = "Delos crash report"
+    static let title = "DELOS crash report"
+    /// The title older versions wrote (before the name DELOS was written in capitals, DELOS-android 605c9cf83): still read.
+    static let oldTitle = "Delos crash report"
     static let stackHeading = "== Stack trace =="
     static let logHeading = "== Last log lines =="
 
@@ -64,7 +66,7 @@ public enum CrashFile {
     /// `at` lines, and the frames of the handler itself (up to `_sigtramp`) are dropped.
     public static func parse(_ text: String) -> CrashRecord? {
         let lines = text.components(separatedBy: "\n")
-        guard lines.first == title, let stack = lines.firstIndex(of: stackHeading), let log = lines.firstIndex(of: logHeading),
+        guard lines.first == title || lines.first == oldTitle, let stack = lines.firstIndex(of: stackHeading), let log = lines.firstIndex(of: logHeading),
               log > stack else { return nil }
         func header(_ name: String) -> String? {
             lines[..<stack].first { $0.hasPrefix("\(name): ") }.map { String($0.dropFirst(name.count + 2)) }
@@ -316,7 +318,7 @@ private func onFatalSignal(_ signal: Int32) {
         if fd >= 0 {
             var now = timeval()
             gettimeofday(&now, nil)
-            writeText(fd, "Delos crash report\nTime: ")
+            writeText(fd, "DELOS crash report\nTime: ")
             writeNumber(fd, Int64(now.tv_sec) * 1000 + Int64(now.tv_usec / 1000))
             writeText(fd, "\nProcess: ")
             writeNumber(fd, Int64(getpid()))

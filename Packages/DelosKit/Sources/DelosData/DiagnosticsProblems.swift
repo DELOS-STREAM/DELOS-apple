@@ -20,10 +20,10 @@ public enum ProblemKind: String, Sendable, CaseIterable {
 
     public var issueSentence: String {
         switch self {
-        case .crash: "Delos stopped unexpectedly the last time."
-        case .nativeCrash: "Delos crashed in its native code the last time."
-        case .hang: "Delos stopped responding the last time."
-        case .uncleanExit: "Delos did not close normally the last time."
+        case .crash: "DELOS stopped unexpectedly the last time."
+        case .nativeCrash: "DELOS crashed in its native code the last time."
+        case .hang: "DELOS stopped responding the last time."
+        case .uncleanExit: "DELOS did not close normally the last time."
         case .streamFailed: "The last stream could not run."
         }
     }

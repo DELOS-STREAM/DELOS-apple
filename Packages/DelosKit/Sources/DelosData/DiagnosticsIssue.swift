@@ -113,7 +113,7 @@ public enum ProblemIssue {
         case .crash: title = problem.viaExitRecord ? titled("Crash", problem.subject) : "Crash: \(problem.subject)"
         case .nativeCrash: title = titled("Native crash", problem.subject)
         case .hang: title = titled("Not responding", problem.subject)
-        case .uncleanExit: title = "Delos stopped without closing normally"
+        case .uncleanExit: title = "DELOS stopped without closing normally"
         case .streamFailed: title = "Stream failed: \(problem.subject)"
         }
         let what = problem.kind.issueSentence + "\n\n(Created from the problem report in Delos. Please add what you were doing just before.)"
@@ -132,7 +132,7 @@ public enum ProblemIssue {
         if case .link(let address, _) = attachment { link = address }
         return IssueDraft(
             title: title, whatHappened: what, device: "\(info.deviceKind) \(info.model), \(info.system)",
-            build: "Delos \(info.delosVersion) (\(info.buildType)), build \(info.buildNumber)",
+            build: "DELOS \(info.delosVersion) (\(info.buildType)), build \(info.buildNumber)",
             streamSettings: info.settings.map { "\($0.0) \($0.1)" }.joined(separator: ", "), logs: logs, area: area, logLink: link,
             attachmentNote: attachmentSentence(attachment))
     }

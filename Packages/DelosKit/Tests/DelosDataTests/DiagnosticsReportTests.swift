@@ -17,7 +17,7 @@ let diagnosticsInfo = DeviceInfo(
 
     @Test func theDeviceBlockListsTheFactsOneLineEach() {
         let text = diagnosticsInfo.format()
-        #expect(text.contains("Delos: 1.7.0 (release), build 100"))
+        #expect(text.contains("DELOS: 1.7.0 (release), build 100"))
         #expect(text.contains("Device: iPhone (iPhone17,1)"))
         #expect(text.contains("System: iOS 26.1, build 23B85"))
         #expect(text.contains("  Codec: hevc"))
@@ -51,7 +51,7 @@ let diagnosticsInfo = DeviceInfo(
     @Test func thePreviewShowsTheHeaderAndTheLastLinesAndCountsWhatIsHidden() throws {
         let report = DiagnosticReports.build(info: diagnosticsInfo, rawLog: log, scrubber: scrubber, generated: "now")
         let parts = try #require(report.preview(tailLines: 10))
-        #expect(parts.head.first == "Delos diagnostic report")
+        #expect(parts.head.first == "DELOS diagnostic report")
         #expect(parts.head.contains("== Device =="))
         #expect(parts.hidden == 290)
         #expect(parts.tail.last == "2026-11-10 12:00:00.000 I/Core [main] line 300 for <pc-1> at <ip-1>")
@@ -212,7 +212,7 @@ let diagnosticsInfo = DeviceInfo(
 /// The prefilled draft (IssueUrlTest and ProblemIssueTest of DELOS for Android).
 @Suite struct IssueURLTests {
     private let draft = IssueDraft(
-        title: "Crash: NSInvalidArgumentException: boom", whatHappened: "Delos stopped unexpectedly the last time.\nIt was reported from the app.",
+        title: "Crash: NSInvalidArgumentException: boom", whatHappened: "DELOS stopped unexpectedly the last time.\nIt was reported from the app.",
         device: "iPhone iPhone17,1, iOS 26.1", build: "Delos 1.7.0 (release), build 100", streamSettings: "Codec hevc, Frame rate 60",
         logs: "NSInvalidArgumentException: boom\nat DelosUI.Foo.bar() (DELOS)", area: "Other")
     private let link = "https://delos-reports.example.workers.dev/r/AbCdEfGhIjKlMnOpQrStUv"
@@ -287,7 +287,7 @@ let diagnosticsInfo = DeviceInfo(
         let draft = ProblemIssue.draft(crash, info: diagnosticsInfo, attachment: .file(name: "f.txt", folder: "the Downloads folder"))
         #expect(draft.title == "Crash: NSInvalidArgumentException: boom (at DelosUI.Frame1.run)")
         #expect(draft.device == "iPhone iPhone17,1, iOS 26.1")
-        #expect(draft.build == "Delos 1.7.0 (release), build 100")
+        #expect(draft.build == "DELOS 1.7.0 (release), build 100")
         #expect(draft.streamSettings == "Codec hevc, Resolution 1920x1080, Frame rate 60, HDR off")
         #expect(draft.area == "Other" && draft.logLink == nil)
         #expect(draft.attachmentNote.contains("`f.txt` in the Downloads folder"))
@@ -392,7 +392,7 @@ final class ReportService: URLProtocol, @unchecked Sendable {
 /// The upload and the choice between upload and saving (ReportUploaderTest and ReportSubmissionTest of DELOS for Android).
 @Suite struct ReportUploadTests {
     private let id = "AbCdEfGhIjKlMnOpQrStUv"
-    private let report = "Delos diagnostic report\n== Log (1 lines, oldest first) ==\n2026-11-10 12:34:56.789 I/Stream [main] started\n"
+    private let report = "DELOS diagnostic report\n== Log (1 lines, oldest first) ==\n2026-11-10 12:34:56.789 I/Stream [main] started\n"
 
     private func created(_ base: String, linkID: String? = nil) -> String {
         #"{"id":"\#(id)","url":"\#(base)/r/\#(linkID ?? id)","expires":"2026-12-20T10:00:00.000Z","rescrubbed":2}"#
@@ -475,10 +475,10 @@ final class ReportService: URLProtocol, @unchecked Sendable {
     @Test func aReportThatIsTooBigLosesItsOldestLogLinesAndKeepsTheHeader() {
         #expect(ReportUploader.fit(report) == report)
         let lines = (1...200).map { "2026-11-10 12:34:56.789 I/Stream [main] line number \($0)" }
-        let text = "Delos diagnostic report\n== Device ==\nModel x\n== Log (200 lines, oldest first) ==\n" + lines.joined(separator: "\n") + "\n"
+        let text = "DELOS diagnostic report\n== Device ==\nModel x\n== Log (200 lines, oldest first) ==\n" + lines.joined(separator: "\n") + "\n"
         let fitted = ReportUploader.fit(text, maxBytes: 2000)
         #expect(fitted.utf8.count <= 2000)
-        #expect(fitted.hasPrefix("Delos diagnostic report\n== Device ==\nModel x\n== Log (200 lines, oldest first) ==\n"))
+        #expect(fitted.hasPrefix("DELOS diagnostic report\n== Device ==\nModel x\n== Log (200 lines, oldest first) ==\n"))
         #expect(fitted.contains("older log lines were left out"))
         let kept = fitted.components(separatedBy: "\n").filter { $0.contains("line number") }.compactMap { Int($0.components(separatedBy: "number ").last ?? "") }
         #expect(kept == kept.sorted() && kept.last == 200 && !fitted.contains("line number 1\n"))

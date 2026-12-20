@@ -54,7 +54,7 @@ public struct DeviceInfo: Sendable, Equatable {
     /// The block at the top of every report, one `Label: value` line per fact.
     public func format() -> String {
         var lines = [
-            "Delos: \(delosVersion) (\(buildType)), build \(buildNumber)",
+            "DELOS: \(delosVersion) (\(buildType)), build \(buildNumber)",
             "Device: \(deviceKind) (\(model))",
             "System: \(system), build \(systemBuild)",
             "Chip: \(chip) (\(architecture))",
@@ -140,7 +140,7 @@ public struct DiagnosticReport: Sendable, Equatable {
 /// Builds the text of the report and of the short summary from the raw log; everything passes the scrubber last.
 public enum DiagnosticReports {
     static let intro = "Addresses, PC names, ids and keys were removed from this text on the device before it was written. "
-        + "Delos sends it only when you choose to report a problem or to share it."
+        + "DELOS sends it only when you choose to report a problem or to share it."
 
     /// The whole report: header, [sections] (such as the crash of an earlier run) and the log; [tailLines] keeps only that many
     /// of the newest log lines.
@@ -150,7 +150,7 @@ public enum DiagnosticReports {
     ) -> DiagnosticReport {
         var log = DiagLine.lines(rawLog)
         if let tailLines { log = Array(log.suffix(tailLines)) }
-        var text = "Delos diagnostic report\nGenerated: \(generated)\n\(intro)\n\n== Device ==\n\(info.format())\n"
+        var text = "DELOS diagnostic report\nGenerated: \(generated)\n\(intro)\n\n== Device ==\n\(info.format())\n"
         for (title, body) in sections {
             text += "\n== \(title) ==\n\(body.trimmingCharacters(in: .whitespacesAndNewlines))\n"
         }
