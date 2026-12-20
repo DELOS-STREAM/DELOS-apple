@@ -793,7 +793,10 @@ then removed, DELOS-android #274). `UpscalerSettings.net` carries it to the rend
 with a new model at its next picture; a stored model this build no longer has reads as the default. A new model is one
 more `PearlNet` case with its own weights resource. The row, like the supersampling quality, shows only in DELOS Pearl mode
 (owner, 2026-12-14; `StreamSettingsForm.shown`, Android's `rowShownFor`: Settings, an app's settings, the PlayStation
-settings and the stream menu leave it out in Sharpen only rather than greying it out). Its glyph is
+settings and the stream menu leave it out in Sharpen only rather than greying it out). In the stream menu both rows stand
+under Mode in one inset group (`InsetGroup`, Android `ui/InsetGroup.kt`, owner's variant D, 2026-12-14): a faint sub-card
+that opens and closes on the geometry spring when Mode changes, its rows rising in after it and fading out before it closes,
+the card's height following it (`StreamMenuLayout.naturalHeight(rows:insetRows:)`). Its glyph is
 Android's local `NEURAL_MODEL` (U+F159, `Symbols.neuralModel`), copied with the fonts by `tools/fonts/sync_symbols.py`.
 
 **Stream QP** (DELOS-android #116, Android's docs/PEARL.md "Stream QP"; the input of Pearl's steps, below): `PearlQuality.qp`

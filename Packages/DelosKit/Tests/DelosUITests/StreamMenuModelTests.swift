@@ -79,6 +79,14 @@ struct StreamMenuModelTests {
         #expect(L.maxHeight(stageHeight: 1440) == 974)
     }
 
+    @Test func anOpenInsetGroupAddsItsRowsAfterTheListsGap() {
+        // The Upscaler card in DELOS Pearl (Android StreamMenuLayout.kt:805-811): Enabled, Mode and Sharpness, then the gap and
+        // the group of Supersampling quality and Neural model: 6 + 72 + 4 + 72 + 6
+        #expect(abs(L.naturalHeight(rows: 3, insetRows: 2) - L.naturalHeight(rows: 3) - (8 + 160)) < 0.001)
+        #expect(abs(L.naturalHeight(rows: 3, insetRows: 1) - L.naturalHeight(rows: 3) - (8 + 84)) < 0.001)
+        #expect(L.naturalHeight(rows: 3, insetRows: 0) == L.naturalHeight(rows: 3))
+    }
+
     @Test func aRowOfTilesThatFitsIsCenteredAndOneThatDoesNotScrolls() {
         let roomy = DockGeometry(count: 7, width: 1920)
         #expect(!roomy.scrolls && roomy.tilesLeft == 303 && roomy.rowWidth == 1314)
