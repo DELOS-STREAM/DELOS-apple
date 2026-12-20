@@ -1130,20 +1130,6 @@ final class StreamController {
                         + (gpuNote.map { "\n\n" + $0.text } ?? "")),
                 activate: { [self] in upscaler.setEnabled(!upscaler.requested); upscalerChanged() })
         ]
-        if supersampling, upscaler.mode.scales {
-            let level = min(max(upscaler.supersamplingLevel, 1), 2)
-            let options = [1, 2].map { level in
-                plan.map { UpscalerSizeText.levelLabel(level, plan: $0, mode: upscaler.mode) }
-                    ?? L(level == 2 ? "sgsr_supersampling_level_2_short" : "sgsr_supersampling_level_1_short")
-            }
-            let explanation = plan.flatMap { UpscalerSizeText.levelHelp(level, plan: $0, mode: upscaler.mode) }
-            rows.append(StreamMenuRow(
-                id: MenuRowID.supersamplingQuality.rawValue, icon: Symbols.highQuality, label: L("stream_menu_row_supersampling_quality"),
-                value: .choice(label: options[level - 1], options: options, selected: level - 1), enabled: available,
-                help: StreamMenuText.helpLine(([explanation].compactMap { $0 } + [L("stream_help_supersampling")]).joined(separator: "\n\n")),
-                activate: { [self] in setSupersampling(2) },
-                set: { [self] in setSupersampling($0 + 1) }, step: { [self] in setSupersampling($0 < 0 ? 1 : 2) }))
-        }
         let mode = upscaler.mode
         // Sharpen only on with a DELOS Pearl that does not fit: the Mode row cannot go back to Pearl until the upscaler is off
         // (StreamMenuRoot.kt:826); its help ends with Pearl's result in either mode (StreamMenuLayout.kt:899)
@@ -1155,6 +1141,22 @@ final class StreamController {
             help: StreamMenuText.helpLine(mode.help + "\n\n" + L("stream_help_mode") + (modeNote.map { "\n\n" + $0.text } ?? "")),
             activate: { [self] in setUpscalerMode(upscaler.mode.next(1)) },
             set: { [self] in setUpscalerMode(UpscalerMode(index: $0)) }, step: { [self] in setUpscalerMode(upscaler.mode.next($0)) }))
+        // DELOS Pearl's own rows follow Mode, in their inset group (``MenuRowID/inInset(_:)``; StreamMenuRoot.kt:963-990, owner's
+        // variant D, 2026-12-14): the supersampling quality while the stream can be supersampled, then the neural model
+        if supersampling, mode.scales {
+            let level = min(max(upscaler.supersamplingLevel, 1), 2)
+            let options = [1, 2].map { level in
+                plan.map { UpscalerSizeText.levelLabel(level, plan: $0, mode: mode) }
+                    ?? L(level == 2 ? "sgsr_supersampling_level_2_short" : "sgsr_supersampling_level_1_short")
+            }
+            let explanation = plan.flatMap { UpscalerSizeText.levelHelp(level, plan: $0, mode: mode) }
+            rows.append(StreamMenuRow(
+                id: MenuRowID.supersamplingQuality.rawValue, icon: Symbols.highQuality, label: L("stream_menu_row_supersampling_quality"),
+                value: .choice(label: options[level - 1], options: options, selected: level - 1), enabled: available,
+                help: StreamMenuText.helpLine(([explanation].compactMap { $0 } + [L("stream_help_supersampling")]).joined(separator: "\n\n")),
+                activate: { [self] in setSupersampling(2) },
+                set: { [self] in setSupersampling($0 + 1) }, step: { [self] in setSupersampling($0 < 0 ? 1 : 2) }))
+        }
         // DELOS Pearl's neural model (Android StreamMenuRoot.kt, `MenuKey.NEURAL_MODEL`), live and kept like the other rows; only
         // in its DELOS Pearl mode (owner, 2026-12-14)
         if mode == .pearl {

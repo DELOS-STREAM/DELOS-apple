@@ -107,6 +107,10 @@ enum Motion {
     static let insetRowDelay = 110.0
     static let insetRowIn = 340.0
     static let insetRowOut = 140.0
+    /// An inset group (``InsetGroup``; Android `Motion.INSET_CLOSE_DELAY`, `INSET_RISE`): closing, it starts ``insetCloseDelay`` after
+    /// its rows start fading; opening, its rows rise ``insetRise`` stage pixels as they fade in.
+    static let insetCloseDelay = 90.0
+    static let insetRise = 12.0
 
     /// How far an entering element rises (stage pixels).
     static let rise = 18.0

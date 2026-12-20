@@ -15,12 +15,14 @@ struct PopoverPlacement: Equatable {
         let margin = M.popoverMargin(stage) + max(stage.safe.leading, stage.safe.trailing)
         let width = M.popoverWidth(page, stageWidth: stage.width, margin: margin)
         let left = M.popoverLeft(anchorX: anchorX, width: width, stageWidth: stage.width, margin: margin)
-        let rows: Int
+        let rows: Int, inset: Int
         switch content {
-        case .rows(let list): rows = list.count
-        case .pills: rows = 1
+        case .rows(let list):
+            inset = list.filter { MenuRowID.inInset($0.id) }.count
+            rows = list.count - inset
+        case .pills: rows = 1; inset = 0
         }
-        let height = min(M.naturalHeight(rows: rows), maxHeight)
+        let height = min(M.naturalHeight(rows: rows, insetRows: inset), maxHeight)
         return PopoverPlacement(left: left, width: width, caretX: M.caretCenter(anchorX: anchorX, left: left, width: width), height: height)
     }
 }
@@ -72,6 +74,8 @@ private struct StreamPopover: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @State private var appeared = false
+    /// The inset group's rows the card last had (``insetRows``), to tell the render where they change.
+    @State private var lastInsetRows: Int?
 
     private typealias M = StreamMenuLayout
 
@@ -88,6 +92,13 @@ private struct StreamPopover: View {
         let shape = StreamCardShape(caretX: stage.px(place.caretX), unit: stage.px(1))
         let tip = UnitPoint(x: place.caretX / place.width, y: (place.height + M.caretHeight / 2) / (place.height + M.caretHeight))
         let visible = appeared && !leaving
+        // While the inset group opens or closes (DELOS Pearl's rows with Mode) the card's height follows it on the geometry spring,
+        // closing as late as the group, so its top edge carries the header and the rows above as one block and the help stays put
+        // (StreamMenuRoot.kt:348-361 `upscalerCardHeight`)
+        let insetRows = Self.insetRows(content)
+        let insetMoves = lastInsetRows != nil && lastInsetRows != insetRows && !reducedMotion
+        let follow: Animation? = menu.morph && !reducedMotion ? Self.follow
+            : insetMoves ? Self.follow.delay(insetRows == 0 ? Motion.insetCloseDelay / 1000 : 0) : nil
         ZStack(alignment: .topLeading) {
             glass(shape)
             PopoverContent(controller: controller, page: page, content: content, height: place.height)
@@ -100,14 +111,20 @@ private struct StreamPopover: View {
         .contentShape(shape)
         // A tap on the card (between the rows) stays on it; a tap beside it reaches the backdrop and closes the popover
         .onTapGesture {}
-        .animation(menu.morph && !reducedMotion ? Self.follow : nil, value: place)
+        .animation(follow, value: place)
         .scaleEffect(visible || reducedMotion ? 1 : M.hiddenScale, anchor: tip)
         .animation(visible ? Motion.spring(Motion.popIn) : Motion.out(Motion.exit), value: visible)
         .opacity(visible ? 1 : 0)
         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (visible ? Motion.cardFadeIn : Motion.exit) / 1000), value: visible)
         .offset(x: stage.px(place.left), y: stage.px(bottom - place.height))
-        .animation(menu.morph && !reducedMotion ? Self.follow : nil, value: place)
-        .onAppear { appeared = true }
+        .animation(follow, value: place)
+        .onAppear { appeared = true; lastInsetRows = insetRows }
+        .onChange(of: insetRows) { _, rows in lastInsetRows = rows }
+    }
+
+    private static func insetRows(_ content: StreamMenuContent) -> Int {
+        guard case .rows(let rows) = content else { return 0 }
+        return rows.filter { MenuRowID.inInset($0.id) }.count
     }
 
     private func glass(_ shape: StreamCardShape) -> some View {
@@ -147,6 +164,10 @@ private struct PopoverContent: View {
     @Environment(\.reducedMotion) private var reducedMotion
     @Namespace private var plate
     @Environment(Layers.self) private var layers: Layers?
+    /// The inset group's rows while it closes: drawn until it has closed, outside the focus's reach (``StreamMenuContent/leftBehind``).
+    @State private var closingInset: [StreamMenuRow] = []
+    /// The inset group is open; it follows its rows one render later, so rows that arrive start hidden and rise in.
+    @State private var insetOpen: Bool?
 
     private typealias M = StreamMenuLayout
 
@@ -252,28 +273,40 @@ private struct PopoverContent: View {
     @ViewBuilder private func rowsView(menu: StreamMenuState, area: Double) -> some View {
         switch content {
         case .rows(let rows):
-            let overflows = M.rowsHeight(rows.count) > area
+            // DELOS Pearl's own rows stand in one inset group under Mode, opening and closing with it (owner's variant D,
+            // 2026-12-14; StreamMenuRoot.kt:963-990); a closing group keeps the rows it had until it has closed
+            let inset = rows.filter { MenuRowID.inInset($0.id) }
+            let listed = rows.filter { !MenuRowID.inInset($0.id) }
+            let open = insetOpen ?? !inset.isEmpty
+            let groupRows = inset.isEmpty ? closingInset : inset
+            let overflows = M.naturalHeight(rows: listed.count, insetRows: inset.count) - M.naturalHeight(rows: 0) > area
             FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: 26), end: FadeEdge(solid: 64))) {
                 VStack(spacing: stage.px(M.rowGap)) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        FocusItem(
-                            id: StreamMenuState.rowID(row.id), model: menu.focus, clickCue: row.enabled ? cue(row) : .error,
-                            action: { if !menu.swallowsAccept(), row.enabled { row.activate() } },
-                            tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
-                        ) { focused in
-                            PopoverRow(row: row, focused: focused, index: index, plate: plate)
+                    ForEach(listed, id: \.id) { row in
+                        let index = rows.firstIndex { $0.id == row.id } ?? 0
+                        VStack(spacing: 0) {
+                            rowItem(row, index: index, menu: menu)
+                            if row.id == MenuRowID.insetAfter.rawValue, !groupRows.isEmpty {
+                                InsetGroup(open: open, gapBefore: M.rowGap) {
+                                    ForEach(Array(groupRows.enumerated()), id: \.element.id) { i, member in
+                                        rowItem(member, index: index + 1 + i, menu: menu).insetRow(open: open, index: i)
+                                    }
+                                }
+                            }
                         }
-                        .accessibilityStepper(row.adjustable) { direction in row.adjust(direction) }
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("stream-menu")) } action: { menu.rowFrames[row.id] = $0 }
-                        // DELOS Pearl's own rows open and close as the mode changes, the others gliding (owner, 2026-12-14: nothing
-                        // jumps; StreamMenuRoot.kt `AppearingRow`)
-                        .transition(MenuRowID.appears(row.id) ? .appearingRow(reduced: reducedMotion) : .identity)
                     }
                 }
-                .animation(reducedMotion ? Motion.fastOutSlowIn(Motion.fade) : Motion.out(Motion.rowIn), value: rows.map(\.id))
                 .padding(.vertical, stage.px(2))
             }
             .scrollDisabled(!overflows)
+            .onChange(of: inset.map(\.id)) { _, ids in
+                if ids.isEmpty { insetOpen = false } else { closingInset = inset; insetOpen = true }
+            }
+            // What the rows show now, so a group that closes keeps their last values
+            .onChange(of: inset.map { "\($0.id) \($0.label) \(String(describing: $0.value)) \($0.enabled)" }) { _, _ in
+                if !inset.isEmpty { closingInset = inset }
+            }
+            .onAppear { closingInset = inset; insetOpen = !inset.isEmpty }
         case .pills(let pills, let empty):
             if pills.isEmpty {
                 Text(empty ?? "")
@@ -299,6 +332,18 @@ private struct PopoverContent: View {
                 }
             }
         }
+    }
+
+    private func rowItem(_ row: StreamMenuRow, index: Int, menu: StreamMenuState) -> some View {
+        FocusItem(
+            id: StreamMenuState.rowID(row.id), model: menu.focus, clickCue: row.enabled ? cue(row) : .error,
+            action: { if !menu.swallowsAccept(), row.enabled { row.activate() } },
+            tap: { wasFocused in tapped(row, wasFocused: wasFocused) }
+        ) { focused in
+            PopoverRow(row: row, focused: focused, index: index, plate: plate)
+        }
+        .accessibilityStepper(row.adjustable) { direction in row.adjust(direction) }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("stream-menu")) } action: { menu.rowFrames[row.id] = $0 }
     }
 
     private func cue(_ row: StreamMenuRow) -> Cue {

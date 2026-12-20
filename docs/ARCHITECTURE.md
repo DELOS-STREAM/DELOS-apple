@@ -290,7 +290,7 @@ stays where it was, so the element a menu belongs to keeps its focus look and ha
 | Dialog (`DialogLayer`) | `Layers.openDialog(DialogSpec)` | `DialogLayer`: title, note, fields (the shared `TextPill`), the confirm button and Cancel; the focus starts on the first field, A or a tap types, Return in the last field confirms, and the card moves above the system keyboard |
 
 `ShellActions` builds the menus and dialogs of the screens and runs their actions (Android's `DeviceActions`,
-`GameActions` and profile functions). Not ported: the dimming of the covers beside an open game menu, the focus
+`GameActions` and profile functions). The covers beside an open game menu dim as on Android (`HomeScreen.swift`). Not ported: the focus
 anchor's growth (the anchor is the element's frame without its focus scale), the hint bar of a compact stage, whose
 card keeps 48 px from every edge.
 
@@ -793,7 +793,10 @@ then removed, DELOS-android #274). `UpscalerSettings.net` carries it to the rend
 with a new model at its next picture; a stored model this build no longer has reads as the default. A new model is one
 more `PearlNet` case with its own weights resource. The row, like the supersampling quality, shows only in DELOS Pearl mode
 (owner, 2026-12-14; `StreamSettingsForm.shown`, Android's `rowShownFor`: Settings, an app's settings, the PlayStation
-settings and the stream menu leave it out in Sharpen only rather than greying it out). Its glyph is
+settings and the stream menu leave it out in Sharpen only rather than greying it out). In the stream menu both rows stand
+under Mode in one inset group (`InsetGroup`, Android `ui/InsetGroup.kt`, owner's variant D, 2026-12-14): a faint sub-card
+that opens and closes on the geometry spring when Mode changes, its rows rising in after it and fading out before it closes,
+the card's height following it (`StreamMenuLayout.naturalHeight(rows:insetRows:)`). Its glyph is
 Android's local `NEURAL_MODEL` (U+F159, `Symbols.neuralModel`), copied with the fonts by `tools/fonts/sync_symbols.py`.
 
 **Stream QP** (DELOS-android #116, Android's docs/PEARL.md "Stream QP"; the input of Pearl's steps, below): `PearlQuality.qp`
@@ -2005,7 +2008,8 @@ background's base gradient fades to 12 % and repaints at 30 Hz. With Match the a
 takes the game's three colors (`GameColors.dominant`, Android's `dominantHues` with a port of material-color-utilities'
 CAM16/HCT; from the cover, the game background's while the cover's are unknown), smoothed per frame
 (`BackdropTints`). An animated hero plays over its still render (`HeroLive`, see [Animated artwork](#animated-artwork)).
-Not ported: the vignette, and Android's Material You path.
+The vignette (`Vignette`, Android `Backdrop.kt:286 · drawVignette`) lies over every background: transparent to 55 % of a
+120 % × 90 % ellipse centred at 50 % / 40 %, the theme's scrim at its edge. Not ported: Android's Material You path.
 
 ## Settings
 
@@ -2068,9 +2072,8 @@ their entrance times however late they are made (`entranceScope(anchored:)`), an
 only when it changes, not at every drawing of the screen. Y, or the Search button (a glass circle on a compact stage),
 opens the search (`SettingsSearchView`): a letter picker and a field share one query, and every row of every tab that
 contains all its words is listed (kana, Hangul initials and pinyin initials for Japanese, Korean and Chinese). The Devices tab
-has Manage devices and Pair a new PC; Android's default PC and Skip the start screen need a start screen that connects by
-itself. About has no Version row (its text says "Delos for Android"), no update rows (the App Store updates) and no diagnostics
-(issue #71). Centered screens (Create, Profile) are a `CenterColumn`: on a compact
+has Manage devices, Pair a new PC and Startup (the default PC and Skip the start screen, `SettingsModel.swift`). About has the
+Version row and Diagnostics (Keep diagnostic logs); it has no update rows. Centered screens (Create, Profile) are a `CenterColumn`: on a compact
 stage it keeps clear of the status and hint bars, its gaps shrink with `Stage.compactScale`, and what is too tall scrolls
 with the focus kept in view and its edges fading; the avatar grid takes as many columns as fit. `StreamSettingsForm` makes the rows (`SettingRow`: Android's key, tab, section, icon, label, value, help)
 from the settings and the device (`StreamDevice`: the screen's native pixels and highest rate, `DecoderSupport`) and
@@ -2169,10 +2172,7 @@ plate target, session memory, and localized announcement text/priority.
 
 
 About also has Based on (an info row, `SettingValue.info`) and Replay the welcome (the welcome film and the tutorial again above Settings;
-Done returns to Settings); Covers' Choose artwork row only says where the game menu's Artwork screen is. Not ported yet: the Display and Devices
-tabs, the rest of About (version: its text says Android; updates; diagnostics, issue #71), the other rows of Audio and Controls, search, the impact
-chips, and
-Android's link guidance rows.
+Done returns to Settings); Covers' Choose artwork row only says where the game menu's Artwork screen is.
 
 ## Profiles and the first run
 
@@ -2605,12 +2605,7 @@ end (a kill loses at most 30 s); every end is idempotent, so nothing is counted 
 over zero is added, and the library shows under one minute as one minute. The library re-reads the time when it is
 shown again after the stream.
 
-Not ported yet: the default PC's Skip the start screen, the Devices screen's link test,
-the connect portal that wakes and waits, waking an asleep PC on A, the companion screen; in the library the compact layout, the game menu's Artwork, App settings and
-Hide, the metadata filters (Android's filter modal and its empty-library message), the game's colors in its menu tile, hidden games, wrap-around in the row and per-game settings.
-Not ported yet: the default PC's Skip the start screen, the Devices screen's link test, the companion screen; in the library the compact layout, game metadata (IGDB genres and themes,
-HowLongToBeat, HDR chips through the metadata Worker), the game menu's Artwork, Metadata, App settings and Hide, the
-game's colors in its menu tile, hidden games, wrap-around in the row and per-game settings.
+Not ported: the companion screen (see [On an external display](#on-an-external-display)).
 
 ## App settings
 

@@ -158,8 +158,11 @@ enum MenuRowID: String, Sendable {
     case touchscreenMode = "mouse-touchscreen-mode"
     case localCursor = "mouse-local-cursor"
 
-    /// The rows that open and close with another setting (``AnyTransition/appearingRow(reduced:)``): DELOS Pearl's own.
-    static func appears(_ id: String) -> Bool { id == supersamplingQuality.rawValue || id == neuralModel.rawValue }
+    /// The rows that open and close with another setting, in one ``InsetGroup`` under ``insetAfter``: DELOS Pearl's own
+    /// (StreamMenuRoot.kt:963-990).
+    static func inInset(_ id: String) -> Bool { id == supersamplingQuality.rawValue || id == neuralModel.rawValue }
+    /// The row the inset group follows: Mode.
+    static let insetAfter = upscalerMode
 }
 
 /// Where the menu goes after a page closes: the [page] to show and what gets the focus there.
@@ -319,9 +322,12 @@ enum StreamMenuLayout {
         rows <= 0 ? 0 : Double(rows) * rowHeight + Double(rows - 1) * rowGap
     }
 
-    /// The card's height with [rows] rows when nothing scrolls, caret excluded.
-    static func naturalHeight(rows: Int) -> Double {
-        popoverPaddingY + popoverHead + popoverGapAfterHead + rowsHeight(rows) + popoverHelpGap + helpHeight + popoverPaddingBottom
+    /// The card's height with [rows] rows when nothing scrolls, caret excluded; [insetRows]: that many more rows in an open
+    /// inset group after the others' gap (``InsetGroup``; Android `StreamMenuLayout.kt:805-811 · popoverCardHeight`).
+    static func naturalHeight(rows: Int, insetRows: Int = 0) -> Double {
+        let inset = insetRows > 0 ? rowGap + InsetGroupLayout.height(rows: insetRows, rowHeight: rowHeight) : 0
+        return popoverPaddingY + popoverHead + popoverGapAfterHead + rowsHeight(rows) + inset + popoverHelpGap + helpHeight
+            + popoverPaddingBottom
     }
 
     /// The caption's box is this many lines tall: it never grows, nothing scrolls.
