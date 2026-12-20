@@ -587,6 +587,12 @@ struct GameOverview: View {
                 .modifier(Rise(index: 5, delay: OverviewMotion.cueDelay, shown: session.shown))
                 .onAppear { cueShown = true }
                 .onDisappear { cueShown = false }
+            } else if !cue.isEmpty {
+                // The shortest stages (C2) draw no cue; Game info's first-use hint still shows: an empty lift (nothing in sight to point
+                // at) puts it at the content area's bottom, pointing down, over the buttons (owner, 2026-12-20; GameOverview.kt)
+                HintLift(.gameInfo) { Color.clear.frame(width: 0, height: 0) }
+                    .onAppear { cueShown = true }
+                    .onDisappear { cueShown = false }
             }
         }
         // A tablet's first page grows to hold its band

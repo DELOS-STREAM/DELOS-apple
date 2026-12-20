@@ -100,14 +100,13 @@ struct GlyphAlternatives: View {
     }
 }
 
-/// The hint's outline (owner, 2026-12-15/16/19; `FirstUseHint.kt · HintCaretShape`): the full pill for a one-line hint, a taller one with
-/// the same [corner] on straight sides (``HintSize/corner``, never a bigger arc), and with a caret the caret is part of the one contour,
-/// so the glass, the fill and the border all follow the same line. [caret] in points: down from the lower edge at its x, or from the
-/// start end's apex (its straight start side on a taller card); [tip] the caret's height and [corner] the corner in points.
+/// The hint's outline (owner, 2026-12-15/16/19; `FirstUseHint.kt · HintCaretShape`): a capsule, both ends a half circle of half its height
+/// whatever its size (owner, 2026-12-19 evening), and with a caret the caret is part of the one contour, so the glass, the fill and the
+/// border all follow the same line. [caret] in points: down from the straight lower edge at its x, or out of the start end's apex; [tip]
+/// the caret's height in points.
 struct HintOutline: Shape {
     var caret: HintCaret?
     var tip: Double
-    var corner: Double
 
     /// The caret slides along the edge while the card glides to another anchor (``HintPlacement``).
     var animatableData: Double {
@@ -117,26 +116,19 @@ struct HintOutline: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        guard let caret else { return Path(roundedRect: rect, cornerRadius: min(corner, rect.height / 2, rect.width / 2), style: .circular) }
+        guard let caret else { return Path(roundedRect: rect, cornerRadius: min(rect.height / 2, rect.width / 2), style: .circular) }
         let w = rect.width, h = rect.height
-        // The down contour, or ([turned]) the same turned a quarter for a start caret on a straight start side: (u, v) of a down outline
-        // h × w is (w − v, u)
-        func contour(turned: Bool) {
-            func pt(_ u: Double, _ v: Double) -> CGPoint { turned ? CGPoint(x: w - v, y: u) : CGPoint(x: u, y: v) }
-            for command in HintCaretOutline.commands(width: turned ? h : w, height: turned ? w : h, corner: corner, caretX: caret.at, tip: tip) {
-                switch command {
-                case .move(let x, let y): path.move(to: pt(x, y))
-                case .line(let x, let y): path.addLine(to: pt(x, y))
-                case .quad(let cx, let cy, let x, let y): path.addQuadCurve(to: pt(x, y), control: pt(cx, cy))
-                case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y): path.addCurve(to: pt(x, y), control1: pt(c1x, c1y), control2: pt(c2x, c2y))
-                }
-            }
-        }
         switch caret.side {
         case .down:
-            contour(turned: false)
-        case .start where corner < h / 2:
-            contour(turned: true)
+            for command in HintCaretOutline.commands(width: w, height: h, caretX: caret.at, tip: tip) {
+                switch command {
+                case .move(let x, let y): path.move(to: CGPoint(x: x, y: y))
+                case .line(let x, let y): path.addLine(to: CGPoint(x: x, y: y))
+                case .quad(let cx, let cy, let x, let y): path.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: cx, y: cy))
+                case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y):
+                    path.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: c1x, y: c1y), control2: CGPoint(x: c2x, y: c2y))
+                }
+            }
         case .start:
             // A pill with its caret coming out of the round start end's apex. The tail is the down caret's (HintCaretOutline.tail) turned
             // a quarter: the same size, fillets and rounded tip (owner, 2026-12-18: one pointer shape in every direction); the end has no
@@ -267,18 +259,20 @@ struct FirstUseHintCard: View {
     var body: some View {
         let down = caret?.side == .down ? HintSize.caret / 2 : 0
         let side = caret?.side == .start ? HintSize.caret / 2 : 0
-        let shape = HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2), corner: stage.px(HintSize.corner))
-        // The round corners need more air than the prototype's card corners: the Tip disc and the end glyphs keep clear of the arc
+        let shape = HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2))
         let card = content.isCard
         // The Close chip is the bubble's action at its bottom centre, the body's middle, ``HintSize/closeGap`` under the text and the
-        // controls (owner, 2026-12-19: the same place in every hint; `FirstUseHint.kt · FirstUseHintCard`)
-        VStack(alignment: .center, spacing: stage.px(HintSize.closeGap)) {
-            HStack(alignment: .center, spacing: stage.px(20)) {
+        // controls (owner, 2026-12-19: the same place in every hint; `FirstUseHint.kt · FirstUseHintCard`). The least sides keep the Tip
+        // disc and the end glyphs clear of the round ends (owner, 2026-12-15); a taller capsule's ends come further in, and the sides grow
+        // with them (``HintCapsule``)
+        HintCapsuleLayout(k: stage.px(1), lead: side, down: down, start: card ? 44 : 30, end: card ? 56 : 44, top: card ? 26 : 18,
+                          bottom: (card ? 28 : 18) + down) {
+            HStack(alignment: .center, spacing: stage.px(HintSize.discGap)) {
                 ZStack {
                     Circle().fill(colors.accent2.opacity(0.16).color)
                     SymbolView(symbol: content.icon, size: 30, color: colors.accent2, filled: true)
                 }
-                .frame(width: stage.px(56), height: stage.px(56))
+                .frame(width: stage.px(HintSize.disc), height: stage.px(HintSize.disc))
                 VStack(alignment: .leading, spacing: stage.px(4)) {
                     Text(L("hint_tip").uppercased())
                         .font(DelosFonts.figtree(stage.tpx(16), .bold))
@@ -302,18 +296,60 @@ struct FirstUseHintCard: View {
                 }
                 .layoutPriority(1)
                 let sideGlyphs = content.sideGlyphs
-                if !sideGlyphs.isEmpty { GlyphAlternatives(alternatives: sideGlyphs, size: 30) }
+                if !sideGlyphs.isEmpty { GlyphAlternatives(alternatives: sideGlyphs, size: HintSize.endGlyphs) }
             }
-            .padding(.leading, stage.px(card ? 44 : 30))
-            .padding(.trailing, stage.px(card ? 56 : 44))
             HintCloseChip(onClose: onClose)
         }
-        .padding(.leading, stage.px(side))
-        .padding(.top, stage.px(card ? 26 : 18))
-        .padding(.bottom, stage.px((card ? 28 : 18) + down))
         .background(LiquidGlass(shape: shape, landedAt: landedAt))
         .contentShape(shape)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// The capsule card's layout (`FirstUseHint.kt · FirstUseHintCard`'s Layout): the text row and the Close chip under it, centred, ``HintSize/closeGap``
+/// apart. The text block's height for a width is asked first, so the sides that keep it clear of the round ends
+/// (``HintCapsule/sides(height:top:block:start:end:)``) are known before it is placed. All lengths in stage px; [k] points per stage px,
+/// [lead] the start caret's room, [down] the down caret's (inside [bottom]).
+private struct HintCapsuleLayout: Layout {
+    let k: Double
+    let lead: Double
+    let down: Double
+    let start: Double
+    let end: Double
+    let top: Double
+    let bottom: Double
+
+    private struct Measured { var s: Double; var e: Double; var row: CGSize; var chip: CGSize; var width: Double }
+
+    private func measure(_ maxWidth: Double, _ subviews: Subviews) -> Measured {
+        let row = subviews[0], chip = subviews[1].sizeThatFits(.unspecified)
+        let gap = HintSize.closeGap * k
+        func inner(_ s: Double, _ e: Double) -> Double { max(0, maxWidth - (lead + s + e) * k) }
+        var sides = (start, end)
+        for _ in 0..<3 {
+            let block = row.sizeThatFits(ProposedViewSize(width: inner(sides.0, sides.1), height: nil)).height / k
+            // The capsule's own height, its caret not included
+            let need = HintCapsule.sides(height: top + block + (gap + chip.height) / k + bottom - down, top: top, block: block, start: start, end: end)
+            if need.start <= sides.0 + 0.5 && need.end <= sides.1 + 0.5 { break }
+            sides = (max(need.start, sides.0), max(need.end, sides.1))
+        }
+        let text = row.sizeThatFits(ProposedViewSize(width: inner(sides.0, sides.1), height: nil))
+        let width = min(maxWidth, max((lead + sides.0 + sides.1) * k + text.width, lead * k + chip.width))
+        return Measured(s: sides.0, e: sides.1, row: text, chip: chip, width: width)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let m = measure(proposal.width ?? .greatestFiniteMagnitude, subviews)
+        return CGSize(width: m.width, height: (top + bottom) * k + m.row.height + HintSize.closeGap * k + m.chip.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let m = measure(bounds.width, subviews)
+        subviews[0].place(at: CGPoint(x: bounds.minX + (lead + m.s) * k, y: bounds.minY + top * k), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: m.row.width, height: m.row.height))
+        subviews[1].place(at: CGPoint(x: bounds.minX + (lead * k + bounds.width - m.chip.width) / 2,
+                                      y: bounds.minY + top * k + m.row.height + HintSize.closeGap * k),
+                          anchor: .topLeading, proposal: ProposedViewSize(m.chip))
     }
 }
 
@@ -478,13 +514,16 @@ private struct HintPlacement: View {
         let areaBox = HintBox(left: HintSize.side + stage.safe.leading, top: area.top, right: stage.width - HintSize.side - stage.safe.trailing,
                               bottom: stage.height - area.bottom)
         // An anchor out of sight (below the page's first screen: Game info's cue on a tablet) is no anchor: the alternate lift in sight
-        // takes its place (a tablet band's About heading) and is the element lifted, else it stands at the bottom, no caret
+        // takes its place (a tablet band's About heading) and is the element lifted, else it stands at the content area's bottom, centred,
+        // its caret pointing down at what lies below (owner, 2026-12-20: Game info on the shortest stages, which draw no cue;
+        // `FirstUseHint.kt · HintPlacement` pointsBelow)
         func inSight(_ b: HintBox) -> Bool { b.width > 0 && b.height > 0 && b.overlaps(areaBox) }
         var place = place
         var anchor = main
         var useAlternate = false
+        var pointsBelow = false
         if case .above = place, let m = main, !inSight(m) {
-            if let alt, inSight(alt) { anchor = alt; useAlternate = true } else { place = .bottom; anchor = nil }
+            if let alt, inSight(alt) { anchor = alt; useAlternate = true } else { place = .bottom; anchor = nil; pointsBelow = true }
         }
         let besideWidth: Double? = if case .aboveEnd = place { HintLayout.besideWidth(anchor, stageWidth: stage.width, safeRight: stage.safe.trailing) } else { nil }
         let beside = besideWidth != nil
@@ -498,9 +537,9 @@ private struct HintPlacement: View {
         let preferred = probe(0).map { m in
             HintLayout.place(place, stageWidth: stage.width, areaTop: area.top, areaBottom: stage.height - area.bottom,
                              safeLeft: stage.safe.leading, safeRight: stage.safe.trailing,
-                             hintWidth: m.width + (beside ? tip : 0), hintHeight: m.height + (anchor != nil && !beside ? tip : 0), anchor: anchor)
+                             hintWidth: m.width + (beside ? tip : 0), hintHeight: m.height + (anchor != nil && !beside || pointsBelow ? tip : 0), anchor: anchor)
         }
-        let preferredSide: HintCaret.Side? = anchor == nil ? nil : beside ? .start : .down
+        let preferredSide: HintCaret.Side? = pointsBelow ? .down : anchor == nil ? nil : beside ? .start : .down
         // Off its anchor and inside the content area (`FirstUseHint.kt · HintPlacement`, HintLayout.fit); the narrower probes are drawn
         // only once it has to look for room
         var looking = false
@@ -513,8 +552,11 @@ private struct HintPlacement: View {
         }
         let box = fit?.box
         let caret: HintCaret? = fit.flatMap { fit in
-            guard let side = fit.caret, let anchor else { return nil }
-            return side == .start ? HintCaret(side: .start, at: anchor.midY - fit.box.top) : HintCaret(side: .down, at: fit.caretX - fit.box.left)
+            guard let side = fit.caret else { return nil }
+            if pointsBelow { return HintCaret(side: .down, at: fit.box.width / 2) }
+            guard anchor != nil else { return nil }
+            // A start caret leaves the round start end's apex
+            return side == .start ? HintCaret(side: .start, at: fit.box.height / 2) : HintCaret(side: .down, at: fit.caretX - fit.box.left)
         }
         return Arranged(place: place, anchor: anchor, alternate: useAlternate, beside: beside, width: width, probeWidths: probeWidths, box: box,
                         caret: caret, looking: looking)
@@ -583,8 +625,7 @@ private struct HintPlacement: View {
         .onChange(of: box) { _, box in
             guard let box, let onGlass else { return }
             let rect = CGRect(x: stage.px(box.left), y: stage.px(box.top), width: stage.px(box.width), height: stage.px(box.height))
-            onGlass(HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2),
-                                corner: stage.px(HintSize.corner)).path(in: rect))
+            onGlass(HintOutline(caret: caret.map { HintCaret(side: $0.side, at: stage.px($0.at)) }, tip: stage.px(HintSize.caret / 2)).path(in: rect))
         }
         .onChange(of: box != nil, initial: true) { _, placed in
             guard placed, !popped else { return }

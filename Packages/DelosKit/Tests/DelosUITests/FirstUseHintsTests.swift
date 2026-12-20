@@ -192,7 +192,7 @@ import Testing
 
     @Test func theCaretIsOneOutlineInsideTheHint() {
         for caret in [-50.0, 0, 120, 400, 2000] {
-            let commands = HintCaretOutline.commands(width: 800, height: 140, corner: 34, caretX: caret, tip: 11)
+            let commands = HintCaretOutline.commands(width: 800, height: 140, caretX: caret, tip: 11)
             #expect(commands.filter { if case .move = $0 { true } else { false } }.count == 1, "one contour")
             let points = commands.flatMap { command -> [(Double, Double)] in
                 switch command {
@@ -202,34 +202,55 @@ import Testing
                 }
             }
             #expect(points.allSatisfy { (0...800).contains($0.0) && (0...140).contains($0.1) })
-            // The tail's tip reaches the bottom away from the corners
+            // The tail's tip reaches the bottom on the straight edge, away from the round ends (half the box's 129 px height)
             let tip = points.max { $0.1 < $1.1 }!
-            #expect((34...766).contains(tip.0), "caret \(caret) tip \(tip.0)")
+            #expect((64.5...735.5).contains(tip.0), "caret \(caret) tip \(tip.0)")
         }
     }
 
-    /// The outline drawn (owner, 2026-12-19: the PlayStation card four rows tall was a huge oval; Android `HintCaretShapeTest`): every hint
-    /// keeps the one corner and its pointer at its anchor; only a one-line hint is the full pill, its start pointer on the round end's apex.
-    @Test func everyHintKeepsTheOneCornerAndItsPointerAtItsAnchor() {
+    /// The outline drawn (owner, 2026-12-19 evening; Android `HintCaretShapeTest`): every hint is a capsule, both ends a half circle of
+    /// half its height whatever its size, its pointer down from the straight edge at its anchor or out of the round start end's apex.
+    @Test func everyHintIsACapsuleWithItsPointer() {
         let tip = HintSize.caret / 2
-        let down = HintOutline(caret: HintCaret(side: .down, at: 450), tip: tip, corner: HintSize.corner)
-            .path(in: CGRect(x: 0, y: 0, width: 900, height: 360 + tip))
-        #expect(down.contains(CGPoint(x: 10.5, y: 60.5)))
-        #expect(!down.contains(CGPoint(x: 2.5, y: 2.5)))
+        let down = HintOutline(caret: HintCaret(side: .down, at: 450), tip: tip).path(in: CGRect(x: 0, y: 0, width: 900, height: 360 + tip))
+        // Its ends are half circles of half its height (180): a point an 84 px corner would hold lies outside, the end's apex inside
+        #expect(!down.contains(CGPoint(x: 10.5, y: 60.5)))
+        #expect(down.contains(CGPoint(x: 4.5, y: 180.5)))
         #expect(down.contains(CGPoint(x: 450.5, y: 360 + tip - 5.5)))
         #expect(!down.contains(CGPoint(x: 390.5, y: 360 + tip - 5.5)))
-        // A tall card's start pointer leaves its straight side at the anchor's middle, not at the card's middle
-        let start = HintOutline(caret: HintCaret(side: .start, at: 110), tip: tip, corner: HintSize.corner)
-            .path(in: CGRect(x: 0, y: 0, width: 900 + tip, height: 360))
-        #expect(start.contains(CGPoint(x: tip + 10.5, y: 60.5)))
-        #expect(start.contains(CGPoint(x: 6.5, y: 110.5)))
-        #expect(!start.contains(CGPoint(x: 6.5, y: 180.5)))
-        // A one-line pill: its start end one round arc, the pointer on its apex
-        let pill = HintOutline(caret: HintCaret(side: .start, at: 40), tip: tip, corner: HintSize.corner)
-            .path(in: CGRect(x: 0, y: 0, width: 600 + tip, height: 150))
-        #expect(pill.contains(CGPoint(x: 6.5, y: 75.5)))
-        #expect(!pill.contains(CGPoint(x: 6.5, y: 40.5)))
-        #expect(!pill.contains(CGPoint(x: tip + 10.5, y: 20.5)))
+        // Asked for inside the round end, the down pointer comes out where the straight lower edge begins
+        let edge = HintOutline(caret: HintCaret(side: .down, at: 40), tip: tip).path(in: CGRect(x: 0, y: 0, width: 900, height: 200 + tip))
+        #expect(!edge.contains(CGPoint(x: 40.5, y: 200 + tip - 4)))
+        #expect(edge.contains(CGPoint(x: 100 + HintCaretOutline.baseHalf(tip), y: 200 + tip - 4)))
+        // The start pointer leaves the round start end's apex, also on a tall card
+        for height in [150.0, 360] {
+            let start = HintOutline(caret: HintCaret(side: .start, at: height / 2), tip: tip).path(in: CGRect(x: 0, y: 0, width: 900 + tip, height: height))
+            #expect(start.contains(CGPoint(x: 6.5, y: height / 2)))
+            #expect(!start.contains(CGPoint(x: 6.5, y: height / 2 - 40)))
+            #expect(!start.contains(CGPoint(x: tip + 10.5, y: 12.5)))
+        }
+    }
+
+    @Test func theRoundEndsComeInAsACircle() {
+        #expect(abs(HintCapsule.inset(height: 200, y: 100)) < 0.001)
+        #expect(abs(HintCapsule.inset(height: 200, y: 0) - 100) < 0.001)
+        #expect(abs(HintCapsule.inset(height: 200, y: 40) - (100 - (100.0 * 100 - 60 * 60).squareRoot())) < 0.001)
+    }
+
+    /// A one-line hint keeps its own sides; a two-line one and a tall card's grow where the arc comes in, never under the base
+    /// (Android `HintCaretShapeTest.theContentKeepsClearOfTheRoundEnds`).
+    @Test func theContentKeepsClearOfTheRoundEnds() {
+        let one = HintCapsule.sides(height: 153, top: 18, block: 57, start: 30, end: 44)
+        #expect(one.start == 30 && one.end == 44)
+        for (height, top, block) in [(190.0, 18.0, 92.0), (360, 26, 246), (520, 26, 400)] {
+            let (s, e) = HintCapsule.sides(height: height, top: top, block: block, start: 44, end: 56)
+            let r = height / 2, air = HintSize.endAir - 0.01, disc = HintSize.disc / 2
+            #expect(hypot(r - (s + disc), r - (top + block / 2)) + disc <= r - HintSize.discAir + 0.01, "\(height) disc")
+            #expect(s + HintSize.disc + HintSize.discGap - HintCapsule.inset(height: height, y: top) >= air, "\(height) column")
+            #expect(e - HintCapsule.inset(height: height, y: top + HintSize.kicker) >= air, "\(height) first line")
+            #expect(e - HintCapsule.inset(height: height, y: top + block) >= air, "\(height) last line")
+            #expect(s >= 44 && e >= 56)
+        }
     }
 
     @Test func aButtonTokenIsItsGlyphAndAWordInStarsIsBold() {

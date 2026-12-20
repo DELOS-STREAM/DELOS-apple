@@ -113,9 +113,18 @@ enum HintSize {
     static let dim = 0.60
     /// The content area's sides, the status bar's and the hint bar's edge (72 px).
     static let side = 72.0
-    /// Every hint's corner (owner, 2026-12-19: a tall PlayStation card drawn as a full pill was a huge oval; `FirstUseHint.kt ·
-    /// HintSize.CORNER`): a one-line hint is the full pill, a taller one keeps the same round corners on straight sides.
-    static let corner = 84.0
+    /// Every hint is a capsule (owner, 2026-12-19 evening; `FirstUseHint.kt · HintSize`): both ends a half circle of half its height,
+    /// whatever its size, within its own widths; its content keeps clear of the round ends (``HintCapsule/sides(height:top:block:start:end:)``).
+    /// The least air between the round ends and the text and the controls at the end, and round the Tip disc.
+    static let endAir = 24.0
+    static let discAir = 12.0
+    /// The controls drawn at the text's end, their height.
+    static let endGlyphs = 30.0
+    /// The Tip disc's diameter and the gap after it: where the text column starts after the start padding.
+    static let disc = 56.0
+    static let discGap = 20.0
+    /// From the text column's top to its first line of text: the TIP kicker (16 px) and the 4 px under it.
+    static let kicker = 24.0
     /// The air between two of a stream's hints that stand one above the other (``HintPlace/center(below:)`` over ``HintPlace/bottom``).
     static let stackGap = 32.0
     /// How much of a card lies on the anchor it lands onto (owner, 2026-12-19: at least a third of Home's bubble on the focused cover;
@@ -280,7 +289,8 @@ enum HintLayout {
         // Above the anchor at [y], its caret down into it (within the anchor's span and the pill's straight lower edge: HintCaretOutline
         // keeps it off the round ends), slid along it, nearest to the anchor's middle (`FirstUseHint.kt:662 · above`)
         func above(_ anchor: HintBox, _ w: Double, _ bh: Double, _ y: Double, _ ok: (HintBox) -> Bool) -> Fit? {
-            let m = Swift.min(bh / 2, HintSize.corner) + HintCaretOutline.baseHalf(tip)
+            // The capsule's round ends take half its height on each side; the caret stays on the straight edge between them
+            let m = bh / 2 + HintCaretOutline.baseHalf(tip)
             let best = (xs(w) + [anchor.left - w + m, anchor.right - m].map { clampX($0, w) })
                 .filter { x in Swift.max(anchor.left, x + m) <= Swift.min(anchor.right, x + w - m) }
                 .map { x in HintBox(left: x, top: y, right: x + w, bottom: y + bh + tip) }
@@ -339,10 +349,41 @@ enum HintLayout {
     }
 }
 
-/// The outline of a hint with its caret as ONE contour (owner, 2026-12-16; `FirstUseHint.kt · HintCaretOutline`): the rounded box and a
+/// The capsule's round ends (pure; `FirstUseHint.kt · HintCapsule`): how far in from its sides they come, and the side paddings that keep
+/// the card's content clear of them (owner, 2026-12-19 evening: every hint a capsule, its content never touching the round ends).
+enum HintCapsule {
+    /// How far the round end of a capsule [height] tall lies in from its side at [y] from its top.
+    static func inset(height: Double, y: Double) -> Double {
+        let r = height / 2
+        let d = r - min(max(y, 0), height)
+        return r - max(0, r * r - d * d).squareRoot()
+    }
+
+    /// The start and end padding of a capsule [height] tall (its pointer not included) whose text block lies from [top] down [block], at
+    /// least [start] and [end]: the Tip disc about the block's middle keeps ``HintSize/discAir`` from the arc, the text column's corners,
+    /// its first line of text after the kicker, its last line and the controls at the end ``HintSize/endAir``.
+    static func sides(height: Double, top: Double, block: Double, start: Double, end: Double) -> (start: Double, end: Double) {
+        let air = HintSize.endAir
+        let r = height / 2
+        let bottom = top + block
+        let middle = top + block / 2
+        let column = HintSize.disc + HintSize.discGap
+        // The disc inside the end's circle by its air: its centre within r − disc − air of the circle's
+        let disc = HintSize.disc / 2
+        let room = r - disc - HintSize.discAir
+        let dy = abs(r - middle)
+        let discStart = r - disc - max(0, room * room - dy * dy).squareRoot()
+        let s = max(start, discStart, inset(height: height, y: top) + air - column, inset(height: height, y: bottom) + air - column)
+        let e = max(end, inset(height: height, y: top + HintSize.kicker) + air, inset(height: height, y: bottom) + air,
+                    inset(height: height, y: middle - HintSize.endGlyphs / 2) + air)
+        return (s, e)
+    }
+}
+
+/// The outline of a hint with its caret as ONE contour (owner, 2026-12-16; `FirstUseHint.kt · HintCaretOutline`): the capsule and a
 /// tail under it with concave fillets at its base and a rounded tip, so the clip, the blur, the fill and the 1 px border all follow the
-/// same line and no seam crosses the tail's base. Pure: [commands] for a box [width] × [height] (the tail included, [tip] tall), corner
-/// [corner], the tail's middle at [caretX], clamped away from the corners. The contour has no corner anywhere (owner, 2026-12-18: the
+/// same line and no seam crosses the tail's base. Pure: [commands] for a box [width] × [height] (the tail included, [tip] tall), its ends
+/// half circles of half the box's height, the tail's middle at [caretX], clamped to the straight edge between the round ends. The contour has no corner anywhere (owner, 2026-12-18: the
 /// outline read jagged): the corners are circular arcs as every other pill's (``Command/cubic(_:_:_:_:_:_:)``), and each piece of the
 /// tail leaves in the direction the one before it arrives.
 enum HintCaretOutline {
@@ -356,9 +397,9 @@ enum HintCaretOutline {
     /// A cubic's handle for a quarter circle, as a fraction of its radius.
     private static let arc = 0.5522848
 
-    static func commands(width: Double, height: Double, corner: Double, caretX: Double, tip: Double) -> [Command] {
+    static func commands(width: Double, height: Double, caretX: Double, tip: Double) -> [Command] {
         let box = height - tip
-        let r = min(corner, box / 2, width / 2)
+        let r = min(box / 2, width / 2)
         let half = tip
         let fillet = tip * 0.5
         let cx = min(max(caretX, r + half + fillet), max(r + half + fillet, width - r - half - fillet))

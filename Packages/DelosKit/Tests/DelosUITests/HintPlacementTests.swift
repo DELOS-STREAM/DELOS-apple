@@ -182,7 +182,7 @@ import Testing
     /// The outline has no corner (owner, 2026-12-18: the pointer's joint read jagged): every piece leaves where the one before arrives.
     @Test func theCaretOutlineHasNoCorner() {
         for (height, tip) in [(140.0, 11.0), (120, 16), (96, 16)] {
-            let commands = HintCaretOutline.commands(width: 800, height: height, corner: 999, caretX: 400, tip: tip)
+            let commands = HintCaretOutline.commands(width: 800, height: height, caretX: 400, tip: tip)
             var at = (0.0, 0.0)
             var dirs: [((Double, Double), (Double, Double))] = []
             func d(_ a: (Double, Double), _ b: (Double, Double)) -> (Double, Double) { (b.0 - a.0, b.1 - a.1) }
@@ -204,10 +204,10 @@ import Testing
         }
     }
 
-    /// A corner of the box is a quarter circle as every other pill's: its middle lies on the circle.
+    /// A round end of the capsule is made of quarter circles as every other pill's: its middle lies on the circle.
     @Test func theCaretOutlineCornersAreRound() {
         let r = 50.0
-        let corner = HintCaretOutline.commands(width: 800, height: 116, corner: r, caretX: 400, tip: 16).compactMap { command -> [Double]? in
+        let corner = HintCaretOutline.commands(width: 800, height: 2 * r + 16, caretX: 400, tip: 16).compactMap { command -> [Double]? in
             if case .cubic(let a, let b, let c, let d, let e, let f) = command { [a, b, c, d, e, f] } else { nil }
         }.first!
         let x = 0.125 * 750 + 0.375 * corner[0] + 0.375 * corner[2] + 0.125 * corner[4]
