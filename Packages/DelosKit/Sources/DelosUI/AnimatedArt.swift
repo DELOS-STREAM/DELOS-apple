@@ -262,7 +262,7 @@ struct AnimatedArtLayer: View {
         let foreground = scenePhase == .active
         ZStack {
             if let player {
-                TimelineView(.animation(paused: !foreground)) { context in
+                TimelineView(.ambient(paused: !foreground)) { context in
                     let frame = player.frame(at: context.date)
                     let _ = source.map { AnimatedFrames.shown($0.key, frame) }
                     Image(decorative: frame, scale: 1)

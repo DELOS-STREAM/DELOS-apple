@@ -647,7 +647,7 @@ struct BatteryIndicator: View {
     var body: some View {
         ZStack {
             if battery.charging {
-                TimelineView(.animation) { context in
+                TimelineView(.ambient()) { context in
                     let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
                     canvas(phase: phase)
                 }

@@ -86,7 +86,7 @@ struct Backdrop: View {
     private func animated(gameColors: GameColors?, pending: Bool, heroActive: Bool) -> some View {
         let kind = appearance.background
         // Under a game background the animated one is a faint light: it repaints at 30 Hz at most
-        return TimelineView(.animation(minimumInterval: heroActive ? 1.0 / 30 : 1.0 / 60, paused: kind == .still && !heroActive)) { context in
+        return TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: kind == .still && !heroActive)) { context in
             // The prototype advances its clock by 0.016 per 60 Hz frame (0.96 per second); reduced motion slows it down
             let t = context.date.timeIntervalSince(start) * 0.96 * (systemReduceMotion ? 0.15 : 1)
             let state = tints.advance(to: context.date, target: gameColors, baseTarget: heroActive ? 0.12 : 1)
@@ -424,7 +424,7 @@ private struct HeroLive: View {
         let running = play && scenePhase == .active
         ZStack {
             if let looped {
-                TimelineView(.animation(paused: !running)) { context in
+                TimelineView(.ambient(paused: !running)) { context in
                     let frame = looped.frame(at: context.date)
                     ZStack {
                         Image(decorative: frame.bottom, scale: 1).resizable().interpolation(.medium)
@@ -468,7 +468,7 @@ private struct HeroTilt: ViewModifier {
         if reduced {
             content
         } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 60)) { context in
+            TimelineView(.ambient()) { context in
                 content.modifier(HeroTiltEffect(turn: HeroMotion.turn(at: context.date.timeIntervalSinceReferenceDate)))
             }
         }

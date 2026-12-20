@@ -684,7 +684,7 @@ private struct Bob: ViewModifier {
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(paused: paused)) { timeline in
+        TimelineView(.ambient(paused: paused)) { timeline in
             let period = up ? 1.8 : 2.2
             let t = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
             let wave = paused ? 0 : (up ? t : (1 - cos(t * 2 * .pi)) / 2)

@@ -10,7 +10,7 @@ struct PlayStationBackground: View {
     /// so the new view never got its dust.
     @State private var dust = PlayStationDust()
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reducedMotion)) { timeline in
+        TimelineView(.ambient(fps: 30, paused: reducedMotion)) { timeline in
             let time = reducedMotion ? 0 : timeline.date.timeIntervalSince(Self.epoch)
             // A paused timeline (reduced motion) still draws again once the dust is made
             let _ = dust.made

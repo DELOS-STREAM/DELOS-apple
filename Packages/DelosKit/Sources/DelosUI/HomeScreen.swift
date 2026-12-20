@@ -1835,7 +1835,7 @@ private struct FocusPulse: View {
     @Environment(\.reducedMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { timeline in
+        TimelineView(.ambient(paused: reduceMotion)) { timeline in
             let wave = Motion.onlinePulse(at: timeline.date)
             // From just outside the focus ring (5 px gap + 5 px ring) outwards
             let offset = 10 + 26 * wave

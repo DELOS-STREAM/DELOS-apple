@@ -797,7 +797,7 @@ private struct DockRing: View {
 
     var body: some View {
         let entrance = DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
-        TimelineView(.animation(paused: reducedMotion)) { timeline in
+        TimelineView(.ambient(paused: reducedMotion)) { timeline in
             let phase = (timeline.date.timeIntervalSinceReferenceDate * 1000).truncatingRemainder(dividingBy: D.breathe) / D.breathe
             let b = reducedMotion ? 0 : Self.breathing(phase < 0.5 ? phase * 2 : 2 - phase * 2)
             ring(breath: b)

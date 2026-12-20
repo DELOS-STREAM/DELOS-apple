@@ -458,7 +458,7 @@ struct Spinner: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.ambient()) { context in
             let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360
             ZStack {
                 Circle().stroke(colors.line.color, lineWidth: stage.px(4))

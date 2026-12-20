@@ -301,7 +301,7 @@ private struct PulseRing: View {
     @Environment(\.stage) private var stage
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.ambient()) { context in
             let wave = Motion.onlinePulse(at: context.date)
             let diameter = (side + 32) * (0.92 + 0.33 * wave)
             Circle()
