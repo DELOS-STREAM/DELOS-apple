@@ -1117,9 +1117,11 @@ refresh rate may be reduced (Cap FPS, Smoothest, Balanced with `checkbox_reduce_
 (`CGConfigureDisplayWithDisplayMode` for this app only, given back when the stream ends) when the plan asks for one, which
 for a refresh-rate-only change needs `checkbox_enforce_display_mode`, as on Android; Apple TV gets display criteria with
 the stream's frame rate and dynamic range (`AVDisplayManager.preferredDisplayCriteria`, which tvOS applies when Match
-Content is on). `list_vrr` Auto follows the display's report: a Mac screen whose refresh interval has a range (adaptive
-sync); iPhone and iPad report none (iOS has no Adaptive-Sync presentation), so there VRR is only On by hand. With VRR the
-plan reports the peak rate and asks the display link for the stream's own rate; the statistics mark it.
+Content is on; `UIWindow.avDisplayManager` is an AVKit category, so `DelosUI` links AVKit on tvOS explicitly and
+`tools/test.sh` checks it: without it the first stream start crashed with an unrecognized selector, #96). `list_vrr` Auto
+follows the display's report: a Mac screen whose refresh interval has a range (adaptive sync); iPhone and iPad report none
+(iOS has no Adaptive-Sync presentation), so there VRR is only On by hand. With VRR the plan reports the peak rate and asks
+the display link for the stream's own rate; the statistics mark it.
 
 The statistics include Android's 1 % low (`FrameTimes`: actual drawable presentation feedback for Metal, handover time
 for the display layer), Render latency (decoded picture to the drawable's

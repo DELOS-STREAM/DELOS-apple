@@ -21,6 +21,10 @@ xcodebuild -quiet -project DELOS.xcodeproj -scheme DELOS -configuration Debug \
 echo "== app build: tvOS Simulator"
 xcodebuild -quiet -project DELOS.xcodeproj -scheme DELOS -configuration Debug \
     -destination 'generic/platform=tvOS Simulator' -derivedDataPath "$dd" build
+# Apple TV's display criteria are an AVKit category on UIWindow: without AVKit loaded, a stream start crashes (#96)
+tv="$dd/Build/Products/Debug-appletvsimulator/DELOS.app"
+otool -L "$tv/DELOS" $(ls "$tv/DELOS.debug.dylib" 2>/dev/null) | grep -q '/AVKit.framework/' \
+    || { echo "The tvOS app does not link AVKit"; exit 1; }
 
 echo "== app build: macOS (ad hoc signed)"
 DELOS_MAC_DERIVED_DATA="$dd-mac" sh tools/mac.sh build
