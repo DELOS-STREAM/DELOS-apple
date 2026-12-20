@@ -41294,61 +41294,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přidá zkratky v režimu Multi-touch: tři prsty otevřou systémovou klávesnici, čtyři celou klávesnici aplikace Delos a pět menu streamu. Vypni to, pokud gesta ruší ovládání hry."
+            "value": "Přidá zkratky v režimu Multi-touch: tři prsty otevřou systémovou klávesnici, čtyři celou klávesnici aplikace DELOS a pět menu streamu. Vypni to, pokud gesta ruší ovládání hry."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fügt im Multi-Touch-Modus Kurzbefehle hinzu: Drei Finger öffnen die Systemtastatur, vier die vollständige Delos-Tastatur und fünf das Stream-Menü. Deaktiviere das, wenn diese Gesten Spieleingaben stören."
+            "value": "Fügt im Multi-Touch-Modus Kurzbefehle hinzu: Drei Finger öffnen die Systemtastatur, vier die vollständige DELOS-Tastatur und fünf das Stream-Menü. Deaktiviere das, wenn diese Gesten Spieleingaben stören."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adds shortcuts in Multi-touch mode: three fingers open the system keyboard, four open the full Delos keyboard and five open the stream menu. Disable it if these gestures interfere with game input."
+            "value": "Adds shortcuts in Multi-touch mode: three fingers open the system keyboard, four open the full DELOS keyboard and five open the stream menu. Disable it if these gestures interfere with game input."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade atajos en el modo Multitáctil: tres dedos abren el teclado del sistema, cuatro abren el teclado completo de Delos y cinco abren el menú del stream. Desactívalo si estos gestos interfieren con la entrada del juego."
+            "value": "Añade atajos en el modo Multitáctil: tres dedos abren el teclado del sistema, cuatro abren el teclado completo de DELOS y cinco abren el menú del stream. Desactívalo si estos gestos interfieren con la entrada del juego."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute des raccourcis en mode Multitouch : trois doigts ouvrent le clavier du système, quatre le clavier complet de l'app Delos et cinq le menu du stream. Désactive-le si ces gestes gênent les entrées du jeu."
+            "value": "Ajoute des raccourcis en mode Multitouch : trois doigts ouvrent le clavier du système, quatre le clavier complet de l'app DELOS et cinq le menu du stream. Désactive-le si ces gestes gênent les entrées du jeu."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "マルチタッチモードにショートカットを追加します。3本指でシステムキーボード、4本指で Delos のフルキーボード、5本指でストリームメニューが開きます。これらのジェスチャーがゲーム入力の妨げになる場合は無効にしてください。"
+            "value": "マルチタッチモードにショートカットを追加します。3本指でシステムキーボード、4本指で DELOS のフルキーボード、5本指でストリームメニューが開きます。これらのジェスチャーがゲーム入力の妨げになる場合は無効にしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "멀티 터치 모드에 단축 동작을 추가해요: 세 손가락은 시스템 키보드, 네 손가락은 전체 Delos 키보드, 다섯 손가락은 스트림 메뉴를 열어요. 이 제스처가 게임 입력을 방해한다면 끄세요."
+            "value": "멀티 터치 모드에 단축 동작을 추가해요: 세 손가락은 시스템 키보드, 네 손가락은 전체 DELOS 키보드, 다섯 손가락은 스트림 메뉴를 열어요. 이 제스처가 게임 입력을 방해한다면 끄세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adiciona atalhos no modo Multitoque: três dedos abrem o teclado do sistema, quatro abrem o teclado completo do app Delos e cinco abrem o menu do stream. Desative se esses gestos atrapalharem a entrada do jogo."
+            "value": "Adiciona atalhos no modo Multitoque: três dedos abrem o teclado do sistema, quatro abrem o teclado completo do app DELOS e cinco abrem o menu do stream. Desative se esses gestos atrapalharem a entrada do jogo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Додає жести в режимі мультитач: три пальці відкривають системну клавіатуру, чотири — повну клавіатуру Delos, п’ять — меню стріму. Вимкни, якщо ці жести заважають ігровому введенню."
+            "value": "Додає жести в режимі мультитач: три пальці відкривають системну клавіатуру, чотири — повну клавіатуру DELOS, п’ять — меню стріму. Вимкни, якщо ці жести заважають ігровому введенню."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在多点触控模式下添加快捷手势：三指打开系统键盘，四指打开完整的 Delos 键盘，五指打开串流菜单。如果这些手势干扰游戏输入，请关闭。"
+            "value": "在多点触控模式下添加快捷手势：三指打开系统键盘，四指打开完整的 DELOS 键盘，五指打开串流菜单。如果这些手势干扰游戏输入，请关闭。"
           }
         }
       }
@@ -98450,61 +98450,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro rozhraní použije systémové barvy místo palety aplikace Delos. Vypni to, pokud chceš barvy vybrat ručně."
+            "value": "Pro rozhraní použije systémové barvy místo palety aplikace DELOS. Vypni to, pokud chceš barvy vybrat ručně."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verwendet für die Oberfläche die Systemfarben statt einer Delos-Palette. Schalte es aus, um Farben selbst zu wählen."
+            "value": "Verwendet für die Oberfläche die Systemfarben statt einer DELOS-Palette. Schalte es aus, um Farben selbst zu wählen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses the system colors for the interface instead of a Delos palette. Turn it off to choose colors manually."
+            "value": "Uses the system colors for the interface instead of a DELOS palette. Turn it off to choose colors manually."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa los colores del sistema para la interfaz en lugar de una paleta de Delos. Desactívalo para elegir los colores manualmente."
+            "value": "Usa los colores del sistema para la interfaz en lugar de una paleta de DELOS. Desactívalo para elegir los colores manualmente."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilise les couleurs du système pour l'interface au lieu d'une palette Delos. Désactive-le pour choisir les couleurs manuellement."
+            "value": "Utilise les couleurs du système pour l'interface au lieu d'une palette DELOS. Désactive-le pour choisir les couleurs manuellement."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos のパレットの代わりに、システムの色をインターフェースに使用します。色を手動で選ぶにはオフにしてください。"
+            "value": "DELOS のパレットの代わりに、システムの色をインターフェースに使用します。色を手動で選ぶにはオフにしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 팔레트 대신 시스템 색상을 인터페이스에 사용해요. 색상을 직접 고르려면 꺼 주세요."
+            "value": "DELOS 팔레트 대신 시스템 색상을 인터페이스에 사용해요. 색상을 직접 고르려면 꺼 주세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa as cores do sistema na interface em vez de uma paleta do app Delos. Desative para escolher as cores manualmente."
+            "value": "Usa as cores do sistema na interface em vez de uma paleta do app DELOS. Desative para escolher as cores manualmente."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Використовує системні кольори для інтерфейсу замість палітри Delos. Вимкни, щоб вибрати кольори вручну."
+            "value": "Використовує системні кольори для інтерфейсу замість палітри DELOS. Вимкни, щоб вибрати кольори вручну."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "界面使用系统颜色，而不是 Delos 配色。关闭后可手动选择颜色。"
+            "value": "界面使用系统颜色，而不是 DELOS 配色。关闭后可手动选择颜色。"
           }
         }
       }
@@ -112307,61 +112307,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů Delos (uchová se 30 dní a přečte ho každý, kdo má odkaz) a ukáže jeho odkaz pro issue na GitHubu. Nic se neodešle, dokud nevybereš."
+            "value": "Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů DELOS (uchová se 30 dní a přečte ho každý, kdo má odkaz) a ukáže jeho odkaz pro issue na GitHubu. Nic se neodešle, dokud nevybereš."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„Melden“ sendet ein bereinigtes Protokoll an den Delos-Meldedienst (30 Tage gespeichert, für jeden lesbar, der den Link hat) und zeigt seinen Link für ein GitHub-Issue. Vor deiner Wahl wird nichts gesendet."
+            "value": "„Melden“ sendet ein bereinigtes Protokoll an den DELOS-Meldedienst (30 Tage gespeichert, für jeden lesbar, der den Link hat) und zeigt seinen Link für ein GitHub-Issue. Vor deiner Wahl wird nichts gesendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report sends a cleaned log to the Delos report service (kept 30 days, readable by anyone who has the link) and shows its link for a GitHub issue. Nothing is sent before you choose."
+            "value": "Report sends a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and shows its link for a GitHub issue. Nothing is sent before you choose."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informar envía un registro limpio al servicio de informes de Delos (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y muestra su enlace para una incidencia de GitHub. No se envía nada hasta que lo elijas."
+            "value": "Informar envía un registro limpio al servicio de informes de DELOS (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y muestra su enlace para una incidencia de GitHub. No se envía nada hasta que lo elijas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Signaler » envoie un journal nettoyé au service de rapports Delos (conservé 30 jours, lisible par toute personne qui a le lien) et affiche son lien pour un ticket GitHub. Rien n’est envoyé avant ton choix."
+            "value": "« Signaler » envoie un journal nettoyé au service de rapports DELOS (conservé 30 jours, lisible par toute personne qui a le lien) et affiche son lien pour un ticket GitHub. Rien n’est envoyé avant ton choix."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「報告」を押すと、整理済みのログがDelosの報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、GitHubのIssue用のリンクが表示されます。あなたが選ぶまで何も送信されません。"
+            "value": "「報告」を押すと、整理済みのログがDELOSの報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、GitHubのIssue用のリンクが表示されます。あなたが選ぶまで何も送信されません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "신고를 누르면 정리된 로그를 Delos 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) GitHub 이슈에 넣을 링크를 보여 줘요. 선택하기 전에는 아무것도 전송되지 않아요."
+            "value": "신고를 누르면 정리된 로그를 DELOS 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) GitHub 이슈에 넣을 링크를 보여 줘요. 선택하기 전에는 아무것도 전송되지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relatar envia um log limpo ao serviço de relatórios Delos (guardado por 30 dias e legível por quem tiver o link) e mostra o link para um relato no GitHub. Nada é enviado antes de você escolher."
+            "value": "Relatar envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e mostra o link para um relato no GitHub. Nada é enviado antes de você escolher."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "«Повідомити» надсилає очищений журнал до служби звітів Delos (зберігається 30 днів, його може прочитати кожен, хто має посилання) і показує посилання для звернення на GitHub. Нічого не надсилається, доки ти не обереш."
+            "value": "«Повідомити» надсилає очищений журнал до служби звітів DELOS (зберігається 30 днів, його може прочитати кожен, хто має посилання) і показує посилання для звернення на GitHub. Нічого не надсилається, доки ти не обереш."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击“报告”会把清理后的日志发送到 Delos 报告服务（保存 30 天，任何拿到链接的人都能查看），并显示可用于 GitHub 问题反馈的链接。在你选择之前不会发送任何内容。"
+            "value": "点击“报告”会把清理后的日志发送到 DELOS 报告服务（保存 30 天，任何拿到链接的人都能查看），并显示可用于 GitHub 问题反馈的链接。在你选择之前不会发送任何内容。"
           }
         }
       }
@@ -119002,61 +119002,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otevře nebo zavře klávesnici na obrazovce aplikace Delos: D-pad se pohybuje, %1$@ píše, %2$@ zavírá."
+            "value": "Otevře nebo zavře klávesnici na obrazovce aplikace DELOS: D-pad se pohybuje, %1$@ píše, %2$@ zavírá."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffnet oder schließt die Delos-Bildschirmtastatur: Steuerkreuz bewegt, %1$@ tippt, %2$@ schließt."
+            "value": "Öffnet oder schließt die DELOS-Bildschirmtastatur: Steuerkreuz bewegt, %1$@ tippt, %2$@ schließt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens or closes the Delos on-screen keyboard: D-pad moves, %1$@ types, %2$@ closes."
+            "value": "Opens or closes the DELOS on-screen keyboard: D-pad moves, %1$@ types, %2$@ closes."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre o cierra el teclado en pantalla de Delos: la cruceta mueve, %1$@ escribe, %2$@ cierra."
+            "value": "Abre o cierra el teclado en pantalla de DELOS: la cruceta mueve, %1$@ escribe, %2$@ cierra."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre ou ferme le clavier à l’écran de Delos : la croix directionnelle déplace, %1$@ saisit, %2$@ ferme."
+            "value": "Ouvre ou ferme le clavier à l’écran de DELOS : la croix directionnelle déplace, %1$@ saisit, %2$@ ferme."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delosの画面キーボードを開閉します：十字キーで移動、%1$@で入力、%2$@で閉じます。"
+            "value": "DELOSの画面キーボードを開閉します：十字キーで移動、%1$@で入力、%2$@で閉じます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$@로 입력, %2$@로 닫기예요."
+            "value": "DELOS 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$@로 입력, %2$@로 닫기예요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre ou fecha o teclado na tela do Delos: o direcional move, %1$@ digita, %2$@ fecha."
+            "value": "Abre ou fecha o teclado na tela do DELOS: o direcional move, %1$@ digita, %2$@ fecha."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відкриває або закриває екранну клавіатуру Delos: хрестовина рухає, %1$@ вводить, %2$@ закриває."
+            "value": "Відкриває або закриває екранну клавіатуру DELOS: хрестовина рухає, %1$@ вводить, %2$@ закриває."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开或关闭 Delos 屏幕键盘：方向键移动，%1$@ 输入，%2$@ 关闭。"
+            "value": "打开或关闭 DELOS 屏幕键盘：方向键移动，%1$@ 输入，%2$@ 关闭。"
           }
         }
       }
@@ -119067,61 +119067,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otevře nebo zavře klávesnici na obrazovce aplikace Delos: D-pad se pohybuje, %1$@ píše, %2$@ zavírá. Ne systémovou klávesnici (Více)."
+            "value": "Otevře nebo zavře klávesnici na obrazovce aplikace DELOS: D-pad se pohybuje, %1$@ píše, %2$@ zavírá. Ne systémovou klávesnici (Více)."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffnet oder schließt die Delos-Bildschirmtastatur: Steuerkreuz bewegt, %1$@ tippt, %2$@ schließt. Nicht die Systemtastatur (Mehr)."
+            "value": "Öffnet oder schließt die DELOS-Bildschirmtastatur: Steuerkreuz bewegt, %1$@ tippt, %2$@ schließt. Nicht die Systemtastatur (Mehr)."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens or closes the Delos on-screen keyboard: D-pad moves, %1$@ types, %2$@ closes. Not the system keyboard (More)."
+            "value": "Opens or closes the DELOS on-screen keyboard: D-pad moves, %1$@ types, %2$@ closes. Not the system keyboard (More)."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre o cierra el teclado en pantalla de Delos: la cruceta mueve, %1$@ escribe, %2$@ cierra. No es el teclado del sistema (Más)."
+            "value": "Abre o cierra el teclado en pantalla de DELOS: la cruceta mueve, %1$@ escribe, %2$@ cierra. No es el teclado del sistema (Más)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre ou ferme le clavier à l’écran de Delos : la croix directionnelle déplace, %1$@ saisit, %2$@ ferme. Pas le clavier système (Plus)."
+            "value": "Ouvre ou ferme le clavier à l’écran de DELOS : la croix directionnelle déplace, %1$@ saisit, %2$@ ferme. Pas le clavier système (Plus)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delosの画面キーボードを開閉します：十字キーで移動、%1$@で入力、%2$@で閉じます。システムキーボードではありません（その他）。"
+            "value": "DELOSの画面キーボードを開閉します：十字キーで移動、%1$@で入力、%2$@で閉じます。システムキーボードではありません（その他）。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delos 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$@로 입력, %2$@로 닫기예요. 시스템 키보드(더보기)와는 달라요."
+            "value": "DELOS 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$@로 입력, %2$@로 닫기예요. 시스템 키보드(더보기)와는 달라요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre ou fecha o teclado na tela do Delos: o direcional move, %1$@ digita, %2$@ fecha. Não é o teclado do sistema (Mais)."
+            "value": "Abre ou fecha o teclado na tela do DELOS: o direcional move, %1$@ digita, %2$@ fecha. Não é o teclado do sistema (Mais)."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відкриває або закриває екранну клавіатуру Delos: хрестовина рухає, %1$@ вводить, %2$@ закриває. Не системна клавіатура (Ще)."
+            "value": "Відкриває або закриває екранну клавіатуру DELOS: хрестовина рухає, %1$@ вводить, %2$@ закриває. Не системна клавіатура (Ще)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开或关闭 Delos 屏幕键盘：方向键移动，%1$@ 输入，%2$@ 关闭。不是系统键盘（更多）。"
+            "value": "打开或关闭 DELOS 屏幕键盘：方向键移动，%1$@ 输入，%2$@ 关闭。不是系统键盘（更多）。"
           }
         }
       }
@@ -120107,61 +120107,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Po zavření tohoto menu otevře nebo zavře systémovou klávesnici. Ne klávesnici aplikace Delos (dlaždice Klávesnice)."
+            "value": "Po zavření tohoto menu otevře nebo zavře systémovou klávesnici. Ne klávesnici aplikace DELOS (dlaždice Klávesnice)."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffnet oder schließt die Systemtastatur, nachdem dieses Menü geschlossen wurde. Nicht die Delos-Tastatur (die Kachel Tastatur)."
+            "value": "Öffnet oder schließt die Systemtastatur, nachdem dieses Menü geschlossen wurde. Nicht die DELOS-Tastatur (die Kachel Tastatur)."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens or closes the system keyboard, after closing this menu. Not the Delos keyboard (the Keyboard tile)."
+            "value": "Opens or closes the system keyboard, after closing this menu. Not the DELOS keyboard (the Keyboard tile)."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre o cierra el teclado del sistema, tras cerrar este menú. No es el teclado de Delos (el mosaico Teclado)."
+            "value": "Abre o cierra el teclado del sistema, tras cerrar este menú. No es el teclado de DELOS (el mosaico Teclado)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre ou ferme le clavier système, après fermeture de ce menu. Pas le clavier Delos (la tuile Clavier)."
+            "value": "Ouvre ou ferme le clavier système, après fermeture de ce menu. Pas le clavier DELOS (la tuile Clavier)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このメニューを閉じた後に、システムキーボードを開閉します。Delosのキーボード（キーボードタイル）ではありません。"
+            "value": "このメニューを閉じた後に、システムキーボードを開閉します。DELOSのキーボード（キーボードタイル）ではありません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 메뉴를 닫은 뒤 시스템 키보드를 열거나 닫아요. Delos 키보드(키보드 타일)와는 달라요."
+            "value": "이 메뉴를 닫은 뒤 시스템 키보드를 열거나 닫아요. DELOS 키보드(키보드 타일)와는 달라요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre ou fecha o teclado do sistema, depois de fechar este menu. Não é o teclado do Delos (o bloco Teclado)."
+            "value": "Abre ou fecha o teclado do sistema, depois de fechar este menu. Não é o teclado do DELOS (o bloco Teclado)."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відкриває або закриває системну клавіатуру після закриття цього меню. Не клавіатура Delos (плитка «Клавіатура»)."
+            "value": "Відкриває або закриває системну клавіатуру після закриття цього меню. Не клавіатура DELOS (плитка «Клавіатура»)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭此菜单后，打开或关闭系统键盘。不是 Delos 键盘（键盘图块）。"
+            "value": "关闭此菜单后，打开或关闭系统键盘。不是 DELOS 键盘（键盘图块）。"
           }
         }
       }
