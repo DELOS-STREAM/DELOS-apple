@@ -14,6 +14,8 @@ struct DiscordPresenceInput: Equatable {
 
     let enabled: Bool
     let stream: Stream?
+    /// Where the player is outside a stream.
+    var place: DiscordPlace = .library
 }
 
 /// Discord's Rich Presence of DELOS on the Mac (DELOS-private#9; `followPresence` and `presenceState` of LinuxShell.kt): the
@@ -37,7 +39,8 @@ public final class DiscordPresenceFollower {
             startedAtMs = Int64(Date().timeIntervalSince1970 * 1000)
         }
         let presence = presence ?? DiscordPresence(clientID: Self.applicationID) {
-            PresenceTexts(library: L("discord_presence_library"), via: L("discord_presence_via"))
+            PresenceTexts(places: Dictionary(uniqueKeysWithValues: DiscordPlace.allCases.map { ($0, L("discord_presence_\($0.rawValue)")) }),
+                          via: L("discord_presence_via"))
         }
         self.presence = presence
         presence.update(Self.state(input, startedAtMs: startedAtMs))
@@ -45,8 +48,21 @@ public final class DiscordPresenceFollower {
 
     static func state(_ input: DiscordPresenceInput, startedAtMs: Int64) -> PresenceState {
         guard input.enabled else { return .off }
-        guard let stream = input.stream else { return .library }
+        guard let stream = input.stream else { return .menu(input.place) }
         return .streaming(game: stream.game, startedAtMs: startedAtMs, steamAppID: stream.steamAppID)
+    }
+
+    /// The ``DiscordPlace`` of [screen] (`discordPlace`, DiscordPresenceSetting.kt): the library and a game's pages, the start,
+    /// settings of every kind, pairing, the first start.
+    static func place(_ screen: Screen) -> DiscordPlace {
+        switch screen {
+        case .start, .devices: .start
+        case .settings, .profile, .appSettings, .playStationSettings, .playStationInternetSignIn, .oscPreview, .debugInfo, .phoneKey,
+             .deviceDetails: .settings
+        case .pair, .pin, .pairCode: .pairing
+        case .boot, .createProfile, .tutorial, .deviceBenchmark: .setup
+        case .home, .artwork, .stream, .playStationStream: .library
+        }
     }
 
     /// Clears the presence and stops (DELOS quits).

@@ -3,22 +3,29 @@ import DelosCore
 import Foundation
 
 /// What the player's Discord profile shows of DELOS on the Mac (DELOS-private#9, the port of DELOS for Linux's
-/// DiscordPresence.kt; owner, 2026-12-20): nothing (``off``), the library (``library``) or the game streamed
-/// (``streaming(game:startedAtMs:steamAppID:)``: "Playing Elden Ring · via DELOS", its cover and the time since the stream started).
+/// DiscordPresence.kt; owner, 2026-12-20): nothing (``off``), where in DELOS the player is (``menu(_:)``: "Playing DELOS ·
+/// Adjusting the settings") or the game streamed (``streaming(game:startedAtMs:steamAppID:)``: "Playing Elden Ring · via DELOS",
+/// its cover and the time since the stream started).
 public enum PresenceState: Equatable, Sendable {
     case off
-    case library
+    case menu(DiscordPlace)
     /// [steamAppID] picks the game's cover on Steam's CDN; [startedAtMs] is the stream's start (epoch milliseconds).
     case streaming(game: String, startedAtMs: Int64, steamAppID: Int64?)
 }
 
-/// The texts the presence shows, in DELOS's language.
+/// Where in DELOS the player is, as Discord shows it outside a stream (`DiscordPlace`, DiscordPresenceSetting.kt; owner,
+/// 2026-12-20: what DELOS is doing and where). The raw value names the line's string (`discord_presence_<raw>`).
+public enum DiscordPlace: String, CaseIterable, Sendable {
+    case library, start, settings, pairing, setup
+}
+
+/// The texts the presence shows, in DELOS's language: each place's line and the stream's "via DELOS".
 public struct PresenceTexts: Equatable, Sendable {
-    public let library: String
+    public let places: [DiscordPlace: String]
     public let via: String
 
-    public init(library: String, via: String) {
-        self.library = library
+    public init(places: [DiscordPlace: String], via: String) {
+        self.places = places
         self.via = via
     }
 }
@@ -30,8 +37,8 @@ func presenceActivity(_ state: PresenceState, _ texts: PresenceTexts) -> [String
     switch state {
     case .off:
         return nil
-    case .library:
-        return ["type": 0, "details": texts.library, "assets": ["large_image": DiscordPresence.delosIcon, "large_text": "DELOS"]]
+    case let .menu(place):
+        return ["type": 0, "details": texts.places[place] ?? "", "assets": ["large_image": DiscordPresence.delosIcon, "large_text": "DELOS"]]
     case let .streaming(game, startedAtMs, steamAppID):
         let name = String(game.prefix(DiscordPresence.maxText))
         var assets: [String: Any] = ["large_image": steamAppID.map(DiscordPresence.steamCover) ?? DiscordPresence.delosIcon, "large_text": name]

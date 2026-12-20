@@ -961,7 +961,8 @@ public struct DelosRoot: View {
         default:
             nil
         }
-        return DiscordPresenceInput(enabled: appearance.discordPresence, stream: stream)
+        return DiscordPresenceInput(enabled: appearance.discordPresence, stream: stream,
+                                    place: DiscordPresenceFollower.place(navigator.current))
     }
     #endif
 

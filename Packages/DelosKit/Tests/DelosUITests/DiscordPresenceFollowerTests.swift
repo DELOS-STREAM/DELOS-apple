@@ -12,10 +12,22 @@ import Testing
         #expect(DiscordPresenceFollower.state(DiscordPresenceInput(enabled: false, stream: stream), startedAtMs: 5) == .off)
     }
 
-    @Test func theLibraryWithoutAStreamAndTheGameWhileStreaming() {
-        #expect(DiscordPresenceFollower.state(DiscordPresenceInput(enabled: true, stream: nil), startedAtMs: 5) == .library)
+    @Test func thePlaceWithoutAStreamAndTheGameWhileStreaming() {
+        #expect(DiscordPresenceFollower.state(DiscordPresenceInput(enabled: true, stream: nil, place: .settings), startedAtMs: 5)
+            == .menu(.settings))
         #expect(DiscordPresenceFollower.state(DiscordPresenceInput(enabled: true, stream: stream), startedAtMs: 5)
             == .streaming(game: "Elden Ring", startedAtMs: 5, steamAppID: 1_245_620))
+    }
+
+    @Test func eachKindOfScreenShowsItsPlace() {
+        #expect(DiscordPresenceFollower.place(.home(hostID: "pc")) == .library)
+        #expect(DiscordPresenceFollower.place(.start) == .start)
+        #expect(DiscordPresenceFollower.place(.devices) == .start)
+        #expect(DiscordPresenceFollower.place(.settings) == .settings)
+        #expect(DiscordPresenceFollower.place(.playStationSettings(ps5: true)) == .settings)
+        #expect(DiscordPresenceFollower.place(.pair) == .pairing)
+        #expect(DiscordPresenceFollower.place(.boot) == .setup)
+        #expect(DiscordPresenceFollower.place(.deviceBenchmark) == .setup)
     }
 }
 #endif

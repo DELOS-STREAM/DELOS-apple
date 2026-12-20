@@ -30413,61 +30413,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ukazuje na tvém profilu na Discordu hru, kterou streamuješ, její obal a jak dlouho hraješ, nebo že si prohlížíš knihovnu. Potřebuje aplikaci Discord na tomto počítači."
+            "value": "Ukazuje na tvém profilu na Discordu hru, kterou streamuješ, její obal a jak dlouho hraješ, nebo kde v aplikaci DELOS právě jsi. Potřebuje aplikaci Discord na tomto počítači."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt in deinem Discord-Profil das Spiel, das du streamst, sein Cover und wie lange du spielst, oder dass du deine Bibliothek durchsuchst. Braucht die Discord-App auf diesem Computer."
+            "value": "Zeigt in deinem Discord-Profil das Spiel, das du streamst, sein Cover und wie lange du spielst, oder wo du gerade in DELOS bist. Braucht die Discord-App auf diesem Computer."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows on your Discord profile the game you are streaming, its cover and how long you have played, or that you are browsing your library. Needs the Discord app on this computer."
+            "value": "Shows on your Discord profile the game you are streaming, its cover and how long you have played, or where you are in DELOS. Needs the Discord app on this computer."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra en tu perfil de Discord el juego que estás transmitiendo, su portada y cuánto tiempo llevas jugando, o que estás viendo tu biblioteca. Necesita la app de Discord en este ordenador."
+            "value": "Muestra en tu perfil de Discord el juego que estás transmitiendo, su portada y cuánto tiempo llevas jugando, o en qué parte de DELOS estás. Necesita la app de Discord en este ordenador."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche sur ton profil Discord le jeu que tu streames, sa jaquette et depuis combien de temps tu joues, ou que tu parcours ta bibliothèque. Nécessite l’application Discord sur cet ordinateur."
+            "value": "Affiche sur ton profil Discord le jeu que tu streames, sa jaquette et depuis combien de temps tu joues, ou où tu te trouves dans DELOS. Nécessite l’application Discord sur cet ordinateur."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ストリーミング中のゲーム、カバー、プレイ時間、またはライブラリを見ていることをDiscordのプロフィールに表示します。このコンピューターにDiscordアプリが必要です。"
+            "value": "ストリーミング中のゲーム、カバー、プレイ時間、またはDELOSで今いる場所をDiscordのプロフィールに表示します。このコンピューターにDiscordアプリが必要です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "스트리밍 중인 게임과 커버, 플레이 시간, 또는 라이브러리를 둘러보는 중임을 Discord 프로필에 표시해요. 이 컴퓨터에 Discord 앱이 필요해요."
+            "value": "스트리밍 중인 게임과 커버, 플레이 시간, 또는 DELOS에서 지금 있는 곳을 Discord 프로필에 표시해요. 이 컴퓨터에 Discord 앱이 필요해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra no seu perfil do Discord o jogo que você está transmitindo, a capa e há quanto tempo está jogando, ou que está vendo a biblioteca. Precisa do app do Discord neste computador."
+            "value": "Mostra no seu perfil do Discord o jogo que você está transmitindo, a capa e há quanto tempo está jogando, ou em que parte do DELOS você está. Precisa do app do Discord neste computador."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показує у твоєму профілі Discord гру, яку ти стрімиш, її обкладинку і скільки ти граєш, або що ти переглядаєш бібліотеку. Потрібен застосунок Discord на цьому комп’ютері."
+            "value": "Показує у твоєму профілі Discord гру, яку ти стрімиш, її обкладинку і скільки ти граєш, або де ти зараз у DELOS. Потрібен застосунок Discord на цьому комп’ютері."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在你的 Discord 个人资料中显示正在串流的游戏、封面和已玩时长，或显示你正在浏览游戏库。需要这台电脑上有 Discord 应用。"
+            "value": "在你的 Discord 个人资料中显示正在串流的游戏、封面和已玩时长，或显示你在 DELOS 中的位置。需要这台电脑上有 Discord 应用。"
           }
         }
       }
@@ -30533,6 +30533,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在浏览游戏库"
+          }
+        }
+      }
+    },
+    "discord_presence_pairing": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páruje zařízení"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppelt ein Gerät"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing a device"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emparejando un dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Associe un appareil"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイスをペアリング中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 페어링 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pareando um dispositivo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Створює пару з пристроєм"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在配对设备"
+          }
+        }
+      }
+    },
+    "discord_presence_settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ladí nastavení"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passt die Einstellungen an"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjusting the settings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustando la configuración"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Règle les paramètres"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定を調整中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 조정 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustando as configurações"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштовує параметри"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在调整设置"
+          }
+        }
+      }
+    },
+    "discord_presence_setup": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nastavuje aplikaci DELOS"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richtet DELOS ein"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setting up DELOS"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurando DELOS"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure DELOS"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOSをセットアップ中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS 설정 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurando o DELOS"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштовує DELOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在设置 DELOS"
+          }
+        }
+      }
+    },
+    "discord_presence_start": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vybírá, kde hrát"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wählt, wo gespielt wird"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choosing where to play"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eligiendo dónde jugar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisit où jouer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレイする場所を選択中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플레이할 곳 고르는 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhendo onde jogar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обирає, де грати"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在选择在哪里玩"
           }
         }
       }

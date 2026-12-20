@@ -7,7 +7,7 @@ import Testing
 /// What DELOS for Apple shows on Discord on the Mac (DELOS-private#9; DiscordPresenceTest.kt of DELOS for Linux): "Playing
 /// <game> · via DELOS", its cover and time, or the library.
 @Suite struct DiscordPresenceTests {
-    private let texts = PresenceTexts(library: "Browsing the library", via: "via DELOS")
+    private let texts = PresenceTexts(places: Dictionary(uniqueKeysWithValues: DiscordPlace.allCases.map { ($0, $0.rawValue) }), via: "via DELOS")
 
     @Test func aStreamShowsTheGameItsSteamCoverAndTheTimeSinceItStarted() throws {
         let activity = try #require(presenceActivity(.streaming(game: "Elden Ring", startedAtMs: 1_700_000_000_123, steamAppID: 1_245_620), texts))
@@ -27,10 +27,11 @@ import Testing
         #expect(assets["small_image"] == nil)
     }
 
-    @Test func theLibraryHasNoGameAndOffClearsThePresence() throws {
-        let library = try #require(presenceActivity(.library, texts))
-        #expect(library["details"] as? String == "Browsing the library")
-        #expect(library["timestamps"] == nil)
+    @Test func outsideAStreamThePlaceShowsWithoutAGameAndOffClearsThePresence() throws {
+        let settings = try #require(presenceActivity(.menu(.settings), texts))
+        #expect(settings["details"] as? String == "settings")
+        #expect(settings["timestamps"] == nil)
+        #expect(settings["status_display_type"] == nil, "the member list reads DELOS, not the line")
         #expect(presenceActivity(.off, texts) == nil)
     }
 
