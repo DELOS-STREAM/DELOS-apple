@@ -90557,61 +90557,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klepnutím na Zpět pošli Guide, podržením otevři Task View ve Windows. Guide dál otevírá nabídku streamu."
+            "value": "Klepnutím na Zpět pošli Guide, podržením otevři Task View ve Windows. Menu streamu otevřou tlačítka menu streamu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tippe Zurück für Guide; halte es für Task View unter Windows. Guide öffnet weiter das Stream-Menü."
+            "value": "Tippe Zurück für Guide; halte es für Task View unter Windows. Das Stream-Menü öffnen die Stream-Menü-Tasten."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap Back for Guide; hold for Task View on Windows. Guide still opens the stream menu."
+            "value": "Tap Back for Guide; hold for Task View on Windows. The stream menu opens with the stream menu buttons."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca Atrás para Guide; mantenlo para Vista de tareas en Windows. Guide sigue abriendo el menú del stream."
+            "value": "Toca Atrás para Guide; mantenlo para Vista de tareas en Windows. El menú del stream se abre con los botones del menú del stream."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touche Retour pour Guide ; maintiens pour Vue des tâches sous Windows. Guide ouvre toujours le menu du stream."
+            "value": "Touche Retour pour Guide ; maintiens pour Vue des tâches sous Windows. Le menu du stream s’ouvre avec les boutons du menu du stream."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻るを短く押すとGuide、長押しでWindowsのタスクビューを開きます。Guideは引き続きストリームメニューを開きます。"
+            "value": "戻るを短く押すとGuide、長押しでWindowsのタスクビューを開きます。ストリームメニューはストリームメニューボタンで開きます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "뒤로를 짧게 누르면 Guide, 길게 누르면 Windows 작업 보기를 열어요. Guide는 계속 스트림 메뉴를 열어요."
+            "value": "뒤로를 짧게 누르면 Guide, 길게 누르면 Windows 작업 보기를 열어요. 스트림 메뉴는 스트림 메뉴 버튼으로 열어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em Voltar para Guide; segure para a Visão de Tarefas no Windows. Guide ainda abre o menu do stream."
+            "value": "Toque em Voltar para Guide; segure para a Visão de Tarefas no Windows. O menu do stream abre com os botões do menu do stream."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Натисни Назад для Guide, утримуй для подання завдань Windows. Guide і далі відкриває меню стриму."
+            "value": "Натисни Назад для Guide, утримуй для подання завдань Windows. Меню стриму відкривають кнопки меню стриму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "短按返回发送 Guide，长按打开 Windows 任务视图。Guide 仍打开串流菜单。"
+            "value": "短按返回发送 Guide，长按打开 Windows 任务视图。串流菜单通过串流菜单按键打开。"
           }
         }
       }
