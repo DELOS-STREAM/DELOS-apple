@@ -2005,7 +2005,8 @@ background's base gradient fades to 12 % and repaints at 30 Hz. With Match the a
 takes the game's three colors (`GameColors.dominant`, Android's `dominantHues` with a port of material-color-utilities'
 CAM16/HCT; from the cover, the game background's while the cover's are unknown), smoothed per frame
 (`BackdropTints`). An animated hero plays over its still render (`HeroLive`, see [Animated artwork](#animated-artwork)).
-Not ported: the vignette, and Android's Material You path.
+The vignette (`Vignette`, Android `Backdrop.kt:286 · drawVignette`) lies over every background: transparent to 55 % of a
+120 % × 90 % ellipse centred at 50 % / 40 %, the theme's scrim at its edge. Not ported: Android's Material You path.
 
 ## Settings
 

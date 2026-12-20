@@ -78,6 +78,7 @@ struct Backdrop: View {
                     .modifier(OverviewDepth(reduced: reduced))
             }
             .overlay { animated(gameColors: gameColors, pending: pending, heroActive: heroOn).modifier(OverviewDepth(reduced: reduced)) }
+            .overlay { Vignette(scrim: colors.scrim.color) }
             .clipped()
             .ignoresSafeArea()
     }
@@ -238,6 +239,28 @@ private struct OverviewDepth: ViewModifier {
         content
             .scaleEffect(OverviewMotion.heroZoom(scroll))
             .offset(y: stage.px(OverviewMotion.heroDrift(scroll)))
+    }
+}
+
+/// The vignette over every background: radial-gradient(120% 90% at 50% 40%, transparent 55%, scrim 100%).
+/// Port of Android `ui/Backdrop.kt:286 · drawVignette` (same centre, radii and stops), drawn last as on Android (`Backdrop.kt:175`).
+private struct Vignette: View {
+    let scrim: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width * 0.5, y: size.height * 0.4)
+            let rx = size.width * 1.2
+            let ry = size.height * 0.9
+            // An ellipse: a circle of radius rx scaled vertically by ry / rx around the centre
+            context.translateBy(x: center.x, y: center.y)
+            context.scaleBy(x: 1, y: ry / rx)
+            let gradient = Gradient(stops: [.init(color: scrim.opacity(0), location: 0.55), .init(color: scrim, location: 1)])
+            let r = rx * 2
+            context.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)),
+                         with: .radialGradient(gradient, center: .zero, startRadius: 0, endRadius: rx))
+        }
+        .allowsHitTesting(false)
     }
 }
 
