@@ -610,5 +610,17 @@
     "pt-BR": "Linhas, listas e menus que continuam além da borda ficam suavemente desfocados ao sumir. Sempre desativado no Modo de Pouca Energia, com Animações em Reduzidas ou com Reduzir Movimento do sistema ativado.",
     "uk": "Рядки, списки й меню, що тягнуться за свій край, м’яко розмиваються, зникаючи. Завжди вимкнено в режимі низького живлення, коли анімації «Зменшені» або увімкнено системне зменшення руху.",
     "zh-Hans": "延伸到边缘之外的行、列表和菜单在淡出时会柔和地变模糊。在低电量模式下、动画设为“减弱”时或开启系统的“减弱动态效果”时始终关闭。"
+  },
+  "settings_native_update_check_description_mac": {
+    "en": "Asks github.com for the latest DELOS release at every start and every 15 minutes while DELOS is open (never during a stream), and offers it here. GitHub sees this device’s IP address; nothing else is sent. Off: no request at all.",
+    "cs": "Při každém spuštění a každých 15 minut, dokud je aplikace DELOS otevřená (nikdy během streamu), se zeptá github.com na nejnovější vydání a nabídne ho tady. GitHub vidí IP adresu tohoto zařízení, nic dalšího se neposílá. Vypnuto: žádný požadavek.",
+    "de": "Fragt bei jedem Start und alle 15 Minuten, solange DELOS geöffnet ist (nie während eines Streams), bei github.com nach der neuesten DELOS-Version und bietet sie hier an. GitHub sieht die IP-Adresse dieses Geräts, sonst wird nichts gesendet. Aus: keine Anfrage.",
+    "es": "Pregunta a github.com por la última versión de DELOS en cada inicio y cada 15 minutos mientras DELOS está abierto (nunca durante un stream), y la ofrece aquí. GitHub ve la dirección IP de este dispositivo; no se envía nada más. Desactivado: ninguna solicitud.",
+    "fr": "Interroge github.com à chaque démarrage et toutes les 15 minutes tant que DELOS est ouvert (jamais pendant un stream) pour connaître la dernière version de DELOS et la propose ici. GitHub voit l’adresse IP de cet appareil ; rien d’autre n’est envoyé. Désactivé : aucune requête.",
+    "ja": "起動するたびと、DELOS を開いている間は 15 分ごとに (ストリーム中は除く) github.com に DELOS の最新リリースを問い合わせ、ここで知らせます。GitHub にはこの端末の IP アドレスが見えます。ほかには何も送信しません。オフ: リクエストは一切しません。",
+    "ko": "시작할 때마다, 그리고 DELOS가 열려 있는 동안 15분마다 (스트림 중에는 제외) github.com에 DELOS 최신 릴리스를 물어보고 여기에 알려요. GitHub는 이 기기의 IP 주소를 볼 수 있고, 그 밖에는 아무것도 보내지 않아요. 끄면 요청을 전혀 보내지 않아요.",
+    "pt-BR": "Consulta o github.com sobre a versão mais recente do DELOS a cada início e a cada 15 minutos enquanto o DELOS está aberto (nunca durante um stream), e a oferece aqui. O GitHub vê o endereço IP deste dispositivo; nada mais é enviado. Desativado: nenhuma solicitação.",
+    "uk": "Під час кожного запуску й кожні 15 хвилин, поки DELOS відкрито (ніколи під час стриму), запитує github.com про останню версію DELOS і пропонує її тут. GitHub бачить IP-адресу цього пристрою, більше нічого не надсилається. Вимкнено: жодних запитів.",
+    "zh-Hans": "每次启动时，以及 DELOS 打开期间每 15 分钟（串流时除外）向 github.com 询问 DELOS 的最新版本，并在这里提示。GitHub 能看到这台设备的 IP 地址，不会发送其他任何内容。关闭：完全不发出请求。"
   }
 }

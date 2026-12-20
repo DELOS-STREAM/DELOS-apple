@@ -58,6 +58,7 @@ final class ShellRouter {
         if let sideMenu { return sideMenu }
         if layers.isOpen { return layers.focus }
         if let card = problemCard() { return card }
+        if let card = updateCard() { return card }
         return navigator.screenModal
     }
 
@@ -65,12 +66,16 @@ final class ShellRouter {
     @ObservationIgnored var problemCard: () -> FocusModel? = { nil }
     /// Dismiss of the problem card (B wherever the focus is while it shows).
     @ObservationIgnored var dismissProblem: () -> Void = {}
+    /// The update card's focus while it shows (DELOS for Mac, ``MacUpdateHost``): it has the commands then, after the problem card.
+    @ObservationIgnored var updateCard: () -> FocusModel? = { nil }
+    /// B on the update card (Shell.kt `updateBack`): Later, or Cancel while downloading.
+    @ObservationIgnored var updateBack: () -> Void = {}
 
     /// Whether Menu is ours: something is open, or there is a screen to go back to. At the first screen it is the system's
     /// (tvOS: Home).
     var handlesExit: Bool {
         sideMenu != nil || layers.isOpen || navigator.screenModal != nil || navigator.canGoBack || actions.connection.isActive
-            || problemCard() != nil
+            || problemCard() != nil || updateCard() != nil
     }
 
     private func activate(_ cue: Cue?, _ run: () -> Bool) {
@@ -224,6 +229,20 @@ final class ShellRouter {
             case .back:
                 feedback?.play(.back)
                 dismissProblem()
+            case .accept: activate(card.acceptCue) { card.handle(.accept) }
+            case .up, .down, .left, .right: if card.handle(command) { feedback?.play(.move) }
+            case .menu where navigator.current.hasSideMenu: openSideMenu()
+            case .toastAction: toasts.runAction()
+            case .menu, .options, .previousTab, .nextTab, .previousSubTab, .nextSubTab, .mute: break
+            }
+            return
+        }
+        if let card = updateCard() {
+            // The update card has the commands while it shows (Shell.kt:811): B is Later, or Cancel while downloading
+            switch command {
+            case .back:
+                feedback?.play(.back)
+                updateBack()
             case .accept: activate(card.acceptCue) { card.handle(.accept) }
             case .up, .down, .left, .right: if card.handle(command) { feedback?.play(.move) }
             case .menu where navigator.current.hasSideMenu: openSideMenu()

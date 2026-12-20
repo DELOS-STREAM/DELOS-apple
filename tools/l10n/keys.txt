@@ -2262,3 +2262,28 @@ hint_guide_handheld
 hint_guide_pc
 hint_ps_press_ps
 hint_ps_press_guide
+
+# The in-app update of DELOS for Mac: the offer card (with DELOS for Linux's sentences: it also installs and starts again) and
+# Settings → About → Updates (MacUpdates.swift); update_card_percent and settings_native_section_updates are listed above
+update_card_title
+update_card_downloading
+update_card_update
+update_card_later
+update_card_cancel
+update_card_retry
+update_card_failed_download
+update_card_failed_checksum
+update_card_question_desktop
+update_card_installing_desktop
+update_card_failed_install_desktop
+settings_native_update_check_title
+settings_native_update_now_title
+settings_native_update_now_description
+settings_native_update_now_value
+settings_native_update_checking
+settings_native_update_result_current
+settings_native_update_result_available
+settings_native_update_result_network
+settings_native_update_result_failed
+settings_native_update_result_disabled
+settings_native_update_result_debug

@@ -1064,6 +1064,10 @@ public struct DelosRoot: View {
                                 feedback: feedback)
                         },
                         onDismiss: { ProblemOffers.shared.dismiss() })
+                    #if os(macOS)
+                    // A newer DELOS for Mac: the update card after the problem card, its checks and its commands (MacUpdates.swift)
+                    MacUpdateHost(router: router)
+                    #endif
                     // Downloading artwork or looking up metadata: above the button hints on every screen (`ArtworkProgressBar`)
                     ShellProgressPill(shown: ShellProgress.shown(
                         artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))

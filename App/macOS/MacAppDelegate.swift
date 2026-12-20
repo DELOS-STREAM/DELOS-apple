@@ -10,6 +10,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     private var keyMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // The in-app update (Sparkle behind DELOS's own card; SparkleUpdates.swift)
+        MacUpdates.shared.engine = SparkleUpdates()
         // The game keyboard (GameController) reads the keys itself; AppKit would beep for each one nobody handles.
         // Keys with Command, Control or Option (menu shortcuts, Full Keyboard Access, VoiceOver commands), keys typed
         // into a text field and keys for a sheet or panel are left alone.

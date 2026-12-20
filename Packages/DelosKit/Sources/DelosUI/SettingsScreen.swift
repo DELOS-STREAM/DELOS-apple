@@ -65,6 +65,9 @@ struct SettingsScreen: View {
     @State private var diagnosticLogs = DiagLog.isEnabled
     #if os(macOS)
     @State private var macLanguageSelection = MacAppLanguageSetting().selected
+    /// "Check for updates" (device-wide, ``UpdateStore``) and the answer of the last Check now (NativeSettings.kt:527-528).
+    @State private var updatesOn = MacUpdates.shared.store.enabled
+    @State private var updateStatus: String?
     #endif
     private let store = StreamSettingsStore()
     private let appearances = AppearanceStore()
@@ -127,7 +130,16 @@ struct SettingsScreen: View {
     private func shellRows(for tab: SettingsTab) -> [SettingRow] {
         form.nativeRows(tab) + DeviceBenchmarkSetting.rows(tab, offered: form.device.upscaler) + startupSetting.rows(tab)
             + DevicesSetting.rows(tab) + coversForm.rows(tab)
-            + AboutSetting.rows(tab, diagnosticLogs: diagnosticLogs, hintsReset: hintsReset) + GameDataSetting.rows(tab)
+            + AboutSetting.rows(tab, diagnosticLogs: diagnosticLogs, hintsReset: hintsReset) + updateRows(for: tab) + GameDataSetting.rows(tab)
+    }
+
+    /// About > Updates: DELOS for Mac only (iPhone, iPad and Apple TV update through the App Store and TestFlight).
+    private func updateRows(for tab: SettingsTab) -> [SettingRow] {
+        #if os(macOS)
+        UpdateSetting.rows(tab, enabled: updatesOn, status: updateStatus)
+        #else
+        []
+        #endif
     }
 
     /// The verdict the rows show: this device's GPU for these settings, testing while their benchmark runs.
@@ -480,6 +492,11 @@ struct SettingsScreen: View {
             FirstUseHintStore.resetAll()
             hintsReset = true
         case AboutSetting.deviceID: go { navigator.push(.deviceDetails, focus: DeviceDetailsPage.okID) }
+        #if os(macOS)
+        case UpdateSetting.nowID:
+            updateStatus = L("settings_native_update_checking")
+            Task { updateStatus = UpdateSetting.resultText(await MacUpdates.shared.checkNow()) }
+        #endif
         case DeviceBenchmarkSetting.id: actions.openDeviceBenchmark()
         case DebugInfoSetting.id: go { navigator.push(.debugInfo) }
         case AboutSetting.basedID, AboutSetting.versionID, CoversForm.choose: return
@@ -588,6 +605,11 @@ struct SettingsScreen: View {
         #if os(macOS)
         case AppLanguageSetting.id:
             return chooseMacLanguage(macLanguageSelection + direction)
+        case UpdateSetting.checkID:
+            updatesOn.toggle()
+            MacUpdates.shared.store.enabled = updatesOn
+            updateStatus = nil
+            return true
         #endif
         case CoversForm.automaticID:
             actions.artwork.automatic.toggle()

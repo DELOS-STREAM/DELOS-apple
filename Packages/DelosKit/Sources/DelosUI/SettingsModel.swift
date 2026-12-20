@@ -1289,7 +1289,8 @@ enum DevicesSetting {
 
 /// About → Delos rows: version, attribution, the device's details (``DeviceDetailsScreen``) and replaying the welcome film without
 /// changing profiles or paired PCs, then About → Diagnostics: Keep diagnostic logs (device-wide, docs/DIAGNOSTICS.md).
-/// Android's update rows are left out: an App Store app does not update itself (App Review guideline 2.5.2).
+/// Android's update rows exist on the Mac only (``UpdateSetting``, MacUpdates.swift): an App Store app does not update itself (App
+/// Review guideline 2.5.2), and DELOS for Mac comes as a disk image from GitHub.
 enum AboutSetting {
     static let versionID = "about_version"
     static let basedID = "about_based"
