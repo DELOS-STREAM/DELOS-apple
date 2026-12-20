@@ -217,7 +217,7 @@ final class StreamController {
     var touchSensitivityOn = false
     var videoZoom = VideoZoom()
     @ObservationIgnored private var swipe = MenuSwipe()
-    /// How the stream menu opens besides a tap of Home (the profile's `ui_stream_menu_buttons` and `ui_stream_menu_swipe`).
+    /// How the stream menu opens (the profile's `ui_stream_menu_buttons` and `ui_stream_menu_swipe`).
     @ObservationIgnored private let menuButtons: Set<ShortcutButton>
     @ObservationIgnored private let menuSwipe: Bool
     /// The profile's controller, keyboard and mouse settings for the stream's input (the More page's gyro smoothing changes it).
@@ -659,7 +659,7 @@ final class StreamController {
         now.timeIntervalSince(menuOpenedAt) >= Self.menuGrace
     }
 
-    /// Recorded buttons toggle the armed menu; Home taps and Escape holds only open it (StreamMenu.kt:83-86).
+    /// The stream menu buttons toggle the armed menu; Escape holds only open it (StreamMenu.kt:83-86).
     func toggleMenuShortcut(at now: Date = .now) {
         if menuOpen {
             guard menuIsArmed(at: now) else { return }

@@ -10,8 +10,8 @@ import UIKit
 /// connects, the video full screen with the controllers, keyboard, mouse and touch going to the PC, a minimal stream
 /// menu (Resume, Overlay, Disconnect, Quit app), the statistics panel and the result overlay when the stream failed.
 ///
-/// The stream menu opens with a tap of a controller's Home button (a hold is Guide on the PC, ``GuideTapHold``), with the
-/// buttons the profile recorded (``MenuShortcut``, none by default), and with a swipe up from the band above the bottom
+/// The stream menu opens with the controller buttons of the profile pressed together (``MenuShortcut``, Select + Start by
+/// default; Home is Guide on the PC, ``GuideTapHold``), and with a swipe up from the band above the bottom
 /// edge of the touch screen (``StreamMenuSwipe``, unless the profile turned it off).
 struct StreamScreen: View {
     let hostID: String

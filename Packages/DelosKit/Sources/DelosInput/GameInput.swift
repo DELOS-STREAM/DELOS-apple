@@ -44,9 +44,9 @@ extension StreamSession: StreamInputSink {}
 /// rumble, trigger rumble, the light, the battery, the touchpad and the motion sensors. Its state is sent whenever an
 /// element changes, through the stick dead zone and flipped face buttons of ``ControllerOptions``. The system gestures of
 /// the controllers' buttons (the Home button's Game Center overlay and the system's games overlay, a held Share button's
-/// screenshot) are off while the input runs, so the stream gets those buttons. A tap of Home opens the stream menu and
-/// sends nothing to the PC; a hold of Home (``GuideTapHold``) is Guide on the PC. The buttons and keys the player recorded
-/// (``MenuShortcut``, none by default) open the menu too, and so does a quick double Start held the second time; a held
+/// screenshot) are off while the input runs, so the stream gets those buttons. Home is Guide on the PC from the press
+/// (``GuideTapHold``, DELOS-android#320) and never opens the stream menu. The stream menu buttons pressed together
+/// (``MenuShortcut``, Select + Start by default) open the menu, and so does a quick double Start held the second time; a held
 /// Start (¾ s) toggles the mouse emulation (``MouseEmulation``). While ``paused`` (the menu is open) nothing is sent and
 /// every held control is released at the host.
 ///
@@ -164,11 +164,9 @@ public final class GameInput {
         let number: UInt8
         let haptics: ControllerHaptics
         var announced = false
-        /// Home's tap or hold, whether it is down now, and the timer of its hold.
+        /// Home as Guide on the PC, and whether it is down now.
         var guide = GuideTapHold()
         var homeDown = false
-        var homeDownAt: Int64 = 0
-        var guideTimer: Task<Void, Never>?
         var windowsBack = WindowsBackGesture()
         var backDown = false
         var backTimer: Task<Void, Never>?
@@ -204,10 +202,8 @@ public final class GameInput {
             haptics = ControllerHaptics(controller: controller)
         }
 
-        /// Forgets Home's and Start's presses and Home's timer.
+        /// Forgets Home's and Start's presses and Back's timers.
         func forgetGestures() {
-            guideTimer?.cancel()
-            guideTimer = nil
             guide.reset()
             backTimer?.cancel()
             backTimer = nil
@@ -229,7 +225,7 @@ public final class GameInput {
     /// - Parameters:
     ///   - menuButtons: the stream menu's own combination of controller buttons and keys (``MenuShortcut``).
     ///   - options: the controller, keyboard and mouse settings of the profile.
-    ///   - onMenu: the stream menu is asked for (a tap of Home, the recorded buttons, ``MenuKeyShortcut`` on a keyboard).
+    ///   - onMenu: the stream menu is asked for (the stream menu buttons, ``MenuKeyShortcut`` on a keyboard).
     ///   - escapeHold: how long Escape is held to open the menu.
     public init(
         sink: any StreamInputSink, menuButtons: Set<ShortcutButton> = [], options: ControllerOptions = ControllerOptions(),
@@ -267,8 +263,8 @@ public final class GameInput {
 
     /// While set (the Delos full keyboard is up) the controllers drive it instead of the PC (`setInputSuspended` of
     /// DELOS for Android's `ControllerHandler`): every reading goes here as the controller's previous and new snapshot,
-    /// and the PC's controllers get a neutral state, so what was held comes up there. The stream menu's shortcut and a tap
-    /// of Home still open the menu (Android checks them before the keyboard); Guide, Start's hold and the mouse emulation
+    /// and the PC's controllers get a neutral state, so what was held comes up there. The stream menu's shortcut still
+    /// opens the menu (Android checks it before the keyboard); Guide, Start's hold and the mouse emulation
     /// do nothing meanwhile. Setting it to nil gives the controllers back, again from a neutral state.
     public var padCapture: (@MainActor (_ old: GamepadSnapshot, _ new: GamepadSnapshot) -> Void)? {
         didSet {
@@ -707,9 +703,9 @@ public final class GameInput {
             windowsBack(snapshot.options && !swallowed.contains(.select), on: pad, id: id)
             state.buttons.remove(.back)
         }
-        // Home reaches the PC only as Guide, once it was held
+        // Home reaches the PC as Guide from the press (GuideTapHold), the Windows Back tap as a Guide pulse
         state.buttons.remove(.special)
-        if pad.guide.isGuideDown || pad.guidePulse || (options.backGameBar && pad.homeDown) {
+        if pad.guide.isGuideDown || pad.guidePulse {
             state.buttons.insert(.special)
         }
         state.buttons = pad.combos.apply(state.buttons, now: clock())
@@ -756,36 +752,18 @@ public final class GameInput {
         return shortcut.update(all)
     }
 
-    /// Home went down or up: a press starts the hold timer, a release before it is a tap (the menu), a release after it
-    /// lets go of Guide. A press while the menu is open (or the loader) belongs to no tap or hold.
+    /// Home went down or up: Guide on the PC from the press, a short one too, released with the button (`ControllerHandler`
+    /// of DELOS for Android, DELOS-android#320). A press while the menu is open (or the loader) is no Guide.
     private func home(_ down: Bool, on pad: Pad, id: ObjectIdentifier) {
         guard down != pad.homeDown else { return }
         pad.homeDown = down
         Self.logger.info("home \(down ? "down" : "up", privacy: .public)")
-        if options.backGameBar {
-            if down { pad.homeDownAt = clock() }
-            if !down, !paused, clock() - pad.homeDownAt < GuideTapHold.holdMilliseconds { onMenu() }
-            return
-        }
         if down {
-            guard !paused, pad.guide.onDown(clock()) else { return }
-            pad.guideTimer = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(GuideTapHold.holdMilliseconds)) } catch { return }
-                self?.homeHeld(id)
-            }
+            guard !paused else { return }
+            _ = pad.guide.pressGuide(clock())
         } else {
-            pad.guideTimer?.cancel()
-            pad.guideTimer = nil
-            if pad.guide.onUp() == .tapMenu { onMenu() }
+            _ = pad.guide.onUp()
         }
-    }
-
-    /// The hold time of Home passed: Guide goes down on the PC while the button stays down.
-    private func homeHeld(_ id: ObjectIdentifier) {
-        guard let pad = pads[id] else { return }
-        pad.guideTimer = nil
-        guard !paused, pad.guide.onHoldTimeout(clock()) == .guideDown else { return }
-        send(pad.last, from: id)
     }
 
     private func windowsBack(_ down: Bool, on pad: Pad, id: ObjectIdentifier) {

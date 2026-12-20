@@ -785,7 +785,7 @@ struct StreamSettingsForm: Equatable {
             id: Self.menuButtons, tab: .controls, section: L("settings_native_section_stream_menu"), icon: Symbols.streamMenuButtons,
             label: L("settings_native_menu_buttons_title"),
             value: .choice(label: label, options: [L("row_not_set"), L("settings_native_menu_buttons_record")], selected: buttons.isEmpty ? 0 : nil),
-            help: AppearanceForm.details(value: label, explanation: nil, about: L(settings.bool(.backGameBar) ? "settings_menu_buttons_guide_only_description" : "settings_native_menu_buttons_description")))
+            help: AppearanceForm.details(value: label, explanation: nil, about: L(settings.bool(.backGameBar) ? "settings_menu_buttons_windows_back_description" : "settings_native_menu_buttons_description")))
     }
 
     private var menuSwipeRow: SettingRow {

@@ -443,18 +443,6 @@
     "uk": "Екран",
     "zh-Hans": "显示"
   },
-  "tutorial_stream_buttons_body": {
-    "en": "While you play, press %1$@ together, then release the buttons to open the stream menu: keyboard, performance overlay, bitrate and more.",
-    "cs": "Během hraní stiskni %1$@ současně a pak tlačítka pusť, otevře se menu streamu: klávesnice, překryv výkonu, datový tok a další.",
-    "de": "Drücke beim Spielen %1$@ gleichzeitig und lass die Tasten dann los, um das Stream-Menü zu öffnen: Tastatur, Leistungsanzeige, Bitrate und mehr.",
-    "es": "Mientras juegas, pulsa %1$@ a la vez y suelta los botones para abrir el menú de la transmisión: teclado, superposición de rendimiento, tasa de bits y más.",
-    "fr": "Pendant que tu joues, appuie sur %1$@ ensemble, puis relâche les boutons pour ouvrir le menu du stream : clavier, overlay de performances, débit et plus.",
-    "ja": "プレイ中に %1$@ を同時に押してから離すと、ストリームメニューが開きます：キーボード、パフォーマンス表示、ビットレートなど。",
-    "ko": "플레이 중 %1$@을(를) 함께 눌렀다 떼면 스트림 메뉴가 열립니다: 키보드, 성능 오버레이, 비트레이트 등.",
-    "pt-BR": "Enquanto joga, pressione %1$@ juntos e solte os botões para abrir o menu da transmissão: teclado, sobreposição de desempenho, taxa de bits e mais.",
-    "uk": "Під час гри натисни %1$@ разом, а потім відпусти кнопки, щоб відкрити меню трансляції: клавіатура, накладка продуктивності, бітрейт тощо.",
-    "zh-Hans": "游戏时同时按下 %1$@，然后松开按键，即可打开串流菜单：键盘、性能叠加层、码率等。"
-  },
   "stats_overlay_audio_delay": {
     "en": "Audio delay",
     "cs": "Zpoždění zvuku",

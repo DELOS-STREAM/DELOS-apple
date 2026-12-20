@@ -23,8 +23,8 @@ public enum TutorialRun: Sendable, Hashable {
 
 /// The device the tutorial runs on (`TutorialPlan.kt:35`): a TV ([tv]), whether it has a touch screen and a keyboard or mouse, the
 /// controller kind ([pad]), whether the player has a system Back to press (a phone's gesture, a handheld's key: [deviceBack]; no Apple
-/// device has one), the Windows Back preference ([windowsBack]: Back is the Game Bar's, Guide alone opens the menu) and a TV's stream
-/// menu buttons ([menuButtons]).
+/// device has one), the Windows Back preference ([windowsBack]: Back is the Game Bar's, the stream menu buttons alone open the menu) and
+/// the stream menu buttons ([menuButtons], Select + Start unless the player recorded others or turned them off).
 struct TutorialDevice: Sendable, Hashable {
     var tv = false
     var touchscreen = true
@@ -34,7 +34,7 @@ struct TutorialDevice: Sendable, Hashable {
     var pad = PadKind.xbox
     var deviceBack = true
     var windowsBack = false
-    var menuButtons: Set<ShortcutButton> = []
+    var menuButtons: Set<ShortcutButton> = [.select, .start]
 }
 
 /// The five lessons, in their order, and the group their kicker names (`TutorialPlan.kt:48`).
@@ -118,7 +118,7 @@ enum WayOut: Sendable, Hashable {
 }
 
 /// How the input opens the stream menu (`TutorialPlan.kt:278`): the try's [glyphs] (alternatives of chords), the lesson's [body] ([arg]
-/// formats it and [action]), the first stream's hint ([hint]), a TV's buttons ([chord], held together and let go), whether Back is how
+/// formats it and [action]), the first stream's hint ([hint]), the stream menu buttons ([chord], held together and let go), whether Back is how
 /// ([backIsAction]: a remote's Back, a handheld's key, a phone's gesture) and a sentence appended to the body ([extra]).
 struct StreamControl: Sendable, Hashable {
     let glyphs: [[HintButton]]
@@ -131,7 +131,7 @@ struct StreamControl: Sendable, Hashable {
     var extra: String? = nil
 }
 
-/// How long a press must last to be a hold, as the stream times Guide (``GuideTapHold``): milliseconds (Android `TUTORIAL_HOLD_MS`).
+/// How long a press must last to be a hold (the Deck's L4), as ``GuideTapHold`` times it: milliseconds (Android `TUTORIAL_HOLD_MS`).
 let tutorialHoldMs = 500.0
 
 /// Uptime in milliseconds, the clock of the tutorial's holds (Android `SystemClock.uptimeMillis`).
@@ -222,33 +222,16 @@ enum TutorialPlan {
             return StreamControl(glyphs: [StreamMenuKeyboard.caps()], body: "tutorial_stream_body_keys", action: "tutorial_stream_try_keys",
                                  hint: "hint_stream_keys", arg: StreamMenuKeyboard.label())
         case .controller:
-            // A TV keeps Guide / Home: the stored chord, else nothing (no lesson that asks for a key the TV takes)
-            if device.tv {
-                return device.menuButtons.isEmpty ? nil
-                    // Android's text names its own TV system (Guide/Home belongs to Android on TV): the Apple text without it
-                    : StreamControl(glyphs: [], body: "tutorial_stream_buttons_body", action: "tutorial_stream_tv_try", hint: "hint_stream_chord",
-                                    chord: device.menuButtons)
-            }
-            switch device.pad {
-            case .deck:
+            // The Deck: L4 (Steam keeps its own Steam button)
+            if !device.tv, device.pad == .deck {
                 return StreamControl(glyphs: [[guide]], body: "tutorial_stream_body_deck", action: "tutorial_stream_try_deck", hint: "hint_stream_deck")
-            case .handheld where device.windowsBack:
-                return StreamControl(glyphs: [[guide]], body: "tutorial_stream_guide_only_body", action: "tutorial_stream_guide_only_try",
-                                     hint: "hint_stream_guide_only")
-            case .handheld:
-                return StreamControl(glyphs: [[padBack], [guide]], body: "tutorial_stream_body", action: "tutorial_stream_try",
-                                     hint: "hint_stream_hand", backIsAction: true)
-            case .playStation, .other, .xbox:
-                let (body, action, hint) = switch device.pad {
-                case .playStation: ("tutorial_stream_body_ps", "tutorial_stream_try_ps", "hint_stream_ps")
-                case .other: ("tutorial_stream_body_guide", "tutorial_stream_try_guide", "hint_stream_guide")
-                default: ("tutorial_stream_body_xbox", "tutorial_stream_try_xbox", "hint_stream_xbox")
-                }
-                // A pad on a phone or a handheld: the system's Back opens the menu too (not with the Windows Back preference)
-                let gesture = device.deviceBack && !device.windowsBack
-                return StreamControl(glyphs: [[guide]] + (gesture ? [[backKey]] : []), body: body, action: action, hint: hint,
-                                     backIsAction: gesture, extra: gesture ? "tutorial_stream_back_gesture" : nil)
             }
+            // Every other pad: the stream menu buttons held together (Guide is the PC's, DELOS-android#320), else nothing (no lesson
+            // that asks for a shortcut the player turned off); the device's Back opens it too (not with the Windows Back preference)
+            if device.menuButtons.isEmpty { return nil }
+            let back = !device.tv && (device.pad == .handheld || device.deviceBack) && !device.windowsBack
+            return StreamControl(glyphs: [], body: "tutorial_stream_chord_body", action: "tutorial_stream_chord_try", hint: "hint_stream_chord",
+                                 chord: device.menuButtons, backIsAction: back, extra: back ? "tutorial_stream_back_gesture" : nil)
         }
     }
 

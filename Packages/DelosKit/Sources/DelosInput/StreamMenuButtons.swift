@@ -150,8 +150,8 @@ public enum ShortcutButton: Sendable, Hashable, Comparable {
 }
 
 /// The stream menu's own button shortcut (`ButtonShortcut` of DELOS for Android): all of `buttons` held together, in any
-/// order, open the menu when the last of them is let go. None are set by default: a tap of Home opens the menu
-/// (``GuideTapHold``); the player records a combination in Settings → Controls.
+/// order, open the menu when the last of them is let go. Select + Start by default on every device (Home is Guide on the PC,
+/// ``GuideTapHold``, DELOS-android#320); the player records another combination or turns it off in Settings → Controls.
 ///
 /// Only the button that completes the shortcut is kept from the host, until it is released: the ones pressed before
 /// it already reached the game, so their release must reach it too, or the host would keep them pressed.

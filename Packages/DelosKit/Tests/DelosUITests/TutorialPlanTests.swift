@@ -71,14 +71,22 @@ import Testing
     }
 
     @Test func theStreamLessonAsksForTheControlTheDeviceHas() {
-        #expect(TutorialPlan.streamControl(.controller, odin)!.glyphs == [[TutorialPlan.padBack], [TutorialPlan.guide]])
-        #expect(TutorialPlan.streamControl(.controller, odin)!.backIsAction)
-        // The Windows Back preference keeps Back for the Game Bar: Guide alone
+        // A pad: the stream menu buttons together (Guide is the PC's, DELOS-android#320), and a handheld's Back
+        let selectStart: Set<ShortcutButton> = [.select, .start]
+        let handheld = TutorialPlan.streamControl(.controller, odin)!
+        #expect(handheld.chord == selectStart)
+        #expect(handheld.glyphs.allSatisfy { !$0.contains(TutorialPlan.guide) })
+        #expect(handheld.backIsAction)
+        // The Windows Back preference keeps Back for the Game Bar: the buttons alone
         var windows = odin
         windows.windowsBack = true
-        #expect(TutorialPlan.streamControl(.controller, windows)!.glyphs == [[TutorialPlan.guide]])
+        #expect(TutorialPlan.streamControl(.controller, windows)!.chord == selectStart)
         #expect(!TutorialPlan.streamControl(.controller, windows)!.backIsAction)
-        // A Steam Deck: L4 is its Guide; no system Back
+        // Buttons the player turned off: no lesson that asks for them
+        var off = odin
+        off.menuButtons = []
+        #expect(TutorialPlan.streamControl(.controller, off) == nil)
+        // A Steam Deck: L4 (its Steam button is Steam's); no system Back
         #expect(TutorialPlan.streamControl(.controller, deck)!.glyphs == [[TutorialPlan.guide]])
         // A TV: the stored chord, no Guide
         #expect(TutorialPlan.streamControl(.controller, tv)!.chord == tv.menuButtons)
@@ -88,10 +96,12 @@ import Testing
         #expect(remote.backIsAction)
         // A keyboard: Control-Shift-M (three caps in one chord)
         #expect(TutorialPlan.streamControl(.keyboard, desktop)!.glyphs.first?.count == 3)
-        // A pad on a phone: Guide, or the phone's Back gesture (one sentence more); on a computer, and on every Apple device, Guide alone
-        #expect(TutorialPlan.streamControl(.controller, phoneXbox)!.glyphs.count == 2)
-        #expect(TutorialPlan.streamControl(.controller, desktop)!.glyphs.count == 1)
-        #expect(TutorialPlan.streamControl(.controller, iPad)!.glyphs == [[TutorialPlan.guide]])
+        // A pad on a phone: the buttons, or the phone's Back gesture (one sentence more); on a computer, and on every Apple device,
+        // the buttons alone
+        #expect(TutorialPlan.streamControl(.controller, phoneXbox)!.backIsAction)
+        #expect(!TutorialPlan.streamControl(.controller, desktop)!.backIsAction)
+        #expect(TutorialPlan.streamControl(.controller, desktop)!.chord == selectStart)
+        #expect(TutorialPlan.streamControl(.controller, iPad)!.chord == selectStart)
         #expect(TutorialPlan.streamControl(.controller, iPad)!.extra == nil)
     }
 

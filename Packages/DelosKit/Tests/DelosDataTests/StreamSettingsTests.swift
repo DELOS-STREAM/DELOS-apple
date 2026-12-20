@@ -46,14 +46,10 @@ import Testing
         #expect(store.load(profile: "b").statisticsOverlay == .off)
     }
 
-    /// `ui_stream_menu_buttons` and `ui_stream_menu_swipe`: the device's default buttons (Select + Start on Apple TV, none
-    /// elsewhere) and the swipe on, both kept by the profile.
+    /// `ui_stream_menu_buttons` and `ui_stream_menu_swipe`: Select + Start by default on every device (Home is Guide on the
+    /// PC, DELOS-android#320) and the swipe on, both kept by the profile.
     @Test func theStreamMenuButtonsAndSwipeAreKeptByTheProfile() throws {
-        #if os(tvOS)
         #expect(StreamSettings().streamMenuButtons == ["select", "start"])
-        #else
-        #expect(StreamSettings().streamMenuButtons.isEmpty)
-        #endif
         #expect(StreamSettings().streamMenuSwipe)
         var s = StreamSettings()
         s.streamMenuButtons = ["l3", "r3"]

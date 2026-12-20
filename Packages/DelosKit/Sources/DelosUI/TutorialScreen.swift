@@ -418,7 +418,7 @@ struct TutorialScreen: View {
         }
     }
 
-    /// Guide went down or up: a tap opens the stream menu where Guide is the lesson's control; a hold would be Guide on the PC (the chip).
+    /// Guide (the Deck's L4) went down or up: a tap opens the stream menu where it is the lesson's control; a hold would be Guide on the PC.
     private func guide(_ down: Bool) {
         let state = flow.lesson
         if flow.lessonId == .stream, !flow.device.tv, flow.control?.glyphs.joined().contains(TutorialPlan.guide) == true {

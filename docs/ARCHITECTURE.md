@@ -1614,9 +1614,9 @@ the device supports them, followed by Create, Microphone where available, Gyro a
 sensitivities only while aim is on, and Gyro smoothing (`StreamMenuRoot.kt`, `pageFocusKeys`). Gyro smoothing has the
 same visibility and source-enabled state as Settings.
 
-Recorded button combinations open the menu or close it once its opening grace has passed. Home taps and Escape holds
-remain open-only. Buttons held when control returns from the menu stay swallowed until released, including Resume’s A
-and Back’s B; an unrelated stick update cannot send them to the game.
+The stream menu buttons open the menu or close it once its opening grace has passed. Escape holds remain open-only.
+Buttons held when control returns from the menu stay swallowed until released, including Resume’s A and Back’s B; an
+unrelated stick update cannot send them to the game.
 
 The Delos full keyboard (`FullKeyboard.kt` of Android) is a bar docked to the bottom with Android's 80 keys in six rows
 (`FullKeyboardKeys`), a gliding gold ring for the controller, a popup over a pressed character key, the A / B / L3 / X / Y
@@ -1626,15 +1626,14 @@ own key, a modifier held 300 ms stays latched (sticky modifiers on), Caps Lock i
 toggles a modifier's latch, B closes, L3 latches Shift, X and Y are Backspace and Space and repeat (350 / 100 ms), the D-pad
 (as a hat) and the left stick move the focus with the same repeat. While it is up, `GameInput.padCapture` gives it every
 controller reading instead of the PC (which gets a neutral controller, so what was held comes up), the stream menu's
-shortcut and a tap of Home still open the menu, `mouseSuspended` frees the pointer for the keys, and on Apple TV the Siri
+shortcut still opens the menu, `mouseSuspended` frees the pointer for the keys, and on Apple TV the Siri
 Remote's surface and click drive it (`SiriRemoteKeyboard`, Back closes it). Its keys reach the PC through
 `GameInput.sendVirtualKey`, with the modifiers its own keys and the hardware keyboard hold down; hiding it releases every
 key and latch.
 
-It opens with a tap of a controller's Home button: `GuideTapHold` decides each press, a release within 500 ms opens the
-menu and sends nothing to the PC, a press held for 500 ms becomes Guide on the PC at that moment, while the button is
-still down, and is released with it (`GameInput` runs the hold timer per controller; a press while the menu or the
-loader has the input belongs to no tap or hold). The Home button's system gestures (the games overlay) are off while the
+A controller's Home button is Guide on the PC from the press, a short press too, and is released with the button; it
+never opens the menu (`GuideTapHold.pressGuide`, owner 2026-12-20, DELOS-android#320; a press while the menu or the
+loader has the input is no Guide). The Home button's system gestures (the games overlay) are off while the
 stream runs, so the press reaches the app, unless the system keeps the button: on iOS, iPadOS and macOS 27 the per-app
 Home action of Settings → General → Game Controller must defer to the app first. `HomeButtonHint` (DelosInput) reads
 it through `GCControllerHomeButtonSettingsManager` when a controller with a Home button connects (on the interface or
@@ -1644,10 +1643,11 @@ on, Escape held with a keyboard, the buttons recorded in Controls; `StreamMenuWa
 page. A change of the settings to an action that lets Home reach the app takes the toast back. Older systems and tvOS,
 which has no such setting, never show it. The Siri Remote's Back button opens the menu when no game controller is
 connected; SwiftUI reports it only as the exit command, without its duration, so its hold cannot be Guide.
-Besides Home, the buttons and keys the profile recorded in Settings → Controls → Stream menu open it (`MenuShortcut`, one
+The menu opens with the stream menu buttons of Settings → Controls → Stream menu (`MenuShortcut`, one
 for every controller and the keyboard as Android's one `ButtonShortcut` takes every key event: held together in any
 order, the menu opens when the last is let go; only the button that completes the combination is kept from the PC, so
-every button the game saw go down also goes up; none by default). "Record buttons" opens a layer (`ButtonCaptureLayer`,
+every button the game saw go down also goes up; Select + Start by default on every device). "Record buttons" opens a
+layer (`ButtonCaptureLayer`,
 `MenuButtonCapture`) that takes every controller button and keyboard key until the ones held together are let go; ten
 seconds without a press, or a tap anywhere, end it unchanged. The D-pad, the arrow keys and a touchpad's click cannot be
 recorded; a key is stored as `key:` and its HID usage and named like Android's key code ("Ctrl left", "F5"). A quick
@@ -2104,8 +2104,8 @@ menu switch, only where something can vibrate: the device's own motor or a conne
 `DeviceHardware.interfaceHaptics`; an Apple TV with only the Siri Remote has neither). Under it, the Controls tab's
 Stream menu section (`StreamSettingsForm.streamMenuRows`, kept in the profile's `StreamSettings`) has Stream menu buttons
 ("Not set" or the recorded buttons such as "L3 + R3"; its list clears them or records new ones, and a step records; a
-profile that never chose has the device default, Android's `StreamMenuSettings.buttons`: Select + Start on Apple TV, whose
-system keeps the controller's Home button, none elsewhere, and clearing stores an empty list that keeps the shortcut off)
+profile that never chose has the default, Android's `StreamMenuSettings.buttons`: Select + Start on every device, since
+Home is Guide on the PC, and clearing stores an empty list that keeps the shortcut off)
 and Swipe up to open the menu (on by default). Both are the profile's on every stream: a console stream plays with its
 PlayStation settings but takes these two from the profile (`StreamScreen.streamSettings(profile:console:)`, as Android's
 `StreamMenu` reads them from the profile). An appearance change goes
@@ -2220,8 +2220,7 @@ Differences from Android, each from a limit of the platform:
 
 | Android | Apple | Why |
 |---|---|---|
-| Tap or hold Back or Guide for the stream menu and Guide | Guide only (`tutorial_stream_apple_body`, `tutorial_hold_apple_body`) | Apple's controllers report no Back button; a stream opens its menu with Guide |
-| Android TV: the stream menu's buttons, no Guide lessons | The same on Apple TV, and on iPhone and iPad whenever the stream menu's buttons are set (`tutorial_stream_buttons_body`) | The system keeps Home on Apple TV |
+| The stream menu buttons (Select + Start), or a tap of Back where the device has one | The stream menu buttons (`tutorial_stream_chord_body`); no lesson when they are turned off | Apple's controllers report no Back button; Guide is the PC's on every device |
 | Touch: swipe up or the phone's Back gesture | Swipe up from the bottom edge (`tutorial_stream_touch_apple_body`) | iOS has no Back gesture |
 | PlayStation buttons lesson (Select and Back stand in for the touchpad, Create and PS) | Left out | A PlayStation stream here sends Select as Create and has no tap-and-hold stand-ins |
 | A TV remote's colour keys | The Siri Remote skips the lessons for buttons it lacks (side menu, R1) | The Siri Remote has no colour keys or channel keys |
@@ -3040,7 +3039,7 @@ Top Shelf's App Group (`DELOS_APP_GROUP`). The Top Shelf extension has its own `
   the running stream, a launch failure, a failed stage, Try again, a lost connection and a graceful end, Disconnect,
   Quit app and a refused quit, leaving while connecting, who gets the controller commands), the failure texts against
   Android's rules, the PC's launch answers (470, 525, 599), the controller button flags, stick and trigger scaling,
-  controller numbers, Home's tap and hold, the recorded buttons and their recording, the keyboard table, the trackpad and
+  controller numbers, Home as Guide, the recorded buttons and their recording, the keyboard table, the trackpad and
   the swipe up, the decoder formats.
 - Settings without a screen (`swift test`): `StreamSettings` read leniently and clamped, stored per profile, copied to
   a new profile and removed with it; the bitrate default following the resolution and frame rate; the resolution, frame
@@ -3091,7 +3090,7 @@ Top Shelf's App Group (`DELOS_APP_GROUP`). The Top Shelf extension has its own `
 - A real stream: launch, resume and quit against a PC, start, video and audio with real data, input, rumble on a
   controller, the 120 Hz display path, latency and termination. The owner runs streams. Also untried: a mouse or trackpad
   on an iPad (the pointer lock, its refusal in Slide Over and Stage Manager, and `GCMouse`'s motion while locked), the
-  keyboard, the swipe up, Home's tap and hold and the recorded buttons on a device, and the Details of the result overlay opened.
+  keyboard, the swipe up, Home as Guide and the recorded buttons on a device, and the Details of the result overlay opened.
 - libopus on x86_64 (Intel Macs and simulators) was only compiled; the tests ran on arm64, where the NEON paths are
   used.
 - Pairing, the app list, box art, launch and quit against a real Sunshine, Apollo or Vibepollo host: the protocol is

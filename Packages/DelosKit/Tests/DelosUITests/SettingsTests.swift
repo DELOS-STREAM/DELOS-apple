@@ -194,9 +194,9 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(StreamSettingsForm.details(value: "x", explanation: nil, unavailable: false, about: "About.") == "About.")
     }
 
-    /// Settings → Controls → Stream menu (`nativeSettings` of DELOS for Android): the buttons ("Not set" by default, the list
+    /// Settings → Controls → Stream menu (`nativeSettings` of DELOS for Android): the buttons (Select + Start by default, the list
     /// clears them or records) and the swipe toggle, after the interface rows.
-    @Test func theStreamMenuRowsSayNotSetByDefaultAndShowTheRecordedButtons() throws {
+    @Test func theStreamMenuRowsShowSelectAndStartByDefaultAndTheRecordedButtons() throws {
         var form = StreamSettingsForm(settings: StreamSettings(), device: iPhone)
         let rows = form.streamMenuRows(.controls)
         #expect(rows.map(\.id) == ["ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar"])
@@ -204,7 +204,8 @@ private let iPhone = StreamDevice(pixelWidth: 1290, pixelHeight: 2796, maxFrames
         #expect(form.streamMenuRows(.stream).isEmpty)
         let buttons = try #require(rows.first)
         #expect(buttons.label == "Stream menu buttons")
-        #expect(buttons.value == .choice(label: "Not set", options: ["Not set", "Record buttons"], selected: 0))
+        // Select + Start by default on every device (Home is Guide on the PC, DELOS-android#320)
+        #expect(buttons.value == .choice(label: "Start + Select", options: ["Not set", "Record buttons"], selected: nil))
         #expect(buttons.help == L("settings_native_menu_buttons_description"))
         form.setMenuButtons([.r3, .l3])
         #expect(form.settings.streamMenuButtons == ["l3", "r3"])

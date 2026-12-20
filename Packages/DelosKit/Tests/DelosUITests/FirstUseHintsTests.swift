@@ -281,8 +281,8 @@ import Testing
     @Test func everyTokenInTheHintAndLessonTextsIsKnown() {
         // Every {TOKEN} of the tutorial's and the hints' strings is a glyph (a stray token would show as written)
         let keys = ["hint_home_pad", "hint_home_ps", "hint_home_keys", "hint_home_remote", "hint_game_info_pad", "hint_game_info_keys",
-                    "hint_game_info_remote", "hint_stream_xbox", "hint_stream_remote", "hint_guide_xbox", "tutorial_move_body_pad",
-                    "tutorial_back_body", "tutorial_info_body_pad", "tutorial_stream_body_xbox", "tutorial_stream_body_remote"]
+                    "hint_game_info_remote", "hint_stream_remote", "hint_guide_pc", "tutorial_move_body_pad",
+                    "tutorial_back_body", "tutorial_info_body_pad", "tutorial_stream_body_remote"]
         for key in keys {
             #expect(!GlyphText.parse(L(key)).contains { if case .plain(let s) = $0 { s.contains("{") } else { false } }, "\(key)")
         }

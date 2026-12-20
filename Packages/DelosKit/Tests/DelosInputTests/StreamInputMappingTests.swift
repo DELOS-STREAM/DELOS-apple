@@ -222,91 +222,43 @@ import Testing
     }
 }
 
-/// A tap of Home opens the stream menu, a hold of half a second is Guide (`GuideTapHoldTest` of DELOS for Android), driven
-/// by a fake clock.
+/// Home is Guide on the PC from the press and never opens the stream menu (`GuideTapHoldTest` of DELOS for Android,
+/// DELOS-android#320), driven by a fake clock.
 @Suite struct GuideTapHoldTests {
     /// The gesture with a fake clock: milliseconds since the test started.
     private final class Clock {
         var now: Int64 = 1_000
         var g = GuideTapHold()
         func advance(_ ms: Int64) { now += ms }
-        func down() -> Bool { g.onDown(now) }
-        func timeout() -> GuideTapHold.Action { g.onHoldTimeout(now) }
+        func down() -> Bool { g.pressGuide(now) }
         func up() -> GuideTapHold.Action { g.onUp() }
         func reset() -> Bool { g.reset() }
     }
 
     private let c = Clock()
-    private let hold = GuideTapHold.holdMilliseconds
 
-    @Test func aTapOpensTheMenuOnReleaseAndSendsNoGuide() {
-        #expect(c.down(), "the first down starts the hold timer")
-        c.advance(120)
-        #expect(c.up() == .tapMenu)
-        #expect(!c.g.isGuideDown)
-    }
-
-    @Test func aHoldPressesGuideWhileHeldAndReleasesItOnUp() {
-        _ = c.down()
-        c.advance(hold)
-        #expect(c.timeout() == .guideDown, "decided while held, not on release")
+    @Test func guideIsGuideOnThePcFromThePressAndNeverOpensTheMenu() {
+        #expect(c.down(), "Guide goes down at once")
         #expect(c.g.isGuideDown)
-        c.advance(2_000)
-        #expect(c.up() == .guideUp, "no menu follows a hold")
+        c.advance(50)
+        #expect(!c.down(), "a repeat of the held button changes nothing")
+        c.advance(30)
+        #expect(c.up() == .guideUp, "a short press is still Guide, no menu")
         #expect(!c.g.isGuideDown)
     }
 
-    @Test func aReleaseJustBeforeTheHoldTimeIsATap() {
-        _ = c.down()
-        c.advance(hold - 1)
-        #expect(c.timeout() == GuideTapHold.Action.none)
-        #expect(c.up() == .tapMenu)
-    }
-
-    @Test func repeatsOfAHeldButtonDoNotRestartTheHold() {
-        #expect(c.down())
-        c.advance(300)
-        #expect(!c.down())
-        c.advance(200)
-        #expect(!c.down())
-        #expect(c.timeout() == .guideDown)
-        #expect(c.up() == .guideUp)
-    }
-
-    @Test func aLateTimerAfterReleaseAndAStrayUpDoNothing() {
+    @Test func aStrayUpDoesNothing() {
         _ = c.down()
         _ = c.up()
-        c.advance(hold)
-        #expect(c.timeout() == GuideTapHold.Action.none)
         #expect(c.up() == GuideTapHold.Action.none)
-    }
-
-    @Test func aStaleTimerOfAnEarlierPressDoesNotCutTheNextPressShort() {
-        _ = c.down()
-        c.advance(100)
-        _ = c.up()
-        c.advance(100)
-        _ = c.down()
-        c.advance(hold - 200)
-        #expect(c.timeout() == GuideTapHold.Action.none, "the first press's timer fires 300 ms into the second")
-        c.advance(200)
-        #expect(c.timeout() == .guideDown)
-    }
-
-    @Test func theTimerFiresOncePerPress() {
-        _ = c.down()
-        c.advance(hold)
-        #expect(c.timeout() == .guideDown)
-        #expect(c.timeout() == GuideTapHold.Action.none)
     }
 
     @Test func resetForgetsAPressAndSaysWhetherGuideWasDown() {
         _ = c.down()
-        c.advance(hold)
-        _ = c.timeout()
         #expect(c.reset())
         #expect(c.up() == GuideTapHold.Action.none)
         #expect(c.down(), "a new press works after a reset")
+        _ = c.up()
         #expect(!c.reset())
     }
 
