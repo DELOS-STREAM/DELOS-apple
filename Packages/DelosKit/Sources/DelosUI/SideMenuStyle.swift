@@ -2,11 +2,12 @@ import SwiftUI
 
 /// How the side menu is presented, decided in one place: the full-height panel on the left edge (``edge``) or, in a large
 /// window (an iPad, the inner display of iPhone Duo) and on Apple TV, a rounded glass box floating with the same gap to the
-/// left, top and bottom edges of the screen (``box``): the content, width and touch drag are the same. An iPhone's window
-/// (the outer display of iPhone Duo too) and the Mac keep the edge panel.
+/// left, top and bottom edges of the screen (``box``): the content, width and touch drag are the same. The Mac's window gets
+/// the box as an iPad's does (owner, 2026-12-20: the same menu as the iPad); an iPhone's window (the outer display of iPhone
+/// Duo too) keeps the edge panel.
 struct SideMenuStyle: Equatable, Sendable {
-    /// iPhone and iPad are one kind: the window's size decides, not the device (``Stage/largeWindow``).
-    enum Device: Sendable { case handheld, tv, mac }
+    /// iPhone, iPad and the Mac are one kind: the window's size decides, not the device (``Stage/largeWindow``).
+    enum Device: Sendable { case window, tv }
     enum Kind: Sendable { case edge, box }
 
     let kind: Kind
@@ -32,22 +33,19 @@ struct SideMenuStyle: Equatable, Sendable {
     static var device: Device {
         #if os(tvOS)
         .tv
-        #elseif os(macOS)
-        .mac
         #else
-        .handheld
+        .window
         #endif
     }
 
-    /// The style for a [device] on [stage]: the box on tvOS, and on iPhone and iPad in a ``Stage/largeWindow`` whose stage is
-    /// at least ``Stage/compactWidth`` wide (a narrow Split View or Slide Over window has no room for a floating box and gets
-    /// the edge panel); the edge panel everywhere else. The box follows the window as it changes: unfolding iPhone Duo
-    /// turns the edge panel into the box, folding it turns it back.
+    /// The style for a [device] on [stage]: the box on tvOS, and on iPhone, iPad and the Mac in a ``Stage/largeWindow`` whose
+    /// stage is at least ``Stage/compactWidth`` wide (a narrow Split View, Slide Over or Mac window has no room for a floating
+    /// box and gets the edge panel); the edge panel everywhere else. The box follows the window as it changes: unfolding
+    /// iPhone Duo or widening a Mac window turns the edge panel into the box, folding or narrowing it turns it back.
     init(device: Device = Self.device, stage: Stage) {
         switch device {
         case .tv: kind = .box
-        case .handheld: kind = stage.largeWindow && stage.width >= Stage.compactWidth ? .box : .edge
-        case .mac: kind = .edge
+        case .window: kind = stage.largeWindow && stage.width >= Stage.compactWidth ? .box : .edge
         }
     }
 
