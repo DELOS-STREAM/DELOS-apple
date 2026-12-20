@@ -9,7 +9,9 @@ latency of controllers and headphones while DELOS is in front), and what DELOS o
 UIBackgroundModes audio: while Picture in Picture shows a stream on iPhone and iPad, the app keeps running in the
 background with the stream's audio and its connection (StreamController.pictureInPicture); without the window the stream
 is closed when the app leaves, so nothing plays and the system suspends the app as before. DelosAppGroup: the App Group
-of the Apple TV Top Shelf's recent games (RecentGamesStore). Xcode merges
+of the Apple TV Top Shelf's recent games (RecentGamesStore). SU*: Sparkle, DELOS for Mac's in-app update (App/macOS/SparkleUpdates.swift;
+the other platforms ignore them): the EdDSA public key, the installer service a sandboxed app needs, and no schedule of
+Sparkle's own (DELOS checks on its own schedule and asks no permission). Xcode merges
 this file with the keys it generates from the INFOPLIST_KEY_* settings in Shared.xcconfig (GENERATE_INFOPLIST_FILE = YES).
 -->
 <plist version="1.0">
@@ -20,6 +22,12 @@ this file with the keys it generates from the INFOPLIST_KEY_* settings in Shared
 	<string>$(DELOS_REPORTS_URL)</string>
 	<key>DelosAppGroup</key>
 	<string>$(DELOS_APP_GROUP)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(DELOS_SPARKLE_PUBLIC_KEY)</string>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>GCSupportsGameMode</key>

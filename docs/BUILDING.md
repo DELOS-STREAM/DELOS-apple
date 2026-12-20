@@ -139,7 +139,14 @@ Only the owner's Mac releases (the owner signs every release, as on Android). On
 | What | Command | Result |
 |---|---|---|
 | iPhone, iPad and Apple TV to TestFlight | `sh tools/release-testflight.sh` | both builds uploaded to App Store Connect, then, once processed, added to the external group "DELOS testers" (`tools/testflight-distribute.py`; the first build of a version is submitted for Beta App Review); the ipas stay in `~/Releases/DELOS-apple-<build>/` |
-| Mac disk image | `sh tools/release-mac.sh <version>` | `~/Releases/DELOS-<version>/DELOS-<version>-mac.dmg`, Developer ID signed, notarized, stapled, Gatekeeper accepted |
+| Mac disk image | `sh tools/release-mac.sh <version> [notes.md]` | `~/Releases/DELOS-<version>/DELOS-<version>-mac.dmg`, Developer ID signed, notarized, stapled, Gatekeeper accepted, and `appcast.xml` (Sparkle's feed: the image signed with the update key, the notes from `notes.md` embedded); upload both to the release `v<version>`, so installed copies update themselves |
+
+**Mac update key** (once, on the owner's Mac): DELOS for Mac updates itself with Sparkle, which installs only updates signed
+with an EdDSA key. `sh tools/release-mac.sh keys` downloads Sparkle's tools, makes the key, keeps its private half in the login
+keychain (account `DELOS`) and prints the public half; put that into `DELOS_SPARKLE_PUBLIC_KEY` in `Config/Shared.xcconfig` and
+commit it (it is not a secret). Back the private key up (`generate_keys --account DELOS -x <file>` from
+`~/Library/Caches/DELOS/Sparkle-2.11.0/bin`, kept somewhere safe and never in a repository): without it no installed copy
+can be updated again. Until the public key is set, builds never check for updates and `release-mac.sh` refuses to run.
 
 **Internal TestFlight from CI** (owner, 2026-12-18): a push to the `release/testflight` branch runs `.github/workflows/testflight-internal.yml`
 on a GitHub macOS runner: `tools/ci-testflight-internal.sh` builds iOS and tvOS, signs with the Apple Distribution certificate,

@@ -1789,16 +1789,46 @@ Mac parts are behind `#if os(macOS)` in `App/` and in the package.
 | Status bar | The battery from IOKit power sources once a minute (`BatteryStatus(powerSource:)`; none on a Mac without one); the back button and the profile and settings entries of the profile menu are shown for the mouse |
 | Discord status | `DiscordPresenceFollower` (DelosUI) follows the root's route and the profile's Discord status row (`ui_discord_presence`, Settings → Appearance → Interface, on by default, Mac only) and hands `DiscordPresence` (DelosData) the state: the library, or the stream on screen with its game's name, the first Steam app id of its metadata and the time the stream appeared; off clears it. As DELOS for Linux (`discord/DiscordPresence.kt`, `DiscordIpc.kt`), a background thread connects to the local Discord app's `discord-ipc-0` to `-9` socket (retried every 15 s while Discord does not run), sends `SET_ACTIVITY` for the application "DELOS" when the state changes and every 60 s, and clears it when the app quits (`applicationWillTerminate`). In the App Sandbox `TMPDIR` is the container, so the user's temp folder (`/var/folders/…/T`, where Discord makes its socket) is taken from `_CS_DARWIN_USER_DIR`; the entitlement `com.apple.security.temporary-exception.sbpl` allows `network-outbound` to exactly those socket paths (checked with a sandboxed probe: refused without it). iPhone, iPad and Apple TV have none: Discord takes no Rich Presence from mobile apps |
 | Language | Settings → About → Language chooses System default or a supported language for this app. The change takes effect after quitting and reopening it. |
+| Updates | A copy from GitHub's disk image checks for a newer DELOS for Mac, offers it on the start and home screens and installs it with Sparkle ("In-app update (Mac)" below); a copy from the Mac App Store or TestFlight (it has `Contents/_MASReceipt`) does not |
 
 ### Signing and sandbox
 
 The app is sandboxed (`Config/DELOS-macOS.entitlements`: App Sandbox, network client and network server, for the stream's
-and Wake-on-LAN's sockets, HTTP to the PC and Bonjour, and the Discord status's socket exception above) and built with the hardened runtime. A build without a team is
+and Wake-on-LAN's sockets, HTTP to the PC and Bonjour; Downloads read-write, for a saved problem report; Pictures read-write, for stream screenshots; USB, for the Kishi haptics; the mach-lookup exception of Sparkle's installer below; and the Discord status's socket exception above) and built with the hardened runtime. A build without a team is
 signed ad hoc; the data protection keychain needs an application identifier from a provisioning profile there (error
 -34018), so on the Mac `KeychainStorage` keeps its items in the login keychain. `tools/mac.sh` signs with
 `Config/DELOS-macOS-adhoc.entitlements`, the same plus `disable-library-validation`: the hardened runtime only loads
 libraries of the same team, and an ad-hoc signature has none, so the app could not load its own `OpenSSL.framework`
-and debug dylib. A build signed with a team does not need it and uses the plain file. No Developer ID, no notarization.
+and debug dylib. A build signed with a team does not need it and uses the plain file. The release's disk image is Developer ID
+signed and notarized by `tools/release-mac.sh`.
+
+### In-app update (Mac)
+
+DELOS for Mac is released as a notarized disk image on GitHub (DELOS-STREAM/DELOS-apple, tag `v<version>`, assets
+`DELOS-<version>-mac.dmg` and `appcast.xml`), and it updates itself as DELOS for Android and DELOS for Linux do (Android's
+`com.limelight.update` package and its docs/UPDATES.md): DELOS decides when to ask and shows the offer on its own card;
+[Sparkle 2](https://sparkle-project.org) (SwiftPM, exact 2.11.0, linked by the app target on macOS only) reads the appcast,
+compares the versions, downloads, checks the update and installs it, and DELOS starts again. iPhone, iPad and Apple TV update
+through the App Store and TestFlight (App Review guideline 2.5.2): all of it is `#if os(macOS)`, and a Mac copy from the Mac App
+Store or TestFlight (it has `Contents/_MASReceipt`) does not use it either.
+
+| Part | Where | Android |
+|---|---|---|
+| Engine | `SparkleUpdates` (App/macOS): an `SPUUpdater` with its own `SPUUserDriver`, so Sparkle shows no window of its own; every step goes to `MacUpdates` (DelosUI). Sparkle's schedule is off (`SUEnableAutomaticChecks` NO, `automaticallyChecksForUpdates` false), no system profile is sent. A build without `SUPublicEDKey` (`DELOS_SPARKLE_PUBLIC_KEY` in Config/Shared.xcconfig) never starts Sparkle | `UpdateChecker.kt`, `UpdateHttp.kt`, `PackageApkInstaller.kt` |
+| Feed | `https://github.com/DELOS-STREAM/DELOS-apple/releases/latest/download/appcast.xml` (`MacUpdates.releaseFeed`, through `feedURLString(for:)`): GitHub's latest release, never a draft or pre-release. A debug build asks nothing unless `update_debug_server` (a defaults key or the launch argument `-update_debug_server <appcast URL>`) names a test appcast | `UpdatePolicy` |
+| Versions | Sparkle compares the appcast's `sparkle:version` with `CFBundleVersion` (Android's versionCode, `MAJOR * 10000 + MINOR * 100 + PATCH`, Config/Version.xcconfig); the card names `sparkle:shortVersionString` | `SemVer.kt` |
+| Integrity | Sparkle accepts only an update signed with the EdDSA key whose public half is `SUPublicEDKey`, and with the same Developer ID team as the running app; HTTPS only | `Checksums` (SHA-256 from the release) and Android's signature check |
+| Sandbox | `SUEnableInstallerLauncherService` YES: Sparkle's Installer.xpc (inside Sparkle.framework) installs outside the sandbox; the app reaches it through the mach-lookup exception `$(PRODUCT_BUNDLE_IDENTIFIER)-spks` and `-spki` (both entitlement files). The app downloads itself (network client), so the Downloader service stays off | — |
+| Cadence | `MacUpdates.runChecks`, run by `MacUpdateHost` while the scene is active and no stream is on screen: `checkForUpdatesInBackground` at once, then every 15 minutes, never more often across trips to the background, and never while a Sparkle session is open (an offer waiting for its answer). "Later" answers Sparkle "dismiss" and hides that version for 3 days; a background offer of a hidden version is dismissed without showing; a newer one shows at once; Check now (`checkForUpdates`) shows it even after Later | `Shell.kt:411-441`, `UpdateSchedule.kt` |
+| The card | `UpdateOfferCard`: the problem card's glass card, scrim, pop and pill buttons; the accent download icon, "DELOS x.y.z is available", DELOS for Linux's sentences (it also installs and starts again), the first three lines of the release notes (`ReleaseNotes`, Markdown or HTML from the appcast) or the download's bar and percent. On the start and home screens, over Settings after Check now; never with the problem card, a layer, the side menu or the portal. It has the commands while it shows (`ShellRouter.updateCard`): A runs the focused button, B is Later (Cancel while downloading) | `UpdateOfferCard.kt`, `UpdateCardTexts.kt` (desktop) |
+| States | Offer (Update, Later) → Downloading (Cancel: back to the offer; Update then asks Sparkle again and installs at once) → Installing (Sparkle checks and unpacks; the install starts only while the card shows, so never during a stream; Sparkle quits DELOS, which leaves no stream behind, `MacAppDelegate`, installs and starts it again) or Failed (Try again, Later): download, signature (`SUSignatureError`, `SUValidationError`: the checksum sentence), install | `UpdateController.kt` |
+| Settings | About → Updates: Check for updates (device-wide, on by default; off sends nothing) and Check now, whose value is the answer (`UpdateSetting`) | `NativeSettings.kt:523-537`, `UpdateStatusText.kt` |
+
+A release: `sh tools/release-mac.sh <version> [notes.md]` builds, signs, notarizes and staples the disk image, then Sparkle's
+`generate_appcast` (the tools of the same Sparkle version, checked against GitHub's digest) writes `appcast.xml` with the image
+signed by the key in the login keychain and the notes embedded; both go to the release. The key is made once (`sh
+tools/release-mac.sh keys`, docs/BUILDING.md "Mac update key").
+
 ## Apple TV
 
 One code base; the differences are in `FocusItem`, the root's commands, the stage and the storage.
@@ -2073,7 +2103,8 @@ only when it changes, not at every drawing of the screen. Y, or the Search butto
 opens the search (`SettingsSearchView`): a letter picker and a field share one query, and every row of every tab that
 contains all its words is listed (kana, Hangul initials and pinyin initials for Japanese, Korean and Chinese). The Devices tab
 has Manage devices, Pair a new PC and Startup (the default PC and Skip the start screen, `SettingsModel.swift`). About has the
-Version row and Diagnostics (Keep diagnostic logs); it has no update rows. Centered screens (Create, Profile) are a `CenterColumn`: on a compact
+Version row, Diagnostics (Keep diagnostic logs) and, on the Mac only, the update rows ("In-app update (Mac)"; the App Store and
+TestFlight update the others). Centered screens (Create, Profile) are a `CenterColumn`: on a compact
 stage it keeps clear of the status and hint bars, its gaps shrink with `Stage.compactScale`, and what is too tall scrolls
 with the focus kept in view and its edges fading; the avatar grid takes as many columns as fit. `StreamSettingsForm` makes the rows (`SettingRow`: Android's key, tab, section, icon, label, value, help)
 from the settings and the device (`StreamDevice`: the screen's native pixels and highest rate, `DecoderSupport`) and

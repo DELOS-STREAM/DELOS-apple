@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		D00000000000000000042001 /* DelosUI in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000043001 /* DelosUI */; };
 		D00000000000000000042002 /* DelosShelf in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000043002 /* DelosShelf */; };
+		D00000000000000000042004 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = D00000000000000000043003 /* Sparkle */; };
 		D00000000000000000042003 /* DELOSTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D00000000000000000041005 /* DELOSTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -67,6 +68,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D00000000000000000042001 /* DelosUI in Frameworks */,
+				D00000000000000000042004 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -147,6 +149,7 @@
 			name = DELOS;
 			packageProductDependencies = (
 				D00000000000000000043001 /* DelosUI */,
+				D00000000000000000043003 /* Sparkle */,
 			);
 			productName = DELOS;
 			productReference = D00000000000000000041001 /* DELOS.app */;
@@ -224,6 +227,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				D0000000000000000004B001 /* XCLocalSwiftPackageReference "Packages/DelosKit" */,
+				D0000000000000000004B002 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D00000000000000000047003 /* Products */;
@@ -420,6 +424,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		D0000000000000000004B002 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		D00000000000000000043001 /* DelosUI */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -428,6 +443,11 @@
 		D00000000000000000043002 /* DelosShelf */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DelosShelf;
+		};
+		D00000000000000000043003 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D0000000000000000004B002 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

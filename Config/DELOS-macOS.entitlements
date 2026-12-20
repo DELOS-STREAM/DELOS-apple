@@ -6,6 +6,8 @@ Entitlements of the macOS build (Config/Shared.xcconfig, CODE_SIGN_ENTITLEMENTS[
 - Network client: HTTP(S) to the PC, the stream, SteamGridDB, the metadata Worker, the report service.
 - Network server: Bonjour discovery (NWBrowser) and the stream's UDP sockets receive datagrams.
 - Downloads read-write: a problem report saves its cleaned log there for the user to attach (docs/DIAGNOSTICS.md).
+- Sparkle (the in-app update, App/macOS/SparkleUpdates.swift): the mach-lookup exception lets the app talk to Sparkle's
+  installer, which runs outside the sandbox (`-spks` status, `-spki` installer), as Sparkle's sandboxing guide requires.
 - Pictures read-write: a stream screenshot is saved in Pictures/DELOS, the folder DELOS for Android uses.
 - USB: a wired Razer Kishi V3 Pro / Pro XL rumbles through its own haptics HID interface (KishiHIDHaptics), which IOKit
   opens only with this entitlement.
@@ -27,6 +29,11 @@ Entitlements of the macOS build (Config/Shared.xcconfig, CODE_SIGN_ENTITLEMENTS[
 	<true/>
 	<key>com.apple.security.device.usb</key>
 	<true/>
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
 	<key>com.apple.security.temporary-exception.sbpl</key>
 	<array>
 		<string>(allow network-outbound (regex #"^/private/var/folders/[^/]+/[^/]+/T/discord-ipc-[0-9]$"))</string>
