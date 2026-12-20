@@ -80,7 +80,9 @@ public final class DiagLogWriter: Sendable {
     public let directory: URL
     private let maxFileBytes: Int
     private let capacity: Int
-    private let queue = DispatchQueue(label: "DiagLog", qos: .background)
+    /// Utility, not background: background work is I/O-throttled and may wait seconds while a stream starts, so the lines
+    /// before a fatal signal (whose handler cannot write the log) were still in memory when the process ended.
+    private let queue = DispatchQueue(label: "DiagLog", qos: .utility)
     private let counters: Mutex<Counters>
     private let disk = Mutex(Disk())
 
