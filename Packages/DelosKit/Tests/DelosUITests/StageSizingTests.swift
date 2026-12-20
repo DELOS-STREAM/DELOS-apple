@@ -15,6 +15,16 @@ import Testing
     /// How large a stage pixel is against the Odin's.
     private func physicalShare(_ stage: Stage, mm: Double) -> Double { stage.scale * mm / Stage.referenceMmPerPixel }
 
+    @Test func theMacGetsTheIPadProsDensityOnAScreenOfUnknownSize() {
+        // A 4K TV at "looks like 1920 × 1080": the Mac's stage holds about the iPad Pro 13-inch's 2290 stage pixels across
+        let mac = Stage(size: CGSize(width: 1920, height: 1080), sizing: StageSizing(fitShare: StageSizing.macFitShare))
+        #expect(close(mac.width, 2285.7, 0.1) && close(mac.height, 1285.7, 0.1))
+        #expect(mac.shape == .standard)
+        // A known panel keeps its physical rule: the share is only for a screen of unknown size
+        let odin = Stage(size: CGSize(width: 1920, height: 1080), sizing: StageSizing(mmPerPoint: 25.4 / 318.976, fitShare: StageSizing.macFitShare))
+        #expect(odin.width == 1920 && odin.height == 1080)
+    }
+
     @Test func theOdinKeepsItsStageExactlyWithItsRealPanelSize() {
         // The Odin 2 Portal: 1920 × 1080 px at 318.976 ppi, here at one pixel per point
         let odin = stage(1920, 1080, mm: 25.4 / 318.976)

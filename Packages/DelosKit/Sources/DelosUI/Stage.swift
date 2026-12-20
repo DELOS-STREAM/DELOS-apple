@@ -20,10 +20,27 @@ public struct StageSizing: Equatable, Sendable {
     public var mmPerPoint: Double?
     /// The interface size: 1 is Automatic, 0.8–1.2 a smaller or larger interface (`InterfaceSize` in DelosData).
     public var size: Double
+    /// The share of the window's 1920 × 1080 fit a stage pixel takes where the panel's size is unknown (``mmPerPoint`` nil);
+    /// the app passes ``platformFitShare``.
+    public var fitShare: Double
 
-    public init(mmPerPoint: Double? = nil, size: Double = 1) {
+    public init(mmPerPoint: Double? = nil, size: Double = 1, fitShare: Double = 1) {
         self.mmPerPoint = mmPerPoint
         self.size = size
+        self.fitShare = fitShare
+    }
+
+    /// The Mac's screen is a monitor or a TV of unknown size, looked at like an iPad: its stage gets the iPad Pro 13-inch's
+    /// density at Automatic, about 2290 stage pixels across a 1920-point-wide window instead of 1920 (owner, 2026-12-20: on a
+    /// 55-inch TV the Mac's interface was larger than the iPad's). Apple TV keeps the fit, as Android's TV does.
+    public static let macFitShare = 0.84
+    /// ``macFitShare`` on the Mac, the whole fit elsewhere.
+    public static var platformFitShare: Double {
+        #if os(macOS)
+        macFitShare
+        #else
+        1
+        #endif
     }
 }
 
@@ -132,7 +149,8 @@ public struct Stage: Equatable, Sendable {
         let fit = min(size.width / Self.designWidth, size.height / Self.designHeight)
         // The window's diagonal in inches: the panel's, as the app runs in full screen (StagePlanner.kt · plan)
         let inches = sizing.mmPerPoint.map { hypot(size.width, size.height) * $0 / 25.4 } ?? 0
-        let unit = min(Self.automatic(fit: fit, mmPerPoint: sizing.mmPerPoint, inches: inches) * sizing.size,
+        let share = sizing.mmPerPoint == nil ? sizing.fitShare : 1
+        let unit = min(Self.automatic(fit: fit * share, mmPerPoint: sizing.mmPerPoint, inches: inches) * sizing.size,
                        size.width / Self.minStageWidth, size.height / Self.minStageHeight)
         self.init(
             scale: unit,
@@ -282,7 +300,8 @@ public struct StageReader<Content: View>: View {
                     // A debug window (`-DelosStage`) is not at the screen's edges: the real cutout is not its safe area
                     .environment(\.stage, Stage(
                         size: size, safeArea: size == proxy.size ? Stage.safeArea(system: safeArea, minimum: Stage.platformMinimumSafeArea) : EdgeInsets(),
-                        sizing: StageSizing(mmPerPoint: PanelSize.current(displayScale: displayScale), size: self.size)))
+                        sizing: StageSizing(mmPerPoint: PanelSize.current(displayScale: displayScale), size: self.size,
+                                           fitShare: StageSizing.platformFitShare)))
             }
             .ignoresSafeArea()
         }

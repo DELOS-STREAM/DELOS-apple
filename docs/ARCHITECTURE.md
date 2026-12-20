@@ -54,7 +54,9 @@ or an iPad), one stage pixel has the physical size it has on the AYN Odin 2 Port
 (`Stage.maxPhysical`), and the stage is never smaller than 1080 × 720 stage pixels (`minStageWidth`, `minStageHeight`;
 the smallest supported display is 4 in at 4:3, where text is 86 % of the Odin's). An iPhone 16 in landscape (852 × 393
 points) is therefore a compact 1790 × 825 stage, an iPad 11 a 2405 × 1680 one. Apple TV, a Mac and the iPhone and iPad
-app on a Mac have no known size and keep the point rule: one stage pixel is never smaller than 0.43 points.
+app on a Mac have no known size and keep the point rule: one stage pixel is never smaller than 0.43 points. Apple TV
+scales the stage to the window; the Mac takes 84 % of that (`StageSizing.macFitShare`), the iPad Pro 13-inch's density, so
+a 1920 × 1080-point screen (a 4K TV) is a 2286 × 1286 stage with the iPad's layouts (owner, 2026-12-20).
 
 `PanelSize` gives the size of a point: Apple publishes no API for a panel's size, so it comes from the panel's published
 density by model identifier (`SIMULATOR_MODEL_IDENTIFIER` on a simulator) and the screen's `nativeScale` (Display Zoom
