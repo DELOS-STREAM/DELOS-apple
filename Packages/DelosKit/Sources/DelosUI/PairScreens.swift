@@ -168,20 +168,24 @@ enum CircleRowLayout {
     /// moved; beside its circle it moves into the gap after it.
     static let labelSlide = Breathing.labelSlide(air: labelAir)
 
-    /// Where a full-size row of [side] px circles with their labels beside them starts: at its anchor the focused circle's ring
-    /// reaches out to the DELOS logo's left edge (``StatusBarLayout/edge(safe:)``; owner, 2026-12-15). The row is centred
-    /// while it fits with this room at both ends.
-    static func besideStart(safeLeft: Double, side: Double) -> Double {
-        StatusBarLayout.edge(safe: safeLeft) + reach(side)
+    /// Where a row lined up with the status bar (``LogoRow``: the start screen's circles beside their labels and the avatar
+    /// picker, every shape; owner, 2026-12-15) starts: at its anchor the focused circle's ring (around a [side] px circle standing
+    /// [inset] px inside its item) reaches out to the DELOS logo's left edge (``StatusBarLayout/edge(safe:)``). The row is centred
+    /// while it fits with this room at both ends (Android `CircleRowFit.kt · CircleRowLayout.logoStart`).
+    static func logoStart(safeLeft: Double, side: Double, inset: Double = 0) -> Double {
+        StatusBarLayout.edge(safe: safeLeft) + reach(side) - inset
     }
 
-    /// Where that row ends while it scrolls: the last item's label, slid while focused (``labelSlide``), at the clock's right edge.
-    static func besideEnd(safeRight: Double) -> Double {
-        StatusBarLayout.edge(safe: safeRight) + labelSlide
+    /// Where that row ends while it scrolls: the last item at the clock's right edge, with what its focus look reaches past its
+    /// bounds ([overhang]: a label slid beside its circle, ``labelSlide``; a ring wider than its item, ``reach(_:)`` less the
+    /// item's inset) (Android `CircleRowLayout.clockEnd`).
+    static func clockEnd(safeRight: Double, overhang: Double) -> Double {
+        StatusBarLayout.edge(safe: safeRight) + overhang
     }
 
-    /// That row's start fade: the home row's (``RowFade/start``), but never over the focused ring at the logo's edge.
-    static func besideStartFade(safeLeft: Double) -> Double {
+    /// That row's start fade: the home row's (``RowFade/start``), but never over the focused ring at the logo's edge (Android
+    /// `CircleRowLayout.logoStartFade`).
+    static func logoStartFade(safeLeft: Double) -> Double {
         min(RowFade.start, StatusBarLayout.edge(safe: safeLeft))
     }
 
@@ -193,16 +197,23 @@ enum CircleRowLayout {
 }
 
 /// A row of circles in the middle of the stage; it scrolls sideways when they do not fit (Android `Circles`). Items whose labels
-/// stand beside their circles of [beside] px are centred on the row's middle line; on a full-size stage they are a ``BesideRow``.
+/// stand beside their circles of [beside] px are centred on the row's middle line, in a ``LogoRow`` on every shape.
 struct CircleRow<Content: View>: View {
     var beside: Double? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
 
     var body: some View {
-        if let beside, !stage.compact {
-            BesideRow(side: beside, content: content)
-                .glideRingHost(focusScale: CircleRowLayout.focusScale, ring: CircleRowLayout.ring, gap: CircleRowLayout.ringGap)
+        if let beside {
+            let c = CircleRowLayout.self
+            // Lined up with the status bar on every shape (owner, 2026-12-15); a compact stage's column keeps 48 px at each side,
+            // which the row reaches over, so its ends are the screen's own (Android Controls.kt `Circles(beside)`)
+            LogoRow(start: c.logoStart(safeLeft: stage.safe.leading, side: beside),
+                    end: c.clockEnd(safeRight: stage.safe.trailing, overhang: c.labelSlide)) {
+                HStack(alignment: .center, spacing: stage.px(c.gap)) { content() }
+            }
+            .padding(.horizontal, stage.compact ? -stage.px(Compact.margin) : 0)
+            .glideRingHost(focusScale: c.focusScale, ring: c.ring, gap: c.ringGap)
         } else {
             // The 40 px around the circles keep the ring and glow of the first and last from being cut where the row scrolls; they
             // take no room in the layout (Android's scroll area gives them back: `bleed`), so the heading keeps its distance
@@ -219,26 +230,28 @@ struct CircleRow<Content: View>: View {
     }
 }
 
-/// A full-size row of circles [side] px with their labels beside them (Android `BesideRow`; the start screen's variants, owner
-/// 2026-12-15): centred while it fits between the status bar's ends, else it scrolls like the home row: the focused circle glides
-/// to the anchor, where its focus ring's outer edge lines up with the DELOS logo's left edge, and at the end the last item's label
-/// rests at the clock's right edge (``CircleRowLayout/besideStart(safeLeft:side:)``, ``CircleRowLayout/besideEnd(safeRight:)``).
-/// The ends fade with the home row's widths, the start one never over the focused ring; the glow room above and below is never cut.
-struct BesideRow<Content: View>: View {
-    let side: Double
-    @ViewBuilder let content: () -> Content
+/// A row of circles lined up with the status bar (Android `ui/Controls.kt · LogoRow`; owner, 2026-12-15: the start screen's circles
+/// beside their labels and the avatar picker, on every shape): centred while it fits with [start] stage px at both ends, else it
+/// scrolls like the home row: the focused item glides to the anchor [start] px from the screen's left edge, and the row stops with
+/// the last item [end] px from its right edge (``CircleRowLayout/logoStart(safeLeft:side:inset:)``: the focused ring's outer edge
+/// at the DELOS logo's left edge; ``CircleRowLayout/clockEnd(safeRight:overhang:)``: the last item at the clock's right edge). It
+/// spans the screen's width (a caller inside a padded column reaches over it). The ends fade with the home row's widths, the start
+/// one never over the focused ring; the glow room above and below is never cut. [row] is the laid-out row (or rows that scroll
+/// together, the avatar grid's).
+struct LogoRow<Row: View>: View {
+    let start: Double
+    let end: Double
+    @ViewBuilder let row: () -> Row
     @Environment(\.stage) private var stage
 
     var body: some View {
         let c = CircleRowLayout.self
-        let start = c.besideStart(safeLeft: stage.safe.leading, side: side)
-        let end = c.besideEnd(safeRight: stage.safe.trailing)
-        let row = HStack(alignment: .center, spacing: stage.px(c.gap)) { content() }
+        let row = row()
         ViewThatFits(in: .horizontal) {
             // While it fits, the row keeps the start's room at both ends, so it stays centred
             row.padding(.horizontal, stage.px(start))
             FocusScroll(axis: .horizontal,
-                        fades: FadeEdges(start: FadeEdge(solid: c.besideStartFade(safeLeft: stage.safe.leading)),
+                        fades: FadeEdges(start: FadeEdge(solid: c.logoStartFade(safeLeft: stage.safe.leading)),
                                          end: FadeEdge(solid: RowFade.endSolid, clear: RowFade.endClear)),
                         anchor: start) {
                 row.padding(.leading, stage.px(start)).padding(.trailing, stage.px(end))

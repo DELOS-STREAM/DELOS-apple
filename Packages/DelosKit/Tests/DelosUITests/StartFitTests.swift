@@ -303,7 +303,7 @@ import Testing
         return min(CircleRowLayout.besideText, max(l, m))
     }
 
-    @Test func theBesideRowLinesUpWithTheStatusBar() {
+    @Test func theLogoRowLinesUpWithTheStatusBar() {
         // Odin, 2026-12-15: the row lines up with the DELOS logo, above all while focused; the focused circle's ring reaches out to the
         // logo's left edge and, at the end, the last item's label ends at the clock's right edge
         let pcs: [(Double, String)] = [(names[0], "online"), (names[1], "asleep"), (3.773, "online"), (6.798, "asleep")]
@@ -336,10 +336,10 @@ import Testing
                         // The status bar: its content 72 px from the edges, zoomed by BarZoom
                         let logo = 72 * BarZoom.defaultFactor + st.safe.leading
                         let clock = width - 72 * BarZoom.defaultFactor - st.safe.trailing
-                        let start = CircleRowLayout.besideStart(safeLeft: st.safe.leading, side: fit.side)
-                        let end = CircleRowLayout.besideEnd(safeRight: st.safe.trailing)
+                        let start = CircleRowLayout.logoStart(safeLeft: st.safe.leading, side: fit.side)
+                        let end = CircleRowLayout.clockEnd(safeRight: st.safe.trailing, overhang: CircleRowLayout.labelSlide)
                         let content = itemSizes.reduce(0, +) + gap * Double(itemSizes.count - 1)
-                        // BesideRow: centred while it fits with the start's room at both ends
+                        // LogoRow: centred while it fits with the start's room at both ends
                         if content + 2 * start <= width {
                             let left = (width - content) / 2
                             #expect(left - reach >= logo - 0.5, "\(id): ring at \(left - reach)")
@@ -348,7 +348,7 @@ import Testing
                         }
                         // Scrolling: each step glides the focused circle to the anchor, as far as the row's ends allow
                         let maxScroll = max(0, start + content + end - width)
-                        let fade = CircleRowLayout.besideStartFade(safeLeft: st.safe.leading)
+                        let fade = CircleRowLayout.logoStartFade(safeLeft: st.safe.leading)
                         var x = start
                         for (i, size) in itemSizes.enumerated() {
                             let scroll = min(max(x - start, 0), maxScroll)

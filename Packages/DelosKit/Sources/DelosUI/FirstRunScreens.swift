@@ -182,7 +182,7 @@ struct CreateProfileScreen: View {
             Heading(title: title, sub: fit.note ? note : nil)
                 .staggerEntrance(index: 0)
                 .padding(.bottom, stage.px(fit.headGap - fit.gap))
-            FocusScroll(axis: .horizontal, fades: FadeEdges(52), bleed: 40) {
+            avatarRow(side: 144, cell: AvatarGridLayout.cell) {
                 HStack(alignment: .top, spacing: stage.px(stage.compact ? AvatarGridLayout.compactGap : AvatarGridLayout.wideGap)) {
                     ForEach(Avatar.all) { a in
                         var moves: [FocusDirection: AnyHashable] = [.down: AnyHashable(Self.changeNameID)]
@@ -198,11 +198,7 @@ struct CreateProfileScreen: View {
                     }
                 }
                 .glideRingHost(focusScale: 1.16)
-                // The row rests clear of the display cutout (L2): the first avatar is not under the Dynamic Island
-                .padding(.leading, stage.px((stage.compact ? Compact.margin : 52) + stage.safe.leading))
-                .padding(.trailing, stage.px((stage.compact ? Compact.margin : 52) + stage.safe.trailing))
             }
-            .scrollClipDisabled()
             if fit.layout == .rowLine {
                 actionRow(pill: fit.pill, up: back)
                     .tvFocusSection()
@@ -260,15 +256,19 @@ struct CreateProfileScreen: View {
         // A 2-D grid: Up and Down keep the column
         .onAppear { focus.keepColumn(in: "avatar-grid", items: all.map { Self.avatarID($0.index) }) }
         if stage.compact { return AnyView(grid.glideRingHost(focusScale: 1.16)) }
-        // Both rows scroll together (a column stays a column) when the stage is narrower than the eight cells, which keep
-        // AVATAR_MARGIN (52) at each end; the focused avatar scrolls into view with the next one peeking in
-        let padded = grid.glideRingHost(focusScale: 1.16).padding(.horizontal, stage.px(52))
-        return AnyView(ViewThatFits(in: .horizontal) {
-            padded
-            // The cut edges fade over the end margin where avatars go on behind them (`edge = AVATAR_MARGIN`); the mask reaches
-            // over the glow room
-            FocusScroll(axis: .horizontal, fades: FadeEdges(52), bleed: 40) { padded }.scrollClipDisabled()
-        })
+        // Both rows scroll together (a column stays a column) when the stage is narrower than the eight cells, lined up with
+        // the status bar (FirstRunScreens.kt `TodayColumn`: both rows' `AvatarRow` share one scroll state)
+        return AnyView(avatarRow(side: CreateProfileFit.avatar * k, cell: AvatarGridLayout.cell * k) { grid.glideRingHost(focusScale: 1.16) })
+    }
+
+    /// Avatars lined up with the status bar (``LogoRow``; FirstRunScreens.kt `AvatarRow`, owner 2026-12-15): the focused avatar's
+    /// ring at the DELOS logo's left edge, the last one's at the clock's right edge. The [side] px circle stands centred in its
+    /// [cell], so its ring reaches that much less past the cell's edge. Its places span the screen's width (no side margins).
+    private func avatarRow(side: Double, cell: Double, @ViewBuilder _ row: @escaping () -> some View) -> some View {
+        let c = CircleRowLayout.self
+        let inset = (max(cell, side) - side) / 2
+        return LogoRow(start: c.logoStart(safeLeft: stage.safe.leading, side: side, inset: inset),
+                       end: c.clockEnd(safeRight: stage.safe.trailing, overhang: c.reach(side) - inset), row: row)
     }
 
     private func wrap(_ i: Int) -> [FocusDirection: AnyHashable] {
