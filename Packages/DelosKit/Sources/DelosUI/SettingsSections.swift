@@ -95,8 +95,10 @@ enum SettingsSections {
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
             "checkbox_ambient_remove_letterbox",
         ]),
+        // Discord status is in no section of SettingsLayout.kt: Android sorts such a key last (`order` Int.MAX_VALUE), at the end
+        // of the Appearance tab's Interface section (NativeSettings.kt:367-373)
         Section(titleKey: "settings_native_section_interface", keys: [
-            "ui_interface_size", "ui_reduced_motion", "ui_edge_blur", "ui_clock", "checkbox_disable_warnings",
+            "ui_interface_size", "ui_reduced_motion", "ui_edge_blur", "ui_clock", "checkbox_disable_warnings", "ui_discord_presence",
         ]),
         Section(titleKey: "settings_native_section_steamgriddb", keys: [
             "covers_sgdb_key", "covers_sgdb_phone", "covers_sgdb_auto", "covers_sgdb_missing", "covers_sgdb_refresh", "covers_sgdb_choose",

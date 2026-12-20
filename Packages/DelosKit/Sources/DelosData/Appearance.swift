@@ -57,6 +57,9 @@ public struct Appearance: Codable, Equatable, Sendable {
     public var edgeBlur = EdgeBlur.soft
     public var sounds = true
     public var haptics = true
+    /// Discord's Rich Presence (`ui_discord_presence`, DiscordPresenceSetting.kt): while on, DELOS on the Mac shows the library
+    /// or the game streamed on the player's Discord profile. On by default (owner, 2026-12-20); the row is the Mac's only.
+    public var discordPresence = true
 
     public init() {}
 
@@ -83,6 +86,7 @@ public struct Appearance: Codable, Equatable, Sendable {
         edgeBlur = value(.edgeBlur, d.edgeBlur)
         sounds = value(.sounds, d.sounds)
         haptics = value(.haptics, d.haptics)
+        discordPresence = value(.discordPresence, d.discordPresence)
     }
 }
 

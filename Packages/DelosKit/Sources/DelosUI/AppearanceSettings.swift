@@ -18,6 +18,18 @@ struct AppearanceForm: Equatable {
     /// (``ControllerCueRumbler/vibrates(_:)``). Without either (an Apple TV with only the Siri Remote, an iPad without a
     /// rumble controller) the Interface haptics row would do nothing, so it is left out.
     var canVibrate = true
+    /// DELOS can show its game on Discord (``discordPresenceAvailable``, the Mac): the Discord status row is shown.
+    var offersDiscordPresence = false
+
+    /// Whether DELOS can show its game on Discord (`discordPresenceAvailable`, SettingsDevice.kt): only the Mac talks to the
+    /// local Discord app; iPhone, iPad and Apple TV have no Rich Presence from apps.
+    static var discordPresenceAvailable: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
 
     static let theme = "ui_dark"
     static let materialYou = "ui_material_you"
@@ -35,11 +47,13 @@ struct AppearanceForm: Equatable {
     static let edgeBlur = "ui_edge_blur"
     static let sounds = "ui_sounds"
     static let haptics = "ui_haptics"
+    /// Settings → Appearance → Interface → Discord status (`DISCORD_PRESENCE_KEY`, DiscordPresenceSetting.kt; NativeSettings.kt:367-373).
+    static let discordPresence = "ui_discord_presence"
 
     /// The ids of every row this form owns.
     static let ids: Set<String> = [
         theme, materialYou, palette, matchColors, clock, background, heroBackground, heroBlur, heroOpacity, interfaceSize, motion, edgeBlur,
-        sounds, haptics,
+        sounds, haptics, discordPresence,
     ]
 
     /// The app background's blur (stage pixels) and opacity (percent) sliders.
@@ -57,6 +71,7 @@ struct AppearanceForm: Equatable {
             [themeRow] + (offersMaterialYou ? [materialYouRow] : [])
                 + [paletteRow, matchColorsRow, clockRow, backgroundRow, heroBackgroundRow, heroBlurRow, heroOpacityRow, interfaceSizeRow,
                    motionRow, edgeBlurRow]
+                + (offersDiscordPresence ? [discordPresenceRow] : [])
         }
     }
 
@@ -285,6 +300,12 @@ struct AppearanceForm: Equatable {
             value: .toggle(appearance.haptics), help: L("settings_native_haptics_description"))
     }
 
+    private var discordPresenceRow: SettingRow {
+        SettingRow(
+            id: Self.discordPresence, tab: .appearance, section: interface, icon: Symbols.group, label: L("discord_presence_title"),
+            value: .toggle(appearance.discordPresence), help: L("discord_presence_description"))
+    }
+
     /// `NativeSettingsHelp.details` (Android `NativeSettingsHelp.kt:17`, owner 2026-12-01): the chosen value with its own
     /// explanation alone; what the row does only when the value has no text of its own.
     static func details(value: String, explanation: String?, about: String?) -> String {
@@ -315,6 +336,7 @@ struct AppearanceForm: Equatable {
         case Self.edgeBlur: appearance.edgeBlur = Self.next(appearance.edgeBlur, in: EdgeBlur.allCases, direction)
         case Self.sounds: appearance.sounds.toggle()
         case Self.haptics: appearance.haptics.toggle()
+        case Self.discordPresence where offersDiscordPresence: appearance.discordPresence.toggle()
         default: break
         }
         return appearance != before

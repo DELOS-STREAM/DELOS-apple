@@ -3,8 +3,8 @@ import AppKit
 import DelosInput
 import DelosUI
 
-/// What only the Mac app needs: quitting leaves a running stream first, and keys the interface does not use make no
-/// error sound.
+/// What only the Mac app needs: quitting leaves a running stream first and clears the Discord status, and keys the
+/// interface does not use make no error sound.
 @MainActor
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     private var keyMonitor: Any?
@@ -43,6 +43,11 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    /// DELOS quits: its Discord status goes (DiscordPresence.kt `close`, within two seconds).
+    func applicationWillTerminate(_ notification: Notification) {
+        DiscordPresenceFollower.shared.close()
     }
 }
 #endif

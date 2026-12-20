@@ -9,6 +9,9 @@ Entitlements of the macOS build (Config/Shared.xcconfig, CODE_SIGN_ENTITLEMENTS[
 - Pictures read-write: a stream screenshot is saved in Pictures/DELOS, the folder DELOS for Android uses.
 - USB: a wired Razer Kishi V3 Pro / Pro XL rumbles through its own haptics HID interface (KishiHIDHaptics), which IOKit
   opens only with this entitlement.
+- Discord status: connecting to the local Discord app's Rich Presence socket (`discord-ipc-0` to `-9` in the user's temp
+  folder, /var/folders/…/T/, outside the sandbox's own); the only rule is network-outbound to exactly those socket paths
+  (DiscordIPC.swift, SECURITY.md).
 -->
 <plist version="1.0">
 <dict>
@@ -24,5 +27,9 @@ Entitlements of the macOS build (Config/Shared.xcconfig, CODE_SIGN_ENTITLEMENTS[
 	<true/>
 	<key>com.apple.security.device.usb</key>
 	<true/>
+	<key>com.apple.security.temporary-exception.sbpl</key>
+	<array>
+		<string>(allow network-outbound (regex #"^/private/var/folders/[^/]+/[^/]+/T/discord-ipc-[0-9]$"))</string>
+	</array>
 </dict>
 </plist>

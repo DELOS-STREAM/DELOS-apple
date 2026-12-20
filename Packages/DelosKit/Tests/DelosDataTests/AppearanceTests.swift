@@ -13,6 +13,8 @@ import Testing
         #expect(a.palette == .delos)
         #expect(a.heroBlur == 40)
         #expect(a.interfaceSize == InterfaceSize.min)
+        // Discord status is on by default (owner, 2026-12-20), also for a profile saved before it existed
+        #expect(a.discordPresence)
     }
 
     /// The text-only scale the interface scale replaced (`uiScale`) is not carried over (owner, 2026-12-18; Android

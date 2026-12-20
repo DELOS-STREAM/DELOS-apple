@@ -36,6 +36,7 @@ listens on, keeps and sends.
 
 | Local listener | When and where | Access and lifetime | Data |
 |---|---|---|---|
+| Discord status on the Mac (`DiscordPresence`, client of the local Discord app's `discord-ipc-N` Unix socket, no network) | While DELOS runs on a Mac, Discord runs and the profile's Discord status row is on (on by default); not on iPhone, iPad or Apple TV | Only Discord's own socket in the user's temp folder (`/var/folders/…/T/`); the App Sandbox allows the outbound connection to exactly `discord-ipc-0` to `-9` there (entitlement `com.apple.security.temporary-exception.sbpl`, `network-outbound` only). DELOS listens on nothing and sends no token or account data | Sent: the library state, or the streamed game's name, its Steam cover address and the stream's start time, shown on the player's Discord profile; cleared when DELOS quits or the row is turned off |
 | SteamGridDB phone entry (HTTP, `PhoneKeyReceiver`) | While the **Scan QR code** screen (Settings → Covers) is open; a single site-local Wi-Fi/Ethernet IPv4 address and a port the system picks | Exact path with a random 48-bit token (8 URL characters), matching HTTP Host, no cross-site form submission; stops on Back, after five minutes, or after the first successful key | The submitted key is unencrypted on the LAN. Use a trusted network; the key is not echoed or logged, is checked over HTTPS with SteamGridDB, and only a valid key is saved, in the Keychain. |
 
 | Stored data or entry point | Where and when | Protection | Data |

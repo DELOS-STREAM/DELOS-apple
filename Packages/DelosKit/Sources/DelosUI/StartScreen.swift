@@ -944,6 +944,27 @@ public struct DelosRoot: View {
 
     /// The palette's colors, or the system's with Material You colors (Mac).
     private var colors: DelosColors { playStation.showsPlayStation ? .playStation : DelosColors(appearance) }
+
+    #if os(macOS)
+    /// What Discord's status shows (`presenceState`, LinuxShell.kt): the stream on screen with its game's name (DELOS when it has
+    /// none: a console stream) and the first Steam app id of its metadata, the library otherwise, nothing with the row off.
+    private var discordPresence: DiscordPresenceInput {
+        let stream: DiscordPresenceInput.Stream? = switch navigator.current {
+        case let .stream(hostID, appID):
+            hosts.apps[hostID]?.first { $0.id == appID }.map { app in
+                let title = app.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                return DiscordPresenceInput.Stream(id: "\(hostID)/\(appID)", game: title.isEmpty ? "DELOS" : app.title,
+                                                   steamAppID: metadata.data(for: app)?.candidate?.steamAppIDs.first)
+            } ?? DiscordPresenceInput.Stream(id: "\(hostID)/\(appID)", game: "DELOS", steamAppID: nil)
+        case let .playStationStream(consoleID):
+            DiscordPresenceInput.Stream(id: "ps-\(consoleID)", game: "DELOS", steamAppID: nil)
+        default:
+            nil
+        }
+        return DiscordPresenceInput(enabled: appearance.discordPresence, stream: stream)
+    }
+    #endif
+
     /// The volume dial's PlayStation palette (Android `VolumeHud`: `PsMode.active` in the shell, a console's stream).
     private var showsPlayStationDial: Bool {
         if case .playStationStream = navigator.current { return true }
@@ -1159,6 +1180,10 @@ public struct DelosRoot: View {
             feedback?.soundsEnabled = now.sounds
             feedback?.hapticsEnabled = now.haptics
         }
+        #if os(macOS)
+        // Discord's status follows the library, the stream on screen and the profile's row (DELOS-private#9)
+        .onChange(of: discordPresence, initial: true) { _, now in DiscordPresenceFollower.shared.follow(now) }
+        #endif
         .onAppear {
             device.start()
             // A crash, hang or unclean exit of the last run: one card offers the report, once per problem

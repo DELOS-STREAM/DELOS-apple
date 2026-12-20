@@ -1782,12 +1782,13 @@ Mac parts are behind `#if os(macOS)` in `App/` and in the package.
 | Key sound | A local `NSEvent` monitor drops key-down events that the interface does not use, so AppKit does not beep for each key the game keyboard reads; Command shortcuts and keys typed into a text field pass |
 | Activity | During a stream a process activity keeps the display awake and App Nap off (the Mac's `isIdleTimerDisabled`); a Mac does not suspend a window that other windows cover, so the iOS rule to close the stream in the background is off |
 | Status bar | The battery from IOKit power sources once a minute (`BatteryStatus(powerSource:)`; none on a Mac without one); the back button and the profile and settings entries of the profile menu are shown for the mouse |
+| Discord status | `DiscordPresenceFollower` (DelosUI) follows the root's route and the profile's Discord status row (`ui_discord_presence`, Settings → Appearance → Interface, on by default, Mac only) and hands `DiscordPresence` (DelosData) the state: the library, or the stream on screen with its game's name, the first Steam app id of its metadata and the time the stream appeared; off clears it. As DELOS for Linux (`discord/DiscordPresence.kt`, `DiscordIpc.kt`), a background thread connects to the local Discord app's `discord-ipc-0` to `-9` socket (retried every 15 s while Discord does not run), sends `SET_ACTIVITY` for the application "DELOS" when the state changes and every 60 s, and clears it when the app quits (`applicationWillTerminate`). In the App Sandbox `TMPDIR` is the container, so the user's temp folder (`/var/folders/…/T`, where Discord makes its socket) is taken from `_CS_DARWIN_USER_DIR`; the entitlement `com.apple.security.temporary-exception.sbpl` allows `network-outbound` to exactly those socket paths (checked with a sandboxed probe: refused without it). iPhone, iPad and Apple TV have none: Discord takes no Rich Presence from mobile apps |
 | Language | Settings → About → Language chooses System default or a supported language for this app. The change takes effect after quitting and reopening it. |
 
 ### Signing and sandbox
 
 The app is sandboxed (`Config/DELOS-macOS.entitlements`: App Sandbox, network client and network server, for the stream's
-and Wake-on-LAN's sockets, HTTP to the PC and Bonjour) and built with the hardened runtime. A build without a team is
+and Wake-on-LAN's sockets, HTTP to the PC and Bonjour, and the Discord status's socket exception above) and built with the hardened runtime. A build without a team is
 signed ad hoc; the data protection keychain needs an application identifier from a provisioning profile there (error
 -34018), so on the Mac `KeychainStorage` keeps its items in the login keychain. `tools/mac.sh` signs with
 `Config/DELOS-macOS-adhoc.entitlements`, the same plus `disable-library-validation`: the hardened runtime only loads

@@ -14,7 +14,8 @@ import Testing
         #expect(form.rows(.controls).map(\.id) == ["ui_haptics"])
         #expect(form.rows(.stream).isEmpty)
         #expect(Set(SettingsTab.allCases.flatMap { form.rows($0) }.map(\.section)) == ["Interface"])
-        #expect(Set(SettingsTab.allCases.flatMap { form.rows($0) }.map(\.id)) == AppearanceForm.ids.subtracting([AppearanceForm.materialYou]))
+        #expect(Set(SettingsTab.allCases.flatMap { form.rows($0) }.map(\.id))
+            == AppearanceForm.ids.subtracting([AppearanceForm.materialYou, AppearanceForm.discordPresence]))
         // The screen lists each tab's own rows first, then the catalog's, grouped by section
         let startup = StartupSetting(startup: Startup(), pcs: [])
         for tab in SettingsTab.availableCases {
@@ -24,6 +25,30 @@ import Testing
                 + stream.catalogRows(tab) + AppLanguageSetting.rows(tab)).groupedBySection()
             #expect(all.first?.id == SettingsScreen.firstRow(tab))
         }
+    }
+
+    /// Discord status (DELOS-private#9; NativeSettings.kt:367-373): only where DELOS talks to Discord (the Mac), on by
+    /// default, the last row of the Appearance tab's Interface section, as Android sorts a key without a section.
+    @Test func theDiscordStatusRowIsTheMacsAndLastInInterface() {
+        let hidden = AppearanceForm(appearance: Appearance())
+        #expect(!hidden.rows(.appearance).contains { $0.id == AppearanceForm.discordPresence })
+        var hiddenStep = hidden
+        let hiddenChanged = hiddenStep.step(AppearanceForm.discordPresence, by: 1)
+        #expect(!hiddenChanged)
+        var form = AppearanceForm(appearance: Appearance(), offersDiscordPresence: true)
+        let rows = form.rows(.appearance)
+        let row = rows.first { $0.id == AppearanceForm.discordPresence }
+        #expect(row?.label == "Discord status")
+        guard case .toggle(true)? = row?.value else { Issue.record("Discord status is on by default"); return }
+        let interface = rows.groupedBySection().filter { $0.section == "Interface" }
+        #expect(interface.last?.id == AppearanceForm.discordPresence)
+        let changed = form.step(AppearanceForm.discordPresence, by: 1)
+        #expect(changed && !form.appearance.discordPresence)
+        #if os(macOS)
+        #expect(AppearanceForm.discordPresenceAvailable)
+        #else
+        #expect(!AppearanceForm.discordPresenceAvailable)
+        #endif
     }
 
     @Test func theChoicesListEveryOptionWithAndroidsLabels() throws {

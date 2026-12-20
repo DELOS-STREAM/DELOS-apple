@@ -103,7 +103,7 @@ struct SettingsScreen: View {
 
     private var appearanceForm: AppearanceForm {
         AppearanceForm(appearance: appearance, offersMaterialYou: SystemAccent.supported, systemHue: SystemAccent.hue,
-                       canVibrate: DeviceHardware.interfaceHaptics)
+                       canVibrate: DeviceHardware.interfaceHaptics, offersDiscordPresence: AppearanceForm.discordPresenceAvailable)
     }
 
     private var coversForm: CoversForm {
