@@ -94,8 +94,13 @@ import Testing
     }
 
     @Test func theInfoRowBounceTakesItsOverflowAtTheMarqueeSpeed() {
-        #expect(BadgeStrip<EmptyView, EmptyView>.bounceLeg(overflow: 112, pxPerSecond: 56) == 2)
-        #expect(BadgeStrip<EmptyView, EmptyView>.bounceLeg(overflow: 0, pxPerSecond: 56) > 0)
+        // 112 px over at 56 px/s: still 0.7 s, 2 s there, 0.9 s at the end, 2 s back, 0.9 s at the start
+        #expect(abs(SettingsReadingMotion.bounceOffset(elapsed: 0.5, travel: 112, speed: 56) - 0) < 1e-9)
+        #expect(abs(SettingsReadingMotion.bounceOffset(elapsed: 1.7, travel: 112, speed: 56) - 56) < 1e-9)
+        #expect(abs(SettingsReadingMotion.bounceOffset(elapsed: 3.0, travel: 112, speed: 56) - 112) < 1e-9)
+        #expect(abs(SettingsReadingMotion.bounceOffset(elapsed: 4.6, travel: 112, speed: 56) - 56) < 1e-9)
+        #expect(abs(SettingsReadingMotion.bounceOffset(elapsed: 6.0, travel: 112, speed: 56) - 0) < 1e-9)
+        #expect(abs(SettingsReadingMotion.bounceOffset(elapsed: 3.0, travel: 0, speed: 56) - 0) < 1e-9)
         #expect(SettingsReadingMotion.startDelay == 0.7 && SettingsReadingMotion.loopDelay == 0.9 && SettingsReadingMotion.speed == 56)
     }
 }
