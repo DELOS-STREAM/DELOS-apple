@@ -14340,76 +14340,6 @@
         }
       }
     },
-    "debug_video_renderer_label": {
-      "localizations": {
-        "cs": {"stringUnit": {"state": "translated", "value": "Vykreslování videa"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Video-Renderer"}},
-        "en": {"stringUnit": {"state": "translated", "value": "Video renderer"}},
-        "es": {"stringUnit": {"state": "translated", "value": "Renderizador de vídeo"}},
-        "fr": {"stringUnit": {"state": "translated", "value": "Moteur de rendu vidéo"}},
-        "ja": {"stringUnit": {"state": "translated", "value": "映像レンダラー"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "비디오 렌더러"}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Renderizador de vídeo"}},
-        "uk": {"stringUnit": {"state": "translated", "value": "Рендерер відео"}},
-        "zh-Hans": {"stringUnit": {"state": "translated", "value": "视频渲染器"}}
-      }
-    },
-    "debug_video_renderer_automatic": {
-      "localizations": {
-        "cs": {"stringUnit": {"state": "translated", "value": "Automaticky"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Automatisch"}},
-        "en": {"stringUnit": {"state": "translated", "value": "Automatic"}},
-        "es": {"stringUnit": {"state": "translated", "value": "Automático"}},
-        "fr": {"stringUnit": {"state": "translated", "value": "Automatique"}},
-        "ja": {"stringUnit": {"state": "translated", "value": "自動"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "자동"}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Automático"}},
-        "uk": {"stringUnit": {"state": "translated", "value": "Автоматично"}},
-        "zh-Hans": {"stringUnit": {"state": "translated", "value": "自动"}}
-      }
-    },
-    "debug_video_renderer_metal": {
-      "localizations": {
-        "cs": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "en": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "es": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "fr": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "ja": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "uk": {"stringUnit": {"state": "translated", "value": "Metal"}},
-        "zh-Hans": {"stringUnit": {"state": "translated", "value": "Metal"}}
-      }
-    },
-    "debug_video_renderer_layer": {
-      "localizations": {
-        "cs": {"stringUnit": {"state": "translated", "value": "Zobrazovací vrstva"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Anzeigeebene"}},
-        "en": {"stringUnit": {"state": "translated", "value": "Display layer"}},
-        "es": {"stringUnit": {"state": "translated", "value": "Capa de visualización"}},
-        "fr": {"stringUnit": {"state": "translated", "value": "Couche d’affichage"}},
-        "ja": {"stringUnit": {"state": "translated", "value": "表示レイヤー"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "디스플레이 레이어"}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Camada de exibição"}},
-        "uk": {"stringUnit": {"state": "translated", "value": "Шар відображення"}},
-        "zh-Hans": {"stringUnit": {"state": "translated", "value": "显示图层"}}
-      }
-    },
-    "debug_video_renderer_help": {
-      "localizations": {
-        "cs": {"stringUnit": {"state": "translated", "value": "Změna se projeví při příštím streamu."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Die Änderung gilt ab dem nächsten Stream."}},
-        "en": {"stringUnit": {"state": "translated", "value": "Applies at the next stream."}},
-        "es": {"stringUnit": {"state": "translated", "value": "Se aplica en la próxima sesión de streaming."}},
-        "fr": {"stringUnit": {"state": "translated", "value": "S’applique à la prochaine session de streaming."}},
-        "ja": {"stringUnit": {"state": "translated", "value": "次回のストリーミングから適用されます。"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "다음 스트리밍 세션부터 적용됩니다."}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Aplica-se à próxima sessão de streaming."}},
-        "uk": {"stringUnit": {"state": "translated", "value": "Застосовується з наступного сеансу трансляції."}},
-        "zh-Hans": {"stringUnit": {"state": "translated", "value": "从下次串流开始生效。"}}
-      }
-    },
     "debug_log_label": {
       "extractionState": "manual",
       "localizations": {
@@ -21475,6 +21405,326 @@
           "stringUnit": {
             "state": "translated",
             "value": "1（单个）"
+          }
+        }
+      }
+    },
+    "debug_video_renderer_automatic": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automaticky"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматично"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
+    "debug_video_renderer_help": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Změna se projeví při příštím streamu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Änderung gilt ab dem nächsten Stream."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies at the next stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aplica en la próxima sesión de streaming."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’applique à la prochaine session de streaming."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次回のストリーミングから適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 스트리밍 세션부터 적용됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplica-se à próxima sessão de streaming."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Застосовується з наступного сеансу трансляції."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从下次串流开始生效。"
+          }
+        }
+      }
+    },
+    "debug_video_renderer_label": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vykreslování videa"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video-Renderer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video renderer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renderizador de vídeo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moteur de rendu vidéo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "映像レンダラー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비디오 렌더러"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renderizador de vídeo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рендерер відео"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频渲染器"
+          }
+        }
+      }
+    },
+    "debug_video_renderer_layer": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazovací vrstva"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeigeebene"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display layer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capa de visualización"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couche d’affichage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示レイヤー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디스플레이 레이어"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camada de exibição"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шар відображення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示图层"
+          }
+        }
+      }
+    },
+    "debug_video_renderer_metal": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metal"
           }
         }
       }
@@ -51433,6 +51683,71 @@
         }
       }
     },
+    "hint_guide_note_tv": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Některé televize si toto tlačítko nechávají pro sebe. Tam místo toho podrž Zpět půl sekundy."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manche TVs behalten diese Taste für sich. Halte dort stattdessen Zurück eine halbe Sekunde gedrückt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A few TVs keep this button for themselves. There, hold Back for half a second instead."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas TV se reservan este botón. En ellas, mantén pulsado Atrás medio segundo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelques TV gardent ce bouton pour elles. Dans ce cas, maintiens Retour une demi-seconde."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部のテレビはこのボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일부 TV는 이 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algumas TVs reservam este botão para si. Nelas, segure Voltar por meio segundo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деякі телевізори залишають цю кнопку собі. Тоді утримуй Назад пів секунди."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分电视会占用此按键。此时请改为长按返回键半秒。"
+          }
+        }
+      }
+    },
     "hint_guide_pc": {
       "extractionState": "manual",
       "localizations": {
@@ -52414,61 +52729,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tlačítko Home si nechává televize, takže PS poslat nemůže."
+            "value": "Některé televize si tlačítko PS nebo Guide nechávají pro sebe. Tam místo toho podrž Zpět půl sekundy."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein TV behält die Home-Taste für sich, daher kann sie kein PS senden."
+            "value": "Manche TVs behalten die PS- oder Guide-Taste für sich. Halte dort stattdessen Zurück eine halbe Sekunde gedrückt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your TV keeps the Home button for itself, so it can’t send PS."
+            "value": "A few TVs keep the PS or Guide button for themselves. There, hold Back for half a second instead."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu TV se reserva el botón Home, así que no puede enviar PS."
+            "value": "Algunas TV se reservan el botón PS o Guide. En ellas, mantén pulsado Atrás medio segundo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ta TV garde le bouton Home pour elle : il ne peut pas envoyer PS."
+            "value": "Quelques TV gardent le bouton PS ou Guide pour elles. Dans ce cas, maintiens Retour une demi-seconde."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Homeボタンはテレビが使うため、PSを送れません。"
+            "value": "一部のテレビはPSボタンやGuideボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Home 버튼은 TV가 사용하므로 PS를 보낼 수 없어요."
+            "value": "일부 TV는 PS 또는 Guide 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sua TV reserva o botão Home para si, então ele não pode enviar PS."
+            "value": "Algumas TVs reservam o botão PS ou Guide para si. Nelas, segure Voltar por meio segundo."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Кнопку Home використовує телевізор, тож вона не може надіслати PS."
+            "value": "Деякі телевізори залишають кнопку PS або Guide собі. Тоді утримуй Назад пів секунди."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电视会占用 Home 键，因此无法发送 PS。"
+            "value": "部分电视会占用 PS 或 Guide 键。此时请改为长按返回键半秒。"
           }
         }
       }

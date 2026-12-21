@@ -102,10 +102,10 @@ enum TutorialHardware {
     }
 
     /// The stream menu's first opening (prototype "First stream menu"): how the input sends Guide to the PC (Guide itself,
-    /// DELOS-android#320; a handheld's held Back too, with the Windows Back line; the Deck's held L4), and DELOS Pearl's verdict from the
+    /// DELOS-android#320; a handheld's held Back and Windows Back note; the Deck's L4; some TVs need held Back), and DELOS Pearl's verdict from the
     /// device benchmark ([verdict]); nil where it has neither.
     static func streamMenu(_ input: TutorialInput, _ device: TutorialDevice, verdict: GpuVerdict?) -> HintContent? {
-        let guide: (glyphs: [[HintButton]], text: String)? = if input != .controller || device.tv { nil } else {
+        let guide: (glyphs: [[HintButton]], text: String)? = if input != .controller { nil } else {
             switch device.pad {
             case .deck: ([[TutorialPlan.guide]], "hint_guide_deck")
             case .handheld: device.windowsBack ? ([[TutorialPlan.guide]], "hint_guide_pc")
@@ -120,13 +120,16 @@ enum TutorialHardware {
         let rows = [guide.map { HintRow(text: L($0.text), glyphs: $0.glyphs) }, pearl.map { HintRow(text: $0, icon: Symbols.delosPearl) }]
             .compactMap { $0 }
         if rows.isEmpty { return nil }
-        let note = device.pad == .handheld && guide != nil && !device.windowsBack ? L("hint_windows_back") : nil
+        let note: String? = if guide == nil || device.windowsBack { nil }
+            else if device.pad == .handheld { L("hint_windows_back") }
+            else if device.tv { L("hint_guide_note_tv") }
+            else { nil }
         return HintContent(text: L(guide != nil ? "hint_guide_title" : "stream_menu_tile_upscaler"), rows: rows, note: note, card: true)
     }
 
     /// The first PlayStation stream (prototype "First PlayStation stream"): the PS button, the touchpad and Create on the input in hand
-    /// (owner's device facts, 2026-12-16): another pad's View and Guide; a DualSense's own buttons, only its PS named; a TV
-    /// keeps Home, so no PS; touch: the screen is the touchpad; a remote: connect a controller. Nil for the keyboard.
+    /// Another pad's View and Guide; only PS on DualSense. Most TVs pass the button to the app (DELOS-android #320).
+    /// Touch: the screen is the touchpad; a remote: connect a controller. Nil for the keyboard.
     static func playStation(_ input: TutorialInput, _ device: TutorialDevice) -> HintContent? {
         let icon = Symbols.playstationMark
         switch input {
@@ -139,7 +142,7 @@ enum TutorialHardware {
             let rows: [HintRow]
             switch device.pad {
             case .playStation:
-                rows = device.tv ? [] : [HintRow(text: L("hint_ps_press_ps"), glyphs: [[TutorialPlan.guide]], result: ps)]
+                rows = [HintRow(text: L("hint_ps_press_ps"), glyphs: [[TutorialPlan.guide]], result: ps)]
             case .handheld:
                 rows = [
                     HintRow(text: L("tutorial_ps_back_hold"), glyphs: [[TutorialPlan.backKey]], result: ps),
@@ -147,11 +150,10 @@ enum TutorialHardware {
                     HintRow(text: L("tutorial_ps_select_hold"), glyphs: view, result: create),
                 ]
             default:
-                let guide: HintRow? = device.tv ? nil
-                    : device.pad == .deck ? HintRow(text: L("hint_ps_press_l4"), glyphs: [[TutorialPlan.guide]], result: ps)
-                    : HintRow(text: L("hint_ps_press_guide"), glyphs: [[TutorialPlan.guide]], result: ps)
-                rows = [guide, HintRow(text: L("hint_ps_tap_view"), glyphs: view, result: touchpad),
-                        HintRow(text: L("hint_ps_hold_view"), glyphs: view, result: create)].compactMap { $0 }
+                let guide = device.pad == .deck ? "hint_ps_press_l4" : "hint_ps_press_guide"
+                rows = [HintRow(text: L(guide), glyphs: [[TutorialPlan.guide]], result: ps),
+                        HintRow(text: L("hint_ps_tap_view"), glyphs: view, result: touchpad),
+                        HintRow(text: L("hint_ps_hold_view"), glyphs: view, result: create)]
             }
             let note = L(device.tv ? "hint_ps_note_tv"
                 : device.pad == .playStation ? "hint_ps_note_ps"

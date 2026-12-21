@@ -1916,6 +1916,7 @@ hint_game_info_ps
 hint_game_info_remote
 hint_game_info_touch
 hint_guide_deck
+hint_guide_note_tv
 hint_home_keys
 hint_home_pad
 hint_home_ps
