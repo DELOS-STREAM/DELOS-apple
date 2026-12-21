@@ -169,3 +169,15 @@ enum Motion {
 
     static func lerp(_ from: Double, _ to: Double, _ fraction: Double) -> Double { from + (to - from) * fraction }
 }
+
+/// The lighter look of Home's cover row on the Mac and Apple TV (owner, 2026-12-21, DELOS-apple#102: the full look stuttered when the
+/// focus stepped fast on a 4K 144 Hz TV): the Game info chip is a dark pill without Liquid Glass, the focused cover's glow is a plain
+/// shadow instead of the blurred, masked spread glow, the light sweep is off and the row's faded ends fade without the dissolve. The
+/// focus scale, ring and pulse stay. iPad and iPhone keep the full look.
+enum LiteLook {
+    #if os(macOS) || os(tvOS)
+    static let on = true
+    #else
+    static let on = false
+    #endif
+}

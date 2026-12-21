@@ -626,6 +626,8 @@ struct GameInfoHint: View {
         .background {
             GlassShape(Capsule(), tint: .overArt(hovered ? 0.78 : 0.6), share: 1)
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: stage.px(1)))
+                // The Mac's and Apple TV's lighter cover look (``LiteLook``): the dark pill without the glass
+                .environment(\.glassFlat, LiteLook.on)
         }
         .contentShape(Capsule())
         .pointerHover { hovered = $0 && kind == .pointer }

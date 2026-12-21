@@ -135,6 +135,7 @@ struct DELOSApp: App {
         #else
         WindowGroup {
             DelosRoot(links: links)
+                .tvInterfaceScale()
                 .onOpenURL { links.receive($0) }
         }
         #endif

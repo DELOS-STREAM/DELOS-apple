@@ -132,6 +132,8 @@ final class AmbientRenderer: NSObject {
     private var link: CADisplayLink?
     private var fps = AmbientSchedule.rate
     private var size = CGSize.zero
+    /// The share of the screen's resolution the background is drawn at (``AmbientResolution``).
+    private var resolution = AmbientResolution()
 
     override init() {
         super.init()
@@ -141,6 +143,7 @@ final class AmbientRenderer: NSObject {
         layer.isOpaque = false
         layer.framebufferOnly = true
         layer.maximumDrawableCount = 3
+        layer.magnificationFilter = .linear
     }
 
     func start(link: CADisplayLink) {
@@ -158,10 +161,18 @@ final class AmbientRenderer: NSObject {
     func resize(_ size: CGSize) {
         guard size != self.size else { return }
         self.size = size
-        let scale = layer.contentsScale
-        layer.drawableSize = CGSize(width: max(1, (size.width * scale).rounded()), height: max(1, (size.height * scale).rounded()))
+        applyResolution()
         draw()
     }
+
+    /// The drawable at the background's resolution; Core Animation scales it up to the layer, so the background keeps its place.
+    private func applyResolution() {
+        let scale = drawScale
+        layer.drawableSize = CGSize(width: max(1, (size.width * scale).rounded()), height: max(1, (size.height * scale).rounded()))
+    }
+
+    /// Drawable pixels per point: the screen's, times the background's resolution.
+    private var drawScale: Double { Double(layer.contentsScale) * resolution.scale }
 
     private func applyRate() {
         let rate = Float(1 / AmbientSchedule.period(fps: fps, refresh: AmbientSchedule.displayRefresh))
@@ -172,7 +183,7 @@ final class AmbientRenderer: NSObject {
 
     private func draw() {
         guard let inputs, size.width > 0, size.height > 0, let queue, let library,
-              let (name, uniforms) = Self.uniforms(inputs, size: size, scale: layer.contentsScale, date: .now),
+              let (name, uniforms) = Self.uniforms(inputs, size: size, scale: drawScale, date: .now),
               let pipeline = pipeline(name, library: library), let drawable = layer.nextDrawable(),
               let buffer = queue.makeCommandBuffer() else { return }
         let pass = MTLRenderPassDescriptor()
@@ -186,6 +197,16 @@ final class AmbientRenderer: NSObject {
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         buffer.present(drawable)
+        // The GPU time of each frame steers the background's resolution (``AmbientResolution``)
+        let budget = AmbientResolution.budget(refresh: AmbientSchedule.displayRefresh)
+        buffer.addCompletedHandler { [weak self] done in
+            let ms = (done.gpuEndTime - done.gpuStartTime) * 1000
+            guard ms > 0 else { return }
+            Task { @MainActor in
+                guard let self, self.resolution.record(gpuMs: ms, budgetMs: budget) else { return }
+                self.applyResolution()
+            }
+        }
         buffer.commit()
     }
 
@@ -257,4 +278,58 @@ final class AmbientRenderer: NSObject {
             return nil
         }
     }
+}
+
+/// The animated background's dynamic resolution (owner, 2026-12-21, DELOS-apple#102): it is drawn at a share of the screen's
+/// resolution that keeps its GPU time per frame within its part of the interface's frame budget (``budget(refresh:)``), and Core
+/// Animation scales it up to the screen. A soft background loses little below full resolution, and a slower GPU (Apple TV, a 4K
+/// TV) keeps the interface's frame rate. The share falls fast when a frame costs too much and climbs back slowly when there is
+/// room, one ``step`` at a time so a change is never seen at once and the drawable is not remade at every frame; the drawable
+/// is scaled up with linear filtering, which keeps a soft background smooth.
+struct AmbientResolution: Equatable {
+    static let minimum = 0.5
+    static let maximum = 1.0
+    static let step = 0.05
+    /// Frames in a row with room to spare before the share climbs a step.
+    static let climbAfter = 90
+    /// Frames measured after a change before the next step down.
+    static let settle = 6
+    /// The background's part of a frame's time.
+    static let share = 0.25
+
+    private(set) var scale = maximum
+    private var average: Double?
+    private var roomy = 0
+    private var samples = 0
+
+    /// The background's GPU time per frame, in ms, at the interface's rate on a [refresh] Hz display (60 fps at most:
+    /// ``AmbientSchedule/rate``).
+    static func budget(refresh: Int) -> Double {
+        AmbientSchedule.period(fps: AmbientSchedule.rate, refresh: refresh) * 1000 * share
+    }
+
+    /// Takes one frame's GPU time ([gpuMs]) against [budgetMs]; true when the share changed.
+    mutating func record(gpuMs: Double, budgetMs: Double) -> Bool {
+        let average = self.average.map { $0 * 0.8 + gpuMs * 0.2 } ?? gpuMs
+        self.average = average
+        samples += 1
+        if average > budgetMs, scale > Self.minimum, samples >= Self.settle {
+            // One step at a time, so the change is never seen at once
+            scale = Self.snap(max(Self.minimum, scale - Self.step))
+            self.average = nil
+            samples = 0
+            roomy = 0
+            return true
+        }
+        guard average < budgetMs * 0.5, scale < Self.maximum else { roomy = 0; return false }
+        roomy += 1
+        guard roomy >= Self.climbAfter else { return false }
+        scale = Self.snap(min(Self.maximum, scale + Self.step))
+        self.average = nil
+        samples = 0
+        roomy = 0
+        return true
+    }
+
+    private static func snap(_ value: Double) -> Double { (value / step).rounded() * step }
 }

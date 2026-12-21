@@ -1,0 +1,37 @@
+import Testing
+@testable import DelosUI
+
+@Suite struct AmbientResolutionTests {
+    @Test func aBackgroundWithinItsBudgetStaysAtFullResolution() {
+        var resolution = AmbientResolution()
+        for _ in 0..<500 { _ = resolution.record(gpuMs: 2, budgetMs: 4) }
+        #expect(resolution.scale == 1)
+    }
+
+    @Test func expensiveFramesStepTheResolutionDownOneStepAtATime() {
+        var resolution = AmbientResolution()
+        for _ in 0..<(AmbientResolution.settle - 1) { let changed = resolution.record(gpuMs: 16, budgetMs: 4); #expect(!changed) }
+        let changed = resolution.record(gpuMs: 16, budgetMs: 4); #expect(changed)
+        #expect(abs(resolution.scale - 0.95) < 0.001)
+    }
+
+    @Test func theResolutionNeverFallsBelowItsMinimum() {
+        var resolution = AmbientResolution()
+        for _ in 0..<500 { _ = resolution.record(gpuMs: 100, budgetMs: 4) }
+        #expect(resolution.scale == AmbientResolution.minimum)
+    }
+
+    @Test func roomToSpareClimbsBackOneStepAtATime() {
+        var resolution = AmbientResolution()
+        for _ in 0..<AmbientResolution.settle { _ = resolution.record(gpuMs: 16, budgetMs: 4) }
+        for _ in 0..<(AmbientResolution.climbAfter - 1) { let changed = resolution.record(gpuMs: 0.5, budgetMs: 4); #expect(!changed) }
+        let changed = resolution.record(gpuMs: 0.5, budgetMs: 4); #expect(changed)
+        #expect(resolution.scale == 1)
+    }
+
+    @Test func theBudgetIsAQuarterOfTheInterfacesFrame() {
+        #expect(abs(AmbientResolution.budget(refresh: 60) - 1000.0 / 60 / 4) < 0.01)
+        // 144 Hz: the interface runs at 48 fps on whole refreshes
+        #expect(abs(AmbientResolution.budget(refresh: 144) - 1000.0 / 48 / 4) < 0.01)
+    }
+}
