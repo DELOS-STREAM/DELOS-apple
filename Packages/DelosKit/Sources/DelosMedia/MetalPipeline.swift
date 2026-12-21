@@ -974,7 +974,8 @@ final class MetalPipeline: @unchecked Sendable {
             }
         } else if let texture = offscreenTexture(
             width: offscreenSize.withLock({ $0?.width }) ?? CVPixelBufferGetWidth(pixelBuffer),
-            height: offscreenSize.withLock({ $0?.height }) ?? CVPixelBufferGetHeight(pixelBuffer)) {
+            height: offscreenSize.withLock({ $0?.height }) ?? CVPixelBufferGetHeight(pixelBuffer),
+            format: LayerRetagger.drawableFormat(conversion)) {
             target = texture
         } else {
             drawingFailed(work)
@@ -1203,11 +1204,13 @@ final class MetalPipeline: @unchecked Sendable {
         return true
     }
 
-    private func offscreenTexture(width: Int, height: Int) -> (any MTLTexture)? {
+    /// The offscreen target in the format the layer's drawable would have (``LayerRetagger/drawableFormat(_:)``), so
+    /// offscreen drawings take the same pipelines as on screen.
+    private func offscreenTexture(width: Int, height: Int, format: MTLPixelFormat) -> (any MTLTexture)? {
         offscreen.withLock { texture in
-            if let texture, texture.width == width, texture.height == height { return texture }
+            if let texture, texture.width == width, texture.height == height, texture.pixelFormat == format { return texture }
             let description = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+                pixelFormat: format, width: width, height: height, mipmapped: false)
             description.usage = [.renderTarget, .shaderRead]
             description.storageMode = .shared
             texture = drawer.device.makeTexture(descriptor: description)
@@ -1220,13 +1223,22 @@ final class MetalPipeline: @unchecked Sendable {
         offscreenSize.withLock { $0 = (width, height) }
     }
 
-    /// The pixels of the last offscreen drawing, BGRA, row by row (replay tests only).
+    /// The pixels of the last offscreen drawing, 8-bit BGRA, row by row (replay tests only); an HDR drawing's 10-bit
+    /// channels keep their top 8 bits.
     func offscreenPixels() -> (width: Int, height: Int, bytes: [UInt8])? {
         guard let texture = offscreen.withLock({ $0 }) else { return nil }
-        var bytes = [UInt8](repeating: 0, count: texture.width * texture.height * 4)
-        texture.getBytes(
-            &bytes, bytesPerRow: texture.width * 4,
-            from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+        let region = MTLRegionMake2D(0, 0, texture.width, texture.height)
+        guard texture.pixelFormat == .bgr10a2Unorm else {
+            var bytes = [UInt8](repeating: 0, count: texture.width * texture.height * 4)
+            texture.getBytes(&bytes, bytesPerRow: texture.width * 4, from: region, mipmapLevel: 0)
+            return (texture.width, texture.height, bytes)
+        }
+        var words = [UInt32](repeating: 0, count: texture.width * texture.height)
+        texture.getBytes(&words, bytesPerRow: texture.width * 4, from: region, mipmapLevel: 0)
+        // Blue in bits 0-9, green 10-19, red 20-29, alpha 30-31
+        let bytes = words.flatMap { word -> [UInt8] in
+            [UInt8(word >> 2 & 0xFF), UInt8(word >> 12 & 0xFF), UInt8(word >> 22 & 0xFF), UInt8(word >> 30) * 85]
+        }
         return (texture.width, texture.height, bytes)
     }
 

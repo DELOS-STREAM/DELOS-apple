@@ -4,8 +4,8 @@ import simd
 /// DELOS Tide's GPU half, ported from Android `Tide` (Tide.java; docs/FRAME_GENERATION.md there): the two newest game
 /// pictures in a ring at the output's size (after colour conversion, the upscaler and Ambient mode, so generated frames keep
 /// them), the motion between them at the luma size, and the frames between them. The plan (which time a refresh shows)
-/// is ``TidePlan``'s; generated frames never enter the ring. All resources stay on the GPU and are reused; HDR stays in
-/// the output's floating-point format.
+/// is ``TidePlan``'s; generated frames never enter the ring. All resources stay on the GPU and are reused; the ring keeps
+/// the output's format (HDR's 10-bit PQ/HLG code values).
 ///
 /// Per pair, once (Tide.java:572 `ensureMotion`): the block field from ``TideMotion`` (with the pre-shift's second estimate
 /// and the per-block choice when the pair before has a field), the 3 × 3 vector median, the best of nine, on a fast pair the

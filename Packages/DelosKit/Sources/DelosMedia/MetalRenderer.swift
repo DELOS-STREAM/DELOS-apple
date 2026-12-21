@@ -298,10 +298,19 @@ final class LayerRetagger: @unchecked Sendable {
         }
     }
 
+    /// The drawable format for `conversion`'s pictures. PQ/HLG stay encoded in the shader (every value is a code value in
+    /// 0...1), so a 10-bit unsigned-normalised drawable holds a 10-bit stream exactly, at half the bandwidth and memory of
+    /// half float (4 instead of 8 bytes a pixel, 33 instead of 66 MB per 4K drawable): Apple's pairing for PQ-encoded
+    /// output (game-porting-toolkit, presenting-metal-drawables/references/hdr-colorspace.md: `bgr10a2Unorm` with
+    /// `itur_2100_PQ`), as moonlight-qt's vt_metal.mm does. SDR stays 8-bit.
+    static func drawableFormat(_ conversion: ColorConversion) -> MTLPixelFormat {
+        conversion.isHDR ? .bgr10a2Unorm : .bgra8Unorm
+    }
+
     /// PQ/HLG stay encoded in the shader; Core Animation interprets the matching color-space tag exactly once.
     @MainActor
     static func configure(_ layer: CAMetalLayer, conversion: ColorConversion, hdr: HDRPictureInfo? = nil) {
-        layer.pixelFormat = conversion.isHDR ? .rgba16Float : .bgra8Unorm
+        layer.pixelFormat = drawableFormat(conversion)
         #if !os(tvOS)
         // tvOS has no such switch: its output is HDR when the TV is in an HDR mode
         layer.wantsExtendedDynamicRangeContent = conversion.isHDR

@@ -218,29 +218,25 @@ private func expectPose(_ opening: Double, _ expected: [Float], tolerance: Float
         #expect(zip(plain, posed).allSatisfy { distance($0, $1) <= 1.5 / 255 })
     }
 
-    /// HDR: a 10-bit BT.2020 PQ picture goes through a half-float texture into a half-float target and keeps its encoded
-    /// values (within 0.002, the half floats' step).
+    /// HDR: a 10-bit BT.2020 PQ picture goes through a half-float texture into the HDR drawable's 10-bit target and keeps
+    /// its encoded values (within one code value).
     @Test func tenBitPQKeepsItsEncodedValuesThroughThePass() throws {
         let drawer = try #require(MetalFrameDrawer())
         let conversion = ColorConversion(matrix: .bt2020, range: .limited, transfer: .pq, bitDepth: 10)
         let buffer = try PixelBuffers.make(
             width: size, height: size, format: kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange,
             luma: { x, y in 64 + (x * 13 + y * 3) % 876 }, chroma: { _, _ in (300, 700) })
-        func render(_ arrival: ArrivalPose?) throws -> [Float16] {
-            let texture = try target(drawer, format: .rgba16Float)
+        func render(_ arrival: ArrivalPose?) throws -> [Int] {
+            let texture = try target(drawer, format: LayerRetagger.drawableFormat(conversion))
             let command = try #require(drawer.queue.makeCommandBuffer())
             #expect(drawer.draw(buffer, conversion: conversion, into: texture, commandBuffer: command, arrival: arrival))
             command.commit()
             command.waitUntilCompleted()
-            var pixels = [Float16](repeating: 0, count: size * size * 4)
-            pixels.withUnsafeMutableBytes {
-                texture.getBytes($0.baseAddress!, bytesPerRow: size * 8, from: MTLRegionMake2D(0, 0, size, size), mipmapLevel: 0)
-            }
-            return pixels
+            return try HDRRenderingTests.codeValues(texture).flatMap { [Int($0.x), Int($0.y), Int($0.z)] }
         }
         let plain = try render(nil), posed = try render(.identity)
-        #expect(plain.contains { $0 > 0.6 })
-        #expect(zip(plain, posed).allSatisfy { abs(Float($0) - Float($1)) <= 0.002 })
+        #expect(plain.contains { $0 > 614 })
+        #expect(zip(plain, posed).allSatisfy { abs($0 - $1) <= 1 })
     }
 }
 
