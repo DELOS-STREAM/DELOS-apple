@@ -11,10 +11,21 @@ struct RefreshTick: @unchecked Sendable {
     var presentation: Double
     /// Seconds from one refresh to the next.
     var refresh: Double
-    /// The layer's drawable for this refresh; nil draws into an offscreen texture (tests).
+    /// The layer's drawable for this refresh; nil draws into the video layer (``sink``) or an offscreen texture (tests).
     var drawable: (any CAMetalDrawable)?
     /// The CPU deadline for encoding and requesting presentation; GPU work may finish later.
     var deadline: Double?
+    /// Apple TV's output: the system's video layer instead of a drawable (``VideoLayerSink``).
+    var sink: VideoLayerSink? = nil
+
+    /// The refresh draws for a display (a drawable or the video layer), not offscreen.
+    var onOutput: Bool { drawable != nil || sink != nil }
+
+    /// The size of what the refresh draws into on a display; nil offscreen.
+    var outputSize: (width: Int, height: Int)? {
+        if let drawable { return (drawable.texture.width, drawable.texture.height) }
+        return sink?.pixelSize
+    }
 }
 
 /// The two display-link deadlines are different: `targetTimestamp` is for CPU submission, while the GPU can run
@@ -766,7 +777,7 @@ final class MetalPipeline: @unchecked Sendable {
         }
         if let expired { perf?.tick(expired.refresh) }
         if parked {
-            if tick.drawable != nil { scheduleExpiry(at: latest) }
+            if tick.onOutput { scheduleExpiry(at: latest) }
         } else {
             select(tick, now: now, latest: latest, refresh: refresh, waited: false)
         }
@@ -781,7 +792,7 @@ final class MetalPipeline: @unchecked Sendable {
     /// last step leaves a new picture in the queue, and the refresh of that step shows it and then takes the new picture,
     /// so every picture is still shown on its own.
     private func select(_ tick: RefreshTick, now: Double, latest: Double?, refresh: StreamPerf.Refresh, waited: Bool) {
-        let size = tick.drawable.map { (width: $0.texture.width, height: $0.texture.height) }
+        let size = tick.outputSize
         var refresh = refresh
         var skipped = 0
         let (step, work) = state.withLock { s -> (Work?, Work?) in
@@ -922,8 +933,7 @@ final class MetalPipeline: @unchecked Sendable {
         if work.resetsGeneration { drawer.resetFrameGeneration() }
         let numbered = work.frame
         let pixelBuffer = numbered.frame.pixelBuffer
-        guard let conversion = ColorConversion(pixelBuffer: pixelBuffer),
-              let commandBuffer = drawer.queue.makeCommandBuffer() else {
+        guard let conversion = ColorConversion(pixelBuffer: pixelBuffer) else {
             drawingFailed(work)
             return
         }
@@ -933,9 +943,35 @@ final class MetalPipeline: @unchecked Sendable {
             return s.lastConversion != conversion || s.lastHDRInfo != hdrInfo
         }
         if changed { observers.withLock { $0 }.conversion?(conversion, hdrInfo) }
+        let sink = tick.sink
+        if let sink, !sink.drawsOnGPU(effect: needsEffect(work), now: now) {
+            handOver(work, to: sink, tick: tick, now: now)
+            return
+        }
+        guard let commandBuffer = drawer.queue.makeCommandBuffer() else {
+            drawingFailed(work)
+            return
+        }
+        // The video layer's picture of this drawing (``VideoLayerSink``); a drawing that only prepares DELOS Tide's pair
+        // draws into the sink's texture and shows nothing
+        var layerPicture: CVPixelBuffer?
         let target: any MTLTexture
         if let drawable = tick.drawable {
             target = drawable.texture
+        } else if let sink {
+            guard let texture = sink.drawingTarget(for: conversion) else {
+                drawingFailed(work)
+                return
+            }
+            target = texture
+            if !work.prepares {
+                // The pool is exhausted while the layer still holds its pictures: the drawing is dropped
+                guard let picture = sink.outputBuffer(for: conversion, width: texture.width, height: texture.height) else {
+                    drawingFailed(work)
+                    return
+                }
+                layerPicture = picture
+            }
         } else if let texture = offscreenTexture(
             width: offscreenSize.withLock({ $0?.width }) ?? CVPixelBufferGetWidth(pixelBuffer),
             height: offscreenSize.withLock({ $0?.height }) ?? CVPixelBufferGetHeight(pixelBuffer)) {
@@ -960,14 +996,19 @@ final class MetalPipeline: @unchecked Sendable {
             drawingFailed(work)
             return
         }
+        if let sink, let layerPicture,
+           !sink.encodePack(target, into: layerPicture, like: pixelBuffer, conversion: conversion, commandBuffer: commandBuffer) {
+            drawingFailed(work)
+            return
+        }
         let timing = FrameDrawingTiming(
             callback: now, presentation: tick.presentation, submissionDeadline: tick.deadline)
         // A drawing that only prepares DELOS Tide's pair leaves the drawable unshown
         let prepares = work.prepares
-        let onDisplay = tick.drawable != nil && !prepares
+        let onDisplay = tick.onOutput && !prepares
         #if targetEnvironment(simulator)
         // Simulator drawables expose no presentedTime. Only offscreen tests have an explicitly modeled presentation.
-        let due = onDisplay || prepares ? nil : work.due
+        let due = tick.drawable != nil || prepares ? nil : work.due
         #else
         let due = prepares ? nil : work.due
         #endif
@@ -991,11 +1032,23 @@ final class MetalPipeline: @unchecked Sendable {
         let passes = drawer.lastPasses, timer = drawer.passTimer, parks = parks
         // The generation GPU time is the steps' between two pictures (Android times `generate()`, DelosOutput.java:1026-1031)
         let generated = drawer.tideGenerated && step
-        let anchor = tick.drawable == nil ? nil : AnchorTiming(work, taken: now)
+        let anchor = tick.onOutput ? AnchorTiming(work, taken: now) : nil
         let kind: StreamPerf.DrawingKind = step ? .step : work.due != nil ? .picture : .redraw
+        // The video layer reports no presentation: its picture counts as shown at the refresh once it is handed over
+        // The picture is the pool's and only read from here on
+        nonisolated(unsafe) let layerHandOver = layerPicture.flatMap { picture in
+            sink.map { (sink: $0, picture: picture, ticket: $0.ticket()) }
+        }
         let committing = CACurrentMediaTime()
         commandBuffer.addCompletedHandler { [weak self, perf] buffer in
             let succeeded = buffer.status == .completed
+            defer {
+                if let handOver = layerHandOver {
+                    let shown = succeeded && handOver.sink.show(handOver.picture, ticket: handOver.ticket)
+                    let confirmed = self?.drawingPresented(ticket: ticket, at: shown ? timing.presentation : 0, onDisplay: true) ?? false
+                    perf?.presented(offset: nil, newFrame: confirmed)
+                }
+            }
             let late = succeeded && onDisplay && timing.gpuFinishedLate(at: buffer.gpuEndTime)
             func seconds(_ part: (any MTLCommandBuffer)?) -> Double {
                 guard let part, part.status == .completed else { return 0 }
@@ -1044,11 +1097,50 @@ final class MetalPipeline: @unchecked Sendable {
         perf?.drawingSubmitted(
             seconds: submitted - timing.callback, late: onDisplay && timing.submittedLate(at: submitted), prepared: prepares,
             kind: kind, generated: onDisplay && drawer.tideGenerated, fastPair: drawer.tideFastPairs > fastBefore)
-        if tick.drawable == nil {
+        if !tick.onOutput {
             commandBuffer.waitUntilCompleted()
             _ = drawingPresented(
                 ticket: ticket, at: commandBuffer.status == .completed ? tick.presentation : 0, onDisplay: false)
         }
+    }
+
+    /// Whether the video layer cannot show the decoded picture as it is: an effect draws it (the arrival, an upscaler,
+    /// DELOS Tide, Ambient, the top alignment), or it is a format the layer is not given (PyroWave's 4:4:4).
+    private func needsEffect(_ work: Work) -> Bool {
+        work.pose != nil || work.upscale != nil || work.generation != nil || work.ambient != nil || topAligned
+            || !VideoLayerSink.showsAsDecoded(work.frame.frame.pixelBuffer)
+    }
+
+    /// A picture the video layer shows as it was decoded (``VideoLayerSink``): no GPU work, booked as a drawing shown at its
+    /// refresh. A redraw has nothing to do: the layer keeps and scales its picture.
+    private func handOver(_ work: Work, to sink: VideoLayerSink, tick: RefreshTick, now: Double) {
+        guard let due = work.due else { return }
+        let numbered = work.frame
+        let ticket = state.withLock { s in
+            // Nothing upscaled is on screen any more: no redraw for the upscaler's change
+            s.upscaledOnScreen = nil
+            return s.presentation.submitted(sequence: numbered.sequence, due: due, decodedAt: numbered.arrival)
+        }
+        let shown = sink.show(numbered.frame.pixelBuffer, ticket: sink.ticket())
+        let submitted = clock()
+        state.withLock { s in
+            s.presentation.gpuCompleted(ticket: ticket, succeeded: shown)
+            if parks {
+                s.encodeTimes.add(submitted - now)
+                s.gpuTimes.add(0)
+            }
+        }
+        let confirmed = shown && drawingPresented(ticket: ticket, at: tick.presentation, onDisplay: true)
+        abFrames.onReleased(sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted)
+        state.withLock { s in
+            guard numbered.sequence > s.clientSequence else { return }
+            s.clientSequence = numbered.sequence
+            s.client.record(complete: numbered.frame.completeAt, handedOver: submitted)
+        }
+        perf?.drawingSubmitted(
+            seconds: submitted - now, late: tick.deadline.map { submitted > $0 } ?? false, prepared: false, kind: .picture,
+            generated: false, fastPair: false)
+        perf?.presented(offset: nil, newFrame: confirmed)
     }
 
     private func drawingFailed(_ work: Work) {

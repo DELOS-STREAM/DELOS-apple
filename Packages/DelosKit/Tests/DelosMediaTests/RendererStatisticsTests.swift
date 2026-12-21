@@ -77,6 +77,7 @@ import Testing
     @Test func theSwitchValuesAreCaseInsensitiveAndUnknownOnesAreIgnored() {
         #expect(RendererChoice(switchValue: "metal") == .metal)
         #expect(RendererChoice(switchValue: "Layer") == .layer)
+        #expect(RendererChoice(switchValue: "automatic") == .automatic)
         #expect(RendererChoice(switchValue: "opengl") == nil)
         #expect(RendererChoice(switchValue: nil) == nil)
     }
@@ -89,6 +90,14 @@ import Testing
         let metal = RendererChoice.metal.makeRenderer(pacing: .balanced, fps: 120)
         #expect(metal is MetalRenderer)
         #expect(metal.hostLayer is CAMetalLayer)
+        // Automatic: the Metal renderer, into the system's video layer on Apple TV only (DELOS-apple#103)
+        let automatic = RendererChoice.automatic.makeRenderer(pacing: .balanced, fps: 120)
+        #expect(automatic is MetalRenderer)
+        #if os(tvOS)
+        #expect(automatic.hostLayer is AVSampleBufferDisplayLayer)
+        #else
+        #expect(automatic.hostLayer is CAMetalLayer)
+        #endif
     }
 
     @Test @MainActor func theMetalLayerFollowsTheViewsSizeInPixels() throws {

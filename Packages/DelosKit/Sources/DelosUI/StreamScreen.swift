@@ -144,7 +144,7 @@ struct StreamScreen: View {
         settings.framePacing = StreamAb.framePacing(stored: settings.framePacing)
         // A console has no host-side frame timing for Phase lock: an A/B Phase lock streams with the console's default
         if playStation != nil { settings.framePacing = PlayStationSettings.framePacing(settings.framePacing) }
-        // The Metal renderer unless the debug switch asks for the display layer (RendererChoice); the Display settings
+        // The Metal renderer unless Debug info's override asks for the display layer (RendererChoice); the Display settings
         // (scale mode, upscaler, refresh rate) go with it
         let device = StreamDevice.current
         // The screen's own size: beside a camera cutout, the panel without its band (Camera cutout, #166)

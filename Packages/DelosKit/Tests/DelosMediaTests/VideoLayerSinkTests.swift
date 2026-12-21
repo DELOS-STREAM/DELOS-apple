@@ -1,0 +1,88 @@
+import CoreVideo
+import Metal
+import Testing
+@testable import DelosMedia
+
+/// Apple TV's video-layer output (``VideoLayerSink``, DELOS-apple#103).
+struct VideoLayerSinkTests {
+    /// An effect picture goes to the layer in the decoder's own format, with the decoded picture's codes and colour tags:
+    /// HDR's PQ codes survive the RGB drawing and the pack exactly enough that plain and drawn pictures match.
+    @Test @MainActor func drawnPicturesPackBackToTheDecodedCodesFormatAndTags() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let sink = try #require(VideoLayerSink(device: drawer.device, library: drawer.cache.library))
+        sink.resize(to: CGRect(x: 0, y: 0, width: 4, height: 4), scale: 1)
+        let cases: [(OSType, ColorConversion, (y: Int, cb: Int, cr: Int), tolerance: Int)] = [
+            (kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, ColorConversion(), (120, 110, 140), 1),
+            (kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange,
+             ColorConversion(matrix: .bt2020, range: .limited, transfer: .pq, bitDepth: 10), (600, 480, 560), 2),
+        ]
+        for (format, conversion, codes, tolerance) in cases {
+            let source = try PixelBuffers.make(
+                width: 4, height: 4, format: format, luma: { _, _ in codes.y }, chroma: { _, _ in (codes.cb, codes.cr) })
+            if conversion.isHDR {
+                CVBufferSetAttachment(source, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_2020, .shouldPropagate)
+                CVBufferSetAttachment(
+                    source, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ, .shouldPropagate)
+                CVBufferSetAttachment(source, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_2020, .shouldPropagate)
+                CVBufferSetAttachment(source, kCVImageBufferContentLightLevelInfoKey, Data([3, 232, 1, 144]) as CFData, .shouldPropagate)
+            }
+            let target = try #require(sink.drawingTarget(for: conversion))
+            let output = try #require(sink.outputBuffer(for: conversion, width: target.width, height: target.height))
+            let command = try #require(drawer.queue.makeCommandBuffer())
+            #expect(drawer.draw(source, conversion: conversion, into: target, commandBuffer: command))
+            #expect(sink.encodePack(target, into: output, like: source, conversion: conversion, commandBuffer: command))
+            command.commit()
+            command.waitUntilCompleted()
+            #expect(command.status == .completed)
+
+            #expect(CVPixelBufferGetPixelFormatType(output) == format)
+            #expect(ColorConversion(pixelBuffer: output) == conversion)
+            #expect(CVBufferCopyAttachment(output, kCVImageBufferContentLightLevelInfoKey, nil) as? Data
+                == (conversion.isHDR ? Data([3, 232, 1, 144]) : nil))
+            let (y, cb, cr) = try codesAt(output, wide: conversion.bitDepth > 8)
+            #expect(abs(y - codes.y) <= tolerance, "luma \(y), expected \(codes.y)")
+            #expect(abs(cb - codes.cb) <= tolerance, "Cb \(cb), expected \(codes.cb)")
+            #expect(abs(cr - codes.cr) <= tolerance, "Cr \(cr), expected \(codes.cr)")
+        }
+    }
+
+    /// The layer never goes back in time: a drawing handed over after a later one, or after a flush, is not shown.
+    @Test @MainActor func picturesReachTheLayerInDrawingOrderAndNotAfterAFlush() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let sink = try #require(VideoLayerSink(device: drawer.device, library: drawer.cache.library))
+        let picture = try PixelBuffers.make(
+            width: 2, height: 2, format: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, luma: { _, _ in 100 },
+            chroma: { _, _ in (128, 128) })
+        let earlier = sink.ticket(), later = sink.ticket()
+        #expect(sink.show(picture, ticket: later))
+        #expect(!sink.show(picture, ticket: earlier))
+        let beforeFlush = sink.ticket()
+        sink.flush()
+        #expect(!sink.show(picture, ticket: beforeFlush))
+        #expect(sink.show(picture, ticket: sink.ticket()))
+    }
+
+    /// Once an effect drew, the pictures keep being drawn until the release has passed since the last one that needed it.
+    @Test @MainActor func drawingStaysOnUntilTheReleaseAfterTheLastEffect() throws {
+        let drawer = try #require(MetalFrameDrawer())
+        let sink = try #require(VideoLayerSink(device: drawer.device, library: drawer.cache.library))
+        #expect(!sink.drawsOnGPU(effect: false, now: 10))
+        #expect(sink.drawsOnGPU(effect: true, now: 11))
+        #expect(sink.drawsOnGPU(effect: false, now: 11 + VideoLayerSink.effectRelease - 0.1))
+        #expect(!sink.drawsOnGPU(effect: false, now: 11 + VideoLayerSink.effectRelease + 0.1))
+    }
+
+    /// The codes at the top left: the luma sample and its chroma pair.
+    private func codesAt(_ buffer: CVPixelBuffer, wide: Bool) throws -> (Int, Int, Int) {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let luma = try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, 0))
+        let chroma = try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, 1))
+        if wide {
+            let y = luma.assumingMemoryBound(to: UInt16.self)[0], c = chroma.assumingMemoryBound(to: UInt16.self)
+            return (Int(y >> 6), Int(c[0] >> 6), Int(c[1] >> 6))
+        }
+        let y = luma.assumingMemoryBound(to: UInt8.self)[0], c = chroma.assumingMemoryBound(to: UInt8.self)
+        return (Int(y), Int(c[0]), Int(c[1]))
+    }
+}

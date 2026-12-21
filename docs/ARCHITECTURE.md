@@ -668,14 +668,39 @@ output for 10-bit streams and for 8-bit output otherwise, and makes a new sessio
 Verified by tests only: the pieces with fakes and CPU references; not verified: the look of HDR on an iPad or iPhone
 display, the host's real metadata, a real HDR stream.
 
-`RendererChoice` picks the renderer. Metal is the default (owner's decision, 2026-11-17: effects on the live picture such
-as the arrival, frame pacing with the display link, the way to PyroWave); where Metal cannot start, the display layer
-takes over. The debug switch `-DelosRenderer layer` (a launch argument or a `defaults` value; `metal` names the default;
-release builds ignore it) selects the display layer, for comparisons:
+`RendererChoice` picks the renderer. Automatic is the Metal renderer (owner's decision, 2026-11-17: effects on the live
+picture such as the arrival, frame pacing with the display link, the way to PyroWave) with its platform's output: a
+`CAMetalLayer` on iPhone, iPad and Mac, and on Apple TV the system's video layer (`VideoLayerSink`, below). Where Metal
+cannot start, the display layer takes over. The override `DelosRenderer` (the Debug info screen's renderer row, a launch
+argument or a `defaults` value; honoured in every build, so a tester can compare) selects `metal` (the Metal renderer
+with a `CAMetalLayer` on every device) or `layer` (the display layer alone):
 
     xcrun devicectl device process launch --device <id> --console io.github.meitoncz.delos.debug -DelosRenderer layer
 
 There is no Settings row.
+
+**Apple TV's output** (owner, 2026-12-21, DELOS-apple#103). A `CAMetalLayer` cannot ask for HDR on tvOS before 26
+(`wantsExtendedDynamicRangeContent` is unavailable there, `preferredDynamicRange` is tvOS 26) and a 4K drawable costs an
+A12 too much to hold 4K 60 HDR; Moonlight for tvOS hands its video to `AVSampleBufferDisplayLayer`, and Moonlight Pyro
+hands it the HDR pictures its Metal decoder made. `MetalRenderer(output: .videoLayer)` keeps the pipeline (pacing, phase
+lock, DELOS Tide, DELOS Pearl, Ambient, the arrival) and replaces its output:
+
+- Refreshes come from a `CADisplayLink` on the renderer's thread (`VideoLayerTicker`); the refresh a picture is planned for
+  is `targetTimestamp` plus `VideoLayerSink.leadRefreshes` (1, an estimate: the layer's lead time on a device is not
+  measured yet).
+- A plain picture (no arrival, upscaler, Tide, Ambient or top alignment; VideoToolbox's 4:2:0) goes to the layer as
+  decoded, with its colour tags and HDR metadata: no GPU work; the layer scales it by the scale mode.
+- A picture an effect draws is drawn into an RGB texture the size of the layer (`bgra8Unorm`, or `bgr10a2Unorm` for 10-bit
+  pictures) and packed back to the decoder's two-plane format (`packBiplanar`, VideoLayerShaders.metal; x420 for HDR)
+  with the decoded picture's tags, so the layer gets one format throughout. Once an effect drew, every picture is drawn
+  until 3 s after the last one that needed it (`effectRelease`), so the layer does not switch kinds at every change.
+- Pictures are shown at once, in the order they were drawn; an effect picture whose GPU work ends after a later picture
+  was handed over, or after a flush, is dropped. The pool holds at most 6 pictures; past it a drawing is dropped.
+- The layer reports no presentation per frame: a drawing counts as shown at its planned refresh, so on Apple TV the
+  presented times, the render latency and "late" are estimates.
+
+Verified by tests: the pack against the CPU conversion. Not verified: the look of HDR from the video layer on a TV, the
+layer's lead time, whether 4K 60 HDR now holds on an A12 (no Apple TV here).
 
 What a stuck-renderer watchdog can sample from either renderer is `VideoRenderer.presentationCounters()`
 (`VideoPresentationCounters`: `totalFrames` shown plus dropped, `droppedFrames`, `accumulatedDelaySeconds`). For

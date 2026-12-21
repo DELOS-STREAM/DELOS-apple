@@ -15,25 +15,63 @@ import Synchronization
 ///
 /// `CAMetalDisplayLink` exists on iOS and tvOS 17, and on macOS 14 (the app's minimum is 15), so the Mac needs no second
 /// display-link kind.
+///
+/// On Apple TV the pictures go to the system's video layer instead (``Output/videoLayer``, ``VideoLayerSink``): the same
+/// pacing and effects, with plain pictures shown as decoded.
 public final class MetalRenderer: VideoRenderer {
-    public var name: String { "VideoToolbox + Metal" }
+    /// Where the pictures go.
+    public enum Output: Sendable {
+        /// A `CAMetalLayer` and its display link.
+        case metalLayer
+        /// The system's video layer (``VideoLayerSink``, DELOS-apple#103).
+        case videoLayer
+
+        /// The video layer on Apple TV, where a Metal layer cannot ask for HDR before tvOS 26; a Metal layer elsewhere.
+        public static var platformDefault: Output {
+            #if os(tvOS)
+            .videoLayer
+            #else
+            .metalLayer
+            #endif
+        }
+    }
+
+    public var name: String { sink == nil ? "VideoToolbox + Metal" : "VideoToolbox + Metal + AVSampleBufferDisplayLayer" }
 
     private nonisolated(unsafe) let layer: CAMetalLayer
+    /// The video layer the pictures go to instead of ``layer`` (``Output/videoLayer``).
+    private let sink: VideoLayerSink?
     private let pipeline: MetalPipeline
     private let fps: Int
     private let pacing: FramePacing
     private let options: VideoRenderOptions
     /// Created and replaced on the main actor; stopped there or by `deinit`, which may run on any thread.
-    private let ticker = Mutex<MetalDisplayLinkTicker?>(nil)
+    private let ticker = Mutex<(any RefreshTicking)?>(nil)
     /// The display the link runs on, so a live DELOS Tide change can pick the link's rate again.
     private nonisolated(unsafe) var display: VideoDisplay?
 
-    @MainActor public var hostLayer: CALayer { layer }
+    @MainActor public var hostLayer: CALayer { sink?.layer ?? layer }
 
     /// Nil when the device has no Metal GPU or the shader library is missing.
     @MainActor
-    public init?(pacing: FramePacing, fps: Int, options: VideoRenderOptions = VideoRenderOptions()) {
+    public init?(
+        pacing: FramePacing, fps: Int, options: VideoRenderOptions = VideoRenderOptions(), output: Output = .platformDefault
+    ) {
         guard let pipeline = MetalPipeline(pacing: pacing, fps: fps, options: options) else { return nil }
+        #if os(macOS)
+        // The Mac keeps the Metal layer: the video layer's refreshes need a CADisplayLink of their own (VideoLayerTicker)
+        sink = nil
+        #else
+        if output == .videoLayer {
+            guard let sink = VideoLayerSink(device: pipeline.drawer.device, library: pipeline.drawer.cache.library) else {
+                return nil
+            }
+            sink.setScaleMode(options.scaleMode)
+            self.sink = sink
+        } else {
+            sink = nil
+        }
+        #endif
         self.pipeline = pipeline
         self.fps = fps
         self.pacing = pacing
@@ -69,6 +107,7 @@ public final class MetalRenderer: VideoRenderer {
 
     public func flush() {
         pipeline.flush()
+        sink?.flush()
     }
 
     public func startArrival(duration: Double) {
@@ -85,7 +124,10 @@ public final class MetalRenderer: VideoRenderer {
 
     public var abFrames: AbFrames? { pipeline.abFrames }
 
-    public func setScaleMode(_ mode: VideoScaleMode) { pipeline.setScaleMode(mode) }
+    public func setScaleMode(_ mode: VideoScaleMode) {
+        pipeline.setScaleMode(mode)
+        sink?.setScaleMode(mode)
+    }
     public func setAmbient(_ settings: AmbientSettings) { pipeline.setAmbient(settings) }
     public func setUpscaler(_ settings: UpscalerSettings) { pipeline.setUpscaler(settings) }
     public func setPearlQuality(_ quality: PearlQuality?) { pipeline.setPearlQuality(quality) }
@@ -112,6 +154,10 @@ public final class MetalRenderer: VideoRenderer {
     }
 
     @MainActor public func resize(to bounds: CGRect, scale: CGFloat) {
+        if let sink {
+            sink.resize(to: bounds, scale: scale)
+            return
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.frame = bounds
@@ -140,9 +186,17 @@ public final class MetalRenderer: VideoRenderer {
         pipeline.setLinkFrameRate(plan.surfaceFrameRate)
         ticker.withLock { $0?.stop() }
         pipeline.endWaitingRefresh()
-        let next = MetalDisplayLinkTicker(layer: layer, frameRate: plan.surfaceFrameRate) { [pipeline] tick in
+        #if os(macOS)
+        let next: any RefreshTicking = MetalDisplayLinkTicker(layer: layer, frameRate: plan.surfaceFrameRate) { [pipeline] tick in
             pipeline.tick(tick)
         }
+        #else
+        let next: any RefreshTicking = if let sink {
+            VideoLayerTicker(sink: sink, frameRate: plan.surfaceFrameRate) { [pipeline] tick in pipeline.tick(tick) }
+        } else {
+            MetalDisplayLinkTicker(layer: layer, frameRate: plan.surfaceFrameRate) { [pipeline] tick in pipeline.tick(tick) }
+        }
+        #endif
         next.start()
         ticker.withLock { $0 = next }
         return plan
@@ -165,7 +219,7 @@ public final class MetalRenderer: VideoRenderer {
 /// requesting presentation, not the GPU's completion deadline. `targetPresentationTimestamp` estimates when the
 /// picture will appear. Crossing either estimate does not by itself prove why callbacks were missed.
 /// Timed-present variants are not supported for display-link drawables.
-final class MetalDisplayLinkTicker: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
+final class MetalDisplayLinkTicker: NSObject, CAMetalDisplayLinkDelegate, RefreshTicking, @unchecked Sendable {
     private let handler: @Sendable (RefreshTick) -> Void
     private let nominal: Double
     private let frameRate: Float

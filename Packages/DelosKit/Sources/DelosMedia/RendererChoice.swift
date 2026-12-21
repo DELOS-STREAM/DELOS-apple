@@ -1,40 +1,43 @@
 import Foundation
 
-/// Which ``VideoRenderer`` a stream uses. The display layer is the default; the Metal renderer is chosen by the debug
-/// switch, a launch argument (or a `defaults` value) `DelosRenderer`:
+/// Which ``VideoRenderer`` a stream uses. Automatic is the Metal renderer with its platform's output (owner's decision,
+/// 2026-11-17: effects on the live picture, frame pacing with the display link, the way to PyroWave): a Metal layer on
+/// iPhone, iPad and Mac, the system's video layer on Apple TV (owner, 2026-12-21, DELOS-apple#103: a Metal layer cannot ask
+/// for HDR on tvOS before 26 and costs an A12 too much at 4K). The Debug info screen's renderer row overrides it in every
+/// build, so a tester can compare (the `DelosRenderer` default; also a launch argument):
 ///
 ///     xcrun devicectl device process launch --device <id> --console io.github.meitoncz.delos.debug -DelosRenderer metal
 ///
-/// `-DelosRenderer layer` names the default. Release builds ignore the switch. There is no setting for it: Android's
-/// "Fast V-Sync" row says it works with MediaCodec only, and the choice stays a debug one until a stream on the iPad
-/// shows the Metal renderer is steadier (issues #9 and #12).
+/// `metal` is the Metal renderer with a Metal layer on every device, `layer` the system's display layer alone, which
+/// decodes, paces and shows HDR itself but draws no effects (``DisplayLayerRenderer``).
 public enum RendererChoice: String, Sendable, CaseIterable {
-    case layer
+    case automatic
     case metal
+    case layer
 
-    /// The user defaults key of the debug switch (`-DelosRenderer` on the command line).
+    /// The user defaults key of the override (`-DelosRenderer` on the command line).
     public static let defaultsKey = "DelosRenderer"
 
-    /// The choice named by a debug switch value; nil for no or an unknown value.
+    /// The choice named by an override value; nil for no or an unknown value.
     public init?(switchValue: String?) {
         guard let switchValue, let choice = Self(rawValue: switchValue.lowercased()) else { return nil }
         self = choice
     }
 
-    /// The renderer of this run: the debug switch in debug builds, else Metal (owner's decision, 2026-11-17: effects on the
-    /// live picture, frame pacing with the display link, the way to PyroWave); ``makeRenderer`` falls back to the display layer.
+    /// The renderer of this run: the override, else automatic.
     public static var current: RendererChoice {
-        #if DEBUG
-        RendererChoice(switchValue: UserDefaults.standard.string(forKey: defaultsKey)) ?? .metal
-        #else
-        .metal
-        #endif
+        RendererChoice(switchValue: UserDefaults.standard.string(forKey: defaultsKey)) ?? .automatic
     }
 
     /// A renderer of this choice. The Metal renderer falls back to the display layer where Metal is not available.
     @MainActor
     public func makeRenderer(pacing: FramePacing, fps: Int, options: VideoRenderOptions = VideoRenderOptions()) -> any VideoRenderer {
-        if self == .metal, let metal = MetalRenderer(pacing: pacing, fps: fps, options: options) { return metal }
+        let output: MetalRenderer.Output? = switch self {
+        case .automatic: .platformDefault
+        case .metal: .metalLayer
+        case .layer: nil
+        }
+        if let output, let metal = MetalRenderer(pacing: pacing, fps: fps, options: options, output: output) { return metal }
         return DisplayLayerRenderer(pacing: pacing, fps: fps, options: options)
     }
 }

@@ -852,7 +852,7 @@ struct StreamSettingsForm: Equatable {
         switch spec.id {
         // PyroWave has its own decoder; the hardware decoder's options do not apply
         case SettingKey.frameGeneration.rawValue:
-            if !device.upscaler || RendererChoice.current != .metal { return false }
+            if !device.upscaler || RendererChoice.current == .layer { return false }
         case SettingKey.asyncDecode.rawValue: if pyro { return false }
         // 4:4:4 is PyroWave's alone and is never offered with HDR
         case SettingKey.pyroWaveChroma.rawValue: if !pyro || settings.hdr { return false }
@@ -912,7 +912,7 @@ struct StreamSettingsForm: Equatable {
     private func contextNote(_ id: String) -> String? {
         let pyro = settings.codec == .pyroWave
         switch id {
-        case SettingKey.frameGeneration.rawValue where !device.upscaler || RendererChoice.current != .metal:
+        case SettingKey.frameGeneration.rawValue where !device.upscaler || RendererChoice.current == .layer:
             return L("frame_generation_unavailable_metal")
         case Self.bitrate:
             return settings.pyroWaveRecommendedKbps(displayResolution: device.defaultResolution(settings))

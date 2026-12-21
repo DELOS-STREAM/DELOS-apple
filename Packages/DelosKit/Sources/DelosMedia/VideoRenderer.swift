@@ -270,21 +270,31 @@ public final class DisplayLayerRenderer: VideoRenderer {
     /// Shows a picture another renderer decoded (VideoToolbox's, from ``MetalRenderer``) at once, without decoding it again.
     /// Called on the decoder's thread.
     public func show(decoded pixelBuffer: CVPixelBuffer) {
-        let format = decodedFormat.withLock { format -> CMVideoFormatDescription? in
-            if let current = format, CMVideoFormatDescriptionMatchesImageBuffer(current, imageBuffer: pixelBuffer) { return current }
-            format = try? CMVideoFormatDescription(imageBuffer: pixelBuffer)
-            return format
+        let format = decodedFormat.withLock { Self.format(of: pixelBuffer, last: &$0) }
+        guard let format, let sample = Self.immediateSample(pixelBuffer, format: format) else { return }
+        if renderer.status == .failed { renderer.flush() }
+        renderer.enqueue(sample)
+    }
+
+    /// The description of a decoded picture: `last`, the one made for the picture before, while it matches.
+    static func format(of pixelBuffer: CVPixelBuffer, last: inout CMVideoFormatDescription?) -> CMVideoFormatDescription? {
+        if last.map({ !CMVideoFormatDescriptionMatchesImageBuffer($0, imageBuffer: pixelBuffer) }) ?? true {
+            last = try? CMVideoFormatDescription(imageBuffer: pixelBuffer)
         }
+        return last
+    }
+
+    /// A sample of a decoded picture that the layer shows at once (``VideoLayerSink`` hands its pictures over the same way).
+    static func immediateSample(_ pixelBuffer: CVPixelBuffer, format: CMVideoFormatDescription) -> CMSampleBuffer? {
         let timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
-        guard let format, let sample = try? CMSampleBuffer(imageBuffer: pixelBuffer, formatDescription: format, sampleTiming: timing) else { return }
+        guard let sample = try? CMSampleBuffer(imageBuffer: pixelBuffer, formatDescription: format, sampleTiming: timing) else { return nil }
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true), CFArrayGetCount(attachments) > 0 {
             let first = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
             CFDictionarySetValue(
                 first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
                 Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
-        if renderer.status == .failed { renderer.flush() }
-        renderer.enqueue(sample)
+        return sample
     }
 
     /// The system's own counters: frames it handled (shown and dropped), the dropped ones, and how late the shown ones
