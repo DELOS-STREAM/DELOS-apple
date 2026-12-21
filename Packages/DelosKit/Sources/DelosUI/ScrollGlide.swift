@@ -130,6 +130,18 @@ final class ScrollGlide: NSObject {
     weak var native: PlatformScrollView?
     /// The native scroll view's own offset minus the SwiftUI one, measured when the glide starts.
     private var nativeShift = 0.0
+    /// The glide moves only the platform scroll view's layer (Core Animation), and the platform scroll view and SwiftUI learn
+    /// where it left the content when it stops (DELOS-apple#102, owner 2026-12-21). Every scroll SwiftUI hears of re-runs the
+    /// layout of the whole content: half of the late frames of the Mac's dashboard row at 144 Hz. What follows the scroll on
+    /// every frame takes it from [onFrame] and [shift] instead of SwiftUI's scroll geometry. Without the platform scroll view
+    /// the SwiftUI position is set as before.
+    var layered = false
+    /// The content offset of every frame of a layered glide (points along the axis, as ``GlideGeometry/offset``).
+    var onFrame: ((Double) -> Void)?
+    /// Where a layered glide shows the content now, for the edge fade (``View/scrollEdgeFade(_:_:growth:bleed:outset:dissolve:shift:)``).
+    let shift = GlideShift()
+    /// The offset SwiftUI knows while a layered glide runs: where it began.
+    private var known = 0.0
     /// Where the scroll view is, as it last reported.
     var geometry = GlideGeometry()
     /// The scroll view's frame in the global space, for centering an item reported there.
@@ -140,6 +152,10 @@ final class ScrollGlide: NSObject {
     }
 
     var isGliding: Bool { link != nil }
+
+    /// How far a layered glide has moved the content past where SwiftUI last saw it (points along the axis), 0 otherwise:
+    /// frames SwiftUI measured in the global space are this far off while it runs.
+    var travel: Double { link != nil && layered && native != nil ? offset - known : 0 }
 
     /// Points the running glide still has to go (positive: forward): where the scroll view comes to rest, relative to where the
     /// glide has put it (Android `FocusScroller.remaining`).
@@ -157,6 +173,7 @@ final class ScrollGlide: NSObject {
         spring.unit = unit
         if link == nil {
             offset = geometry.offset
+            known = offset
             spring.stop()
         }
         spring.retarget(distance: target - offset)
@@ -172,21 +189,30 @@ final class ScrollGlide: NSObject {
     }
 
     func stop() {
-        if link != nil, native != nil {
-            // The SwiftUI position learns where the native glide left the scroll view: a later scroll to the position it last
-            // had would otherwise do nothing
+        if link != nil, let native {
+            // A layered glide puts the platform scroll view where its layer is; the SwiftUI position learns where the glide left
+            // it, else a later scroll to the position it last had would do nothing
+            if layered { native.glideOffset = offset + nativeShift }
             apply(offset)
         }
+        shift.end()
         link?.invalidate()
         link = nil
         lastFrame = nil
         spring.stop()
     }
 
-    /// Puts the scroll view at [offset]: the platform scroll view directly while it is known, else the SwiftUI position.
+    /// Puts the scroll view at [offset]: its layer on a layered glide, else the platform scroll view directly while it is known,
+    /// else the SwiftUI position.
     private func place(_ offset: Double) {
         guard let native else { return apply(offset) }
-        native.glideOffset = offset + nativeShift
+        if layered {
+            native.moveLayer(to: offset + nativeShift)
+            shift.move(to: offset, maxOffset: geometry.maxOffset)
+            onFrame?(offset)
+        } else {
+            native.glideOffset = offset + nativeShift
+        }
     }
 
     private func start() {
@@ -219,10 +245,39 @@ final class ScrollGlide: NSObject {
     }
 }
 
+/// Where a layered glide (``ScrollGlide/layered``) shows the content while SwiftUI's scroll geometry stays where it began.
+@MainActor @Observable
+final class GlideShift {
+    /// A layered glide runs.
+    private(set) var active = false
+    /// The content offset it shows (points along the axis) and the furthest the content goes.
+    private(set) var offset = 0.0
+    private(set) var maxOffset = 0.0
+
+    func move(to offset: Double, maxOffset: Double) {
+        if !active { active = true }
+        self.offset = offset
+        if self.maxOffset != maxOffset { self.maxOffset = maxOffset }
+    }
+
+    func end() {
+        if active { active = false }
+    }
+}
+
 #if os(macOS)
 typealias PlatformScrollView = NSScrollView
 
 extension NSScrollView {
+    /// Shows the content from [x] by moving the clip view's layer alone: AppKit and SwiftUI do not hear of it (``ScrollGlide/layered``).
+    func moveLayer(to x: Double) {
+        guard let layer = contentView.layer else { return glideOffset = x }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.bounds.origin.x = x
+        CATransaction.commit()
+    }
+
     /// The horizontal offset of the clip view's bounds, which is where the content shows from.
     var glideOffset: Double {
         get { contentView.bounds.origin.x }
@@ -260,6 +315,14 @@ private struct NativeScrollProbe: NSViewRepresentable {
 typealias PlatformScrollView = UIScrollView
 
 extension UIScrollView {
+    /// Shows the content from [x] by moving the scroll view's layer alone: UIKit and SwiftUI do not hear of it (``ScrollGlide/layered``).
+    func moveLayer(to x: Double) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.bounds.origin.x = x
+        CATransaction.commit()
+    }
+
     /// The horizontal content offset.
     var glideOffset: Double {
         get { contentOffset.x }

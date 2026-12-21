@@ -51,8 +51,17 @@ final class RowAnchor {
     /// every frame of a glide took the Mac's whole main thread).
     let space = UUID()
 
-    /// Where the row's content starts, global points: an item's global frame is its frame in ``space`` moved by this.
-    var origin = CGPoint.zero
+    /// Where the row's content starts, global points: an item's global frame is its frame in ``space`` moved by this. A layered
+    /// glide (``ScrollGlide/layered``) moves the content where SwiftUI does not see it: its travel is taken off what was measured.
+    var origin: CGPoint { CGPoint(x: measured.x - glide.travel, y: measured.y) }
+
+    /// Where SwiftUI last measured the content's start, global points.
+    var measured = CGPoint.zero {
+        didSet { if measured != oldValue { moved() } }
+    }
+
+    /// The content moved (``origin``): what follows an item's global frame learns it here.
+    var moved: () -> Void = {}
 
     /// Brings the item that starts at [x] (points from the content's start) to the anchor; with [reduced] at once. A drag,
     /// a fling or the wheel takes over and ends the glide (``ScrollGlide``).
@@ -108,7 +117,7 @@ extension View {
     /// The content of anchored row [row], inside its scroll view: the coordinate space its items' frames are in, and where it is.
     func anchoredRowContent(_ row: RowAnchor) -> some View {
         coordinateSpace(.named(row.space))
-            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { row.origin = $0 }
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { row.measured = $0 }
             .nativeScroll(row.glide)
     }
 }

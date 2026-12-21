@@ -385,8 +385,8 @@ struct HomeScreen: View {
             launcher.isFocused = { [focus] app in focus.focused == AnyHashable(GameLibrary.id(app)) }
             launcher.open = { app, release in openOverview(app, release: release) }
             // The card at rest as its row lays it now: the flight back reads it in every frame (Android a109add1f)
-            launcher.restMoved = { id in
-                guard let session = overview, session.app.id == id, session.back != nil, let rest = cardFrame(session.app) else { return }
+            launcher.restMoved = {
+                guard let session = overview, session.back != nil, let rest = cardFrame(session.app) else { return }
                 session.targets.rest = rest
             }
         }
@@ -428,9 +428,9 @@ struct HomeScreen: View {
 
     /// The card of [app] as it shows in the row (focused: grown about its middle; the wide first cover only to the left), in
     /// the screen's space: at rest, or lifted [lift] points and grown by [scale] about its middle as a finger left it.
-    /// The frame is the row's layout of the cover (``OverviewLauncher/restFrames``), never one moved by a lift.
+    /// The frame is the row's layout of the cover (its place in the row, ``FocusModel/frameNow(_:)``), never one moved by a lift.
     private func cardFrame(_ app: HostApp, lift: Double = 0, scale: Double = 1) -> CGRect? {
-        guard let frame = launcher.restFrames[app.id] ?? focus.registeredFrames[AnyHashable(GameLibrary.id(app))] else { return nil }
+        guard let frame = focus.frameNow(AnyHashable(GameLibrary.id(app))) else { return nil }
         return OverviewMotion.cardFrame(rest: frame, lift: lift, scale: scale).offsetBy(dx: -homeOrigin.x, dy: -homeOrigin.y)
     }
 
@@ -956,6 +956,7 @@ struct GameLibrary: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.overviewDescent) private var descent
+    @Environment(\.overviewLauncher) private var launcher
     /// The row's scroll position, read only by the row's own host (``RowPosition``).
     @State private var position = RowPosition(ScrollPosition(edge: .leading))
     /// The glide of the focus steps (the wrap is an animation of its own).
@@ -971,8 +972,8 @@ struct GameLibrary: View {
     @State private var heldInfo: Int?
     @State private var lastStep = Date.distantPast
     @State private var infoRelease: Task<Void, Never>?
-    /// The covers the row's viewport shows (``CoverGeometry/shown(offset:width:count:)``); nil until it first scrolled: all.
-    @State private var shownCovers: ClosedRange<Int>?
+    /// Where the row shows its content, for each cover near an edge (``RowSpots``).
+    @State private var spots = RowSpots()
     /// The row faded out for a moment while a long wrap jumps close to the other end.
     @State private var rowAlpha = 1.0
     /// The overshoot at the end of a wrap, stage pixels.
@@ -1025,7 +1026,7 @@ struct GameLibrary: View {
                 LibraryCovers(
                     hostID: hostID, apps: apps, focus: focus, actions: actions, running: running, last: last, menuOpen: menuOpen,
                     covers: covers, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
-                    focusedIndex: current, shown: shownCovers)
+                    focusedIndex: current, spots: spots)
                     .equatable()
                     .anchoredRowContent(follow)
                     .focusDrivenScroll()
@@ -1040,16 +1041,30 @@ struct GameLibrary: View {
             // The anchored row (AnchorRow.swift, Android RowAnchor): the focus steps glide on the library filter's spring and a
             // long-pressed cover opens its menu where it will rest
             .anchoredRow(follow, position: position)
-            // Which covers the viewport shows, by whole covers: changes about once per cover the row passes
-            .onScrollGeometryChange(for: ClosedRange<Int>.self) { geometry in
-                covers.shown(offset: geometry.contentOffset.x / stage.scale - start, width: geometry.containerSize.width / stage.scale,
-                             count: apps.count)
-            } action: { _, now in shownCovers = now }
+            // An open overview's flight back lands where its cover is now (``OverviewLauncher/restMoved``)
+            .onAppear {
+                let launcher = launcher
+                follow.moved = { [weak launcher] in launcher?.restMoved() }
+                // The focus steps move the row's layer alone; the covers near the edges follow it from their spots, the edge fade
+                // from the glide's shift (``ScrollGlide/layered``)
+                follow.glide.layered = true
+                follow.glide.onFrame = { [spots] offset in spots.show(offset: offset) }
+            }
+            // The row's places and the reach of its edges for the spots, and where it shows its content when SwiftUI scrolls it
+            .onChange(of: RowSpots.Layout(
+                places: CoverPlaces(start: stage.px(start), pad: stage.px(metrics.rowPad), covers: covers, scale: stage.scale),
+                count: apps.count,
+                reach: stage.px(max(RowFade.start, metrics.fadeSolid) + EdgeDissolve.focusRoom + RowSpots.slack)), initial: true) { _, now in
+                spots.configure(now)
+            }
+            .onScrollGeometryChange(for: RowSpots.Geometry.self) { geometry in
+                RowSpots.Geometry(offset: geometry.contentOffset.x, viewport: geometry.containerSize.width)
+            } action: { _, now in spots.show(offset: now.offset, viewport: now.viewport) }
             // The ends fade where covers go on behind them, so the first and the last cover's ring and glow stay whole; the
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
                 start: FadeEdge(solid: RowFade.start), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
-                growth: .row, outset: 1000, dissolve: true)
+                growth: .row, outset: 1000, dissolve: true, shift: follow.glide.shift)
             .padding(.top, stage.px(metrics.coverTop - metrics.rowPad))
             .opacity(rowAlpha)
             .offset(x: stage.px(rowBounce))
@@ -1120,6 +1135,9 @@ struct GameLibrary: View {
         }
         // The focused game's information is looked up (the store decides from its cache whether it is due)
         .task(id: focused.id) {
+            // Not for every game a held arrow passes: for the one the focus rests on (#102)
+            try? await Task.sleep(for: .milliseconds(Motion.infoHoldStep))
+            guard !Task.isCancelled else { return }
             metadata.ensure(focused)
             // Focused about a second: its overview's details are fetched ahead
             try? await Task.sleep(for: .seconds(1))
@@ -1129,8 +1147,11 @@ struct GameLibrary: View {
         // The game background follows the focus with a short delay, so it does not flicker while scrolling fast; it is loaded
         // again only when this game's own artwork changes, not at another game's download
         .task(id: "\(GameArt.key(hostID, focused.id))#\(art.artwork.revision(hostID: hostID, appID: focused.id))") {
-            let (image, animation) = await heroImage(focused)
+            // The delay comes first: a held arrow passes a game every 50 ms, and each one's hero was read, decoded and stored
+            // before the delay cancelled it (#102)
             try? await Task.sleep(for: .milliseconds(140))
+            guard !Task.isCancelled else { return }
+            let (image, animation) = await heroImage(focused)
             guard !Task.isCancelled else { return }
             let hero = GameArt(hostID: hostID, app: focused, image: image, animation: animation)
             // The same picture again (the library shown anew, the same revision) leaves the backdrop alone
@@ -1249,11 +1270,8 @@ private struct LibraryCovers: View, Equatable {
     /// The overview below: the other covers lift away, the one in the overview is hidden while its card flies.
     let descent: OverviewDescent
     let focusedIndex: Int
-    /// The covers the viewport shows (nil: all). Only they, ``drawnMargin`` covers either side and the focused one are drawn;
-    /// the others keep their place, size and focus item empty. Every cover's transforms, hover, visibility and anchors are
-    /// worked out again on each frame the row scrolls, and 64 of them took the Mac's whole main thread while the row glided
-    /// (#102); a dozen drawn ones do not.
-    let shown: ClosedRange<Int>?
+    /// Where the row shows its content, per cover (``RowSpots``).
+    let spots: RowSpots
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
 
@@ -1261,9 +1279,10 @@ private struct LibraryCovers: View, Equatable {
         a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.running == b.running
             && a.last == b.last && a.menuOpen == b.menuOpen && a.covers == b.covers && a.start == b.start && a.end == b.end
             && a.pad == b.pad && a.descent == b.descent
-            // The focused cover matters to the lift only while an overview is there, and as a cover that is always drawn
-            && (a.descent.appID == nil && b.descent.appID == nil && a.shown == nil || a.focusedIndex == b.focusedIndex)
-            && a.shown == b.shown
+            // The focused index matters only to the covers' lift while an overview is there: each cover's focus follows its
+            // own item, and the focused cover is drawn by its own focus (``slot``), so a focus step does not run this body
+            && (a.descent.appID == nil && b.descent.appID == nil || a.focusedIndex == b.focusedIndex)
+            && a.spots === b.spots
     }
 
     /// A or a tap on [app] opens its menu (another game runs on the PC) instead of starting it.
@@ -1290,8 +1309,10 @@ private struct LibraryCovers: View, Equatable {
                 // Touch: a first tap only focuses the cover (its hero, info and chips follow), a tap on the focused one starts
                 // or resumes it, as a settings row's; a tap meant to look at a game never launches it
                 .focusingOnFirstTap()
-                // Its place in the row's content, from the row's own layout: no geometry reader per cover (``focusPlace``)
+                // Its place in the row's content, from the row's own layout: no geometry reader per cover (``focusPlace``), and
+                // where the row shows it (``ScrollSpot``), from which it dissolves at the edges and knows whether it is in view
                 .environment(\.focusPlace, place(index))
+                .environment(\.scrollSpot, spots.spot(index))
                 // The cover dissolves in the row's faded edges through a mirror of its own (``Cover``), so its focus look never
                 // sits in an effect layer
                 .environment(\.dissolveMirrored, true)
@@ -1311,25 +1332,11 @@ private struct LibraryCovers: View, Equatable {
     /// The restoring focus group of the covers (``FocusModel/restoreFocus(in:items:)``).
     static let group = "library-covers"
 
-    /// Covers drawn either side of the ones the viewport shows: ready before they scroll in.
-    static let drawnMargin = 3
-
-    /// Cover [index] ([app]), or its empty place when it is far from the viewport (``shown``).
-    @ViewBuilder
+    /// Cover [index] ([app]). Equatable: a run of the row's body redraws only the covers whose values changed (#102).
     private func slot(_ app: HostApp, index: Int, badge: CoverBadge?, focused: Bool) -> some View {
-        if drawn(index) {
-            Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
-                  marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers)
-        } else {
-            let room = place(index)
-            Color.clear.frame(width: room.width, height: room.height)
-        }
-    }
-
-    /// Whether cover [index] is drawn: near the viewport, or focused.
-    private func drawn(_ index: Int) -> Bool {
-        guard let shown, index != focusedIndex else { return true }
-        return index >= shown.lowerBound - Self.drawnMargin && index <= shown.upperBound + Self.drawnMargin
+        Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
+              marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers)
+            .equatable()
     }
 
     /// The badge on [app], the cover at [index]: running, or the last played on the first cover.
@@ -1338,11 +1345,101 @@ private struct LibraryCovers: View, Equatable {
         return index == 0 && app.id == last ? .lastPlayed : nil
     }
 
-    /// Cover [index]'s frame in the row's content (points): after the leading room, at its start in the row, below the
-    /// vertical room; the first cover is the wide one.
+    /// Cover [index]'s frame in the row's content (points) (``CoverPlaces``).
     private func place(_ index: Int) -> CGRect {
-        CGRect(x: start + stage.px(covers.itemStart(index)), y: pad,
-               width: stage.px(index == 0 ? covers.wide : covers.tile), height: stage.px(covers.height))
+        CoverPlaces(start: start, pad: pad, covers: covers, scale: stage.scale).place(index)
+    }
+}
+
+/// Where the covers of Home's row lie in its content (points): after the leading room [start], at each one's start in the row,
+/// below the vertical room [pad]; the first cover is the wide one.
+struct CoverPlaces: Equatable {
+    let start: CGFloat
+    let pad: CGFloat
+    let covers: CoverGeometry
+    /// Points per stage pixel.
+    let scale: Double
+
+    func place(_ index: Int) -> CGRect {
+        CGRect(x: start + CGFloat(covers.itemStart(index) * scale), y: pad,
+               width: CGFloat((index == 0 ? covers.wide : covers.tile) * scale), height: CGFloat(covers.height * scale))
+    }
+}
+
+/// The ``ScrollSpot`` of each cover of Home's row. On every frame the row moves (SwiftUI's own scroll, or a layered glide of the
+/// focus steps that SwiftUI does not see: ``ScrollGlide/layered``) it writes the spot of each cover near an edge, where its
+/// dissolve and whether it is in view change, and the one frame after it leaves that band; the others keep theirs, so a glide
+/// updates a few covers, not 64 (#102).
+@MainActor
+final class RowSpots {
+    /// The row's places, cover count and how far from each edge a cover counts as near it (points).
+    struct Layout: Equatable {
+        let places: CoverPlaces
+        let count: Int
+        let reach: Double
+    }
+
+    struct Geometry: Equatable {
+        let offset: Double
+        let viewport: Double
+    }
+
+    /// Stage pixels added to the faded strips and the focus room for a cover to count as near an edge.
+    static let slack = 40.0
+
+    private var spots: [ScrollSpot] = []
+    private var layout: Layout?
+    private var near: Set<Int> = []
+    private var offset = 0.0
+    private var viewport = 0.0
+
+    /// Cover [index]'s spot.
+    func spot(_ index: Int) -> ScrollSpot {
+        while spots.count <= index { spots.append(ScrollSpot()) }
+        return spots[index]
+    }
+
+    func configure(_ layout: Layout) {
+        self.layout = layout
+        _ = spot(max(layout.count - 1, 0))
+        showAll()
+    }
+
+    /// The row shows its content from [offset] in a viewport [viewport] long (points); nil keeps the viewport.
+    func show(offset: Double, viewport: Double? = nil) {
+        let resized = viewport.map { $0 != self.viewport } ?? false
+        self.offset = offset
+        if let viewport { self.viewport = viewport }
+        if resized { return showAll() }
+        guard let layout else { return }
+        var now = Set<Int>()
+        for index in 0..<min(layout.count, spots.count) where isNear(index, layout) { now.insert(index) }
+        for index in now.union(near) { write(index, layout, near: now.contains(index)) }
+        near = now
+    }
+
+    private func showAll() {
+        guard let layout else { return }
+        near = []
+        for index in 0..<min(layout.count, spots.count) {
+            let isNear = isNear(index, layout)
+            write(index, layout, near: isNear)
+            if isNear { near.insert(index) }
+        }
+    }
+
+    private func write(_ index: Int, _ layout: Layout, near: Bool) {
+        let place = layout.places.place(index)
+        let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
+        // In view: 1 % of it, `onScrollVisibilityChange`'s threshold
+        let visible = viewport > 0 && min(to, viewport) - max(from, 0) >= 0.01 * Double(place.width)
+        spots[index].show(offset: offset, viewport: viewport, near: near, visible: visible)
+    }
+
+    private func isNear(_ index: Int, _ layout: Layout) -> Bool {
+        let place = layout.places.place(index)
+        let from = Double(place.minX) - offset, to = Double(place.maxX) - offset
+        return (to > -layout.reach && from < layout.reach) || (to > viewport - layout.reach && from < viewport + layout.reach)
     }
 }
 
@@ -1715,7 +1812,7 @@ extension PlaceholderArt {
 /// A cover: the SteamGridDB cover (the wide cover for the first one), else, while a SteamGridDB lookup is still
 /// expected, the placeholder art (so the PC's box art is not shown only to be replaced), else the PC's box art, else
 /// the placeholder art with the title (`GameTile`, `tileArtSource`).
-private struct Cover: View {
+private struct Cover: View, Equatable {
     let hostID: String
     let app: HostApp
     let wide: Bool
@@ -1751,6 +1848,12 @@ private struct Cover: View {
     /// The focused cover's Game info chip as laid out (points), which its placeholder title clears (``CoverChipClear``).
     @State private var chipSize = CGSize.zero
 
+    /// What the row gives the cover; its art, state and environment redraw it by themselves.
+    nonisolated static func == (a: Cover, b: Cover) -> Bool {
+        a.hostID == b.hostID && a.app == b.app && a.wide == b.wide && a.focused == b.focused && a.menuOpen == b.menuOpen
+            && a.badge == b.badge && a.marks == b.marks && a.geometry == b.geometry
+    }
+
     private var touchCueActive: Bool {
         focused && visible && artMotion && scenePhase == .active && ControllerGlyphs.shared.kind == .touch && metadata.hasOverview(app)
     }
@@ -1774,7 +1877,7 @@ private struct Cover: View {
         // In the row's faded edges a mirror made from this cover's own values dissolves in its place (``View/edgeDissolveMirrored(room:mirror:)``):
         // the live cover, whose focus look animates, is never drawn inside the dissolve's effect layer
         .edgeDissolveMirrored(room: EdgeDissolve.focusRoom) { face(focused: focused, copy: true) }
-        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .modifier(SpotVisibility(visible: $visible))
         .task(id: "\(app.id)#\(art.artwork.revision(hostID: hostID, appID: app.id))") { await load() }
         // The overview's flight starts from the picture this cover shows and lands on it (``OverviewLauncher/pictures``)
         .onChange(of: shown.map(ObjectIdentifier.init), initial: true) { _, _ in launcher?.pictures[app.id] = shown }
@@ -1929,6 +2032,22 @@ private struct Cover: View {
         animation = nil
         shown = box
         art.analyzeCover(key, cover ?? box)
+    }
+}
+
+/// Whether some of a cover is in view, from its row's spot (``ScrollSpot/visible``): no visibility reader per cover, and a layered
+/// glide is followed.
+private struct SpotVisibility: ViewModifier {
+    @Binding var visible: Bool
+    @Environment(\.scrollSpot) private var spot
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let spot {
+            content.onChange(of: spot.visible, initial: true) { _, now in visible = now }
+        } else {
+            content.onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        }
     }
 }
 

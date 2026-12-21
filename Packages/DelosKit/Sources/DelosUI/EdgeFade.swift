@@ -183,6 +183,9 @@ private struct ScrollEdgeFade: ViewModifier {
     let bleed: Double
     let outset: Double
     let dissolve: Bool
+    /// A layered glide of this scroll view (``ScrollGlide/layered``): while it runs the fade follows where it shows the content,
+    /// which SwiftUI's scroll geometry does not see.
+    let shift: GlideShift?
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
     @State private var hidden = Hidden()
@@ -201,27 +204,15 @@ private struct ScrollEdgeFade: ViewModifier {
                 hiddenStart: whole.start, hiddenEnd: whole.end, axis: axis, start: start, end: end,
                 bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true))
         } else {
+            // A layered glide's own frame: as the scroll geometry would give it there (the viewport's length cancels out)
+            let gliding = shift.flatMap { $0.active ? $0 : nil }
+            let shown = gliding.map { hidden(visibleStart: $0.offset, visibleEnd: $0.offset, contentLength: $0.maxOffset, whole: whole, start: start, end: end) }
             content
                 .onScrollGeometryChange(for: Hidden.self) { geometry in
                     let visible = geometry.visibleRect
-                    let visibleStart = horizontal ? visible.minX : visible.minY, visibleEnd = horizontal ? visible.maxX : visible.maxY
-                    let contentLength = horizontal ? geometry.contentSize.width : geometry.contentSize.height
-                    guard case .linked(let zone) = growth else {
-                        let amount = EdgeFadeMath.hidden(
-                            visibleStart: visibleStart, visibleEnd: visibleEnd, contentLength: contentLength, cap: (start.solid, end.solid))
-                        // Whole points: a fade that grows by less shows no difference, and the mask is not redrawn for it
-                        return Hidden(start: amount.start.rounded(), end: amount.end.rounded())
-                    }
-                    // A row that scrolls less than the zone reaches its full fade at its far end all the same
-                    let range = max(contentLength - (visibleEnd - visibleStart), 0)
-                    let zoneNow = min(stage.px(zone), range)
-                    let amount = EdgeFadeMath.hidden(
-                        visibleStart: visibleStart, visibleEnd: visibleEnd, contentLength: contentLength, cap: (zoneNow, zoneNow))
-                    // The edge's strength as the part of its whole fade shown (EdgeFadeMask's hidden), in hundredths
-                    func shown(_ distance: Double, _ solid: Double) -> Double {
-                        (EdgeFadeMath.linked(distance: distance.rounded(), zone: zoneNow) * 100).rounded() / 100 * solid
-                    }
-                    return Hidden(start: shown(amount.start, whole.start), end: shown(amount.end, whole.end))
+                    return hidden(visibleStart: horizontal ? visible.minX : visible.minY, visibleEnd: horizontal ? visible.maxX : visible.maxY,
+                                  contentLength: horizontal ? geometry.contentSize.width : geometry.contentSize.height,
+                                  whole: whole, start: start, end: end)
                 } action: { old, now in
                     let jumps = abs(EdgeFadeMath.strength(hidden: now.start, length: whole.start) - EdgeFadeMath.strength(hidden: old.start, length: whole.start)) > EdgeFadeMath.jump
                         || abs(EdgeFadeMath.strength(hidden: now.end, length: whole.end) - EdgeFadeMath.strength(hidden: old.end, length: whole.end)) > EdgeFadeMath.jump
@@ -235,10 +226,40 @@ private struct ScrollEdgeFade: ViewModifier {
                         withTransaction(still) { hidden = now }
                     }
                 }
+                // What the glide showed is where the scroll geometry takes over when it stops: no jump to ease there
+                .onChange(of: shown) { _, now in
+                    guard let now else { return }
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) { hidden = now }
+                }
                 .modifier(EdgeFadeMask(
-                    hiddenStart: hidden.start, hiddenEnd: hidden.end, axis: axis, start: start, end: end,
+                    hiddenStart: (shown ?? hidden).start, hiddenEnd: (shown ?? hidden).end, axis: axis, start: start, end: end,
                     bleed: stage.px(bleed), outset: stage.px(outset), dissolve: dissolve, items: true))
         }
+    }
+
+    /// How much of each edge's fade shows for a viewport from [visibleStart] to [visibleEnd] over content [contentLength] long
+    /// (points along the axis), as [growth] says.
+    private func hidden(visibleStart: Double, visibleEnd: Double, contentLength: Double, whole: Hidden, start: FadeEdge, end: FadeEdge)
+        -> Hidden
+    {
+        guard case .linked(let zone) = growth else {
+            let amount = EdgeFadeMath.hidden(
+                visibleStart: visibleStart, visibleEnd: visibleEnd, contentLength: contentLength, cap: (start.solid, end.solid))
+            // Whole points: a fade that grows by less shows no difference, and the mask is not redrawn for it
+            return Hidden(start: amount.start.rounded(), end: amount.end.rounded())
+        }
+        // A row that scrolls less than the zone reaches its full fade at its far end all the same
+        let range = max(contentLength - (visibleEnd - visibleStart), 0)
+        let zoneNow = min(stage.px(zone), range)
+        let amount = EdgeFadeMath.hidden(
+            visibleStart: visibleStart, visibleEnd: visibleEnd, contentLength: contentLength, cap: (zoneNow, zoneNow))
+        // The edge's strength as the part of its whole fade shown (EdgeFadeMask's hidden), in hundredths
+        func shown(_ distance: Double, _ solid: Double) -> Double {
+            (EdgeFadeMath.linked(distance: distance.rounded(), zone: zoneNow) * 100).rounded() / 100 * solid
+        }
+        return Hidden(start: shown(amount.start, whole.start), end: shown(amount.end, whole.end))
     }
 }
 
@@ -250,9 +271,9 @@ extension View {
     /// each by ``View/edgeDissolveItem(room:)``) unless [dissolve] is false: a whole-screen scroll (inside elements yes,
     /// whole-screen scroll no).
     func scrollEdgeFade(_ axis: Axis, _ fades: FadeEdges, growth: FadeGrowth? = nil, bleed: Double = 0, outset: Double = 400,
-                        dissolve: Bool = true) -> some View
+                        dissolve: Bool = true, shift: GlideShift? = nil) -> some View
     {
         modifier(ScrollEdgeFade(axis: axis, fades: fades, growth: growth ?? .standard(axis), bleed: bleed, outset: outset,
-                                dissolve: dissolve))
+                                dissolve: dissolve, shift: shift))
     }
 }

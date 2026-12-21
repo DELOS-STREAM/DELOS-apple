@@ -358,6 +358,9 @@ public final class FocusModel {
     /// The items that are registered and where they are (global points): what the navigation audit's tests walk.
     var registeredFrames: [AnyHashable: CGRect] { frames }
 
+    /// Where [id] is now, global points: ``frame(_:)``, for the overview's flight.
+    func frameNow(_ id: AnyHashable) -> CGRect? { frame(id) }
+
     /// Where [id] is now, global points (an anchored row's item: its place in the row's content, moved by where the content is).
     private func frame(_ id: AnyHashable) -> CGRect? {
         guard let frame = placed[id] else { return nil }

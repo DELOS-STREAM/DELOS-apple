@@ -159,7 +159,30 @@ struct FadeDissolve: Equatable {
     }
 }
 
+/// Where a row shows its content, for its items that work out their place in the viewport themselves (``MirroredDissolveItem``)
+/// instead of reading it from SwiftUI's scroll geometry on every frame: each item has its own, and the row writes it only while
+/// the item is near an edge (Home's row, ``RowSpots``), so a glide updates the few items in or beside the faded strips.
+@MainActor @Observable
+final class ScrollSpot {
+    /// The content offset the item was last shown at (points along the axis) and the viewport's length.
+    private(set) var offset = 0.0
+    private(set) var viewport = 0.0
+    /// The item is near an edge (its faded strip and room): only then does it follow the offset.
+    private(set) var near = false
+    /// Some of the item is in view.
+    private(set) var visible = false
+
+    func show(offset: Double, viewport: Double, near: Bool, visible: Bool) {
+        if self.offset != offset { self.offset = offset }
+        if self.viewport != viewport { self.viewport = viewport }
+        if self.near != near { self.near = near }
+        if self.visible != visible { self.visible = visible }
+    }
+}
+
 extension EnvironmentValues {
+    /// The item's ``ScrollSpot`` in its row, when the row gives one.
+    @Entry var scrollSpot: ScrollSpot?
     /// The dissolving fade of the scroll view these items lie in (``View/scrollEdgeFade(_:_:growth:bleed:outset:dissolve:)``),
     /// which each item applies to itself (``View/edgeDissolveItem(room:)``): a layer effect cannot draw a scroll view itself
     /// (AppKit and UIKit draw it) nor its whole content (a long row exceeds a GPU texture). Nil outside such a scroll view and
@@ -228,11 +251,31 @@ private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
     @Environment(\.scrollDissolve) private var dissolve
     @Environment(\.displayScale) private var displayScale
     @Environment(\.stage) private var stage
+    /// Where the row shows its content, and where the item lies in it: the item works out its place in the viewport itself.
+    @Environment(\.scrollSpot) private var spot
+    @Environment(\.focusPlace) private var place
     @State private var inStrip = false
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let dissolve {
+        if let dissolve, let spot, let place {
+            // From the row's spot (``ScrollSpot``): no geometry read, and a layered glide's frames are followed. Only an item near an
+            // edge has its mirror; what changes on every frame (where it lies in the strips) is read by the two leaf modifiers
+            // alone, so a frame of a glide never rebuilds the item or its mirror
+            let spotted = SpottedDissolve(dissolve: dissolve, spot: spot, place: place, room: stage.px(room), pixel: 1 / max(displayScale, 1))
+            content
+                .environment(\.dissolveMirrored, false)
+                .modifier(SpottedLive(dissolve: spotted, inStrip: $inStrip))
+                .overlay {
+                    if inStrip {
+                        mirror.environment(\.dissolveMirrored, false)
+                            .environment(\.scrollDissolve, nil)
+                            .modifier(SpottedMirror(dissolve: spotted))
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+        } else if let dissolve {
             let room = stage.px(room)
             content
                 .environment(\.dissolveMirrored, false)
@@ -258,6 +301,52 @@ private struct MirroredDissolveItem<Mirror: View>: ViewModifier {
         } else {
             content.environment(\.dissolveMirrored, false)
         }
+    }
+}
+
+/// An item's dissolve from its row's spot (``ScrollSpot``): its place in the row's content and where the row shows it.
+private struct SpottedDissolve {
+    let dissolve: FadeDissolve
+    let spot: ScrollSpot
+    let place: CGRect
+    /// Points of layer around the item, and points per device pixel.
+    let room: Double
+    let pixel: Double
+
+    /// The dissolve's passes where the item lies now (``ScrollSpot/offset``), nil outside the strips.
+    @MainActor var passes: (across: Shader, along: Shader, reach: Double)? {
+        guard spot.near else { return nil }
+        let horizontal = dissolve.axis == .horizontal
+        let from = Double(horizontal ? place.minX : place.minY) - room - spot.offset
+        let to = Double(horizontal ? place.maxX : place.maxY) + room - spot.offset
+        return dissolve.passes(length: spot.viewport, origin: -from, pixel: pixel) { strip in to > strip.drawFrom && from < strip.drawTo }
+    }
+}
+
+/// The live item, hidden while its mirror dissolves in its place; it tells the item when it enters or leaves a strip, so the item's
+/// own body runs only then.
+private struct SpottedLive: ViewModifier {
+    let dissolve: SpottedDissolve
+    @Binding var inStrip: Bool
+
+    func body(content: Content) -> some View {
+        // Hidden and mirrored on the same state, so the switch is one frame for both (the dissolve is zero where a strip begins)
+        content
+            .opacity(inStrip ? 0 : 1)
+            .onChange(of: dissolve.passes != nil, initial: true) { _, now in inStrip = now }
+    }
+}
+
+/// The mirror, dissolved where the item lies in the strips.
+private struct SpottedMirror: ViewModifier {
+    let dissolve: SpottedDissolve
+
+    func body(content: Content) -> some View {
+        let passes = dissolve.passes
+        content
+            .padding(dissolve.room)
+            .visualEffect { effect, _ in effect.dissolved(passes) }
+            .padding(-dissolve.room)
     }
 }
 

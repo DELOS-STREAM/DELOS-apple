@@ -229,6 +229,10 @@ private struct FocusLookModifier: ViewModifier {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.pressed) private var pressed
+    /// A run of fast focus steps (a held D-pad on Home's row, ``EnvironmentValues/focusRun``): the ring and the scale move to each
+    /// cover at once instead of springing, so a dozen springs at a time do not pile up while the row glides (DELOS-apple#102,
+    /// owner 2026-12-21). A step at a normal pace springs as before.
+    @Environment(\.focusRun) private var focusRun
 
     func body(content: Content) -> some View {
         // Keep every decoration in the item's subtree: the enclosing entrance effect composites the ring, glow and sweep
@@ -293,10 +297,10 @@ private struct FocusLookModifier: ViewModifier {
             }
             .shadow(color: focused && glowBlur > 0 && (glowSpread == 0 || LiteLook.on) ? colors.glow.color : .clear,
                     radius: stage.px(focusGlow(glowBlur, pressed: pressed) / 2), y: stage.px(glowY))
-            .animation(.focusRing(focused: focused), value: focused)
+            .animation(focusRun ? nil : .focusRing(focused: focused), value: focused)
             .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: scale), anchor: anchor)
             .zIndex(focused ? 1 : 0)
-            .animation(.focusScale(pressed: pressed, reduced: reduceMotion), value: ScaleState(focused: focused, pressed: pressed))
+            .animation(focusRun ? nil : .focusScale(pressed: pressed, reduced: reduceMotion), value: ScaleState(focused: focused, pressed: pressed))
             // In a breathing row or column (FocusRow, FocusColumn) the gaps beside it open while it looks focused (Android
             // ui/Focus.kt · focusEffects' breathingItem)
             .breathingItem(FocusLook(scale: scale, outset: gap ?? ring, band: ring), lit: focused)

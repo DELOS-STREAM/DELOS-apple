@@ -208,10 +208,10 @@ final class OverviewLauncher {
     @ObservationIgnored var canOpen: (HostApp) -> Bool = { _ in false }
     /// Whether [app]'s cover has the library's focus now.
     @ObservationIgnored var isFocused: (HostApp) -> Bool = { _ in false }
-    /// The covers' frames at rest by app id (global points, without a finger's lift or growth), as their row lays them out.
-    @ObservationIgnored var restFrames: [Int: CGRect] = [:]
-    /// A cover's frame at rest moved (its app id): an open overview's flight back lands where the card is now.
-    @ObservationIgnored var restMoved: (Int) -> Void = { _ in }
+    /// The covers' row moved (its content's origin): an open overview's flight back lands where the card is now. A cover's
+    /// frame at rest is its place in the row's content moved by the content's origin (``FocusModel/frameNow(_:)``), so no
+    /// cover reads its own global frame: 64 of them did on every frame of a glide (#102).
+    @ObservationIgnored var restMoved: () -> Void = {}
     /// The picture each cover of the row shows now, by app id (its own decoded image, the wide art of the wide first cover): the
     /// flight starts from it and lands on it. The art's memory cache may have let it go meanwhile; the row's cover still holds it.
     @ObservationIgnored var pictures: [Int: CGImage] = [:]
@@ -2067,8 +2067,8 @@ private struct FlightFill: GeometryEffect {
 /// one after another with the settle spring (``OverviewMotion/settle``; up by 160 px plus 30 per cover of distance, to
 /// 92 %, 34 ms apart) and come back together with the closing flight's spring; the one in the overview hides while its
 /// card flies and shows again at once when the flight lands; with reduced motion they only fade. The focused cover
-/// follows a finger swiping it up. Each cover reports its frame at rest (``OverviewLauncher/restFrames``), measured
-/// outside its lift and growth: the flight leaves from it and lands on it, never on a lifted frame.
+/// follows a finger swiping it up. The flight leaves from and lands on the cover's frame at rest, its place in the row
+/// (``FocusModel/frameNow(_:)``), never on a lifted frame.
 struct CoverDescent: ViewModifier {
     let app: HostApp
     let distance: Int
@@ -2095,11 +2095,6 @@ struct CoverDescent: ViewModifier {
             .scaleEffect(1 + OverviewMotion.swipeGrow * follow.share)
             .offset(y: follow.offset)
             .opacity(OverviewMotion.swipeOpacity(follow.share))
-            // The layout frame: the transforms above (the lifts, the growth) do not move it
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                launcher?.restFrames[app.id] = $0
-                launcher?.restMoved(app.id)
-            }
             #if os(iOS)
             // Every cover has the recognizer; whether it swipes is asked when a finger starts (only the focused cover's)
             .gesture(CoverSwipeGesture(
