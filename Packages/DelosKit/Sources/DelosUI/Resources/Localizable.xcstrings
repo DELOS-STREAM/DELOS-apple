@@ -14340,6 +14340,76 @@
         }
       }
     },
+    "debug_video_renderer_label": {
+      "localizations": {
+        "cs": {"stringUnit": {"state": "translated", "value": "Vykreslování videa"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Video-Renderer"}},
+        "en": {"stringUnit": {"state": "translated", "value": "Video renderer"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Renderizador de vídeo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Moteur de rendu vidéo"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "映像レンダラー"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "비디오 렌더러"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Renderizador de vídeo"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Рендерер відео"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "视频渲染器"}}
+      }
+    },
+    "debug_video_renderer_automatic": {
+      "localizations": {
+        "cs": {"stringUnit": {"state": "translated", "value": "Automaticky"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Automatisch"}},
+        "en": {"stringUnit": {"state": "translated", "value": "Automatic"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Automático"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Automatique"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "自動"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "자동"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Automático"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Автоматично"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "自动"}}
+      }
+    },
+    "debug_video_renderer_metal": {
+      "localizations": {
+        "cs": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "en": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Metal"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "Metal"}}
+      }
+    },
+    "debug_video_renderer_layer": {
+      "localizations": {
+        "cs": {"stringUnit": {"state": "translated", "value": "Zobrazovací vrstva"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Anzeigeebene"}},
+        "en": {"stringUnit": {"state": "translated", "value": "Display layer"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Capa de visualización"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Couche d’affichage"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "表示レイヤー"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "디스플레이 레이어"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Camada de exibição"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Шар відображення"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "显示图层"}}
+      }
+    },
+    "debug_video_renderer_help": {
+      "localizations": {
+        "cs": {"stringUnit": {"state": "translated", "value": "Změna se projeví při příštím streamu."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Die Änderung gilt ab dem nächsten Stream."}},
+        "en": {"stringUnit": {"state": "translated", "value": "Applies at the next stream."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Se aplica en la próxima sesión de streaming."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "S’applique à la prochaine session de streaming."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "次回のストリーミングから適用されます。"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "다음 스트리밍 세션부터 적용됩니다."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Aplica-se à próxima sessão de streaming."}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Застосовується з наступного сеансу трансляції."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "从下次串流开始生效。"}}
+      }
+    },
     "debug_log_label": {
       "extractionState": "manual",
       "localizations": {

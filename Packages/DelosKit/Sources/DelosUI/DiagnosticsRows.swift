@@ -1,4 +1,42 @@
+import DelosMedia
 import Foundation
+
+/// The Debug info override. Automatic means the stream uses its normal renderer selection.
+enum DebugRendererPreference: String, CaseIterable {
+    case automatic, metal, layer
+
+    static let rowID = "video_renderer"
+
+    var label: String {
+        switch self {
+        case .automatic: L("debug_video_renderer_automatic")
+        case .metal: L("debug_video_renderer_metal")
+        case .layer: L("debug_video_renderer_layer")
+        }
+    }
+
+    static func read(from defaults: UserDefaults = .standard) -> Self {
+        switch RendererChoice(switchValue: defaults.string(forKey: RendererChoice.defaultsKey)) {
+        case .metal: .metal
+        case .layer: .layer
+        case nil: .automatic
+        }
+    }
+
+    func store(in defaults: UserDefaults = .standard) {
+        if self == .automatic {
+            defaults.removeObject(forKey: RendererChoice.defaultsKey)
+        } else {
+            defaults.set(rawValue, forKey: RendererChoice.defaultsKey)
+        }
+    }
+
+    var row: DebugRow {
+        DebugRow(id: Self.rowID, section: .diagnostics, icon: Symbols.monitor, label: L("debug_video_renderer_label"),
+                 value: .choice(label: label, options: Self.allCases.map(\.label), selected: Self.allCases.firstIndex(of: self)),
+                 description: L("debug_video_renderer_help"))
+    }
+}
 
 /// The groups of the Debug info screen, in the order their rows appear (`DebugSection` of DELOS for Android's
 /// DebugInfoScreen.kt). The shape simulator of Android's debug builds is a tool of its emulator setup and has no rows here.

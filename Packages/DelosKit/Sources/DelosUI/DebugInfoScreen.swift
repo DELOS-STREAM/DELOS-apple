@@ -31,6 +31,10 @@ struct DebugInfoScreen: View {
     @State private var report: DiagnosticReport?
     @State private var reportRun = 0
     @State private var displays = DisplayFacts.all()
+    @State private var rendererPreference = DebugRendererPreference.read()
+    @State private var rendererPopup: RowPopupState?
+    @State private var rendererRowFrame = CGRect.zero
+    private static let rendererSpace = "debug-info-renderer"
 
     private var export: DiagnosticsExport {
         DiagnosticsExport(hosts: actions.hosts, profiles: actions.profiles, artwork: actions.artwork)
@@ -47,6 +51,14 @@ struct DebugInfoScreen: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .overlay {
+                if let popup = rendererPopup {
+                    RowPopover(row: rendererPreference.row.settingRow, kind: popup.kind, focus: popup.focus,
+                               anchor: rendererRowFrame, slider: popup.slider, onPick: pickRenderer, onClose: closeRendererPopup)
+                }
+            }
+            .coordinateSpace(.named(Self.rendererSpace))
+            .screenModal(rendererPopup?.focus)
             .onAppear {
                 navigator.takeInput(focus) { command in capture(command) }
                 if lab == nil { lab = DebugRumbleLab(profileID: profileID, toasts: actions.toasts) }
@@ -62,8 +74,9 @@ struct DebugInfoScreen: View {
             // A continuous test repeats until it is cancelled, so it must not go on while the app is in the background
             .onChange(of: scenePhase) { _, now in if now != .active { lab?.stopAll() } }
             .onChange(of: focus.focused, initial: true) {
-                navigator.setHints(ScreenHints(adjustable: ShellHints.adjustable(focusedRow.map(\.settingRow))), from: focus)
+                updateHints()
             }
+            .onChange(of: rendererPopup?.kind) { updateHints() }
             .onReceive(Self.displaysChanged) { _ in displays = DisplayFacts.all() }
     }
 
@@ -148,6 +161,7 @@ struct DebugInfoScreen: View {
             DebugRow(id: "stream_encryption", section: .diagnostics, icon: Symbols.key, label: L("stream_encryption_label"),
                 value: .info(StreamEncryption.last.map(Self.encryptionText) ?? L("stream_encryption_none")),
                 description: L("stream_encryption_description")),
+            rendererPreference.row,
         ]
         #if DEBUG
         // Debug builds only (never in a release build): the way to see the crash capture and the report card work
@@ -197,6 +211,9 @@ struct DebugInfoScreen: View {
             return
         }
         switch row.id {
+        case DebugRendererPreference.rowID:
+            feedback?.play(.open)
+            rendererPopup = RowPopupState.open(row.settingRow) { _ in }
         case "diag_report": reportNow(.upload)
         case "diag_report_save": reportNow(.save)
         case "diag_share": shareLog()
@@ -209,6 +226,25 @@ struct DebugInfoScreen: View {
         default:
             if lab?.activate(row.id) == true { return }
         }
+    }
+
+    private func pickRenderer(_ index: Int) {
+        let options = DebugRendererPreference.allCases
+        guard options.indices.contains(index) else { return }
+        let preference = options[index]
+        preference.store()
+        rendererPreference = preference
+        closeRendererPopup()
+    }
+
+    private func closeRendererPopup() {
+        feedback?.play(.menuClose)
+        withAnimation(.easeOut(duration: 0.2)) { rendererPopup = nil }
+    }
+
+    private func updateHints() {
+        navigator.setHints(ScreenHints(adjustable: ShellHints.adjustable(focusedRow.map(\.settingRow)),
+                                       rowPopup: rendererPopup?.kind), from: focus)
     }
 
     /// A report the user started here: the same two ways as the problem card, without a detected problem.
@@ -266,6 +302,10 @@ struct DebugInfoScreen: View {
     @State private var detailsScroll = DpadScroll()
 
     private func capture(_ command: MenuCommand) -> Bool {
+        if let popup = rendererPopup {
+            popup.capture(command, navigator: navigator, feedback: feedback, close: closeRendererPopup)
+            return true
+        }
         if command == .up || command == .down {
             if detailsScroll.step(direction: command == .down ? 1 : -1, scale: stage.scale) { return true }
         }
@@ -289,9 +329,10 @@ struct DebugInfoScreen: View {
     }
 
     private func tapped(_ row: DebugRow, wasFocused: Bool) {
-        switch RowTouch.of(row.value, wasFocused: wasFocused, enabled: row.enabled, canPopup: false) {
+        switch RowTouch.of(row.value, wasFocused: wasFocused, enabled: row.enabled, canPopup: row.id == DebugRendererPreference.rowID) {
         case .focusOnly: feedback?.play(.move)
-        case .activate, .pick:
+        case .pick: activate(row)
+        case .activate:
             if case .toggle = row.value { feedback?.play(.toggle) } else { feedback?.play(.open) }
             activate(row)
         case .error: feedback?.play(.error)
@@ -381,6 +422,11 @@ struct DebugInfoScreen: View {
                     }
                     .id(row.id)
                     .reportsRowFrame(row.id)
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        row.id == DebugRendererPreference.rowID ? proxy.frame(in: .named(Self.rendererSpace)) : .zero
+                    } action: { frame in
+                        if row.id == DebugRendererPreference.rowID { rendererRowFrame = frame }
+                    }
                 }
             }
             .backgroundPreferenceValue(SettingsRowAnchors.self) { anchors in
