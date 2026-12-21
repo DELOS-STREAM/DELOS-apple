@@ -963,6 +963,13 @@ struct GameLibrary: View {
     @State private var lastIndex = 0
     /// Which way Home's title and info row slide for the focused game (``Motion/infoTravel(from:to:slides:)``).
     @State private var infoTravel = 0
+    /// While the focus steps faster than ``Motion/infoHoldStep`` (a held D-pad repeats every 50 ms), the info block keeps the game
+    /// it showed when the run began (its index) and fades through to the focused one once the steps pause for ``Motion/infoHoldSettle``
+    /// (owner, 2026-12-21: on the Mac at 144 Hz every step's fade-through, ratings and facts piled up and the row stuttered; at a
+    /// normal pace each step looks as before). Nil: the block follows the focus.
+    @State private var heldInfo: Int?
+    @State private var lastStep = Date.distantPast
+    @State private var infoRelease: Task<Void, Never>?
     /// The row faded out for a moment while a long wrap jumps close to the other end.
     @State private var rowAlpha = 1.0
     /// The overshoot at the end of a wrap, stage pixels.
@@ -984,6 +991,8 @@ struct GameLibrary: View {
         // Before the library takes the focus, the game it will take it with is the one shown
         let current = focusedIndex ?? LibraryFocus.initial(apps: ids, focused: nil, remembered: actions.homeGame(hostID: hostID))
         let focused = apps[current]
+        // The game the info block shows: the focused one, or the one it holds through a run of fast steps
+        let shown = heldInfo.flatMap { apps.indices.contains($0) ? apps[$0] : nil } ?? focused
         let metrics = HomeMetrics(stage: stage)
         let covers = metrics.covers
         let host = hosts.host(hostID)
@@ -992,9 +1001,9 @@ struct GameLibrary: View {
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = metrics.rowEnd
         ZStack(alignment: .topLeading) {
-            GameInfo(hostID: hostID, app: focused, pcName: host?.name ?? "", running: running == focused.id,
-                     virtualDisplay: VirtualDisplayChip.shows(app: focused, support: host?.virtualDisplay),
-                     playtime: actions.playtime(hostID: hostID, appID: focused.id), metrics: metrics,
+            GameInfo(hostID: hostID, app: shown, pcName: host?.name ?? "", running: running == shown.id,
+                     virtualDisplay: VirtualDisplayChip.shows(app: shown, support: host?.virtualDisplay),
+                     playtime: actions.playtime(hostID: hostID, appID: shown.id), metrics: metrics,
                      titleAway: descent.active, travel: infoTravel)
                 // The info block's own entrance window, in step with the covers' (HomeScreen.kt `infoIntro`)
                 .entranceScope()
@@ -1017,6 +1026,7 @@ struct GameLibrary: View {
                     .equatable()
                     .focusDrivenScroll()
             }
+            .environment(\.focusRun, heldInfo != nil)
             .entranceScope()
             .scrollClipDisabled()
             // The row is moved by the focus alone: without this a hardware keyboard's arrow keys also scroll the
@@ -1046,8 +1056,7 @@ struct GameLibrary: View {
             #endif
             .onChange(of: focusedIndex) { old, now in
                 guard let now else { return }
-                // Which way the title and the info row slide: along the focus's move, not with reduced motion
-                infoTravel = Motion.infoTravel(from: old ?? -1, to: now, slides: !reduceMotion)
+                followInfo(from: old, to: now)
                 lastIndex = now
                 actions.rememberHomeGame(hostID: hostID, appID: apps[now].id)
                 // One focus step, one scroll target: this is the only thing that scrolls the row besides the player's own
@@ -1096,7 +1105,10 @@ struct GameLibrary: View {
             focus.focus(Self.id(apps[index]))
             scroll(to: index, animation: nil)
         }
-        .onDisappear { wrap?.cancel() }
+        .onDisappear {
+            wrap?.cancel()
+            infoRelease?.cancel()
+        }
         // The focused game's information is looked up (the store decides from its cache whether it is due)
         .task(id: focused.id) {
             metadata.ensure(focused)
@@ -1114,6 +1126,33 @@ struct GameLibrary: View {
             let hero = GameArt(hostID: hostID, app: focused, image: image, animation: animation)
             // The same picture again (the library shown anew, the same revision) leaves the backdrop alone
             if art.hero != hero { art.hero = hero }
+        }
+    }
+
+    /// The info block follows a focus step from [old] to [now]: at once after a pause, held through a run of fast steps and released
+    /// to the focused game when they pause (``heldInfo``).
+    private func followInfo(from old: Int?, to now: Int) {
+        let time = Date.now
+        let rapid = time.timeIntervalSince(lastStep) * 1000 < Motion.infoHoldStep
+        lastStep = time
+        infoRelease?.cancel()
+        guard rapid, let old else {
+            // Which way the title and the info row slide: along the focus's move, not with reduced motion
+            if let held = heldInfo {
+                heldInfo = nil
+                infoTravel = Motion.infoTravel(from: held, to: now, slides: !reduceMotion)
+            } else {
+                infoTravel = Motion.infoTravel(from: old ?? -1, to: now, slides: !reduceMotion)
+            }
+            return
+        }
+        if heldInfo == nil { heldInfo = old }
+        infoRelease = Task {
+            try? await Task.sleep(for: .milliseconds(Motion.infoHoldSettle))
+            guard !Task.isCancelled, let held = heldInfo else { return }
+            let target = lastIndex
+            infoTravel = Motion.infoTravel(from: held, to: target, slides: !reduceMotion)
+            heldInfo = nil
         }
     }
 
@@ -1646,6 +1685,8 @@ private struct Cover: View {
     @Environment(\.stage) private var stage
     @Environment(\.artMotion) private var artMotion
     @Environment(\.displayScale) private var displayScale
+    /// A run of fast focus steps is going on: the Game info hint waits for the cover the focus stops on (``GameLibrary/heldInfo``).
+    @Environment(\.focusRun) private var focusRun
     @State private var shown: CGImage?
     /// The animation of the SteamGridDB cover shown, when it is one.
     @State private var animation: AnimatedSource?
@@ -1670,7 +1711,7 @@ private struct Cover: View {
     static let chipBottom = 22.0
 
     /// The Game info hint inside the focused cover, at its bottom (not on a compact stage, whose covers are small).
-    private var hint: Bool { focused && (!stage.compact || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app) }
+    private var hint: Bool { focused && !focusRun && (!stage.compact || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app) }
 
     var body: some View {
         // Home's first-use hint lifts the focused cover above its scrim (HomeScreen.kt `hintLift`): the copy is made from this cover's
@@ -1709,7 +1750,7 @@ private struct Cover: View {
         let width = wide ? geometry.wide : geometry.tile
         let tone = CoverTone.of(focused: focused, menuOpen: menuOpen)
         let shape = RoundedRectangle(cornerRadius: stage.px(geometry.corner))
-        let hint = focused && (!stage.compact || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app)
+        let hint = focused && !focusRun && (!stage.compact || ControllerGlyphs.shared.kind == .touch) && metadata.hasOverview(app)
         return ZStack(alignment: .topLeading) {
             shape.fill(colors.surface2.color)
             ZStack {
@@ -1995,3 +2036,10 @@ extension FocusDirection {
     }
 }
 #endif
+
+
+extension EnvironmentValues {
+    /// Home's focus is in a run of fast steps (a held D-pad): what follows the focused game with an animation of its own (the info
+    /// block, the cover's Game info hint) waits for the game the run stops on (``GameLibrary``; DELOS-apple#102).
+    @Entry var focusRun = false
+}
