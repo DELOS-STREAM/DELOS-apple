@@ -1,5 +1,7 @@
 import CoreVideo
+import Foundation
 import Metal
+import Synchronization
 import Testing
 @testable import DelosMedia
 
@@ -70,6 +72,41 @@ struct VideoLayerSinkTests {
         #expect(sink.drawsOnGPU(effect: true, now: 11))
         #expect(sink.drawsOnGPU(effect: false, now: 11 + VideoLayerSink.effectRelease - 0.1))
         #expect(!sink.drawsOnGPU(effect: false, now: 11 + VideoLayerSink.effectRelease + 0.1))
+    }
+
+    /// Through the pipeline: the arrival's picture is drawn and handed over at its GPU's end, a later plain picture is handed
+    /// over as decoded; each counts as shown once at its refresh, so the counters neither lose pictures nor grow a backlog.
+    @Test @MainActor func theArrivalIsDrawnAndALaterPlainPictureGoesAsDecodedEachShownOnce() async throws {
+        let clock = VirtualClock()
+        let pipeline = try #require(MetalPipeline(pacing: .phaseLock, fps: 60, clock: clock.reading))
+        defer { pipeline.invalidate() }
+        let sink = try #require(VideoLayerSink(device: pipeline.drawer.device, library: pipeline.drawer.cache.library))
+        sink.resize(to: CGRect(x: 0, y: 0, width: 64, height: 36), scale: 1)
+        let shown = Mutex<[Double]>([])
+        pipeline.observePresented { frame in shown.withLock { $0.append(frame.presentation) } }
+        var stream = try ReplayStream(fixture: "frames.h264", codec: .h264)
+        let refresh = 1.0 / 60
+
+        // The arrival poses the picture from 55 % of its 2.2 s on: drawn on the GPU
+        clock.set(1)
+        pipeline.startArrival(duration: 2.2)
+        #expect(pipeline.enqueue(try stream.sample(0), completeAt: nil))
+        pipeline.waitForDecodes()
+        clock.set(2.3)
+        pipeline.tick(RefreshTick(presentation: 2.32, refresh: refresh, drawable: nil, deadline: nil, sink: sink))
+        for _ in 0..<200 where shown.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(shown.withLock { $0 } == [2.32])
+
+        // Past the arrival and the effect's release: the decoded picture itself, at once
+        clock.set(2.3 + VideoLayerSink.effectRelease + 1.2)
+        #expect(pipeline.enqueue(try stream.sample(1), completeAt: nil))
+        pipeline.waitForDecodes()
+        let plain = 2.3 + VideoLayerSink.effectRelease + 1.22
+        pipeline.tick(RefreshTick(presentation: plain, refresh: refresh, drawable: nil, deadline: nil, sink: sink))
+        #expect(shown.withLock { $0 } == [2.32, plain])
+        #expect(!sink.drawsOnGPU(effect: false, now: plain))
+        let counters = pipeline.counters()
+        #expect(counters.totalFrames == 2 && counters.droppedFrames == 0)
     }
 
     /// The codes at the top left: the luma sample and its chroma pair.

@@ -699,8 +699,14 @@ lock, DELOS Tide, DELOS Pearl, Ambient, the arrival) and replaces its output:
 - The layer reports no presentation per frame: a drawing counts as shown at its planned refresh, so on Apple TV the
   presented times, the render latency and "late" are estimates.
 
-Verified by tests: the pack against the CPU conversion. Not verified: the look of HDR from the video layer on a TV, the
-layer's lead time, whether 4K 60 HDR now holds on an A12 (no Apple TV here).
+Verified by tests: the pack against the CPU conversion; the drawing order and the flush; the sticky release; a replay
+through the pipeline (an arrival picture drawn and handed over at its GPU's end, a later plain picture handed over as
+decoded, each counted as shown once). Not verified: the look of HDR from the video layer on a TV, the layer's lead time,
+whether 4K 60 HDR now holds on an A12 (no Apple TV here).
+
+The Release log (`StreamVideoLog`, every build; in the Debug info log a tester exports) has one `video:` line per plan
+(with the screen's native size, scale and fastest refresh), one per layer format or colour change, and every 10 s the
+counters' difference (`VideoRenderer.cumulativeCounters()`, which closes none of the statistics overlay's windows).
 
 What a stuck-renderer watchdog can sample from either renderer is `VideoRenderer.presentationCounters()`
 (`VideoPresentationCounters`: `totalFrames` shown plus dropped, `droppedFrames`, `accumulatedDelaySeconds`). For
