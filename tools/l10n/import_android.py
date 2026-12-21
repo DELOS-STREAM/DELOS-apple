@@ -199,6 +199,10 @@ def build(android: Path, keys: list[str], extra: tuple[Path, ...] = (), current:
                     value = swap_quantity(value)
                 localizations[language] = plural(value)
             else:
+                if key == "stream_tour_step":
+                    value = value.replace("%1$d", "%lld").replace("%2$d", "%lld")
+                elif key.startswith("stream_tour_"):
+                    value = value.replace("%1$@", "%@")
                 localizations[language] = unit(value)
         strings[key] = {"extractionState": "manual", "localizations": localizations}
     merge_apple_only(strings, json.loads(APPLE_ONLY.read_text(encoding="utf-8")))

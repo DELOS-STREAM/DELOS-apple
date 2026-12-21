@@ -10,8 +10,10 @@ enum HintKind: String, Sendable, Hashable, CaseIterable {
     case gameInfo = "game_info"
     /// The first stream: how the input in hand opens the stream menu.
     case stream
-    /// The stream menu's first opening: Hold for Guide, the Windows Back line, DELOS Pearl.
+    /// The stream menu's tour of its dock tiles.
     case streamMenu = "stream_menu"
+    /// Guide in the game after the stream menu tour.
+    case guide
     /// The first PlayStation stream: the PS, touchpad and Create buttons of the input in hand.
     case playStation = "playstation"
 
@@ -51,6 +53,12 @@ struct HintRow: Sendable, Hashable {
     var sideGlyphs: [[HintButton]] { GlyphText.sideGlyphs(text, glyphs) }
 }
 
+struct HintChip: Sendable, Hashable, Identifiable {
+    let id: String
+    let glyph: HintButton
+    let label: String
+}
+
 /// What a hint says (`FirstUseHint.kt · HintContent`): [text], the controls that do it ([glyphs], drawn at its end), [rows] and a
 /// [note] for a card ([card]), its disc's [icon], and whether Back is what it teaches ([backIsAction]).
 struct HintContent: Sendable, Hashable {
@@ -61,6 +69,8 @@ struct HintContent: Sendable, Hashable {
     var icon = Symbols.sparkle
     var card: Bool? = nil
     var backIsAction = false
+    var step: String? = nil
+    var chips: [HintChip] = []
 
     /// A card (rows and a note, more padding) where it has rows or asks to be one.
     var isCard: Bool { card ?? !rows.isEmpty }
@@ -443,10 +453,23 @@ enum HintCaretOutline {
 @MainActor enum FirstUseHintStore {
     private static func doneKey(_ kind: HintKind) -> String { "hint_done_" + kind.key }
     private static func shownKey(_ kind: HintKind) -> String { "hint_shown_" + kind.key }
+    private static func stepKey(_ kind: HintKind) -> String { "step_" + kind.key }
+
+    static func done(_ kind: HintKind, _ defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: doneKey(kind))
+    }
+
+    static func step(_ kind: HintKind, _ defaults: UserDefaults = .standard) -> Int {
+        defaults.integer(forKey: stepKey(kind))
+    }
+
+    static func pause(_ kind: HintKind, _ step: Int, _ defaults: UserDefaults = .standard) {
+        defaults.set(step, forKey: stepKey(kind))
+    }
 
     /// Whether [kind] shows on this occasion.
     static func shows(_ kind: HintKind, _ defaults: UserDefaults = .standard) -> Bool {
-        FirstUseHints.eligible(done: defaults.bool(forKey: doneKey(kind)), showings: defaults.integer(forKey: shownKey(kind)))
+        FirstUseHints.eligible(done: done(kind, defaults), showings: defaults.integer(forKey: shownKey(kind)))
     }
 
     /// [kind] appeared once more.
@@ -463,6 +486,7 @@ enum HintCaretOutline {
         for kind in HintKind.allCases {
             defaults.removeObject(forKey: doneKey(kind))
             defaults.removeObject(forKey: shownKey(kind))
+            defaults.removeObject(forKey: stepKey(kind))
         }
     }
 }

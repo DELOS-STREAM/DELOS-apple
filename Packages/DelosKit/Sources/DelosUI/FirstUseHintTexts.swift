@@ -101,30 +101,50 @@ enum TutorialHardware {
         return HintContent(text: streamHintText(control), glyphs: control.glyphs, backIsAction: control.backIsAction)
     }
 
-    /// The stream menu's first opening (prototype "First stream menu"): how the input sends Guide to the PC (Guide itself,
-    /// DELOS-android#320; a handheld's held Back and Windows Back note; the Deck's L4; some TVs need held Back), and DELOS Pearl's verdict from the
-    /// device benchmark ([verdict]); nil where it has neither.
-    static func streamMenu(_ input: TutorialInput, _ device: TutorialDevice, verdict: GpuVerdict?) -> HintContent? {
-        let guide: (glyphs: [[HintButton]], text: String)? = if input != .controller { nil } else {
-            switch device.pad {
-            case .deck: ([[TutorialPlan.guide]], "hint_guide_deck")
-            case .handheld: device.windowsBack ? ([[TutorialPlan.guide]], "hint_guide_pc")
-                : ([[TutorialPlan.guide], [TutorialPlan.padBack]], "hint_guide_handheld")
-            case .playStation, .other, .xbox: ([[TutorialPlan.guide]], "hint_guide_pc")
-            }
+    /// Android `FirstUseHintTexts.kt · tourHint`. Apple names the actual tiles rather than sharing Android's overloaded slots.
+    static func tourHint(_ step: StreamMenuTour.Step, index: Int, count: Int, label: String, ps: Bool,
+                         verdict: GpuVerdict?) -> HintContent {
+        let key = switch step.item {
+        case .resume: "stream_tour_resume"
+        case .keyboard: "stream_tour_keyboard"
+        case .overlay: "stream_tour_overlay"
+        case .brightness: "stream_tour_brightness"
+        case .bitrate: "stream_tour_bitrate"
+        case .upscaler: "stream_tour_upscaler"
+        case .frameGeneration: "stream_tour_frame_gen"
+        case .more: ps ? "stream_tour_more_ps" : "stream_tour_more"
+        case .disconnect: ps ? "stream_tour_disconnect_ps" : "stream_tour_disconnect"
+        case .quit: ps ? "stream_tour_rest" : "stream_tour_quit"
         }
-        let pearl: String? = verdict.flatMap { v in
-            guard v.measured else { return nil }
-            return v.pearl == .tooSlow ? L("hint_pearl_slow") : L("hint_pearl_fits", v.lines, v.fps)
+        let text = L(key, label) + (step.kind == .try ? " " + L("stream_tour_try") : "")
+        var rows: [HintRow] = []
+        if step.item == .upscaler, let verdict, verdict.measured {
+            rows.append(HintRow(text: verdict.pearl == .tooSlow ? L("hint_pearl_slow") : L("hint_pearl_fits", verdict.lines, verdict.fps),
+                                icon: Symbols.delosPearl))
         }
-        let rows = [guide.map { HintRow(text: L($0.text), glyphs: $0.glyphs) }, pearl.map { HintRow(text: $0, icon: Symbols.delosPearl) }]
-            .compactMap { $0 }
-        if rows.isEmpty { return nil }
-        let note: String? = if guide == nil || device.windowsBack { nil }
+        var chips = [HintChip(id: StreamMenuTour.chipNext, glyph: .dpadHorizontal,
+                              label: L(index == count - 1 ? "stream_tour_done" : "stream_tour_next"))]
+        if index > 0 { chips.append(HintChip(id: StreamMenuTour.chipBack, glyph: .dpadHorizontal, label: L("stream_tour_back"))) }
+        chips.append(HintChip(id: StreamMenuTour.chipEnd, glyph: .pad(.east), label: L("stream_tour_end")))
+        return HintContent(text: text, rows: rows, card: true, step: L("stream_tour_step", index + 1, count), chips: chips)
+    }
+
+    /// How the input sends Guide from the game (Android `FirstUseHintTexts.kt · guideHint`).
+    static func guideHint(_ input: TutorialInput, _ device: TutorialDevice) -> HintContent? {
+        guard input == .controller else { return nil }
+        let glyphs: [[HintButton]]
+        let key: String
+        switch device.pad {
+        case .deck: (glyphs, key) = ([[TutorialPlan.guide]], "hint_guide_deck")
+        case .handheld where !device.windowsBack: (glyphs, key) = ([[TutorialPlan.guide], [TutorialPlan.padBack]], "hint_guide_handheld")
+        default: (glyphs, key) = ([[TutorialPlan.guide]], "hint_guide_pc")
+        }
+        let note: String? = if device.windowsBack { nil }
             else if device.pad == .handheld { L("hint_windows_back") }
             else if device.tv { L("hint_guide_note_tv") }
             else { nil }
-        return HintContent(text: L(guide != nil ? "hint_guide_title" : "stream_menu_tile_upscaler"), rows: rows, note: note, card: true)
+        return HintContent(text: L("hint_guide_title"), rows: [HintRow(text: L(key), glyphs: glyphs)], note: note, card: true,
+                           backIsAction: device.pad == .handheld && !device.windowsBack)
     }
 
     /// The first PlayStation stream (prototype "First PlayStation stream"): the PS button, the touchpad and Create on the input in hand

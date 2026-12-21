@@ -252,6 +252,7 @@ struct FirstUseHintCard: View {
     var caret: HintCaret?
     /// When it landed (its rim's shimmer); nil: no shimmer.
     var landedAt: Date? = nil
+    var onChip: @MainActor (String) -> Void = { _ in }
     let onClose: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -274,10 +275,12 @@ struct FirstUseHintCard: View {
                 }
                 .frame(width: stage.px(HintSize.disc), height: stage.px(HintSize.disc))
                 VStack(alignment: .leading, spacing: stage.px(4)) {
-                    Text(L("hint_tip").uppercased())
-                        .font(DelosFonts.figtree(stage.tpx(16), .bold))
-                        .tracking(stage.tpx(16) * 0.2)
-                        .foregroundStyle(colors.accent2.color)
+                    HStack(spacing: stage.px(10)) {
+                        Text(L("hint_tip").uppercased()).foregroundStyle(colors.accent2.color)
+                        if let step = content.step { Text(step).foregroundStyle(colors.text2.color) }
+                    }
+                    .font(DelosFonts.figtree(stage.tpx(16), .bold))
+                    .tracking(stage.tpx(16) * 0.2)
                     GlyphTextView(text: content.text, size: 25, weight: .medium, color: colors.text)
                     if !content.rows.isEmpty {
                         VStack(alignment: .leading, spacing: stage.px(10)) {
@@ -298,7 +301,15 @@ struct FirstUseHintCard: View {
                 let sideGlyphs = content.sideGlyphs
                 if !sideGlyphs.isEmpty { GlyphAlternatives(alternatives: sideGlyphs, size: HintSize.endGlyphs) }
             }
-            HintCloseChip(onClose: onClose)
+            if content.chips.isEmpty {
+                HintChipPill(label: L("hint_close"), glyph: .pad(.east), touchSymbol: Symbols.close, onTap: onClose)
+            } else {
+                HStack(spacing: stage.px(10)) {
+                    ForEach(content.chips) { chip in
+                        HintChipPill(label: chip.label, glyph: chip.glyph) { onChip(chip.id) }
+                    }
+                }
+            }
         }
         .background(LiquidGlass(shape: shape, landedAt: landedAt))
         .contentShape(shape)
@@ -376,27 +387,32 @@ private struct HintRowLine: View {
 
 /// The hint's Close chip (`HintCloseChip`): the input's close control (B; a TV remote's Back; a small X disc for a finger or the
 /// pointer) and "Close"; a tap or a click presses it.
-private struct HintCloseChip: View {
-    let onClose: @MainActor () -> Void
+private struct HintChipPill: View {
+    let label: String
+    let glyph: HintButton
+    var touchSymbol: String? = nil
+    let onTap: @MainActor () -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
     var body: some View {
         let kind = ControllerGlyphs.shared.kind
-        Button { onClose() } label: {
+        Button { onTap() } label: {
             HStack(spacing: stage.px(8)) {
                 if kind != .touch && kind != .pointer {
                     // A glyph that labels a control beside its own label is at least 1.6 × the label (docs/DESIGN_SYSTEM.md "Input glyphs in
                     // text"; owner, 2026-12-18: the B at 24 px was hard to read)
-                    GlyphButton(button: .pad(.east), size: HintSize.closeGlyph)
-                } else {
+                    GlyphButton(button: glyph, size: HintSize.closeGlyph)
+                } else if let touchSymbol {
                     ZStack {
                         Circle().fill(Color.white.opacity(0.14))
-                        SymbolView(symbol: Symbols.close, size: 16, color: colors.text)
+                        SymbolView(symbol: touchSymbol, size: 16, color: colors.text)
                     }
                     .frame(width: stage.px(HintSize.closeGlyph), height: stage.px(HintSize.closeGlyph))
+                } else {
+                    Color.clear.frame(width: stage.px(6), height: stage.px(6))
                 }
-                Text(L("hint_close")).font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.text.color)
+                Text(label).font(DelosFonts.figtree(stage.tpx(17), .bold)).foregroundStyle(colors.text.color)
             }
             .padding(.leading, stage.px(6))
             .padding(.trailing, stage.px(14))
@@ -428,6 +444,7 @@ struct FirstUseHintLayer: View {
     var onGlass: ((Path?) -> Void)?
     /// Where the card stands (stage px) once placed, for a host that lays another hint beside it (`FirstUseHint.kt · onPlaced`).
     var onPlaced: ((HintBox) -> Void)?
+    var onChip: @MainActor (String) -> Void = { _ in }
     let onClose: @MainActor () -> Void
     @State private var shown: (content: HintContent, place: HintPlace)?
     @Environment(\.reducedMotion) private var reduced
@@ -441,7 +458,7 @@ struct FirstUseHintLayer: View {
             if let shown {
                 let anchored = shown.place.anchored
                 HintPlacement(content: shown.content, place: shown.place, lift: anchored ? lift : nil, alternate: anchored ? alternate : nil,
-                              header: header, footer: footer, dim: dim, onGlass: onGlass, onPlaced: onPlaced, onClose: onClose)
+                              header: header, footer: footer, dim: dim, onGlass: onGlass, onPlaced: onPlaced, onChip: onChip, onClose: onClose)
                     // The dim and the copy fade; the card deflates into its pointer as the layer leaves (HintLeaving)
                     .transition(.opacity.animation(reduced ? .easeOut(duration: Motion.fade / 1000) : Motion.out(Motion.fade))
                         .combined(with: .modifier(active: HintLeaving(leaving: true), identity: HintLeaving(leaving: false))))
@@ -485,6 +502,7 @@ private struct HintPlacement: View {
     let dim: Double
     let onGlass: ((Path?) -> Void)?
     let onPlaced: ((HintBox) -> Void)?
+    let onChip: @MainActor (String) -> Void
     let onClose: @MainActor () -> Void
     /// The hint without a caret at each width it may try (``HintSize/fitWidths``; index 0: its own), in points.
     @State private var sizes: [Int: CGSize] = [:]
@@ -597,7 +615,7 @@ private struct HintPlacement: View {
             }
             // A bubble (M1, Motion "Bubble"; owner, 2026-12-19): the card taps into place out of its pointer's tip (its centre without a
             // pointer), a ripple runs out from the tip and a shimmer round its rim
-            FirstUseHintCard(content: content, caret: caret, landedAt: caret == nil ? nil : landedAt, onClose: onClose)
+            FirstUseHintCard(content: content, caret: caret, landedAt: caret == nil ? nil : landedAt, onChip: onChip, onClose: onClose)
                 .frame(maxWidth: stage.px((box?.width ?? width).rounded(.up)), alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .bubble(popped && !leaving, tip: HintBubble.tip(caret: caret, box: box), leaving: leaving)

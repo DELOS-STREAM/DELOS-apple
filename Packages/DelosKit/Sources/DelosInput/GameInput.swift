@@ -69,6 +69,7 @@ public final class GameInput {
     private let onMenu: @MainActor () -> Void
     /// Recorded combinations toggle an armed menu; Home and Escape retain their open-only action.
     public var onMenuShortcut: (@MainActor () -> Void)?
+    public var onGuideReleased: (@MainActor () -> Void)?
     private let options: ControllerOptions
     /// Called with what the screen shows or does (``Event``).
     public var onEvent: (@MainActor (Event) -> Void)?
@@ -762,7 +763,9 @@ public final class GameInput {
             guard !paused else { return }
             _ = pad.guide.pressGuide(clock())
         } else {
+            let sent = pad.guide.isGuideDown
             _ = pad.guide.onUp()
+            if sent, !paused { onGuideReleased?() }
         }
     }
 

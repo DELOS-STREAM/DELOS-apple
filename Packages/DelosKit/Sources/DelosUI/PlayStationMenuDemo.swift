@@ -25,14 +25,6 @@ struct PlayStationMenuDemo: View {
                 LinearGradient(colors: [.indigo, .black, .blue.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
             StreamMenu(focus: focus, controller: controller, open: true)
-                // The stream menu's first-use hint as the stream shows it (-DelosHint stream_menu), the Upscaler tile lifted
-                .overlayPreferenceValue(HintLiftKey.self) { lifts in
-                    StreamHintLayers(hints: controller.firstUse, menuOpen: true, menuBusy: controller.menu.isOpen || controller.picker != nil, lifts: lifts)
-                }
-        }
-        .task {
-            try? await Task.sleep(for: .milliseconds(400))
-            controller.firstUse.menuShown(input: currentTutorialInput(), device: tutorialDevice(StreamSettings()), verdict: controller.gpuVerdict)
         }
         .onAppear {
             controller.menuVariant = camera ? .pc : variant

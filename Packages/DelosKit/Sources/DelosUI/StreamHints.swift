@@ -5,17 +5,18 @@ import SwiftUI
 
 /// The stream's first-use hints (owner, 2026-12-16; Android `StreamHints.android.kt`, `StreamMenuRoot.kt:506`): a second after the
 /// first picture, how the input in hand opens the stream menu (bottom centre, where the menu opens) and, on a PlayStation stream, its
-/// PS, touchpad and Create buttons (centred: they are on the controller, nothing on the screen; owner, 2026-12-19); and the stream
-/// menu's own on its first openings (over the Upscaler tile). Each stays until its feature is used
-/// (the stream menu opened, the Upscaler page opened) or it is closed: B, Escape, or the remote's Back where Back is not what it teaches,
-/// which then never reaches the game.
+/// PS, touchpad and Create buttons (centred). The menu has its own dock tour; completing it unlocks the Guide hint in the game.
 @MainActor
 @Observable
 final class StreamFirstUseHints {
     /// The stream's hints shown now, the newest last.
     private(set) var shown: [(kind: HintKind, content: HintContent)] = []
-    /// The stream menu's hint while it shows (nil: none, or gone for this opening).
-    private(set) var menuHint: HintContent?
+    private(set) var tour: TourRun?
+
+    var tourStep: StreamMenuTour.Step? {
+        guard let tour, !tour.ended, !tour.trying else { return nil }
+        return tour.step
+    }
 
     /// The first picture shows: the hints that are due appear (`StreamHints.show`).
     func streamStarted(input: TutorialInput, device: TutorialDevice, playStation: Bool) {
@@ -35,47 +36,85 @@ final class StreamFirstUseHints {
         if FirstUseHintHost.preview != kind { FirstUseHintStore.finish(kind) }
     }
 
-    /// The stream menu opened: the first stream's hint has done its job.
-    func menuOpened() { finish(.stream) }
+    /// Guide goes away when the menu returns, without marking it read (Android `StreamHints.android.kt`).
+    func menuOpened() {
+        finish(.stream)
+        shown.removeAll { $0.kind == .guide }
+    }
 
     /// A command of the stream while the menu is closed: B (and the remote's Back where it is not the hint's lesson) closes the newest
     /// hint and goes no further (`StreamHints.onKey`).
     func close(on command: MenuCommand, fromRemote: Bool) -> Bool {
-        guard let newest = shown.last,
-              FirstUseHints.key(command, fromRemote: fromRemote, backIsAction: newest.content.backIsAction) == .close else { return false }
+        guard let newest = shown.last else { return false }
+        let action = FirstUseHints.key(command, fromRemote: fromRemote, backIsAction: newest.content.backIsAction)
+        if action == .act, newest.kind == .guide { finish(.guide) }
+        guard action == .close else { return false }
         finish(newest.kind)
         return true
     }
 
-    /// The menu has opened (400 ms ago): its hint shows if the store lets it, Hold for Guide and DELOS Pearl's verdict.
-    func menuShown(input: TutorialInput, device: TutorialDevice, verdict: GpuVerdict?) {
-        guard shows(.streamMenu), let content = FirstUseHintTexts.streamMenu(input, device, verdict: verdict) else { return }
-        if FirstUseHintHost.preview != .streamMenu { FirstUseHintStore.shown(.streamMenu) }
-        menuHint = content
+    func beginTour(tiles: [BarItem], focus: FocusModel) {
+        let forced = FirstUseHintHost.preview == .streamMenu
+        guard tour == nil, forced || !FirstUseHintStore.done(.streamMenu) else { return }
+        let run = TourRun(steps: StreamMenuTour.steps(tiles.map { ($0, $0.page != nil) }),
+                          start: forced ? 0 : FirstUseHintStore.step(.streamMenu))
+        guard !run.ended else { return }
+        tour = run
+        focus.focus(run.step.item.id)
     }
 
-    /// The menu closed: its hint goes for now (it comes back at the next opening, up to ``FirstUseHints/maxShowings`` times).
-    func menuClosed() { menuHint = nil }
+    private func persistTour() {
+        guard let tour, FirstUseHintHost.preview != .streamMenu else { return }
+        if tour.ended { FirstUseHintStore.finish(.streamMenu) }
+        else { FirstUseHintStore.pause(.streamMenu, tour.index) }
+    }
 
-    /// Upscaler opened or the hint closed (B): it ends for good.
-    func endMenuHint() {
-        guard menuHint != nil else { return }
-        menuHint = nil
-        if FirstUseHintHost.preview != .streamMenu { FirstUseHintStore.finish(.streamMenu) }
+    func tourMove(_ key: TourKey, focus: FocusModel) {
+        guard tourStep != nil else { return }
+        switch key {
+        case .next: tour?.next()
+        case .back: tour?.back()
+        case .end: tour?.end()
+        default: return
+        }
+        persistTour()
+        if let step = tourStep { focus.focus(step.item.id) }
+    }
+
+    func tourActivate(_ item: BarItem, focus: FocusModel) -> Bool {
+        guard let step = tourStep else { return true }
+        guard item == step.item else { return false }
+        if step.kind == .try { tour?.tried() }
+        else { tourMove(.next, focus: focus) }
+        return true
+    }
+
+    func tourPageClosed(focus: FocusModel) {
+        guard tour?.trying == true else { return }
+        tour?.pageClosed()
+        persistTour()
+        if let step = tourStep { focus.focus(step.item.id) }
+    }
+
+    func menuClosed() {
+        tour?.pageClosed()
+        persistTour()
+        tour = nil
+    }
+
+    func showGuide(input: TutorialInput, device: TutorialDevice, playStation: Bool) {
+        let forced = FirstUseHintHost.preview == .guide
+        guard !playStation, forced || FirstUseHintStore.done(.streamMenu), shows(.guide),
+              shown.isEmpty, let content = FirstUseHintTexts.guideHint(input, device) else { return }
+        if !forced { FirstUseHintStore.shown(.guide) }
+        shown.append((.guide, content))
     }
 }
 
-/// The stream's hints over the picture (`StreamHints.Hints`) and the stream menu's over the menu (`StreamMenuRoot`'s
-/// `FirstUseHintLayer`). Over the picture the glass blurs the stream itself (Android's own small window with a background blur), over
-/// one even dim under all of them (`StreamHints.android.kt · HintScrim`; owner, 2026-12-18: the stream is dimmed as the shell is); over
-/// the menu the same dim with the Upscaler tile lifted above it ([lifts]: the dock's ``HintLift``).
+/// The stream's hints over the picture (`StreamHints.android.kt · HintScrim`), with one even dim under all of them.
 struct StreamHintLayers: View {
     let hints: StreamFirstUseHints
     let menuOpen: Bool
-    /// The popover or a row's picker is up: the menu's hint waits.
-    let menuBusy: Bool
-    /// The lifted elements of the stream menu under this layer (``HintLiftKey``).
-    var lifts: [HintLiftSlot: HintLiftValue] = [:]
     @Environment(\.reducedMotion) private var reduced
     /// The bottom hint's height (stage px) once placed, and the room a centred hint leaves under it, taken once as both appear so it
     /// never jumps when the other goes (`StreamHints.android.kt · StreamHintLayer`).
@@ -108,9 +147,6 @@ struct StreamHintLayers: View {
                                       onPlaced: hint.kind == .stream ? { bottomHeight = $0.height } : nil) { hints.finish(hint.kind) }
                 }
             }
-            // Over the Upscaler tile it points at, on every stage (placement by context); the bottom where the tile is not there
-            FirstUseHintLayer(kind: .streamMenu, content: menuOpen && !menuBusy ? hints.menuHint : nil,
-                              place: lifts[HintLiftSlot(.streamMenu)] != nil ? .above : .bottom, lifts: lifts, header: .edge, footer: .edge) { hints.endMenuHint() }
         }
         // The centred hint's room is taken once, as it appears; the next stream's hints take it again
         .onChange(of: below, initial: true) { _, below in

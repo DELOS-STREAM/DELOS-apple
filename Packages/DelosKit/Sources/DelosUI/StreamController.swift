@@ -517,6 +517,7 @@ final class StreamController {
             if menuVariant == .playStation { options.backGameBar = false }
             let input = GameInput(sink: sink, menuButtons: menuButtons, options: options) { [weak self] in self?.openMenu() }
             input.onMenuShortcut = { [weak self] in self?.toggleMenuShortcut() }
+            input.onGuideReleased = { [weak self] in self?.firstUse.finish(.guide) }
             input.rumbleConfiguration = rumbleConfiguration
             input.onEvent = { [weak self] event in self?.inputEvent(event) }
             inputGrabbed = true

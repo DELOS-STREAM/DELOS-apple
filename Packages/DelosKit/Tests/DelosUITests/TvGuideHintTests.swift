@@ -5,8 +5,8 @@ import Testing
 struct TvGuideHintTests {
     private var xboxTV: TutorialDevice { TutorialDevice(tv: true, touchscreen: false, pad: .xbox, deviceBack: false) }
 
-    @Test func firstStreamMenuNamesGuideOnTV() throws {
-        let hint = try #require(FirstUseHintTexts.streamMenu(.controller, xboxTV, verdict: nil))
+    @Test func guideHintNamesGuideOnTV() throws {
+        let hint = try #require(FirstUseHintTexts.guideHint(.controller, xboxTV))
         #expect(hint.text == L("hint_guide_title"))
         #expect(hint.rows.map(\.text) == [L("hint_guide_pc")])
         #expect(hint.note == L("hint_guide_note_tv"))
@@ -15,8 +15,17 @@ struct TvGuideHintTests {
     @Test func tvNoteIsOnlyOnTV() throws {
         var device = xboxTV
         device.tv = false
-        let hint = try #require(FirstUseHintTexts.streamMenu(.controller, device, verdict: nil))
+        let hint = try #require(FirstUseHintTexts.guideHint(.controller, device))
         #expect(hint.note == nil)
+    }
+
+    @Test func heldBackIsAnActionOnlyOnTheHandheld() throws {
+        let handheld = TutorialDevice(pad: .handheld)
+        let hint = try #require(FirstUseHintTexts.guideHint(.controller, handheld))
+        let television = try #require(FirstUseHintTexts.guideHint(.controller, xboxTV))
+        #expect(hint.backIsAction)
+        #expect(!television.backIsAction)
+        #expect(FirstUseHintTexts.guideHint(.touch, handheld) == nil)
     }
 
     @Test func playStationHintNamesPSOnTV() throws {

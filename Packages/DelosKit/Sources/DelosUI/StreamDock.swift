@@ -168,7 +168,7 @@ struct StreamMenu: View {
     /// writable Photos library or Pictures folder), so it has none, as Android hides what a device cannot do.
     private var cameraShows: Bool {
         #if os(iOS) || os(macOS)
-        guard controller.picker == nil else { return false }
+        guard controller.picker == nil, tourContent == nil else { return false }
         let shift = popOpen ? M.dockShift : 0
         var others: [StageBox] = []
         if !headHidden(geometry) {
@@ -228,9 +228,18 @@ struct StreamMenu: View {
             ScreenshotEffect(controller: controller, burst: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlayPreferenceValue(HintLiftKey.self) { lifts in
+            FirstUseHintLayer(kind: .streamMenu, content: tourContent, place: .above, lifts: lifts, header: .edge, footer: .edge,
+                              onChip: tourChip) { controller.firstUse.tourMove(.end, focus: focus) }
+        }
         .coordinateSpace(name: Self.space)
         .environment(\.modalFocus, controller.picker?.focus ?? (popOpen ? controller.menu.focus : nil))
         .onAppear { focus.focus(Self.resumeID) }
+        .task(id: open) {
+            guard open, controller.menu.page == .main else { return }
+            controller.firstUse.beginTour(tiles: tiles, focus: focus)
+        }
+        .onDisappear { controller.firstUse.menuClosed() }
         // The renderer's upscaler status and supersampling, read again every 250 ms while the menu is up (StreamMenuRoot.kt:286-296)
         .task(id: open) {
             guard open, let upscaler = controller.upscaler as? RendererUpscaler else { return }
@@ -258,12 +267,17 @@ struct StreamMenu: View {
         }
         // A dimmed tile that opens no page takes no focus while a popover is open: the ring stays on the tile that opened it
         .onChange(of: focus.focused) { _, now in
+            if let step = controller.firstUse.tourStep, tourContent != nil, now != AnyHashable(step.item.id) {
+                focus.focus(step.item.id)
+                return
+            }
             if let item = BarItem(id: now) { cameraReturnID = item.id }
             guard controller.menu.isOpen, let item = BarItem(id: now), item.page == nil, let opener = controller.menu.page.barItem else { return }
             focus.focus(opener.id)
         }
         // The tile that opened a page wears the focus while the page is open (another tile's page moves it there)
         .onChange(of: controller.menu.page) { _, page in
+            if page == .main, open { controller.firstUse.tourPageClosed(focus: focus) }
             guard let opener = page.barItem, focus.focused != AnyHashable(opener.id) else { return }
             focus.focus(opener.id)
         }
@@ -429,8 +443,8 @@ struct StreamMenu: View {
         return FocusItem(
             id: item.id, model: focus, moves: moves, clickCue: works ? cue(item) : nil, action: { activate(item) }
         ) { focused in
-            // The stream menu's first-use hint lifts the Upscaler tile above its scrim (StreamMenuBar.kt `TileCell`)
-            HintLift(.streamMenu, enabled: item == .upscaler) {
+            // The tour lifts the tile it explains (Android StreamMenuBar.kt · TileCell).
+            HintLift(.streamMenu, enabled: open && controller.firstUse.tourStep?.item == item, id: item.id) {
                 DockTile(
                     spec: spec(item), labelFit: labelFit, focused: focused, index: index, count: tiles.count, t: t, exitT: exitT,
                     dimmed: popOpen && !focused, labelsHidden: popOpen && stage.compact && stage.height < 800)
@@ -449,8 +463,25 @@ struct StreamMenu: View {
         }
     }
 
+    private var tourContent: HintContent? {
+        guard open, !popOpen, controller.picker == nil,
+              let run = controller.firstUse.tour, let step = controller.firstUse.tourStep else { return nil }
+        return FirstUseHintTexts.tourHint(step, index: run.index, count: run.steps.count, label: spec(step.item).label,
+                                        ps: controller.menuVariant == .playStation, verdict: controller.gpuVerdict)
+    }
+
+    private func tourChip(_ id: String) {
+        let key: TourKey = switch id {
+        case StreamMenuTour.chipNext: .next
+        case StreamMenuTour.chipBack: .back
+        default: .end
+        }
+        controller.firstUse.tourMove(key, focus: focus)
+    }
+
     private func activate(_ item: BarItem) {
-        guard StreamMenuNavigation.tileWorks(opensPage: item.page != nil, popoverOpen: popOpen) else { return }
+        guard StreamMenuNavigation.tileWorks(opensPage: item.page != nil, popoverOpen: popOpen),
+              controller.firstUse.tourActivate(item, focus: focus) else { return }
         switch item {
         case .resume: controller.closeMenu()
         case .keyboard: controller.toggleFullKeyboard()

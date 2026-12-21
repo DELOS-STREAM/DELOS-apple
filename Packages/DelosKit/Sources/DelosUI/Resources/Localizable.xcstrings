@@ -134201,6 +134201,1241 @@
         }
       }
     },
+    "stream_tour_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zpět"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atrás"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retour"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戻る"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一步"
+          }
+        }
+      }
+    },
+    "stream_tour_bitrate": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** určuje, kolik dat obrazu ti PC posílá: víc je ostřejší, míň pomůže na slabé Wi-Fi. Platí jen pro tento stream."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** legt fest, wie viele Bilddaten dein PC sendet: mehr ist schärfer, weniger hilft bei schwachem WLAN. Nur für diesen Stream."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** sets how much picture data your PC sends: higher looks sharper, lower helps on weak Wi-Fi. Only for this stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** define cuántos datos de imagen envía tu PC: más se ve más nítido, menos ayuda con una Wi-Fi débil. Solo para este stream."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** règle la quantité de données d’image envoyée par ton PC : plus, c’est plus net ; moins, ça aide sur un Wi-Fi faible. Seulement pour ce stream."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**は、PCが送る映像データの量を決めます。多いほど鮮明に、少ないほど弱いWi-Fiで安定します。このストリームだけに適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: PC가 보내는 화면 데이터 양을 정해요. 높을수록 선명하고, 낮을수록 약한 Wi-Fi에서 도움이 돼요. 이 스트림에만 적용돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** define quantos dados de imagem o seu PC envia: mais fica mais nítido, menos ajuda em Wi-Fi fraco. Só para este stream."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** визначає, скільки даних зображення надсилає твій ПК: більше — чіткіше, менше — допомагає на слабкому Wi-Fi. Лише для цього стріму."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：设定电脑发送的画面数据量：越高越清晰，越低越适合较弱的 Wi-Fi。仅对本次串流有效。"
+          }
+        }
+      }
+    },
+    "stream_tour_brightness": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** nastaví jas obrazovky, jen pro tento stream."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** stellt die Helligkeit dieses Bildschirms ein, nur für diesen Stream."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** sets this screen’s brightness, only for this stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ajusta el brillo de esta pantalla, solo para este stream."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** règle la luminosité de cet écran, seulement pour ce stream."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**は、このストリームの間だけ画面の明るさを調整します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 이 스트림 동안만 화면 밝기를 조절해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ajusta o brilho desta tela, só para este stream."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** налаштовує яскравість цього екрана, лише для цього стріму."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：调整此屏幕的亮度，仅对本次串流有效。"
+          }
+        }
+      }
+    },
+    "stream_tour_disconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ukončí stream, ale hra na PC běží dál. Můžeš se k ní vrátit."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** beendet den Stream, aber dein Spiel läuft auf dem PC weiter. Du kannst später zurückkehren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ends the stream, but your game keeps running on the PC. You can come back to it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** termina el stream, pero tu juego sigue en el PC. Puedes volver a él."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** arrête le stream, mais ton jeu continue sur le PC. Tu peux y revenir."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**はストリームを終了しますが、ゲームはPCで動き続けます。あとで戻れます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 스트림을 끝내지만 게임은 PC에서 계속 실행돼요. 나중에 다시 돌아올 수 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** encerra o stream, mas o jogo continua rodando no PC. Você pode voltar a ele."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** завершує стрім, але гра на ПК працює далі. До неї можна повернутися."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：结束串流，但游戏会继续在电脑上运行。你可以稍后回来。"
+          }
+        }
+      }
+    },
+    "stream_tour_disconnect_ps": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ukončí stream. Hra na konzoli běží dál."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** beendet den Stream. Dein Spiel läuft auf der Konsole weiter."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ends the stream. Your game keeps running on the console."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** termina el stream. Tu juego sigue en la consola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** arrête le stream. Ton jeu continue sur la console."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**はストリームを終了します。ゲームはコンソールで動き続けます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 스트림을 끝내요. 게임은 콘솔에서 계속 실행돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** encerra o stream. O jogo continua rodando no console."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** завершує стрім. Гра на консолі працює далі."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：结束串流。游戏会继续在主机上运行。"
+          }
+        }
+      }
+    },
+    "stream_tour_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hotovo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fertig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "완료"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluído"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
+    "stream_tour_end": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konec tipů"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipps beenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End tips"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar consejos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fin des astuces"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヒントを終了"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팁 끝내기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encerrar dicas"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершити поради"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束提示"
+          }
+        }
+      }
+    },
+    "stream_tour_frame_gen": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** zapne DELOS Tide: dopočítá snímky mezi ty skutečné, takže pohyb je plynulejší. Nejlíp funguje, když hra běží na 60 FPS."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** schaltet DELOS Tide ein: Es fügt Zwischenbilder ein, damit Bewegungen flüssiger wirken. Am besten, wenn das Spiel mit 60 FPS läuft."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** turns on DELOS Tide: it adds frames in between, so motion looks smoother. Best when the game runs at 60 FPS."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** activa DELOS Tide: añade fotogramas intermedios para que el movimiento se vea más fluido. Funciona mejor si el juego va a 60 FPS."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** active DELOS Tide : il ajoute des images intermédiaires pour des mouvements plus fluides. Idéal quand le jeu tourne à 60 FPS."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**は DELOS Tide をオンにします。中間フレームを追加して、動きをより滑らかに見せます。ゲームが60 FPSで動いているときに最適です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: DELOS Tide를 켜요. 중간 프레임을 더해 움직임을 더 부드럽게 보여줘요. 게임이 60 FPS로 실행될 때 가장 좋아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** liga o DELOS Tide: ele adiciona quadros intermediários para o movimento ficar mais suave. Funciona melhor com o jogo a 60 FPS."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** вмикає DELOS Tide: додає проміжні кадри, щоб рух виглядав плавнішим. Найкраще, коли гра працює на 60 FPS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：开启 DELOS Tide，在帧之间补充画面，让动作更流畅。游戏以 60 FPS 运行时效果最佳。"
+          }
+        }
+      }
+    },
+    "stream_tour_keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** otevře klávesnici aplikace DELOS, ať můžeš psát ve hře. Menu se kvůli ní zavře."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** öffnet die DELOS-Tastatur, damit du im Spiel tippen kannst. Das Menü schließt sich dafür."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** opens the DELOS keyboard, so you can type in your game. The menu closes for it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** abre el teclado de DELOS para que puedas escribir en el juego. El menú se cierra para ello."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ouvre le clavier DELOS pour que tu puisses écrire dans ton jeu. Le menu se ferme pour cela."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**は DELOS のキーボードを開き、ゲーム内で文字を入力できます。そのためメニューは閉じます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: DELOS 키보드를 열어 게임에서 입력할 수 있어요. 이때 메뉴는 닫혀요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** abre o teclado do DELOS para você digitar no jogo. O menu fecha para isso."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** відкриває клавіатуру DELOS, щоб можна було друкувати в грі. Меню для цього закривається."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：打开 DELOS 键盘，方便你在游戏中输入。菜单会因此关闭。"
+          }
+        }
+      }
+    },
+    "stream_tour_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** skrývá zbytek: klávesové zkratky, schránku, příkazy pro PC, jas, myš a vibrace."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** enthält den Rest: Tastenkürzel, die Zwischenablage, PC-Befehle, Helligkeit, Maus und Vibration."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** holds the rest: key shortcuts, the clipboard, PC commands, brightness, mouse and rumble."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** guarda el resto: atajos de teclado, el portapapeles, comandos del PC, brillo, ratón y vibración."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** regroupe le reste : raccourcis clavier, presse-papiers, commandes du PC, luminosité, souris et vibrations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**にはその他の機能があります：キーボードショートカット、クリップボード、PCコマンド、明るさ、マウス、振動。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 나머지 기능이 있어요. 키보드 단축키, 클립보드, PC 명령, 밝기, 마우스, 진동."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** reúne o resto: atalhos de teclado, a área de transferência, comandos do PC, brilho, mouse e vibração."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** містить решту: гарячі клавіші, буфер обміну, команди ПК, яскравість, мишу й вібрацію."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：其余功能都在这里：快捷键、剪贴板、电脑命令、亮度、鼠标和振动。"
+          }
+        }
+      }
+    },
+    "stream_tour_more_ps": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** skrývá zbytek, třeba tlačítko Vytvořit, mikrofon a vibrace."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** enthält den Rest, etwa die Erstellen-Taste, das Mikrofon und die Vibration."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** holds the rest, like the Create button, the microphone and rumble."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** guarda el resto, como el botón Crear, el micrófono y la vibración."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** regroupe le reste, comme le bouton Créer, le micro et les vibrations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**にはその他の機能があります。クリエイトボタン、マイク、振動など。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 만들기 버튼, 마이크, 진동 같은 나머지 기능이 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** reúne o resto, como o botão Criar, o microfone e a vibração."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** містить решту, як-от кнопку «Створити», мікрофон і вібрацію."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：其余功能都在这里，例如“创建”按钮、麦克风和振动。"
+          }
+        }
+      }
+    },
+    "stream_tour_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Další"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiter"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siguiente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suivant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次へ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далі"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步"
+          }
+        }
+      }
+    },
+    "stream_tour_overlay": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ukazuje statistiky streamu, třeba FPS a odezvu, v plné nebo kompaktní podobě."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** zeigt die Statistik des Streams, etwa FPS und Latenz, voll oder kompakt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** shows the stream’s statistics, like FPS and latency, full or compact."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** muestra las estadísticas del stream, como los FPS y la latencia, completas o compactas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** affiche les stats du stream, comme les FPS et la latence, en complet ou compact."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**は、FPSや遅延などストリームの統計を、フルまたはコンパクトで表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: FPS와 지연 시간 같은 스트림 통계를 전체 또는 간단히 보여줘요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** mostra as estatísticas do stream, como FPS e latência, completas ou compactas."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** показує статистику стріму, як-от FPS і затримку, повну або компактну."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：显示串流统计，例如 FPS 和延迟，可选完整或紧凑。"
+          }
+        }
+      }
+    },
+    "stream_tour_quit": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** zavře hru na PC a ukončí stream. Nejdřív si ji ulož!"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** schließt das Spiel auf deinem PC und beendet den Stream. Speichere vorher!"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** closes the game on your PC and ends the stream. Save first!"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** cierra el juego en tu PC y termina el stream. ¡Guarda antes!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ferme le jeu sur ton PC et arrête le stream. Sauvegarde d’abord !"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**はPCのゲームを閉じて、ストリームを終了します。先にセーブしてください！"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: PC에서 게임을 닫고 스트림을 끝내요. 먼저 저장하세요!"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** fecha o jogo no seu PC e encerra o stream. Salve antes!"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** закриває гру на ПК і завершує стрім. Спершу збережися!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：关闭电脑上的游戏并结束串流。请先存档！"
+          }
+        }
+      }
+    },
+    "stream_tour_rest": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** uspí konzoli a ukončí stream. Hra zůstane pozastavená."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** versetzt die Konsole in den Ruhemodus und beendet den Stream. Dein Spiel bleibt pausiert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** puts the console to sleep and ends the stream. Your game stays paused."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** pone la consola en reposo y termina el stream. Tu juego queda en pausa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** met la console en veille et arrête le stream. Ton jeu reste en pause."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**はコンソールをスリープにして、ストリームを終了します。ゲームは一時停止のままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 콘솔을 휴식 모드로 바꾸고 스트림을 끝내요. 게임은 일시 정지된 채로 남아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** coloca o console em repouso e encerra o stream. O jogo fica pausado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** переводить консоль у режим спокою й завершує стрім. Гра залишається на паузі."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：让主机进入休眠并结束串流。游戏会保持暂停。"
+          }
+        }
+      }
+    },
+    "stream_tour_resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** zavře toto menu a vrátí tě do hry."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** schließt dieses Menü und bringt dich zurück ins Spiel."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** closes this menu and takes you back to your game."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** cierra este menú y te devuelve al juego."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** ferme ce menu et te ramène dans ton jeu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**はこのメニューを閉じて、ゲームに戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 이 메뉴를 닫고 게임으로 돌아가요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** fecha este menu e leva você de volta ao jogo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** закриває це меню й повертає тебе до гри."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：关闭此菜单，回到游戏。"
+          }
+        }
+      }
+    },
+    "stream_tour_step": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        }
+      }
+    },
+    "stream_tour_try": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stiskni {A} a zkus to."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drücke {A}, um es auszuprobieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press {A} to try it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa {A} para probarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuie sur {A} pour l’essayer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{A}を押して試してみましょう。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{A} 버튼을 눌러 직접 해 보세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressione {A} para experimentar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисни {A}, щоб спробувати."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 {A} 试试看。"
+          }
+        }
+      }
+    },
+    "stream_tour_upscaler": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** zostří stream na tvé obrazovce. Jeho nejlepší režim je DELOS Pearl."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** macht den Stream auf deinem Bildschirm schärfer. Sein bester Modus ist DELOS Pearl."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** makes the stream sharper on your screen. Its best mode is DELOS Pearl."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** hace el stream más nítido en tu pantalla. Su mejor modo es DELOS Pearl."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** rend le stream plus net sur ton écran. Son meilleur mode est DELOS Pearl."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**は、画面上のストリームをより鮮明にします。最高のモードは DELOS Pearl です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 화면에서 스트림을 더 선명하게 해요. 가장 좋은 모드는 DELOS Pearl이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** deixa o stream mais nítido na sua tela. O melhor modo é o DELOS Pearl."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** робить стрім чіткішим на твоєму екрані. Найкращий режим — DELOS Pearl."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**：让串流在你的屏幕上更清晰。最佳模式是 DELOS Pearl。"
+          }
+        }
+      }
+    },
     "stream_warn_decoder_no_hdr10": {
       "extractionState": "manual",
       "localizations": {
