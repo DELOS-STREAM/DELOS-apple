@@ -16,12 +16,9 @@ import Foundation
 /// ``MetalPipeline``): 119.9 to 120 frames a second in the same model, 18 to 19 ms from arrival to the glass at the
 /// median against 25 to 27 ms with the jitter buffer before #173.
 ///
-/// - ``Policy/newest`` (Balanced): of the due frames the newest is shown and the older ones are dropped (Android: a newer
-///   frame takes the refresh of the one still waiting, and the compositor shows only the newer). At most one new frame is
-///   shown per 80 % of a stream frame (Android's old Choreographer rule), so a 60 FPS stream on a 120 Hz display keeps an
-///   even cadence: a frame that would come too early waits for the refresh the rule allows. The rule never holds two
-///   frames in a row: after a held frame the next one is shown at the first refresh it can make, so a hold cannot settle
-///   into a steady extra refresh of delay.
+/// - ``Policy/newest`` (Balanced): keep the stream cadence with one frame of slack (Android `RefreshRelease.java:97`,
+///   DELOS-android #324). Early frames wait for their own refresh; only a burst more than one stream frame ahead
+///   takes the waiting frame's refresh.
 /// - ``Policy/inOrder`` (Smoothest video, Balanced with FPS limit): every frame is shown in turn, one per refresh, never
 ///   dropped (Android: timestamp 0). A backlog that persisted for ``backlogTrim`` (every frame shown had another waiting
 ///   behind it) is cut by one frame (Moonlight Qt's pacer drops a queue that never fell back the same way).
@@ -36,19 +33,9 @@ struct RefreshRelease: Sendable {
     /// How long every frame must have waited behind another before ``Policy/inOrder`` drops one (Android
     /// `RefreshRelease.BACKLOG_TRIM_NS`).
     static let backlogTrim = 0.5
-    /// Timing noise between two refreshes that the 80 % rule ignores (Android `RefreshRelease.GRID_JITTER_NS`).
-    static let gridJitter = 0.000_25
-    /// Balanced shows at most one new frame per this share of a stream frame (Android `releaseAtRefresh`:
-    /// `800_000_000L / refreshRate`).
-    static let cadenceShare = 0.8
-
     let policy: Policy
-    /// The presentation of the refresh that showed the last frame, nil after a reset.
-    private var lastShown: Double?
-    /// The last frame shown was held for a later refresh than the first it could make (the cadence rule).
-    private var lastHeld = false
-    /// A due frame is being held by the cadence rule (a newer one that arrives meanwhile takes its place and its hold).
-    private var holding = false
+    private var lastTarget: Int64?
+    private var cadence: Int64 = 0
     /// Since when every frame shown had another waiting behind it (``Policy/inOrder``); nil when the last one did not.
     private var backlogSince: Double?
 
@@ -66,41 +53,53 @@ struct RefreshRelease: Sendable {
         }
     }
 
-    /// `due` frames (oldest first, at least one) wait at the refresh shown at `presentation`: how many of the oldest to
-    /// drop before the one shown, or nil when the cadence rule holds them for a later refresh. `minInterval` is Balanced's
-    /// smallest step between two shown frames (``cadenceShare`` of a stream frame; 0: none).
-    mutating func select(due: Int, at presentation: Double, minInterval: Double) -> Int? {
-        switch policy {
-        case .newest:
-            if let lastShown, !lastHeld, minInterval > 0, presentation - lastShown < minInterval - Self.gridJitter {
-                holding = true
-                return nil
-            }
-            lastHeld = holding
-            holding = false
-            lastShown = presentation
-            return due - 1
-        case .inOrder:
-            let backlog = due - 1
-            guard backlog > 0 else {
-                backlogSince = nil
-                return 0
-            }
-            let since = backlogSince ?? presentation
-            backlogSince = since
-            guard presentation - since >= Self.backlogTrim else { return 0 }
-            // One frame is dropped (the oldest: it is the one the display would show next); the next backlog starts its
-            // half second anew
-            backlogSince = nil
-            return 1
+    /// Android `RefreshRelease.java:93–129`: retain the exact cadence between refresh slots.
+    mutating func target(now: Int64, grid: Int64, deadline: Int64, period: Int64, frameInterval: Int64)
+        -> (time: Int64, replaces: Bool) {
+        func floorDiv(_ value: Int64) -> Int64 {
+            let quotient = value / period
+            return value % period < 0 ? quotient - 1 : quotient
         }
+        let next = grid - floorDiv(min(deadline, grid) - now) * period
+        let waiting = lastTarget.map { $0 > next - period / 2 } ?? false
+        let target: Int64
+        let desired = cadence + frameInterval
+        if let lastTarget, frameInterval > 0 {
+            let slot = grid + floorDiv(desired - grid + period / 2) * period
+            if slot < next {
+                target = next
+            } else if slot - next > frameInterval + period / 2 {
+                target = waiting ? lastTarget : next
+            } else {
+                target = slot
+            }
+        } else {
+            target = waiting ? lastTarget ?? next : next
+        }
+        cadence = lastTarget != nil && frameInterval > 0 && abs(target - desired) <= period / 2 ? desired : target
+        let replaces = waiting && target == lastTarget
+        lastTarget = target
+        return (target, replaces)
+    }
+
+    /// The in-order modes trim one frame after a standing half-second backlog.
+    mutating func inOrderSkip(due: Int, at presentation: Double) -> Int {
+        let backlog = due - 1
+        guard backlog > 0 else {
+            backlogSince = nil
+            return 0
+        }
+        let since = backlogSince ?? presentation
+        backlogSince = since
+        guard presentation - since >= Self.backlogTrim else { return 0 }
+        backlogSince = nil
+        return 1
     }
 
     /// A flush or a new stream: no frame shown before counts any more.
     mutating func reset() {
-        lastShown = nil
-        lastHeld = false
-        holding = false
+        lastTarget = nil
+        cadence = 0
         backlogSince = nil
     }
 }

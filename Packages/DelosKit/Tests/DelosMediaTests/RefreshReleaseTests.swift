@@ -6,47 +6,44 @@ import Testing
 @Suite struct RefreshReleaseTests {
     let refresh = 1.0 / 120
 
-    @Test func balancedShowsTheNewestDueFrameWithoutAJitterBuffer() {
-        var queue = FrameQueue<Int>(pacing: .balanced, fps: 120)
-        // Due at once, not a frame later
-        #expect(queue.push(1, arrival: 1.000) == 1.000)
-        queue.push(2, arrival: 1.003)
-        // Both are due at the refresh: the newer one wins and nothing queues behind it
-        #expect(queue.take(at: 1.003 + refresh, refresh: refresh)?.frame == 2)
-        #expect(queue.counters.dropped == 1)
-        #expect(queue.waiting == 0)
-    }
-
-    @Test func theCadenceRuleNeverHoldsTwoFramesInARow() {
-        // 60 FPS on a 120 Hz display: at most one new frame per 80 % of 16.7 ms
-        let minInterval = RefreshRelease.cadenceShare / 60
+    @Test func earlyFrameWaitsAndOnlyTheBurstReplacesIt() {
         var release = RefreshRelease(policy: .newest)
-        #expect(release.select(due: 1, at: 1, minInterval: minInterval) == 0)
-        // One refresh later is too early: held for the next refresh, the previous picture stays
-        #expect(release.select(due: 1, at: 1 + refresh, minInterval: minInterval) == nil)
-        // A newer frame that came meanwhile takes the held one's place
-        #expect(release.select(due: 2, at: 1 + 2 * refresh, minInterval: minInterval) == 1)
-        // After a held frame the next one is shown at the first refresh it makes: no steady extra refresh of delay
-        #expect(release.select(due: 1, at: 1 + 3 * refresh, minInterval: minInterval) == 0)
-        // Then the rule applies again
-        #expect(release.select(due: 1, at: 1 + 4 * refresh, minInterval: minInterval) == nil)
+        let ms: Int64 = 1_000_000
+        func target(_ now: Int64) -> (time: Int64, replaces: Bool) {
+            release.target(now: now, grid: 100 * ms, deadline: 94 * ms, period: 16 * ms, frameInterval: 13 * ms)
+        }
+        // Both early frames reach the first latch (the Android test uses a 96 ms latch).
+        var queue = FrameQueue<Int>(pacing: .balanced, fps: 77)
+        queue.push(1, arrival: 0.090)
+        queue.push(2, arrival: 0.095)
+        queue.push(3, arrival: 0.0955)
+        #expect(queue.take(at: 0.1, refresh: 0.016, latest: 0.096)?.frame == 1)
+        #expect(queue.take(at: 0.116, refresh: 0.016, latest: 0.112)?.frame == 3)
+        #expect(queue.counters.dropped == 1)
+        #expect(target(90 * ms).time == 100 * ms)
     }
 
-    @Test func sixtyFramesOnA120HzDisplayStayEvenUnderJitter() {
-        // +-5 ms of jitter on 16.7 ms frames: without the rule two frames often land one refresh apart
-        let arrivals = QueueReplay.arrivals(count: 600, fps: 60, jitter: 0.005)
-        let display = VirtualDisplay(refresh: refresh, phase: 0.0013)
-        let run = QueueReplay.run(arrivals: arrivals, pacing: .balanced, fps: 60, display: display)
-        let newest = NewestWinsModel.run(arrivals: arrivals, display: display, lead: 1)
-        func oneRefreshApart(_ intervals: [Double]) -> Int { intervals.filter { $0 < 1.5 * refresh }.count }
-        #expect(oneRefreshApart(newest.intervals) > 40)
-        // 91 against 124 in this run: the rule removes every one-refresh step but the one that ends a hold
-        #expect(oneRefreshApart(run.intervals) < oneRefreshApart(newest.intervals))
-        #expect(run.counters.dropped == 0)
-        // A one-refresh step only ends a hold: never two in a row
-        let steps = run.intervals.map { $0 < 1.5 * refresh }
-        #expect(!zip(steps, steps.dropFirst()).contains { $0 && $1 })
-        #expect(run.shown.map(\.frame) == run.shown.map(\.frame).sorted())
+    @Test(arguments: [
+        [16_666_667, 16_666_667, 1, 2], [16_666_667, 16_666_667, 1, 5],
+        [8_333_333, 8_333_333, 1, 3], [8_333_333, 16_666_667, 2, 5],
+    ] as [[Int64]])
+    func keepsCadenceWithOneFrameOfSlack(_ fixture: [Int64]) {
+        let period = fixture[0], frame = fixture[1], refreshes = fixture[2], jitter = fixture[3]
+        let ms: Int64 = 1_000_000
+        var release = RefreshRelease(policy: .newest)
+        var shown: Int64 = 0
+        var restarts = 0
+        for k: Int64 in 0..<600 {
+            let jitterNs = Int64(Double(k * 7919 % 11 - 5) / 5 * Double(jitter * ms))
+            let now = 200 * ms + k * frame + k * period / 600 + jitterNs
+            let decision = release.target(now: now, grid: 100 * ms, deadline: 100 * ms - period * 6 / 10,
+                                          period: period, frameInterval: frame)
+            #expect(!decision.replaces)
+            #expect(decision.time - now <= frame + period + period * 6 / 10 + ms)
+            if shown != 0, abs(decision.time - shown - refreshes * period) > period / 2 { restarts += 1 }
+            shown = decision.time
+        }
+        #expect(restarts <= 2)
     }
 
     @Test func theInOrderModesShowEveryFrameInTurn() {

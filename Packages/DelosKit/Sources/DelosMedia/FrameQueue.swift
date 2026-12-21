@@ -29,8 +29,8 @@ public struct FrameQueueCounters: Sendable, Equatable {
 /// buffer); Warp, and those three in the presentation before #173 that the debug A/B measurement can ask for
 /// (``StreamAb``, `-ab_pacing legacy`), time them by ``FramePacer`` (the same modes as the display layer's).
 ///
-/// Balanced, Smoothest video and Balanced with FPS limit: a frame is due at once. Balanced shows the newest due frame and
-/// drops the older ones, at most one new frame per 80 % of a stream frame, and latches late: a refresh with no frame
+/// Balanced, Smoothest video and Balanced with FPS limit: a frame is initially due at once. Balanced assigns refreshes
+/// at the stream cadence with one frame of slack (Android `RefreshRelease.java`, #324) and latches late: a refresh with no frame
 /// waiting at its callback waits for the next frame until its latest drawing time (``waitsForFrame(before:)``). The
 /// other two show the due frames in turn, one per refresh, and cut a backlog that lasted half a second by one frame.
 ///
@@ -75,6 +75,7 @@ public struct FrameQueue<Frame> {
     private struct Entry {
         var frame: Frame
         var due: Double
+        var target: Int64?
     }
 
     /// Most frames held; a newer frame pushes the oldest one out (a decoder's output pool is small, so the queue is
@@ -200,9 +201,14 @@ public struct FrameQueue<Frame> {
         // Phase lock: its latest drawing time. Fast V-Sync and Lowest latency: the latest drawing time too, the late latch
         // (Android releases the frame and the compositor shows it at the next refresh). The paced modes: the refresh
         // nearest to the time.
-        let horizon = phase != nil || latchesNewest ? latest ?? presentation : presentation + Self.earlyTolerance * refresh
+        let balanced = release?.policy == .newest
+        let horizon = phase != nil || latchesNewest || balanced ? latest ?? presentation : presentation + Self.earlyTolerance * refresh
         var dueCount = 0
-        while dueCount < entries.count, entries[dueCount].due <= horizon { dueCount += 1 }
+        if balanced, refresh > 0 {
+            dueCount = scheduleBalanced(at: presentation, deadline: horizon, refresh: refresh)
+        } else {
+            while dueCount < entries.count, entries[dueCount].due <= horizon { dueCount += 1 }
+        }
         guard dueCount > 0 else {
             if shownOnce { counters.repeatedRefreshes += 1 }
             return nil
@@ -210,18 +216,11 @@ public struct FrameQueue<Frame> {
         let skipped: Int
         if phase != nil {
             skipped = phaseLockedSkip(dueCount: dueCount, horizon: horizon, refresh: refresh, missed: missed, catchingUp: catchingUp)
-        } else if latchesNewest {
-            // Fast V-Sync and Lowest latency: the newest due frame
+        } else if latchesNewest || balanced {
+            // Balanced also catches up to the latest scheduled picture if the GPU skipped a refresh.
             skipped = dueCount - 1
         } else if release != nil {
-            guard let drop = release!.select(
-                due: dueCount, at: presentation, minInterval: RefreshRelease.cadenceShare * pacer.interval)
-            else {
-                // Balanced's cadence rule holds the frames for a later refresh: the previous picture stays
-                if shownOnce { counters.repeatedRefreshes += 1 }
-                return nil
-            }
-            skipped = drop
+            skipped = release!.inOrderSkip(due: dueCount, at: presentation)
         } else {
             // Oldest due frame; skip ahead while more than the backlog would stay due behind it
             skipped = max(0, dueCount - 1 - (unbuffered && pacer.interval < Self.fasterStream * refresh ? 0 : backlog))
@@ -238,6 +237,34 @@ public struct FrameQueue<Frame> {
             behindSince = entry.due <= horizon - refresh ? behindSince ?? presentation : nil
         }
         return (entry.frame, entry.due)
+    }
+
+    private mutating func scheduleBalanced(at presentation: Double, deadline: Double, refresh: Double) -> Int {
+        func ns(_ seconds: Double) -> Int64 { Int64((seconds * 1_000_000_000).rounded()) }
+        let grid = ns(presentation)
+        let latch = ns(min(deadline, presentation))
+        let period = max(1, ns(refresh))
+        let frameInterval = Int64(pacer.interval * 1_000_000_000)
+        var index = 0
+        while index < entries.count, entries[index].due <= deadline {
+            if entries[index].target == nil {
+                // The display link supplies the current drawing deadline; an unassigned frame can't
+                // make a refresh we've already serviced, even if it arrived before that refresh's latch.
+                let arrival = max(ns(entries[index].due), latch - period + 1)
+                let decision = release!.target(now: arrival, grid: grid, deadline: latch, period: period,
+                                               frameInterval: frameInterval)
+                if decision.replaces, index > 0 {
+                    entries.remove(at: index - 1)
+                    counters.dropped += 1
+                    index -= 1
+                }
+                entries[index].target = decision.time
+            }
+            index += 1
+        }
+        var due = 0
+        while due < index, let target = entries[due].target, target <= grid + period / 2 { due += 1 }
+        return due
     }
 
     /// Phase lock: the due frames to drop before the one shown.
