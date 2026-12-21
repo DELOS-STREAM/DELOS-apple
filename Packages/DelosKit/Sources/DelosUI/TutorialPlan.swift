@@ -11,7 +11,7 @@ enum TutorialInput: Sendable, Hashable, CaseIterable { case controller, touch, k
 
 /// The controller in hand, for the lessons' wording and the stream menu's button (`TutorialPlan.kt:25`): an Xbox-style pad ([xbox],
 /// also a pad that is neither PlayStation nor Xbox: [other]), a DualSense or DualShock ([playStation]), a handheld's built-in controls
-/// with the device's own Back key ([handheld]), the Steam Deck's ([deck]: L4 is its Guide). Apple's devices have neither of the last two;
+/// with the device's own Back key ([handheld]), or the Steam Deck's ([deck]: R4 opens the menu, L4 is Guide). Apple has neither built in;
 /// the plan keeps them so it stays Android's.
 enum PadKind: Sendable, Hashable { case xbox, playStation, other, handheld, deck }
 
@@ -117,9 +117,6 @@ enum WayOut: Sendable, Hashable {
     case tapPills
 }
 
-/// How the input opens the stream menu (`TutorialPlan.kt:278`): the try's [glyphs] (alternatives of chords), the lesson's [body] ([arg]
-/// formats it and [action]), the first stream's hint ([hint]), the stream menu buttons ([chord], held together and let go), whether Back is how
-/// ([backIsAction]: a remote's Back, a handheld's key, a phone's gesture) and a sentence appended to the body ([extra]).
 enum TutorialChord {
     /// `TutorialScreen.kt` handles the completion against the lesson at release, not the page that installed the listener.
     static func opensStream(lesson: LessonId?, control: StreamControl?, success: Bool) -> Bool {
@@ -127,18 +124,23 @@ enum TutorialChord {
     }
 }
 
+/// How the input opens the stream menu (`TutorialPlan.kt:278`): a chord, Back, a gesture, or one dedicated key.
 struct StreamControl: Sendable, Hashable {
+    enum Key: Int, Sendable {
+        case deckR4 = 203 // Android ShellKeys.KEYCODE_DECK_R4.
+    }
     let glyphs: [[HintButton]]
     let body: String
     let action: String
     let hint: String
     var arg: String? = nil
     var chord: Set<ShortcutButton> = []
+    var key: Key? = nil
     var backIsAction = false
     var extra: String? = nil
 }
 
-/// How long a press must last to be a hold (the Deck's L4), as ``GuideTapHold`` times it: milliseconds (Android `TUTORIAL_HOLD_MS`).
+/// How long a press must last to skip the tutorial: milliseconds (Android `TUTORIAL_HOLD_MS`).
 let tutorialHoldMs = 500.0
 
 /// Uptime in milliseconds, the clock of the tutorial's holds (Android `SystemClock.uptimeMillis`).
@@ -229,9 +231,10 @@ enum TutorialPlan {
             return StreamControl(glyphs: [StreamMenuKeyboard.caps()], body: "tutorial_stream_body_keys", action: "tutorial_stream_try_keys",
                                  hint: "hint_stream_keys", arg: StreamMenuKeyboard.label())
         case .controller:
-            // The Deck: L4 (Steam keeps its own Steam button)
+            // The Deck: R4 on release, with no glyph; L4 sends Guide (TutorialPlan.kt).
             if !device.tv, device.pad == .deck {
-                return StreamControl(glyphs: [[guide]], body: "tutorial_stream_body_deck", action: "tutorial_stream_try_deck", hint: "hint_stream_deck")
+                return StreamControl(glyphs: [], body: "tutorial_stream_body_deck", action: "tutorial_stream_try_deck",
+                                     hint: "hint_stream_deck", key: .deckR4)
             }
             // Every other pad: the stream menu buttons held together (Guide is the PC's, DELOS-android#320), else nothing (no lesson
             // that asks for a shortcut the player turned off); the device's Back opens it too (not with the Windows Back preference)

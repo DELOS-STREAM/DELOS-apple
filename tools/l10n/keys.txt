@@ -1977,7 +1977,6 @@ tutorial_end_replay
 tutorial_end_replay_kicker
 tutorial_end_replay_note
 tutorial_game
-tutorial_guide_sent
 tutorial_hold_skip_all
 tutorial_hold_touch_try
 tutorial_info_body_keys

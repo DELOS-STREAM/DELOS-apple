@@ -126,7 +126,10 @@ struct TutorialScreen: View {
         .animation(reduced ? .easeOut(duration: Motion.fade / 1000) : .timingCurve(0.16, 1, 0.3, 1, duration: 0.72), value: flow.input)
         .onAppear {
             if flow.page != .intro { takeInput() }
-            buttons.onGuide = { down in guide(down) }
+            buttons.onGuide = { down in if !down { wrong() } }
+            buttons.onDeckR4Released = { [flow] in
+                if flow.lessonId == .stream, flow.control?.key == .deckR4, !flow.lesson.success { openStream() }
+            }
             buttons.onY = { down in y(down) }
             buttons.onKeyboardMenu = {
                 if flow.lessonId == .stream && flow.input == .keyboard && !flow.lesson.success { openStream() } else { wrong() }
@@ -180,12 +183,6 @@ struct TutorialScreen: View {
                 }
                 try? await Task.sleep(for: .milliseconds(16))
             }
-        }
-        // Guide held in the stream lesson: at the hold time the PC would get Guide (the chip), not the menu
-        .task(id: flow.lesson.guideSince) {
-            guard let since = flow.lesson.guideSince else { return }
-            try? await Task.sleep(for: .milliseconds(max(Int(since + tutorialHoldMs - tutorialNow()), 0)))
-            if !Task.isCancelled, flow.lesson.guideSince == since { flow.lesson.guideSent = true }
         }
     }
 
@@ -415,22 +412,6 @@ struct TutorialScreen: View {
             return false
         case .up, .left, .right:
             return false
-        }
-    }
-
-    /// Guide (the Deck's L4) went down or up: a tap opens the stream menu where it is the lesson's control; a hold would be Guide on the PC.
-    private func guide(_ down: Bool) {
-        let state = flow.lesson
-        if flow.lessonId == .stream, !flow.device.tv, flow.control?.glyphs.joined().contains(TutorialPlan.guide) == true {
-            if down {
-                state.guideSince = tutorialNow()
-            } else {
-                let held = state.guideSince.map { tutorialNow() - $0 } ?? 0
-                state.guideSince = nil
-                if held < tutorialHoldMs, !state.success { openStream() }
-            }
-        } else if !down {
-            wrong()
         }
     }
 

@@ -19,9 +19,6 @@ final class LessonState {
     var info = false
     var launching = false
     var stream = false
-    /// Guide held since (uptime ms; nil while up) and whether a hold reached Guide (the "Guide sent" chip, never the lesson).
-    var guideSince: Double?
-    var guideSent = false
     var picked: BarItem?
     /// A row of the Back lesson's menu was chosen: the menu closes, and that is a wrong press, not the lesson.
     @ObservationIgnored var pickedRow = false
@@ -55,11 +52,6 @@ struct TutorialLessonScene: View {
                             .frame(maxHeight: .infinity, alignment: .bottom)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    if state.guideSent && !state.stream {
-                        TutorialChip(icon: Symbols.checkCircle, text: L("tutorial_guide_sent"), tint: colors.text)
-                            .frame(maxHeight: .infinity, alignment: .top)
-                            .padding(.top, stage.px(34))
-                    }
                 }
             }
             // A swipe up from the bottom band of the frame, as the stream's own (`bottomSwipe`: up more than sideways, from the bottom
@@ -71,7 +63,6 @@ struct TutorialLessonScene: View {
                 }
             }))
             .animation(Motion.out(560), value: state.stream || state.success)
-            .animation(Motion.out(Motion.fade), value: state.guideSent)
         case .leave:
             TutorialGameScreen(label: "") {
                 ZStack {

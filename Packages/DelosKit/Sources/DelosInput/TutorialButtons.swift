@@ -13,6 +13,8 @@ import AppKit
 public final class TutorialButtons {
     /// Guide went down (true) or up (false).
     public var onGuide: (@MainActor (Bool) -> Void)?
+    /// Dedicated rear-button release, used only by the tutorial's Deck control.
+    public var onDeckR4Released: (@MainActor () -> Void)?
     /// The stream menu's buttons were pressed together and let go (``MenuShortcut``).
     public var onShortcut: (@MainActor () -> Void)?
     /// Y (a pad's north button) or the keyboard's F went down (true) or up (false): a tap skips a page, a hold the tutorial
@@ -24,6 +26,7 @@ public final class TutorialButtons {
     private var shortcut: MenuShortcut
     private var held: [ObjectIdentifier: Set<ShortcutButton>] = [:]
     private var guideDown: Set<ObjectIdentifier> = []
+    private var rearDown: Set<ObjectIdentifier> = []
     private var yDown: Set<ObjectIdentifier> = []
     private var observers: [NSObjectProtocol] = []
 
@@ -84,6 +87,7 @@ public final class TutorialButtons {
         #endif
         held.removeAll()
         guideDown.removeAll()
+        rearDown.removeAll()
         yDown.removeAll()
     }
 
@@ -126,6 +130,11 @@ public final class TutorialButtons {
         if snapshot.home != guideDown.contains(id) {
             if snapshot.home { guideDown.insert(id) } else { guideDown.remove(id) }
             onGuide?(snapshot.home)
+        }
+        if snapshot.paddle4 {
+            rearDown.insert(id)
+        } else if rearDown.remove(id) != nil {
+            onDeckR4Released?()
         }
         y(snapshot.y, from: id)
         held[id] = ShortcutButton.pressed(snapshot)

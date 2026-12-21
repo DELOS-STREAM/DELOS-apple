@@ -86,8 +86,13 @@ import Testing
         var off = odin
         off.menuButtons = []
         #expect(TutorialPlan.streamControl(.controller, off) == nil)
-        // A Steam Deck: L4 (its Steam button is Steam's); no system Back
-        #expect(TutorialPlan.streamControl(.controller, deck)!.glyphs == [[TutorialPlan.guide]])
+        // A Steam Deck: R4 on release, text only. L4 is Guide and Steam keeps its own button.
+        let deckControl = TutorialPlan.streamControl(.controller, deck)!
+        #expect(deckControl.key == .deckR4)
+        #expect(deckControl.glyphs.isEmpty)
+        #expect(deckControl.chord.isEmpty)
+        #expect(!deckControl.backIsAction)
+        #expect(handheld.key == nil)
         // A TV: the stored chord, no Guide
         #expect(TutorialPlan.streamControl(.controller, tv)!.chord == tv.menuButtons)
         // A remote: its Back

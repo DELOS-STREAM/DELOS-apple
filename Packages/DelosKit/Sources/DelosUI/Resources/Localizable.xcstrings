@@ -51559,61 +51559,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Podrž L4** půl sekundy a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar."
+            "value": "**Stiskni L4** a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar. Tlačítko Steam dál ovládá Steam."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Halte **L4** eine halbe Sekunde gedrückt, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar."
+            "value": "Drücke **L4**, um **Guide** an deinen PC zu senden: für das Steam-Overlay oder die Game Bar. Die Steam-Taste bleibt bei Steam."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Hold L4** for half a second and your PC gets the **Guide** button: the Steam overlay or the Game Bar."
+            "value": "**Press L4** and your PC gets the **Guide** button: the Steam overlay or the Game Bar. The Steam button stays with Steam."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantén pulsado **L4** medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar."
+            "value": "Pulsa **L4** para enviar **Guide** al PC: el overlay de Steam o la Game Bar. El botón Steam sigue siendo de Steam."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maintiens **L4** une demi-seconde pour envoyer Guide au PC : l’overlay Steam ou la Game Bar."
+            "value": "Appuie sur **L4** pour envoyer **Guide** au PC : l’overlay Steam ou la Game Bar. Le bouton Steam reste à Steam."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "**L4**を0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。"
+            "value": "**L4**を押すと、PCに**Guide**ボタンが送信され、SteamオーバーレイやGame Barを開けます。Steamボタンは引き続きSteamが使います。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "**L4**를 0.5초간 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요."
+            "value": "**L4**를 누르면 PC에 **Guide** 버튼을 보내 Steam 오버레이나 Game Bar를 열어요. Steam 버튼은 계속 Steam이 사용해요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segure **L4** por meio segundo para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar."
+            "value": "Pressione **L4** para enviar o botão **Guide** ao PC: o overlay do Steam ou a Game Bar. O botão Steam continua sendo do Steam."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Утримуй **L4** пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar."
+            "value": "Натисни **L4**, щоб надіслати на ПК кнопку **Guide**: для оверлею Steam або Game Bar. Кнопка Steam і далі належить Steam."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "长按 **L4** 半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。"
+            "value": "按 **L4** 即可向 PC 发送 **Guide** 按键，打开 Steam 浮层或 Game Bar。Steam 按键仍归 Steam 使用。"
           }
         }
       }
@@ -53379,61 +53379,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Krátkým stiskem **L4** otevřeš menu streamu."
+            "value": "Stiskem **R4** otevřeš menu streamu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drücke kurz **L4**, um das Stream-Menü zu öffnen."
+            "value": "Drücke **R4**, um das Stream-Menü zu öffnen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap **L4** to open the stream menu."
+            "value": "Press **R4** to open the stream menu."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pulsa brevemente **L4** para abrir el menú del stream."
+            "value": "Pulsa **R4** para abrir el menú del stream."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuie brièvement sur **L4** pour ouvrir le menu du stream."
+            "value": "Appuie sur **R4** pour ouvrir le menu du stream."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "**L4**を短く押すと、ストリームメニューが開きます。"
+            "value": "**R4**を押すと、ストリームメニューが開きます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "**L4**를 짧게 누르면 스트림 메뉴가 열려요."
+            "value": "**R4**를 누르면 스트림 메뉴가 열려요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pressione brevemente **L4** para abrir o menu do stream."
+            "value": "Pressione **R4** para abrir o menu do stream."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Коротко натисни **L4**, щоб відкрити меню стріму."
+            "value": "Натисни **R4**, щоб відкрити меню стріму."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "短按 **L4** 打开串流菜单。"
+            "value": "按 **R4** 打开串流菜单。"
           }
         }
       }
@@ -147981,71 +147981,6 @@
         }
       }
     },
-    "tutorial_guide_sent": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide odesláno do PC"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide an deinen PC gesendet"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide sent to your PC"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide enviado al PC"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide envoyé au PC"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PCにGuideを送信しました"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PC에 Guide를 보냈어요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide enviado ao PC"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide надіслано на ПК"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已向 PC 发送 Guide"
-          }
-        }
-      }
-    },
     "tutorial_hold_skip_all": {
       "extractionState": "manual",
       "localizations": {
@@ -152212,61 +152147,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Při hraní otevřeš menu streamu krátkým stiskem L4: klávesnici, Overlay s výkonem, bitrate, upscaler a další. Hra tento stisk nedostane."
+            "value": "Při hraní otevřeš menu streamu stiskem R4: klávesnici, Overlay s výkonem, bitrate, upscaler a další. Hra tento stisk nedostane."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drücke beim Spielen kurz L4, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht."
+            "value": "Drücke beim Spielen R4, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "While you play, tap L4 to open the stream menu: keyboard, performance overlay, bitrate, upscaler and more. The game doesn’t get the press."
+            "value": "While you play, press R4 to open the stream menu: keyboard, performance overlay, bitrate, upscaler and more. The game doesn’t get the press."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mientras juegas, pulsa brevemente L4 para abrir el menú del stream: teclado, overlay de rendimiento, bitrate, escalador y más. El juego no recibe esa pulsación."
+            "value": "Mientras juegas, pulsa R4 para abrir el menú del stream: teclado, overlay de rendimiento, bitrate, escalador y más. El juego no recibe esa pulsación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pendant le jeu, appuie brièvement sur L4 pour ouvrir le menu du stream : clavier, overlay de performances, débit, upscaler et plus encore. Cet appui n’est pas transmis au jeu."
+            "value": "Pendant le jeu, appuie sur R4 pour ouvrir le menu du stream : clavier, overlay de performances, débit, upscaler et plus encore. Cet appui n’est pas transmis au jeu."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プレイ中にL4を短く押すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレート、アップスケーラーなどを使えます。この入力はゲームには送られません。"
+            "value": "プレイ中にR4を押すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレート、アップスケーラーなどを使えます。この入力はゲームには送られません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "플레이 중 L4를 짧게 누르면 스트림 메뉴가 열려요. 키보드, 성능 오버레이, 비트레이트, 업스케일러 등을 사용할 수 있어요. 이 입력은 게임에 전달되지 않아요."
+            "value": "플레이 중 R4를 누르면 스트림 메뉴가 열려요. 키보드, 성능 오버레이, 비트레이트, 업스케일러 등을 사용할 수 있어요. 이 입력은 게임에 전달되지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enquanto joga, pressione brevemente L4 para abrir o menu do stream: teclado, overlay de desempenho, bitrate, upscaler e mais. O jogo não recebe esse comando."
+            "value": "Enquanto joga, pressione R4 para abrir o menu do stream: teclado, overlay de desempenho, bitrate, upscaler e mais. O jogo não recebe esse comando."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Під час гри коротко натисни L4, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання."
+            "value": "Під час гри натисни R4, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "游玩时短按 L4，打开串流菜单：键盘、性能浮层、码率、超分等功能都在这里。游戏不会收到这次按键。"
+            "value": "游玩时按 R4，打开串流菜单：键盘、性能浮层、码率、超分等功能都在这里。游戏不会收到这次按键。"
           }
         }
       }
@@ -152732,61 +152667,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Krátce stiskni L4"
+            "value": "Stiskni R4"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drücke kurz L4"
+            "value": "Drücke R4"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap L4"
+            "value": "Press R4"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pulsa brevemente L4"
+            "value": "Pulsa R4"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuie brièvement sur L4"
+            "value": "Appuie sur R4"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "L4を短く押す"
+            "value": "R4を押す"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "L4를 짧게 눌러요"
+            "value": "R4를 눌러요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pressione brevemente L4"
+            "value": "Pressione R4"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Коротко натисни L4"
+            "value": "Натисни R4"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "短按 L4"
+            "value": "按 R4"
           }
         }
       }
