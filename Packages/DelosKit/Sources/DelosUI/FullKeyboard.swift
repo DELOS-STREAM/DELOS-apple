@@ -271,7 +271,11 @@ private struct KeyRows: View {
             }
             ring(layout)
         }
-        .frame(height: stage.px(layout.rowTop(grid.rows.count) - KeyboardMetrics.gap), alignment: .topLeading)
+        // The rows' own box is the body (the keys are placed by offsets, which take no room: without the width the box was as
+        // wide as the widest key and the body around it centred it, so every key stood that much to the right, off a phone's
+        // screen; DELOS-apple#101)
+        .frame(width: stage.px(metrics.bodyWidth), height: stage.px(layout.rowTop(grid.rows.count) - KeyboardMetrics.gap),
+               alignment: .topLeading)
         .task(id: state.nudgeCount) {
             guard state.nudgeCount > 0, !reduced else { return }
             withAnimation(Motion.spring(Motion.chevronBump * 0.4)) { nudge = 1 }
