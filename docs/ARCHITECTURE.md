@@ -2012,8 +2012,8 @@ leaves the background's pace alone, as on Android). `BackgroundParams` is Androi
 | Kind | Android | Apple |
 |---|---|---|
 | Aurora, Tide, Silk | `drawAurora`, `drawTide`, `drawSilk` on the Compose canvas | `CanvasBackgrounds` on a SwiftUI `Canvas`, same shapes, colors and alphas; plus-lighter (Android: Plus) in the dark theme |
-| Contour | AGSL `CONTOUR` and the radial glow in `drawContour` | `Contour.metal` and a `RadialGradient` |
-| Nebula, Plasma, Lava, Caustics, Bokeh, Orbit | AGSL with the shared `PRELUDE` (`hash`, `noise`, `fbm`, `tri`, `pick`, `emit`) | `Backgrounds.metal`, `[[stitchable]]` color effects; glow 0.62 dark / 0.5 light, plus-lighter dark / normal light |
+| Contour | AGSL `CONTOUR` and the radial glow in `drawContour` | `Contour.metal`: the lines and the radial glow in `delosAmbientContour` ([Motion outside SwiftUI](#motion-outside-swiftui)) |
+| Nebula, Plasma, Lava, Caustics, Bokeh, Orbit | AGSL with the shared `PRELUDE` (`hash`, `noise`, `fbm`, `tri`, `pick`, `emit`) | `Backgrounds.metal`, `[[stitchable]]` functions drawn by `delosAmbientLights`; glow 0.62 dark / 0.5 light, plus-lighter dark / normal light |
 | Still | the base gradient | the base gradient |
 
 The Metal ports differ from the AGSL text only where Metal must: GLSL's `mod()` is written out (`x - y * floor(x / y)`,
@@ -2023,6 +2023,25 @@ last multiple of 12 pixels, which is the edge only at 16:9, and on a wider scree
 corner. The fallback of Android below version 13 (Aurora in place of a shader) is not needed. Material You has no
 counterpart. In debug builds `-DelosBackground <kind>`, `-DelosTheme light` and `-DelosPalette <name>` pick the
 background, the theme and the palette ([BUILDING.md](BUILDING.md)).
+
+### Motion outside SwiftUI
+
+Every tick of a SwiftUI `TimelineView` is a transaction: SwiftUI re-evaluates the graph, every glass container on the screen
+included, and renders effects such as `colorEffect` on the main thread inside the window's commit. On a Mac mini on a 4K TV
+at 144 Hz that cost about 10 ms a tick, more than a refresh, so every tick was late and the covers' glide dropped frames;
+the main thread was idle 0–3 % of the time in the library (DELOS-apple#102). The motion that runs while nothing else moves
+therefore runs outside SwiftUI, looking exactly as before:
+
+| Motion | Drawn by | How it stays identical |
+|---|---|---|
+| Contour and the shader backgrounds | `AmbientMetalBackground`: its own `CAMetalLayer` and display link at the ambient clock's rate | The fragment functions `delosAmbientContour` and `delosAmbientLights` call the same `[[stitchable]]` functions (linked into the pipeline) with the same uniforms and composite as the SwiftUI layers did (base gradient at its opacity, then the glow and the lines or the lights plus-lighter dark / source-over light); the view is blended with "screen" in the dark theme as before. Measured against the SwiftUI path at a fixed clock: 0.03 % of the pixels differ by more than 2 levels (the glow's gradient rounding) |
+| The game background's tilt (still hero) | `HeroTiltLayer`: a layer with the render and a Core Animation keyframe animation of `HeroTiltEffect`'s matrix, 40 samples a second, in phase with the shared clock | Same matrix (`HeroTiltLayer.transform`); compared at the same phase: no visible difference |
+| The online pulse (start screen's PC, the focused cover) | `PulseOutline`: a shape layer with keyframes of the same SwiftUI shape at 160 phases per 2.4 s, in phase with the shared clock | Same shapes, easing and opacity |
+
+Aurora, Tide and Silk (a SwiftUI `Canvas`), the animated game background (`HeroLive`, whose frames tick anyway), reduced
+motion and a copy drawn inside a layer effect (the edge dissolve's mirror, the hint's lifted copy; a layer effect cannot
+draw a platform view) keep their `TimelineView`. With these three moved, the main thread in the library at rest went from
+0 % to 76 % idle.
 
 ### The game background
 

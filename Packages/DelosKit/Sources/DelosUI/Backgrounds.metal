@@ -180,3 +180,38 @@ half4 emit(float3 col, float a, Lights l) {
     }
     return emit(col / max(a, 0.0001), a, l);
 }
+
+// The shader kinds drawn outside SwiftUI (AmbientMetal.swift; the uniforms' layout in Contour.metal): the base gradient,
+// and the lights over it as the SwiftUI layer blended them. u[9] glow, u[10] the kind, 20-31 the three lights.
+// The base gradient and the blend of Contour.metal's delosAmbientContour (each Metal file is compiled by itself)
+static float4 lightsBase(constant float *u, float2 point) {
+    float3 rgb = mix(float3(u[12], u[13], u[14]), float3(u[16], u[17], u[18]), clamp(point.y / u[1], 0.0, 1.0));
+    return float4(rgb, 1.0) * u[8];
+}
+
+static float4 lightsBlend(float4 s, float4 d, bool dark) {
+    return dark ? min(s + d, float4(1.0)) : s + d * (1.0 - s.a);
+}
+
+struct AmbientLightsIn {
+    float4 position [[position]];
+};
+
+fragment half4 delosAmbientLights(AmbientLightsIn in [[stage_in]], constant float *u [[buffer(0)]]) {
+    float2 point = in.position.xy / u[2];
+    float unit = u[3];
+    float2 res = float2(u[4], u[5]);
+    float t = u[6];
+    half4 c1 = half4(u[20], u[21], u[22], u[23]), c2 = half4(u[24], u[25], u[26], u[27]), c3 = half4(u[28], u[29], u[30], u[31]);
+    float glow = u[9];
+    half4 lights;
+    switch (int(u[10])) {
+        case 0: lights = delosNebula(point, half4(0.0), unit, res, t, c1, c2, c3, glow); break;
+        case 1: lights = delosPlasma(point, half4(0.0), unit, res, t, c1, c2, c3, glow); break;
+        case 2: lights = delosLava(point, half4(0.0), unit, res, t, c1, c2, c3, glow); break;
+        case 3: lights = delosCaustics(point, half4(0.0), unit, res, t, c1, c2, c3, glow); break;
+        case 4: lights = delosBokeh(point, half4(0.0), unit, res, t, c1, c2, c3, glow); break;
+        default: lights = delosOrbit(point, half4(0.0), unit, res, t, c1, c2, c3, glow); break;
+    }
+    return half4(lightsBlend(float4(lights), lightsBase(u, point), u[7] > 0.5));
+}

@@ -242,6 +242,9 @@ struct AnimatedArtLayer: View {
     var height = Int.max
     var fit = false
     var alignment = Alignment.center
+    /// Drawn by a layer of its own (``AnimatedFramesLayer``), not a SwiftUI timeline: for a view that is never inside a layer
+    /// effect, cropped to fill and centred.
+    var layered = false
     /// True once the animation has faded in over the still, false as soon as it is released: the caller hides the still
     /// meanwhile, so a transparent animation does not show the first frame through it.
     var covering: Binding<Bool>?
@@ -261,7 +264,10 @@ struct AnimatedArtLayer: View {
     var body: some View {
         let foreground = scenePhase == .active
         ZStack {
-            if let player {
+            if let player, layered, !fit, alignment == .center {
+                AnimatedFramesLayer(player: player, key: source?.key, paused: !foreground)
+                    .opacity(shown ? 1 : 0)
+            } else if let player {
                 TimelineView(.ambient(paused: !foreground)) { context in
                     let frame = player.frame(at: context.date)
                     let _ = source.map { AnimatedFrames.shown($0.key, frame) }

@@ -300,14 +300,16 @@ private struct PulseRing: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
+    /// Played by Core Animation (``PulseOutline``): the same ring at every phase, in a frame of its largest size.
     var body: some View {
-        TimelineView(.ambient()) { context in
-            let wave = Motion.onlinePulse(at: context.date)
-            let diameter = (side + 32) * (0.92 + 0.33 * wave)
-            Circle()
-                .strokeBorder(colors.accent2.color.opacity(0.7 * (1 - wave)), lineWidth: stage.px(2))
-                .frame(width: stage.px(diameter), height: stage.px(diameter))
-        }
+        let stage = stage
+        let largest = stage.px((side + 32) * 1.25)
+        return PulseOutline(shape: { wave, size in
+            let diameter = stage.px((side + 32) * (0.92 + 0.33 * wave))
+            let rect = CGRect(x: (size.width - diameter) / 2, y: (size.height - diameter) / 2, width: diameter, height: diameter)
+            return (Circle().inset(by: stage.px(2) / 2).path(in: rect), 0.7 * (1 - wave))
+        }, color: colors.accent2, lineWidth: stage.px(2))
+        .frame(width: largest, height: largest)
         .allowsHitTesting(false)
     }
 }

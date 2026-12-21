@@ -29,3 +29,43 @@ static float contourField(float2 p, float2 res, float t) {
     float3 col = mix(float3(c1.rgb), float3(c2.rgb), u * (0.4 + 0.6 * u));
     return half4(half3(col * a), half(a));
 }
+
+// The animated background drawn outside SwiftUI (AmbientMetal.swift, DELOS-apple#102): a full-screen triangle, and the
+// fragment functions that composite exactly what the SwiftUI layers did in Backdrop.animated.
+struct AmbientVertexOut {
+    float4 position [[position]];
+};
+
+vertex AmbientVertexOut delosAmbientVertex(uint id [[vertex_id]]) {
+    float2 p = float2((id << 1) & 2, id & 2);
+    return AmbientVertexOut { float4(p * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0) };
+}
+
+// The uniforms (AmbientRenderer.uniforms): 0-1 the view's size in points, 2 pixels per point, 3 unit, 4-5 res, 6 t, 7 dark,
+// 8 the base gradient's opacity, 9 per kind, 10 per kind, 12-15 and 16-19 the base gradient's top and bottom colors
+// (straight), then four colors per kind.
+static float4 ambientColor(constant float *u, int i) { return float4(u[i], u[i + 1], u[i + 2], u[i + 3]); }
+
+// The base gradient (a LinearGradient top to bottom) at its opacity, premultiplied; [point] in points.
+static float4 delosAmbientBase(constant float *u, float2 point) {
+    float3 rgb = mix(ambientColor(u, 12).rgb, ambientColor(u, 16).rgb, clamp(point.y / u[1], 0.0, 1.0));
+    return float4(rgb, 1.0) * u[8];
+}
+
+// [s] over [d] (premultiplied): plus-lighter in the dark theme, source-over in the light one.
+static float4 delosAmbientBlend(float4 s, float4 d, bool dark) {
+    return dark ? min(s + d, float4(1.0)) : s + d * (1.0 - s.a);
+}
+
+fragment half4 delosAmbientContour(AmbientVertexOut in [[stage_in]], constant float *u [[buffer(0)]]) {
+    float2 point = in.position.xy / u[2];
+    bool dark = u[7] > 0.5;
+    float4 d = delosAmbientBase(u, point);
+    // The glow under the lines: a RadialGradient centred at (0.66, 0.5) of the view, out to u[9] points
+    float r = clamp(length(point - float2(u[0] * 0.66, u[1] * 0.5)) / u[9], 0.0, 1.0);
+    float4 inner = ambientColor(u, 28), outer = ambientColor(u, 32);
+    float4 glow = mix(float4(inner.rgb * inner.a, inner.a), float4(outer.rgb * outer.a, outer.a), r);
+    d = delosAmbientBlend(glow, d, dark);
+    half4 lines = delosContour(point, half4(0.0), u[3], float2(u[4], u[5]), u[6], half4(ambientColor(u, 20)), half4(ambientColor(u, 24)), u[7]);
+    return half4(delosAmbientBlend(float4(lines), d, dark));
+}

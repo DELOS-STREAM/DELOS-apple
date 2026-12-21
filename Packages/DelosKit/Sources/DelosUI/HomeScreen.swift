@@ -1721,9 +1721,10 @@ private struct Cover: View {
                         // the cover is on screen; decoded no bigger than the cover (its focused size) needs
                         .overlay {
                             let pixels = displayScale * CoverGeometry.focusScale
+                            // The live cover's by a layer of its own; a copy lies inside a layer effect, which cannot draw one
                             AnimatedArtLayer(source: animation, playing: artMotion && visible,
                                              width: Int((stage.px(width) * pixels).rounded()), height: Int((stage.px(geometry.height) * pixels).rounded()),
-                                             covering: copy ? .constant(false) : $animating)
+                                             layered: !copy, covering: copy ? .constant(false) : $animating)
                         }
                         // The idle and menu filters (`IdleCoverFilter`, `menuDimCoverFilter`); the placeholder art has none
                         .saturation(tone.saturation)
@@ -1778,7 +1779,7 @@ private struct Cover: View {
                         .frame(height: stage.px(geometry.height * 0.36))
                         .allowsHitTesting(false)
                         .transition(.opacity)
-                    GameInfoHint(kind: ControllerGlyphs.shared.kind, onOpen: openInfo, active: visible && artMotion, appID: app.id)
+                    GameInfoHint(kind: ControllerGlyphs.shared.kind, onOpen: openInfo, active: visible && artMotion, layered: !copy, appID: app.id)
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { chipSize = $0 }
                         .padding(.bottom, stage.px(Self.chipBottom))
                         .transition(.opacity.combined(with: .offset(y: stage.px(8))))
@@ -1790,7 +1791,7 @@ private struct Cover: View {
         .frame(width: stage.px(width), height: stage.px(geometry.height))
         .clipShape(shape)
         // The online pulse of the start screen, around the selected game (`focusPulse`), inside the scaled layer
-        .background { if focused { FocusPulse(corner: geometry.corner) } }
+        .background { if focused { FocusPulse(corner: geometry.corner, copy: copy) } }
         // Android's TILE_FOCUS_SCALE; the wide first cover grows only to the left, so it never covers its neighbour. The
         // ring is `FocusRing(5, 5)` with the gap in the background color, the glow `FocusGlow(30, 80, -18)`
         .focusLook(focused, scale: CoverGeometry.focusScale, ring: CoverGeometry.ring, glowBlur: 80, glowY: 30, corner: geometry.corner,
@@ -1855,11 +1856,32 @@ enum HomeHintAim {
 /// outside the focus ring, grows outwards by 26 stage pixels and fades, every 2.4 s.
 private struct FocusPulse: View {
     let corner: Double
+    /// Drawn inside a layer effect (a mirror or a lifted copy): the timeline, which a layer effect can draw.
+    var copy = false
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
 
     var body: some View {
+        if copy || reduceMotion { timeline } else { outline }
+    }
+
+    /// The same outline played by Core Animation (``PulseOutline``), in a frame grown by its farthest reach.
+    private var outline: some View {
+        let reach = stage.px(36 + 2)
+        let stage = stage
+        let corner = corner
+        return PulseOutline(shape: { wave, size in
+            let offset = 10 + 26 * wave
+            let rect = CGRect(origin: .zero, size: size).insetBy(dx: reach - stage.px(offset + 2), dy: reach - stage.px(offset + 2))
+            let path = RoundedRectangle(cornerRadius: stage.px(corner + offset + 1)).inset(by: stage.px(2) / 2).path(in: rect)
+            return (path, 0.7 * (1 - wave))
+        }, color: colors.accent2, lineWidth: stage.px(2))
+        .padding(-reach)
+        .allowsHitTesting(false)
+    }
+
+    private var timeline: some View {
         TimelineView(.ambient(paused: reduceMotion)) { timeline in
             let wave = Motion.onlinePulse(at: timeline.date)
             // From just outside the focus ring (5 px gap + 5 px ring) outwards

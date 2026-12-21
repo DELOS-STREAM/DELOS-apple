@@ -85,8 +85,15 @@ struct Backdrop: View {
 
     private func animated(gameColors: GameColors?, pending: Bool, heroActive: Bool) -> some View {
         let kind = appearance.background
+        if AmbientMetalBackground.draws(BackgroundStyle(kind)) {
+            return AnyView(
+                AmbientMetalBackground(colors: colors, style: BackgroundStyle(kind), gameColors: gameColors, pending: pending,
+                                       heroActive: heroActive, slow: systemReduceMotion, start: start, tints: tints)
+                    .blendMode(colors.dark ? .screen : .normal)
+                    .allowsHitTesting(false))
+        }
         // Under a game background the animated one is a faint light: it repaints at 30 Hz at most
-        return TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: kind == .still && !heroActive)) { context in
+        return AnyView(TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: kind == .still && !heroActive)) { context in
             // The prototype advances its clock by 0.016 per 60 Hz frame (0.96 per second); reduced motion slows it down
             let t = context.date.timeIntervalSince(start) * 0.96 * (systemReduceMotion ? 0.15 : 1)
             let state = tints.advance(to: context.date, target: gameColors, baseTarget: heroActive ? 0.12 : 1)
@@ -100,7 +107,7 @@ struct Backdrop: View {
                     .compositingGroup()
                     .blendMode(colors.dark ? .screen : .normal)
             }
-        }
+        })
     }
 
     @ViewBuilder
@@ -118,24 +125,9 @@ struct Backdrop: View {
                 context.opacity = 1
                 CanvasBackgrounds.draw(kind, in: &context, p)
             }
-        case .contour:
-            ZStack {
-                base(p).opacity(baseAlpha)
-                contour(p, unit: unit, size: size)
-            }
-        case let .shader(name):
-            let (c1, c2, c3) = p.lights
-            ZStack {
-                base(p).opacity(baseAlpha)
-                Rectangle()
-                    .colorEffect(
-                        ShaderLibrary.bundle(.module)[dynamicMember: name](
-                            .float(unit), .float2(p.w, p.h), .float(p.t),
-                            .color(c1.color), .color(c2.color), .color(c3.color), .float(p.glow)
-                        )
-                    )
-                    .blendMode(p.dark ? .plusLighter : .normal)
-            }
+        case .contour, .shader:
+            // Drawn outside SwiftUI (``AmbientMetalBackground``)
+            EmptyView()
         }
     }
 
@@ -147,31 +139,6 @@ struct Backdrop: View {
 
     private func base(_ p: BackgroundParams) -> some View {
         LinearGradient(colors: baseColors(p), startPoint: .top, endPoint: .bottom)
-    }
-
-    private func contour(_ p: BackgroundParams, unit: Double, size: CGSize) -> some View {
-        let dark = p.dark
-        let lightness = dark ? 68.0 : 40.0
-        // The lowest level in the main color, the highest in the secondary one
-        let c1 = hsl(p.acc, 80 * p.s(p.acc), lightness)
-        let c2 = hsl(p.tint, 80 * p.s(p.tint), lightness)
-        let blend: BlendMode = dark ? .plusLighter : .normal
-        return ZStack {
-            // The glow under the lines
-            RadialGradient(
-                colors: [hsl(p.acc, 80 * p.sat1, dark ? 50 : 70, dark ? 0.14 : 0.2).color, hsl(p.acc, 80, 50, 0).color],
-                center: UnitPoint(x: 0.66, y: 0.5), startRadius: 0, endRadius: size.width * 0.55
-            )
-            .blendMode(blend)
-            Rectangle()
-                .colorEffect(
-                    ShaderLibrary.bundle(.module).delosContour(
-                        .float(unit), .float2(p.w, p.h), .float(p.t),
-                        .color(c1.color), .color(c2.color), .float(dark ? 1 : 0)
-                    )
-                )
-                .blendMode(blend)
-        }
     }
 }
 
@@ -337,12 +304,20 @@ private struct HeroArt: View {
             .overlay {
                 if art.image != nil {
                     if !(liveShown && stillGone), let image = rendered ?? homeArt.cachedBackground(art, blur: blur, area: area) {
-                        Image(decorative: image, scale: 1)
-                            .resizable()
-                            .interpolation(.medium)
-                            .frame(width: stage.px(area.width), height: stage.px(area.height))
-                            .modifier(HeroTilt(reduced: reduced))
-                            .opacity(liveShown ? stillAlpha : 1)
+                        Group {
+                            if reduced {
+                                Image(decorative: image, scale: 1)
+                                    .resizable()
+                                    .interpolation(.medium)
+                                    .frame(width: stage.px(area.width), height: stage.px(area.height))
+                                    .modifier(HeroTilt(reduced: reduced))
+                            } else {
+                                // The tilt played by Core Animation, off the main thread (``HeroTiltLayer``)
+                                HeroTiltLayer(image: image)
+                                    .frame(width: stage.px(area.width), height: stage.px(area.height))
+                            }
+                        }
+                        .opacity(liveShown ? stillAlpha : 1)
                     }
                     if liveOn, let image = art.image, let animation = art.animation {
                         HeroLive(still: image, animation: animation, blur: blur, area: area, reduced: reduced, play: playing) { live = $0 }
@@ -423,7 +398,12 @@ private struct HeroLive: View {
     var body: some View {
         let running = play && scenePhase == .active
         ZStack {
-            if let looped {
+            if let looped, !reduced {
+                // Frames and tilt played outside SwiftUI (``HeroTiltLayer``)
+                HeroTiltLayer(looped: looped, paused: !running)
+                    .frame(width: stage.px(area.width), height: stage.px(area.height))
+                    .opacity(shown ? 1 : 0)
+            } else if let looped {
                 TimelineView(.ambient(paused: !running)) { context in
                     let frame = looped.frame(at: context.date)
                     ZStack {

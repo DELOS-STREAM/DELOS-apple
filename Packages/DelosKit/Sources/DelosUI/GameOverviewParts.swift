@@ -591,6 +591,8 @@ struct GameInfoHint: View {
     let kind: InputKind
     let onOpen: () -> Void
     var active = true
+    /// The glyph's bob played by Core Animation (``LayerBob``): for a hint that is never inside a layer effect.
+    var layered = false
     /// The game whose cover the hint is in: a finger swiping that cover up fills the touch chevrons as it goes.
     var appID: Int?
     @Environment(\.overviewLauncher) private var launcher
@@ -637,15 +639,13 @@ struct GameInfoHint: View {
     @ViewBuilder private var glyph: some View {
         switch kind {
         case .controller:
-            Text(Self.dpadDown(ControllerGlyphs.shared.family))
+            bobbing(Text(Self.dpadDown(ControllerGlyphs.shared.family))
                 .font(DelosFonts.symbol(stage.px(GlyphLook.controllerEm(for: 32)), filled: false))
-                .foregroundStyle(.white)
-                .modifier(Bob(up: false, paused: bobPaused))
+                .foregroundStyle(.white))
         case .keyboard:
-            Text(Symbols.macArrowDown)
+            bobbing(Text(Symbols.macArrowDown)
                 .font(DelosFonts.symbol(stage.px(GlyphLook.controllerEm(for: 32)), filled: true))
-                .foregroundStyle(.white)
-                .modifier(Bob(up: false, paused: bobPaused))
+                .foregroundStyle(.white))
         case .touch:
             // A finger with two stacked chevrons rising above it (swipe the cover up); while the cover is swiped they
             // stop bobbing and fill as the swipe nears opening: the lower one over its first half, the upper one over
@@ -668,8 +668,18 @@ struct GameInfoHint: View {
                 .modifier(Bob(up: true, paused: bobPaused || ready > 0))
             }
         case .pointer:
-            SymbolView(symbol: Symbols.expandMore, size: 26, color: colors.accent, filled: true)
-                .modifier(Bob(up: false, paused: bobPaused))
+            bobbing(SymbolView(symbol: Symbols.expandMore, size: 26, color: colors.accent, filled: true))
+        }
+    }
+
+    /// [glyph] bobbing down and back (``Bob``), by Core Animation where it may (``layered``).
+    @ViewBuilder private func bobbing(_ glyph: some View) -> some View {
+        if layered, !bobPaused {
+            let stage = stage
+            LayerBob(period: Bob.downPeriod, motion: { (stage.px(5 * Bob.down($0)), 1) },
+                     content: glyph.environment(\.stage, stage).environment(\.delosColors, colors))
+        } else {
+            glyph.modifier(Bob(up: false, paused: bobPaused))
         }
     }
 
@@ -679,15 +689,19 @@ struct GameInfoHint: View {
 
 /// The hint's bob: 5 px down and back over 2.2 s; touch's chevrons rise 10 px and fade in and out over 2.2 s, looping.
 private struct Bob: ViewModifier {
+    static let downPeriod = 2.2
+    /// The downward bob's wave (0…1) at [phase] of its period.
+    static func down(_ phase: Double) -> Double { (1 - cos(phase * 2 * .pi)) / 2 }
+
     let up: Bool
     let paused: Bool
     @Environment(\.stage) private var stage
 
     func body(content: Content) -> some View {
         TimelineView(.ambient(paused: paused)) { timeline in
-            let period = up ? 1.8 : 2.2
+            let period = up ? 1.8 : Self.downPeriod
             let t = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
-            let wave = paused ? 0 : (up ? t : (1 - cos(t * 2 * .pi)) / 2)
+            let wave = paused ? 0 : (up ? t : Self.down(t))
             // Touch: from 5 px below to 7 px above, 25 % to full and back, every 1.8 s
             content.offset(y: stage.px(up ? (paused ? 0 : 5 - 12 * wave) : 5 * wave))
                 .opacity(up && !paused ? 0.25 + 0.75 * sin(t * .pi) : 1)
