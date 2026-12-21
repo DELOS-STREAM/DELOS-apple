@@ -4,5 +4,5 @@
 // A second upload of the same version to App Store Connect appends a counter (10700.1, 10700.2), since every upload
 // needs a higher build number. See CONTRIBUTING.md, "Versions".
 
-MARKETING_VERSION = 1.7.0
-CURRENT_PROJECT_VERSION = 10700.9
+MARKETING_VERSION = 1.7.2
+CURRENT_PROJECT_VERSION = 10702
