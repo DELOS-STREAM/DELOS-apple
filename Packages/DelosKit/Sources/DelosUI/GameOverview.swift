@@ -995,8 +995,9 @@ struct GameOverview: View {
                 }
             }
             .padding(.horizontal, stage.px(side))
+            .anchoredRowContent(similarRow)
         }
-        .anchoredRow(similarRow, position: $similarPosition)
+        .anchoredRow(similarRow, position: similarPosition)
         .scrollClipDisabled()
         .overviewAnchorRow()
         .padding(.horizontal, -stage.px(side))
@@ -1011,7 +1012,7 @@ struct GameOverview: View {
         }
     }
 
-    @State private var similarPosition = ScrollPosition(x: 0)
+    @State private var similarPosition = RowPosition(ScrollPosition(x: 0))
     @State private var similarRow = RowAnchor()
 
     private var credit: some View {
@@ -1544,7 +1545,7 @@ private struct OverviewCarousel: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.delosColors) private var colors
     @Environment(\.overviewLayout) private var layout
-    @State private var position = ScrollPosition(x: 0)
+    @State private var position = RowPosition(ScrollPosition(x: 0))
     @State private var row = RowAnchor()
 
     var body: some View {
@@ -1566,8 +1567,9 @@ private struct OverviewCarousel: View {
                 }
             }
             .padding(.horizontal, stage.px(side))
+            .anchoredRowContent(row)
         }
-        .anchoredRow(row, position: $position)
+        .anchoredRow(row, position: position)
         .scrollClipDisabled()
         .overviewAnchorRow()
         .padding(.horizontal, -stage.px(side))

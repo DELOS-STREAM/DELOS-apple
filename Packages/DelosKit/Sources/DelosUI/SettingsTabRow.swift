@@ -58,7 +58,7 @@ struct TabRow<ID: Hashable>: View {
     /// An anchored row: its glide, its scroll, each tab's start in the scrolled tabs (points), its badges' widths (points) and
     /// whether it has come to rest at its first selection yet (that one is placed at once, where the screen opens).
     @State private var anchor = RowAnchor()
-    @State private var position = ScrollPosition(x: 0)
+    @State private var position = RowPosition(ScrollPosition(x: 0))
     @State private var starts: [ID: Double] = [:]
     @State private var badges = (previous: 0.0, next: 0.0)
     @State private var anchoredOnce = false
@@ -151,8 +151,9 @@ struct TabRow<ID: Hashable>: View {
                 // squeezed by the dissolve's room
                 .fixedSize()
                 .edgeDissolveItem(room: EdgeDissolve.focusRoom)
+                .anchoredRowContent(anchor)
             }
-            .anchoredRow(anchor, position: $position)
+            .anchoredRow(anchor, position: position)
             .scrollEdgeFade(.horizontal, .tabs, growth: .row)
             .frame(width: max(width - badges.previous - badges.next, 0))
             ShoulderLabel(role: buttons.next)

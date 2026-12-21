@@ -123,6 +123,13 @@ final class ScrollGlide: NSObject {
     private var offset = 0.0
     /// Sets the scroll view's offset (points, along its axis) without an animation.
     var apply: (Double) -> Void = { _ in }
+    /// The platform scroll view under the SwiftUI one (``View/nativeScroll(_:)``), when its content reported it: a glide frame
+    /// moves it directly. Setting the SwiftUI scroll position instead is a transaction of the whole interface on every frame
+    /// (every ForEach, transform and animation of the app is visited), which took the Mac's main thread while the dashboard
+    /// row glided at 144 Hz (#102). The SwiftUI position is set once when the glide ends.
+    weak var native: PlatformScrollView?
+    /// The native scroll view's own offset minus the SwiftUI one, measured when the glide starts.
+    private var nativeShift = 0.0
     /// Where the scroll view is, as it last reported.
     var geometry = GlideGeometry()
     /// The scroll view's frame in the global space, for centering an item reported there.
@@ -165,10 +172,21 @@ final class ScrollGlide: NSObject {
     }
 
     func stop() {
+        if link != nil, native != nil {
+            // The SwiftUI position learns where the native glide left the scroll view: a later scroll to the position it last
+            // had would otherwise do nothing
+            apply(offset)
+        }
         link?.invalidate()
         link = nil
         lastFrame = nil
         spring.stop()
+    }
+
+    /// Puts the scroll view at [offset]: the platform scroll view directly while it is known, else the SwiftUI position.
+    private func place(_ offset: Double) {
+        guard let native else { return apply(offset) }
+        native.glideOffset = offset + nativeShift
     }
 
     private func start() {
@@ -181,9 +199,13 @@ final class ScrollGlide: NSObject {
         #else
         let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
         #endif
-        link.preferredFrameRateRange = .gui
+        // The row's glide takes every refresh of the display (owner, 2026-12-21: unlocked from the interface's 60 fps), the
+        // smoothest the covers can move
+        let refresh = Float(max(AmbientSchedule.displayRefresh, 60))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: refresh, preferred: refresh)
         link.add(to: .main, forMode: .common)
         self.link = link
+        if let native { nativeShift = native.glideOffset - geometry.offset }
     }
 
     /// One frame: the glide advances to the time the frame is shown, the first one by one frame's length.
@@ -192,8 +214,92 @@ final class ScrollGlide: NSObject {
         let seconds = lastFrame.map { shown - $0 } ?? (link.targetTimestamp - link.timestamp)
         lastFrame = shown
         offset += spring.step(seconds)
-        apply(offset)
+        place(offset)
         if !spring.active { stop() }
+    }
+}
+
+#if os(macOS)
+typealias PlatformScrollView = NSScrollView
+
+extension NSScrollView {
+    /// The horizontal offset of the clip view's bounds, which is where the content shows from.
+    var glideOffset: Double {
+        get { contentView.bounds.origin.x }
+        set {
+            contentView.scroll(to: NSPoint(x: newValue, y: contentView.bounds.origin.y))
+            reflectScrolledClipView(contentView)
+        }
+    }
+}
+
+/// Reports the platform scroll view the content it is put in lies in.
+private struct NativeScrollProbe: NSViewRepresentable {
+    let found: (NSScrollView?) -> Void
+
+    func makeNSView(context: Context) -> ProbeView { ProbeView(found: found) }
+    func updateNSView(_ view: ProbeView, context: Context) {}
+
+    final class ProbeView: NSView {
+        let found: (NSScrollView?) -> Void
+
+        init(found: @escaping (NSScrollView?) -> Void) {
+            self.found = found
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            found(window == nil ? nil : enclosingScrollView)
+        }
+    }
+}
+#else
+typealias PlatformScrollView = UIScrollView
+
+extension UIScrollView {
+    /// The horizontal content offset.
+    var glideOffset: Double {
+        get { contentOffset.x }
+        set { contentOffset.x = newValue }
+    }
+}
+
+/// Reports the platform scroll view the content it is put in lies in.
+private struct NativeScrollProbe: UIViewRepresentable {
+    let found: (UIScrollView?) -> Void
+
+    func makeUIView(context: Context) -> ProbeView { ProbeView(found: found) }
+    func updateUIView(_ view: ProbeView, context: Context) {}
+
+    final class ProbeView: UIView {
+        let found: (UIScrollView?) -> Void
+
+        init(found: @escaping (UIScrollView?) -> Void) {
+            self.found = found
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return found(nil) }
+            var view = superview
+            while let current = view, !(current is UIScrollView) { view = current.superview }
+            found(view as? UIScrollView)
+        }
+    }
+}
+#endif
+
+extension View {
+    /// Inside a horizontal scroll view's content: [glide] moves the platform scroll view under it directly (``ScrollGlide/native``).
+    func nativeScroll(_ glide: ScrollGlide) -> some View {
+        background(NativeScrollProbe { [weak glide] in glide?.native = $0 }.allowsHitTesting(false).accessibilityHidden(true))
     }
 }
 

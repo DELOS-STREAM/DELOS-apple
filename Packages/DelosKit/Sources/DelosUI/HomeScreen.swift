@@ -956,7 +956,8 @@ struct GameLibrary: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.overviewDescent) private var descent
-    @State private var position = ScrollPosition(edge: .leading)
+    /// The row's scroll position, read only by the row's own host (``RowPosition``).
+    @State private var position = RowPosition(ScrollPosition(edge: .leading))
     /// The glide of the focus steps (the wrap is an animation of its own).
     @State private var follow = RowAnchor()
     /// Where the focused game stood, for the one that takes its place when it disappears.
@@ -970,6 +971,8 @@ struct GameLibrary: View {
     @State private var heldInfo: Int?
     @State private var lastStep = Date.distantPast
     @State private var infoRelease: Task<Void, Never>?
+    /// The covers the row's viewport shows (``CoverGeometry/shown(offset:width:count:)``); nil until it first scrolled: all.
+    @State private var shownCovers: ClosedRange<Int>?
     /// The row faded out for a moment while a long wrap jumps close to the other end.
     @State private var rowAlpha = 1.0
     /// The overshoot at the end of a wrap, stage pixels.
@@ -1022,8 +1025,9 @@ struct GameLibrary: View {
                 LibraryCovers(
                     hostID: hostID, apps: apps, focus: focus, actions: actions, running: running, last: last, menuOpen: menuOpen,
                     covers: covers, start: stage.px(start), end: stage.px(end), pad: stage.px(metrics.rowPad), descent: descent,
-                    focusedIndex: current)
+                    focusedIndex: current, shown: shownCovers)
                     .equatable()
+                    .anchoredRowContent(follow)
                     .focusDrivenScroll()
             }
             .environment(\.focusRun, heldInfo != nil)
@@ -1035,12 +1039,17 @@ struct GameLibrary: View {
             .focusable(false)
             // The anchored row (AnchorRow.swift, Android RowAnchor): the focus steps glide on the library filter's spring and a
             // long-pressed cover opens its menu where it will rest
-            .anchoredRow(follow, position: $position)
+            .anchoredRow(follow, position: position)
+            // Which covers the viewport shows, by whole covers: changes about once per cover the row passes
+            .onScrollGeometryChange(for: ClosedRange<Int>.self) { geometry in
+                covers.shown(offset: geometry.contentOffset.x / stage.scale - start, width: geometry.containerSize.width / stage.scale,
+                             count: apps.count)
+            } action: { _, now in shownCovers = now }
             // The ends fade where covers go on behind them, so the first and the last cover's ring and glow stay whole; the
             // mask reaches far above and below the row for the focused cover's glow and ring
             .scrollEdgeFade(.horizontal, FadeEdges(
                 start: FadeEdge(solid: RowFade.start), end: FadeEdge(solid: metrics.fadeSolid, clear: metrics.fadeClear)),
-                growth: .row, outset: 1000, dissolve: !LiteLook.on)
+                growth: .row, outset: 1000, dissolve: true)
             .padding(.top, stage.px(metrics.coverTop - metrics.rowPad))
             .opacity(rowAlpha)
             .offset(x: stage.px(rowBounce))
@@ -1240,6 +1249,11 @@ private struct LibraryCovers: View, Equatable {
     /// The overview below: the other covers lift away, the one in the overview is hidden while its card flies.
     let descent: OverviewDescent
     let focusedIndex: Int
+    /// The covers the viewport shows (nil: all). Only they, ``drawnMargin`` covers either side and the focused one are drawn;
+    /// the others keep their place, size and focus item empty. Every cover's transforms, hover, visibility and anchors are
+    /// worked out again on each frame the row scrolls, and 64 of them took the Mac's whole main thread while the row glided
+    /// (#102); a dozen drawn ones do not.
+    let shown: ClosedRange<Int>?
     @Environment(HostStore.self) private var hosts
     @Environment(\.stage) private var stage
 
@@ -1247,8 +1261,9 @@ private struct LibraryCovers: View, Equatable {
         a.hostID == b.hostID && a.apps == b.apps && a.focus === b.focus && a.actions === b.actions && a.running == b.running
             && a.last == b.last && a.menuOpen == b.menuOpen && a.covers == b.covers && a.start == b.start && a.end == b.end
             && a.pad == b.pad && a.descent == b.descent
-            // The focused cover matters to the lift only while an overview is there
-            && (a.descent.appID == nil && b.descent.appID == nil || a.focusedIndex == b.focusedIndex)
+            // The focused cover matters to the lift only while an overview is there, and as a cover that is always drawn
+            && (a.descent.appID == nil && b.descent.appID == nil && a.shown == nil || a.focusedIndex == b.focusedIndex)
+            && a.shown == b.shown
     }
 
     /// A or a tap on [app] opens its menu (another game runs on the PC) instead of starting it.
@@ -1262,7 +1277,7 @@ private struct LibraryCovers: View, Equatable {
         let keys = apps.map { AnyHashable(GameLibrary.id($0)) }
         HStack(spacing: stage.px(covers.gap)) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
-                let badge: CoverBadge? = app.id == running ? .running : index == 0 && app.id == last ? .lastPlayed : nil
+                let badge = coverBadge(app, index: index)
                 FocusItem(
                     id: GameLibrary.id(app), model: focus, moves: LibraryWrap.moves(index: index, ids: keys),
                     menu: { actions.gameMenu(hostID: hostID, app: app) },
@@ -1270,12 +1285,13 @@ private struct LibraryCovers: View, Equatable {
                     clickCue: offersChoices(app) ? nil : .select,
                     action: { actions.activate(hostID: hostID, app: app, focus: focus) }
                 ) { isFocused in
-                    Cover(hostID: hostID, app: app, wide: index == 0, focused: isFocused, menuOpen: menuOpen, badge: badge,
-                          marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers)
+                    slot(app, index: index, badge: badge, focused: isFocused)
                 }
                 // Touch: a first tap only focuses the cover (its hero, info and chips follow), a tap on the focused one starts
                 // or resumes it, as a settings row's; a tap meant to look at a game never launches it
                 .focusingOnFirstTap()
+                // Its place in the row's content, from the row's own layout: no geometry reader per cover (``focusPlace``)
+                .environment(\.focusPlace, place(index))
                 // The cover dissolves in the row's faded edges through a mirror of its own (``Cover``), so its focus look never
                 // sits in an effect layer
                 .environment(\.dissolveMirrored, true)
@@ -1294,6 +1310,40 @@ private struct LibraryCovers: View, Equatable {
 
     /// The restoring focus group of the covers (``FocusModel/restoreFocus(in:items:)``).
     static let group = "library-covers"
+
+    /// Covers drawn either side of the ones the viewport shows: ready before they scroll in.
+    static let drawnMargin = 3
+
+    /// Cover [index] ([app]), or its empty place when it is far from the viewport (``shown``).
+    @ViewBuilder
+    private func slot(_ app: HostApp, index: Int, badge: CoverBadge?, focused: Bool) -> some View {
+        if drawn(index) {
+            Cover(hostID: hostID, app: app, wide: index == 0, focused: focused, menuOpen: menuOpen, badge: badge,
+                  marks: actions.marks(hostID: hostID, appID: app.id), geometry: covers)
+        } else {
+            let room = place(index)
+            Color.clear.frame(width: room.width, height: room.height)
+        }
+    }
+
+    /// Whether cover [index] is drawn: near the viewport, or focused.
+    private func drawn(_ index: Int) -> Bool {
+        guard let shown, index != focusedIndex else { return true }
+        return index >= shown.lowerBound - Self.drawnMargin && index <= shown.upperBound + Self.drawnMargin
+    }
+
+    /// The badge on [app], the cover at [index]: running, or the last played on the first cover.
+    private func coverBadge(_ app: HostApp, index: Int) -> CoverBadge? {
+        if app.id == running { return .running }
+        return index == 0 && app.id == last ? .lastPlayed : nil
+    }
+
+    /// Cover [index]'s frame in the row's content (points): after the leading room, at its start in the row, below the
+    /// vertical room; the first cover is the wide one.
+    private func place(_ index: Int) -> CGRect {
+        CGRect(x: start + stage.px(covers.itemStart(index)), y: pad,
+               width: stage.px(index == 0 ? covers.wide : covers.tile), height: stage.px(covers.height))
+    }
 }
 
 /// The focused game's logo or title and the info row under it (`GameInfo` of DELOS for Android).

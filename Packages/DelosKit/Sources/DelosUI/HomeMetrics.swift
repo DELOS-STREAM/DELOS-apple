@@ -35,6 +35,19 @@ struct CoverGeometry: Equatable {
         index == 0 ? 0 : wide + gap + Double(index - 1) * (tile + gap)
     }
 
+    /// The cover at [x] stage pixels from the first cover's start (the gap after a cover counts as its own).
+    func index(at x: Double) -> Int {
+        x < wide + gap ? 0 : 1 + Int((x - wide - gap) / (tile + gap))
+    }
+
+    /// The covers of [count] that a viewport [width] stage pixels wide shows at least partly when it starts [offset] stage
+    /// pixels past the first cover's start.
+    func shown(offset: Double, width: Double, count: Int) -> ClosedRange<Int> {
+        let last = max(count - 1, 0)
+        let from = min(index(at: max(offset, 0)), last)
+        return from...max(from, min(index(at: max(offset + width, 0)), last))
+    }
+
     static let standard = CoverGeometry(scale: 1, start: 150)
 }
 

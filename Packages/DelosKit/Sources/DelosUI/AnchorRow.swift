@@ -46,12 +46,13 @@ final class RowAnchor {
     /// Points the running focus glide still has to go (forward positive): where the row comes to rest, relative to where it is.
     var remaining: Double { glide.remaining }
 
-    /// What the row still glided and how many steps it had taken at each item's last layout (Android `focusEffects`' laidRest /
-    /// laidStep), by focus id.
-    private(set) var laid: [AnyHashable: (rest: Double, steps: Int)] = [:]
+    /// The coordinate space of the row's content (``View/anchoredRowContent(_:)``): its items report their frames in it, which a
+    /// scroll does not change, so a glide costs no work per item and frame (#102: 64 covers each reporting a global frame on
+    /// every frame of a glide took the Mac's whole main thread).
+    let space = UUID()
 
-    /// Item [id] was laid out now.
-    func laidOut(_ id: AnyHashable) { laid[id] = (remaining, steps) }
+    /// Where the row's content starts, global points: an item's global frame is its frame in ``space`` moved by this.
+    var origin = CGPoint.zero
 
     /// Brings the item that starts at [x] (points from the content's start) to the anchor; with [reduced] at once. A drag,
     /// a fling or the wheel takes over and ends the glide (``ScrollGlide``).
@@ -73,10 +74,73 @@ extension EnvironmentValues {
     @Entry var anchoredRow: RowAnchor?
 }
 
+/// An anchored row's scroll position, held apart from the screen that owns the row: the glide sets it on every frame, and it
+/// is the state of the row's own small host view, so a glide does not run the whole screen's body once per refresh (#102: on
+/// the Mac at 144 Hz the dashboard re-ran its title, info, ratings and facts 144 times a second and the moving row stuttered
+/// while a focus step that did not scroll stayed smooth). An observable model in its place hung: the scroll view writes its
+/// position back while it updates, and an observed write invalidates the host inside that update.
+@MainActor
+final class RowPosition {
+    let initial: ScrollPosition
+    /// The host's way to its state, once it appeared.
+    fileprivate var scroll: ((Double) -> Void)?
+    /// A scroll asked for before the host appeared.
+    fileprivate var pending: Double?
+
+    init(_ initial: ScrollPosition) {
+        self.initial = initial
+    }
+
+    /// Scrolls the row to [x] points from the content's start, in the current transaction (an animation around the call
+    /// animates it).
+    func scrollTo(x: Double) {
+        if let scroll { scroll(x) } else { pending = x }
+    }
+}
+
 extension View {
-    /// The anchored row of [row]: its items open a long-pressed menu where they come to rest, and [row] moves the scroll view.
-    func anchoredRow(_ row: RowAnchor, position: Binding<ScrollPosition>) -> some View {
-        scrollGlide(row.glide, axis: .horizontal, position: position)
+    /// The anchored row of [row]: its items open a long-pressed menu where they come to rest, and [row] moves the scroll view
+    /// to [position]. Its content inside the scroll view carries ``anchoredRowContent(_:)``.
+    func anchoredRow(_ row: RowAnchor, position: RowPosition) -> some View {
+        AnchoredRowHost(content: self, row: row, position: position)
+    }
+
+    /// The content of anchored row [row], inside its scroll view: the coordinate space its items' frames are in, and where it is.
+    func anchoredRowContent(_ row: RowAnchor) -> some View {
+        coordinateSpace(.named(row.space))
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { row.origin = $0 }
+            .nativeScroll(row.glide)
+    }
+}
+
+/// The view that owns an anchored row's scroll position (``RowPosition``): a glide frame re-runs this body alone.
+private struct AnchoredRowHost<Content: View>: View {
+    let content: Content
+    let row: RowAnchor
+    let position: RowPosition
+    @State private var value: ScrollPosition
+
+    init(content: Content, row: RowAnchor, position: RowPosition) {
+        self.content = content
+        self.row = row
+        self.position = position
+        _value = State(initialValue: position.initial)
+    }
+
+    var body: some View {
+        content
+            .scrollGlide(row.glide, axis: .horizontal, position: $value)
             .environment(\.anchoredRow, row)
+            .onAppear {
+                let value = $value
+                position.scroll = { x in value.wrappedValue.scrollTo(x: x) }
+                if let x = position.pending {
+                    position.pending = nil
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) { value.wrappedValue.scrollTo(x: x) }
+                }
+            }
+            .onDisappear { position.scroll = nil }
     }
 }
