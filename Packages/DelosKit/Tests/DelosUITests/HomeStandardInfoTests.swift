@@ -88,9 +88,12 @@ import Testing
                 if t.details == H.detailsWidth { capped += 1 }
             }
         }
-        // The iPad Pro 13 at a smaller interface size has more room than the column: its card keeps the prototype's width
+        // The iPad Pro 13 at a smaller interface size has more room than the column: its card keeps the prototype's width and the left
+        // column takes the rest, columnsGap from it (owner, 2026-12-21)
         let pro = TestPanels.iPadPro13.stage(0.8)
-        #expect(H.tablet(stageWidth: pro.width, stageHeight: pro.height, safeTop: pro.safe.top, safeBottom: pro.safe.bottom)?.details == H.detailsWidth)
+        let wide = H.tablet(stageWidth: pro.width, stageHeight: pro.height, safeTop: pro.safe.top, safeBottom: pro.safe.bottom)
+        #expect(wide?.details == H.detailsWidth)
+        #expect(wide.map { close($0.column, pro.width - 2 * H.side - H.columnsGap - $0.details) } == true)
         #expect(capped >= 1)
     }
 

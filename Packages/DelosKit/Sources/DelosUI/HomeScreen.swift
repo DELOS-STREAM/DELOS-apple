@@ -96,8 +96,9 @@ struct HomeLayout: Equatable {
     static let aboutSize = 26.0
     static let aboutLine = aboutSize * 1.5
     static let aboutLines = 3
-    /// Tablet (A): the left column is this share of the room between the sides, at most ``columnMax``, ``columnsGap`` from the
-    /// right one.
+    /// Tablet (A): the right column's width comes from this share of the room between the sides (at most ``columnMax``); the left
+    /// column then takes all the room beside it, ``columnsGap`` from it, so on a wider stage the info row's badges and the
+    /// description get the room instead of an empty gap (owner, 2026-12-21; HomeStandardInfo.kt `tablet`).
     static let columnShare = 0.58
     static let columnMax = 1240.0
     static let columnsGap = 96.0
@@ -146,8 +147,9 @@ struct HomeLayout: Equatable {
         guard RoomShare.tablet(compact: false, areaHeight: area.height) else { return nil }
         let scale = RoomShare.of(stageWidth: stageWidth, areaHeight: area.height, cap: RoomShare.coverCap)
         let band = ringTop(stageHeight: stageHeight, safeBottom: safeBottom, scale: scale) - infoRingGap - area.top
-        let column = min(columnMax, (stageWidth - 2 * side) * columnShare)
-        let details = min(detailsWidth, stageWidth - 2 * side - column - columnsGap)
+        let room = stageWidth - 2 * side
+        let details = min(detailsWidth, room - min(columnMax, room * columnShare) - columnsGap)
+        let column = room - columnsGap - details
         for lines in stride(from: aboutLines, through: 1, by: -1) {
             let box = min(titleBoxMax, band - 2 * tabletGap - HomeCompact.blockHeight - Double(lines) * aboutLine)
             if box >= titleNeed - 0.01 {
