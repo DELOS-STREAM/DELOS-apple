@@ -120,6 +120,13 @@ enum WayOut: Sendable, Hashable {
 /// How the input opens the stream menu (`TutorialPlan.kt:278`): the try's [glyphs] (alternatives of chords), the lesson's [body] ([arg]
 /// formats it and [action]), the first stream's hint ([hint]), the stream menu buttons ([chord], held together and let go), whether Back is how
 /// ([backIsAction]: a remote's Back, a handheld's key, a phone's gesture) and a sentence appended to the body ([extra]).
+enum TutorialChord {
+    /// `TutorialScreen.kt` handles the completion against the lesson at release, not the page that installed the listener.
+    static func opensStream(lesson: LessonId?, control: StreamControl?, success: Bool) -> Bool {
+        lesson == .stream && control?.chord.isEmpty == false && !success
+    }
+}
+
 struct StreamControl: Sendable, Hashable {
     let glyphs: [[HintButton]]
     let body: String

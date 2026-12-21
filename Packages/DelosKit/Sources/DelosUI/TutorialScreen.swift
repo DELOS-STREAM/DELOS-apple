@@ -131,8 +131,8 @@ struct TutorialScreen: View {
             buttons.onKeyboardMenu = {
                 if flow.lessonId == .stream && flow.input == .keyboard && !flow.lesson.success { openStream() } else { wrong() }
             }
-            buttons.onShortcut = {
-                if flow.lessonId == .stream, flow.control?.chord.isEmpty == false, !flow.lesson.success { openStream() }
+            buttons.onShortcut = { [flow] in
+                if TutorialChord.opensStream(lesson: flow.lessonId, control: flow.control, success: flow.lesson.success) { openStream() }
             }
             buttons.start()
             arrive()
