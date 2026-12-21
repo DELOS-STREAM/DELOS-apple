@@ -407,8 +407,12 @@ enum NewestWinsModel {
         #expect(summary.shownPerSecond.allSatisfy { $0 >= 119 })
         if pacing == .phaseLock {
             #expect(summary.glassPercentile(0.5) < model.glassPercentile(0.5) - 0.002)
+        } else if pacing == .balanced {
+            // The one-frame slack already recovers callback jitter; the late latch still reaches the glass earlier.
+            #expect(summary.glassPercentile(0.5) < model.glassPercentile(0.5))
+            #expect(summary.meanShown >= model.meanShown)
         } else {
-            // Balanced or Lowest latency choosing the newest frame at the callback skips and repeats frames (DELOS-apple #9)
+            // Lowest latency choosing the newest frame at the callback skips and repeats frames (DELOS-apple #9).
             #expect(summary.meanShown > model.meanShown + 5)
         }
     }
@@ -437,8 +441,11 @@ enum NewestWinsModel {
         print(before.row("\(label), before the fix") + ", skipped callbacks \(stranded.skippedCallbacks)")
         print(after.row("\(label), now"))
         print(legacy.row("\(label), Balanced before #173"))
-        #expect(before.dropped >= 60, "the model shows the iPad's drops before the fix")
         #expect(stranded.skippedCallbacks > 0)
+        if pacing == .lowestLatency {
+            #expect(before.dropped >= 60, "without cadence slack the model shows the iPad's original drops")
+        }
+        #expect(after.dropped <= before.dropped)
         #expect(after.dropped <= legacy.dropped)
         #expect(after.glassPercentile(0.5) < legacy.glassPercentile(0.5))
     }
