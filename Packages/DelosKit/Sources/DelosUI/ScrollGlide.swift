@@ -181,7 +181,7 @@ final class ScrollGlide: NSObject {
         #else
         let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
         #endif
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.preferredFrameRateRange = .fullDisplay
         link.add(to: .main, forMode: .common)
         self.link = link
     }
