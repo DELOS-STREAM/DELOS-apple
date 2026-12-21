@@ -79,6 +79,8 @@ struct TutorialLessonPage<Content: View>: View {
     let count: Int
     /// What the lesson's element needs on the lit stage (``LessonSize/need(_:)``).
     var scene: SceneNeed?
+    /// Glass inside the scene must see the covers below it rather than the stage's clip.
+    var sceneHasGlass = false
     /// Continue shows under the text (rule 1, no dead end).
     var continueShown = false
     /// Every step's glyphs, action and step label: the try pill of each is measured, so the page never moves between steps.
@@ -216,7 +218,7 @@ struct TutorialLessonPage<Content: View>: View {
     /// The lit stage; its element takes [fit]'s scale itself (``EnvironmentValues/lessonFit``); without the try pill the success shows on the stage.
     private func lit(_ fit: LessonFit) -> some View {
         let p = Motion.easeSpring(min(max((entrance * 1100 - 120) / 760, 0), 1))
-        return TutorialStageCard(success: success) {
+        return TutorialStageCard(success: success, clipsContent: !sceneHasGlass) {
             ZStack(alignment: .bottom) {
                 content().frame(maxWidth: .infinity, maxHeight: .infinity)
                 if !fit.pill && success {
@@ -266,6 +268,7 @@ private struct TutorialContinueLine: View {
 /// the main color under the element, green for a moment once the lesson is done.
 private struct TutorialStageCard<Content: View>: View {
     let success: Bool
+    let clipsContent: Bool
     @ViewBuilder let content: () -> Content
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
@@ -274,10 +277,8 @@ private struct TutorialStageCard<Content: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: stage.px(44), style: .continuous)
         ZStack {
-            // The glass is never clipped: Liquid Glass under a clip renders as a flat grey plate (the backdrop unseen); the pool
-            // and the scene are clipped on their own
+            // Liquid Glass under an ancestor clip cannot sample its backdrop.
             GlassShape(shape, tint: colors.surface.opacity(0.55), role: .panel)
-            ZStack {
             TimelineView(.animation(paused: reduced)) { timeline in
                 let period = StreamDockLayout.breathe * 2 / 1000
                 let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period * 2) / period
@@ -294,10 +295,14 @@ private struct TutorialStageCard<Content: View>: View {
                         endRadius: min(size.width, size.height) * 0.55))
                 }
             }
-            .allowsHitTesting(false)
-            content().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
             .clipShape(shape)
+            .allowsHitTesting(false)
+            if clipsContent {
+                content().frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(shape)
+            } else {
+                // The Game info card sits over the covers; their row already clips itself.
+                content().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
         .overlay(shape.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
         .animation(.easeOut(duration: 0.4), value: success)

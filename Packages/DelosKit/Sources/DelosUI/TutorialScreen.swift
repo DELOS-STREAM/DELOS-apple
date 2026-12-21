@@ -465,7 +465,7 @@ struct TutorialScreen: View {
         return TutorialLessonPage(
             kicker: L("tutorial_step", L(lesson.group), index + 1, count), title: L(text.title), text: body, action: action(shown),
             glyphs: shown.glyphs, step: stepLabel(state.step), success: state.success, position: index, count: count,
-            scene: LessonSize.need(lesson), continueShown: state.continueShown,
+            scene: LessonSize.need(lesson), sceneHasGlass: lesson == .info, continueShown: state.continueShown,
             fitActions: text.steps.enumerated().map { (glyphs: $1.glyphs, action: action($1), step: stepLabel($0)) },
             onTryPill: { flow.tryPill = $0 }
         ) {
