@@ -2,6 +2,7 @@ import Combine
 import DelosCore
 import DelosData
 import DelosInput
+import DelosMedia
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -31,7 +32,7 @@ struct DebugInfoScreen: View {
     @State private var report: DiagnosticReport?
     @State private var reportRun = 0
     @State private var displays = DisplayFacts.all()
-    @State private var rendererPreference = DebugRendererPreference.read()
+    @State private var rendererPreference = RendererChoice.read()
     @State private var rendererPopup: RowPopupState?
     @State private var rendererRowFrame = CGRect.zero
     private static let rendererSpace = "debug-info-renderer"
@@ -211,7 +212,7 @@ struct DebugInfoScreen: View {
             return
         }
         switch row.id {
-        case DebugRendererPreference.rowID:
+        case RendererChoice.rowID:
             feedback?.play(.open)
             rendererPopup = RowPopupState.open(row.settingRow) { _ in }
         case "diag_report": reportNow(.upload)
@@ -229,7 +230,7 @@ struct DebugInfoScreen: View {
     }
 
     private func pickRenderer(_ index: Int) {
-        let options = DebugRendererPreference.allCases
+        let options = RendererChoice.allCases
         guard options.indices.contains(index) else { return }
         let preference = options[index]
         preference.store()
@@ -329,7 +330,7 @@ struct DebugInfoScreen: View {
     }
 
     private func tapped(_ row: DebugRow, wasFocused: Bool) {
-        switch RowTouch.of(row.value, wasFocused: wasFocused, enabled: row.enabled, canPopup: row.id == DebugRendererPreference.rowID) {
+        switch RowTouch.of(row.value, wasFocused: wasFocused, enabled: row.enabled, canPopup: row.id == RendererChoice.rowID) {
         case .focusOnly: feedback?.play(.move)
         case .pick: activate(row)
         case .activate:
@@ -423,9 +424,9 @@ struct DebugInfoScreen: View {
                     .id(row.id)
                     .reportsRowFrame(row.id)
                     .onGeometryChange(for: CGRect.self) { proxy in
-                        row.id == DebugRendererPreference.rowID ? proxy.frame(in: .named(Self.rendererSpace)) : .zero
+                        row.id == RendererChoice.rowID ? proxy.frame(in: .named(Self.rendererSpace)) : .zero
                     } action: { frame in
-                        if row.id == DebugRendererPreference.rowID { rendererRowFrame = frame }
+                        if row.id == RendererChoice.rowID { rendererRowFrame = frame }
                     }
                 }
             }

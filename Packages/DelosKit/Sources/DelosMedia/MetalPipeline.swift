@@ -1245,11 +1245,11 @@ final class MetalPipeline: @unchecked Sendable {
     // MARK: Counters
 
     /// The cumulative counters and the windows that close with this reading (the queue's peak, the render latency, the
-    /// Sharpen only cost).
-    func counters() -> VideoPresentationCounters {
+    /// Sharpen only cost). `closingWindows` false: the cumulative counters alone, the windows stay open (the Release log
+    /// reads them beside the statistics overlay, ``StreamVideoLog``).
+    func counters(closingWindows: Bool = true) -> VideoPresentationCounters {
         state.withLock { s in
             let queue = s.queue.counters
-            defer { s.queue.resetPeak() }
             var counters = VideoPresentationCounters(
                 totalFrames: s.presentation.shown + s.presentation.dropped + queue.dropped,
                 droppedFrames: s.presentation.dropped + queue.dropped,
@@ -1257,14 +1257,16 @@ final class MetalPipeline: @unchecked Sendable {
                 accumulatedDecodeSeconds: s.decodeSeconds, refreshes: queue.refreshes,
                 repeatedRefreshes: queue.repeatedRefreshes, waitingSum: queue.waitingSum, peakWaiting: queue.peakWaiting,
                 lateRefreshes: s.lateRefreshes)
-            counters.onePercentLowFPS = s.frameTimes.onePercentLowFPS
             counters.generatedFrames = s.presentation.generated
             counters.frameGeneration = s.frameGeneration.enabled
             counters.pictures = s.tide.pictures
-            counters.renderLatency = s.renderLatency.summarize()
             counters.vrr = s.vrr
             counters.client = s.client
             counters.gpuBusySkipped = s.gpuBusySkipped
+            guard closingWindows else { return counters }
+            s.queue.resetPeak()
+            counters.onePercentLowFPS = s.frameTimes.onePercentLowFPS
+            counters.renderLatency = s.renderLatency.summarize()
             if s.frameGeneration.enabled, s.generation.count > 0 {
                 counters.generationMilliseconds = s.generation.seconds * 1000 / Double(s.generation.count)
             }

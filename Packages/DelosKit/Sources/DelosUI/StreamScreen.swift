@@ -214,6 +214,8 @@ struct StreamScreen: View {
             #endif
         }
         controller.presentedFrames = { await renderer.presentationCounters()?.totalFrames ?? 0 }
+        // The Release log's video readings every 10 s (DELOS-apple#103), without closing the overlay's windows
+        StreamVideoLog.standard.start { await renderer.cumulativeCounters() }
         controller.playCue = { [layers] cue in layers?.feedback?.play(cue) }
         controller.rumbleConfiguration = settings.rumble
         controller.videoScaleMode = options.scaleMode
@@ -330,6 +332,7 @@ struct StreamScreen: View {
         controller?.restoreBrightness()
         if let controller { ExternalDisplays.shared.streamEnded(controller) }
         IdleTimer.disabled = false
+        StreamVideoLog.standard.stop()
         if let shutdownID { StreamShutdown.shared.unregister(shutdownID) }
         shutdownID = nil
         if let benchmarkHold { GpuFitRunner.shared.gate.streamEnded(benchmarkHold) }

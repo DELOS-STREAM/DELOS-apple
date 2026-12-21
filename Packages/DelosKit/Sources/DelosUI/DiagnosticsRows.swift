@@ -1,10 +1,9 @@
 import DelosMedia
 import Foundation
 
-/// The Debug info override. Automatic means the stream uses its normal renderer selection.
-enum DebugRendererPreference: String, CaseIterable {
-    case automatic, metal, layer
-
+/// The Debug info screen's renderer row: the override of ``RendererChoice`` (automatic removes it), applied at the next
+/// stream, in every build so a tester can compare (DELOS-apple#103).
+extension RendererChoice {
     static let rowID = "video_renderer"
 
     var label: String {
@@ -16,18 +15,14 @@ enum DebugRendererPreference: String, CaseIterable {
     }
 
     static func read(from defaults: UserDefaults = .standard) -> Self {
-        switch RendererChoice(switchValue: defaults.string(forKey: RendererChoice.defaultsKey)) {
-        case .metal: .metal
-        case .layer: .layer
-        case nil: .automatic
-        }
+        RendererChoice(switchValue: defaults.string(forKey: defaultsKey)) ?? .automatic
     }
 
     func store(in defaults: UserDefaults = .standard) {
         if self == .automatic {
-            defaults.removeObject(forKey: RendererChoice.defaultsKey)
+            defaults.removeObject(forKey: Self.defaultsKey)
         } else {
-            defaults.set(rawValue, forKey: RendererChoice.defaultsKey)
+            defaults.set(rawValue, forKey: Self.defaultsKey)
         }
     }
 

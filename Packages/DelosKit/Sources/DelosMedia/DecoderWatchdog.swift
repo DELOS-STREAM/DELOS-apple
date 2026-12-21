@@ -104,6 +104,7 @@ public final class WatchdogVideoRenderer: VideoRenderer {
     // the core's video thread.
     public var name: String { renderer.name }
     public func presentationCounters() async -> VideoPresentationCounters? { await renderer.presentationCounters() }
+    public func cumulativeCounters() async -> VideoPresentationCounters? { await renderer.cumulativeCounters() }
     public func screenshotBuffer() -> CVPixelBuffer? { renderer.screenshotBuffer() }
     @MainActor public var hostLayer: CALayer { renderer.hostLayer }
     @MainActor public func resize(to bounds: CGRect, scale: CGFloat) { renderer.resize(to: bounds, scale: scale) }

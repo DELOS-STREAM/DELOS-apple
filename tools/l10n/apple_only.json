@@ -622,5 +622,65 @@
     "pt-BR": "Consulta o github.com sobre a versão mais recente do DELOS a cada início e a cada 15 minutos enquanto o DELOS está aberto (nunca durante um stream), e a oferece aqui. O GitHub vê o endereço IP deste dispositivo; nada mais é enviado. Desativado: nenhuma solicitação.",
     "uk": "Під час кожного запуску й кожні 15 хвилин, поки DELOS відкрито (ніколи під час стриму), запитує github.com про останню версію DELOS і пропонує її тут. GitHub бачить IP-адресу цього пристрою, більше нічого не надсилається. Вимкнено: жодних запитів.",
     "zh-Hans": "每次启动时，以及 DELOS 打开期间每 15 分钟（串流时除外）向 github.com 询问 DELOS 的最新版本，并在这里提示。GitHub 能看到这台设备的 IP 地址，不会发送其他任何内容。关闭：完全不发出请求。"
+  },
+  "debug_video_renderer_label": {
+    "en": "Video renderer",
+    "cs": "Vykreslování videa",
+    "de": "Video-Renderer",
+    "es": "Renderizador de vídeo",
+    "fr": "Moteur de rendu vidéo",
+    "ja": "映像レンダラー",
+    "ko": "비디오 렌더러",
+    "pt-BR": "Renderizador de vídeo",
+    "uk": "Рендерер відео",
+    "zh-Hans": "视频渲染器"
+  },
+  "debug_video_renderer_automatic": {
+    "en": "Automatic",
+    "cs": "Automaticky",
+    "de": "Automatisch",
+    "es": "Automático",
+    "fr": "Automatique",
+    "ja": "自動",
+    "ko": "자동",
+    "pt-BR": "Automático",
+    "uk": "Автоматично",
+    "zh-Hans": "自动"
+  },
+  "debug_video_renderer_metal": {
+    "en": "Metal",
+    "cs": "Metal",
+    "de": "Metal",
+    "es": "Metal",
+    "fr": "Metal",
+    "ja": "Metal",
+    "ko": "Metal",
+    "pt-BR": "Metal",
+    "uk": "Metal",
+    "zh-Hans": "Metal"
+  },
+  "debug_video_renderer_layer": {
+    "en": "Display layer",
+    "cs": "Zobrazovací vrstva",
+    "de": "Anzeigeebene",
+    "es": "Capa de visualización",
+    "fr": "Couche d’affichage",
+    "ja": "表示レイヤー",
+    "ko": "디스플레이 레이어",
+    "pt-BR": "Camada de exibição",
+    "uk": "Шар відображення",
+    "zh-Hans": "显示图层"
+  },
+  "debug_video_renderer_help": {
+    "en": "Applies at the next stream.",
+    "cs": "Změna se projeví při příštím streamu.",
+    "de": "Die Änderung gilt ab dem nächsten Stream.",
+    "es": "Se aplica en la próxima sesión de streaming.",
+    "fr": "S’applique à la prochaine session de streaming.",
+    "ja": "次回のストリーミングから適用されます。",
+    "ko": "다음 스트리밍 세션부터 적용됩니다.",
+    "pt-BR": "Aplica-se à próxima sessão de streaming.",
+    "uk": "Застосовується з наступного сеансу трансляції.",
+    "zh-Hans": "从下次串流开始生效。"
   }
 }

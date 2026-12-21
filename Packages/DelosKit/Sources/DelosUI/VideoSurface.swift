@@ -331,8 +331,6 @@ final class VideoHostView: UIView {
         followScene()
         applyPictureInPicture()
         #endif
-        refreshLink?.invalidate()
-        refreshLink = nil
         #if os(tvOS)
         observeModeSwitches(window != nil)
         #endif
@@ -343,6 +341,9 @@ final class VideoHostView: UIView {
     /// the plan's rate, the TV's criteria on tvOS when `applyingCriteria`, the layout and ``onDisplay``. The plan is
     /// made before tvOS switches the TV's mode, so the end of a switch plans the display again (``scheduleReplan()``).
     private func attachToScreen(applyingCriteria: Bool) {
+        // A plan made again replaces the link of the one before
+        refreshLink?.invalidate()
+        refreshLink = nil
         guard let screen = window?.windowScene?.screen else {
             renderer.detached()
             return
@@ -355,6 +356,9 @@ final class VideoHostView: UIView {
         let display = StreamDisplay.describe(screen, external: external)
         let plan = renderer.attached(to: display)
         StreamPerf.standard?.note(plan.perfText(on: display))
+        StreamVideoLog.standard.plan(
+            plan.perfText(on: display), nativeSize: screen.nativeBounds.size, nativeScale: screen.nativeScale,
+            maximumFramesPerSecond: screen.maximumFramesPerSecond)
         let link = CADisplayLink(target: self, selector: #selector(refreshTick))
         link.preferredFrameRateRange = plan.frameRateRange
         link.add(to: .main, forMode: .common)
@@ -705,6 +709,9 @@ final class VideoHostView: NSView {
         let display = StreamDisplay.describe(screen)
         let plan = renderer.attached(to: display)
         StreamPerf.standard?.note(plan.perfText(on: display))
+        StreamVideoLog.standard.plan(
+            plan.perfText(on: display), nativeSize: PanelScale.pixels(screen), nativeScale: CGFloat(PanelScale.of(screen)),
+            maximumFramesPerSecond: screen.maximumFramesPerSecond)
         StreamDisplay.applyMode(plan, on: screen)
         let link = displayLink(target: self, selector: #selector(refreshTick))
         link.preferredFrameRateRange = plan.frameRateRange

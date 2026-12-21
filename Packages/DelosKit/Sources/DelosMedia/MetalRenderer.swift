@@ -85,9 +85,22 @@ public final class MetalRenderer: VideoRenderer {
         layer.presentsWithTransaction = false
         layer.backgroundColor = CGColor(gray: 0, alpha: 1)
         layer.colorspace = CGColorSpace(name: ColorConversion().layerColorSpaceName)
-        // A stream whose colours differ from the default (BT.2020, HDR) retags the layer at its first picture
-        let retag = LayerRetagger(layer)
-        pipeline.observeConversion { conversion, hdr in retag.apply(conversion, hdr: hdr) }
+        if let sink {
+            // The video layer shows the decoded format: the Release log says which one, once per change
+            let name = name
+            pipeline.observeConversion { conversion, _ in
+                DispatchQueue.main.async {
+                    StreamVideoLog.standard.layer(
+                        renderer: name, pixelFormat: "decoded \(conversion.bitDepth)-bit",
+                        drawableSize: sink.pixelSize.map { CGSize(width: $0.width, height: $0.height) } ?? .zero,
+                        colorSpace: conversion.layerColorSpaceName as String)
+                }
+            }
+        } else {
+            // A stream whose colours differ from the default (BT.2020, HDR) retags the layer at its first picture
+            let retag = LayerRetagger(layer)
+            pipeline.observeConversion { conversion, hdr in retag.apply(conversion, hdr: hdr) }
+        }
     }
 
     deinit {
@@ -120,6 +133,10 @@ public final class MetalRenderer: VideoRenderer {
 
     public func presentationCounters() async -> VideoPresentationCounters? {
         pipeline.counters()
+    }
+
+    public func cumulativeCounters() async -> VideoPresentationCounters? {
+        pipeline.counters(closingWindows: false)
     }
 
     public var abFrames: AbFrames? { pipeline.abFrames }
@@ -294,7 +311,21 @@ final class LayerRetagger: @unchecked Sendable {
 
     func apply(_ conversion: ColorConversion, hdr: HDRPictureInfo?) {
         DispatchQueue.main.async { [self] in
-            if let layer { Self.configure(layer, conversion: conversion, hdr: hdr) }
+            guard let layer else { return }
+            Self.configure(layer, conversion: conversion, hdr: hdr)
+            StreamVideoLog.standard.layer(
+                renderer: "VideoToolbox + Metal", pixelFormat: Self.formatName(layer.pixelFormat), drawableSize: layer.drawableSize,
+                colorSpace: layer.colorspace?.name as String?)
+        }
+    }
+
+    /// The drawable formats' names for the Release log.
+    static func formatName(_ format: MTLPixelFormat) -> String {
+        switch format {
+        case .bgra8Unorm: "bgra8Unorm"
+        case .bgr10a2Unorm: "bgr10a2Unorm"
+        case .rgba16Float: "rgba16Float"
+        default: "\(format.rawValue)"
         }
     }
 

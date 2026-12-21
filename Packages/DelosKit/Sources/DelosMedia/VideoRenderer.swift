@@ -24,6 +24,9 @@ public protocol VideoRenderer: Sendable {
     func flush()
     /// The renderer's cumulative frame counters; nil when it has none yet.
     func presentationCounters() async -> VideoPresentationCounters?
+    /// The cumulative counters alone, without closing the windows ``presentationCounters()`` closes for the statistics
+    /// overlay (the Release log's readings, ``StreamVideoLog``).
+    func cumulativeCounters() async -> VideoPresentationCounters?
     /// A decoded game picture at its native size, without overlays or view scaling.
     func screenshotBuffer() -> CVPixelBuffer?
 
@@ -97,6 +100,11 @@ extension VideoRenderer {
     public func setFrameGeneration(_ settings: FrameGenerationSettings) {}
     public var frameBudget: FrameBudgetTally { FrameBudgetTally() }
     public var abFrames: AbFrames? { nil }
+}
+
+extension VideoRenderer {
+    /// A renderer whose counters close no windows reads them as they are.
+    public func cumulativeCounters() async -> VideoPresentationCounters? { await presentationCounters() }
 }
 
 /// Renders through an `AVSampleBufferDisplayLayer`; a view hosts ``layer`` (on the main actor), while frames go to its

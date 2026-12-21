@@ -154,6 +154,11 @@ public final class PictureInPictureVideo: VideoRenderer {
         return await main.presentationCounters()
     }
 
+    public func cumulativeCounters() async -> VideoPresentationCounters? {
+        if route.withLock({ $0.target }) == .pictureInPicture, !sharesLayer { return await source.cumulativeCounters() }
+        return await main.cumulativeCounters()
+    }
+
     @MainActor public var hostLayer: CALayer { main.hostLayer }
 
     @MainActor public func resize(to bounds: CGRect, scale: CGFloat) {
