@@ -135,7 +135,9 @@ struct NativeHDRChip: View {
 
 /// The badges of the info row in one line: the facts, a thin divider, the tag pills; 12 px apart, the divider 16 px
 /// from each side. When they do not fit in the room they scroll back and forth in it, the edge with badges behind it
-/// fading (the fade glides with them).
+/// fading (the fade glides with them). The bounce is a function of the ambient clock (``BadgeBounce``), not an endless
+/// SwiftUI animation: that one moved the strip's layout at the display's full rate and remade every badge, its text and
+/// its glass on every refresh (a 144 Hz TV: ~12,000 text updates a second at rest; DELOS-apple#102).
 struct BadgeStrip<Facts: View, Tags: View>: View {
     let hasFacts: Bool
     let hasTags: Bool
@@ -146,7 +148,6 @@ struct BadgeStrip<Facts: View, Tags: View>: View {
     @Environment(\.reducedMotion) private var reduceMotion
     @State private var content = 0.0
     @State private var room = 0.0
-    @State private var shifted = false
 
     private var overflow: Double { max(content - room, 0) }
 
@@ -165,35 +166,44 @@ struct BadgeStrip<Facts: View, Tags: View>: View {
         }
         .fixedSize()
         .onGeometryChange(for: Double.self) { $0.size.width } action: { content = $0 }
-        .offset(x: shifted ? -overflow : 0)
-        // minWidth 0: without it the frame's minimum is the fixed-size badges' own width, so the strip grew to them, measured no
-        // overflow and ran to the screen's edge without its fade or its motion (owner's iPhone, Home variant B, 2026-12-16)
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { room = $0 }
-        // MarqueeContent's fade (FADE_START 28, FADE_END 36), cut at the strip's own ends like its `clipToBounds`; its badges' glass
-        // is the flat tint there (EdgeFadeMask)
-        .modifier(EdgeFadeMask(
-            hiddenStart: shifted ? overflow : 0, hiddenEnd: shifted ? 0 : overflow, axis: .horizontal,
-            start: FadeEdge(solid: stage.px(28)), end: FadeEdge(solid: stage.px(36)), outset: stage.px(40)))
-        .task(id: overflow > 0 && !reduceMotion) {
-            shifted = false
-            guard overflow > 0, !reduceMotion else { return }
-            // MarqueeMotion.bounceOffset (MarqueeText.kt:53-68): still 0.7 s, linear to the end at 56 stage px/s, a 0.9 s
-            // pause, back at the same speed, a 0.9 s pause, and again
-            try? await Task.sleep(for: .seconds(SettingsReadingMotion.startDelay))
-            while !Task.isCancelled {
-                let leg = Self.bounceLeg(overflow: overflow, pxPerSecond: Double(stage.px(SettingsReadingMotion.speed)))
-                withAnimation(.linear(duration: leg)) { shifted = true }
-                try? await Task.sleep(for: .seconds(leg + SettingsReadingMotion.loopDelay))
-                guard !Task.isCancelled else { return }
-                withAnimation(.linear(duration: leg)) { shifted = false }
-                try? await Task.sleep(for: .seconds(leg + SettingsReadingMotion.loopDelay))
-            }
-        }
+        .modifier(BadgeBounce(overflow: overflow, moving: overflow > 0 && !reduceMotion) { room = $0 })
     }
+}
 
-    /// How long one way of the bounce takes: [overflow] at [pxPerSecond] (never zero).
-    static func bounceLeg(overflow: Double, pxPerSecond: Double) -> Double {
-        max(overflow / pxPerSecond, 0.001)
+/// The bounce of an overflowing ``BadgeStrip`` (MarqueeMotion.bounceOffset, MarqueeText.kt:53-68): still 0.7 s, linear to the
+/// end at 56 stage px/s, a 0.9 s pause, back at the same speed, a 0.9 s pause, and again
+/// (``SettingsReadingMotion/bounceOffset(elapsed:travel:speed:)``). Each tick of the ambient clock moves the badges by a geometry
+/// effect and the fade with them; the badges themselves are this modifier's content, so a tick neither lays them out nor
+/// remakes their text and glass. Still with reduced motion or when they fit; a new overflow starts over.
+private struct BadgeBounce: ViewModifier {
+    /// Points the badges are wider than their room.
+    let overflow: Double
+    let moving: Bool
+    /// The room's width (points), as laid out.
+    let onRoom: (Double) -> Void
+    @Environment(\.stage) private var stage
+    @State private var started = Date.now
+
+    func body(content: Content) -> some View {
+        TimelineView(.ambient(paused: !moving)) { clock in
+            let shift = moving
+                ? SettingsReadingMotion.bounceOffset(elapsed: clock.date.timeIntervalSince(started), travel: overflow,
+                                                     speed: Double(stage.px(SettingsReadingMotion.speed)))
+                : 0
+            content
+                .offset(x: -shift)
+                // minWidth 0: without it the frame's minimum is the fixed-size badges' own width, so the strip grew to them,
+                // measured no overflow and ran to the screen's edge without its fade or its motion (owner's iPhone, Home
+                // variant B, 2026-12-16)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { onRoom($0) }
+                // MarqueeContent's fade (FADE_START 28, FADE_END 36), cut at the strip's own ends like its `clipToBounds`;
+                // its badges' glass is the flat tint there (EdgeFadeMask)
+                .modifier(EdgeFadeMask(
+                    hiddenStart: shift, hiddenEnd: max(overflow - shift, 0), axis: .horizontal,
+                    start: FadeEdge(solid: stage.px(28)), end: FadeEdge(solid: stage.px(36)), outset: stage.px(40)))
+        }
+        .onChange(of: moving, initial: true) { _, _ in started = .now }
+        .onChange(of: overflow) { _, _ in started = .now }
     }
 }
