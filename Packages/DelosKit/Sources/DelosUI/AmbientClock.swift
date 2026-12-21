@@ -1,3 +1,6 @@
+#if !os(macOS)
+import DelosMedia
+#endif
 import SwiftUI
 
 /// The one clock of the shell's ambient motion (the animated background, the game background's tilt and loop, the focus
