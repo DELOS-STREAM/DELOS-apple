@@ -333,6 +333,16 @@ final class VideoHostView: UIView {
         #endif
         refreshLink?.invalidate()
         refreshLink = nil
+        #if os(tvOS)
+        observeModeSwitches(window != nil)
+        #endif
+        attachToScreen(applyingCriteria: true)
+    }
+
+    /// Plans the stream's display for the screen the view is on and reports it: the renderer's plan, a display link at
+    /// the plan's rate, the TV's criteria on tvOS when `applyingCriteria`, the layout and ``onDisplay``. The plan is
+    /// made before tvOS switches the TV's mode, so the end of a switch plans the display again (``scheduleReplan()``).
+    private func attachToScreen(applyingCriteria: Bool) {
         guard let screen = window?.windowScene?.screen else {
             renderer.detached()
             return
@@ -350,7 +360,9 @@ final class VideoHostView: UIView {
         link.add(to: .main, forMode: .common)
         refreshLink = link
         #if os(tvOS)
-        if let window { StreamDisplay.applyCriteria(plan, width: display.currentMode.width, height: display.currentMode.height, to: window) }
+        if applyingCriteria, let window {
+            StreamDisplay.applyCriteria(plan, width: display.currentMode.width, height: display.currentMode.height, to: window)
+        }
         #endif
         // The window's scale is known now
         setNeedsLayout()
@@ -362,6 +374,47 @@ final class VideoHostView: UIView {
         // Not inside the view update that added this view
         Task { @MainActor [onDisplay] in onDisplay(info) }
     }
+
+    #if os(tvOS)
+    /// Tokens of the TV's mode-switch notifications, removed when the view leaves its window.
+    private var modeSwitchObservers: [NSObjectProtocol] = []
+    /// A replan is already scheduled for the next turn of the main actor, so both notifications of one switch plan once.
+    private var pendingReplan = false
+
+    /// Watches the end of the TV's mode switch: the display is planned before tvOS switches the TV (``attachToScreen``),
+    /// so after the switch it is planned again for the TV's new mode - from AVKit's display manager and from the screen.
+    private func observeModeSwitches(_ observing: Bool) {
+        let center = NotificationCenter.default
+        modeSwitchObservers.forEach(center.removeObserver)
+        modeSwitchObservers.removeAll()
+        guard observing, let window, let screen = window.windowScene?.screen else { return }
+        let watched: [(Notification.Name, AnyObject)] = [
+            (.AVDisplayManagerModeSwitchEnd, window.avDisplayManager),
+            (UIScreen.modeDidChangeNotification, screen),
+        ]
+        for (name, object) in watched {
+            modeSwitchObservers.append(center.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.window != nil else { return }
+                    self.scheduleReplan()
+                }
+            })
+        }
+    }
+
+    /// Plans the display again on the next turn of the main actor (``attachToScreen(applyingCriteria: false)``), once per
+    /// switch even when both notifications arrive.
+    private func scheduleReplan() {
+        guard !pendingReplan else { return }
+        pendingReplan = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.pendingReplan = false
+            guard self.window != nil else { return }
+            self.attachToScreen(applyingCriteria: false)
+        }
+    }
+    #endif
 
     // MARK: Touches, in pixels of the screen
 
