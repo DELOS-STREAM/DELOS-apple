@@ -1,0 +1,95 @@
+import Foundation
+
+/// Text that stays legible over what lies under it (owner, 2026-12-21: the grey labels under the ratings and in the facts card read
+/// poorly over a bright game background; Legibility.kt): a dim text color moves towards the strong one just as far as a contrast of
+/// ``minContrast`` against the measured background needs (``HeroLuma``); over a dark background it stays as it is.
+enum Legibility {
+    /// WCAG 2's contrast for normal text (AA).
+    static let minContrast = 4.5
+
+    /// WCAG 2's contrast ratio of two relative luminances.
+    static func contrast(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
+
+    /// The relative luminance of an sRGB color given as 0...1 channels.
+    static func luminance(red: Double, green: Double, blue: Double) -> Double {
+        func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    static func luminance(_ color: RGBA) -> Double { luminance(red: color.red, green: color.green, blue: color.blue) }
+
+    /// [dim] moved towards [strong] by the least share that reads at ``minContrast`` over a background of luminance [background];
+    /// all the way to [strong] when even that does not reach it (then [strong] is the most legible it can be).
+    static func toward(_ dim: RGBA, _ strong: RGBA, background: Double) -> RGBA {
+        if contrast(luminance(dim), background) >= minContrast { return dim }
+        if contrast(luminance(strong), background) < minContrast { return strong }
+        func mix(_ t: Double) -> RGBA {
+            RGBA(red: dim.red + (strong.red - dim.red) * t, green: dim.green + (strong.green - dim.green) * t,
+                 blue: dim.blue + (strong.blue - dim.blue) * t, alpha: dim.alpha + (strong.alpha - dim.alpha) * t)
+        }
+        var low = 0.0, high = 1.0
+        for _ in 0..<14 {
+            let mid = (low + high) / 2
+            if contrast(luminance(mix(mid)), background) >= minContrast { high = mid } else { low = mid }
+        }
+        return mix(high)
+    }
+}
+
+/// How bright a game background is where, as drawn (blurred and faded, before the theme color under it): a coarse grid of the
+/// relative luminance times the coverage and of the coverage, ``columns`` × ``rows`` cells over the hero area (HeroBitmap.kt
+/// `HeroLuma`). Text over the background reads it to stay legible (``Legibility``).
+struct HeroLuma: Equatable, Sendable {
+    let columns: Int
+    let rows: Int
+    private let premultiplied: [Double]
+    private let alpha: [Double]
+
+    /// One cell per this many pixels each way.
+    private static let cell = 12
+
+    /// The grid of straight ARGB [pixels], [width] × [height].
+    init(argb pixels: [UInt32], width: Int, height: Int) {
+        columns = (width + Self.cell - 1) / Self.cell
+        rows = (height + Self.cell - 1) / Self.cell
+        var premultiplied = [Double](repeating: 0, count: columns * rows)
+        var alpha = [Double](repeating: 0, count: columns * rows)
+        var counts = [Int](repeating: 0, count: columns * rows)
+        for y in stride(from: 0, to: height, by: 2) {
+            for x in stride(from: 0, to: width, by: 2) {
+                let argb = pixels[y * width + x]
+                let a = Double(argb >> 24 & 0xFF) / 255
+                let cell = (y / Self.cell) * columns + x / Self.cell
+                premultiplied[cell] += a * Legibility.luminance(red: Double(argb >> 16 & 0xFF) / 255, green: Double(argb >> 8 & 0xFF) / 255,
+                                                                blue: Double(argb & 0xFF) / 255)
+                alpha[cell] += a
+                counts[cell] += 1
+            }
+        }
+        for i in counts.indices where counts[i] > 0 {
+            premultiplied[i] /= Double(counts[i])
+            alpha[i] /= Double(counts[i])
+        }
+        self.premultiplied = premultiplied
+        self.alpha = alpha
+    }
+
+    /// The luminance over the hero area's fractions [left]…[right] × [top]…[bottom] with [under] (the luminance of what lies under the
+    /// background, the theme color) where the background does not cover it, at [opacity].
+    func over(left: Double, top: Double, right: Double, bottom: Double, under: Double, opacity: Double) -> Double {
+        let c0 = min(max(Int(left * Double(columns)), 0), columns - 1)
+        let c1 = min(max(Int(right * Double(columns)), c0 + 1), columns)
+        let r0 = min(max(Int(top * Double(rows)), 0), rows - 1)
+        let r1 = min(max(Int(bottom * Double(rows)), r0 + 1), rows)
+        var p = 0.0, a = 0.0
+        for r in r0..<r1 {
+            for c in c0..<c1 {
+                p += premultiplied[r * columns + c]
+                a += alpha[r * columns + c]
+            }
+        }
+        let n = Double((r1 - r0) * (c1 - c0))
+        let covered = p / n + (1 - a / n) * under
+        return opacity * covered + (1 - opacity) * under
+    }
+}

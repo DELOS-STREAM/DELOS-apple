@@ -103,7 +103,8 @@ public struct DelosColors: Equatable, Sendable {
     public let line: RGBA
     public let text: RGBA
     public let text2: RGBA
-    public let text3: RGBA
+    /// Variable: text over a game background takes a more legible one (``Legibility``).
+    public var text3: RGBA
     public let accent: RGBA
     public let accent2: RGBA
     public let accent3: RGBA

@@ -61,6 +61,8 @@ final class HomeArt {
     private(set) var coverColors: [String: GameColors?] = [:]
     /// The colors of each game's background once rendered.
     private(set) var heroColors: [String: GameColors?] = [:]
+    /// How bright each game's background is where, once rendered (``HeroLuma``; text over it reads it to stay legible).
+    private(set) var heroLumas: [String: HeroLuma] = [:]
 
     @ObservationIgnored let artwork: ArtworkStore
     @ObservationIgnored private var images = MemoryCache<CGImage>(imageBytes: 96 * 1024 * 1024)
@@ -230,6 +232,7 @@ final class HomeArt {
         else { return nil }
         renders[key] = result.image
         heroColors[art.id] = .some(result.colors)
+        heroLumas[art.id] = result.luma
         return result.image
     }
 

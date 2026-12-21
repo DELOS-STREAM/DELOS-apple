@@ -18,6 +18,8 @@ enum HeroRender {
         let image: CGImage
         /// The main colors of the background (the plain crop's for a wide hero, whose extension's tint would mute them).
         let colors: GameColors?
+        /// How bright the drawn background is where (``HeroLuma``).
+        let luma: HeroLuma
     }
 
     /// The bitmap's height for [area] at [width]: 252 for the standard area at 420.
@@ -32,7 +34,9 @@ enum HeroRender {
         if extended, underlay == nil { return nil }
         guard let composed = compose(source, blur: blur, area: area, extension: underlay, colors: true),
               let image = composed.bitmap.image() else { return nil }
-        return Result(image: image, colors: composed.colors)
+        let bitmap = composed.bitmap
+        return Result(image: image, colors: composed.colors,
+                      luma: HeroLuma(argb: bitmap.argb(), width: bitmap.width, height: bitmap.height))
     }
 
     /// A frame of an animated game background: [source] (the frame, decoded as small as it is drawn) rendered like

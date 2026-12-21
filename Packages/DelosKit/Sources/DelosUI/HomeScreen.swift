@@ -1277,6 +1277,7 @@ private struct GameInfo: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @Environment(\.delosColors) private var colors
+    @Environment(\.heroLook) private var heroLook
 
     var body: some View {
         // Up to two genres and two themes: Steam's user tags when the game has them, else IGDB's lists; the facts first
@@ -1350,6 +1351,9 @@ private struct GameInfo: View {
                     if let details {
                         HomeTabletDetails(content: OverviewContent(details: details, library: [], region: Locale.current.region?.identifier),
                                           band: tablet.band)
+                            // The ratings' and the facts' grey labels stay legible over the game background under them (Legibility)
+                            .environment(\.delosColors, Legibility.overHero(colors, stage: stage, tablet: tablet, opacity: heroLook?.opacity,
+                                                                            luma: art.hero.flatMap { art.heroLumas[$0.id] }))
                     }
                 }
                 .frame(width: stage.px(tablet.details), height: stage.px(tablet.band), alignment: .leading)
@@ -1378,6 +1382,25 @@ private struct GameInfo: View {
                 info.frame(maxWidth: stage.px(metrics.infoWidth), alignment: .leading)
             }
         }
+    }
+}
+
+extension Legibility {
+    /// [colors] with the dim text (``DelosColors/text3``) as legible as ``Legibility`` asks over the game background where a tablet
+    /// home's right column lies ([luma] of the shown background, at [opacity] over the theme color); [colors] itself before the
+    /// background is measured or without one (HomeScreen.kt `legibleOverHero`).
+    static func overHero(_ colors: DelosColors, stage: Stage, tablet: HomeTablet, opacity: Double?, luma: HeroLuma?) -> DelosColors {
+        guard let luma, let opacity, opacity > 0 else { return colors }
+        let area = HeroArea.of(stageWidth: stage.width, stageHeight: stage.height)
+        // The hero area is the stage with a margin round it, centred on it
+        let dx = (area.width - stage.width) / 2, dy = (area.height - stage.height) / 2
+        let right = stage.width - HomeLayout.side
+        let background = luma.over(left: (right - tablet.details + dx) / area.width, top: (tablet.bandTop + dy) / area.height,
+                                   right: (right + dx) / area.width, bottom: (tablet.bandTop + tablet.band + dy) / area.height,
+                                   under: luminance(colors.bg), opacity: opacity)
+        var legible = colors
+        legible.text3 = toward(colors.text3, colors.text, background: background)
+        return legible
     }
 }
 
