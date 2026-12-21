@@ -14,6 +14,22 @@ private struct QuietProviders: MetadataProviders {
     func steamTags(_ steamAppIDs: [Int64]) async throws -> [String] { [] }
 }
 
+/// Every title matches one game, whose details count their calls.
+private struct MatchingProviders: MetadataProviders {
+    actor Counter { var value = 0; func add() { value += 1 } }
+    let calls = Counter()
+    let available = true
+    func search(_ title: String) async throws -> [MetadataCandidate] { [MetadataCandidate(id: 7, name: title)] }
+    func game(_ id: Int64) async throws -> MetadataCandidate? { nil }
+    func details(_ id: Int64) async throws -> GameDetails? {
+        await calls.add()
+        return GameDetails(id: id, name: "Hades")
+    }
+    func hdr(steamAppIDs: [Int64], name: String) async throws -> HDREvidence { HDREvidence() }
+    func completion(steamAppIDs: [Int64], name: String) async throws -> CompletionTime? { nil }
+    func steamTags(_ steamAppIDs: [Int64]) async throws -> [String] { [] }
+}
+
 @MainActor @Suite struct MetadataUITests {
     private func model(available: Bool) -> GameMetadataModel {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("metadata-ui-\(UUID().uuidString)")
@@ -51,6 +67,21 @@ private struct QuietProviders: MetadataProviders {
         // A second pass asks again about nothing
         await on.ensureLibrary(apps)
         #expect(on.states.count == 7)
+    }
+
+    @Test func theLibraryRefreshAlsoFetchesEveryMatchedGamesDetails() async {
+        // The library's description, ratings and facts are there for every game, not only for one focused for a second
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("metadata-ui-\(UUID().uuidString)")
+        let providers = MatchingProviders()
+        let on = GameMetadataModel(store: MetadataStore(
+            providers: providers, cache: DiskCache(directory: directory, budget: 1 << 20, maxEntryBytes: 1 << 16)))
+        let game = HostApp(id: 5, title: "Hades")
+        await on.ensureLibrary([game])
+        #expect(on.details(for: game)?.id == 7)
+        #expect(await providers.calls.value == 1)
+        // Fresh details are not asked for again
+        await on.ensureLibrary([game])
+        #expect(await providers.calls.value == 1)
     }
 
     @Test func aSeededStateIsFoundByTheLiteralTitle() {

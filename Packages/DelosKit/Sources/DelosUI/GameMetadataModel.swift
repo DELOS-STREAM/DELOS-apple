@@ -1,3 +1,4 @@
+import DelosCore
 import DelosData
 import DelosHost
 import Foundation
@@ -45,8 +46,14 @@ final class GameMetadataModel {
         guard hasOverview(app) else { return nil }
         let details = await store.details(title: app.title)
         let key = Self.key(app.title)
-        if var state = states[key], var data = state.data, data.details != details {
+        let failedAt = await store.state(for: app.title).data?.detailsFailedAt ?? 0
+        if var state = states[key], var data = state.data, data.details != details || data.detailsFailedAt != failedAt {
+            // A new failure is written to the diagnostic log once
+            if failedAt > 0, failedAt != data.detailsFailedAt {
+                DiagLog.w("Metadata", "Game details failed for IGDB \(data.candidate?.id ?? 0)")
+            }
             data.details = details
+            data.detailsFailedAt = failedAt
             state.data = data
             states[key] = state
         }
@@ -142,6 +149,26 @@ final class GameMetadataModel {
         }
         // What was not asked about because the screen went away is asked about next time
         for item in todo[started...] { asked.remove(item.key) }
+        guard !Task.isCancelled else { return }
+        // Then every matched game's details, quietly, a few at a time: the library's description, ratings and facts show for each
+        // game as it is focused, not only for one focused for a second (owner, 2026-12-21; GameMetadataStore.kt `ensureLibrary`)
+        let details = games.filter { app in data(for: app).map { MetadataPolicy.detailsDue($0, now: now()) } ?? false }
+        var next = 0
+        await withTaskGroup(of: Void.self) { group in
+            func start() {
+                let app = details[next]
+                next += 1
+                group.addTask { await self.loadDetails(app) }
+            }
+            while next < min(Self.libraryConcurrency, details.count) { start() }
+            while await group.next() != nil {
+                guard !Task.isCancelled else {
+                    group.cancelAll()
+                    break
+                }
+                if next < details.count { start() }
+            }
+        }
     }
 
     /// How many games the library's refresh asks about at once.
