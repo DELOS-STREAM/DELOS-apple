@@ -109,16 +109,23 @@ struct TextKeyboardMetrics {
     func haptic(_ cue: KeyHaptic) { onHaptic(cue) }
 }
 
-/// A binding adapter whose selection stays in UTF-16 units, like Compose's `FieldTarget`.
+/// A field's text for the shell keyboard, like Compose's `FieldTarget`; the selection stays in UTF-16 units. It holds the text itself:
+/// a `Binding` read while another view draws gives the value of the moment it was captured, so the flying field stayed empty.
 @MainActor @Observable final class FieldTarget: TextTarget {
-    private let read: () -> String
     private let write: (String) -> Void
-    var text: String { read() }
+    private(set) var text: String
     private(set) var selection: Range<Int> = 0..<0
 
-    init(read: @escaping () -> String, write: @escaping (String) -> Void) {
-        self.read = read
+    init(text: String, write: @escaping (String) -> Void) {
+        self.text = text
         self.write = write
+    }
+
+    /// The field's text changed; one that did not come from the keyboard (a clamp, a clear) replaces it.
+    func sync(_ now: String) {
+        guard now != text else { return }
+        text = now
+        select(from: selection.lowerBound, to: selection.upperBound)
     }
 
     func commit(_ replacement: String) { replace(selection, with: replacement) }
@@ -144,7 +151,8 @@ struct TextKeyboardMetrics {
     private func replace(_ range: Range<Int>, with replacement: String) {
         var units = Array(text.utf16)
         units.replaceSubrange(range, with: replacement.utf16)
-        write(String(decoding: units, as: UTF16.self))
+        text = String(decoding: units, as: UTF16.self)
+        write(text)
         select(range.lowerBound + replacement.utf16.count)
     }
 }

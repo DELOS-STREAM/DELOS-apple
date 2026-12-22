@@ -149,6 +149,7 @@ struct TextPill: View {
         .onChange(of: activation) { _, _ in
             if !openShellKeyboard() { editing.wrappedValue = true }
         }
+        .onChange(of: text) { _, now in target?.sync(now) }
         .opacity(target.map { textEntry?.hides($0) == true } == true ? 0 : 1)
         .onDisappear { if let target { textEntry?.fieldGone(target) } }
     }
@@ -164,7 +165,7 @@ struct TextPill: View {
         let tag = Bundle.module.preferredLocalizations.first ?? "en"
         guard textEntry.canOpen(kind, languageTag: tag, fromRemote: remote) else { return false }
         let binding = $text
-        let target = FieldTarget(read: { binding.wrappedValue }, write: { binding.wrappedValue = $0 })
+        let target = FieldTarget(text: text, write: { binding.wrappedValue = $0 })
         self.target = target
         editing.wrappedValue = false
         textEntry.open(.init(target: target, icon: icon, label: placeholder, title: entryTitle ?? label,

@@ -8,7 +8,7 @@ import Testing
     private func setup(_ text: String = "", tag: String = "cs", spec: TextFieldSpec = .init()) -> (TextEntry, FieldTarget, Buffer) {
         let buffer = Buffer()
         buffer.text = text
-        let target = FieldTarget(read: { buffer.text }, write: { buffer.text = $0 })
+        let target = FieldTarget(text: buffer.text, write: { buffer.text = $0 })
         let entry = TextEntry()
         entry.open(.init(target: target, icon: "", label: "", spec: spec, from: .zero, onDone: {}), languageTag: tag)
         return (entry, target, buffer)
@@ -40,6 +40,19 @@ import Testing
         entry.state.moveCursor(forward: true)
         entry.state.backspace()
         #expect(buffer.text == "ab" && target.selection == 1..<1)
+    }
+
+    @Test func theFlyingFieldShowsWhatIsTypedAndFollowsItsOwner() {
+        let (entry, target, buffer) = setup("ab")
+        entry.state.insert("cd")
+        #expect(target.text == "abcd" && buffer.text == "abcd" && target.selection == 4..<4)
+        entry.state.backspace()
+        #expect(target.text == "abc")
+        // The screen cleared or cut its text while the keyboard was open
+        target.sync("a")
+        #expect(target.text == "a" && target.selection == 1..<1)
+        entry.state.insert("z")
+        #expect(buffer.text == "az")
     }
 
     @Test func fitsUTF16AndRejectsAnEntireNonNumericPINInsert() {
@@ -224,7 +237,7 @@ import Testing
         let (entry, target, original) = setup("a")
         let next = Buffer()
         next.text = "next"
-        let nextTarget = FieldTarget(read: { next.text }, write: { next.text = $0 })
+        let nextTarget = FieldTarget(text: next.text, write: { next.text = $0 })
         entry.open(.init(target: target, icon: "", label: "", spec: .init(), from: .zero, onDone: {
             entry.open(.init(target: nextTarget, icon: "", label: "", spec: .init(), from: .zero, onDone: {}), languageTag: "en")
         }), languageTag: "en")
