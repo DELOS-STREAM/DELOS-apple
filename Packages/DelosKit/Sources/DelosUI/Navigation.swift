@@ -1,3 +1,4 @@
+import DelosData
 import DelosInput
 import Foundation
 import Observation
@@ -44,6 +45,9 @@ public enum Screen: Hashable, Sendable {
     case debugInfo
     /// The SteamGridDB key from a phone by a QR code (`Screen.PhoneKey`: Settings → Covers → Scan QR code).
     case phoneKey
+    /// The uploaded log or the GitHub draft of [code] for the phone, on an Apple TV (`Screen.ReportCode`); back returns to where the
+    /// report was started.
+    case reportCode(ReportCode)
     /// The controls tutorial (`Screen.Tutorial`): after the first profile ([TutorialRun/first]), once for a player who saw an older
     /// tutorial ([TutorialRun/returning]: the app opens on it, with the welcome film first), or again from Settings → About
     /// ([TutorialRun/replay]: with the welcome film first, ending back where it was opened).
@@ -61,6 +65,14 @@ public enum Screen: Hashable, Sendable {
     var offersDeviceBenchmark: Bool {
         switch self {
         case .start, .home: true
+        default: false
+        }
+    }
+
+    /// A PC's or a console's stream (on Android another activity, so nothing of the shell comes over it).
+    var isStream: Bool {
+        switch self {
+        case .stream, .playStationStream: true
         default: false
         }
     }

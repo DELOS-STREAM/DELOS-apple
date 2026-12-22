@@ -143,6 +143,8 @@ struct HarnessRoot: View {
             if let model = fx.actions.interfaceTest.streamMenu { StreamMenuPreview(focus: entry.focus, model: model, navigator: navigator) }
         case .debugInfo:
             DebugInfoScreen(profileID: fx.profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: nil, actions: fx.actions)
+        case .reportCode(let code):
+            ReportCodeScreen(code: code, focus: entry.focus) { navigator.back() }
         case .deviceBenchmark:
             DeviceBenchmarkScreen(focus: entry.focus, navigator: navigator, actions: fx.actions)
         case .deviceDetails:

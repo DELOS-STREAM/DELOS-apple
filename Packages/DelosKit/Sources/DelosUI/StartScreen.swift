@@ -1062,7 +1062,14 @@ public struct DelosRoot: View {
                         onReport: { mode in
                             ProblemOffers.shared.report(
                                 mode, export: DiagnosticsExport(hosts: hosts, profiles: profiles, artwork: homeArt.artwork), toasts: toasts,
-                                feedback: feedback)
+                                feedback: feedback,
+                                onCode: { code in
+                                    // A stream that started during the upload keeps the screen; the code follows it
+                                    while navigator.current.isStream { try? await Task.sleep(for: .seconds(1)) }
+                                    layers.close()
+                                    router.closeSideMenu(sound: nil)
+                                    go { navigator.push(.reportCode(code)) }
+                                })
                         },
                         onDismiss: { ProblemOffers.shared.dismiss() })
                     #if os(macOS)
@@ -1507,6 +1514,8 @@ public struct DelosRoot: View {
                 profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions)
         case .phoneKey:
             PhoneKeyScreen(focus: entry.focus, artwork: actions.artwork, toasts: toasts, onBack: { go { navigator.back() } })
+        case .reportCode(let code):
+            ReportCodeScreen(code: code, focus: entry.focus, onBack: { go { navigator.back() } })
         case .tutorial(let run):
             TutorialScreen(run: run, focus: entry.focus, actions: actions, appearance: appearance, playback: introPlayback)
         case .deviceBenchmark:

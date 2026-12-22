@@ -156,10 +156,6 @@ struct PhoneKeyView: View {
     let session: PhoneKeySession
     let onBack: @MainActor () -> Void
     @State private var entrance = 0.0
-    /// The measured heights of the title block, the cards and the status lines, stage pixels: they choose the layout variant.
-    @State private var headHeight = 0.0
-    @State private var stepsHeight = 0.0
-    @State private var statusHeight = 0.0
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
 
@@ -207,78 +203,17 @@ struct PhoneKeyView: View {
     }
 
     private var waiting: some View {
-        let stacked = stage.width < 1412
-        // The layout variant chain (L6; owner, 2026-12-18: this screen never scrolls, it gets smaller): the full column; where it is
-        // taller than the content area (a 16:9 iPhone) the status stands beside the pill on one row; where that is still too tall the
-        // QR code gets smaller, down to ``PhoneKeyLayout/minQR`` (the steps' text keeps its size, L5). Before both, Android's fit: the
-        // gaps around the cards tighten to their floor, then the QR card gets smaller down to ``PhoneKeyLayout/qrMin``
-        let plan = PhoneKeyLayout.plan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight,
-                                       stacked: stacked)
-        return CenterColumn(gap: plan.gap) {
-            // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps
-            // it clear of the status bar (docs/DESIGN_SYSTEM.md L2 of DELOS for Android: no inset of its own)
-            VStack(spacing: stage.px(PhoneKeyLayout.headGap)) {
-                Text(L("phone_key_title"))
-                    .font(DelosFonts.unbounded(stage.tpx(42)))
-                    .foregroundStyle(colors.text.color)
-                Text(L("phone_key_note"))
-                    .font(DelosFonts.figtree(stage.tpx(24)))
-                    .foregroundStyle(colors.text2.color)
-                    .frame(maxWidth: stage.px(1100))
-            }
-            .multilineTextAlignment(.center)
-            .staggerEntrance(index: 0)
-            .onGeometryChange(for: Double.self, of: heightOf) { headHeight = $0 }
-            Group {
-                if stacked {
-                    VStack(spacing: stage.px(PhoneKeyLayout.stackedGap)) { cards(url: session.receiver?.url, qr: plan.qr, stacked: true) }
-                } else {
-                    HStack(spacing: stage.px(56)) { cards(url: session.receiver?.url, qr: plan.qr, stacked: false) }
-                }
-            }
-            if plan.inline {
-                HStack(spacing: stage.px(PhoneKeyLayout.inlineGap)) {
-                    status.onGeometryChange(for: Double.self, of: heightOf) { statusHeight = $0 }
-                    actionPill
-                }
-            } else {
-                status.onGeometryChange(for: Double.self, of: heightOf) { statusHeight = $0 }
-                // The pill keeps its focus gap (``PhoneKeyLayout/gap``) where the gaps above it tighten
-                actionPill.padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap))
-            }
-        }
-    }
-
-    /// A view's height in stage pixels.
-    private var heightOf: (GeometryProxy) -> Double {
-        let scale = stage.scale
-        return { Double($0.size.height) / scale }
-    }
-
-    private var actionPill: some View {
-        FocusItem(id: Self.actionID, model: focus, action: action) { focused in
-            PillButton(label: actionLabel, icon: actionIcon, focused: focused)
-        }
-    }
-
-    @ViewBuilder private func cards(url: String?, qr: Double, stacked: Bool) -> some View {
-        PhoneKeyQRCard(url: url, active: session.liveCode, size: qr)
-        let card = RoundedRectangle(cornerRadius: stage.px(32), style: .continuous)
-        VStack(alignment: .leading, spacing: stage.px(PhoneKeyLayout.stepGap)) {
+        let url = session.receiver?.url
+        return QrPage(title: L("phone_key_title"), note: L("phone_key_note"), url: url, active: session.liveCode) {
             PhoneKeyStep(number: 1, text: L("phone_key_step_open"), url: url)
             PhoneKeyStep(number: 2, text: L("phone_key_step_paste"))
             PhoneKeyStep(number: 3, text: L("phone_key_step_save"))
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: Double.self, of: heightOf) { stepsHeight = $0 }
-        .padding(.horizontal, stage.px(PhoneKeyLayout.stepsPadH))
-        .padding(.vertical, stage.px(PhoneKeyLayout.stepsPadV))
-        // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
-        .frame(width: stage.px(PhoneKeyLayout.stepsWidth), alignment: .leading)
-        .frame(minHeight: stacked ? nil : stage.px(qr))
-        .background {
-            GlassShape(card, tint: colors.surface, role: .panel)
-                .overlay(card.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+        } status: {
+            status
+        } button: {
+            FocusItem(id: Self.actionID, model: focus, action: action) { focused in
+                PillButton(label: actionLabel, icon: actionIcon, focused: focused)
+            }
         }
     }
 
@@ -335,12 +270,104 @@ struct PhoneKeyView: View {
     }
 }
 
+/// A page around a QR code for the phone (`QrPage`: the SteamGridDB key, an Apple TV's log): [title] and [note], the code of [url]
+/// (dimmed while not [active]) beside a card with the numbered [steps] (``PhoneKeyStep``), the [status] lines and the page's
+/// [button]. Its sizes come from ``PhoneKeyLayout``.
+struct QrPage<Steps: View, Status: View, Button: View>: View {
+    let title: String
+    let note: String
+    let url: String?
+    let active: Bool
+    @ViewBuilder let steps: Steps
+    @ViewBuilder let status: Status
+    @ViewBuilder let button: Button
+    /// The measured heights of the title block, the cards and the status lines, stage pixels: they choose the layout variant.
+    @State private var headHeight = 0.0
+    @State private var stepsHeight = 0.0
+    @State private var statusHeight = 0.0
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let stacked = stage.width < 1412
+        // The layout variant chain (L6; owner, 2026-12-18: this page never scrolls, it gets smaller): the full column; where it is
+        // taller than the content area (a 16:9 iPhone) the status stands beside the pill on one row; where that is still too tall the
+        // QR code gets smaller, down to ``PhoneKeyLayout/minQR`` (the steps' text keeps its size, L5). Before both, Android's fit: the
+        // gaps around the cards tighten to their floor, then the QR card gets smaller down to ``PhoneKeyLayout/qrMin``
+        let plan = PhoneKeyLayout.plan(area: stage.contentArea().height, head: headHeight, steps: stepsHeight, status: statusHeight,
+                                       stacked: stacked)
+        CenterColumn(gap: plan.gap) {
+            // A smaller title than the shared Heading: the QR code and the steps are the point of this page. The content area keeps
+            // it clear of the status bar (docs/DESIGN_SYSTEM.md L2 of DELOS for Android: no inset of its own)
+            VStack(spacing: stage.px(PhoneKeyLayout.headGap)) {
+                Text(title)
+                    .font(DelosFonts.unbounded(stage.tpx(42)))
+                    .foregroundStyle(colors.text.color)
+                Text(note)
+                    .font(DelosFonts.figtree(stage.tpx(24)))
+                    .foregroundStyle(colors.text2.color)
+                    .frame(maxWidth: stage.px(1100))
+            }
+            .multilineTextAlignment(.center)
+            .staggerEntrance(index: 0)
+            .onGeometryChange(for: Double.self, of: heightOf) { headHeight = $0 }
+            Group {
+                if stacked {
+                    VStack(spacing: stage.px(PhoneKeyLayout.stackedGap)) { cards(qr: plan.qr, stacked: true) }
+                } else {
+                    HStack(spacing: stage.px(56)) { cards(qr: plan.qr, stacked: false) }
+                }
+            }
+            if plan.inline {
+                HStack(spacing: stage.px(PhoneKeyLayout.inlineGap)) {
+                    statusLines
+                    button
+                }
+            } else {
+                statusLines
+                // The pill keeps its focus gap (``PhoneKeyLayout/gap``) where the gaps above it tighten
+                button.padding(.top, stage.px(PhoneKeyLayout.gap - plan.gap))
+            }
+        }
+    }
+
+    /// The [status], nothing at all for a page without one: a measured empty view still takes a place, and a gap, in the column.
+    @ViewBuilder private var statusLines: some View {
+        if Status.self != EmptyView.self {
+            status.onGeometryChange(for: Double.self, of: heightOf) { statusHeight = $0 }
+        }
+    }
+
+    /// A view's height in stage pixels.
+    private var heightOf: (GeometryProxy) -> Double {
+        let scale = stage.scale
+        return { Double($0.size.height) / scale }
+    }
+
+    @ViewBuilder private func cards(qr: Double, stacked: Bool) -> some View {
+        PhoneKeyQRCard(url: url, active: active, size: qr)
+        let card = RoundedRectangle(cornerRadius: stage.px(32), style: .continuous)
+        VStack(alignment: .leading, spacing: stage.px(PhoneKeyLayout.stepGap)) { steps }
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: Double.self, of: heightOf) { stepsHeight = $0 }
+            .padding(.horizontal, stage.px(PhoneKeyLayout.stepsPadH))
+            .padding(.vertical, stage.px(PhoneKeyLayout.stepsPadV))
+            // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
+            .frame(width: stage.px(PhoneKeyLayout.stepsWidth), alignment: .leading)
+            .frame(minHeight: stacked ? nil : stage.px(qr))
+            .background {
+                GlassShape(card, tint: colors.surface, role: .panel)
+                    .overlay(card.strokeBorder(colors.line.color, lineWidth: stage.px(1)))
+            }
+    }
+}
+
 /// The QR code on its light card; dimmed while the code cannot be used (`QrCard`).
 struct PhoneKeyQRCard: View {
     let url: String?
     let active: Bool
     /// The card's side, stage pixels (``PhoneKeyLayout/qr``, smaller in a short layout).
-    var size = PhoneKeyLayout.qr
+    let size: Double
     @Environment(\.stage) private var stage
 
     var body: some View {
@@ -364,8 +391,8 @@ struct PhoneKeyQRCard: View {
     }
 }
 
-/// One numbered step beside the code; the first carries the page's address (`PhoneStep`).
-private struct PhoneKeyStep: View {
+/// One numbered step of a ``QrPage``, with the address to type where there is one (`PhoneStep`).
+struct PhoneKeyStep: View {
     let number: Int
     let text: String
     var url: String?
@@ -403,7 +430,7 @@ private struct PhoneKeyStep: View {
     }
 }
 
-/// The phone key screen's column on a full-size stage (Android PhoneKeyScreen.kt `PhoneKeyLayout`, stage pixels): the title and its
+/// The ``QrPage``'s column on a full-size stage (Android PhoneKeyScreen.kt `PhoneKeyLayout`, stage pixels): the title and its
 /// note, the QR card beside the steps card, the status lines and the pill, ``gap`` apart, centred in the content area. The steps
 /// card is at least as tall as the QR card and grows with its steps (``stepsHeight(_:qr:)``); nothing in it is cut. Where the column
 /// is taller than the area (``fit(area:head:steps:status:)``; 16:10 at 120 %), the gaps around the cards give way first, down to

@@ -20494,6 +20494,71 @@
         }
       }
     },
+    "debug_share_description_tv": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nahraje vyčištěný záznam do služby pro hlášení problémů DELOS (uchová se 30 dní a přečte ho každý, kdo má odkaz) a ukáže QR kód, kterým ho otevřeš v telefonu. Nic se neodešle, dokud nevybereš."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lädt ein bereinigtes Protokoll zum DELOS-Meldedienst hoch (30 Tage gespeichert, für jeden lesbar, der den Link hat) und zeigt einen QR-Code, mit dem du es auf dem Handy öffnest. Vor deiner Wahl wird nichts gesendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploads a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and shows a QR code to open it on your phone. Nothing is sent before you choose."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sube un registro limpio al servicio de informes de DELOS (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y muestra un código QR para abrirlo en tu móvil. No se envía nada hasta que lo elijas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoie un journal nettoyé au service de rapports DELOS (conservé 30 jours, lisible par toute personne qui a le lien) et affiche un code QR pour l’ouvrir sur ton téléphone. Rien n’est envoyé avant ton choix."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理済みのログを DELOS の報告サービスにアップロードし（30日間保存され、リンクを知っている人なら誰でも読めます）、スマートフォンで開くためのQRコードを表示します。あなたが選ぶまで何も送信されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리된 로그를 DELOS 신고 서비스에 업로드하고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) 휴대전화에서 열 수 있는 QR 코드를 보여줘요. 선택하기 전에는 아무것도 전송되지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e mostra um código QR para abri-lo no celular. Nada é enviado antes de você escolher."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надсилає очищений журнал до служби звітів DELOS (зберігається 30 днів, його може прочитати кожен, хто має посилання) і показує QR-код, щоб відкрити його на телефоні. Нічого не надсилається, доки ти не обереш."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把清理后的日志上传到 DELOS 报告服务（保存 30 天，任何拿到链接的人都能查看），并显示二维码，方便你在手机上打开。在你选择之前不会发送任何内容。"
+          }
+        }
+      }
+    },
     "debug_share_label": {
       "extractionState": "manual",
       "localizations": {
@@ -21345,61 +21410,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na Apple TV není k dispozici: neumí ukládat soubory, sdílet je ani kopírovat text."
+            "value": "Na Apple TV není k dispozici."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf Apple TV nicht verfügbar: Es kann keine Dateien speichern oder teilen und keinen Text kopieren."
+            "value": "Auf Apple TV nicht verfügbar."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not available on Apple TV: it cannot save files, share them or copy text."
+            "value": "Not available on Apple TV."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No disponible en Apple TV: no puede guardar archivos, compartirlos ni copiar texto."
+            "value": "No disponible en Apple TV."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indisponible sur Apple TV : elle ne peut ni enregistrer ni partager de fichiers, ni copier du texte."
+            "value": "Indisponible sur Apple TV."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TVでは使えません：ファイルの保存や共有、テキストのコピーができません。"
+            "value": "Apple TVでは使えません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV에서는 사용할 수 없어요: 파일을 저장하거나 공유할 수 없고 텍스트도 복사할 수 없어요."
+            "value": "Apple TV에서는 사용할 수 없어요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indisponível na Apple TV: ela não consegue salvar arquivos, compartilhá-los nem copiar texto."
+            "value": "Indisponível na Apple TV."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Недоступно на Apple TV: вона не може зберігати файли, ділитися ними чи копіювати текст."
+            "value": "Недоступно на Apple TV."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV 上不可用：它无法保存或分享文件，也无法复制文本。"
+            "value": "Apple TV 上不可用。"
           }
         }
       }
@@ -88916,6 +88981,526 @@
         }
       }
     },
+    "report_code_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Záznam přečte každý, kdo má odkaz. Uchová se 30 dní."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder, der den Link hat, kann das Protokoll lesen. Es wird 30 Tage gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone who has the link can read the log. It is kept for 30 days."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera que tenga el enlace puede leer el registro. Se guarda 30 días."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute personne qui a le lien peut lire le journal. Il est conservé 30 jours."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを知っている人なら誰でもログを読めます。30日間保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크가 있는 사람은 누구나 로그를 읽을 수 있어요. 30일간 보관돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem tiver o link pode ler o log. Ele fica guardado por 30 dias."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Журнал може прочитати кожен, хто має посилання. Він зберігається 30 днів."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何拿到链接的人都能查看日志。日志保存 30 天。"
+          }
+        }
+      }
+    },
+    "report_code_step_draft": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub otevře koncept s odkazem na záznam. Potřebuješ účet na GitHubu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub öffnet einen Entwurf mit dem Link zum Protokoll. Du brauchst ein GitHub-Konto."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub opens a draft with the link to the log. You need a GitHub account."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub abre un borrador con el enlace al registro. Necesitas una cuenta de GitHub."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub ouvre un brouillon avec le lien du journal. Il te faut un compte GitHub."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログのリンクが入ったGitHubの下書きが開きます。GitHubのアカウントが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그 링크가 들어 있는 GitHub 초안이 열려요. GitHub 계정이 필요해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O GitHub abre um rascunho com o link do log. Você precisa de uma conta do GitHub."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub відкриє чернетку з посиланням на журнал. Потрібен обліковий запис GitHub."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub 会打开带有日志链接的草稿。你需要一个 GitHub 账号。"
+          }
+        }
+      }
+    },
+    "report_code_step_log": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyčištěný záznam se otevře v prohlížeči."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das bereinigte Protokoll öffnet sich im Browser."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cleaned log opens in the browser."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El registro limpio se abre en el navegador."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le journal nettoyé s’ouvre dans le navigateur."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理済みのログがブラウザで開きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리된 로그가 브라우저에서 열려요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O log limpo abre no navegador."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очищений журнал відкриється у браузері."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理后的日志会在浏览器中打开。"
+          }
+        }
+      }
+    },
+    "report_code_step_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naskenuj kód fotoaparátem telefonu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanne den Code mit der Handykamera."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the code with your phone camera."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escanea el código con la cámara del móvil."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanne le code avec l’appareil photo du téléphone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンのカメラでコードを読み取ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대전화 카메라로 코드를 스캔하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escaneie o código com a câmera do celular."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відскануй код камерою телефона."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用手机相机扫描二维码。"
+          }
+        }
+      }
+    },
+    "report_code_step_share": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pošli odkaz na stránku tomu, kdo ti pomáhá."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile den Link der Seite mit der Person, die dir hilft."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share the page's link with whoever helps you."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparte el enlace de la página con quien te ayude."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partage le lien de la page avec la personne qui t’aide."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サポートしてくれる人にページのリンクを共有します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도와주는 사람에게 페이지 링크를 공유하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhe o link da página com quem estiver ajudando você."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поділися посиланням на сторінку з тим, хто тобі допомагає."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把页面链接分享给帮助你的人。"
+          }
+        }
+      }
+    },
+    "report_code_step_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Napiš, co se stalo, a hlášení odešli."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreibe, was passiert ist, und sende die Meldung ab."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write what happened and submit it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe qué pasó y envíalo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écris ce qui s’est passé et envoie-le."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "何が起きたかを書いて送信します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무슨 일이 있었는지 적고 제출하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escreva o que aconteceu e envie."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Напиши, що сталося, і надішли звіт."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写下发生了什么并提交。"
+          }
+        }
+      }
+    },
+    "report_code_title_draft": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hlášení v telefonu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Meldung auf deinem Handy"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The report on your phone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El informe en tu móvil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le rapport sur ton téléphone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンで報告"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대전화에서 신고"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O relatório no seu celular"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звіт на телефоні"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手机上报告"
+          }
+        }
+      }
+    },
+    "report_code_title_log": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Záznam v telefonu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Protokoll auf deinem Handy"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The log on your phone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El registro en tu móvil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le journal sur ton téléphone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンでログを開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대전화에서 로그 보기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O log no seu celular"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Журнал на телефоні"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手机上查看日志"
+          }
+        }
+      }
+    },
     "report_reason_busy": {
       "extractionState": "manual",
       "localizations": {
@@ -89627,71 +90212,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "日志已上传，链接在草稿中，保存 30 天。"
-          }
-        }
-      }
-    },
-    "report_uploaded_tv": {
-      "extractionState": "manual",
-      "localizations": {
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Záznam nahrán: %1$@. Přidej tento odkaz do issue na GitHubu; uchová se 30 dní."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Protokoll hochgeladen: %1$@. Füge diesen Link einem GitHub-Issue hinzu; er wird 30 Tage gespeichert."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log uploaded: %1$@. Add this link to a GitHub issue; it is kept for 30 days."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registro subido: %1$@. Añade este enlace a una incidencia de GitHub; se guarda 30 días."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Journal envoyé : %1$@. Ajoute ce lien à un ticket GitHub ; il est conservé 30 jours."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ログをアップロードしました：%1$@。このリンクをGitHubのIssueに追加してください。30日間保存されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "로그를 업로드했어요: %1$@. 이 링크를 GitHub 이슈에 추가해 주세요. 30일간 보관돼요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log enviado: %1$@. Adicione este link a um relato no GitHub; ele fica guardado por 30 dias."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Журнал надіслано: %1$@. Додай це посилання до звернення на GitHub; воно зберігається 30 днів."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日志已上传：%1$@。请把此链接添加到 GitHub 问题反馈中，保存 30 天。"
           }
         }
       }
@@ -113987,61 +114507,61 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů DELOS (uchová se 30 dní a přečte ho každý, kdo má odkaz) a ukáže jeho odkaz pro issue na GitHubu. Nic se neodešle, dokud nevybereš."
+            "value": "Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů DELOS (uchová se 30 dní a přečte ho každý, kdo má odkaz) a ukáže QR kód, který v telefonu otevře koncept na GitHubu. Nic se neodešle, dokud nevybereš."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„Melden“ sendet ein bereinigtes Protokoll an den DELOS-Meldedienst (30 Tage gespeichert, für jeden lesbar, der den Link hat) und zeigt seinen Link für ein GitHub-Issue. Vor deiner Wahl wird nichts gesendet."
+            "value": "„Melden“ sendet ein bereinigtes Protokoll an den DELOS-Meldedienst (30 Tage gespeichert, für jeden lesbar, der den Link hat) und zeigt einen QR-Code, der auf deinem Handy einen GitHub-Entwurf öffnet. Vor deiner Wahl wird nichts gesendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report sends a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and shows its link for a GitHub issue. Nothing is sent before you choose."
+            "value": "Report sends a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and shows a QR code that opens a GitHub draft on your phone. Nothing is sent before you choose."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informar envía un registro limpio al servicio de informes de DELOS (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y muestra su enlace para una incidencia de GitHub. No se envía nada hasta que lo elijas."
+            "value": "Informar envía un registro limpio al servicio de informes de DELOS (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y muestra un código QR que abre un borrador de GitHub en tu móvil. No se envía nada hasta que lo elijas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Signaler » envoie un journal nettoyé au service de rapports DELOS (conservé 30 jours, lisible par toute personne qui a le lien) et affiche son lien pour un ticket GitHub. Rien n’est envoyé avant ton choix."
+            "value": "« Signaler » envoie un journal nettoyé au service de rapports DELOS (conservé 30 jours, lisible par toute personne qui a le lien) et affiche un code QR qui ouvre un brouillon GitHub sur ton téléphone. Rien n’est envoyé avant ton choix."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「報告」を押すと、整理済みのログがDELOSの報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、GitHubのIssue用のリンクが表示されます。あなたが選ぶまで何も送信されません。"
+            "value": "「報告」を押すと、整理済みのログが DELOS の報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、スマートフォンでGitHubの下書きを開くQRコードが表示されます。あなたが選ぶまで何も送信されません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "신고를 누르면 정리된 로그를 DELOS 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) GitHub 이슈에 넣을 링크를 보여 줘요. 선택하기 전에는 아무것도 전송되지 않아요."
+            "value": "신고를 누르면 정리된 로그를 DELOS 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) 휴대전화에서 GitHub 초안을 여는 QR 코드를 보여줘요. 선택하기 전에는 아무것도 전송되지 않아요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relatar envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e mostra o link para um relato no GitHub. Nada é enviado antes de você escolher."
+            "value": "Relatar envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e mostra um código QR que abre um rascunho do GitHub no seu celular. Nada é enviado antes de você escolher."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "«Повідомити» надсилає очищений журнал до служби звітів DELOS (зберігається 30 днів, його може прочитати кожен, хто має посилання) і показує посилання для звернення на GitHub. Нічого не надсилається, доки ти не обереш."
+            "value": "«Повідомити» надсилає очищений журнал до служби звітів DELOS (зберігається 30 днів, його може прочитати кожен, хто має посилання) і показує QR-код, який відкриває чернетку GitHub на телефоні. Нічого не надсилається, доки ти не обереш."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击“报告”会把清理后的日志发送到 DELOS 报告服务（保存 30 天，任何拿到链接的人都能查看），并显示可用于 GitHub 问题反馈的链接。在你选择之前不会发送任何内容。"
+            "value": "点击“报告”会把清理后的日志发送到 DELOS 报告服务（保存 30 天，任何拿到链接的人都能查看），并显示二维码，用手机扫码即可打开 GitHub 草稿。在你选择之前不会发送任何内容。"
           }
         }
       }

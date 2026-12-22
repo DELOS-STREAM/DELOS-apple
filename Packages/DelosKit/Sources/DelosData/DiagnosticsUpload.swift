@@ -232,12 +232,17 @@ public struct PreparedReport: Sendable {
 
 /// The decision of a report (`ReportSubmission`): which of upload and save happens, in which order, and what the draft says.
 public enum ReportSubmission {
+    /// Uploads [report], cut to what the service accepts.
+    public static func upload(_ report: DiagnosticReport, uploader: ReportUploader = .shared) async -> ReportUpload {
+        await uploader.upload(ReportUploader.fit(report.text))
+    }
+
     public static func run(
         _ prepared: PreparedReport, mode: ReportMode, uploader: ReportUploader, save: @Sendable (DiagnosticReport, String) async -> Bool
     ) async -> ReportResult {
         var failure: UploadFailure?
         if mode == .upload, uploader.enabled {
-            switch await uploader.upload(ReportUploader.fit(prepared.report.text)) {
+            switch await upload(prepared.report, uploader: uploader) {
             case let .uploaded(link, expires, _):
                 return .uploaded(issueURL: prepared.issueURL(.link(link, expires: expires)), link: link, expires: expires)
             case .failed(let reason):
