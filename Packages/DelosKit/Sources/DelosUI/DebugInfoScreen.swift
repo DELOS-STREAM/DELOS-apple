@@ -34,6 +34,8 @@ struct DebugInfoScreen: View {
     @State private var displays = DisplayFacts.all()
     @State private var rendererPreference = RendererChoice.read()
     @State private var rendererPopup: RowPopupState?
+    /// The link of a report sent from an Apple TV, shown as a QR code until it is closed: a TV can neither open nor copy it.
+    @State private var sentLink: String?
     @State private var rendererRowFrame = CGRect.zero
     private static let rendererSpace = "debug-info-renderer"
 
@@ -57,6 +59,9 @@ struct DebugInfoScreen: View {
                     RowPopover(row: rendererPreference.row.settingRow, kind: popup.kind, focus: popup.focus,
                                anchor: rendererRowFrame, slider: popup.slider, onPick: pickRenderer, onClose: closeRendererPopup)
                 }
+            }
+            .overlay {
+                if let sentLink { ReportCode(link: sentLink) }
             }
             .coordinateSpace(.named(Self.rendererSpace))
             .screenModal(rendererPopup?.focus)
@@ -129,12 +134,10 @@ struct DebugInfoScreen: View {
         let handOver = DiagnosticsExport.canHandOver
         let unavailable = L("debug_unavailable_tv")
         var rows = [
-            // Above the log: a D-pad scrolls through the log's whole preview before it leaves that row
+            // The tests and the report above the log: a D-pad scrolls through the log's whole preview before it leaves that row
             InterfaceTest.fullRow,
             InterfaceTest.row,
             StreamTest.shared.row,
-            DebugRow(id: "diag_log", section: .diagnostics, icon: Symbols.diagnosticLogs, label: L("debug_log_label"), value: .info(logValue),
-                description: L("debug_log_description"), details: report.map(preview) ?? L("debug_log_preview_reading")),
         ]
         // Only in a build with the report service: without it the log leaves the device through Share alone
         if ReportUploader.shared.enabled {
@@ -156,6 +159,8 @@ struct DebugInfoScreen: View {
             }
         }
         rows += [
+            DebugRow(id: "diag_log", section: .diagnostics, icon: Symbols.diagnosticLogs, label: L("debug_log_label"), value: .info(logValue),
+                description: L("debug_log_description"), details: report.map(preview) ?? L("debug_log_preview_reading")),
             DebugRow(id: "diag_share", section: .diagnostics, icon: Symbols.shareLog, label: L("debug_share_label"), value: .action(label: nil),
                 description: handOver ? L("debug_share_description_apple") : unavailable, enabled: handOver),
             DebugRow(id: "diag_copy", section: .diagnostics, icon: Symbols.copySummary, label: L("debug_copy_label"), value: .action(label: nil),
@@ -273,8 +278,15 @@ struct DebugInfoScreen: View {
         let export = export
         let toasts = actions.toasts
         Task {
-            if mode == .upload { toasts.show(ReportOutcomeText.uploading, icon: Symbols.reportIssue) }
+            let sending = mode == .upload ? toasts.show(ReportOutcomeText.uploading, icon: Symbols.reportIssue) : nil
             let result = await export.submit(problem: nil, mode: mode)
+            #if os(tvOS)
+            if case .uploaded(_, let link, _) = result {
+                if let sending { toasts.hide(sending) }
+                sentLink = link
+                return
+            }
+            #endif
             toasts.show(ReportOutcomeText.text(result), icon: result.succeeded ? Symbols.checkCircle : Symbols.warning, durationMs: 6_500)
             guard DiagnosticsExport.canHandOver else { return }
             try? await Task.sleep(for: .milliseconds(900))
@@ -323,6 +335,10 @@ struct DebugInfoScreen: View {
     @State private var detailsScroll = DpadScroll()
 
     private func capture(_ command: MenuCommand) -> Bool {
+        if sentLink != nil {
+            if command == .back || command == .accept { sentLink = nil }
+            return true
+        }
         if let popup = rendererPopup {
             popup.capture(command, navigator: navigator, feedback: feedback, close: closeRendererPopup)
             return true
@@ -588,4 +604,27 @@ enum DebugLayout {
 
     /// The compact list's top edge.
     static func compactListTop(_ stage: Stage) -> Double { SettingsLayout.area(stage).top + compactTitleToList }
+}
+
+/// The link of a sent report on an Apple TV: a QR code for the phone and the address under it, until Back or OK (Android's
+/// ReportCodeScreen.kt).
+private struct ReportCode: View {
+    let link: String
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        VStack(spacing: stage.px(40)) {
+            PhoneKeyQRCard(url: link, active: true, size: 440)
+            Text(L("report_uploaded_tv", link))
+                .font(DelosFonts.figtree(stage.tpx(28), .semibold))
+                .foregroundStyle(colors.text.color)
+                .multilineTextAlignment(.center)
+                .lineSpacing(stage.tpx(8))
+                .frame(maxWidth: stage.px(1200))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(colors.bg.color.ignoresSafeArea())
+        .transition(.opacity)
+    }
 }

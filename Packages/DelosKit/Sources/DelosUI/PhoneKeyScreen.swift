@@ -336,7 +336,7 @@ struct PhoneKeyView: View {
 }
 
 /// The QR code on its light card; dimmed while the code cannot be used (`QrCard`).
-private struct PhoneKeyQRCard: View {
+struct PhoneKeyQRCard: View {
     let url: String?
     let active: Bool
     /// The card's side, stage pixels (``PhoneKeyLayout/qr``, smaller in a short layout).
