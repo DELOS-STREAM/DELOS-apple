@@ -224,7 +224,7 @@ struct CircleRow<Content: View>: View {
             ViewThatFits(in: .horizontal) {
                 row
                 // The cut edges fade over 40 px where circles go on behind them; the mask reaches over the glow room
-                FocusScroll(axis: .horizontal, fades: FadeEdges(40), bleed: 40) { row }.scrollClipDisabled().focusable(false)
+                FocusScroll(axis: .horizontal, fades: FadeEdges(40), bleed: 40) { row }.scrollClipDisabled().leavesFocusToItems()
             }
         }
     }
@@ -259,7 +259,7 @@ struct LogoRow<Row: View>: View {
             }
             .padding(.vertical, -stage.px(c.glowRoom))
             .scrollClipDisabled()
-            .focusable(false)
+            .leavesFocusToItems()
         }
     }
 }

@@ -455,7 +455,7 @@ struct SettingsSearchView: View {
                     case .scroll:
                         // The edges fade only while rows are beyond them
                         FocusScroll(axis: .vertical, fades: FadeEdges(LetterPicker.scrollFade)) { keyRows(fit) }
-                            .focusable(false)
+                            .leavesFocusToItems()
                             .frame(height: stage.px(fit.keysHeight))
                             .modifier(keysTop)
                         pills
@@ -557,7 +557,7 @@ struct SettingsSearchView: View {
                     .padding(.horizontal, stage.px(LetterPicker.compactEdge))
                     .padding(.vertical, stage.px(LetterPicker.compactRingRoom))
                 }
-                .focusable(false)
+                .leavesFocusToItems()
                 .scrollClipDisabled()
                 // Both ends of the scrolling layer always fade, as Android's `fadeMask` does
                 .scrollEdgeFade(.horizontal, FadeEdges(LetterPicker.compactEdge), growth: .always)
@@ -678,7 +678,7 @@ struct SettingsSearchView: View {
                 .padding(.bottom, stage.px(48))
                 .focusDrivenScroll()
             }
-            .focusable(false)
+            .leavesFocusToItems()
             .scrollClipDisabled()
             // Alike at the top and the bottom (SettingsLayout.listFade)
             .scrollEdgeFade(.vertical, FadeEdges(SettingsLayout.listFade(stacked)))

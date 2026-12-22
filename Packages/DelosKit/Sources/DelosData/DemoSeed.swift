@@ -3,8 +3,8 @@ import DelosHost
 import Foundation
 
 extension HostStore {
-    /// DEBUG only: the demo harness (`DemoHarness`): a paired PC with no address (nothing is asked) and its apps, for screenshots.
-    public func demoInstall(id: String, name: String, online: Bool, apps list: [HostApp], running: Int) {
+    /// DEBUG only: the demo harness (`DemoHarness`): a paired PC with no address (nothing is asked) and its apps ([list] nil: not loaded yet), for screenshots.
+    public func demoInstall(id: String, name: String, online: Bool, apps list: [HostApp]?, running: Int) {
         let xml = """
         <root status_code="200"><hostname>\(name)</hostname><uniqueid>\(id)</uniqueid><HttpsPort>47984</HttpsPort>\
         <appversion>7.1.431.-1</appversion><PairStatus>0</PairStatus><mac>AA:BB:CC:DD:EE:FF</mac><state>SUNSHINE_SERVER_FREE</state></root>

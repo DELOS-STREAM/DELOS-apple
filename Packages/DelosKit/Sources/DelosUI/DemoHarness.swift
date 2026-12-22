@@ -32,6 +32,7 @@ import UniformTypeIdentifiers
 ///                                       frames-start, frames-stop (on iOS the frame times of the commands between them, logged
 ///                                       the same way as `frames`)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
+///   -DelosDemoLibraryDelay <seconds>    the PC's apps come this long after the start (the library still loads when Home shows)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
 ///   -DelosDemoProblem YES               the offer to report a crash of the last run (``ProblemOfferCard``) over the first screen
 ///   -DelosMuteMedia YES                 every trailer of the overview starts muted and the interface cues are silent: simulators stay silent
@@ -99,7 +100,14 @@ enum DemoHarness {
 
     @MainActor static func seed(hosts: HostStore, profiles: ProfileStore) {
         if profiles.isFirstRun { _ = profiles.create(name: "Player", avatar: 3) }
-        hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: apps, running: apps.count > 3 ? apps[3].id : 0)
+        let running = apps.count > 3 ? apps[3].id : 0, delay = UserDefaults.standard.double(forKey: "DelosDemoLibraryDelay")
+        hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: delay > 0 ? nil : apps, running: running)
+        if delay > 0 {
+            Task {
+                try? await Task.sleep(for: .seconds(delay))
+                hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: apps, running: running)
+            }
+        }
         hosts.demoInstall(id: "demo-pc-2", name: "Living room PC", online: false, apps: [], running: 0)
         profiles.setDefaultPC(hostID)
         seedPlayed(profile: profiles.current?.id)

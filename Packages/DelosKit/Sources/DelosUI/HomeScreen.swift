@@ -1037,7 +1037,10 @@ struct GameLibrary: View {
             // The row is moved by the focus alone: without this a hardware keyboard's arrow keys also scroll the
             // scroll view by themselves, on top of the focus (owner's iPad with a Magic Keyboard: a crawl, then the
             // focus ran off the screen); the content switches the scroll view's own keyboard scrolling off
-            .focusable(false)
+            .leavesFocusToItems()
+            // tvOS: the row spans the stage as one focus section, so Down reaches it from every button of the top navigation, also
+            // when a few games end left of the button
+            .tvFocusSection()
             // The anchored row (AnchorRow.swift, Android RowAnchor): the focus steps glide on the library filter's spring and a
             // long-pressed cover opens its menu where it will rest
             .anchoredRow(follow, position: position)

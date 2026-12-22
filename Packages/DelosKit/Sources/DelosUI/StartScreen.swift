@@ -694,7 +694,7 @@ struct StartColumn<HeadingView: View, CirclesView: View, PillView: View, CardVie
             FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
                 blocks.padding(.vertical, stage.px(StartFit.ringRoom)).frame(maxWidth: .infinity)
             }
-            .focusable(false)
+            .leavesFocusToItems()
             .padding(.horizontal, stage.px(stage.compact ? Compact.margin : 0))
             .contentAreaPadding()
             .entranceScope()

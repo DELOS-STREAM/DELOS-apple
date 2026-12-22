@@ -55,7 +55,7 @@ struct CenterColumn<Content: View>: View {
                 FocusScroll(axis: .vertical, fades: FadeEdges(CenterColumnLayout.fade), dissolve: false) {
                     column.padding(.vertical, stage.px(CenterColumnLayout.scrollPad))
                 }
-                .focusable(false)
+                .leavesFocusToItems()
             }
             .padding(.horizontal, stage.px(CenterColumnLayout.side(stage)))
             .contentAreaPadding()
