@@ -1471,8 +1471,11 @@ preallocated storage, each moving its own atomic position (acquire/release), and
 60 ms; a full ring (nothing reads) drops what does not fit. The 60 ms include the block the output is about to take, so the
 room for jitter is 60 ms less the output's block: `AudioJitterReplayTests` replay 5.1 packets with a 30 to 60 ms stall every
 4 s and hear nothing after the ring has filled with the 5 ms blocks the session asks for. An output that takes 11 ms or more at
-once hears gaps and drops at the stalls, and one that takes over 60 ms at once hears them in every block; which block an Apple
-TV's HDMI output takes is not measured (DELOS-apple#104).
+once hears gaps and drops at the stalls, and one that takes over 60 ms at once hears them in every block. An output can also miss
+cycles: an Apple TV 4K (2nd generation) with 5.1 over HDMI rendered only about 77 % of its 5 ms cycles during a 4K stream, so the
+ring threw the rest away, 2.5 s in every 11 s, heard as crackling (DELOS-apple#104). So an Apple TV asks for 10 ms (`AudioIOBuffer`;
+HDMI adds about 80 ms by itself), every device goes on to 10 and 20 ms while less than 95 % of the sound is asked for two seconds in
+a row (`AudioIOWatch`, `The output misses cycles`), and the ring keeps as much more as the block is longer.
 
 Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1 and Auto, as `PreferenceConfiguration` of DELOS for
 Android reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
