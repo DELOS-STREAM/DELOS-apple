@@ -757,6 +757,12 @@ keyboard_hint_close
 keyboard_hint_shift
 keyboard_hint_delete
 keyboard_hint_space
+keyboard_hint_type
+keyboard_hint_accents
+keyboard_hint_done
+keyboard_hint_cursor
+keyboard_key_done
+keyboard_key_paste
 keyboard_title
 game_menu_send_keys_esc
 game_menu_send_keys_f11
@@ -1208,6 +1214,8 @@ title_manual_enter_bitrate
 title_only_l3r3
 title_onscreen_keyboard_align_mode
 title_onscreen_keyboard_autofit
+title_checkbox_system_text_keyboard
+summary_checkbox_system_text_keyboard
 title_onscreen_keyboard_height
 title_onscreen_keyboard_width
 title_prevent_packet_loss

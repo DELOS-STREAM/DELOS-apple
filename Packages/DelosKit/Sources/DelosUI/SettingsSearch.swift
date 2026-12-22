@@ -330,6 +330,7 @@ struct SettingsSearchView: View {
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
     @FocusState private var editing: Bool
+    @State private var fieldActivation = 0
     @State private var typing = false
     /// The height the wide picker's row leaves its column (stage px), for ``LetterPicker/fit(keys:height:space:)``.
     @State private var pickerHeight = 0.0
@@ -625,21 +626,36 @@ struct SettingsSearchView: View {
 
     @ViewBuilder private func field(width: Double) -> some View {
         #if os(tvOS)
+        if ControllerGlyphs.shared.remote == nil && ControllerGlyphs.shared.hasGamepad {
+            shellField(width: width)
+        } else {
+            remoteField(width: width)
+        }
+        #else
+        shellField(width: width)
+        #endif
+    }
+
+    #if os(tvOS)
+    private func remoteField(width: Double) -> some View {
         TextPill(
             label: nil, icon: Symbols.search, placeholder: L("settings_screen_search_placeholder"), text: $query, editing: $editing,
-            focused: false, width: width)
+            focused: false, width: width, maxLength: SettingsSearch.maxLength)
             .multilineTextAlignment(.leading)
             .onChange(of: editing) { _, now in if now { focus.focus(AnyHashable(Self.fieldID)) } }
             .onChange(of: query) { _, now in if now.count > SettingsSearch.maxLength { query = String(now.prefix(SettingsSearch.maxLength)) } }
-        #else
-        FocusItem(id: Self.fieldID, model: focus, action: { typing = true }) { focused in
+    }
+    #endif
+
+    private func shellField(width: Double) -> some View {
+        FocusItem(id: Self.fieldID, model: focus, action: { fieldActivation += 1 }) { focused in
             TextPill(
                 label: nil, icon: Symbols.search, placeholder: L("settings_screen_search_placeholder"), text: $query, editing: $editing,
-                focused: focused, width: width)
+                focused: focused, width: width, maxLength: SettingsSearch.maxLength, activation: fieldActivation)
                 .multilineTextAlignment(.leading)
         }
         .holdingField()
-        .onChange(of: typing) { _, now in editing = now }
+        .onChange(of: typing) { _, now in if !now { editing = false } }
         .onChange(of: editing) { _, now in
             if now {
                 focus.focus(AnyHashable(Self.fieldID))
@@ -649,7 +665,6 @@ struct SettingsSearchView: View {
             }
         }
         .onChange(of: query) { _, now in if now.count > SettingsSearch.maxLength { query = String(now.prefix(SettingsSearch.maxLength)) } }
-        #endif
     }
 
     /// The results, one action row each; no results: a line saying so.

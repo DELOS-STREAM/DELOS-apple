@@ -1654,13 +1654,14 @@ The stream menu buttons open the menu or close it once its opening grace has pas
 Buttons held when control returns from the menu stay swallowed until released, including Resume’s A and Back’s B; an
 unrelated stick update cannot send them to the game.
 
-The Delos full keyboard (`FullKeyboard.kt` of Android) is a bar docked to the bottom with Android's 80 keys in six rows
-(`FullKeyboardKeys`), a gliding gold ring for the controller, a popup over a pressed character key, the A / B / L3 / X / Y
-hint strip while a controller drives it, the shade to .38 and the profile's size, width, alignment and opacity
-(`KeyboardMetrics`, `KeyboardPrefs`). `FullKeyboardState` holds what it shows and does: each finger or the pointer holds its
-own key, a modifier held 300 ms stays latched (sticky modifiers on), Caps Lock is tracked, A presses the focused key and
-toggles a modifier's latch, B closes, L3 latches Shift, X and Y are Backspace and Space and repeat (350 / 100 ms), the D-pad
-(as a hat) and the left stick move the focus with the same repeat. While it is up, `GameInput.padCapture` gives it every
+The DELOS full keyboard (`FullKeyboard.kt` of Android) is a bar docked to the bottom with Android's 80 keys in six rows
+(`FullKeyboardKeys`), a gliding gold ring for the controller, a popup over a pressed character key, a controller-specific
+hint strip, the shade to .38 and the profile's size, width, alignment and opacity (`KeyboardMetrics`, `KeyboardPrefs`).
+`FullKeyboardState` holds what it shows and does: each finger or the pointer holds its own key, a modifier held
+300 ms stays latched (sticky modifiers on), and Caps Lock is tracked. A presses the focused key or toggles a modifier's
+latch; B, X and L1/R1 send Backspace, Space and the cursor arrows (350 / 100 ms repeat); Y toggles Shift. Start closes on
+release unless it is part of the Select + Start stream-menu shortcut. The D-pad (as a hat) and the left stick move
+the focus with the same repeat. While it is up, `GameInput.padCapture` gives it every
 controller reading instead of the PC (which gets a neutral controller, so what was held comes up), the stream menu's
 shortcut still opens the menu, `mouseSuspended` frees the pointer for the keys, and on Apple TV the Siri
 Remote's surface and click drive it (`SiriRemoteKeyboard`, Back closes it). Its keys reach the PC through
@@ -2729,6 +2730,53 @@ It covers the touchscreen mode, the statistics overlay, on-screen controls show/
 local cursor, the upscaler, frame generation and gyro smoothing (the last three debounced by `MenuAutoSave`), rumble feel
 and rumble intensity (`StreamScreen` wires them to `ShellActions.keepStreamSettings`). A PlayStation stream keeps writing
 its PlayStation settings.
+
+## Shell text keyboard
+
+The DELOS text keyboard edits local shell fields, not keys on a streaming host. `DelosRoot` owns `TextEntry`; `TextPill`
+opens it from dialogs (including profile names, pairing PINs and artwork keys) and Settings Search. It keeps the field
+binding, selection, original frame and Done action; `FieldTarget` edits in UTF-16 without splitting surrogate pairs.
+`TextInputState.swift` owns focus, timed holds, press rollover, accents, Shift, editing, PIN limits and secret reveal.
+`TextLayouts.swift` provides English, Czech, German, Spanish, French, Brazilian Portuguese and Ukrainian, plus a symbol
+page and a numeric PIN grid. Ukrainian also has a Latin layer and starts secret fields on it. L2 selects a secondary
+legend; holding a letter for 400 ms opens its variants. `TextKeyboardLayer.swift` draws the flying field, keys, accent
+strip, language tag and standard shell hints. Android sources: `keyboard/TextLayouts.kt:18–155`,
+`TextInputState.kt:169–246,309–430,476–610`, `TextEntry.kt:38–120`, and `Shell.kt:1383–1402`.
+
+| Input | Shell field behavior |
+|---|---|
+| iPhone and iPad | A gamepad opens the DELOS keyboard when the app language has a layout. Touch, pointer and hardware keyboard use the native field. Unsupported layouts, including Japanese, Korean and Chinese, stay native. |
+| Apple TV | A gamepad can open the DELOS keyboard; keep the system text entry for the Siri Remote, including dictation and iPhone input. |
+| Mac | Controller activation opens the DELOS keyboard (English fallback if there is no layout). A mouse uses native text entry; there is no system on-screen keyboard. |
+
+**Always use the system keyboard** selects native entry where a system on-screen keyboard exists. On the DELOS layer,
+A types, B deletes (or closes an empty field), X inserts Space, Y toggles Shift, L1/R1 move the cursor, L2 selects
+the secondary legend, and Start runs Done. While the layer owns the field, on platforms with the overlay key handler,
+hardware typing edits the same binding, Return finishes and Escape closes.
+
+`TextKeyboardMetrics` uses Android's stage units (`TextKeyboardLayer.kt:103–134`, `FullKeyboardInput.kt:396–411`,
+`ui/Controls.kt:776`): 122 px per key-weight unit plus 6 px gaps, 24 px side allowances, 22 px top padding, an 84 px
+field and a 40 px gap above the keys. The field is at least 760 px when the stage has room. Wide key height is 3.65%
+of stage width; compact fit budgets 78% of stage height including the field and the hint bar. Both clamp keys to
+44–68 px; key legends use 38% of key height. The hint region is 92 px × bar zoom plus the bottom safe inset.
+The globe/language tag is leading from 1900 stage px onward and omitted for PINs; the shared hints are trailing
+(`TextKeyboardLayer.kt:370–388`).
+
+The field flies on the geometry spring (mass 1, stiffness 190, damping ratio 0.8; Android `ui/Motion.kt:224–225`).
+Its label starts at 420 ms, the count at 540 ms; both fade over 280 ms (label ease-out, count `Ease`). On close,
+the label/count fade inward over 200/120 ms, the return flight waits 120 ms, then the field is handed back under
+a 140 ms fade. If the source disappears there is no return flight. The plate fades in over 336 ms and out over
+240 ms (`Ease`). The rows rise 18 px on ease-out over 420 ms, starting at 120 ms with 46 ms between rows; they
+leave together over 240 ms on `Motion.In`. The dialog remains composed and eases aside over 240 ms to 0.96 scale
+and a downward offset of its height / 25; it returns on ease-out over 560 ms (280 ms with reduced motion).
+Reduced motion skips field flight, scale and vertical travel. Sources: `TextKeyboardLayer.kt:136–145,184–229,416–450`,
+`ui/DialogLayer.kt:109–120`, `ui/Motion.kt:29–32,48,54,68,132,160–165,195,211,224–225`,
+`ui/MotionKit.kt:268–279`.
+
+`TextLayoutsTests` and `TextEntryTests` cover the seven layouts, navigation, timed accents, editing, PINs, routing
+and stage fit; `FullKeyboardInputTests` and `FullKeyboardStateTests` cover the separate in-stream button map.
+Simulator review covered landscape iPhone (Czech accents and PIN), iPad and Apple TV. Physical gamepads, the Siri
+Remote, a hardware keyboard, reduced-motion rendering, and an active portrait display remain unverified.
 
 ## Input kind and the hints
 

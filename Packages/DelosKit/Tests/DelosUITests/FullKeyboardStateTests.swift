@@ -221,41 +221,48 @@ private let q = KeyCode.character("Q")
         #expect(state.focus?.row == 4)
     }
 
-    @Test func aOnAModifierAndL3TogglesTheirLatch() {
+    @Test func yTogglesTheShiftLatch() {
         let (state, host, _) = keyboard(controller: true)
         state.settled()
-        state.controller(pad(), pad { $0.leftStickButton = true })
+        state.controller(pad(), pad { $0.y = true })
         #expect(state.latched == [KeyCode.leftShift] && host.keys.last.map { $0.code == KeyCode.leftShift && $0.down } == true)
-        state.controller(pad { $0.leftStickButton = true }, pad())
-        state.controller(pad(), pad { $0.leftStickButton = true })
+        state.controller(pad { $0.y = true }, pad())
+        state.controller(pad(), pad { $0.y = true })
         #expect(state.latched.isEmpty && host.keys.last.map { $0.code == KeyCode.leftShift && !$0.down } == true)
     }
 
-    @Test func xAndYTypeBackspaceAndSpaceAndRepeatWhileHeld() {
+    @Test func bAndXTypeBackspaceAndSpaceAndRepeatWhileHeld() {
         let (state, host, clock) = keyboard(controller: true)
         state.settled()
-        state.controller(pad(), pad { $0.x = true })
+        state.controller(pad(), pad { $0.b = true })
         clock.advance(PadRepeat.delay + PadRepeat.interval)
         #expect(host.keys.map(\.code) == [KeyCode.backspace, KeyCode.backspace, KeyCode.backspace])
-        state.controller(pad { $0.x = true }, pad())
+        state.controller(pad { $0.b = true }, pad())
         #expect(host.keys.last.map { $0.code == KeyCode.backspace && !$0.down } == true)
-        state.controller(pad(), pad { $0.y = true })
-        state.controller(pad { $0.y = true }, pad())
+        state.controller(pad(), pad { $0.x = true })
+        state.controller(pad { $0.x = true }, pad())
         #expect(host.keys.suffix(2).map(\.code) == [KeyCode.space, KeyCode.space])
     }
 
-    @Test func bClosesTheKeyboardOnItsRelease() {
+    @Test func onlyAnUnchordedStartClosesTheKeyboardOnRelease() {
         let (state, host, _) = keyboard(controller: true)
-        state.controller(pad(), pad { $0.b = true })
+        let start = pad { $0.menu = true }
+        let chord = pad { $0.menu = true; $0.options = true }
+        state.controller(pad(), start)
+        state.controller(start, chord)
+        state.controller(chord, start)
+        state.controller(start, pad())
+        #expect(state.open && host.closes == 0)
+        state.controller(pad(), start)
         #expect(state.open)
-        state.controller(pad { $0.b = true }, pad())
+        state.controller(start, pad())
         #expect(host.closes == 1 && !state.open)
     }
 
     @Test func theMenuOpeningLetsGoOfHeldKeysButKeepsTheLatches() {
         let (state, host, _) = keyboard(controller: true)
         state.settled()
-        state.controller(pad(), pad { $0.leftStickButton = true })
+        state.controller(pad(), pad { $0.y = true })
         state.controller(pad(), pad { $0.a = true })
         host.keys.removeAll()
         state.releaseInput()
@@ -373,8 +380,8 @@ private final class KeyboardSteps: StreamSteps {
         #expect(steps.sink.states.count == sent, "nothing of the controller reached the game")
         let q = KeyboardMapping.keyCode(UInt8(ascii: "Q"))
         #expect(steps.sink.keys.map(\.code) == [q, q], "A typed the focused key")
-        // B closes the keyboard: the controller is the game's again
-        input.send(pad { $0.b = true }, from: id)
+        // Start closes the keyboard: the controller is the game's again.
+        input.send(pad { $0.menu = true }, from: id)
         input.send(pad(), from: id)
         #expect(!controller.fullKeyboard.open && input.padCapture == nil)
         input.send(pad { $0.y = true }, from: id)

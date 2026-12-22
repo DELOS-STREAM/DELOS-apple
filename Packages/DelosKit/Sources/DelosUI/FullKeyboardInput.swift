@@ -39,9 +39,9 @@ struct KeyGrid: Sendable {
     let rows: [[KeyDef]]
     private let rowSpans: [[KeySpan]]
 
-    init(rows: [[KeyDef]]) {
+    init(rows: [[KeyDef]], gap: Double = KeyboardMetrics.gap) {
         self.rows = rows
-        rowSpans = rows.map { Self.layoutSpans($0) }
+        rowSpans = rows.map { Self.layoutSpans($0, gap: gap) }
     }
 
     /// The width the grid is laid out at for navigation, in stage pixels (the widest keyboard).
@@ -160,7 +160,7 @@ struct ModifierLatch: Sendable {
     }
 }
 
-/// The controller's key repeat: the D-pad and the held X / Y keys repeat after the delay, then every interval (ms).
+/// The D-pad and held editing keys repeat after the delay, then every interval (ms).
 enum PadRepeat {
     static let delay: Int64 = 350
     static let interval: Int64 = 100
@@ -171,30 +171,32 @@ enum PadAction: Equatable, Sendable {
     case move(KeyDirection)
     case pressDown
     case pressUp
-    case close
-    /// L3: Shift on or off as a latch.
+    case startDown
+    case startUp
+    case cancelStart
+    /// Y toggles Shift as a latch.
     case toggleShift
-    /// X or Y went down: the key [code] (Backspace, Space) goes down and repeats while the button is held.
+    /// B, X, L1 or R1 went down: the assigned key repeats while the button is held.
     case boundDown(Int)
     case boundUp(Int)
 
-    /// The key a face button types while the keyboard is up: X is Backspace, Y is Space.
-    static let xKey = KeyCode.backspace
-    static let yKey = KeyCode.space
-
-    /// The keyboard actions of one controller's buttons that changed from [old] to [new] (`padKeyAction` of DELOS for
-    /// Android, whose key events are the edges of the snapshots here): A holds the focused key down and lets it go, B
-    /// closes on release, L3 (the left stick click) toggles Shift on its press, X types Backspace and Y Space (down on
-    /// press, up on release; the keyboard repeats them itself). The other buttons do nothing for the keyboard (it still
-    /// swallows them, so nothing reaches the game). The D-pad and the stick are not here: see ``DpadTracker`` and
-    /// ``analogDirection(x:y:)``.
+    /// Android `FullKeyboardInput.kt:177-216`: A holds the focused key; Start closes
+    /// on release unless it was part of the Select + Start stream-menu shortcut.
     static func buttons(from old: GamepadSnapshot, to new: GamepadSnapshot) -> [PadAction] {
         var actions: [PadAction] = []
         if new.a != old.a { actions.append(new.a ? .pressDown : .pressUp) }
-        if old.b, !new.b { actions.append(.close) }
-        if new.leftStickButton, !old.leftStickButton { actions.append(.toggleShift) }
-        if new.x != old.x { actions.append(new.x ? .boundDown(xKey) : .boundUp(xKey)) }
-        if new.y != old.y { actions.append(new.y ? .boundDown(yKey) : .boundUp(yKey)) }
+        if new.y, !old.y { actions.append(.toggleShift) }
+        if new.menu && !old.menu && !new.options { actions.append(.startDown) }
+        if new.options && (new.menu || old.menu) { actions.append(.cancelStart) }
+        if old.menu && !new.menu { actions.append(.startUp) }
+        if new.b != old.b { actions.append(new.b ? .boundDown(KeyCode.backspace) : .boundUp(KeyCode.backspace)) }
+        if new.x != old.x { actions.append(new.x ? .boundDown(KeyCode.space) : .boundUp(KeyCode.space)) }
+        if new.leftShoulder != old.leftShoulder {
+            actions.append(new.leftShoulder ? .boundDown(KeyCode.left) : .boundUp(KeyCode.left))
+        }
+        if new.rightShoulder != old.rightShoulder {
+            actions.append(new.rightShoulder ? .boundDown(KeyCode.right) : .boundUp(KeyCode.right))
+        }
         return actions
     }
 }

@@ -135,8 +135,9 @@ final class FullKeyboardState {
     @ObservationIgnored private var anchorX = 0.0
     @ObservationIgnored private var held: Set<Int> = []
     @ObservationIgnored private var padHeld: Int?
+    @ObservationIgnored private var startHeld = false
     @ObservationIgnored private var padHeldSendsUp = false
-    /// X / Y keys (Backspace, Space) held by the controller; each repeats on its own timer.
+    /// The controller's held editing keys; each repeats on its own timer.
     @ObservationIgnored private var boundHeld: Set<Int> = []
     @ObservationIgnored private var latchPending: Set<Int> = []
     @ObservationIgnored private var pressStart: [Int: Int64] = [:]
@@ -171,6 +172,7 @@ final class FullKeyboardState {
         analog.reset()
         resetDpad()
         shiftTouched = false
+        startHeld = false
         open = false
         ringReady = false
         clock.cancel(.popup)
@@ -182,6 +184,7 @@ final class FullKeyboardState {
     /// go to the menu); the latched modifiers stay.
     func releaseInput() {
         guard open else { return }
+        startHeld = false
         releaseHeld()
         analog.reset()
         resetDpad()
@@ -286,7 +289,13 @@ final class FullKeyboardState {
         case .move(let direction): move(direction)
         case .pressDown: padDown()
         case .pressUp: padUp()
-        case .close: host?.closeFullKeyboard()
+        case .startDown: startHeld = true
+        case .cancelStart: startHeld = false
+        case .startUp:
+            if startHeld {
+                startHeld = false
+                host?.closeFullKeyboard()
+            }
         case .toggleShift: toggleShift()
         case .boundDown(let code): boundDown(code)
         case .boundUp(let code): boundUp(code)
@@ -346,7 +355,7 @@ final class FullKeyboardState {
         }
     }
 
-    /// L3: Shift is latched (down at the PC) or, when any Shift is latched, every latched Shift is let go.
+    /// Y latches Shift (down at the PC), or releases every latched Shift.
     private func toggleShift() {
         let latchedShifts = latch.codes.filter(KeyCode.isShift).sorted()
         for shift in latchedShifts.isEmpty ? [KeyCode.leftShift] : latchedShifts {

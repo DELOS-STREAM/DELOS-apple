@@ -828,6 +828,7 @@ public struct DelosRoot: View {
     @State private var playStationFading = false
     /// Who the controller's and keyboard's commands belong to, and the side menu they may open.
     @State private var router: ShellRouter
+    @State private var textEntry = TextEntry()
     /// The battery and the network for the status bar.
     @State private var device = DeviceStatus()
     @State private var playStation = PlayStationWorld()
@@ -1055,6 +1056,8 @@ public struct DelosRoot: View {
                         #endif
                     }
                     LayerHost(layers: layers, navigator: navigator)
+                    TextKeyboardLayer(entry: textEntry)
+                        .zIndex(2)
                     // A problem of the last run or a failed stream: the offer to report it, on the start and home screens
                     ProblemOfferCard(
                         offers: ProblemOffers.shared, shown: offerShown,
@@ -1079,7 +1082,7 @@ public struct DelosRoot: View {
                             // The only tappable hint is the library's Filter: the screen's own Y
                             onTap: { _ in _ = navigator.commandCapture?(.toastAction) })
                         // The overview's viewer is edge to edge: its hints hide with its overlay after ~3 s without input
-                        .opacity(navigator.screenHints.overviewViewer != nil && !navigator.screenHints.overviewViewerControlsVisible ? 0 : 1)
+                        .opacity(textEntry.session != nil || (navigator.screenHints.overviewViewer != nil && !navigator.screenHints.overviewViewerControlsVisible) ? 0 : 1)
                         .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: navigator.screenHints.overviewViewerControlsVisible)
                     }
                 }
@@ -1141,6 +1144,7 @@ public struct DelosRoot: View {
         .environment(layers)
         .environment(toasts)
         .environment(\.modalFocus, router.modalFocus)
+        .environment(\.textEntry, textEntry)
         #if os(tvOS)
         // The focus engine keeps its focus on an item that can no longer take it until the next press: when the focus
         // owner changes (a layer opens or closes, another screen shows), it is asked to look for the preferred item,
@@ -1313,6 +1317,17 @@ public struct DelosRoot: View {
         self.feedback = feedback
         layers.feedback = feedback
         router.feedback = feedback
+        router.textEntry = textEntry
+        textEntry.available = true
+        textEntry.systemKeyboard = { [streamSettings, profiles] in
+            streamSettings.load(profile: profiles.current?.id ?? "").bool(.systemTextKeyboard)
+        }
+        #if os(macOS)
+        textEntry.onlyKeyboard = true
+        textEntry.clipboard = { NSPasteboard.general.string(forType: .string) }
+        #elseif os(iOS)
+        textEntry.clipboard = { UIPasteboard.general.string }
+        #endif
         toasts.feedback = feedback
         toasts.soundsAllowed = { [navigator] in
             switch navigator.current {
@@ -1333,6 +1348,33 @@ public struct DelosRoot: View {
         let input = MenuInput { command, repeatCount in router.route(command, repeatCount: repeatCount) }
         #endif
         input.typing = navigator.isEditingText
+        input.capturePadKey = { [weak textEntry] key, down in
+            guard let state = textEntry?.state, state.isOpen else { return false }
+            let now = TextKeyboardLayer.now
+            switch key {
+            case .up, .down, .left, .right:
+                state.padDirection(key, down: down, now: now)
+                return true
+            default:
+                let button: TextInputState.Button = switch key {
+                case .accept: .accept
+                case .back: .back
+                case .space: .space
+                case .shift: .shift
+                case .previous: .cursorLeft
+                case .next: .cursorRight
+                case .accent: .accent
+                case .done: .done
+                default: preconditionFailure("Direction handled above")
+                }
+                return state.onButton(button, down: down, now: now)
+            }
+        }
+        input.capturePadStick = { [weak textEntry] x, y in
+            guard let state = textEntry?.state, state.isOpen else { return false }
+            state.padStick(x: x, y: y, now: TextKeyboardLayer.now)
+            return true
+        }
         router.input = input
         input.start()
         self.input = input

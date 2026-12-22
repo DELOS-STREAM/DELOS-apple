@@ -281,6 +281,9 @@ enum SettingsCatalog {
                 id: "seekbar_keyboard_axi_opacity", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.opacity,
                 label: L("title_keyboard_opacity"), help: L("help_seekbar_keyboard_axi_opacity"), kind: .slider(range: 0...100, step: 1, divisor: 1, unit: "%")),
             CatalogSpec(
+                id: "checkbox_system_text_keyboard", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.androidKeyboard,
+                label: L("title_checkbox_system_text_keyboard"), help: L("summary_checkbox_system_text_keyboard"), kind: .toggle),
+            CatalogSpec(
                 id: "onscreen_keyboard_autofit", tab: .controls, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.fitScreen,
                 label: L("title_onscreen_keyboard_autofit"), help: L("help_onscreen_keyboard_autofit"), kind: .toggle),
             CatalogSpec(

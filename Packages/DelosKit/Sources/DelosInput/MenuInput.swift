@@ -37,6 +37,9 @@ public enum MenuCommand: Sendable, Hashable {
 /// no event for (``tvCommands``).
 @MainActor
 public final class MenuInput {
+    public enum PadKey: Sendable { case accept, back, space, shift, previous, next, accent, done, up, down, left, right }
+    public var capturePadKey: ((PadKey, Bool) -> Bool)?
+    public var capturePadStick: ((Double, Double) -> Bool)?
     /// Where the stick has to be pushed for a direction, and where it has to come back before the next one.
     nonisolated static let pressThreshold: Float = 0.5
     nonisolated static let releaseThreshold: Float = 0.3
@@ -341,33 +344,41 @@ public final class MenuInput {
     func attach(_ controller: GCController) {
         guard let pad = controller.extendedGamepad else { return }
         let id = ObjectIdentifier(controller)
-        func bind(_ input: GCControllerButtonInput?, _ command: MenuCommand) {
-            input?.pressedChangedHandler = emits(command) ? button(command, id) : nil
+        func bind(_ input: GCControllerButtonInput?, _ command: MenuCommand?, _ key: PadKey? = nil) {
+            let handler = command.flatMap { emits($0) ? button($0, id) : nil }
+            guard handler != nil || key != nil else { input?.pressedChangedHandler = nil; return }
+            input?.pressedChangedHandler = { [weak self] element, value, pressed in
+                let captured = MainActor.assumeIsolated {
+                    key.map { self?.capturePadKey?($0, pressed) == true } ?? false
+                }
+                if !captured { handler?(element, value, pressed) }
+            }
         }
-        bind(pad.dpad.up, .up)
-        bind(pad.dpad.down, .down)
-        bind(pad.dpad.left, .left)
-        bind(pad.dpad.right, .right)
-        bind(pad.buttonA, .accept)
-        bind(pad.buttonB, .back)
-        bind(pad.leftShoulder, .previousTab)
-        bind(pad.rightShoulder, .nextTab)
-        bind(pad.leftTrigger, .previousSubTab)
+        bind(pad.dpad.up, .up, .up)
+        bind(pad.dpad.down, .down, .down)
+        bind(pad.dpad.left, .left, .left)
+        bind(pad.dpad.right, .right, .right)
+        bind(pad.buttonA, .accept, .accept)
+        bind(pad.buttonB, .back, .back)
+        bind(pad.leftShoulder, .previousTab, .previous)
+        bind(pad.rightShoulder, .nextTab, .next)
+        bind(pad.leftTrigger, .previousSubTab, .accent)
         bind(pad.rightTrigger, .nextSubTab)
         bind(pad.buttonOptions, .menu)
-        #if !os(tvOS)
-        // On tvOS the right menu button is the system's Menu: the exit command
-        bind(pad.buttonMenu, .options)
+        #if os(tvOS)
+        bind(pad.buttonMenu, nil, .done)
+        #else
+        bind(pad.buttonMenu, .options, .done)
         #endif
-        bind(pad.buttonX, .options)
-        bind(pad.buttonY, .toastAction)
+        bind(pad.buttonX, .options, .space)
+        bind(pad.buttonY, .toastAction, .shift)
         controller.physicalInputProfile.valueDidChangeHandler = { [weak self] _, element in
             MainActor.assumeIsolated { self?.noteControllerInput(element) }
         }
-        guard emits(.up) else { return }
         pad.leftThumbstick.valueChangedHandler = { [weak self] _, x, y in
             MainActor.assumeIsolated {
-                self?.stickMoved(x: x, y: y, from: id)
+                guard let self, self.capturePadStick?(Double(x), -Double(y)) != true, self.emits(.up) else { return }
+                self.stickMoved(x: x, y: y, from: id)
             }
         }
     }

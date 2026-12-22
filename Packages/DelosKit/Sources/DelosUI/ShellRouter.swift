@@ -26,6 +26,7 @@ final class ShellRouter {
     @ObservationIgnored var feedback: Feedback?
     /// The controller and keyboard input, read for where the command being routed comes from (``MenuInput/fromReturn``).
     @ObservationIgnored weak var input: MenuInput?
+    @ObservationIgnored weak var textEntry: TextEntry?
     /// A quick setting of the side menu stepped by a direction (1 or -1): applied and kept with the current profile's
     /// appearance by the root, which owns it. False when nothing changed.
     @ObservationIgnored var stepQuickSetting: (_ id: String, _ direction: Int) -> Bool = { _, _ in false }
@@ -188,6 +189,26 @@ final class ShellRouter {
 
     /// A controller, keyboard or remote command, to whoever owns it. [fromRemote]: the Siri Remote's Menu or Play/Pause.
     func route(_ command: MenuCommand, repeatCount: Int, fromRemote: Bool = false) {
+        if let textEntry, textEntry.isOpen {
+            // The overlay handles hardware keys as text, not as the shell's menu commands.
+            if ControllerGlyphs.shared.kind == .keyboard { return }
+            let state = textEntry.state
+            switch command {
+            case .left: state.move(.left)
+            case .right: state.move(.right)
+            case .up: state.move(.up)
+            case .down: state.move(.down)
+            case .accept, .back:
+                if repeatCount == 0 {
+                    let button: TextInputState.Button = command == .accept ? .accept : .back
+                    let now = TextKeyboardLayer.now
+                    state.onButton(button, down: true, now: now)
+                    state.onButton(button, down: false, now: now)
+                }
+            default: break
+            }
+            return
+        }
         // The portal into a PC holds every command; B stops waiting for a PC that wakes up
         if actions.connection.isActive {
             if command == .back { actions.connection.cancel() }

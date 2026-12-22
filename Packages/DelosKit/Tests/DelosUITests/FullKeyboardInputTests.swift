@@ -265,20 +265,23 @@ import Testing
         #expect(PadAction.buttons(from: a, to: GamepadSnapshot()) == [.pressUp])
     }
 
-    @Test func bClosesOnRelease() {
-        let b = pad { $0.b = true }
-        #expect(PadAction.buttons(from: GamepadSnapshot(), to: b).isEmpty)
-        #expect(PadAction.buttons(from: b, to: GamepadSnapshot()) == [.close])
+    @Test func startArmsOnPressAndSelectCancelsThatArm() {
+        let start = pad { $0.menu = true }
+        let chord = pad { $0.menu = true; $0.options = true }
+        #expect(PadAction.buttons(from: GamepadSnapshot(), to: start) == [.startDown])
+        #expect(PadAction.buttons(from: start, to: GamepadSnapshot()) == [.startUp])
+        #expect(PadAction.buttons(from: start, to: chord) == [.cancelStart])
+        #expect(PadAction.buttons(from: GamepadSnapshot(), to: chord) == [.cancelStart])
     }
 
-    @Test func l3TogglesShiftOnPressOnlyAndMovesNoFocus() {
-        let l3 = pad { $0.leftStickButton = true }
-        #expect(PadAction.buttons(from: GamepadSnapshot(), to: l3) == [.toggleShift])
-        #expect(PadAction.buttons(from: l3, to: l3).isEmpty)
-        #expect(PadAction.buttons(from: l3, to: GamepadSnapshot()).isEmpty)
+    @Test func yTogglesShiftOnPressOnlyAndMovesNoFocus() {
+        let y = pad { $0.y = true }
+        #expect(PadAction.buttons(from: GamepadSnapshot(), to: y) == [.toggleShift])
+        #expect(PadAction.buttons(from: y, to: y).isEmpty)
+        #expect(PadAction.buttons(from: y, to: GamepadSnapshot()).isEmpty)
     }
 
-    @Test func l3LatchesShiftAndTheNextPressReleasesIt() {
+    @Test func shiftLatchReleasesOnTheNextPress() {
         var latch = ModifierLatch()
         #expect(latch.padPress(KeyCode.leftShift) == .down)
         #expect(latch.isLatched(KeyCode.leftShift))
@@ -286,13 +289,13 @@ import Testing
         #expect(!latch.isLatched(KeyCode.leftShift))
     }
 
-    @Test func xIsBackspaceAndYIsSpaceDownOnPressUpOnRelease() {
-        let x = pad { $0.x = true }, y = pad { $0.y = true }
-        #expect(PadAction.buttons(from: GamepadSnapshot(), to: x) == [.boundDown(KeyCode.backspace)])
-        #expect(PadAction.buttons(from: x, to: GamepadSnapshot()) == [.boundUp(KeyCode.backspace)])
-        #expect(PadAction.buttons(from: GamepadSnapshot(), to: y) == [.boundDown(KeyCode.space)])
-        #expect(PadAction.buttons(from: y, to: GamepadSnapshot()) == [.boundUp(KeyCode.space)])
-        #expect(PadAction.xKey == KeyCode.backspace && PadAction.yKey == KeyCode.space)
+    @Test func boundButtonsSendTheirOwnKeyOnPressAndRelease() {
+        let buttons = [(pad { $0.b = true }, KeyCode.backspace), (pad { $0.x = true }, KeyCode.space),
+                       (pad { $0.leftShoulder = true }, KeyCode.left), (pad { $0.rightShoulder = true }, KeyCode.right)]
+        for (button, key) in buttons {
+            #expect(PadAction.buttons(from: GamepadSnapshot(), to: button) == [.boundDown(key)])
+            #expect(PadAction.buttons(from: button, to: GamepadSnapshot()) == [.boundUp(key)])
+        }
     }
 
     @Test func heldKeysRepeatLikeTheDpad() {
@@ -305,7 +308,7 @@ import Testing
 
     @Test func otherButtonsDoNothingForTheKeyboard() {
         let others: [(inout GamepadSnapshot) -> Void] = [
-            { $0.leftShoulder = true }, { $0.rightTrigger = 1; $0.rightTriggerPressed = true }, { $0.menu = true }, { $0.rightStickButton = true },
+            { $0.leftStickButton = true }, { $0.rightTrigger = 1; $0.rightTriggerPressed = true }, { $0.options = true }, { $0.rightStickButton = true },
         ]
         for press in others {
             #expect(PadAction.buttons(from: GamepadSnapshot(), to: pad(press)).isEmpty)

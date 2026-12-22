@@ -30,7 +30,7 @@ import Testing
         checkbox_absolute_mouse_mode seekbar_trackpad_sensitivity_x seekbar_trackpad_sensitivity_y checkbox_trackpad_drag_drop_vibration \
         seekbar_trackpad_drag_drop_threshold checkbox_trackpad_swap_axis checkbox_force_qwerty checkbox_right_alt_as_meta \
         checkbox_ignore_synth_events checkbox_enable_commit_text checkbox_host_audio checkbox_smart_clipboard_sync \
-        checkbox_smart_clipboard_sync_toast checkbox_hide_clipboard_content seekbar_keyboard_axi_opacity onscreen_keyboard_autofit \
+        checkbox_smart_clipboard_sync_toast checkbox_hide_clipboard_content seekbar_keyboard_axi_opacity checkbox_system_text_keyboard onscreen_keyboard_autofit \
         seekbar_onscreen_keyboard_height seekbar_onscreen_keyboard_width list_onscreen_keyboard_align_mode \
         checkbox_enable_sticky_modifier_key_virtual_keyboard checkbox_disable_warnings checkbox_ambient_mode list_ambient_style seekbar_ambient_opacity \
         seekbar_ambient_blur checkbox_ambient_remove_letterbox checkbox_remember_zoom_pan checkbox_enable_pip \

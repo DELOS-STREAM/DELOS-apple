@@ -206,6 +206,7 @@ enum DemoHarness {
             #endif
             return true
         case "pad":
+            ControllerGlyphs.shared.padUsed()
             ControllerGlyphs.shared.note(.controller)
             return true
         default:

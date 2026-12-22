@@ -82,6 +82,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case smartClipboardSyncToast = "checkbox_smart_clipboard_sync_toast"
     case hideClipboardContent = "checkbox_hide_clipboard_content"
     case keyboardOpacity = "seekbar_keyboard_axi_opacity"
+    case systemTextKeyboard = "checkbox_system_text_keyboard"
     case onscreenKeyboardAutofit = "onscreen_keyboard_autofit"
     case onscreenKeyboardHeight = "seekbar_onscreen_keyboard_height"
     case onscreenKeyboardWidth = "seekbar_onscreen_keyboard_width"
@@ -182,7 +183,7 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .smartClipboardSyncToast: .bool(true)
         case .hideClipboardContent: .bool(true)
         case .keyboardOpacity: .int(90)
-        case .onscreenKeyboardAutofit: .bool(false)
+        case .onscreenKeyboardAutofit, .systemTextKeyboard: .bool(false)
         case .onscreenKeyboardHeight: .int(200)
         case .onscreenKeyboardWidth: .int(1000)
         case .onscreenKeyboardAlignMode: .text("center")

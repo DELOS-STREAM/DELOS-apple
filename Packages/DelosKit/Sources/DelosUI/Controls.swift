@@ -103,8 +103,14 @@ struct TextPill: View {
     var keyboard: TextKeyboard = .text
     var width = 520.0
     var onSubmit: () -> Void = {}
+    var maxLength = Int.max
+    var activation = 0
+    var entryTitle: String?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
+    @Environment(\.textEntry) private var textEntry
+    @State private var target: FieldTarget?
+    @State private var source = CGRect.zero
 
     var body: some View {
         HStack(spacing: stage.px(16)) {
@@ -139,6 +145,33 @@ struct TextPill: View {
         .overlay { field.opacity(0.02) }
         #endif
         .focusLook(focused || editing.wrappedValue, scale: 1.05, ring: 4, glowBlur: 0, glowY: 0)
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { source = $0 }
+        .onChange(of: activation) { _, _ in
+            if !openShellKeyboard() { editing.wrappedValue = true }
+        }
+        .opacity(target.map { textEntry?.hides($0) == true } == true ? 0 : 1)
+        .onDisappear { if let target { textEntry?.fieldGone(target) } }
+    }
+
+    private func openShellKeyboard() -> Bool {
+        guard let textEntry else { return false }
+        let kind = ControllerGlyphs.shared.kind
+        #if os(tvOS)
+        let remote = ControllerGlyphs.shared.remote != nil || !ControllerGlyphs.shared.hasGamepad
+        #else
+        let remote = false
+        #endif
+        let tag = Bundle.module.preferredLocalizations.first ?? "en"
+        guard textEntry.canOpen(kind, languageTag: tag, fromRemote: remote) else { return false }
+        let binding = $text
+        let target = FieldTarget(read: { binding.wrappedValue }, write: { binding.wrappedValue = $0 })
+        self.target = target
+        editing.wrappedValue = false
+        textEntry.open(.init(target: target, icon: icon, label: placeholder, title: entryTitle ?? label,
+                             spec: .init(maxLength: maxLength, capitalizeWords: !address && !secret && keyboard == .text,
+                                         secret: secret, digits: keyboard == .number),
+                             from: source, onDone: onSubmit), languageTag: tag)
+        return true
     }
 
     @ViewBuilder private var field: some View {

@@ -1,3 +1,4 @@
+import DelosInput
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -26,6 +27,7 @@ struct DialogLayer: View {
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.textEntry) private var textEntry
 
     init(layers: Layers, spec: DialogSpec, navigator: Navigator) {
         self.layers = layers
@@ -67,7 +69,7 @@ struct DialogLayer: View {
                     ForEach(spec.fields.indices, id: \.self) { index in
                         DialogFieldView(
                             field: spec.fields[index], value: $values[index], index: index, typing: $typing, focus: layers.focus,
-                            width: DialogLayout.fieldWidth
+                            width: DialogLayout.fieldWidth, title: spec.title
                         ) {
                             // Return in a field before the last types on in the next one, the keyboard stays up (inventory G-18)
                             if index == spec.fields.count - 1 { confirm() } else { layers.focus.focus(Self.fieldID(index + 1)); typing = index + 1 }
@@ -152,6 +154,7 @@ struct DialogLayer: View {
         // keeps it at least 48 px under the top). A lift computed from global frames moved it above the screen on iPhone, where
         // the system shifts the whole window for the keyboard
         .animation(.easeOut(duration: 0.25), value: keyboardTop)
+        .modifier(TextKeyboardDialogCover(open: textEntry?.isOpen == true))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: keyboardTop == nil ? .center : .top)
         // The card's room ends above the keyboard: the card gets only that height, so its buttons stay whole and the title,
         // note and fields scroll above them with the field being typed in brought into view (the stage itself ignores the
@@ -166,6 +169,9 @@ struct DialogLayer: View {
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { layerBottom = $0 }
         .onChange(of: typing != nil) { _, now in navigator.textEditing(now) }
         .onChange(of: navigator.isEditingText) { _, now in if !now { typing = nil } }
+        .onChange(of: textEntry?.session == nil) { _, ended in
+            if ended { typing = nil }
+        }
         .onDisappear { if typing != nil { navigator.isEditingText = false } }
         #if os(iOS)
         // While it is up the card keeps above the keyboard's highest top: moving between a PIN field and a secret one, iOS reports the
@@ -264,6 +270,22 @@ struct DialogStack: Layout {
     }
 }
 
+/// Android DialogLayer.kt:109–120: ease the card aside without changing its layout or the field's source frame.
+private struct TextKeyboardDialogCover: ViewModifier {
+    let open: Bool
+    @Environment(\.reducedMotion) private var reduced
+    @State private var height = 0.0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+            .opacity(open ? 0 : 1)
+            .scaleEffect(open && !reduced ? Motion.dialogFromScale : 1)
+            .offset(y: open && !reduced ? height / 25 : 0)
+            .animation(TextKeyboardMotion.cover(open, reduced: reduced), value: open)
+    }
+}
+
 /// One field of a dialog: the shared text pill, ``DialogLayout/fieldWidth`` wide. A on it starts typing.
 private struct DialogFieldView: View {
     let field: DialogField
@@ -272,39 +294,52 @@ private struct DialogFieldView: View {
     @Binding var typing: Int?
     let focus: FocusModel
     let width: Double
+    let title: String
     let onSubmit: () -> Void
     @FocusState private var editing: Bool
+    @State private var activation = 0
 
     var body: some View {
         #if os(tvOS)
+        if ControllerGlyphs.shared.remote == nil && ControllerGlyphs.shared.hasGamepad { item } else { remoteField }
+        #else
+        item
+        #endif
+    }
+
+    #if os(tvOS)
+    private var remoteField: some View {
         // The text field takes the focus itself and opens the system keyboard when it is selected; a focus item around it
         // would take the select instead
         TextPill(
             label: nil, icon: field.icon, placeholder: field.placeholder, text: $value, editing: $editing, focused: false,
-            address: field.address, secret: field.secret, width: width, onSubmit: onSubmit
+            address: field.address, secret: field.secret, keyboard: field.keyboard, width: width, onSubmit: onSubmit, maxLength: field.maxLength
         )
         .multilineTextAlignment(.leading)
         .onChange(of: editing) { _, now in if now { focus.focus(DialogLayer.fieldID(index)) } }
         .onChange(of: value) { _, now in
             if now.count > field.maxLength { value = String(now.prefix(field.maxLength)) }
         }
-        #else
-        item
-        #endif
     }
+    #endif
 
-    #if !os(tvOS)
     private var item: some View {
-        FocusItem(id: DialogLayer.fieldID(index), model: focus, action: { typing = index }) { focused in
+        FocusItem(id: DialogLayer.fieldID(index), model: focus, action: {
+            if typing == index { activation += 1 } else { typing = index }
+        }) { focused in
             TextPill(
                 label: nil, icon: field.icon, placeholder: field.placeholder, text: $value, editing: $editing, focused: focused,
-                address: field.address, secret: field.secret, keyboard: field.keyboard, width: width, onSubmit: onSubmit
+                address: field.address, secret: field.secret, keyboard: field.keyboard, width: width, onSubmit: onSubmit,
+                maxLength: field.maxLength, activation: activation, entryTitle: title
             )
             // The note above is centered; the value reads from the start of the field
             .multilineTextAlignment(.leading)
         }
         .holdingField()
-        .onChange(of: typing) { _, now in editing = now == index }
+        .onChange(of: typing) { _, now in
+            if now == index, !editing { activation += 1 }
+            else if now != index { editing = false }
+        }
         .onChange(of: editing) { _, now in
             if now {
                 focus.focus(DialogLayer.fieldID(index))
@@ -317,5 +352,4 @@ private struct DialogFieldView: View {
             if now.count > field.maxLength { value = String(now.prefix(field.maxLength)) }
         }
     }
-    #endif
 }

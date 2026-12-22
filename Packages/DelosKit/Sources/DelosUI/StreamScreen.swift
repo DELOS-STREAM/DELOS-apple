@@ -374,7 +374,7 @@ struct StreamScreen: View {
                 }
                 return true
             }
-            // The Siri Remote's Back closes the full keyboard (a controller's B does it through the keyboard itself)
+            // The Siri Remote's Back closes the full keyboard; a gamepad uses Start.
             if fromRemote, command == .back, !controller.menuOpen, controller.fullKeyboard.open, !hasGamepad() {
                 feedback?.play(.back)
                 controller.closeFullKeyboard()

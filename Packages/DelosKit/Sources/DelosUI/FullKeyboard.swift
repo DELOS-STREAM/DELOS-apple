@@ -100,7 +100,7 @@ extension KeyboardPrefs {
 
 /// The ring of the focused key: a 4 px gold line drawn inside the key's own edge (corner 11), so it reaches nothing beyond
 /// the key, which does not grow (the dense key grid of ``FocusSpacing``: ``KeyboardMetrics/gap`` needs only the clearance).
-private enum KeyRing {
+enum KeyRing {
     static let width = 4.0
     static let corner = 11.0
 }
@@ -545,11 +545,12 @@ private struct HintStrip: View {
     var body: some View {
         let on = state.open && state.input == .controller
         HStack(spacing: stage.px(30)) {
-            hint("A", L("keyboard_hint_press"))
-            hint("B", L("keyboard_hint_close"))
-            hint("L3", L("keyboard_hint_shift"))
-            hint("X", L("keyboard_hint_delete"))
-            hint("Y", L("keyboard_hint_space"))
+            hint([.south], L("keyboard_hint_press"))
+            hint([.east], L("keyboard_hint_delete"))
+            hint([.west], L("keyboard_hint_space"))
+            hint([.north], L("keyboard_hint_shift"))
+            hint([.leftShoulder, .rightShoulder], L("keyboard_hint_cursor"))
+            hint([.menuRight], L("keyboard_hint_close"))
             Spacer(minLength: 0)
             if bodyWidth >= Self.titleMinWidth {
                 Text(L("keyboard_title"))
@@ -568,14 +569,11 @@ private struct HintStrip: View {
             value: on)
     }
 
-    private func hint(_ glyph: String, _ label: String) -> some View {
-        HStack(spacing: stage.px(12)) {
-            // The stick click is a two-letter glyph: smaller, so it stays inside the circle
-            Text(verbatim: glyph)
-                .font(DelosFonts.figtree(stage.tpx(Self.glyphSize * (glyph.count > 1 ? 0.42 : 0.55)), .heavy))
-                .foregroundStyle(palette.onText.color)
-                .frame(width: stage.px(Self.glyphSize), height: stage.px(Self.glyphSize))
-                .background(Circle().fill(palette.text.color))
+    private func hint(_ glyphs: [GlyphRole], _ label: String) -> some View {
+        HStack(spacing: stage.px(8)) {
+            ForEach(glyphs, id: \.self) { role in
+                GlyphButton(role, size: Self.glyphSize, disc: palette.text, ink: palette.onText)
+            }
             Text(label)
                 .font(DelosFonts.figtree(stage.tpx(22), .semibold))
                 .foregroundStyle(palette.text2.color)
