@@ -1,0 +1,92 @@
+import DelosData
+import DelosHost
+import Foundation
+
+/// Everything the rows of Settings are made from, as plain values: equal sources make equal rows, so a tab's rows are made once per
+/// change (``SettingsRowCache``), and all of them can be made off the main thread, for the search (``SettingsSearchModel``).
+struct SettingsRowSource: Equatable, Sendable {
+    var appearance: AppearanceForm
+    /// The stream settings with what the rows show beside them: the benchmark under way, the audio output now.
+    var form: StreamSettingsForm
+    var covers: CoversForm
+    var startup: StartupSetting
+    var diagnosticLogs: Bool
+    var hintsReset: Bool
+    /// The PC the link guidance talks about, and the guidance for it and the profile's stream.
+    var linkHost: HostRecord?
+    var guidance: LinkGuidance?
+    var transport: LinkTransport
+    /// The time in whole minutes: how long ago the link was tested.
+    var minute: Int64
+    /// ``GpuFitRunner/revision``: the rows read the stored GPU measurements themselves.
+    var gpuRevision: Int
+    #if os(macOS)
+    var language: Int
+    var updatesOn: Bool
+    var updateStatus: String?
+    #endif
+
+    /// The rows of [tab] in Android's order (`nativeSettings` + the catalog), each section's rows together; the link
+    /// guidance's rows follow the bitrate row.
+    func rows(_ tab: SettingsTab) -> [SettingRow] {
+        (appearance.rows(tab) + shellRows(tab) + catalogRows(tab)).groupedBySection()
+    }
+
+    /// The rows of every tab, which the search looks through, in the order of Android's list (`nativeSettings` + the catalog,
+    /// not sorted by tab): the appearance rows first, then the shell's other rows, then the stream settings.
+    func allRows() -> [SettingRow] {
+        SettingsSearch.appearanceOrder.flatMap { appearance.rows($0) }
+            + SettingsSearch.shellOrder.flatMap { shellRows($0) }
+            + SettingsTab.availableCases.flatMap { catalogRows($0) }
+    }
+
+    /// The shell's own rows of [tab] besides the appearance (the rest of `nativeSettings`).
+    private func shellRows(_ tab: SettingsTab) -> [SettingRow] {
+        form.nativeRows(tab) + DeviceBenchmarkSetting.rows(tab, offered: form.device.upscaler) + startup.rows(tab)
+            + DevicesSetting.rows(tab) + covers.rows(tab)
+            + AboutSetting.rows(tab, diagnosticLogs: diagnosticLogs, hintsReset: hintsReset) + updateRows(tab) + GameDataSetting.rows(tab)
+    }
+
+    /// About > Updates: DELOS for Mac only (iPhone, iPad and Apple TV update through the App Store and TestFlight).
+    private func updateRows(_ tab: SettingsTab) -> [SettingRow] {
+        #if os(macOS)
+        UpdateSetting.rows(tab, enabled: updatesOn, status: updateStatus)
+        #else
+        []
+        #endif
+    }
+
+    /// The stream settings' rows of [tab] (the catalog), with the link guidance's rows after the bitrate row.
+    private func catalogRows(_ tab: SettingsTab) -> [SettingRow] {
+        LinkGuidanceRows.apply(form.catalogRows(tab), guidance: guidance, host: linkHost, form: form, nowMs: minute * 60_000, transport: transport)
+            + languageRows(tab) + DebugInfoSetting.rows(tab)
+    }
+
+    private func languageRows(_ tab: SettingsTab) -> [SettingRow] {
+        #if os(macOS)
+        MacAppLanguageSetting.rows(tab, selected: language)
+        #else
+        AppLanguageSetting.rows(tab)
+        #endif
+    }
+}
+
+/// The rows of each tab made last, kept while their source is the same: the screen, a press and a move of the focus ask for them, and
+/// making a tab's rows reads every setting, its texts and the stored GPU measurements.
+@MainActor
+final class SettingsRowCache {
+    private var source: SettingsRowSource?
+    private var tabs: [SettingsTab: [SettingRow]] = [:]
+
+    func rows(_ tab: SettingsTab, of source: SettingsRowSource) -> [SettingRow] {
+        if source != self.source {
+            self.source = source
+            tabs = [:]
+        }
+        if let rows = tabs[tab] { return rows }
+        BodyCount.note("tab rows built")
+        let rows = source.rows(tab)
+        tabs[tab] = rows
+        return rows
+    }
+}

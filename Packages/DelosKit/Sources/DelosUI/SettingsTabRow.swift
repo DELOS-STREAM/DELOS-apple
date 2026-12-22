@@ -203,7 +203,7 @@ struct TabRow<ID: Hashable>: View {
         // A breathing row (Android SettingsScreen.kt `TabPill`): tabs rest the focus air apart and a focused tab's own side room
         // opens by what its focus edge needs
         let side = BreathingPair(before: nil, beforeSize: 0, after: TabFocus.look, afterSize: tabWidths[tab.id] ?? 0, gap: TabFocus.tvRest)
-        let lit = focus.focused == AnyHashable(focusID(tab.id))
+        let lit = focus.isFocused(AnyHashable(focusID(tab.id)))
         FocusItem(id: focusID(tab.id), model: focus, action: { onSelect(tab.id) }) { focused in
             pillView(tab)
                 .focusLook(focused, scale: TabRowLayout.tabScale, ring: TabRowLayout.tabRing, glowBlur: 0, glowY: 0)

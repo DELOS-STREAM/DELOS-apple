@@ -149,6 +149,8 @@ public final class FocusModel {
     @ObservationIgnored private var spaces: [AnyHashable: RowAnchor] = [:]
     @ObservationIgnored private var actions: [AnyHashable: @MainActor () -> Void] = [:]
     @ObservationIgnored private var moves: [AnyHashable: [FocusDirection: AnyHashable]] = [:]
+    /// Moves set apart from the items' own (``link(_:_:to:)``).
+    @ObservationIgnored private var links: [AnyHashable: [FocusDirection: AnyHashable]] = [:]
     @ObservationIgnored private var menus: [AnyHashable: @MainActor () -> ContextMenu?] = [:]
     @ObservationIgnored private var cues: [AnyHashable: Cue?] = [:]
     @ObservationIgnored private var flags: [AnyHashable: FocusFlag] = [:]
@@ -185,6 +187,12 @@ public final class FocusModel {
     }
     /// Where the focused item was when it left while the screen was parked (``unregister(_:)``).
     @ObservationIgnored private var departed: CGRect?
+    /// The item with the system focus (tvOS), nil: none of this model's.
+    @ObservationIgnored var systemFocused: AnyHashable?
+    /// tvOS: whether the system focus has to be put on the focused item by its focus engine. Not while the item has it already: asked to
+    /// look for the default focus then, the engine leaves it for the first row of the list (closing a row's list of values or the
+    /// settings search moved the focus there).
+    var needsSystemFocus: Bool { focused == nil || systemFocused != focused }
     /// The screen comes back from under another one: its focus is the item it had, not a first one.
     var returning: Bool { departed != nil }
 
@@ -268,6 +276,18 @@ public final class FocusModel {
         for item in items { grids[item] = grid }
         gridItems = Set(grids.keys)
     }
+
+    /// [direction] from [item] leads to [target] from now on (nil: wherever its own moves or the geometry say), before the item's own
+    /// moves: for a target that changes with every move of the focus (the row the focus went up to the search circle from), which the
+    /// item then need not be drawn again for.
+    func link(_ item: AnyHashable, _ direction: FocusDirection, to target: AnyHashable?) {
+        links[item, default: [:]][direction] = target
+    }
+
+    /// The item a direction leads to from [item] in a list that makes only the rows around its view (the settings search's results), also
+    /// while the list has yet to scroll there; nil: not its concern. A step to a row that is not made yet waits: the nearest item that
+    /// way would be outside the list.
+    @ObservationIgnored var nextRow: ((_ item: AnyHashable, _ direction: FocusDirection) -> AnyHashable?)?
 
     /// While set, the focus is on the first item in reading order of those registered so far (``focusFirstItem()``).
     @ObservationIgnored private var watchingForFirst = false
@@ -462,7 +482,9 @@ public final class FocusModel {
             move(to: fallback(near: nil))
             return self.focused != nil
         }
-        if let target = moves[focused]?[direction], placed[target] != nil, unreachable?(target) != true {
+        let row = nextRow?(focused, direction)
+        if let row, placed[row] == nil { return true }
+        if let target = links[focused]?[direction] ?? moves[focused]?[direction] ?? row, placed[target] != nil, unreachable?(target) != true {
             move(to: target)
             if direction == .up || direction == .down {
                 remembered = (focused, direction == .up ? .down : .up)
@@ -821,10 +843,14 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     }
 
     public var body: some View {
+        let _ = BodyCount.note("item", of: model)
         // A and the menu are this drawing's: the frame is registered only when it moves (``FocusModel/refresh``)
         let _ = model.refresh(AnyHashable(id), moves: moves, menu: menu, cue: clickCue, action: pressAction)
+        // Only this item's own focus: a move redraws the item that loses the focus and the one that gains it. Reading the model's
+        // focused item had every item of the screen drawn again at every move (DELOS-apple#93)
+        let focused = model.isFocused(AnyHashable(id))
         // The element a layer belongs to keeps its focus look while the layer has the system focus
-        let item = content(systemFocused || (blocked && model.focused == AnyHashable(id)))
+        let item = content(systemFocused || (blocked && focused))
             .pressLook(pressed)
             // The frames and actions are registered as on the other platforms: a context menu is placed beside its
             // item, and the root's commands (Play/Pause, a controller's X) open the focused item's menu
@@ -836,8 +862,9 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .focusable(!blocked)
             .focusEffectDisabled()
             .focused($systemFocused)
-            .modifier(PreferredFocus(preferred: model.focused == AnyHashable(id) && !blocked, namespace: scope))
+            .modifier(PreferredFocus(preferred: focused && !blocked, namespace: scope))
             .onChange(of: systemFocused) { _, now in
+                if now { model.systemFocused = AnyHashable(id) } else if model.systemFocused == AnyHashable(id) { model.systemFocused = nil }
                 guard now else { return }
                 // The focus engine moved the focus (the model did not ask for it): the move cue. Into a restoring group from
                 // outside, the group's last focused item takes it instead (``FocusModel/restored(_:from:)``)
@@ -846,9 +873,10 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
                 model.focus(target)
             }
             // The model moves the focus too (to the next step of a form, or the first item of a screen)
-            .onChange(of: model.focused) { _, now in
-                if now == AnyHashable(id) { systemFocused = true }
-                revealed(now)
+            .onChange(of: focused) { _, now in
+                guard now else { return }
+                systemFocused = true
+                revealed(AnyHashable(id))
             }
             // When the layer closes, the item that had the focus gets it back
             .onChange(of: blocked) { _, now in if !now { requestFocus() } }
@@ -871,6 +899,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     }
     #else
     public var body: some View {
+        let _ = BodyCount.note("item", of: model)
         // A and the menu are this drawing's: the frame is registered only when it moves (``FocusModel/refresh``)
         let _ = model.refresh(AnyHashable(id), moves: moves, menu: menu, cue: clickCue, action: pressAction)
         // Only this item's own focus: a move redraws the item that loses the focus and the one that gains it

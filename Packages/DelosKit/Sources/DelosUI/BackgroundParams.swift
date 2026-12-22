@@ -89,7 +89,7 @@ enum BackgroundStyle: Equatable {
     /// Only the base gradient.
     case still
     /// Shapes drawn on a canvas (Aurora, Tide, Silk).
-    case canvas
+    case canvas(BackgroundKind)
     /// Contour: a glow and the line shader.
     case contour
     /// A full-screen shader of the three lights; the name of its Metal function.
@@ -98,7 +98,7 @@ enum BackgroundStyle: Equatable {
     init(_ kind: BackgroundKind) {
         self = switch kind {
         case .still: .still
-        case .aurora, .tide, .silk: .canvas
+        case .aurora, .tide, .silk: .canvas(kind)
         case .contour: .contour
         case .nebula: .shader("delosNebula")
         case .plasma: .shader("delosPlasma")

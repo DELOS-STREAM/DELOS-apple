@@ -105,6 +105,7 @@ struct Backdrop: View {
         }
         // Under a game background the animated one is a faint light: it repaints at 30 Hz at most
         return AnyView(TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: stillAmbient || kind == .still && !heroActive)) { context in
+            let _ = BodyCount.note("backdrop")
             // The prototype advances its clock by 0.016 per 60 Hz frame (0.96 per second); reduced motion slows it down
             let t = context.date.timeIntervalSince(start) * 0.96 * (systemReduceMotion ? 0.15 : 1)
             let state = tints.advance(to: context.date, target: gameColors, baseTarget: heroActive ? 0.12 : 1)
