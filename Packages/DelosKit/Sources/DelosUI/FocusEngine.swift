@@ -185,6 +185,8 @@ public final class FocusModel {
     }
     /// Where the focused item was when it left while the screen was parked (``unregister(_:)``).
     @ObservationIgnored private var departed: CGRect?
+    /// The screen comes back from under another one: its focus is the item it had, not a first one.
+    var returning: Bool { departed != nil }
 
     /// The screen is on top again (after a launch, a stream or a screen above it): the focused item keeps the focus; when it
     /// left meanwhile (the started game's cover left the row during the stream), the item nearest to where it was takes it,

@@ -58,7 +58,7 @@ public final class DiscordPresenceFollower {
         switch screen {
         case .start, .devices: .start
         case .settings, .profile, .appSettings, .playStationSettings, .playStationInternetSignIn, .oscPreview, .debugInfo, .phoneKey,
-             .deviceDetails: .settings
+             .reportCode, .deviceDetails: .settings
         case .pair, .pin, .pairCode: .pairing
         case .boot, .createProfile, .tutorial, .deviceBenchmark: .setup
         case .home, .artwork, .stream, .playStationStream, .streamMenuPreview: .library

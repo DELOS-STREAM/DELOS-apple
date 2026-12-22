@@ -64,8 +64,9 @@ struct DebugInfoScreen: View {
                 navigator.takeInput(focus) { command in capture(command) }
                 if lab == nil { lab = DebugRumbleLab(profileID: profileID, toasts: actions.toasts) }
                 // The first row, every time the screen opens (Android's first-row request): the rows register their frames
-                // before this runs, and the first one to report would otherwise keep the focus, possibly far down the list
-                if let first = rows.first { focus.focus(AnyHashable(first.id)) }
+                // before this runs, and the first one to report would otherwise keep the focus, possibly far down the list. Back
+                // from a screen over this one (a log's QR code) the focus is on the row that opened it
+                if !focus.returning, let first = rows.first { focus.focus(AnyHashable(first.id)) }
             }
             .onDisappear {
                 navigator.releaseInput(focus)
@@ -128,13 +129,14 @@ struct DebugInfoScreen: View {
     private var diagnosticRows: [DebugRow] {
         let handOver = DiagnosticsExport.canHandOver
         let unavailable = L("debug_unavailable_tv")
+        // An Apple TV has no app to share with: the log goes to the report service and the phone opens it from a QR code
+        let uploads = !handOver && ReportUploader.shared.enabled
+        let share = handOver ? L("debug_share_description_apple") : uploads ? L("debug_share_description_tv") : unavailable
         var rows = [
-            // Above the log: a D-pad scrolls through the log's whole preview before it leaves that row
+            // The tests and the report above the log: a D-pad scrolls through the log's whole preview before it leaves that row
             InterfaceTest.fullRow,
             InterfaceTest.row,
             StreamTest.shared.row,
-            DebugRow(id: "diag_log", section: .diagnostics, icon: Symbols.diagnosticLogs, label: L("debug_log_label"), value: .info(logValue),
-                description: L("debug_log_description"), details: report.map(preview) ?? L("debug_log_preview_reading")),
         ]
         // Only in a build with the report service: without it the log leaves the device through Share alone
         if ReportUploader.shared.enabled {
@@ -155,9 +157,13 @@ struct DebugInfoScreen: View {
                     value: .action(label: nil), description: saveNote))
             }
         }
+        let logRow = DebugRow(id: "diag_log", section: .diagnostics, icon: Symbols.diagnosticLogs, label: L("debug_log_label"), value: .info(logValue),
+            description: L("debug_log_description"), details: report.map(preview) ?? L("debug_log_preview_reading"))
+        let shareRow = DebugRow(id: "diag_share", section: .diagnostics, icon: Symbols.shareLog, label: L("debug_share_label"), value: .action(label: nil),
+            description: share, enabled: handOver || uploads)
+        // An Apple TV has only the D-pad: Share stands above the log there too
+        rows += uploads ? [shareRow, logRow] : [logRow, shareRow]
         rows += [
-            DebugRow(id: "diag_share", section: .diagnostics, icon: Symbols.shareLog, label: L("debug_share_label"), value: .action(label: nil),
-                description: handOver ? L("debug_share_description_apple") : unavailable, enabled: handOver),
             DebugRow(id: "diag_copy", section: .diagnostics, icon: Symbols.copySummary, label: L("debug_copy_label"), value: .action(label: nil),
                 description: handOver ? L("debug_copy_description") : unavailable, enabled: handOver),
             DebugRow(id: "diag_clear", section: .diagnostics, icon: Symbols.delete, label: L("debug_clear_label"), value: .action(label: nil),
@@ -273,27 +279,39 @@ struct DebugInfoScreen: View {
         let export = export
         let toasts = actions.toasts
         Task {
-            if mode == .upload { toasts.show(ReportOutcomeText.uploading, icon: Symbols.reportIssue) }
+            let sending = mode == .upload ? toasts.show(ReportOutcomeText.uploading, icon: Symbols.reportIssue) : nil
             let result = await export.submit(problem: nil, mode: mode)
-            toasts.show(ReportOutcomeText.text(result), icon: result.succeeded ? Symbols.checkCircle : Symbols.warning, durationMs: 6_500)
-            guard DiagnosticsExport.canHandOver else { return }
-            try? await Task.sleep(for: .milliseconds(900))
-            if await !DiagnosticsExport.openIssue(result.issueURL) {
-                feedback?.play(.error)
-                toasts.show(L("shell_report_no_browser"), icon: Symbols.error)
-            }
+            await DiagnosticsExport.follow(result, sending: sending, toasts: toasts, feedback: feedback, onCode: show)
         }
+    }
+
+    /// The page with [code] over this screen; not once the user has left it (Android: the upload's scope ends with the screen).
+    private func show(_ code: ReportCode) {
+        guard navigator.current == .debugInfo else { return }
+        go { navigator.push(.reportCode(code)) }
     }
 
     private func shareLog() {
         let export = export
         let ready = report
+        let toasts = actions.toasts
         Task {
             let text = if let ready { ready } else { await export.report() }
+            guard DiagnosticsExport.canHandOver else {
+                let sending = toasts.show(ReportOutcomeText.uploading, icon: Symbols.reportIssue)
+                switch await ReportSubmission.upload(text) {
+                case .uploaded(let link, _, _):
+                    toasts.hide(sending)
+                    show(ReportCode(url: link, draft: false))
+                case .failed(let reason):
+                    toasts.show(L("report_upload_failed_not_saved", ReportOutcomeText.reason(reason)), icon: Symbols.warning, durationMs: 6_500)
+                }
+                return
+            }
             let shared = (try? DiagnosticsExport.writeForSharing(text)).map(DiagnosticsExport.share) ?? false
             if !shared {
                 feedback?.play(.error)
-                actions.toasts.show(L("debug_share_no_app_toast"), icon: Symbols.error)
+                toasts.show(L("debug_share_no_app_toast"), icon: Symbols.error)
             }
         }
     }

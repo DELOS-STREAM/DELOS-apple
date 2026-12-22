@@ -43,6 +43,11 @@ for platform in iOS tvOS; do
         DELOS_EMBED_KISHI_DRIVER="$kishi" $sign
     xcodebuild -quiet -exportArchive -archivePath "$work/$name.xcarchive" -exportOptionsPlist "$work/export.plist" \
         -exportPath "$work/$name" -allowProvisioningUpdates
+    # A build without the report service cannot send a tester's log (10702.1), one without the metadata service has no game details
+    for key in DelosReportsURL DelosMetadataURL; do
+        [ -n "$(plutil -extract "$key" raw "$(find "$work/$name.xcarchive/Products/Applications" -maxdepth 2 -name Info.plist)")" ] ||
+            { echo "release-testflight: $key is empty, see Config/Local.example.xcconfig" >&2; exit 1; }
+    done
     ipa="$out/DELOS-$platform-$build.ipa"
     cp "$work/$name/DELOS.ipa" "$ipa"
     sh tools/resign-ipa.sh "$ipa"

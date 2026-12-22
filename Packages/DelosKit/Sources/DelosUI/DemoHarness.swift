@@ -15,7 +15,8 @@ import UniformTypeIdentifiers
 ///   -DelosScreen <name>                 (with -DelosDemo) start (default), home, devices, profile, pair, settings:<tab>, artwork, appsettings, osc, stats,
 ///                                       debuginfo (Debug info above Settings and the library),
 ///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does),
-///                                       phonekey (Enter from phone: the SteamGridDB key by QR code)
+///                                       phonekey (Enter from phone: the SteamGridDB key by QR code),
+///                                       reportcode, reportcode:log (a report's draft, a sent log for the phone, with a made-up link)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
@@ -171,6 +172,12 @@ enum DemoHarness {
         case "otp": navigator.push(.pair, focus: "address"); actions.pairWithCode(hostID: hostID)
         case "pssettings": navigator.push(.playStationSettings(ps5: true))
         case "phonekey": navigator.push(.phoneKey)
+        case "reportcode", "reportcode:log":
+            let link = "https://reports.example/r/AbCdEfGhIjKlMnOpQrStUv"
+            let draft = screen == "reportcode"
+            navigator.push(.debugInfo)
+            navigator.push(.reportCode(ReportCode(
+                url: draft ? IssueURL.forCode("?title=Crash%3A%20Fatal%20error&area=Other", link: link) : link, draft: draft)))
         // The SteamGridDB key dialog over Settings → Covers (layout screenshots with the keyboard: -DelosDemoCommands "w2 tap")
         case "sgdbkey":
             navigator.openHome(hostID: hostID)

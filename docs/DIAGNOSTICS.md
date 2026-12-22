@@ -73,7 +73,7 @@ compact stage) shows the focused row's description and its technical details.
 |---|---|
 | Device | the system and its build, the Darwin kernel (full version line in the details), the model (identifier, chip, system build), the vibration motor |
 | Displays | each display, main or external |
-| Diagnostics | **Full test** (the interface test, then the next PC stream is a stream test); **Interface test** (measures the interface on this device, [ARCHITECTURE.md](ARCHITECTURE.md#the-interface-test)); **Stream test** (the next PC stream compares several settings, [ARCHITECTURE.md](ARCHITECTURE.md#stream-test)); **Diagnostic log** (size and line count of exactly what Share sends; the panel previews the header, the device block and the newest 40 lines of the scrubbed text); **Report a problem** and **Save the log … instead** (only with the report service); **Share diagnostic log**; **Copy diagnostic summary** (device block and last 100 lines); **Clear diagnostic logs** (both files and the shared copy); **Stream encryption** of the last stream; **Video renderer**; **Trigger test crash** (debug builds only) |
+| Diagnostics | **Full test** (the interface test, then the next PC stream is a stream test); **Interface test** (measures the interface on this device, [ARCHITECTURE.md](ARCHITECTURE.md#the-interface-test)); **Stream test** (the next PC stream compares several settings, [ARCHITECTURE.md](ARCHITECTURE.md#stream-test)); **Diagnostic log** (size and line count of exactly what Share sends; the panel previews the header, the device block and the newest 40 lines of the scrubbed text); **Report a problem** (above the log, so a D-pad reaches it without scrolling the preview; an Apple TV shows the draft's [QR code](#on-an-apple-tv)) and **Save the log … instead** (only with the report service); **Share diagnostic log** (on an Apple TV above the log too); **Copy diagnostic summary** (device block and last 100 lines); **Clear diagnostic logs** (both files and the shared copy); **Stream encryption** of the last stream; **Video renderer**; **Trigger test crash** (debug builds only) |
 | Device haptic capabilities, Vibration test, Rumble laboratory, Rumble patterns, Rumble advanced | the device's haptic engine and the rumble translation (`DelosUI/DebugRumbleLab.swift`); on a device without a motor (iPad, Apple TV, Mac) the patterns play on the first connected controller that vibrates, and with none the presets read **No device to vibrate**; advanced edits are stored as the profile's **Custom** rumble feel, which the stream then uses |
 | On-screen controls | the preview (iPhone and iPad) |
 | Controllers | each connected controller (vendor, product category, motion sensors, vibration test) and continuous vibration on all of them |
@@ -83,11 +83,26 @@ Platform differences:
 | | iPhone, iPad | Mac | Apple TV |
 |---|---|---|---|
 | Save the log | Files app, DELOS folder (the app's Documents) | Downloads | not possible |
-| Share | share sheet | sharing picker | not possible (row dimmed) |
+| Share | share sheet | sharing picker | uploaded, its address as a QR code (row dimmed without the report service) |
 | Copy summary | pasteboard | pasteboard | not possible (row dimmed) |
-| Open the GitHub draft | browser | browser | not possible |
+| Open the GitHub draft | browser | browser | on the phone, by a QR code |
 
 A shared copy is written to `Caches/diagnostics/delos-diagnostic-<time>.txt`; the earlier one is removed first.
+
+### On an Apple TV
+
+A TV has no browser and no app to share a log with, so in a build with the report service the log goes to the phone as a QR code, on
+the same page as on an Android TV (`ReportNext`, `ReportCodeScreen`, both named as there):
+
+- **Share diagnostic log** uploads the cleaned log (the same upload as a report) and shows the code and the address of the stored log.
+- **Report a problem** and the card's **Report this problem** upload the log and show the code of a **short GitHub draft**: the form,
+  the area, the title and the log's link (`IssueURL.forCode`, at most 400 characters, so the code stays readable from the sofa; only the
+  title is ever cut). Device, build and settings are in the log.
+- A failed upload says why in a toast and nothing opens: an Apple TV cannot save the log.
+
+**Done** and Back return to the screen, and to the row, the report was started from. A code whose upload ends after Debug info was left
+is not shown; the card's waits until a stream started meanwhile is over. The texts of the card and of the rows say this before anything
+is sent.
 
 ## Crash capture and the report offer
 
@@ -134,7 +149,7 @@ only with the report service.
 **Report** (`ProblemOffers.report`): builds the scrubbed report with a Problem section (full stack), uploads it when the service is
 configured (toast *Uploading the cleaned log…*), else or after a failed upload saves it, shows a toast that says where the log is
 and why an upload failed (no connection, no answer in time, service busy, too large, not accepted), then after 0.9 s opens the
-draft in the browser. Dismiss and Report both delete the crash files.
+draft in the browser ([on an Apple TV](#on-an-apple-tv) its QR code). Dismiss and Report both delete the crash files.
 
 ## The draft and the report service
 
@@ -172,21 +187,25 @@ The report service is used only when the build sets `DELOS_REPORTS_URL` (Info.pl
 | `DelosUI/DiagnosticsModel.swift` | start-up, device facts, export, toasts, `ProblemOffers` |
 | `DelosUI/DebugInfoScreen.swift`, `DebugRumbleLab.swift`, `DiagnosticsRows.swift` | Debug info |
 | `DelosUI/ProblemOfferCard.swift` | the card |
+| `DelosData/ReportCode.swift`, `DelosUI/ReportCodeScreen.swift` | where a finished report goes on; the QR code page of an Apple TV |
 
 ## Verification
 
 Automated: `swift test` in `Packages/DelosKit` (`DiagnosticsLogTests`, `CrashFileTests`, `DiagnosticsScrubberTests`,
 `DiagnosticsReportTests`, `ProblemDetectorTests`, `HangTraceTests` with a sample call stack tree, `IssueURLTests`,
-`IssueFormContractTests`, `ReportUploadTests` against a URLProtocol stand-in service, `RumbleLabTests`, `AboutRowsTests`).
+`IssueFormContractTests`, `ReportCodeTests`, `ReportUploadTests` against a URLProtocol stand-in service, `RumbleLabTests`,
+`AboutRowsTests`).
 
 On a device with a debug build: Debug info shows a size and the preview; Share, Copy and Clear work; Keep diagnostic logs off keeps
 the size; **Trigger test crash** closes DELOS and the next start shows the card once; Report saves the file and opens the draft
 (with `DELOS_REPORTS_URL`: uploads, and the draft starts with the link); a failed stream offers the card after Back to library.
 
+In the Apple TV simulator (2026-12-22, English and German): Report a problem, the card's Report and Share diagnostic log uploaded to
+the deployed service, each code read back from a screenshot, Done and Back.
+
 ### Not verified
 
-- None of the above was run on a device or simulator: layout, focus and touch of Debug info and the card, the share sheet, saving
+- None of the rest was run on a device or simulator: layout, focus and touch of Debug info and the card, the share sheet, saving
   to Files and Downloads, the browser draft, haptics and controllers.
-- A real crash through the signal handler, MetricKit delivery (a real hang's call stack tree), an upload to the deployed service,
-  the form rendered on GitHub.
+- A real crash through the signal handler, MetricKit delivery (a real hang's call stack tree), the form rendered on GitHub.
 - The scrubber does not remove game titles, and names shorter than three characters are not recognised.

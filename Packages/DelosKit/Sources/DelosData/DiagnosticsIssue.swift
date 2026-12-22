@@ -57,6 +57,8 @@ public enum IssueURL {
     public static let areaConnection = "Pairing/connection"
     /// Browsers and GitHub accept far longer addresses; this keeps clear of any proxy limit.
     public static let maxLength = 6000
+    /// The longest address of a QR code (``forCode(_:link:maxLength:)``): 77 modules a side at most, so each stays large enough on a TV.
+    public static let maxCodeLength = 400
     public static let logLinkLabel = "Diagnostic log:"
     static let cutNote = "\n… (cut; the full log is in the attached file)"
 
@@ -94,6 +96,23 @@ public enum IssueURL {
             result = url(shownLogs, shownWhat)
         }
         return result
+    }
+
+    /// [issueURL]'s draft as an address short enough for a QR code a phone reads across a room (an Apple TV shows it, it has no browser
+    /// of its own): the form, the area, the title and the log's [link]. Everything else is in the log. Only the title is ever cut.
+    public static func forCode(_ issueURL: String, link: String, maxLength: Int = maxCodeLength) -> String {
+        var sent: [Substring: Substring] = [:]
+        for field in issueURL.drop(while: { $0 != "?" }).dropFirst().split(separator: "&") {
+            sent[field.prefix { $0 != "=" }] = field.drop { $0 != "=" }.dropFirst()
+        }
+        let area = sent["area"].map { "&area=\($0)" } ?? ""
+        let tail = "\(area)&what-happened=\(encode("\(logLinkLabel) \(link)\n\n"))"
+        var title = String(sent["title"] ?? "").removingPercentEncoding ?? ""
+        while true {
+            let url = "\(newIssue)?template=\(encode(template))&title=\(encode(title))\(tail)"
+            if url.utf8.count <= maxLength || title.isEmpty { return url }
+            title = title.dropLast().trimmingTrailingWhitespace()
+        }
     }
 
     /// Form encoding with `%20` for a space, as the GitHub form expects: only ASCII letters, digits and `.-*_` stay as they are.

@@ -356,15 +356,6 @@ struct MacUpdateHost: View {
     }
 }
 
-private extension Screen {
-    var isStream: Bool {
-        switch self {
-        case .stream, .playStationStream: true
-        default: false
-        }
-    }
-}
-
 /// The offer of an update (UpdateOfferCard.kt), built from the problem card's parts: the glass card in the middle of the start and
 /// home screens (and over Settings after Check now), the dim behind it, the round accent icon, the title and sentence, the release
 /// notes or the download's progress, and the same pill buttons. Touch still reaches the screen behind it.

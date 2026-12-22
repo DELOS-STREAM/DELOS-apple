@@ -64,7 +64,8 @@ xcrun simctl launch <UDID> io.github.meitoncz.delos.debug -DelosBackground nebul
 running) and a second, offline PC, generated covers, backgrounds and logos from a fake SteamGridDB, fake game metadata (genre,
 theme, HDR, length), and its own profile "Player", all in a separate defaults suite and a temporary directory: no network, no
 client identity, none of the app's own data. `-DelosScreen <name>` then opens `start` (default), `home`, `devices`, `profile`,
-`pair`, `create`, `artwork`, `appsettings` or `settings:<tab>`; `-DelosDemoApps <n>` sets the number of games (0: an empty library);
+`pair`, `create`, `artwork`, `appsettings`, `phonekey`, `reportcode`, `reportcode:log` or `settings:<tab>`;
+`-DelosDemoApps <n>` sets the number of games (0: an empty library);
 `-DelosDemoInput controller|touch|keyboard` sets the kind of input the hints and the back arrow start with (`controller` also
 counts a pad as connected, which the simulator lacks); `-DelosDemoProblem YES` shows the offer to report a crash of the last run;
 `-DelosMuteMedia YES` starts every trailer of the overview muted, so a simulator stays silent (`tools/sim-walkthrough.sh` always

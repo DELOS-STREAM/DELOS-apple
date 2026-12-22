@@ -437,6 +437,24 @@ struct DiagnosticsExport {
         #endif
     }
 
+    /// Tells what a finished report did and goes on (``ReportNext``; `ShellState.followReport`, ReportCodeScreen.kt): the draft in the
+    /// browser; on an Apple TV [onCode] shows its QR code instead. [sending]: the toast of the upload that is over.
+    static func follow(_ result: ReportResult, sending: Int?, toasts: Toasts, feedback: Feedback?, onCode: (ReportCode) async -> Void) async {
+        let next = ReportNext.of(result, tv: !canHandOver)
+        if case .code(let code) = next {
+            if let sending { toasts.hide(sending) }
+            await onCode(code)
+            return
+        }
+        toasts.show(ReportOutcomeText.text(result), icon: result.succeeded ? Symbols.checkCircle : Symbols.warning, durationMs: 6_500)
+        guard case .browser(let url) = next else { return }
+        try? await Task.sleep(for: .milliseconds(900))
+        if await !openIssue(url) {
+            feedback?.play(.error)
+            toasts.show(L("shell_report_no_browser"), icon: Symbols.error)
+        }
+    }
+
     /// The browser with [address]; false when it cannot be opened (Apple TV has no browser).
     static func openIssue(_ address: String) async -> Bool {
         guard let url = URL(string: address) else { return false }
@@ -449,7 +467,7 @@ struct DiagnosticsExport {
         #endif
     }
 
-    /// Apple TV cannot save, share or copy, nor open a browser.
+    /// Apple TV cannot save, share or copy, nor open a browser: a log or a draft goes to the phone as a QR code (``ReportCodeScreen``).
     static var canHandOver: Bool {
         #if os(tvOS)
         false
@@ -465,8 +483,8 @@ enum ReportOutcomeText {
 
     static func text(_ result: ReportResult) -> String {
         switch result {
-        case .uploaded(_, let link, _):
-            return uploaded(link)
+        case .uploaded:
+            return L("report_uploaded")
         case let .saved(_, name, failure?):
             #if os(iOS)
             return L("report_upload_failed_saved_files", reason(failure), name)
@@ -484,15 +502,6 @@ enum ReportOutcomeText {
         case .notSaved(_, nil):
             return L("shell_report_save_failed")
         }
-    }
-
-    /// Apple TV cannot open the draft, so its toast shows the link itself.
-    private static func uploaded(_ link: String) -> String {
-        #if os(tvOS)
-        L("report_uploaded_tv", link)
-        #else
-        L("report_uploaded")
-        #endif
     }
 
     static func reason(_ failure: UploadFailure) -> String {
@@ -595,21 +604,17 @@ final class ProblemOffers {
     }
 
     /// Report this problem: upload the cleaned log and open the prefilled GitHub draft with its link; when the upload is off,
-    /// fails or the user chose to save it, save the log and let the user attach it (docs/DIAGNOSTICS.md).
-    func report(_ mode: ReportMode, export: DiagnosticsExport, toasts: Toasts, feedback: Feedback?) {
+    /// fails or the user chose to save it, save the log and let the user attach it (docs/DIAGNOSTICS.md). [onCode]: shows the
+    /// draft's QR code on an Apple TV.
+    func report(_ mode: ReportMode, export: DiagnosticsExport, toasts: Toasts, feedback: Feedback?, onCode: @escaping (ReportCode) async -> Void) {
         guard let problem else { return }
         withAnimation(.easeOut(duration: 0.25)) { self.problem = nil }
         Task {
-            if mode == .upload, ReportUploader.shared.enabled { toasts.show(ReportOutcomeText.uploading, icon: Symbols.reportIssue) }
+            let sending = mode == .upload && ReportUploader.shared.enabled
+                ? toasts.show(ReportOutcomeText.uploading, icon: Symbols.reportIssue) : nil
             let result = await export.submit(problem: problem, mode: mode)
             ProblemMonitor.resolve(problem)
-            toasts.show(ReportOutcomeText.text(result), icon: result.succeeded ? Symbols.checkCircle : Symbols.warning, durationMs: 6_500)
-            guard DiagnosticsExport.canHandOver else { return }
-            try? await Task.sleep(for: .milliseconds(900))
-            if await !DiagnosticsExport.openIssue(result.issueURL) {
-                feedback?.play(.error)
-                toasts.show(L("shell_report_no_browser"), icon: Symbols.error)
-            }
+            await DiagnosticsExport.follow(result, sending: sending, toasts: toasts, feedback: feedback, onCode: onCode)
         }
     }
 }
