@@ -16,6 +16,8 @@ struct ShellHint {
 @Observable
 final class FirstUseHintHost {
     private(set) var hint: ShellHint?
+    /// While true no hint of a screen becomes due, so none is counted as shown (the interface test).
+    @ObservationIgnored var held = false
 
     #if DEBUG
     /// Debug screenshots only (`-DelosHint home`): the hint shown whatever the store says (Android `FirstUseHintPreview`).
@@ -93,7 +95,7 @@ extension View {
     func firstUseHint(_ state: FirstUseHintState, host: FirstUseHintHost, ready: Bool, content: @autoclosure () -> HintContent?,
                       place: HintPlace?) -> some View {
         let shown = state.shown ? content() : nil
-        return onChange(of: ready, initial: true) { _, now in if now { state.ready() } else { state.unready() } }
+        return onChange(of: ready, initial: true) { _, now in if now, !host.held { state.ready() } else { state.unready() } }
             .onChange(of: FirstUseHintSync(content: shown, place: place), initial: true) { _, sync in
                 if let content = sync.content, let place = sync.place {
                     host.show(ShellHint(kind: state.kind, content: content, place: place) { state.finish() })

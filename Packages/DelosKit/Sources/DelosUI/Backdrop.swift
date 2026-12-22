@@ -9,10 +9,13 @@ struct ShellBackdrop: View {
     let appearance: Appearance
     let showsLibrary: Bool
     var animate = true
+    /// What the interface test has switched off (``InterfaceTest/off``).
+    var off: InterfaceTestEffect?
     @Environment(HomeArt.self) private var art
 
     var body: some View {
-        Backdrop(appearance: appearance, hero: showsLibrary ? art.hero : nil, animate: animate)
+        Backdrop(appearance: appearance, hero: showsLibrary ? art.hero : nil, animate: animate && off != .artwork,
+                 stillHero: off == .artwork, stillAmbient: off == .ambient)
     }
 }
 
@@ -47,6 +50,8 @@ struct Backdrop: View {
     var hero: GameArt?
     /// An animated game background may play.
     var animate = true
+    /// The game background does not tilt, as with reduced motion; the animated background stands still.
+    var stillHero = false, stillAmbient = false
     @Environment(\.delosColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(HomeArt.self) private var art
@@ -65,7 +70,7 @@ struct Backdrop: View {
         let reduced = appearance.reducedMotion || systemReduceMotion
         colors.bg.color
             .overlay {
-                HeroLayer(art: heroOn ? hero : nil, blur: appearance.heroBlur, reduced: reduced,
+                HeroLayer(art: heroOn ? hero : nil, blur: appearance.heroBlur, reduced: reduced || stillHero,
                           animate: animate && heroOn)
                     .opacity(heroOn ? Double(appearance.heroOpacity) / 100 : 0)
                     .animation(Motion.fastOutSlowIn(800), value: heroOn)
@@ -88,12 +93,13 @@ struct Backdrop: View {
         if AmbientMetalBackground.draws(BackgroundStyle(kind)) {
             return AnyView(
                 AmbientMetalBackground(colors: colors, style: BackgroundStyle(kind), gameColors: gameColors, pending: pending,
-                                       heroActive: heroActive, slow: systemReduceMotion, start: start, tints: tints)
+                                       heroActive: heroActive, slow: systemReduceMotion, start: start, tints: tints,
+                                       paused: stillAmbient)
                     .blendMode(colors.dark ? .screen : .normal)
                     .allowsHitTesting(false))
         }
         // Under a game background the animated one is a faint light: it repaints at 30 Hz at most
-        return AnyView(TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: kind == .still && !heroActive)) { context in
+        return AnyView(TimelineView(.ambient(fps: heroActive ? 30 : AmbientSchedule.rate, paused: stillAmbient || kind == .still && !heroActive)) { context in
             // The prototype advances its clock by 0.016 per 60 Hz frame (0.96 per second); reduced motion slows it down
             let t = context.date.timeIntervalSince(start) * 0.96 * (systemReduceMotion ? 0.15 : 1)
             let state = tints.advance(to: context.date, target: gameColors, baseTarget: heroActive ? 0.12 : 1)

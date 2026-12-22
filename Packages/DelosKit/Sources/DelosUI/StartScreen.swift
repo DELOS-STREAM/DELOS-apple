@@ -986,7 +986,8 @@ public struct DelosRoot: View {
                             let swipe = playStation.swipe.map { min(max($0, 0), 1) }
                             ZStack {
                                 if !playStationCovers || swipe != nil {
-                                    ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil)
+                                    ShellBackdrop(appearance: appearance, showsLibrary: showsLibrary, animate: actions.connection.portal == nil,
+                                                  off: actions.interfaceTest.off)
                                 }
                                 if playStationShade > 0 || playStation.active || swipe != nil || playStationFading {
                                     PlayStationBackground().opacity(swipe ?? playStationShade)
@@ -1073,7 +1074,7 @@ public struct DelosRoot: View {
                         artwork: actions.artwork.progress.map { ShellProgress(done: $0.done, total: $0.total) }, metadata: metadata.progress))
                     // The hint bar is above the scrim and the layers, crisp (Android's `HintBar` follows `Scrim` in `Shell`)
                     // Over a stream only the result of a failed one has hints (`hints` while `shell.result` is up); the controls' preview has none
-                    if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview {} else {
+                    if navigator.current == .boot || navigator.current.isTutorial {} else if case .stream = navigator.current, !navigator.screenHints.streamResult {} else if navigator.current == .oscPreview || navigator.current == .streamMenuPreview {} else {
                         ShellHintBar(
                             hints: hints, note: libraryNote, noteLabel: libraryNote == nil ? nil : L("shell_hint_library_label"),
                             // The only tappable hint is the library's Filter: the screen's own Y
@@ -1098,6 +1099,16 @@ public struct DelosRoot: View {
                     }
                 }
                 ToastHost(toasts: toasts)
+                #if os(tvOS)
+                if actions.interfaceTest.running { InterfaceTestPresses(layers: layers).frame(width: 0, height: 0) }
+                #else
+                // The interface test runs: a touch or a click anywhere ends it and reaches nothing under it
+                if actions.interfaceTest.running {
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in _ = layers.userPress?() })
+                        .accessibilityHidden(true)
+                }
+                #endif
                 // The hardware volume keys' dial, over the shell and the stream (iPhone and iPad); in the PlayStation palette on
                 // the PlayStation tab and in a PlayStation stream
                 if VolumeDialModel.isSupported { VolumeDialHost(playStation: showsPlayStationDial) }
@@ -1164,17 +1175,19 @@ public struct DelosRoot: View {
         .environment(\.playStationLauncher, NavigatorPlayStationLauncher(navigator: navigator))
         .environment(\.reducedMotion, systemReduceMotion || appearance.reducedMotion)
         // Settings → Appearance → Edge blur, off in Low Power Mode and with reduced motion (`LocalEdgeBlur`, ShellHost.kt:100)
-        .environment(\.edgeBlur, EdgeDissolve.sigma(appearance.edgeBlur, lowPower: lowPower,
-                                                    reducedMotion: systemReduceMotion || appearance.reducedMotion))
+        .environment(\.edgeBlur, actions.interfaceTest.off == .glass ? 0
+            : EdgeDissolve.sigma(appearance.edgeBlur, lowPower: lowPower, reducedMotion: systemReduceMotion || appearance.reducedMotion))
+        .environment(\.glassFlat, actions.interfaceTest.off == .glass)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
-        .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil)
+        .environment(\.shellCoversArt, sideMenu != nil || actions.connection.portal != nil || actions.interfaceTest.off == .artwork)
         // Material You colors leave the game's colors out, as on Android
         .environment(\.matchGameColors, appearance.matchGameColors && !colors.materialYou)
         .environment(\.heroLook, HeroLook(appearance))
         .onChange(of: systemReduceMotion || appearance.reducedMotion, initial: true) { _, now in
             actions.connection.reducedMotion = now
+            actions.interfaceTest.reducedMotion = now
             router.reducedMotion = now
         }
         .preferredColorScheme(colors.dark ? .dark : .light)
@@ -1184,6 +1197,7 @@ public struct DelosRoot: View {
         .onChange(of: appearance, initial: true) { _, now in
             feedback?.soundsEnabled = now.sounds
             feedback?.hapticsEnabled = now.haptics
+            actions.interfaceTest.appearance = now
         }
         #if os(macOS)
         // Discord's status follows the library, the stream on screen and the profile's row (DELOS-private#9)
@@ -1223,9 +1237,9 @@ public struct DelosRoot: View {
         // Menu is back (at the start screen the system's Home), Play/Pause the focused item's context menu; the
         // directions and select are the system focus engine's, a swipe or a direction also reaches `route`. A controller's
         // X is also reported as Play/Pause: that copy is dropped, X is already `.options` (MenuInput.playPause)
-        .onExitCommand(perform: router.handlesExit ? { router.route(.back, repeatCount: 0, fromRemote: true) } : nil)
+        .onExitCommand(perform: router.handlesExit || actions.interfaceTest.running ? { router.press(.back, repeatCount: 0, fromRemote: true) } : nil)
         .onPlayPauseCommand {
-            let route: @MainActor () -> Void = { router.route(.options, repeatCount: 0, fromRemote: true) }
+            let route: @MainActor () -> Void = { router.press(.options, repeatCount: 0, fromRemote: true) }
             if let input { input.playPause(route) } else { route() }
         }
         .onMoveCommand { router.routeMove($0) }
@@ -1243,6 +1257,10 @@ public struct DelosRoot: View {
                 try? await Task.sleep(for: .seconds(step.wait))
                 if step.command == "toast-undo" {
                     toasts.show(L("profile_deleted", "Player"), icon: Symbols.delete, action: ToastAction(label: L("profile_undo")) {})
+                    continue
+                }
+                if step.command == "interface-test" {
+                    actions.interfaceTest.start()
                     continue
                 }
                 if DemoHarness.input(step.command) || DemoHarness.frames(step.command) { continue }
@@ -1274,7 +1292,10 @@ public struct DelosRoot: View {
         .smoothWheelScrolling(reduced: systemReduceMotion || appearance.reducedMotion)
         // An "up" of a key may never come after the app lost the keyboard
         .onChange(of: scenePhase, initial: true) { _, now in
-            if now != .active { input?.forgetDown() }
+            if now != .active {
+                input?.forgetDown()
+                actions.interfaceTest.stop("the app left the screen")
+            }
             if now == .active { introPlayback.resume() } else { introPlayback.pause() }
             // A process the system ends while the app is in front is an unclean exit (Apple TV's only signal of one)
             CrashReporter.setForeground(now == .active)
@@ -1313,6 +1334,7 @@ public struct DelosRoot: View {
         self.feedback = feedback
         layers.feedback = feedback
         router.feedback = feedback
+        actions.interfaceTest.router = router
         toasts.feedback = feedback
         toasts.soundsAllowed = { [navigator] in
             switch navigator.current {
@@ -1322,15 +1344,15 @@ public struct DelosRoot: View {
         }
         router.stepQuickSetting = { id, direction in quickStep(id, by: direction) }
         router.problemCard = { [navigator, layers, actions, weak router] in
-            ProblemOffers.shared.shown(
+            !actions.interfaceTest.running && ProblemOffers.shared.shown(
                 screen: navigator.current, layerOpen: layers.isOpen, sideMenu: router?.sideMenu != nil, portal: actions.connection.portal != nil)
                 ? ProblemOffers.shared.focus : nil
         }
         router.dismissProblem = { ProblemOffers.shared.dismiss() }
         #if os(tvOS)
-        let input = MenuInput(only: MenuInput.tvCommands) { command, repeatCount in router.route(command, repeatCount: repeatCount) }
+        let input = MenuInput(only: MenuInput.tvCommands) { command, repeatCount in router.press(command, repeatCount: repeatCount) }
         #else
-        let input = MenuInput { command, repeatCount in router.route(command, repeatCount: repeatCount) }
+        let input = MenuInput { command, repeatCount in router.press(command, repeatCount: repeatCount) }
         #endif
         input.typing = navigator.isEditingText
         router.input = input
@@ -1478,6 +1500,8 @@ public struct DelosRoot: View {
             OnScreenControlsPreview(
                 profileID: profiles.current?.id ?? "", palette: Palette(rawValue: appearance.palette.rawValue) ?? .delos,
                 onBack: { feedback?.play(.back); go { navigator.back() } })
+        case .streamMenuPreview:
+            if let model = actions.interfaceTest.streamMenu { StreamMenuPreview(focus: entry.focus, model: model, navigator: navigator) }
         case .debugInfo:
             DebugInfoScreen(
                 profileID: profiles.current?.id ?? "", focus: entry.focus, navigator: navigator, feedback: feedback, actions: actions)
@@ -1510,7 +1534,7 @@ public struct DelosRoot: View {
 
     /// The problem card shows (`offerShown`): on the start and home screens with nothing over them.
     private var offerShown: Bool {
-        ProblemOffers.shared.shown(screen: navigator.current, layerOpen: layers.isOpen, sideMenu: sideMenu != nil, portal: actions.connection.portal != nil)
+        !actions.interfaceTest.running && ProblemOffers.shared.shown(screen: navigator.current, layerOpen: layers.isOpen, sideMenu: sideMenu != nil, portal: actions.connection.portal != nil)
     }
 
     /// The library's game background shows behind the library only (``Screen/showsGameBackground``).
@@ -1603,6 +1627,7 @@ public struct DelosRoot: View {
     /// The link waiting in the inbox, handled once a profile exists (`Shell.kt`'s link effect).
     private func openLink() {
         guard !profiles.isFirstRun, navigator.current != .boot, !navigator.current.isTutorial, links.pending != nil, let link = links.take() else { return }
+        actions.interfaceTest.stop("a link was opened")
         actions.openLink(link)
     }
 

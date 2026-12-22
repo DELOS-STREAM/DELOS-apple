@@ -230,9 +230,10 @@ struct SettingsScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: form.settings) { _, now in store.save(now, profile: profileID) }
         // DELOS Pearl and DELOS Tide that this GPU cannot fit grey out: the sizes of these settings are measured in the background
-        .task(id: form.gpuSize) { await GpuFitRunner.shared.measure(form.gpuSize) }
-        // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; SettingsScreen.kt:216-217)
-        .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict { form.turnOffWhatDoesNotFit(verdict) } }
+        .task(id: form.gpuSize) { if !actions.interfaceTest.running { await GpuFitRunner.shared.measure(form.gpuSize) } }
+        // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14; SettingsScreen.kt:216-217); the
+        // interface test, which only looks, changes nothing
+        .onChange(of: gpuVerdict, initial: true) { _, verdict in if let verdict, !actions.interfaceTest.running { form.turnOffWhatDoesNotFit(verdict) } }
         .onChange(of: appearance) { _, now in appearances.save(now, profile: profileID) }
         // iPhone Duo folded or unfolded: Automatic resolution and Device native describe the display the app is on now
         .onChange(of: WindowPixels.of(CGSize(width: stage.width, height: stage.height), scale: stage.scale)) { form.device = .current }
@@ -418,7 +419,10 @@ struct SettingsScreen: View {
             focus: focus, contains: { id in reachable.contains { $0.id == id } }, resetKey: AnyHashable(turn.shown),
             fade: SettingsLayout.listFade(stage.compact),
             compact: stage.compact, reveal: $reveal)
-        .task(id: turn.shown) { await paced.grow(AnyHashable(turn.shown), total: rows.count) }
+        .task(id: turn.shown) {
+            InterfaceTestSignals.note(.list, value: Double(rows.count), extra: Double(Self.place(turn.shown)))
+            await paced.grow(AnyHashable(turn.shown), total: rows.count)
+        }
         .onDisappear { paced.leave() }
         .frame(maxWidth: .infinity)
     }

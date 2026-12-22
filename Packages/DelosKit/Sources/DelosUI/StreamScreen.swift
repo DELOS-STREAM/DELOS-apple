@@ -994,10 +994,10 @@ enum StreamResultLayout {
                                        afterSize: detailsHeight, gap: 32)
 }
 
-/// Keeps the screen on during a stream (`UIApplication.isIdleTimerDisabled`). On the Mac it is a process activity: the
+/// Keeps the screen on during a stream and the interface test (`UIApplication.isIdleTimerDisabled`). On the Mac it is a process activity: the
 /// display stays awake, and App Nap does not slow the stream down while another window covers the video.
 @MainActor
-private enum IdleTimer {
+enum IdleTimer {
     #if os(macOS)
     private static var activity: (any NSObjectProtocol)?
     #endif

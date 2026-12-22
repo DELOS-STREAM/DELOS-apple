@@ -3169,6 +3169,125 @@ has no such setting; both are in `Config/Info.plist`, which Xcode merges with th
 Top Shelf's App Group (`DELOS_APP_GROUP`). The Top Shelf extension has its own `Config/TopShelf-Info.plist` (extension point
 `com.apple.tv-top-shelf`) and `Config/TopShelf.xcconfig`; both targets take their version from `Config/Version.xcconfig`.
 
+## The interface test
+
+Testers report that the interface is slow on their Apple TV (DELOS-apple#93) and DELOS has none to measure on, so every build, Release
+too, can measure itself: Debug info → Diagnostics → **Interface test**. It walks through the real screens for about three minutes with
+the user's own library and settings and writes what every step cost into the diagnostic log; the tester then sends the log with Report a
+problem. Any press ends it. It needs **Keep diagnostic logs** on (a toast says so).
+
+| Part (`DelosUI`) | Role |
+|---|---|
+| `InterfaceTestPlan` | The steps, the presses it has (`InterfaceTestPress`) and where each is allowed (`InterfaceTestGuard`) |
+| `InterfaceTest` | Drives the shell, holds everything back that would leave a trace, puts it all back; on `ShellActions.interfaceTest` |
+| `InterfaceTestMeter`, `InterfaceTestGlass` | The measuring; both exist only while a test runs |
+| `InterfaceTestSignals` | What the app tells the test: images decoded, a list built, Game info landed. Without a test each call is one read of a flag |
+| `InterfaceTestFigures`, `InterfaceTestLog` | The arithmetic and the lines |
+| `StreamMenuPreview` | The real stream menu over a synthetic moving picture (screen `streamMenuPreview`), with a controller that is never started |
+
+**Entry point.** `await actions.interfaceTest.run() -> InterfaceTest.Outcome` (`.finished`, `.stopped(reason)`, `.refused(reason)`) returns once
+the screens are back as they were, so a test of everything can run it and then go on to a stream; `start()` is the row's, with the toasts.
+
+### What it can and cannot do
+
+The commands go through `ShellRouter.route`, as a remote's do. On Apple TV the focus is then moved by the model, not by the system's focus
+engine: the engine's own search for the next item is not in the figures.
+
+- **It cannot activate.** `InterfaceTestPress` has no accept, no side menu and no mute, so no game, stream, choice, text or dialog button can
+  be reached. `InterfaceTestGuard` is asked before every press about what is open: Left and Right are refused on settings rows, popovers and
+  a stream menu's page (they change values), R1 and Y are Settings' only, and nothing at all is pressed over the problem or update card, the
+  side menu, a text field, a toast with an action or a screen that is not in the plan. A refused press ends its step with a line.
+- **Nothing is sent to a PC.** `HostStore.holdsRequests`: no refresh, game list, box art or discovery while it runs; the libraries kept on
+  disk are walked. The library opens without the portal, which would ask the PC. Missing SteamGridDB covers and game information load as
+  when browsing.
+- **Nothing is written.** First-use hints do not come up or count (`FirstUseHintHost.held`, `StreamFirstUseHints.held`), the problem card
+  waits, Settings neither starts its GPU measurement nor turns off a DELOS Pearl or DELOS Tide that does not fit. The settings tab, the
+  focused game and an open Game info are remembered and given back.
+- **Any press ends it** (`Layers.userPress`): controllers, keys, the remote's buttons, taps and clicks ask it before anything else gets
+  them; on Apple TV, where the focus engine takes the directions, the window listens for presses and swipes too (`InterfaceTestPresses`).
+  The press does nothing more, nor does what follows within 0.5 s. So does leaving the app or opening a link. However it ends,
+  `Navigator.restore` puts the same screens back with their focus, on Debug info the test's row, and every override is off.
+- The screen saver waits, as during a stream; the background GPU benchmark waits for the end.
+
+### The steps
+
+A step runs in one to three rounds. The first round is `cold` (views, images and shaders are made), the later ones together `warm`.
+
+| `step=` | What happens |
+|---|---|
+| `start.move`, `.home_open`, `.home_close` | The start screen with the profile and the PCs; the library opens and closes |
+| `home_rest.rest` | The library untouched for 10 s: only the ambient motion |
+| `row_slow.move`, `row_fast.move` | The library's row, a step every 400 ms and every 100 ms, both ways |
+| `library.scroll` | The row held to its end and back (at most 30 games; the library is one row, it has no grid) |
+| `navigation.move` | Up into the top navigation and down again |
+| `game_info.open`, `.move`, `.close` | Game info of the first game that has it, down its page and back up |
+| `context_menu.open`, `.move`, `.close` | The focused game's menu |
+| `settings.open`, `.close` | Settings from the library |
+| `tabs.next` | Every tab in turn |
+| `list.scroll` | The longest tab's list held down and up (at most 30 rows) |
+| `row_popup.open`, `.close` | The first row with a list of values or a slider |
+| `search.open`, `.move`, `.close` | Settings' search |
+| `stream_menu.open`, `.move`, `.page_open`, `.page_move`, `.page_close`, `.close` | The stream menu over the moving picture and its Statistics page |
+
+A step that cannot run says why: `step=game_info skipped: no game with Game info near the start of the library`. Before every round the
+step's screen is brought back if the round before left another, and what an opening opened is looked for before Back closes it.
+
+**The second round** takes the four steps that missed the most time and repeats each once as it is (`off=nothing`) and once with one costly
+thing off, through overrides in memory (`InterfaceTest.off`), each to a look the app has anyway:
+
+| `off=` | What is off |
+|---|---|
+| `ambient` | The animated background stands still (`AmbientMetalBackground.paused`) |
+| `glass` | Every glass surface is its flat plate (`glassFlat`), nothing under a layer or the stream menu blurs, the lists' edges fade without blur (`edgeBlur` 0) |
+| `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`shellCoversArt`, reduced motion's hero) |
+| `scale` | The interface is drawn at 1x (`displayScale`); iPhone and iPad only: Apple TV draws at 1x already (`TVInterfaceScale`), the Mac's scale is the system's |
+
+At the end the GPU benchmark measures DELOS Pearl and DELOS Tide at the profile's stream size once (`GpuBenchmark.run`); the result goes
+into the log only, `GpuFitStore` keeps what it had.
+
+### Reading the log
+
+`grep "\[interface test\]"` finds all of it. A run stays under 25 KB with its times and tags (`InterfaceTestLog.limit`), so it fits into the
+128 KiB of a report beside a stream test's lines. First come `start` (version, build, model, system, chip), `output` (the screen's mode, the
+window, `drawn_at` the interface's scale, the interface's frame rate, Low Power Mode, heat), `look` (the profile's appearance, `glass=liquid` or
+`plate` before system 26, `lite_look`, the video renderer choice) and `library` (its size), then a line for every part of a step:
+
+    step=settings.open | cold s=1.2 fps=26.7 low1=2.3 max=440ms hitch=9/671ms(553.6ms/s) app=4/310ms first=447ms end=1355ms busy=76% block=265ms cpu=89% mem=147MB bg_gpu=0.07ms long=2 at=462ms screen=home>settings main=401ms list(46rows) | warm s=2.4 ...
+
+| Field | Meaning |
+|---|---|
+| `s` | Seconds measured |
+| `fps`, `low1`, `max` | Average rate, the rate of the slowest 1 % of the frames, the longest frame. The interface aims at 60 (48 on a 144 Hz display) |
+| `hitch=n/ms(ms/s)` | Frames that missed at least one refresh, the time they were late together, and that per second measured. Per second is what steps are compared by; Apple calls under 5 ms/s good and over 10 bad |
+| `app=n/ms` | The same counted by the app's own display link: what the main thread missed. Only where the system tells what the screen showed; without it `hitch` itself is the display link's |
+| `first` | From the command to the first frame with its change (the median of the part's commands), one refresh more or less. Missing: no frame came before the part was over |
+| `end` | From the last command to the end of its animation: Game info's own signal; for a menu, screen or tab the motion's designed length after its first frame, or later when the focused item still moved; for a move the focused item standing still |
+| `busy`, `block` | The main run loop's share of the time at work, and its longest single turn |
+| `cpu`, `mem`, `heat` | The process's CPU time (100 % is one core), its memory, and the thermal state when it is not nominal |
+| `bg_gpu`, `bg_scale` | The median GPU time of a frame of the animated background, DELOS's only Metal pass in the interface (in `stream_menu`, the moving picture), and, when under 1, its share of the resolution (`AmbientResolution`) |
+| `long=n` | Frames over 100 ms. Of the longest (`max`): `at` when it came, `screen` (`from>to` while it changed), `main` the main thread's work in it, and what went on: `images(3,90ms)` decoded or rendered, `list(46rows)` built, `main_busy`, or `main_free` when the main thread waited |
+
+Then `compare` lines (a step as it is, then each with `off=` and its `change:`; a hitch change below zero is what the effect costs), `gpu`
+(`now=` and `kept=`: ms of DELOS Pearl, DELOS Tide's first and further steps and the presentation) and three `verdict` lines: the whole
+run (`smooth`, `noticeable`, `bad`), the three worst parts, and the average cost of each effect. The last line is `end finished` or
+`end stopped: <why>`; a stopped run keeps what it had measured.
+
+**Where the time went.** `app` near `hitch` with a high `busy`: the app's own work on the main thread (building views, `list`, `images`).
+`hitch` well above `app`: the app was in time and the GPU or the system's render server was not (blending, blur, Liquid Glass at 4K); the
+`glass` and `ambient` comparisons then say which. Cold bad and warm good: work that is done once and could be done earlier. Each comparison
+is one round, so compare a change with how far the `off=nothing` round is from the same step's first-round line: a smaller one is noise.
+
+**What cannot be seen.** No public API gives the render server's time or its share of the GPU. What it misses is seen from outside: the test
+puts a transparent 2 x 2 pixel Metal layer into the window and asks when each of its frames was on the screen
+(`MTLDrawable.presentedTime`); it is composited with everything else. That keeps the render server at 60 frames a second also where nothing
+moves, a cost of its own (one empty pass a frame). An animation Core Animation plays by itself goes on while the main thread hangs, but such a
+hang counts as a hitch. A simulator has no presentation times, and its figures say nothing about a device.
+
+Verified: `InterfaceTestPlanTests`, `InterfaceTestFiguresTests`, `InterfaceTestLogTests` (the presses, the arithmetic, the size, the report's
+scrubber keeps every line) and `InterfaceTestWalkTests` (the whole walk through the real shell, a press in the middle, no library); a full
+run and the remote's presses in the tvOS 27.2 simulator (`-DelosDemo YES -DelosScreen debuginfo -DelosDemoCommands "w6 interface-test"`). Not
+verified: any device, and with it the presentation times and the figures themselves.
+
 ## Verification
 
 - `swift test` in `Packages/DelosKit`: colors against an independent HSL implementation, focus geometry and model,

@@ -171,6 +171,7 @@ final class ShellRouter {
     /// A swipe or a controller's direction: the focus engine moves the focus on its own; only a screen that takes over left and
     /// right (the value of a Settings row) gets them first.
     func routeMove(_ direction: MoveCommandDirection) {
+        if layers.userPress?() == true { return }
         if let sideMenu, direction == .left || direction == .right {
             adjustQuickSetting(of: sideMenu, direction == .right ? 1 : -1)
             return
@@ -185,6 +186,13 @@ final class ShellRouter {
     #endif
 
     // MARK: Commands
+
+    /// A press of the player's (a controller, a key, the remote): one that ends the interface test does nothing else
+    /// (``Layers/userPress``); the test gives its own commands to ``route(_:repeatCount:fromRemote:)``.
+    func press(_ command: MenuCommand, repeatCount: Int, fromRemote: Bool = false) {
+        if layers.userPress?() == true { return }
+        route(command, repeatCount: repeatCount, fromRemote: fromRemote)
+    }
 
     /// A controller, keyboard or remote command, to whoever owns it. [fromRemote]: the Siri Remote's Menu or Play/Pause.
     func route(_ command: MenuCommand, repeatCount: Int, fromRemote: Bool = false) {
@@ -306,6 +314,7 @@ final class ShellRouter {
     /// something.
     @discardableResult
     func secondaryClick(at point: CGPoint) async -> Bool {
+        if layers.userPress?() == true { return true }
         guard let focus = pointerFocus else { return false }
         guard let (id, _) = focus.item(at: point) else {
             guard layers.isOpen else { return false }

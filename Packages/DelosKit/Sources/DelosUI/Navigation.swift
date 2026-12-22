@@ -51,6 +51,8 @@ public enum Screen: Hashable, Sendable {
     /// The device benchmark (owner, 2026-12-14; Android `Screen.DeviceBenchmark`, ShellState.kt:72-76): after the tutorial, at a
     /// start when this benchmark revision has not run yet, or from Settings. Continue and B go back.
     case deviceBenchmark
+    /// The stream menu over a synthetic picture (``StreamMenuPreview``): a step of the interface test, never opened by the player.
+    case streamMenuPreview
     /// What DELOS found on this device (Settings → About → Device details; Android `Screen.DeviceDetails`), the device benchmark's
     /// second slide as a page. OK and B go back to its row.
     case deviceDetails
@@ -71,7 +73,7 @@ public enum Screen: Hashable, Sendable {
     /// Full-screen experiences without the top bar and hint bar.
     var hidesChrome: Bool {
         switch self {
-        case .boot, .stream, .playStationStream, .oscPreview, .tutorial, .deviceBenchmark: true
+        case .boot, .stream, .playStationStream, .oscPreview, .tutorial, .deviceBenchmark, .streamMenuPreview: true
         default: false
         }
     }
@@ -248,6 +250,14 @@ public final class Navigator {
         armInputGate()
         screenModal = nil
         stack = [Entry(screen: screen, focus: FocusModel(initial: focus))]
+    }
+
+    /// Goes back to the [entries] the stack had before (the interface test ends): the same screens, each with its focus.
+    func restore(_ entries: [Entry]) {
+        guard !entries.isEmpty, entries.map({ ObjectIdentifier($0.focus) }) != stack.map({ ObjectIdentifier($0.focus) }) else { return }
+        armInputGate()
+        screenModal = nil
+        stack = entries
     }
 
     /// Opens the library of the PC [hostID] above the start screen (from the start screen, or once pairing is done:

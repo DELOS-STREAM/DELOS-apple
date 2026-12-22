@@ -524,6 +524,7 @@ struct HomeScreen: View {
                 session.landed = true
                 session.belowFold = true
                 session.phase = .open
+                InterfaceTestSignals.note(.overviewOpened)
             }
             session.shown = true
             try? await Task.sleep(for: .milliseconds(Int(reducedMotion ? 0 : OverviewMotion.ratingsDelay)))
@@ -628,6 +629,7 @@ struct HomeScreen: View {
     private func finishClose(_ session: OverviewSession) {
         guard overview === session else { return }
         overview = nil
+        InterfaceTestSignals.note(.overviewClosed)
         // A swipe that opened it may have left its drag state behind (its end never came): the row's own drags are free
         launcher.reset()
         guard let target = session.jumpTarget else {

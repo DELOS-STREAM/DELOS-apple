@@ -108,7 +108,7 @@ struct AbWindows {
 
 /// The process's CPU use in percent of one core (200 = two cores busy), from its user and system time (Android reads
 /// /proc/self/stat; Apple's `getrusage`).
-struct ProcessCpu: Sendable {
+public struct ProcessCpu: Sendable {
     /// The process's CPU time so far, seconds; nil when it cannot be read.
     private let cpuSeconds: @Sendable () -> Double?
     private var last: (cpu: Double, at: Double)?
@@ -131,7 +131,7 @@ struct ProcessCpu: Sendable {
         return (toCPU - fromCPU) / seconds * 100
     }
 
-    static func ownCPUSeconds() -> Double? {
+    public static func ownCPUSeconds() -> Double? {
         var usage = rusage()
         guard getrusage(RUSAGE_SELF, &usage) == 0 else { return nil }
         func seconds(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1_000_000 }

@@ -166,6 +166,7 @@ struct DebugInfoScreen: View {
                 description: L("stream_encryption_description")),
             rendererPreference.row,
         ]
+        rows.append(InterfaceTest.row)
         #if DEBUG
         // Debug builds only (never in a release build): the way to see the crash capture and the report card work
         rows.append(DebugRow(id: "diag_test_crash", section: .diagnostics, icon: Symbols.testCrash, label: "Trigger test crash", // l10n-ignore
@@ -224,6 +225,7 @@ struct DebugInfoScreen: View {
         case "diag_clear": clearLogs()
         case StreamTest.rowID: toggleStreamTest()
         case "osc_preview": go { navigator.push(.oscPreview) }
+        case InterfaceTest.rowID: actions.interfaceTest.start()
         #if DEBUG
         case "diag_test_crash": fatalError("Test crash from Debug info") // l10n-ignore
         #endif

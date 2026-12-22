@@ -790,5 +790,65 @@
     "pt-BR": "O teste de stream foi interrompido. Você pode iniciá-lo de novo em Informações de depuração.",
     "uk": "Тест стріму зупинено. Його можна запустити знову в «Налагодженні».",
     "zh-Hans": "串流测试已停止。你可以在调试信息中重新开始。"
+  },
+  "debug_interface_test_label": {
+    "en": "Interface test",
+    "cs": "Test rozhraní",
+    "de": "Oberflächentest",
+    "es": "Prueba de la interfaz",
+    "fr": "Test de l’interface",
+    "ja": "インターフェーステスト",
+    "ko": "인터페이스 테스트",
+    "pt-BR": "Teste da interface",
+    "uk": "Тест інтерфейсу",
+    "zh-Hans": "界面测试"
+  },
+  "debug_interface_test_description": {
+    "en": "Walks through the library, Game info, Settings and the stream menu by itself for about three minutes and measures how smoothly they run on this device. It starts no game and changes no setting. Any press ends it. Afterwards send the log with Report a problem.",
+    "cs": "Asi tři minuty sám prochází knihovnu, Info o hře, Nastavení a menu streamu a měří, jak plynule na tomto zařízení běží. Nespustí žádnou hru a nezmění žádné nastavení. Jakýkoli stisk ho ukončí. Potom pošli záznam přes Nahlásit problém.",
+    "de": "Geht etwa drei Minuten lang selbstständig durch die Bibliothek, die Spielinfo, die Einstellungen und das Stream-Menü und misst, wie flüssig sie auf diesem Gerät laufen. Startet kein Spiel und ändert keine Einstellung. Jeder Tastendruck beendet den Test. Sende danach das Protokoll mit „Problem melden“.",
+    "es": "Recorre sola la biblioteca, la info del juego, los ajustes y el menú del stream durante unos tres minutos y mide la fluidez con la que funcionan en este dispositivo. No inicia ningún juego ni cambia ningún ajuste. Cualquier pulsación la termina. Después, envía el registro con Informar de un problema.",
+    "fr": "Parcourt tout seul la bibliothèque, les infos du jeu, les réglages et le menu du stream pendant environ trois minutes et mesure leur fluidité sur cet appareil. Il ne lance aucun jeu et ne modifie aucun réglage. N’importe quelle pression y met fin. Envoie ensuite le journal avec Signaler un problème.",
+    "ja": "約3分間、ライブラリ、ゲーム情報、設定、ストリームメニューを自動で巡回し、この端末でどれだけ滑らかに動くかを測定します。ゲームは起動せず、設定も変更しません。何かボタンを押すと終了します。終わったら「問題を報告」でログを送信してください。",
+    "ko": "약 3분 동안 라이브러리, 게임 정보, 설정, 스트림 메뉴를 자동으로 둘러보며 이 기기에서 얼마나 부드럽게 작동하는지 측정해요. 게임을 시작하거나 설정을 바꾸지 않아요. 아무 버튼이나 누르면 끝나요. 끝난 뒤 문제 신고로 로그를 보내 주세요.",
+    "pt-BR": "Percorre sozinho a biblioteca, as informações do jogo, as configurações e o menu do stream por cerca de três minutos e mede a fluidez deles neste dispositivo. Não inicia nenhum jogo nem altera nenhuma configuração. Qualquer botão encerra o teste. Depois, envie o log com Relatar um problema.",
+    "uk": "Близько трьох хвилин сам проходить бібліотекою, розділом «Про гру», налаштуваннями та меню стріму й вимірює, наскільки плавно вони працюють на цьому пристрої. Не запускає ігор і не змінює налаштувань. Будь-яке натискання завершує тест. Після цього надішли журнал через «Повідомити про проблему».",
+    "zh-Hans": "自动浏览游戏库、游戏信息、设置和串流菜单约三分钟，测量它们在此设备上的流畅度。不会启动游戏，也不会更改任何设置。按任意键即可结束。完成后请通过“报告问题”发送日志。"
+  },
+  "debug_interface_test_finished": {
+    "en": "The interface test is done. Send the log with Report a problem.",
+    "cs": "Test rozhraní je hotový. Pošli záznam přes Nahlásit problém.",
+    "de": "Der Oberflächentest ist fertig. Sende das Protokoll mit „Problem melden“.",
+    "es": "La prueba de la interfaz ha terminado. Envía el registro con Informar de un problema.",
+    "fr": "Le test de l’interface est terminé. Envoie le journal avec Signaler un problème.",
+    "ja": "インターフェーステストが完了しました。「問題を報告」でログを送信してください。",
+    "ko": "인터페이스 테스트가 끝났어요. 문제 신고로 로그를 보내 주세요.",
+    "pt-BR": "O teste da interface terminou. Envie o log com Relatar um problema.",
+    "uk": "Тест інтерфейсу завершено. Надішли журнал через «Повідомити про проблему».",
+    "zh-Hans": "界面测试已完成。请通过“报告问题”发送日志。"
+  },
+  "debug_interface_test_stopped": {
+    "en": "The interface test was stopped.",
+    "cs": "Test rozhraní byl ukončen.",
+    "de": "Der Oberflächentest wurde beendet.",
+    "es": "La prueba de la interfaz se ha detenido.",
+    "fr": "Le test de l’interface a été arrêté.",
+    "ja": "インターフェーステストを中止しました。",
+    "ko": "인터페이스 테스트를 중지했어요.",
+    "pt-BR": "O teste da interface foi interrompido.",
+    "uk": "Тест інтерфейсу зупинено.",
+    "zh-Hans": "界面测试已停止。"
+  },
+  "debug_interface_test_no_log": {
+    "en": "The interface test writes into the log. Turn on Keep diagnostic logs first (Settings → About).",
+    "cs": "Test rozhraní zapisuje do záznamu. Nejdřív zapni Ukládat diagnostické záznamy (Nastavení → O aplikaci).",
+    "de": "Der Oberflächentest schreibt ins Protokoll. Schalte zuerst „Diagnoseprotokolle behalten“ ein (Einstellungen → Über).",
+    "es": "La prueba de la interfaz escribe en el registro. Activa primero Conservar registros de diagnóstico (Ajustes → Acerca de).",
+    "fr": "Le test de l’interface écrit dans le journal. Active d’abord Conserver les journaux de diagnostic (Réglages → À propos).",
+    "ja": "インターフェーステストはログに記録します。先に「診断ログを保存」をオンにしてください（設定 → バージョン情報）。",
+    "ko": "인터페이스 테스트는 로그에 기록해요. 먼저 진단 로그 보관을 켜 주세요(설정 → 정보).",
+    "pt-BR": "O teste da interface grava no log. Ative primeiro Manter logs de diagnóstico (Configurações → Sobre).",
+    "uk": "Тест інтерфейсу пише в журнал. Спершу увімкни «Вести журнали діагностики» (Налаштування > Про застосунок).",
+    "zh-Hans": "界面测试会写入日志。请先开启“保留诊断日志”（设置 > 关于）。"
   }
 }
