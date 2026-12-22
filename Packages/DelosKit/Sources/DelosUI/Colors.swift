@@ -2,7 +2,7 @@ import DelosData
 import SwiftUI
 
 /// A color as linear components in the sRGB space, 0...1, with straight (not premultiplied) alpha.
-public struct RGBA: Equatable, Sendable {
+public struct RGBA: Hashable, Sendable {
     public var red: Double
     public var green: Double
     public var blue: Double
