@@ -201,6 +201,19 @@ import Testing
             + "skip=2 late=1 rep=2 fw=4/9.1 stut=0 heat=1 mem=312 au=2/48/0 lead=52")
     }
 
+    @Test func aStillPictureIsCountedSoThePhasesAreNotCompared() throws {
+        let lines = LineSink()
+        let recorder = recorder(lines)
+        recorder.begin(facts: "", bitrateKbps: 100_000, now: 0)
+        for second in 1...10 {
+            var reading = reading()
+            if second > 7 { reading.receiveMbps = 4 }
+            recorder.window(reading, frames: frames(), presents: true, audio: nil, now: Double(second))
+        }
+        let result = try #require(recorder.finish(now: 10))
+        #expect(result.contains(" still=3 "), "\(result)")
+    }
+
     @Test func whatTheVideoLayerCannotTellIsLeftOut() throws {
         let lines = LineSink()
         let recorder = recorder(lines)

@@ -11,6 +11,7 @@
 #     ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8 and ~/.appstoreconnect/delos.env with
 #     ASC_KEY_ID=<key id> and ASC_ISSUER_ID=<issuer id>. Xcode's own upload fails for this team ("Unexpected nil property
 #     at path: 'Actor/relationships/providerId'"); the API key does not go through the Xcode account.
+# DELOS_UPLOAD_ONLY=YES uploads without giving the build to the testers.
 # DELOS_EMBED_KISHI_DRIVER=YES once Apple approves the DriverKit entitlements (DELOS-apple#89); NO until then.
 set -eu
 cd "$(dirname "$0")/.."
@@ -59,4 +60,8 @@ done
 echo "uploaded build $build (ipas in $out)"
 # Once App Store Connect has processed it, the build goes to the external testers (first build of a version: submitted
 # for Beta App Review)
-python3 tools/testflight-distribute.py "$build"
+if [ "${DELOS_UPLOAD_ONLY:-NO}" = YES ]; then
+    echo "not given to the testers: python3 tools/testflight-distribute.py $build"
+else
+    python3 tools/testflight-distribute.py "$build"
+fi

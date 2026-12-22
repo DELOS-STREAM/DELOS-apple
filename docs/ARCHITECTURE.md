@@ -603,7 +603,8 @@ Every line starts with `[stream test]`:
 - `2/5 t=13 …`, one line per statistics window, about a second; `t` is seconds into the phase.
 - `dump 2/5 #1 t=12.3 …`, the frames around a stutter (below).
 - `summary 2/5 decoding …`: the same fields as `average(worst second)`, events as `total(worst second)`; `windows`
-  measured, `stalls` (seconds that drew under half the frame rate), `dumps`. The first 4 s are not in it: the arrival of
+  measured, `stalls` (seconds that drew under half the frame rate), `still` (seconds under a fifth of the bitrate: a menu or a loading
+  screen, not to be compared with a phase in which the game moves), `dumps`. The first 4 s are not in it: the arrival of
   the picture draws on the GPU for about 3 s.
 - `result 2/5 decoding …`, one line per phase at the end, the main averages side by side.
 

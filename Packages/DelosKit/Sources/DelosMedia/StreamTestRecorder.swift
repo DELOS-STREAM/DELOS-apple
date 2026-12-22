@@ -25,6 +25,9 @@ public final class StreamTestRecorder: Sendable {
     /// The seconds at the phase's start that its summary leaves out and that write no stutter down: the arrival of the
     /// launch scene draws on the GPU until ``VideoLayerSink/effectRelease`` after it.
     static let settle = 4.0
+    /// Under this share of the stream's bitrate the picture hardly changes: a menu, a loading screen. Such windows are counted
+    /// (`still=`), because a phase of them cannot be compared with one of the game moving.
+    static let stillShare = 0.2
 
     /// The fields of a line in their order: the name and its values, joined by slashes. The figures are ``AbRecorder``'s and
     /// the test's own.
@@ -53,6 +56,8 @@ public final class StreamTestRecorder: Sendable {
         var last: Double?
         var audio: AudioHealth?
         var dumps = 0
+        var bitrateKbps: Int?
+        var still = 0
         var finished = false
     }
 
@@ -89,10 +94,12 @@ public final class StreamTestRecorder: Sendable {
     }
 
     /// The phase's picture is the player's: the header, with the stream's and the device's `facts`; the windows count from now.
-    public func begin(facts: String, now: Double = StreamTestRecorder.now) {
+    /// `bitrateKbps`: what the stream may use, for ``stillShare``.
+    public func begin(facts: String, bitrateKbps: Int? = nil, now: Double = StreamTestRecorder.now) {
         state.withLock { s in
             guard s.began == nil, !s.finished else { return }
             s.began = now
+            s.bitrateKbps = bitrateKbps
             probe.dump(from: now + Self.settle)
             write("phase \(title) \(setup) \(facts)")
         }
@@ -125,6 +132,7 @@ public final class StreamTestRecorder: Sendable {
             let elapsed = now - began
             if elapsed > Self.settle {
                 s.summary.add(values)
+                if let limit = s.bitrateKbps, let mbps = values["receivedMbps"], mbps * 1000 < Double(limit) * Self.stillShare { s.still += 1 }
                 _ = s.windows.add(values)
             }
             write("\(place) t=\(Int(elapsed.rounded()))" + Self.text { key in values[key].map { Self.number($0, wholeFrom: 10) } })
@@ -144,7 +152,7 @@ public final class StreamTestRecorder: Sendable {
             func average(_ key: String) -> String? {
                 summary.average(key).map { Self.number(Self.counted.contains(key) ? $0 * Double(summary.count(of: key)) : $0) }
             }
-            let measured = " windows=\(summary.count) stalls=\(s.windows.stalls)"
+            let measured = " windows=\(summary.count) stalls=\(s.windows.stalls)" + (s.bitrateKbps == nil ? "" : " still=\(s.still)")
             write("summary \(title) seconds=\(Int((now - began).rounded()))\(measured) dumps=\(s.dumps)" + Self.text { key in
                 guard let average = average(key), let worst = summary.worst(key) else { return nil }
                 return "\(average)(\(Self.number(worst)))"

@@ -199,8 +199,16 @@ struct DebugInfoScreen: View {
 
     /// The header, the device block and the newest 40 lines; the note about the hidden lines in the user's language.
     private func preview(_ report: DiagnosticReport) -> String {
+        #if os(tvOS)
+        // A short one: the D-pad scrolls through all of it before it leaves the row, and a test's lines are hundreds of characters
+        // long, too tall together for the panel to draw (DELOS-apple#106)
+        guard let parts = report.preview(tailLines: 8) else { return report.text }
+        let tail = parts.tail.map { $0.count > 160 ? $0.prefix(160) + "…" : $0 }
+        #else
         guard let parts = report.preview() else { return report.text }
-        return (parts.head + [LPlural("diag_preview_hidden_lines", parts.hidden)] + parts.tail).joined(separator: "\n")
+        let tail = parts.tail
+        #endif
+        return (parts.head + [LPlural("diag_preview_hidden_lines", parts.hidden)] + tail).joined(separator: "\n")
     }
 
     private static func encryptionText(_ encryption: StreamEncryption) -> String {
@@ -552,7 +560,7 @@ private struct DebugDetails: View {
             }
             let identity = "\(row?.id ?? "debug"):\(description):\(row?.details ?? "")"
             if compact {
-                AutoScrollingHelp(identity: identity, edgeFade: HelpDockLayout.fade, dpad: dpad) { text(row) }
+                AutoScrollingHelp(identity: identity, edgeFade: HelpDockLayout.fade, dpad: dpad, ownItems: true) { text(row, dissolves: true) }
                     // The tallest help of the list, measured hidden at the area's width: the dock's one height
                     .background(alignment: .top) { TallestHelp(count: rows.count, height: $tallest) { text(rows[$0]) } }
             } else {
@@ -560,7 +568,7 @@ private struct DebugDetails: View {
                 // keep the same inset, so the text does not move when it starts to scroll
                 ViewThatFits(in: .vertical) {
                     text(row).padding(.vertical, stage.px(Self.textInset))
-                    AutoScrollingHelp(identity: identity, inset: Self.textInset, dpad: dpad) { text(row) }
+                    AutoScrollingHelp(identity: identity, inset: Self.textInset, dpad: dpad, ownItems: true) { text(row, dissolves: true) }
                 }
             }
         }
@@ -576,26 +584,41 @@ private struct DebugDetails: View {
         .frame(maxHeight: compact ? nil : .infinity, alignment: .top)
     }
 
-    private func text(_ row: DebugRow?) -> some View {
+    /// [dissolves]: in the scrolling text, whose parts dissolve in its faded edges each on its own.
+    private func text(_ row: DebugRow?, dissolves: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: stage.px(compact ? HelpDockLayout.rowGap : 18)) {
             Text(row?.description ?? L("debug_panel_default"))
                 .font(DelosFonts.figtree(stage.tpx(compact ? 21 : 22)))
                 .lineSpacing(stage.tpx((compact ? 21 : 22) * 0.45))
                 .foregroundStyle(colors.text2.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(DissolvePart(on: dissolves))
             if row?.enabled == false {
                 Text(L("settings_screen_unavailable"))
                     .font(DelosFonts.figtree(stage.tpx(18)))
                     .foregroundStyle(colors.text3.color)
+                    .modifier(DissolvePart(on: dissolves))
             }
             if let details = row?.details {
-                Text(details)
-                    .font(.system(size: stage.tpx(16), design: .monospaced))
-                    .lineSpacing(stage.tpx(16 * 0.4))
-                    .foregroundStyle(colors.text3.color)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: stage.tpx(16 * 0.4)) {
+                    let lines = details.components(separatedBy: "\n")
+                    ForEach(lines.indices, id: \.self) { index in
+                        Text(lines[index].isEmpty ? " " : lines[index])
+                            .lineSpacing(stage.tpx(16 * 0.4))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .modifier(DissolvePart(on: dissolves))
+                    }
+                }
+                .font(.system(size: stage.tpx(16), design: .monospaced))
+                .foregroundStyle(colors.text3.color)
+                .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private struct DissolvePart: ViewModifier {
+        let on: Bool
+        func body(content: Content) -> some View { if on { content.edgeDissolveItem() } else { content } }
     }
 }
 
