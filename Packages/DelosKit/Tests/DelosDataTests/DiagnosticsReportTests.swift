@@ -484,6 +484,23 @@ final class ReportService: URLProtocol, @unchecked Sendable {
         #expect(kept == kept.sorted() && kept.last == 200 && !fitted.contains("line number 1\n"))
     }
 
+    /// A report after a full test is about the test: its lines stay, whatever came after them, and the order stays the log's.
+    @Test func aTestsLinesAreLeftOutLast() {
+        var lines = (1...100).map { "2026-12-22 12:34:56.789 I/Interface [main] [interface test] step number \($0)" }
+        lines += (1...20).map { "2026-12-22 12:39:56.789 I/Stream [test] [stream test] 1/5 t=\($0)" }
+        lines += (1...500).map { "2026-12-22 12:44:56.789 I/Core [core] other number \($0)" }
+        let text = "DELOS diagnostic report\n== Log (620 lines, oldest first) ==\n" + lines.joined(separator: "\n")
+        let fitted = ReportUploader.fit(text, maxBytes: 16_000)
+        #expect(fitted.utf8.count <= 16_000)
+        let kept = fitted.components(separatedBy: "\n").filter(lines.contains)
+        #expect(kept.count { $0.contains(" test] ") && !$0.contains("other") } == 120)
+        #expect(kept.last == lines.last && kept.count > 120 && kept.count < 620)
+        #expect(kept == lines.filter(Set(kept).contains))
+        // Not even the test fits: its newest lines
+        let small = ReportUploader.fit(text, maxBytes: 2000)
+        #expect(small.contains("[stream test] 1/5 t=20") && !small.contains("other number"))
+    }
+
     private func prepared() -> PreparedReport {
         let problem = Problem(id: "crash-1", kind: .crash, atMs: 1, subject: "NSInvalidArgumentException: boom", detail: "trace")
         let scrubber = LogScrubber()

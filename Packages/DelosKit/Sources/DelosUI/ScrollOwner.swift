@@ -14,6 +14,18 @@ extension View {
         #endif
     }
 
+    /// Put on a scroll view whose content holds ``FocusItem``s: the scroll view itself takes no focus (a hardware keyboard's
+    /// arrows would scroll it by themselves, on top of the focus). Nothing on tvOS: there a scroll view that is not focusable
+    /// shuts its items off from the focus engine, so no direction reaches them from outside (Down from the top navigation
+    /// never came to Home's games, DELOS-apple#105; Settings' rows had the same), and its items keep it from taking the focus.
+    @ViewBuilder func leavesFocusToItems() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        focusable(false)
+        #endif
+    }
+
     /// The keys that scroll and move the system focus (``MenuKeys``) go to ``MenuInput`` alone, which is reading the
     /// keyboard for the interface: nothing else scrolls or moves a focus on them. [typing]: a text field is typed in
     /// and gets its arrows. iPad and iPhone only: the Mac app takes them in `MacAppDelegate`, tvOS has its focus engine.

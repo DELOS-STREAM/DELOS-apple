@@ -1,0 +1,114 @@
+import XCTest
+
+/// The Siri Remote's way through DELOS on Apple TV: the installed debug app with the demo harness (`-DelosDemo`), driven by the
+/// simulator's remote through the system focus engine, which no package test reaches. Run by `tools/tv-focus.sh`.
+@MainActor
+final class TvFocusTests: XCTestCase {
+    private let app = XCUIApplication(bundleIdentifier: "io.github.meitoncz.delos.debug")
+    private let navigation = ["Settings", "Profile", "Devices"]
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// Home (the system's) ends the app cleanly, so the next start offers no report.
+    override func tearDown() {
+        XCUIRemote.shared.press(.home)
+        _ = app.wait(for: .runningBackground, timeout: 5)
+        app.terminate()
+    }
+
+    private func launch(_ arguments: String...) {
+        app.launchArguments = [
+            "-DelosDemo", "YES", "-DelosMuteMedia", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            "-gpuFit.deviceBenchmarkSeen", "YES", "-tutorialVersion", "99", "-welcomeIntroVersion", "99", "-hint_done_home", "YES",
+        ] + arguments
+        app.launch()
+    }
+
+    private var focused: String {
+        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch.label
+    }
+
+    /// Waits until the focused element's label starts with [label].
+    private func expectFocus(_ label: String, _ step: String, timeout: TimeInterval = 10, line: UInt = #line) {
+        let end = Date.now + timeout
+        var last = ""
+        repeat {
+            if app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", label)).firstMatch.exists { return }
+            last = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists ? focused : "nothing"
+            RunLoop.current.run(until: .now + 0.2)
+        } while Date.now < end
+        XCTFail("\(step): the focus is on \(last), not on \(label)", line: line)
+    }
+
+    private func press(_ button: XCUIRemote.Button) {
+        XCUIRemote.shared.press(button)
+        // The focus settles before the next press
+        RunLoop.current.run(until: .now + 0.7)
+    }
+
+    /// Down from each button of the top navigation returns to the game the focus went up from (DELOS-apple#105).
+    func testDownFromTheNavigationReachesTheGames() {
+        launch("-DelosScreen", "home")
+        expectFocus("Celeste", "Home opened")
+        press(.right)
+        expectFocus("Hades", "Right in the row")
+        for (steps, button) in navigation.enumerated() {
+            press(.up)
+            for _ in 0..<steps { press(.right) }
+            expectFocus(button, "Up to the navigation")
+            press(.down)
+            expectFocus("Hades", "Down from \(button)")
+        }
+    }
+
+    /// One game ends left of the last navigation button: Down still reaches it.
+    func testDownReachesASingleGame() {
+        launch("-DelosScreen", "home", "-DelosDemoApps", "1")
+        expectFocus("Desktop", "Home opened")
+        press(.up)
+        press(.right)
+        press(.right)
+        expectFocus("Devices", "Up to the navigation")
+        press(.down)
+        expectFocus("Desktop", "Down from Devices")
+    }
+
+    /// Home shows before the PC's list has come: the navigation has the focus until the first game takes it.
+    func testTheFirstGameTakesTheFocusWhenTheLibraryComesLate() {
+        launch("-DelosScreen", "home", "-DelosDemoLibraryDelay", "6")
+        expectFocus("Settings", "No library yet", timeout: 5)
+        expectFocus("Celeste", "The library came")
+        press(.up)
+        press(.down)
+        expectFocus("Celeste", "Down from the navigation")
+    }
+
+    /// The report card of an app that ended uncleanly holds the focus; Dismiss gives it to the game.
+    func testDismissingTheReportCardFocusesTheGame() {
+        launch("-DelosScreen", "home")
+        expectFocus("Celeste", "Home opened")
+        app.terminate()
+        launch("-DelosScreen", "home")
+        expectFocus("Dismiss", "The report card")
+        press(.select)
+        expectFocus("Celeste", "Dismissed")
+    }
+
+    /// The other scroll views the focus enters from beside them: the artwork grid, a dialog's field, the avatars.
+    func testDirectionsEnterOtherScrollViews() {
+        launch("-DelosScreen", "artwork")
+        expectFocus("Material", "Artwork opened")
+        press(.up)
+        expectFocus("Cover", "Up to the tabs")
+        press(.down)
+        XCTAssertFalse(focused.hasPrefix("Cover"), "Down from the tabs did not reach the grid")
+        launch("-DelosScreen", "sgdbkey")
+        expectFocus("•", "The key dialog opened")
+        press(.down)
+        expectFocus("Save", "Down to Save")
+        press(.up)
+        expectFocus("•", "Up to the field")
+    }
+}

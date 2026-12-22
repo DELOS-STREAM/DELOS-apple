@@ -122,7 +122,7 @@ struct DialogLayer: View {
             FocusScroll(axis: .vertical, fades: FadeEdges(DialogLayout.fade), dissolve: false) {
                 body.frame(maxWidth: .infinity).padding(.horizontal, stage.px(padding))
             }
-                .focusable(false)
+                .leavesFocusToItems()
                 .scrollBounceBehavior(.basedOnSize)
                 .ignoresSafeArea(.keyboard)
                 .padding(.horizontal, -stage.px(padding))

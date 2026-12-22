@@ -71,9 +71,11 @@ public protocol VideoRenderer: Sendable {
     /// This stream's frame budget per combination of settings so far (``FrameBudget``, Android `MediaCodecDecoderRenderer.frameBudget`):
     /// the stream's end stores its verdicts for the Settings note. Nothing is shown during the stream.
     var frameBudget: FrameBudgetTally { get }
-    /// Debug builds: the A/B measurement's per-frame figures (``StreamAb``); nil while it is not armed and for a renderer
-    /// whose system pipeline decodes and presents out of sight (the display layer).
+    /// The per-frame figures of the statistics overlay, the A/B measurement (``StreamAb``) and the stream test; nil for a
+    /// renderer whose system pipeline decodes and presents out of sight (the display layer).
     var abFrames: AbFrames? { get }
+    /// Whether ``abFrames`` has the display's real presentation times, not estimates (the video layer's) or none.
+    var reportsPresentation: Bool { get }
 }
 
 extension VideoRenderer {
@@ -100,6 +102,7 @@ extension VideoRenderer {
     public func setFrameGeneration(_ settings: FrameGenerationSettings) {}
     public var frameBudget: FrameBudgetTally { FrameBudgetTally() }
     public var abFrames: AbFrames? { nil }
+    public var reportsPresentation: Bool { false }
 }
 
 extension VideoRenderer {
@@ -124,6 +127,8 @@ public final class DisplayLayerRenderer: VideoRenderer {
     private let vrr = Mutex(false)
     /// The description of the decoded pictures ``show(decoded:)`` was given last.
     private let decodedFormat = Mutex<CMVideoFormatDescription?>(nil)
+    /// The stream test's records of the frames; nil for every other stream.
+    private let probe: StreamTestProbe?
 
     public var name: String { "AVSampleBufferDisplayLayer" }
 
@@ -132,7 +137,13 @@ public final class DisplayLayerRenderer: VideoRenderer {
     public func screenshotBuffer() -> CVPixelBuffer? { renderer.displayedPixelBuffer() }
 
     @MainActor
-    public init(pacing: FramePacing = .phaseLock, fps: Int = 60, options: VideoRenderOptions = VideoRenderOptions()) {
+    public convenience init(pacing: FramePacing = .phaseLock, fps: Int = 60, options: VideoRenderOptions = VideoRenderOptions()) {
+        self.init(pacing: pacing, fps: fps, options: options, probe: nil)
+    }
+
+    @MainActor
+    init(pacing: FramePacing, fps: Int, options: VideoRenderOptions, probe: StreamTestProbe?) {
+        self.probe = probe
         layer = AVSampleBufferDisplayLayer()
         layer.videoGravity = Self.gravity(options.scaleMode)
         renderer = layer.sampleBufferRenderer
@@ -232,6 +243,10 @@ public final class DisplayLayerRenderer: VideoRenderer {
         // The system decodes and presents out of sight: the client's part ends at the hand-over to it
         let handedOver = CMClockGetTime(CMClockGetHostTimeClock()).seconds
         client.withLock { $0.record(complete: completeAt, handedOver: handedOver) }
+        if let probe {
+            let stamp = CMSampleBufferGetPresentationTimeStamp(sample)
+            probe.displayed(sourceTime: stamp.isNumeric ? stamp.seconds : nil, at: handedOver)
+        }
         return true
     }
 
@@ -272,6 +287,7 @@ public final class DisplayLayerRenderer: VideoRenderer {
         show(decoded: pixelBuffer)
         let handedOver = CMClockGetTime(CMClockGetHostTimeClock()).seconds
         client.withLock { $0.record(complete: completeAt, handedOver: handedOver) }
+        probe?.displayed(sourceTime: sourceTime, at: handedOver)
         return true
     }
 

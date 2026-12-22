@@ -791,7 +791,7 @@ private struct ArtworkGridView: View {
                             focus.keepColumn(in: "artwork-grid", items: now.map { AnyHashable($0.image.map { ArtworkScreen.tileID($0.id) } ?? ArtworkScreen.noneID) })
                         }
                     }
-                    .focusable(false)
+                    .leavesFocusToItems()
                     .scrollClipDisabled()
                 }
                 if let empty {

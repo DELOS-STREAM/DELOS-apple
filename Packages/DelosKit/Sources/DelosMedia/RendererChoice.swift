@@ -29,15 +29,24 @@ public enum RendererChoice: String, Sendable, CaseIterable {
         RendererChoice(switchValue: UserDefaults.standard.string(forKey: defaultsKey)) ?? .automatic
     }
 
-    /// A renderer of this choice. The Metal renderer falls back to the display layer where Metal is not available.
-    @MainActor
-    public func makeRenderer(pacing: FramePacing, fps: Int, options: VideoRenderOptions = VideoRenderOptions()) -> any VideoRenderer {
-        let output: MetalRenderer.Output? = switch self {
+    /// Where the Metal renderer of this choice puts its pictures; nil: the display layer alone.
+    var output: MetalRenderer.Output? {
+        switch self {
         case .automatic: .platformDefault
         case .metal: .metalLayer
         case .layer: nil
         }
-        if let output, let metal = MetalRenderer(pacing: pacing, fps: fps, options: options, output: output) { return metal }
-        return DisplayLayerRenderer(pacing: pacing, fps: fps, options: options)
+    }
+
+    /// A renderer of this choice. The Metal renderer falls back to the display layer where Metal is not available. `test`: the
+    /// phase of the stream test that measures it (nil: none).
+    @MainActor
+    public func makeRenderer(
+        pacing: FramePacing, fps: Int, options: VideoRenderOptions = VideoRenderOptions(), test: StreamTestRecorder? = nil
+    ) -> any VideoRenderer {
+        if let output, let metal = MetalRenderer(pacing: pacing, fps: fps, options: options, output: output, probe: test?.probe) {
+            return metal
+        }
+        return DisplayLayerRenderer(pacing: pacing, fps: fps, options: options, probe: test?.probe)
     }
 }

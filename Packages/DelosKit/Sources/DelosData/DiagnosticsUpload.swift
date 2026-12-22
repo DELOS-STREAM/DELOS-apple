@@ -125,22 +125,30 @@ public final class ReportUploader: Sendable {
         return .uploaded(link: address, expires: expires, rescrubbed: json["rescrubbed"] as? Int ?? 0)
     }
 
+    /// What the lines of Debug info's tests start with; ``fit(_:maxBytes:)`` leaves them out last.
+    static let testPrefixes = ["[interface test]", "[stream test]"]
+
     /// [text] cut to what the service accepts: the header, the device block and the sections stay whole, the oldest log lines go
-    /// first and a note says so. Text that fits is returned as it is.
+    /// first and a note says so. The lines of a test go only once no other line is left: a report sent after a full test is
+    /// about them, and they are older than the stream that followed. Text that fits is returned as it is.
     public static func fit(_ text: String, maxBytes: Int = maxBytes) -> String {
         guard text.utf8.count > maxBytes else { return text }
         let lines = text.components(separatedBy: "\n")
         let start = lines.firstIndex { $0.hasPrefix(DiagnosticReport.logHeading) }.map { $0 + 1 } ?? 0
         let head = Array(lines[..<start]) + [note]
         var size = head.reduce(0) { $0 + $1.utf8.count + 1 }
-        var kept: [String] = []
-        for line in lines[start...].reversed() {
-            let bytes = line.utf8.count + 1
-            if size + bytes > maxBytes { break }
-            size += bytes
-            kept.append(line)
+        let log = lines[start...]
+        let tests = log.indices.filter { index in testPrefixes.contains { log[index].contains("] \($0) ") } }
+        var kept = Set<Int>()
+        for candidates in [tests, Array(log.indices)] {
+            for index in candidates.reversed() where !kept.contains(index) {
+                let bytes = log[index].utf8.count + 1
+                if size + bytes > maxBytes { break }
+                size += bytes
+                kept.insert(index)
+            }
         }
-        return (head + kept.reversed()).joined(separator: "\n")
+        return (head + kept.sorted().map { log[$0] }).joined(separator: "\n")
     }
 }
 

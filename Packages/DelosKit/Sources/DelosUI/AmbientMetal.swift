@@ -23,6 +23,8 @@ struct AmbientMetalBackground {
     var slow: Bool
     var start: Date
     var tints: BackdropTintClock
+    /// Stands still on the frame it shows.
+    var paused = false
 
     /// Whether this style is drawn here (the canvas kinds and the still one stay in SwiftUI).
     static func draws(_ style: BackgroundStyle) -> Bool {
@@ -120,6 +122,7 @@ final class AmbientRenderer: NSObject {
             guard let inputs else { return }
             let fps = inputs.heroActive ? 30 : AmbientSchedule.rate
             if fps != self.fps { self.fps = fps; applyRate() }
+            link?.isPaused = inputs.paused
             // A change (another game, the theme) shows at once, not at the next tick
             if inputs.colors != oldValue?.colors || inputs.style != oldValue?.style { draw() }
         }
@@ -150,6 +153,7 @@ final class AmbientRenderer: NSObject {
         stop()
         self.link = link
         applyRate()
+        link.isPaused = inputs?.paused == true
         link.add(to: .main, forMode: .common)
     }
 
@@ -203,7 +207,9 @@ final class AmbientRenderer: NSObject {
             let ms = (done.gpuEndTime - done.gpuStartTime) * 1000
             guard ms > 0 else { return }
             Task { @MainActor in
-                guard let self, self.resolution.record(gpuMs: ms, budgetMs: budget) else { return }
+                guard let self else { return }
+                InterfaceTestSignals.note(.background, value: ms, extra: self.resolution.scale)
+                guard self.resolution.record(gpuMs: ms, budgetMs: budget) else { return }
                 self.applyResolution()
             }
         }

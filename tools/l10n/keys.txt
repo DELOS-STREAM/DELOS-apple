@@ -548,6 +548,10 @@ settings_native_haptics_description
 discord_presence_title
 discord_presence_description
 discord_presence_library
+discord_presence_start
+discord_presence_settings
+discord_presence_pairing
+discord_presence_setup
 discord_presence_via
 settings_native_section_stream_menu
 settings_native_menu_buttons_title
@@ -1844,6 +1848,8 @@ stream_help_multiplier
 tutorial_welcome
 tutorial_press_a
 tutorial_tap_screen
+welcome_press_begin
+welcome_tap_begin
 settings_back_game_bar_title
 settings_back_game_bar_description
 signal_mobile

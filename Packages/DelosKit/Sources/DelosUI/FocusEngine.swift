@@ -776,6 +776,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
 
     /// A tap or a click: the squeeze and, once it has landed, the action with the same cue as A.
     private func activate(_ run: @escaping @MainActor () -> Void) {
+        if layers?.userPress?() == true { return }
         let feedback = layers?.feedback, cue = clickCue
         afterPress {
             if let feedback {
@@ -861,6 +862,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
         // A long press on the Siri Remote's touch surface opens the context menu, as Play/Pause does at the root (an optional
         // gesture, not a branch: ``menu``)
         item.gesture(menu == nil ? nil : LongPressGesture(minimumDuration: 0.6).onEnded { _ in
+            if layers?.userPress?() == true { return }
             model.focus(AnyHashable(id))
             layers?.openContextMenu(of: model)
         })
@@ -916,7 +918,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             // The pointer moving over the item focuses it (docs/ARCHITECTURE.md, "Pointer"): global points, so content that
             // scrolls under a pointer at rest does not take the focus; the item stays where it is, no scroll follows
             .onContinuousHover(coordinateSpace: .global) { phase in
-                guard case .active(let point) = phase, !blocked, PointerHover.shared.moved(to: point) else { return }
+                guard case .active(let point) = phase, !blocked, layers?.userPress == nil, PointerHover.shared.moved(to: point) else { return }
                 let key = AnyHashable(id)
                 guard model.focused != key else { return }
                 model.point(to: key)
@@ -933,6 +935,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     /// The long press on the item ended: its context menu opens. An item that had no focus is scrolled into view first: the
     /// menu opens where the item comes to rest.
     private func menuHeld() {
+        if layers?.userPress?() == true { return }
         let key = AnyHashable(id), hadFocus = model.focused == key
         model.focus(key)
         if hadFocus {
@@ -970,6 +973,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
 
     /// A tap or a click on the item (``ItemTouch/of(focused:kind:ownTap:firstTapFocuses:)``).
     private func tapped() {
+        if layers?.userPress?() == true { return }
         let key = AnyHashable(id), kind = ControllerGlyphs.shared.kind
         let touch = ItemTouch.of(focused: model.focused == key, kind: kind, ownTap: tap != nil, firstTapFocuses: firstTapFocuses)
         // A click takes the focus where the item is, as the hover does: nothing scrolls for it

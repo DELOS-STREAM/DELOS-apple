@@ -59,6 +59,8 @@ final class VideoDecoder: @unchecked Sendable {
     private let asynchronous: Bool
     /// Debug builds: the frames waiting for the decoder's thread go into the throughput line.
     private let perf: StreamPerf?
+    /// The stream test's records of the frames; nil for every other stream.
+    private let probe: StreamTestProbe?
 
     private struct Session {
         let session: VTDecompressionSession
@@ -85,11 +87,12 @@ final class VideoDecoder: @unchecked Sendable {
     private let onQueue = DispatchSpecificKey<Bool>()
 
     init(
-        asynchronous: Bool = true, perf: StreamPerf? = nil, onFrame: @escaping @Sendable (DecodedFrame) -> Void,
-        onFailure: @escaping @Sendable (OSStatus) -> Void
+        asynchronous: Bool = true, perf: StreamPerf? = nil, probe: StreamTestProbe? = nil,
+        onFrame: @escaping @Sendable (DecodedFrame) -> Void, onFailure: @escaping @Sendable (OSStatus) -> Void
     ) {
         self.asynchronous = asynchronous
         self.perf = perf
+        self.probe = probe
         self.onFrame = onFrame
         self.onFailure = onFailure
         queue.setSpecific(key: onQueue, value: true)
@@ -119,6 +122,7 @@ final class VideoDecoder: @unchecked Sendable {
             return false
         }
         perf?.decodeWaiting(handed.waiting)
+        probe?.waiting(handed.waiting)
         let frame = Pending(
             sample: sample, generation: handed.generation, handedAt: DispatchTime.now().uptimeNanoseconds, completeAt: completeAt)
         queue.async { [self] in

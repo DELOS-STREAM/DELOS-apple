@@ -561,6 +561,106 @@ simulator; a time under 1 ms after the hand-over is no presentation); `cpuPct` i
 the duration, `drops` (lost on the network, dropped before drawing, never presented) and `stalls` (windows that drew
 under half the stream's rate). `tools/bench/apple-ab-report.sh` prints the last summaries side by side.
 
+### Stream test
+
+A guided test for testers whose device we do not have (DELOS-apple#103), in every build: Debug info → Diagnostics →
+**Stream test** arms the next PC stream (`StreamTest`, in memory only; the row says Ready, a second activation takes it
+back; it needs Keep diagnostic logs). That stream then runs up to five phases of 40 s, each a connection of its own to the
+game that keeps running on the PC, and writes what it measured into the diagnostic log. A PlayStation stream is never a
+test and leaves it armed.
+
+| Phase (its name in the log) | Streams with |
+|---|---|
+| `own` | the player's settings |
+| `decoding` | asynchronous decoding the other way round |
+| `pacing` | Balanced, or Lowest latency when the player uses Balanced |
+| `system` | `RendererChoice.layer`: the system decodes and presents |
+| `again` | the player's settings once more: what differs from `own` is warm-up, heat or the game |
+
+`StreamTestPlan` leaves out a phase that would run like an earlier one (asynchronous decoding means nothing with the
+`layer` renderer or PyroWave; `system` equals `own` when Debug info's renderer row already says display layer).
+
+How it runs: frame pacing, asynchronous decoding and the renderer are fixed when a renderer is made, so `StreamScreen`
+gives a tested stream a `SwitchableVideoRenderer`, whose layer stays in the video view while the renderer inside it
+changes. The display's refresh rate request and a TV's mode therefore stay those of the first phase. `StreamController`
+closes the connection and makes it again between phases through the same code as the background and the return
+(`close()`, `resume()`); `prepareAttempt` swaps the renderer once the old connection has stopped. `StreamTestRun` lays the
+phase's choices over a copy of the settings; nothing stored changes, and what the player changes in the stream menu is
+carried over. The 40 s count from the end of the launch scene. A phase whose connection fails or is lost is logged and
+the next one tries, one connection each; a failure of `own` or `again` is shown as any stream's. Leaving, the PC closing
+the stream and the background end the test (Picture in Picture does not start during one), and the stream goes on, or
+comes back, with the player's own settings. Every other stream has no `StreamTestRun`, no switchable renderer and no
+`StreamTestProbe`: its threads only check that there is none.
+
+Every line starts with `[stream test]`:
+
+- `start:` the phases to come; `end:` why the test is over (`finished`, `the player left`, `the app went to the
+  background`, `the stream ended`, `the stream failed`); `failed 3/5 pacing:` a phase that did not connect or lost its
+  connection, with the reason.
+- `phase 2/5 decoding …`, the header: `pacing`, `async`, `choice` (the renderer row's value), `codec`, `hdr` (a 10-bit
+  stream), `size`, `fps`, `bitrate` asked for, `device`, `os`, `heat`, `lowpower`, `display` (the mode and its current
+  rate), `tvhdr` (the display can show HDR), `renderer` (what really runs), `upscaler`, `tide`.
+- `2/5 t=13 …`, one line per statistics window, about a second; `t` is seconds into the phase.
+- `dump 2/5 #1 t=12.3 …`, the frames around a stutter (below).
+- `summary 2/5 decoding …`: the same fields as `average(worst second)`, events as `total(worst second)`; `windows`
+  measured, `stalls` (seconds that drew under half the frame rate), `dumps`. The first 4 s are not in it: the arrival of
+  the picture draws on the GPU for about 3 s.
+- `result 2/5 decoding …`, one line per phase at the end, the main averages side by side.
+
+| Field | Value; a value that was not measured is left out, never 0 |
+|---|---|
+| `rx`, `mbps` | complete frames received per second, their megabits |
+| `loss` | frames lost on the network, percent |
+| `rtt` | round trip / its variance, ms |
+| `host` | the PC's processing time per frame, ms |
+| `dec` | pictures decoded per second |
+| `decms` | hand-over to the decoder until the picture came back: average / 95th percentile / longest, ms |
+| `wait` | frames waiting for the decoder's thread at a hand-over: average / most |
+| `busy` | frames handed to the decoder whose pictures have not come back, the new one included: average / most. With asynchronous decoding the backlog is here, not in `wait`. Frames refused while the decoder waits for a key frame count until the next picture |
+| `fail` | frames the decoder refused or dropped |
+| `draw` | new pictures handed to the display per second |
+| `show` | pictures the display really showed per second: the drawables' presented times with a Metal layer, the system's own count in `system`; left out with the video layer (Apple TV), which reports none |
+| `skip` | pictures replaced before they were drawn (`system`: the frames the system dropped) |
+| `late` | drawings the GPU finished after their refresh; Metal layer only |
+| `rep` | refreshes that showed the previous picture again |
+| `fw` | the picture came back until a refresh took it: average / 95th percentile, ms |
+| `gap` | the longest time between two complete frames / between two pictures handed to the display, ms |
+| `stut` | times between two pictures handed to the display of more than 2.5 frame times |
+| `gpu` | GPU time per drawing, ms; none for a picture the video layer shows as decoded |
+| `cpu` | the process's CPU time in percent of one core |
+| `heat` | `ProcessInfo.thermalState`: 0 nominal, 1 fair, 2 serious, 3 critical |
+| `mem` | the app's memory footprint, MB |
+| `au` | the sound's underruns / stale frames skipped / frames a full buffer dropped (48 frames are 1 ms) |
+| `lead` | the sound queued ahead of the output, ms |
+
+The `system` phase decodes out of sight: it has no `dec`, `decms`, `wait`, `busy`, `fail` or `fw`.
+
+A dump is written when a time between two pictures handed to the display exceeds 2.5 frame times (`gap=` ms) or a decode
+takes more than 50 ms (`decode=` ms): the frames handed over from 1 s before to 0.5 s after it, at most 60 and 30, from a
+ring of the last 3 s (`StreamTestProbe`). At most three per phase, 5 s apart, none in the first 4 s. `first` is the host's
+number of the first frame; then per frame, separated by `;`, whole milliseconds:
+`host,rx,hand,dec,show,KiB`. `host` and `rx` are the time since the frame before by the host's stamp and by its arrival,
+`hand` complete to handed to the decoder, `dec` from there until its picture came back, `show` from there until it was
+handed to the display, then its size. `-` did not happen (`show`: the picture was replaced), `K` a key frame, `*` the
+frame that triggered the dump, `!2` two frames lost before this one.
+
+How to read it:
+
+- `result` lines first: `own` against `again` tells how much heat and the game change by themselves; a smaller
+  difference between two phases says nothing.
+- `draw` under `rx` with `decms` low and `busy` about 1: decoding is not the limit; `skip` and `rep` high at once mean
+  pictures and refreshes miss each other (pacing).
+- `busy` growing over the seconds, `decms` with it: the decoder is slower than the stream. Both high but steady with `dec`
+  at `rx`: the decoder keeps up and holds a standing queue (9 frames at 60 fps are 150 ms).
+- In a dump, a gap in `rx` that `host` has too comes from the PC, one only in `rx` from the network, neither but a high
+  `dec` or `show` from this device.
+- `au` rising while `lead` falls: the sound runs dry; `au`'s second value rising: bursts.
+
+The uploaded report keeps the newest 128 KiB of the log, so the test's lines stay under 90 KiB with every field and all
+15 dumps (`aWholeTestFitsTheUploadedReport` writes such a test through the log's rotation, the scrubber and the cut); a
+long stream after the test pushes them out. Not verified on a device: the phases on a real stream, the reconnecting on an
+Apple TV, what the measuring itself costs there.
+
 ## Volume dial
 
 The hardware volume keys show one display-only dial on iPhone and iPad, over the shell and the stream (stream menu
@@ -1368,7 +1468,11 @@ sound follows the system's output there.
 `VideoStatistics` has a separate mutex for scalar frame/byte/host-time counters read by the statistics sampler. The
 audio ring has no lock, so the audio render thread never waits for the decoder: one writer and one reader share
 preallocated storage, each moving its own atomic position (acquire/release), and the reader skips what is older than
-60 ms; a full ring (nothing reads) drops what does not fit.
+60 ms; a full ring (nothing reads) drops what does not fit. The 60 ms include the block the output is about to take, so the
+room for jitter is 60 ms less the output's block: `AudioJitterReplayTests` replay 5.1 packets with a 30 to 60 ms stall every
+4 s and hear nothing after the ring has filled with the 5 ms blocks the session asks for. An output that takes 11 ms or more at
+once hears gaps and drops at the stalls, and one that takes over 60 ms at once hears them in every block; which block an Apple
+TV's HDMI output takes is not measured (DELOS-apple#104).
 
 Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1 and Auto, as `PreferenceConfiguration` of DELOS for
 Android reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
@@ -1432,7 +1536,9 @@ whole lead. Blocks then follow one another; a block that would reach the rendere
 underrun) moves to the clock plus the lead, and a block more than the lead plus 60 ms ahead is dropped (a burst adds no
 lasting delay). More than two underruns within one second raise the lead by 20 ms, up to 400 ms (`System renderer lead
 raised to ...`). The renderer's own flush and output change notifications reset the clock so the lead fits the new
-output. The restarter's probe watches the clock instead of render callbacks; a failed or stalled renderer, or a media
+output. The engine has a line of its own every ten seconds while it renders, `Engine audio 10 s: ...` (`EngineAudioHealth`): the
+channels, the packets that arrived, the ring's underruns, stale and full drops, what it holds, the sound of one render
+callback (`block-ms`) and the session's I/O buffer. The restarter's probe watches the clock instead of render callbacks; a failed or stalled renderer, or a media
 services reset, builds a new one, and after three rebuilds in a stream the engine plays it instead. The statistics
 overlay shows the audio layout with "spatial" when the system spatializes it (Android `StatsMetric.AUDIO`), and an
 audio delay: the sound queued ahead of the output (the engine's ring plus the I/O buffer, or the system renderer's
@@ -1867,7 +1973,7 @@ One code base; the differences are in `FocusItem`, the root's commands, the stag
 
 | Part | On tvOS |
 |---|---|
-| Focus | The system focus engine moves the focus (D-pad, Siri Remote swipes, controllers). `FocusItem` is `.focusable()` with `@FocusState` kept in step with its `FocusModel`, and registers its frame, action and menu in the model as elsewhere, so a context menu is placed beside its item. Select is the item's action. `tvFocusSection()` (full-width focus sections) lets Up and Down reach the top navigation, the profile chip, the tabs and the name field from an item beside them: the engine only moves to views that overlap along the other axis |
+| Focus | The system focus engine moves the focus (D-pad, Siri Remote swipes, controllers). `FocusItem` is `.focusable()` with `@FocusState` kept in step with its `FocusModel`, and registers its frame, action and menu in the model as elsewhere, so a context menu is placed beside its item. Select is the item's action. `tvFocusSection()` (full-width focus sections) lets Up and Down reach the top navigation, the profile chip, the tabs and the name field from an item beside them: the engine only moves to views that overlap along the other axis. A scroll view that holds items carries `leavesFocusToItems()` (ScrollOwner.swift), never `.focusable(false)`: on tvOS a scroll view that is not focusable shuts its items off from the engine, so no direction enters it from outside, while the focus a screen sets itself still lands there and moves between its items work. Home's games were lost that way once the top navigation had the focus, until Settings and back set it again (DELOS-apple#105); Settings' rows, the artwork grid, a scrolling row of circles and a dialog's field had the same. Checked by `tools/tv-focus.sh` |
 | Layers | A layer or the side menu is `modalFocus`: every other item becomes unfocusable, and the root asks the engine to look again (`resetFocus` in a focus scope, items marking their model's focused item `prefersDefaultFocus`) 150 ms after the owner changes, because the engine otherwise keeps its focus on the item that went away until the next press. The element a layer belongs to keeps its focus look |
 | Commands | Menu is back (`onExitCommand`; at the first screen the system's Home), Play/Pause or a long press of select is the context menu, a controller's X too. `MenuInput(only: tvCommands)` brings the buttons the system has no event for: the left menu button (side menu), X, Y (toast action), L1 and R1. The system reports a controller's X as Play/Pause as well, and SwiftUI's Play/Pause command does not say which device sent it (a technical limit: DELOS for Android maps only a TV remote's keys, `ShellActivity.android.kt:283`), so `MenuInput.playPause` drops a Play/Pause while a controller's X is down or within 300 ms of its press or release, and an X within 300 ms after a Play/Pause it let through; with a controller connected it decides 50 ms after the Play/Pause, when the controller's own report of the same press has arrived. One press of X is one `.options` (issue #54). Left and right reach a screen that captures them (`onMoveCommand`: a Settings row's value). Settings tabs are focus items on tvOS (no L1 and R1 on the remote). The profile menu has Profile and Settings rows, as on touch, because the remote has no left menu button |
 | Text fields | The `TextField` itself takes the focus and select opens the system keyboard; a `FocusItem` around it would take the select. `Navigator.textEditing` does nothing on tvOS: the keyboard is a screen of its own that ends itself, Menu closes it |
@@ -2072,7 +2178,9 @@ therefore runs outside SwiftUI, looking exactly as before:
 
 Aurora, Tide and Silk (a SwiftUI `Canvas`), the animated game background (`HeroLive`, whose frames tick anyway), reduced
 motion and a copy drawn inside a layer effect (the edge dissolve's mirror, the hint's lifted copy; a layer effect cannot
-draw a platform view) keep their `TimelineView`. With these three moved, the main thread in the library at rest went from
+draw a platform view and shows SwiftUI's yellow placeholder instead) keep their `TimelineView`. The welcome's shockwave is a layer effect
+over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which draws Contour and the shader backgrounds in SwiftUI
+(1.7.2 did not: its welcome was the placeholder). With these three moved, the main thread in the library at rest went from
 0 % to 76 % idle.
 
 ### The game background
@@ -3110,6 +3218,129 @@ has no such setting; both are in `Config/Info.plist`, which Xcode merges with th
 (`CFBundleDocumentTypes` with the imported type `io.github.meitoncz.delos.art`, opened in place), and `DelosAppGroup`, the
 Top Shelf's App Group (`DELOS_APP_GROUP`). The Top Shelf extension has its own `Config/TopShelf-Info.plist` (extension point
 `com.apple.tv-top-shelf`) and `Config/TopShelf.xcconfig`; both targets take their version from `Config/Version.xcconfig`.
+
+## The interface test
+
+Debug info's first row, **Full test** (`InterfaceTest.startFull`), is what a tester is asked for: it runs this test and, when it finished, arms
+the [stream test](#stream-test) for the next PC stream, so one report holds both. Ended early, it arms nothing. The two tests' lines
+together can be longer than what else fits a report (128 KiB), so `ReportUploader.fit` leaves their lines out last.
+
+Testers report that the interface is slow on their Apple TV (DELOS-apple#93) and DELOS has none to measure on, so every build, Release
+too, can measure itself: Debug info → Diagnostics → **Interface test**. It walks through the real screens for about three minutes with
+the user's own library and settings and writes what every step cost into the diagnostic log; the tester then sends the log with Report a
+problem. Any press ends it. It needs **Keep diagnostic logs** on (a toast says so).
+
+| Part (`DelosUI`) | Role |
+|---|---|
+| `InterfaceTestPlan` | The steps, the presses it has (`InterfaceTestPress`) and where each is allowed (`InterfaceTestGuard`) |
+| `InterfaceTest` | Drives the shell, holds everything back that would leave a trace, puts it all back; on `ShellActions.interfaceTest` |
+| `InterfaceTestMeter`, `InterfaceTestGlass` | The measuring; both exist only while a test runs |
+| `InterfaceTestSignals` | What the app tells the test: images decoded, a list built, Game info landed. Without a test each call is one read of a flag |
+| `InterfaceTestFigures`, `InterfaceTestLog` | The arithmetic and the lines |
+| `StreamMenuPreview` | The real stream menu over a synthetic moving picture (screen `streamMenuPreview`), with a controller that is never started |
+
+**Entry point.** `await actions.interfaceTest.run() -> InterfaceTest.Outcome` (`.finished`, `.stopped(reason)`, `.refused(reason)`) returns once
+the screens are back as they were, so a test of everything can run it and then go on to a stream; `start()` is the row's, with the toasts.
+
+### What it can and cannot do
+
+The commands go through `ShellRouter.route`, as a remote's do. On Apple TV the focus is then moved by the model, not by the system's focus
+engine: the engine's own search for the next item is not in the figures.
+
+- **It cannot activate.** `InterfaceTestPress` has no accept, no side menu and no mute, so no game, stream, choice, text or dialog button can
+  be reached. `InterfaceTestGuard` is asked before every press about what is open: Left and Right are refused on settings rows, popovers and
+  a stream menu's page (they change values), R1 and Y are Settings' only, and nothing at all is pressed over the problem or update card, the
+  side menu, a text field, a toast with an action or a screen that is not in the plan. A refused press ends its step with a line.
+- **Nothing is sent to a PC.** `HostStore.holdsRequests`: no refresh, game list, box art or discovery while it runs; the libraries kept on
+  disk are walked. The library opens without the portal, which would ask the PC. Missing SteamGridDB covers and game information load as
+  when browsing.
+- **Nothing is written.** First-use hints do not come up or count (`FirstUseHintHost.held`, `StreamFirstUseHints.held`), the problem card
+  waits, Settings neither starts its GPU measurement nor turns off a DELOS Pearl or DELOS Tide that does not fit. The settings tab, the
+  focused game and an open Game info are remembered and given back.
+- **Any press ends it** (`Layers.userPress`): controllers, keys, the remote's buttons, taps and clicks ask it before anything else gets
+  them; on Apple TV, where the focus engine takes the directions, the window listens for presses and swipes too (`InterfaceTestPresses`).
+  The press does nothing more, nor does what follows within 0.5 s. So does leaving the app or opening a link. However it ends,
+  `Navigator.restore` puts the same screens back with their focus, on Debug info the test's row, and every override is off.
+- The screen saver waits, as during a stream; the background GPU benchmark waits for the end.
+
+### The steps
+
+A step runs in one to three rounds. The first round is `cold` (views, images and shaders are made), the later ones together `warm`.
+
+| `step=` | What happens |
+|---|---|
+| `start.move`, `.home_open`, `.home_close` | The start screen with the profile and the PCs; the library opens and closes |
+| `home_rest.rest` | The library untouched for 10 s: only the ambient motion |
+| `row_slow.move`, `row_fast.move` | The library's row, a step every 400 ms and every 100 ms, both ways |
+| `library.scroll` | The row held to its end and back (at most 30 games; the library is one row, it has no grid) |
+| `navigation.move` | Up into the top navigation and down again |
+| `game_info.open`, `.move`, `.close` | Game info of the first game that has it, down its page and back up |
+| `context_menu.open`, `.move`, `.close` | The focused game's menu |
+| `settings.open`, `.close` | Settings from the library |
+| `tabs.next` | Every tab in turn |
+| `list.scroll` | The longest tab's list held down and up (at most 30 rows) |
+| `row_popup.open`, `.close` | The first row with a list of values or a slider |
+| `search.open`, `.move`, `.close` | Settings' search |
+| `stream_menu.open`, `.move`, `.page_open`, `.page_move`, `.page_close`, `.close` | The stream menu over the moving picture and its Statistics page |
+
+A step that cannot run says why: `step=game_info skipped: no game with Game info near the start of the library`. Before every round the
+step's screen is brought back if the round before left another, and what an opening opened is looked for before Back closes it.
+
+**The second round** takes the four steps that missed the most time and repeats each once as it is (`off=nothing`) and once with one costly
+thing off, through overrides in memory (`InterfaceTest.off`), each to a look the app has anyway:
+
+| `off=` | What is off |
+|---|---|
+| `ambient` | The animated background stands still (`AmbientMetalBackground.paused`) |
+| `glass` | Every glass surface is its flat plate (`glassFlat`), nothing under a layer or the stream menu blurs, the lists' edges fade without blur (`edgeBlur` 0) |
+| `artwork` | Covers, logos and game backgrounds are still, the game background does not tilt (`shellCoversArt`, reduced motion's hero) |
+| `scale` | The interface is drawn at 1x (`displayScale`); iPhone and iPad only: Apple TV draws at 1x already (`TVInterfaceScale`), the Mac's scale is the system's |
+
+At the end the GPU benchmark measures DELOS Pearl and DELOS Tide at the profile's stream size once (`GpuBenchmark.run`); the result goes
+into the log only, `GpuFitStore` keeps what it had.
+
+### Reading the log
+
+`grep "\[interface test\]"` finds all of it. A run stays under 25 KB with its times and tags (`InterfaceTestLog.limit`), so it fits into the
+128 KiB of a report beside a stream test's lines. First come `start` (version, build, model, system, chip), `output` (the screen's mode, the
+window, `drawn_at` the interface's scale, the interface's frame rate, Low Power Mode, heat), `look` (the profile's appearance, `glass=liquid` or
+`plate` before system 26, `lite_look`, the video renderer choice) and `library` (its size), then a line for every part of a step:
+
+    step=settings.open | cold s=1.2 fps=26.7 low1=2.3 max=440ms hitch=9/671ms(553.6ms/s) app=4/310ms first=447ms end=1355ms busy=76% block=265ms cpu=89% mem=147MB bg_gpu=0.07ms long=2 at=462ms screen=home>settings main=401ms list(46rows) | warm s=2.4 ...
+
+| Field | Meaning |
+|---|---|
+| `s` | Seconds measured |
+| `fps`, `low1`, `max` | Average rate, the rate of the slowest 1 % of the frames, the longest frame. The interface aims at 60 (48 on a 144 Hz display) |
+| `hitch=n/ms(ms/s)` | Frames that missed at least one refresh, the time they were late together, and that per second measured. Per second is what steps are compared by; Apple calls under 5 ms/s good and over 10 bad |
+| `app=n/ms` | The same counted by the app's own display link: what the main thread missed. Only where the system tells what the screen showed; without it `hitch` itself is the display link's |
+| `first` | From the command to the first frame with its change (the median of the part's commands), one refresh more or less. Missing: no frame came before the part was over |
+| `end` | From the last command to the end of its animation: Game info's own signal; for a menu, screen or tab the motion's designed length after its first frame, or later when the focused item still moved; for a move the focused item standing still |
+| `busy`, `block` | The main run loop's share of the time at work, and its longest single turn |
+| `cpu`, `mem`, `heat` | The process's CPU time (100 % is one core), its memory, and the thermal state when it is not nominal |
+| `bg_gpu`, `bg_scale` | The median GPU time of a frame of the animated background, DELOS's only Metal pass in the interface (in `stream_menu`, the moving picture), and, when under 1, its share of the resolution (`AmbientResolution`) |
+| `long=n` | Frames over 100 ms. Of the longest (`max`): `at` when it came, `screen` (`from>to` while it changed), `main` the main thread's work in it, and what went on: `images(3,90ms)` decoded or rendered, `list(46rows)` built, `main_busy`, or `main_free` when the main thread waited |
+
+Then `compare` lines (a step as it is, then each with `off=` and its `change:`; a hitch change below zero is what the effect costs), `gpu`
+(`now=` and `kept=`: ms of DELOS Pearl, DELOS Tide's first and further steps and the presentation) and three `verdict` lines: the whole
+run (`smooth`, `noticeable`, `bad`), the three worst parts, and the average cost of each effect. The last line is `end finished` or
+`end stopped: <why>`; a stopped run keeps what it had measured.
+
+**Where the time went.** `app` near `hitch` with a high `busy`: the app's own work on the main thread (building views, `list`, `images`).
+`hitch` well above `app`: the app was in time and the GPU or the system's render server was not (blending, blur, Liquid Glass at 4K); the
+`glass` and `ambient` comparisons then say which. Cold bad and warm good: work that is done once and could be done earlier. Each comparison
+is one round, so compare a change with how far the `off=nothing` round is from the same step's first-round line: a smaller one is noise.
+
+**What cannot be seen.** No public API gives the render server's time or its share of the GPU. What it misses is seen from outside: the test
+puts a transparent 2 x 2 pixel Metal layer into the window and asks when each of its frames was on the screen
+(`MTLDrawable.presentedTime`); it is composited with everything else. That keeps the render server at 60 frames a second also where nothing
+moves, a cost of its own (one empty pass a frame). An animation Core Animation plays by itself goes on while the main thread hangs, but such a
+hang counts as a hitch. A simulator has no presentation times, and its figures say nothing about a device.
+
+Verified: `InterfaceTestPlanTests`, `InterfaceTestFiguresTests`, `InterfaceTestLogTests` (the presses, the arithmetic, the size, the report's
+scrubber keeps every line) and `InterfaceTestWalkTests` (the whole walk through the real shell, a press in the middle, no library); a full
+run and the remote's presses in the tvOS 27.2 simulator (`-DelosDemo YES -DelosScreen debuginfo -DelosDemoCommands "w6 interface-test"`). Not
+verified: any device, and with it the presentation times and the figures themselves.
 
 ## Verification
 

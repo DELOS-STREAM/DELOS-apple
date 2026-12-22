@@ -387,9 +387,16 @@ public actor StreamStatisticsSource {
     private var lastRepaired: (frames: Int, at: Double)?
     /// The stream's sound (``AudioOutput/playbackState``).
     private let audio: (@Sendable () -> AudioPlaybackState?)?
+    /// The phase of the stream test this connection belongs to, and the sound's health for it (``AudioOutput/playbackHealth``);
+    /// nil for every other stream.
+    private let test: StreamTestRecorder?
+    private let audioHealth: (@Sendable () -> StreamTestRecorder.AudioHealth?)?
 
     public init(video: VideoStatistics, renderer: any VideoRenderer, session: StreamSession, watchdog: WatchdogVideoRenderer,
-                audio: (@Sendable () -> AudioPlaybackState?)? = nil) {
+                audio: (@Sendable () -> AudioPlaybackState?)? = nil, test: StreamTestRecorder? = nil,
+                audioHealth: (@Sendable () -> StreamTestRecorder.AudioHealth?)? = nil) {
+        self.test = test
+        self.audioHealth = audioHealth
         self.video = video
         self.renderer = renderer
         self.session = session
@@ -412,6 +419,8 @@ public actor StreamStatisticsSource {
         self.roundTrip = roundTrip
         self.console = console
         self.audio = audio
+        test = nil
+        audioHealth = nil
         session = nil
         abSource = "ps"
     }
@@ -444,6 +453,11 @@ public actor StreamStatisticsSource {
             lastRepaired = (figures.repairedFrames, now)
         }
         if let reading, StreamAb.current.armed { recordAB(reading, window: window, now: now) }
+        // The renderer's first window only opens its figures; a renderer without any (the system's) has no window at all
+        if let test, let reading, window != nil || renderer.abFrames == nil {
+            test.window(
+                reading, frames: window, presents: renderer.reportsPresentation, audio: audioHealth?(), now: now)
+        }
         return reading
     }
 

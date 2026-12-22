@@ -524,6 +524,7 @@ struct HomeScreen: View {
                 session.landed = true
                 session.belowFold = true
                 session.phase = .open
+                InterfaceTestSignals.note(.overviewOpened)
             }
             session.shown = true
             try? await Task.sleep(for: .milliseconds(Int(reducedMotion ? 0 : OverviewMotion.ratingsDelay)))
@@ -628,6 +629,7 @@ struct HomeScreen: View {
     private func finishClose(_ session: OverviewSession) {
         guard overview === session else { return }
         overview = nil
+        InterfaceTestSignals.note(.overviewClosed)
         // A swipe that opened it may have left its drag state behind (its end never came): the row's own drags are free
         launcher.reset()
         guard let target = session.jumpTarget else {
@@ -1037,7 +1039,10 @@ struct GameLibrary: View {
             // The row is moved by the focus alone: without this a hardware keyboard's arrow keys also scroll the
             // scroll view by themselves, on top of the focus (owner's iPad with a Magic Keyboard: a crawl, then the
             // focus ran off the screen); the content switches the scroll view's own keyboard scrolling off
-            .focusable(false)
+            .leavesFocusToItems()
+            // tvOS: the row spans the stage as one focus section, so Down reaches it from every button of the top navigation, also
+            // when a few games end left of the button
+            .tvFocusSection()
             // The anchored row (AnchorRow.swift, Android RowAnchor): the focus steps glide on the library filter's spring and a
             // long-pressed cover opens its menu where it will rest
             .anchoredRow(follow, position: position)

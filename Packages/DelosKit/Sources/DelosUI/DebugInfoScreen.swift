@@ -129,6 +129,10 @@ struct DebugInfoScreen: View {
         let handOver = DiagnosticsExport.canHandOver
         let unavailable = L("debug_unavailable_tv")
         var rows = [
+            // Above the log: a D-pad scrolls through the log's whole preview before it leaves that row
+            InterfaceTest.fullRow,
+            InterfaceTest.row,
+            StreamTest.shared.row,
             DebugRow(id: "diag_log", section: .diagnostics, icon: Symbols.diagnosticLogs, label: L("debug_log_label"), value: .info(logValue),
                 description: L("debug_log_description"), details: report.map(preview) ?? L("debug_log_preview_reading")),
         ]
@@ -220,13 +224,29 @@ struct DebugInfoScreen: View {
         case "diag_share": shareLog()
         case "diag_copy": copySummary()
         case "diag_clear": clearLogs()
+        case StreamTest.rowID: toggleStreamTest()
         case "osc_preview": go { navigator.push(.oscPreview) }
+        case InterfaceTest.fullRowID: actions.interfaceTest.startFull()
+        case InterfaceTest.rowID: actions.interfaceTest.start()
         #if DEBUG
         case "diag_test_crash": fatalError("Test crash from Debug info") // l10n-ignore
         #endif
         default:
             if lab?.activate(row.id) == true { return }
         }
+    }
+
+    /// Arms the next PC stream as a stream test, or not; its results go into the log, so it needs one.
+    private func toggleStreamTest() {
+        let test = StreamTest.shared
+        guard test.armed || DiagLog.isEnabled else {
+            feedback?.play(.error)
+            actions.toasts.show(L("stream_test_needs_logs"), icon: Symbols.warning)
+            return
+        }
+        test.toggle()
+        actions.toasts.show(L(test.armed ? "stream_test_armed_toast" : "stream_test_off_toast"),
+                            icon: test.armed ? Symbols.checkCircle : Symbols.info)
     }
 
     private func pickRenderer(_ index: Int) {

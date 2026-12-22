@@ -219,7 +219,7 @@ struct CreateProfileScreen: View {
             return AnyView(FocusScroll(axis: .vertical, fades: FadeEdges(DeviceDetailsPage.overflowFade), dissolvesWhole: false) {
                 column.padding(.vertical, stage.px(room)).frame(maxWidth: .infinity)
             }
-            .focusable(false)
+            .leavesFocusToItems()
             .contentAreaPadding())
         }
         // Measured at its full height

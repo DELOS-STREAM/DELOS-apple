@@ -42,6 +42,7 @@ transports/providers, never the configured endpoint or the owner's paired PC.
 | `sh tools/mac.sh /tmp/shot.png` | Builds DELOS for this Mac (ad-hoc signed), starts it and saves a screenshot of its window (`sh tools/mac.sh build` only builds) |
 | `sh tools/test.sh` | The package tests, the core's video packet counter test, the app build for the iOS and tvOS simulators and for the Mac, and the repository checks |
 | `cd Packages/DelosKit && swift test` | Only the package tests, on the Mac |
+| `sh tools/tv-focus.sh` | Where the Siri Remote takes the focus, in the Apple TV simulator (about 3 minutes) |
 | `python3 tools/l10n/import_android.py ../Delos` | Regenerates the String Catalog from a DELOS for Android checkout (after editing `tools/l10n/keys.txt`) |
 | `python3 tools/icon/generate_app_icon.py` | Redraws the app icon catalog (`App/Shared/Assets.xcassets`): iOS, iPadOS and macOS icons from the numbers of the Android icon's vector, the tvOS layered icons and top shelf from the approved artwork in `tools/icon/tvos/` (needs Pillow) |
 
@@ -92,8 +93,10 @@ demo in touch mode (`-DelosDemoInput touch -DelosMuteMedia YES`) while `xcrun si
 
 The same arguments work on the Mac: `sh tools/mac.sh /tmp/shot.png 5 -DelosBackground nebula` ([below](#a-mac)).
 Apple TV: `sh tools/sim.sh tv /tmp/shot.png` shows the start screen in the Apple TV 4K simulator. The simulator has no remote
-input from `simctl`; a throwaway XCUITest bundle that calls `XCUIRemote.shared.press(.select)` and the like (and
-`XCUIScreen.main.screenshot()`) drives the real focus engine, Menu and Play/Pause against the installed debug app.
+input from `simctl`; an XCUITest bundle that calls `XCUIRemote.shared.press(.select)` and the like (and
+`XCUIScreen.main.screenshot()`) drives the real focus engine, Menu and Play/Pause against the installed debug app. `sh
+tools/tv-focus.sh` runs the one in `tools/ui/tv-focus`: where the Siri Remote takes the focus on Home, in the artwork grid and in
+a dialog. `-DelosDemoLibraryDelay <seconds>` lets the demo PC's games come that long after the start.
 
 ## Project layout
 

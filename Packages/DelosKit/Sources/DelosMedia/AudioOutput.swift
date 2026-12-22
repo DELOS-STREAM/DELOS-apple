@@ -46,6 +46,8 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     private var restarter: AudioRestarter?
     private var observers: [any NSObjectProtocol] = []
     private var retryTimer: (any DispatchSourceTimer)?
+    /// The engine's health line; touched only on ``notifications``.
+    private var engineHealth = EngineAudioHealth()
     /// The notifications arrive here, one after another, never on the core's threads.
     private let notifications: OperationQueue = {
         let queue = OperationQueue()
@@ -410,6 +412,15 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                     restarter.handle(.probe(samples: activity.submitted, callbacks: activity.progress))
                 } else {
                     let activity = ring.activity
+                    if let self, let line = self.engineHealth.line(
+                        at: DispatchTime.now().uptimeNanoseconds, channels: ring.channels, sampleRate: self.sampleRate,
+                        activity: activity, health: ring.health, queuedFrames: ring.queuedFrames) {
+                        #if os(macOS)
+                        DiagLog.i("Audio", line)
+                        #else
+                        DiagLog.i("Audio", line + String(format: " io-buffer-ms=%.1f", session.ioBufferDuration * 1000))
+                        #endif
+                    }
                     restarter.handle(.probe(samples: activity.submitted, callbacks: activity.callbacks))
                 }
             }
@@ -557,6 +568,39 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             return
         }
         decoding.pcm.withUnsafeBufferPointer { ring.write(UnsafeBufferPointer(rebasing: $0.prefix(frames * ring.channels))) }
+    }
+}
+
+/// The engine's health in the log, every ``interval`` while its render thread asks for sound: what ``AudioRing`` counted since
+/// the last line. It tells a crackle's causes apart (DELOS-apple#104): fewer packets than the time holds (the network), all of
+/// them but gaps and stale drops together (they came late: a stall of the network or of the decoding thread), or gaps with a
+/// `block-ms` near the ring's 60 ms (the output asks for more at once than the ring keeps).
+struct EngineAudioHealth {
+    typealias Activity = (units: Int, submitted: Int, written: Int, callbacks: Int)
+    typealias Health = (underruns: Int, staleFrames: Int, overflowFrames: Int)
+
+    static let interval: UInt64 = 10_000_000_000
+    private var last: (time: UInt64, activity: Activity, health: Health)?
+
+    /// The line due at [time] (uptime, nanoseconds), nil in between, before the first interval has passed, and where nothing was
+    /// rendered in it. `block-ms`: the sound of one render callback on average.
+    mutating func line(at time: UInt64, channels: Int, sampleRate: Int, activity: Activity, health: Health, queuedFrames: Int) -> String? {
+        guard let last else {
+            self.last = (time, activity, health)
+            return nil
+        }
+        guard time - last.time >= Self.interval else { return nil }
+        self.last = (time, activity, health)
+        let callbacks = activity.callbacks - last.activity.callbacks
+        guard callbacks > 0, sampleRate > 0 else { return nil }
+        let elapsed = Double(time - last.time) / 1_000_000
+        func milliseconds(_ frames: Int) -> Double { Double(frames) * 1000 / Double(sampleRate) }
+        return String(
+            format: "Engine audio %.0f s: channels=%d packets=%d underruns=%d dropped-stale-ms=%.0f dropped-full-ms=%.0f queued-ms=%.1f block-ms=%.1f",
+            elapsed / 1000, channels, activity.units - last.activity.units, health.underruns - last.health.underruns,
+            milliseconds(health.staleFrames - last.health.staleFrames),
+            milliseconds(health.overflowFrames - last.health.overflowFrames), milliseconds(queuedFrames),
+            elapsed / Double(callbacks))
     }
 }
 

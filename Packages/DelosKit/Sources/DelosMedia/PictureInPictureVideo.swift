@@ -89,7 +89,7 @@ public final class PictureInPictureVideo: VideoRenderer {
             let source = DisplayLayerRenderer(pacing: .phaseLock, options: options)
             self.source = source
             sharesLayer = false
-            (main as? MetalRenderer)?.observeDecoded { [weak self] pixelBuffer in
+            (main as? any DecodedPictureSource)?.observeDecoded { [weak self] pixelBuffer in
                 guard let self, route.withLock({ $0.mirrors }) else { return }
                 self.source.show(decoded: pixelBuffer)
             }
@@ -188,4 +188,5 @@ public final class PictureInPictureVideo: VideoRenderer {
     public func setFrameGeneration(_ settings: FrameGenerationSettings) { main.setFrameGeneration(settings) }
     public var frameBudget: FrameBudgetTally { main.frameBudget }
     public var abFrames: AbFrames? { main.abFrames }
+    public var reportsPresentation: Bool { main.reportsPresentation }
 }

@@ -53,7 +53,7 @@ struct WelcomeIntro: View {
             let reach = hypot(max(center.x, proxy.size.width - center.x), max(center.y, proxy.size.height - center.y)) + stage.px(160)
             let radius = logoSide * 18.5 / 40 + (reach - logoSide * 18.5 / 40) * IntroTimeline.front(wave)
             ZStack {
-                ShellBackdrop(appearance: appearance, showsLibrary: false)
+                ShellBackdrop(appearance: appearance, showsLibrary: false, inEffect: true)
                     .layerEffect(ShaderLibrary.bundle(.module).delosIntroWave(
                         .float2(center), .float(radius), .float(wave), .float(stage.scale), .float2(proxy.size)),
                         maxSampleOffset: CGSize(width: stage.px(100), height: stage.px(100)),

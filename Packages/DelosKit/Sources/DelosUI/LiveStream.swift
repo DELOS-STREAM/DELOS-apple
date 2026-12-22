@@ -34,9 +34,11 @@ final class LiveStream: StreamSteps {
 
     /// - Parameters:
     ///   - settings: the current profile's stream settings (Settings → Stream).
+    ///   - test: the phase of the stream test this connection is (nil: none).
     ///   - toast: shows a toast over the stream (the clipboard sync's reports).
     init(
         hosts: HostStore, hostID: String, appID: Int, settings: StreamSettings, renderer: any VideoRenderer,
+        test: StreamTestRecorder? = nil,
         toast: @escaping @MainActor (String, ToastKind) -> Void = { _, _ in }
     ) {
         self.toast = toast
@@ -48,7 +50,7 @@ final class LiveStream: StreamSteps {
         appName = hosts.apps[hostID]?.first { $0.id == appID }?.title ?? ""
         formats = DecoderSupport.device
         let watchdog = WatchdogVideoRenderer(renderer: renderer)
-        let video = VideoOutput(renderer: watchdog, supportedFormats: formats)
+        let video = VideoOutput(renderer: watchdog, supportedFormats: formats, test: test)
         // `checkbox_sound_on_device` (DelosStreamActivity.java:1099-1102, AndroidAudioRenderer.java:158-166): the stream's
         // sound leaves a plugged-in DualSense for the device's speaker or headphones, as a console stream's does
         let soundOnDevice = Self.soundOnDevice(settings)
@@ -60,7 +62,8 @@ final class LiveStream: StreamSteps {
         // is global and must not keep a finished stream's renderer alive)
         StreamPerf.standard?.setPacketSource { [weak session] in session?.videoStatistics() }
         statisticsSource = StreamStatisticsSource(video: video.statistics, renderer: renderer, session: session, watchdog: watchdog,
-                                                  audio: { [weak audio] in audio?.playbackState })
+                                                  audio: { [weak audio] in audio?.playbackState }, test: test,
+                                                  audioHealth: { [weak audio] in audio?.playbackHealth })
         events = session.events
     }
 

@@ -16,6 +16,10 @@ public final class HostStore {
     /// Called when a PC sent a game list that differs from the one kept before (the Top Shelf drops games it no longer lists).
     @ObservationIgnored public var appsChanged: (@MainActor (String, [HostApp]) -> Void)?
 
+    /// While true no PC is asked anything, found or known: what is kept stays as it is (the interface test walks through the screens
+    /// that ask the PCs as they open).
+    @ObservationIgnored public var holdsRequests = false
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let identities: ClientIdentityStore
     @ObservationIgnored private var cachedIdentity: ClientIdentity?
@@ -99,6 +103,7 @@ public final class HostStore {
     /// Asks a PC at `address` (found or typed) who it is and merges the answer. Returns the record.
     @discardableResult
     public func ask(_ address: HostAddress, typed: Bool = false) async throws -> HostRecord {
+        if holdsRequests { throw HostError.unreachable(address.host) }
         let reply = try await client(address).serverInfo(pin: nil)
         var record: HostRecord
         if let known = host(reply.info.uniqueID) {
@@ -116,7 +121,7 @@ public final class HostStore {
     /// not answer is marked offline. The answer goes onto the record as it is when it arrives (a rename made meanwhile
     /// stays), and nothing is stored when the PC was paired or unpaired meanwhile.
     public func refresh(_ id: String) async {
-        guard let record = host(id), let address = record.activeAddress ?? record.manualAddress ?? record.localAddress else { return }
+        guard !holdsRequests, let record = host(id), let address = record.activeAddress ?? record.manualAddress ?? record.localAddress else { return }
         let generation = trustGeneration(id)
         let reply = try? await client(address).serverInfo(pin: record.pin)
         guard trustGeneration(id) == generation, let current = host(id) else { return }
@@ -255,6 +260,7 @@ public final class HostStore {
     /// Loads a paired PC's apps.
     @discardableResult
     public func loadApps(_ id: String) async throws -> [HostApp] {
+        if holdsRequests { return apps[id] ?? [] }
         guard let record = host(id), let pin = record.pin,
               let address = record.activeAddress ?? record.localAddress ?? record.manualAddress else { return [] }
         let generation = trustGeneration(id)
@@ -297,7 +303,7 @@ public final class HostStore {
 
     /// A client for a paired PC's requests (launch, resume, quit, box art).
     public func pairedClient(_ id: String) throws -> (HostClient, HostRecord, HostPin) {
-        guard let record = host(id), let pin = record.pin, let address = record.activeAddress ?? record.localAddress ?? record.manualAddress else {
+        guard !holdsRequests, let record = host(id), let pin = record.pin, let address = record.activeAddress ?? record.localAddress ?? record.manualAddress else {
             throw HostError.unreachable(id)
         }
         return (try client(address), record, pin)

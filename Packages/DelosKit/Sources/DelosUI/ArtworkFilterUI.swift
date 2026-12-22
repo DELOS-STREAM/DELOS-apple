@@ -355,7 +355,7 @@ struct ArtworkFilterStrip: View {
                 FocusScroll(axis: .horizontal) {
                     line.fixedSize().padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(12))
                 }
-                .focusable(false)
+                .leavesFocusToItems()
             } else {
                 line
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -482,7 +482,7 @@ struct ArtworkFilterSheet: View {
                     FocusScroll(axis: .vertical, fades: FadeEdges(start: FadeEdge(solid: 16), end: FadeEdge(solid: 32)), dissolve: false) {
                         options.padding(.horizontal, stage.px(12)).padding(.vertical, stage.px(8))
                     }
-                    .focusable(false)
+                    .leavesFocusToItems()
                 }
                 .frame(maxHeight: stage.px(optionsMax))
                 .padding(.horizontal, stage.px(-12))

@@ -13170,6 +13170,326 @@
         }
       }
     },
+    "debug_interface_test_description": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asi tři minuty sám prochází knihovnu, Info o hře, Nastavení a menu streamu a měří, jak plynule na tomto zařízení běží. Nespustí žádnou hru a nezmění žádné nastavení. Jakýkoli stisk ho ukončí. Potom pošli záznam přes Nahlásit problém."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geht etwa drei Minuten lang selbstständig durch die Bibliothek, die Spielinfo, die Einstellungen und das Stream-Menü und misst, wie flüssig sie auf diesem Gerät laufen. Startet kein Spiel und ändert keine Einstellung. Jeder Tastendruck beendet den Test. Sende danach das Protokoll mit „Problem melden“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walks through the library, Game info, Settings and the stream menu by itself for about three minutes and measures how smoothly they run on this device. It starts no game and changes no setting. Any press ends it. Afterwards send the log with Report a problem."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorre sola la biblioteca, la info del juego, los ajustes y el menú del stream durante unos tres minutos y mide la fluidez con la que funcionan en este dispositivo. No inicia ningún juego ni cambia ningún ajuste. Cualquier pulsación la termina. Después, envía el registro con Informar de un problema."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parcourt tout seul la bibliothèque, les infos du jeu, les réglages et le menu du stream pendant environ trois minutes et mesure leur fluidité sur cet appareil. Il ne lance aucun jeu et ne modifie aucun réglage. N’importe quelle pression y met fin. Envoie ensuite le journal avec Signaler un problème."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約3分間、ライブラリ、ゲーム情報、設定、ストリームメニューを自動で巡回し、この端末でどれだけ滑らかに動くかを測定します。ゲームは起動せず、設定も変更しません。何かボタンを押すと終了します。終わったら「問題を報告」でログを送信してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약 3분 동안 라이브러리, 게임 정보, 설정, 스트림 메뉴를 자동으로 둘러보며 이 기기에서 얼마나 부드럽게 작동하는지 측정해요. 게임을 시작하거나 설정을 바꾸지 않아요. 아무 버튼이나 누르면 끝나요. 끝난 뒤 문제 신고로 로그를 보내 주세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Percorre sozinho a biblioteca, as informações do jogo, as configurações e o menu do stream por cerca de três minutos e mede a fluidez deles neste dispositivo. Não inicia nenhum jogo nem altera nenhuma configuração. Qualquer botão encerra o teste. Depois, envie o log com Relatar um problema."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Близько трьох хвилин сам проходить бібліотекою, розділом «Про гру», налаштуваннями та меню стріму й вимірює, наскільки плавно вони працюють на цьому пристрої. Не запускає ігор і не змінює налаштувань. Будь-яке натискання завершує тест. Після цього надішли журнал через «Повідомити про проблему»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动浏览游戏库、游戏信息、设置和串流菜单约三分钟，测量它们在此设备上的流畅度。不会启动游戏，也不会更改任何设置。按任意键即可结束。完成后请通过“报告问题”发送日志。"
+          }
+        }
+      }
+    },
+    "debug_interface_test_finished": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test rozhraní je hotový. Pošli záznam přes Nahlásit problém."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Oberflächentest ist fertig. Sende das Protokoll mit „Problem melden“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The interface test is done. Send the log with Report a problem."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prueba de la interfaz ha terminado. Envía el registro con Informar de un problema."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le test de l’interface est terminé. Envoie le journal avec Signaler un problème."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターフェーステストが完了しました。「問題を報告」でログを送信してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터페이스 테스트가 끝났어요. 문제 신고로 로그를 보내 주세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teste da interface terminou. Envie o log com Relatar um problema."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест інтерфейсу завершено. Надішли журнал через «Повідомити про проблему»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面测试已完成。请通过“报告问题”发送日志。"
+          }
+        }
+      }
+    },
+    "debug_interface_test_label": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test rozhraní"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oberflächentest"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface test"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba de la interfaz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test de l’interface"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターフェーステスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터페이스 테스트"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teste da interface"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест інтерфейсу"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面测试"
+          }
+        }
+      }
+    },
+    "debug_interface_test_no_log": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test rozhraní zapisuje do záznamu. Nejdřív zapni Ukládat diagnostické záznamy (Nastavení → O aplikaci)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Oberflächentest schreibt ins Protokoll. Schalte zuerst „Diagnoseprotokolle behalten“ ein (Einstellungen → Über)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The interface test writes into the log. Turn on Keep diagnostic logs first (Settings → About)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prueba de la interfaz escribe en el registro. Activa primero Conservar registros de diagnóstico (Ajustes → Acerca de)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le test de l’interface écrit dans le journal. Active d’abord Conserver les journaux de diagnostic (Réglages → À propos)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターフェーステストはログに記録します。先に「診断ログを保存」をオンにしてください（設定 → バージョン情報）。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터페이스 테스트는 로그에 기록해요. 먼저 진단 로그 보관을 켜 주세요(설정 → 정보)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teste da interface grava no log. Ative primeiro Manter logs de diagnóstico (Configurações → Sobre)."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест інтерфейсу пише в журнал. Спершу увімкни «Вести журнали діагностики» (Налаштування > Про застосунок)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面测试会写入日志。请先开启“保留诊断日志”（设置 > 关于）。"
+          }
+        }
+      }
+    },
+    "debug_interface_test_stopped": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test rozhraní byl ukončen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Oberflächentest wurde beendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The interface test was stopped."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prueba de la interfaz se ha detenido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le test de l’interface a été arrêté."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターフェーステストを中止しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터페이스 테스트를 중지했어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teste da interface foi interrompido."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест інтерфейсу зупинено."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面测试已停止。"
+          }
+        }
+      }
+    },
     "debug_kernel_description_darwin": {
       "extractionState": "manual",
       "localizations": {
@@ -38224,6 +38544,201 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示层渲染器不支持此功能。DELOS Tide 需要 Metal。"
+          }
+        }
+      }
+    },
+    "full_test_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS nejdřív asi tři minuty sám prochází svoje obrazovky: na nic nemačkej, jakýkoli stisk test ukončí. Potom spusť hru z PC a asi 5 minut se v ní pořád hýbej, DELOS mezitím vyzkouší několik nastavení. Na konci odejdi ze streamu a použij tady v Informacích pro ladění Nahlásit problém. Tvoje nastavení zůstane, jak je."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst geht DELOS etwa drei Minuten lang selbst durch seine Bildschirme: Fass nichts an, jeder Tastendruck beendet den Test. Starte danach ein Spiel von einem PC und bewege dich etwa 5 Minuten lang ständig darin, während DELOS mehrere Einstellungen ausprobiert. Verlasse am Ende den Stream und wähle hier in der Debug-Info „Problem melden“. Deine Einstellungen bleiben, wie sie sind."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First DELOS walks through its own screens for about three minutes: leave everything alone, any press ends it. Then start a game from a PC and keep moving in it for about 5 minutes while DELOS tries several settings. At the end leave the stream and use Report a problem here in Debug info. Your settings stay as they are."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero DELOS recorre solo sus pantallas durante unos tres minutos: no toques nada, cualquier pulsación lo termina. Después inicia un juego desde un PC y no dejes de moverte en él durante unos 5 minutos mientras DELOS prueba varios ajustes. Al final sal del stream y usa Informar de un problema aquí, en la información de depuración. Tus ajustes se quedan como están."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS parcourt d’abord ses écrans tout seul pendant environ trois minutes : ne touche à rien, la moindre pression y met fin. Lance ensuite un jeu depuis un PC et bouge sans arrêt pendant environ 5 minutes, le temps que DELOS essaie plusieurs réglages. À la fin, quitte le stream et utilise Signaler un problème ici, dans les infos de débogage. Tes réglages restent tels quels."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まず DELOS が約3分間、自分で画面を順に開いていきます。何か押すと終了するので、触らずに待ってください。次に PC のゲームを起動し、DELOS がいくつかの設定を試す約5分間、ゲーム内で動き続けてください。最後にストリームを終了し、このデバッグ情報の「問題を報告」を使ってください。設定は変わりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "먼저 DELOS가 약 3분 동안 스스로 화면을 돌아다녀요. 아무 버튼이나 누르면 끝나니 그대로 두세요. 그다음 PC 게임을 시작하고, DELOS가 여러 설정을 시험하는 약 5분 동안 게임에서 계속 움직이세요. 끝나면 스트림을 나와 여기 디버그 정보에서 문제 신고를 사용하세요. 설정은 그대로 유지돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro o DELOS percorre sozinho as próprias telas por cerca de três minutos: não mexa em nada, qualquer toque encerra o teste. Depois inicie um jogo de um PC e continue se movendo nele por cerca de 5 minutos enquanto o DELOS testa várias configurações. No fim, saia do stream e use Relatar um problema aqui nas informações de depuração. Suas configurações ficam como estão."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спочатку DELOS приблизно три хвилини сам проходить свої екрани: нічого не чіпай, будь-яке натискання завершить тест. Потім запусти гру з ПК і приблизно 5 хвилин постійно рухайся в ній, поки DELOS пробує кілька налаштувань. Наприкінці вийди зі стріму й обери тут, у «Налагодженні», «Повідомити про проблему». Твої налаштування залишаться без змін."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首先 DELOS 会用约三分钟自动浏览自己的界面：请不要操作，按任何键都会结束测试。然后从电脑启动一款游戏，在约 5 分钟内持续移动，DELOS 会依次尝试几种设置。最后退出串流，在此处的调试信息中使用“报告问题”。你的设置保持不变。"
+          }
+        }
+      }
+    },
+    "full_test_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celkový test"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesamttest"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full test"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba completa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test complet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "総合テスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 테스트"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teste completo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повний тест"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整测试"
+          }
+        }
+      }
+    },
+    "full_test_stream_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Část s rozhraním je hotová. Teď spusť hru z PC a pořád se v ní hýbej."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Teil mit der Oberfläche ist fertig. Starte jetzt ein Spiel von einem PC und bewege dich ständig darin."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The interface part is done. Now start a game from a PC and keep moving in it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La parte de la interfaz ha terminado. Ahora inicia un juego desde un PC y no dejes de moverte en él."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La partie interface est terminée. Lance maintenant un jeu depuis un PC et bouge sans arrêt."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面のテストが終わりました。次は PC のゲームを起動して、動き続けてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 테스트가 끝났어요. 이제 PC 게임을 시작하고 계속 움직이세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A parte da interface terminou. Agora inicie um jogo de um PC e continue se movendo nele."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частину з інтерфейсом завершено. Тепер запусти гру з ПК і постійно рухайся в ній."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面部分已完成。现在从电脑启动一款游戏，并持续移动。"
           }
         }
       }
@@ -134591,6 +135106,591 @@
         }
       }
     },
+    "stream_test_armed_toast": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test streamu je připravený. Spusť hru z PC a pořád se v ní hýbej."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Stream-Test ist bereit. Starte ein Spiel von einem PC und bewege dich darin ständig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream test is ready. Start a game from a PC and keep moving in it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prueba de stream está lista. Inicia un juego desde un PC y no dejes de moverte en él."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le test du stream est prêt. Lance un jeu depuis un PC et continue à bouger dedans."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームテストの準備ができました。PC のゲームを始めて、動き続けてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 테스트가 준비됐어요. PC 게임을 시작하고 계속 움직이세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teste de stream está pronto. Inicie um jogo de um PC e continue se movendo nele."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест стріму готовий. Запусти гру з ПК і постійно рухайся в ній."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流测试已就绪。请启动 PC 上的游戏并持续移动。"
+          }
+        }
+      }
+    },
+    "stream_test_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Porovná několik nastavení v jednom streamu z PC, když chceš nahlásit problém. Zapni ho, spusť hru a pořád se v ní hýbej. Asi 5 minut se nastavení postupně střídají a mezi nimi se stream znovu připojí, hra na PC běží dál. Až se ukáže, že test skončil, odejdi ze streamu a použij tady v Informacích pro ladění Nahlásit problém. Tvoje nastavení se nezmění."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergleicht mehrere Einstellungen in einem PC-Stream, wenn du ein Problem melden möchtest. Schalte ihn ein, starte ein Spiel und bewege dich darin ständig. Etwa 5 Minuten lang probiert DELOS die Einstellungen nacheinander aus und verbindet sich dazwischen neu, das Spiel läuft auf dem PC weiter. Wenn der Test als beendet gemeldet wird, verlasse den Stream und nutze hier in der Debug-Info „Problem melden“. Deine Einstellungen bleiben, wie sie sind."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compares several settings in one PC stream, for a problem you want to report. Turn it on, start a game and keep moving in it. For about 5 minutes DELOS tries the settings in turn and reconnects between them, while the game keeps running on the PC. Once it says the test is finished, leave the stream and use Report a problem here in Debug info. Your settings stay as they are."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compara varios ajustes en un mismo stream desde el PC, para un problema que quieras comunicar. Actívala, inicia un juego y no dejes de moverte en él. Durante unos 5 minutos DELOS prueba los ajustes uno tras otro y se reconecta entre ellos, mientras el juego sigue en marcha en el PC. Cuando avise de que la prueba ha terminado, sal del stream y usa Informar de un problema aquí, en Información de depuración. Tus ajustes no cambian."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare plusieurs réglages dans un même stream depuis un PC, pour un problème que tu veux signaler. Active-le, lance un jeu et continue à bouger dedans. Pendant environ 5 minutes, DELOS essaie les réglages l’un après l’autre et se reconnecte entre chacun, pendant que le jeu continue sur le PC. Quand la fin du test est annoncée, quitte le stream et utilise Signaler un problème ici, dans Infos de débogage. Tes réglages ne changent pas."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "問題を報告したいときに、1 回の PC ストリームで複数の設定を比べます。オンにしてからゲームを始め、ゲーム内で動き続けてください。約 5 分間、DELOS が設定を順番に試し、切り替えのたびに再接続します。その間もゲームは PC で動き続けます。テスト終了の表示が出たら、ストリームを終了し、このデバッグ情報の「問題を報告」を使ってください。設定は変わりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제를 신고하고 싶을 때 PC 스트림 한 번으로 여러 설정을 비교해요. 켠 다음 게임을 시작하고 게임 안에서 계속 움직이세요. 약 5분 동안 DELOS가 설정을 차례로 시험하고 그사이마다 다시 연결하며, 게임은 PC에서 계속 실행돼요. 테스트가 끝났다고 나오면 스트림에서 나와 여기 디버그 정보에서 문제 신고를 사용하세요. 내 설정은 바뀌지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compara várias configurações em um único stream do PC, para um problema que você queira relatar. Ative, inicie um jogo e continue se movendo nele. Por cerca de 5 minutos, o DELOS testa as configurações uma após a outra e se reconecta entre elas, enquanto o jogo continua rodando no PC. Quando aparecer que o teste terminou, saia do stream e use Relatar um problema aqui em Informações de depuração. Suas configurações não mudam."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порівнює кілька налаштувань в одному стрімі з ПК, якщо хочеш повідомити про проблему. Увімкни його, запусти гру й постійно рухайся в ній. Близько 5 хвилин DELOS по черзі пробує налаштування й перепідключається між ними, а гра далі працює на ПК. Коли з’явиться повідомлення, що тест завершено, вийди зі стріму й скористайся пунктом «Повідомити про проблему» тут, у «Налагодженні». Твої налаштування не зміняться."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "想报告问题时，可在一次 PC 串流中比较多种设置。开启后启动一款游戏，并在游戏中持续移动。约 5 分钟内，DELOS 会依次尝试各种设置，并在切换时重新连接，游戏会继续在 PC 上运行。提示测试完成后，请退出串流，并在此处的调试信息中使用“报告问题”。你的设置不会改变。"
+          }
+        }
+      }
+    },
+    "stream_test_finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test streamu skončil. Odejdi ze streamu a pošli záznam přes Nahlásit problém v Informacích pro ladění."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream-Test beendet. Verlasse den Stream und sende das Protokoll mit „Problem melden“ in der Debug-Info."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream test finished. Leave the stream and send the log with Report a problem in Debug info."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba de stream terminada. Sal del stream y envía el registro con Informar de un problema en Información de depuración."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test du stream terminé. Quitte le stream et envoie le journal avec Signaler un problème dans Infos de débogage."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームテストが終わりました。ストリームを終了し、デバッグ情報の「問題を報告」からログを送ってください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 테스트가 끝났어요. 스트림에서 나와 디버그 정보의 문제 신고로 로그를 보내세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teste de stream concluído. Saia do stream e envie o log em Relatar um problema, nas Informações de depuração."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест стріму завершено. Вийди зі стріму й надішли журнал через «Повідомити про проблему» в «Налагодженні»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流测试已完成。请退出串流，并在调试信息中用“报告问题”发送日志。"
+          }
+        }
+      }
+    },
+    "stream_test_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test streamu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream-Test"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream test"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba de stream"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test du stream"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームテスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 테스트"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teste de stream"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест стріму"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流测试"
+          }
+        }
+      }
+    },
+    "stream_test_needs_logs": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejdřív zapni Ukládat diagnostické záznamy (Nastavení → O aplikaci)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schalte zuerst „Diagnoseprotokolle behalten“ ein (Einstellungen → Über)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Keep diagnostic logs first (Settings → About)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa antes Conservar registros de diagnóstico (Ajustes → Acerca de)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active d’abord Conserver les journaux de diagnostic (Réglages → À propos)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先に「診断ログを保存」をオンにしてください（設定 → バージョン情報）。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "먼저 진단 로그 보관을 켜세요 (설정 → 정보)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ative primeiro Manter logs de diagnóstico (Configurações → Sobre)."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спершу ввімкни «Вести журнали діагностики» (Налаштування > Про застосунок)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先开启“保留诊断日志”（设置 > 关于）。"
+          }
+        }
+      }
+    },
+    "stream_test_off_toast": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test streamu vypnutý"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream-Test ausgeschaltet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream test turned off"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba de stream desactivada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test du stream désactivé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームテストをオフにしました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 테스트를 껐어요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teste de stream desativado"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест стріму вимкнено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流测试已关闭"
+          }
+        }
+      }
+    },
+    "stream_test_phase": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test streamu %1$d z %2$d"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream-Test %1$d von %2$d"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream test %1$d of %2$d"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba de stream %1$d de %2$d"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test du stream %1$d sur %2$d"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームテスト %1$d / %2$d"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 테스트 %1$d / %2$d"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teste de stream %1$d de %2$d"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест стріму %1$d з %2$d"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流测试 %1$d / %2$d"
+          }
+        }
+      }
+    },
+    "stream_test_ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Připraven"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prêt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備完了"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "준비됨"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已就绪"
+          }
+        }
+      }
+    },
+    "stream_test_stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test streamu se zastavil. Znovu ho spustíš v Informacích pro ladění."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream-Test abgebrochen. Du kannst ihn in der Debug-Info erneut starten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream test stopped. You can start it again in Debug info."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prueba de stream se ha detenido. Puedes volver a iniciarla en Información de depuración."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test du stream interrompu. Tu peux le relancer dans Infos de débogage."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリームテストは中止されました。デバッグ情報からもう一度始められます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 테스트가 중단됐어요. 디버그 정보에서 다시 시작할 수 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teste de stream foi interrompido. Você pode iniciá-lo de novo em Informações de depuração."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тест стріму зупинено. Його можна запустити знову в «Налагодженні»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流测试已停止。你可以在调试信息中重新开始。"
+          }
+        }
+      }
+    },
     "stream_tour_back": {
       "extractionState": "manual",
       "localizations": {
@@ -156622,6 +157722,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "开"
+          }
+        }
+      }
+    },
+    "welcome_press_begin": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stiskni %1$@ a začni"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drücke %1$@ zum Starten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press %1$@ to begin"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa %1$@ para empezar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuie sur %1$@ pour commencer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ を押して開始"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 버튼을 눌러 시작하세요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressione %1$@ para começar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисни %1$@, щоб почати"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 %1$@ 开始"
+          }
+        }
+      }
+    },
+    "welcome_tap_begin": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Začni klepnutím na obrazovku"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe zum Starten auf den Bildschirm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the screen to begin"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca la pantalla para empezar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche l’écran pour commencer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面をタップして開始"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면을 터치해 시작하세요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque na tela para começar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкнися екрана, щоб почати"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻触屏幕开始"
           }
         }
       }

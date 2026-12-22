@@ -28,6 +28,8 @@ final class ShellActions {
     let recent: RecentGamesRecorder
     /// The first-use hint over the screen (Home, Game info), drawn by the root over the screen and closed first by B.
     let hints = FirstUseHintHost()
+    /// The automatic interface test (Debug info).
+    let interfaceTest = InterfaceTest()
 
     init(navigator: Navigator, hosts: HostStore, profiles: ProfileStore, toasts: Toasts, layers: Layers, artwork: ArtworkStore,
          metadata: GameMetadataModel, recent: RecentGamesRecorder = RecentGamesRecorder()) {
@@ -350,7 +352,7 @@ final class ShellActions {
 
     func homeGame(hostID: String) -> Int? { homeGames[hostID] }
 
-    func rememberHomeGame(hostID: String, appID: Int) { homeGames[hostID] = appID }
+    func rememberHomeGame(hostID: String, appID: Int?) { homeGames[hostID] = appID }
 
     /// The game whose overview is open below the library (`ShellState.overviewGame`): kept while another screen is pushed
     /// over the library (App settings from the overview, a stream), so the overview is there again, without its flight,

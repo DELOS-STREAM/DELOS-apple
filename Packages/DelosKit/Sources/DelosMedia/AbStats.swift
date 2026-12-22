@@ -57,6 +57,9 @@ struct AbSummary {
         return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
     }
 
+    /// How many samples had the metric.
+    func count(of name: String) -> Int { samples.count { $0[name] != nil } }
+
     func worst(_ name: String) -> Double? {
         let values = samples.compactMap { $0[name] }
         return AbMetrics.higherIsBetter(name) ? values.min() : values.max()
@@ -105,7 +108,7 @@ struct AbWindows {
 
 /// The process's CPU use in percent of one core (200 = two cores busy), from its user and system time (Android reads
 /// /proc/self/stat; Apple's `getrusage`).
-struct ProcessCpu: Sendable {
+public struct ProcessCpu: Sendable {
     /// The process's CPU time so far, seconds; nil when it cannot be read.
     private let cpuSeconds: @Sendable () -> Double?
     private var last: (cpu: Double, at: Double)?
@@ -128,7 +131,7 @@ struct ProcessCpu: Sendable {
         return (toCPU - fromCPU) / seconds * 100
     }
 
-    static func ownCPUSeconds() -> Double? {
+    public static func ownCPUSeconds() -> Double? {
         var usage = rusage()
         guard getrusage(RUSAGE_SELF, &usage) == 0 else { return nil }
         func seconds(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1_000_000 }
@@ -190,23 +193,23 @@ final class AbRecorder: Sendable {
         if let line { log(line) }
     }
 
-    /// A window's metrics: only what was measured in it.
-    static func values(_ frames: AbFrames.Window, network: Network, onePercentLowFPS: Double?) -> [String: Double] {
+    /// A window's metrics: only what was measured in it. `frames` nil: the renderer decodes and presents out of sight.
+    static func values(_ frames: AbFrames.Window?, network: Network, onePercentLowFPS: Double?) -> [String: Double] {
         var values: [String: Double] = [:]
         values["receivedFps"] = network.receivedFPS
-        if frames.seconds > 0 {
+        if let frames, frames.seconds > 0 {
             values["decodedFps"] = Double(frames.decoded) / frames.seconds
             values["drawnFps"] = Double(frames.released) / frames.seconds
         }
         values["onePercentLowFps"] = onePercentLowFPS
-        values["decodeMs"] = frames.decode?.averageMilliseconds
-        values["handOffMs"] = frames.handOff?.averageMilliseconds
-        if let wait = frames.frameWait {
+        values["decodeMs"] = frames?.decode?.averageMilliseconds
+        values["handOffMs"] = frames?.handOff?.averageMilliseconds
+        if let wait = frames?.frameWait {
             values["frameWaitMs"] = wait.averageMilliseconds
             values["frameWaitP95Ms"] = wait.p95Milliseconds
         }
-        values["presentMs"] = frames.present?.averageMilliseconds
-        if let toPresent = frames.toPresent {
+        values["presentMs"] = frames?.present?.averageMilliseconds
+        if let toPresent = frames?.toPresent {
             values["toPresentMs"] = toPresent.averageMilliseconds
             values["toPresentP95Ms"] = toPresent.p95Milliseconds
         }

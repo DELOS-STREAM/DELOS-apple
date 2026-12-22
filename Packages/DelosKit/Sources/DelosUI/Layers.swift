@@ -120,6 +120,9 @@ final class Layers {
     /// Where the open context menu's caret points, as a fraction of the layer: the card shrinks back into it.
     var menuTip = CGPoint(x: 0.5, y: 0.5)
     @ObservationIgnored var feedback: Feedback?
+    /// Set while the interface test runs: every press, tap and click of the player's is asked about first (``ShellRouter/press(_:repeatCount:fromRemote:)``,
+    /// ``FocusItem``); true takes it, and it does nothing else.
+    @ObservationIgnored var userPress: (@MainActor () -> Bool)?
     /// Counts every layer that opened or closed: what the layers' appearance animates on.
     private(set) var generation = 0
     /// The element frame the last context menu opened at, in global points.
@@ -280,15 +283,17 @@ struct LayerScrim: View {
 }
 
 /// The screen under a layer's scrim blurs by 6 stage pixels (`Modifier.backdropBlur(haze, 6f, scrim)` of `Scrim`), with the
-/// scrim's fades; while a touch drag moves the side menu, by its opening [progress] of that.
+/// scrim's fades; while a touch drag moves the side menu, by its opening [progress] of that. Not where the surfaces are flat
+/// (``EnvironmentValues/glassFlat``).
 struct LayerBackdropBlur: ViewModifier {
     let active: Bool
     var progress: Double? = nil
     @Environment(\.stage) private var stage
+    @Environment(\.glassFlat) private var flat
 
     func body(content: Content) -> some View {
         content
-            .blur(radius: active ? stage.px(6) * CGFloat(progress.map { min(max($0, 0), 1) } ?? 1) : 0)
+            .blur(radius: active && !flat ? stage.px(6) * CGFloat(progress.map { min(max($0, 0), 1) } ?? 1) : 0)
             .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: (active ? Motion.scrim : Motion.exit) / 1000), value: active)
     }
 }

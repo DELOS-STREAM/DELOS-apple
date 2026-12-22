@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
 /// client identity or the real pairing data: the PC has no address, the stores are a separate suite, the artwork a temporary directory.
 ///   -DelosDemo YES                      the fake PC and its library (three of its games played, as Android's previews), a profile
 ///   -DelosScreen <name>                 (with -DelosDemo) start (default), home, devices, profile, pair, settings:<tab>, artwork, appsettings, osc, stats,
+///                                       debuginfo (Debug info above Settings and the library),
 ///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does),
 ///                                       phonekey (Enter from phone: the SteamGridDB key by QR code)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
@@ -31,7 +32,9 @@ import UniformTypeIdentifiers
 ///                                       frame times of the hold and its settling are logged under the category `OverviewMotion`)
 ///                                       frames-start, frames-stop (on iOS the frame times of the commands between them, logged
 ///                                       the same way as `frames`)
+///                                       interface-test (Debug info's Interface test starts, as its row does)
 ///   -DelosDemoApps <n>                  how many apps (default 16; 0 empty)
+///   -DelosDemoLibraryDelay <seconds>    the PC's apps come this long after the start (the library still loads when Home shows)
 ///   -DelosDemoInput controller|touch|keyboard|pointer   the kind of input the hints and the back arrow start with (controller: a pad counts as connected)
 ///   -DelosDemoProblem YES               the offer to report a crash of the last run (``ProblemOfferCard``) over the first screen
 ///   -DelosMuteMedia YES                 every trailer of the overview starts muted and the interface cues are silent: simulators stay silent
@@ -99,7 +102,14 @@ enum DemoHarness {
 
     @MainActor static func seed(hosts: HostStore, profiles: ProfileStore) {
         if profiles.isFirstRun { _ = profiles.create(name: "Player", avatar: 3) }
-        hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: apps, running: apps.count > 3 ? apps[3].id : 0)
+        let running = apps.count > 3 ? apps[3].id : 0, delay = UserDefaults.standard.double(forKey: "DelosDemoLibraryDelay")
+        hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: delay > 0 ? nil : apps, running: running)
+        if delay > 0 {
+            Task {
+                try? await Task.sleep(for: .seconds(delay))
+                hosts.demoInstall(id: hostID, name: "Meiton-PC", online: true, apps: apps, running: running)
+            }
+        }
         hosts.demoInstall(id: "demo-pc-2", name: "Living room PC", online: false, apps: [], running: 0)
         profiles.setDefaultPC(hostID)
         seedPlayed(profile: profiles.current?.id)
@@ -150,6 +160,10 @@ enum DemoHarness {
         // The device benchmark (with -DelosBenchmarkCannot YES: the page of a device that cannot run it)
         case "benchmark": navigator.openHome(hostID: hostID); navigator.push(.deviceBenchmark)
         case "profile": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.profile, focus: "change-avatar")
+        case "debuginfo":
+            navigator.openHome(hostID: hostID)
+            navigator.openFromNavigation(.settings, focus: SettingsScreen.firstRow(.about))
+            navigator.push(.debugInfo)
         case "pair": navigator.push(.pair, focus: "address")
         // Start without the welcome (with -DelosPSPreview find / account / pin: the PlayStation pairing steps over it)
         case "startscreen": navigator.reset(to: .start, focus: actions.startFocus())

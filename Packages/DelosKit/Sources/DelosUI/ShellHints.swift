@@ -181,7 +181,7 @@ enum ShellHints {
         case .stream, .playStationStream:
             return c.screenHints.streamResult
                 ? [select, hint(.east, L("shell_hint_back_to_library"), short: L("shell_hint_back"))] : []
-        case .oscPreview: return []
+        case .oscPreview, .streamMenuPreview: return []
         case .debugInfo: return adjustHint + [select, back]
         case .phoneKey: return [select, back]
         case .tutorial: return [] // Each page draws its own input-aware hints

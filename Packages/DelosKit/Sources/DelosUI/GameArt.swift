@@ -193,13 +193,15 @@ final class HomeArt {
     /// Decodes an image no larger than [maxPixels] on its longer side, off the main thread.
     nonisolated static func decode(_ data: Data, maxPixels: Int) async -> CGImage? {
         await Task.detached(priority: .userInitiated) {
-            guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceShouldCacheImmediately: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
-            ] as CFDictionary)
+            InterfaceTestSignals.timed(.decode) {
+                guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+                return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceShouldCacheImmediately: true,
+                    kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+                ] as CFDictionary)
+            }
         }.value
     }
 
@@ -228,7 +230,9 @@ final class HomeArt {
         guard let source = art.image else { return nil }
         let key = "\(art.id)/\(ObjectIdentifier(source).hashValue)/\(blur)/\(area.width)x\(area.height)"
         if let image = renders[key] { return image }
-        guard let result = await Task.detached(priority: .userInitiated, operation: { HeroRender.render(source, blur: blur, area: area) }).value
+        guard let result = await Task.detached(priority: .userInitiated, operation: {
+            InterfaceTestSignals.timed(.render) { HeroRender.render(source, blur: blur, area: area) }
+        }).value
         else { return nil }
         renders[key] = result.image
         heroColors[art.id] = .some(result.colors)

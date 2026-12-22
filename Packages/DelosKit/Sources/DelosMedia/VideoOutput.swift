@@ -22,6 +22,8 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     private var threadRaised = false
     /// Debug builds: the per-second throughput line (``StreamPerf``).
     private let perf: StreamPerf?
+    /// The stream test's records of the frames; nil for every other stream.
+    private let probe: StreamTestProbe?
     /// A console's 16-bit frame index unwrapped for StreamPerf's gap count: the last index and the wraps so far.
     private var consoleIndex: (last: Int, wraps: Int)?
     /// The bitrate the stream was configured with (kilobits per second): DELOS Pearl's bit-rate input until the first frame.
@@ -38,17 +40,21 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
     /// The colours the stream asked the host for: a PyroWave picture is in them (VideoToolbox reads them from the stream).
     private let colours = Mutex((space: ColorSpace.rec709, range: ColorRange.limited))
 
+    /// `test`: the phase of the stream test this connection belongs to (nil: none).
     public convenience init(
         renderer: any VideoRenderer, supportedFormats: VideoFormats,
-        hdrMetadata: @escaping @Sendable () -> HDRMetadata? = HDRMetadata.current
+        hdrMetadata: @escaping @Sendable () -> HDRMetadata? = HDRMetadata.current, test: StreamTestRecorder? = nil
     ) {
-        self.init(renderer: renderer, supportedFormats: supportedFormats, hdrMetadata: hdrMetadata, perf: StreamPerf.standard)
+        self.init(
+            renderer: renderer, supportedFormats: supportedFormats, hdrMetadata: hdrMetadata, perf: StreamPerf.standard,
+            probe: test?.probe)
     }
 
     init(
         renderer: any VideoRenderer, supportedFormats: VideoFormats, hdrMetadata: @escaping @Sendable () -> HDRMetadata?,
-        perf: StreamPerf?
+        perf: StreamPerf?, probe: StreamTestProbe? = nil
     ) {
+        self.probe = probe
         self.renderer = renderer
         self.supportedFormats = supportedFormats
         self.hdrMetadata = hdrMetadata
@@ -186,6 +192,7 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         let hostTimeUs = unit.presentationTimeUs
         if let pyroWave {
             let hdr = unit.hdrActive
+            record(unit, completeAt: completeAt, keyFrame: false)
             if hdr != hdrActive || (hdr && unit.isIDRFrame) {
                 hdrActive = hdr
                 pyroWaveMetadata = hdr ? hdrMetadata() : nil
@@ -204,9 +211,17 @@ public final class VideoOutput: VideoDecodeUnitSink, @unchecked Sendable {
         // Each key frame is where the picture's description may change: the host's HDR mode and metadata are read then
         if keyFrame { updateHDR(unit.hdrActive) }
         let sample = frame.withUnsafeBytes { try? samples!.sample(for: $0, keyFrame: keyFrame, hostTimeUs: hostTimeUs) }
+        record(unit, completeAt: completeAt, keyFrame: keyFrame)
         let accepted = sample.map { renderer.enqueue($0, completeAt: completeAt) } ?? false
         if let perf { perf.submitted(seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000) }
         return accepted ? .ok : .needIDRFrame
+    }
+
+    /// The stream test's record of a frame, just before the renderer gets it.
+    private func record(_ unit: borrowing DecodeUnit, completeAt: Double?, keyFrame: Bool) {
+        probe?.received(
+            number: unit.frameNumber, hostUs: unit.presentationTimeUs, complete: completeAt, handed: CACurrentMediaTime(),
+            bytes: unit.fullLength, keyFrame: keyFrame)
     }
 
     /// The assembled frame's quantiser for DELOS Pearl (Android `submitDecodeUnit`'s `streamQp.add`), the presentation time

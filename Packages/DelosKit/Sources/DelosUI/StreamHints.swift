@@ -12,6 +12,8 @@ final class StreamFirstUseHints {
     /// The stream's hints shown now, the newest last.
     private(set) var shown: [(kind: HintKind, content: HintContent)] = []
     private(set) var tour: TourRun?
+    /// The tour never begins (the interface test's preview of the menu).
+    @ObservationIgnored var held = false
 
     var tourStep: StreamMenuTour.Step? {
         guard let tour, !tour.ended, !tour.trying else { return nil }
@@ -55,7 +57,7 @@ final class StreamFirstUseHints {
 
     func beginTour(tiles: [BarItem], focus: FocusModel) {
         let forced = FirstUseHintHost.preview == .streamMenu
-        guard tour == nil, forced || !FirstUseHintStore.done(.streamMenu) else { return }
+        guard tour == nil, !held, forced || !FirstUseHintStore.done(.streamMenu) else { return }
         let run = TourRun(steps: StreamMenuTour.steps(tiles.map { ($0, $0.page != nil) }),
                           start: forced ? 0 : FirstUseHintStore.step(.streamMenu))
         guard !run.ended else { return }

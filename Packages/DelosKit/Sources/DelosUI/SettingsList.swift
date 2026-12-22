@@ -130,12 +130,7 @@ struct SettingsListScroll: ViewModifier {
                 metrics = now
                 if let goal, abs(goal - now.offset) < 1 { self.goal = nil }
             }
-            // The scroll view itself never takes the focus (a hardware keyboard's arrows would scroll it on top of the focus).
-            // Not on tvOS: there a non-focusable scroll view also shuts its rows off from the focus engine, so Down from a tab
-            // never reached the first row; its rows still keep it from taking the focus itself
-            #if !os(tvOS)
-            .focusable(false)
-            #endif
+            .leavesFocusToItems()
             .scrollClipDisabled()
             // The top and bottom edges fade only while rows continue behind them, so the first and the last row's plate are
             // never dimmed; the mask reaches to the sides for the plate's glow

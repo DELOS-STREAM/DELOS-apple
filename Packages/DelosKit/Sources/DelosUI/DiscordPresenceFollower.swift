@@ -61,7 +61,7 @@ public final class DiscordPresenceFollower {
              .deviceDetails: .settings
         case .pair, .pin, .pairCode: .pairing
         case .boot, .createProfile, .tutorial, .deviceBenchmark: .setup
-        case .home, .artwork, .stream, .playStationStream: .library
+        case .home, .artwork, .stream, .playStationStream, .streamMenuPreview: .library
         }
     }
 

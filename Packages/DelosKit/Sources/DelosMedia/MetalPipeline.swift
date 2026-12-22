@@ -381,18 +381,21 @@ final class MetalPipeline: @unchecked Sendable {
     /// The per-frame figures of the A/B measurement (``StreamAb``) and of the statistics overlay (#162): always kept, a
     /// few assignments under one lock per frame (Android starts them with the overlay, `setLiveStatsEnabled`).
     let abFrames: AbFrames
+    /// The stream test's records of the frames; nil for every other stream.
+    private let probe: StreamTestProbe?
 
     /// - Parameter ab: the debug A/B measurement (``StreamAb``): whether its figures are recorded, and whether the frames
     ///   are presented as Android presents them since DELOS-android #173 (`-ab_pacing new`) or as before (the default).
     init?(
         pacing: FramePacing, fps: Int, options: VideoRenderOptions = VideoRenderOptions(),
         clock: @escaping Clock = { CACurrentMediaTime() }, device: (any MTLDevice)? = MTLCreateSystemDefaultDevice(),
-        perf: StreamPerf? = StreamPerf.standard, ab: StreamAb.Config = StreamAb.current
+        perf: StreamPerf? = StreamPerf.standard, ab: StreamAb.Config = StreamAb.current, probe: StreamTestProbe? = nil
     ) {
         guard let drawer = MetalFrameDrawer(device: device, timed: perf != nil) else { return nil }
         self.drawer = drawer
         self.clock = clock
         self.perf = perf
+        self.probe = probe
         parks = pacing == .phaseLock || pacing == .fastVSync || pacing == .lowestLatency
             || (pacing == .balanced && !ab.legacyPacing)
         topAligned = options.topAligned
@@ -408,11 +411,12 @@ final class MetalPipeline: @unchecked Sendable {
         }
         let relay = DecoderRelay()
         decoder = VideoDecoder(
-            asynchronous: options.asyncDecode, perf: perf,
+            asynchronous: options.asyncDecode, perf: perf, probe: probe,
             onFrame: { frame in relay.pipeline?.decoded(frame) },
             onFailure: { _ in
                 guard let pipeline = relay.pipeline else { return }
                 pipeline.perf?.decodeFailed()
+                pipeline.probe?.decodeFailed()
                 pipeline.state.withLock { $0.awaitingKeyFrame = true }
             })
         relay.pipeline = self
@@ -590,6 +594,7 @@ final class MetalPipeline: @unchecked Sendable {
         guard let overflowed else { return }
         abFrames.onDecoded(decodeSeconds: frame.handedSeconds)
         abFrames.onSkipped(overflowed)
+        probe?.decoded(sourceTime: frame.sourceTime, seconds: frame.handedSeconds, at: now)
         if let perf {
             perf.decodeReturned(seconds: frame.decodeSeconds)
             if unique { perf.queued() } else { perf.samePicture() }
@@ -1030,7 +1035,7 @@ final class MetalPipeline: @unchecked Sendable {
         }
         nonisolated(unsafe) let parts = work.upscale == nil ? nil : drawer.lastReport.map { ($0.preparation, $0.pass) }
         let mode = work.upscale == nil ? nil : drawer.lastReport?.mode
-        let passes = drawer.lastPasses, timer = drawer.passTimer, parks = parks
+        let passes = drawer.lastPasses, timer = drawer.passTimer, parks = parks, probe = probe
         // The generation GPU time is the steps' between two pictures (Android times `generate()`, DelosOutput.java:1026-1031)
         let generated = drawer.tideGenerated && step
         let anchor = tick.onOutput ? AnchorTiming(work, taken: now) : nil
@@ -1073,6 +1078,7 @@ final class MetalPipeline: @unchecked Sendable {
                 }
                 if generated, succeeded { s.generation = (s.generation.seconds + total, s.generation.count + 1) }
             }
+            if succeeded { probe?.drawn(gpuSeconds: total) }
             guard let perf else { return }
             perf.gpuFinished(
                 seconds: total, late: late, failed: !succeeded, upscaler: mode,
@@ -1083,6 +1089,7 @@ final class MetalPipeline: @unchecked Sendable {
         let submitted = clock()
         if work.due != nil, !step {
             abFrames.onReleased(sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted)
+            probe?.displayed(sourceTime: numbered.frame.sourceTime, at: submitted)
         }
         // The total latency's client part ends when the picture was handed to the display, its drawable's present committed
         // (Moonlight's rendering time ends at the swap): no scan-out is added. A drawing that only prepares DELOS Tide's pair
@@ -1131,8 +1138,10 @@ final class MetalPipeline: @unchecked Sendable {
                 s.gpuTimes.add(0)
             }
         }
-        let confirmed = shown && drawingPresented(ticket: ticket, at: tick.presentation, onDisplay: true)
+        // Released first: a picture is only counted as presented once it is known as released
         abFrames.onReleased(sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted)
+        let confirmed = shown && drawingPresented(ticket: ticket, at: tick.presentation, onDisplay: true)
+        probe?.displayed(sourceTime: numbered.frame.sourceTime, at: submitted)
         state.withLock { s in
             guard numbered.sequence > s.clientSequence else { return }
             s.clientSequence = numbered.sequence
