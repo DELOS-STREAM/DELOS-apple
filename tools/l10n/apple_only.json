@@ -850,5 +850,41 @@
     "pt-BR": "O teste da interface grava no log. Ative primeiro Manter logs de diagnóstico (Configurações → Sobre).",
     "uk": "Тест інтерфейсу пише в журнал. Спершу увімкни «Вести журнали діагностики» (Налаштування > Про застосунок).",
     "zh-Hans": "界面测试会写入日志。请先开启“保留诊断日志”（设置 > 关于）。"
+  },
+  "full_test_label": {
+    "en": "Full test",
+    "cs": "Celkový test",
+    "de": "Gesamttest",
+    "es": "Prueba completa",
+    "fr": "Test complet",
+    "ja": "総合テスト",
+    "ko": "전체 테스트",
+    "pt-BR": "Teste completo",
+    "uk": "Повний тест",
+    "zh-Hans": "完整测试"
+  },
+  "full_test_description": {
+    "en": "First DELOS walks through its own screens for about three minutes: leave everything alone, any press ends it. Then start a game from a PC and keep moving in it for about 5 minutes while DELOS tries several settings. At the end leave the stream and use Report a problem here in Debug info. Your settings stay as they are.",
+    "cs": "DELOS nejdřív asi tři minuty sám prochází svoje obrazovky: na nic nemačkej, jakýkoli stisk test ukončí. Potom spusť hru z PC a asi 5 minut se v ní pořád hýbej, DELOS mezitím vyzkouší několik nastavení. Na konci odejdi ze streamu a použij tady v Informacích pro ladění Nahlásit problém. Tvoje nastavení zůstane, jak je.",
+    "de": "Zuerst geht DELOS etwa drei Minuten lang selbst durch seine Bildschirme: Fass nichts an, jeder Tastendruck beendet den Test. Starte danach ein Spiel von einem PC und bewege dich etwa 5 Minuten lang ständig darin, während DELOS mehrere Einstellungen ausprobiert. Verlasse am Ende den Stream und wähle hier in der Debug-Info „Problem melden“. Deine Einstellungen bleiben, wie sie sind.",
+    "es": "Primero DELOS recorre solo sus pantallas durante unos tres minutos: no toques nada, cualquier pulsación lo termina. Después inicia un juego desde un PC y no dejes de moverte en él durante unos 5 minutos mientras DELOS prueba varios ajustes. Al final sal del stream y usa Informar de un problema aquí, en la información de depuración. Tus ajustes se quedan como están.",
+    "fr": "DELOS parcourt d’abord ses écrans tout seul pendant environ trois minutes : ne touche à rien, la moindre pression y met fin. Lance ensuite un jeu depuis un PC et bouge sans arrêt pendant environ 5 minutes, le temps que DELOS essaie plusieurs réglages. À la fin, quitte le stream et utilise Signaler un problème ici, dans les infos de débogage. Tes réglages restent tels quels.",
+    "ja": "まず DELOS が約3分間、自分で画面を順に開いていきます。何か押すと終了するので、触らずに待ってください。次に PC のゲームを起動し、DELOS がいくつかの設定を試す約5分間、ゲーム内で動き続けてください。最後にストリームを終了し、このデバッグ情報の「問題を報告」を使ってください。設定は変わりません。",
+    "ko": "먼저 DELOS가 약 3분 동안 스스로 화면을 돌아다녀요. 아무 버튼이나 누르면 끝나니 그대로 두세요. 그다음 PC 게임을 시작하고, DELOS가 여러 설정을 시험하는 약 5분 동안 게임에서 계속 움직이세요. 끝나면 스트림을 나와 여기 디버그 정보에서 문제 신고를 사용하세요. 설정은 그대로 유지돼요.",
+    "pt-BR": "Primeiro o DELOS percorre sozinho as próprias telas por cerca de três minutos: não mexa em nada, qualquer toque encerra o teste. Depois inicie um jogo de um PC e continue se movendo nele por cerca de 5 minutos enquanto o DELOS testa várias configurações. No fim, saia do stream e use Relatar um problema aqui nas informações de depuração. Suas configurações ficam como estão.",
+    "uk": "Спочатку DELOS приблизно три хвилини сам проходить свої екрани: нічого не чіпай, будь-яке натискання завершить тест. Потім запусти гру з ПК і приблизно 5 хвилин постійно рухайся в ній, поки DELOS пробує кілька налаштувань. Наприкінці вийди зі стріму й обери тут, у «Налагодженні», «Повідомити про проблему». Твої налаштування залишаться без змін.",
+    "zh-Hans": "首先 DELOS 会用约三分钟自动浏览自己的界面：请不要操作，按任何键都会结束测试。然后从电脑启动一款游戏，在约 5 分钟内持续移动，DELOS 会依次尝试几种设置。最后退出串流，在此处的调试信息中使用“报告问题”。你的设置保持不变。"
+  },
+  "full_test_stream_next": {
+    "en": "The interface part is done. Now start a game from a PC and keep moving in it.",
+    "cs": "Část s rozhraním je hotová. Teď spusť hru z PC a pořád se v ní hýbej.",
+    "de": "Der Teil mit der Oberfläche ist fertig. Starte jetzt ein Spiel von einem PC und bewege dich ständig darin.",
+    "es": "La parte de la interfaz ha terminado. Ahora inicia un juego desde un PC y no dejes de moverte en él.",
+    "fr": "La partie interface est terminée. Lance maintenant un jeu depuis un PC et bouge sans arrêt.",
+    "ja": "画面のテストが終わりました。次は PC のゲームを起動して、動き続けてください。",
+    "ko": "화면 테스트가 끝났어요. 이제 PC 게임을 시작하고 계속 움직이세요.",
+    "pt-BR": "A parte da interface terminou. Agora inicie um jogo de um PC e continue se movendo nele.",
+    "uk": "Частину з інтерфейсом завершено. Тепер запусти гру з ПК і постійно рухайся в ній.",
+    "zh-Hans": "界面部分已完成。现在从电脑启动一款游戏，并持续移动。"
   }
 }

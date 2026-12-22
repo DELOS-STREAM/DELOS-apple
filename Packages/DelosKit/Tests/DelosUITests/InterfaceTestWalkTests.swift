@@ -114,6 +114,28 @@ import Testing
         #expect(shell.navigator.current == .settings)
     }
 
+    /// Debug info's Full test: the interface first, then the next PC stream is the stream test; ended early it leaves none waiting.
+    @Test func theFullTestArmsTheStreamTestOnlyWhenTheInterfacePartIsDone() async {
+        let walk = await Walk()
+        let (shell, test) = (walk.shell, walk.test)
+        test.plan = { InterfaceTestPlan.steps(tabs: $0).filter { $0.name == "context_menu" } }
+        let stopped = StreamTest()
+        test.startFull(stream: stopped)
+        await shell.host.until { test.running && shell.layers.isOpen }
+        shell.router.press(.accept, repeatCount: 0)
+        await shell.host.until { !test.running }
+        #expect(!stopped.armed)
+        try? await Task.sleep(for: InterfaceTest.pressGrace + .milliseconds(200))
+
+        let finished = StreamTest()
+        test.startFull(stream: finished)
+        await shell.host.until { test.running }
+        await walk.run { false }
+        await shell.host.until { finished.armed }
+        #expect(finished.armed && walk.lines.last == "[interface test] end finished")
+        #expect(finished.take() && !finished.armed)
+    }
+
     /// Accept on a cover starts its game: while the test runs it only ends the test, by whichever way it comes.
     @Test func aPressOnAGameDuringTheTestStartsNothing() async {
         let walk = await Walk()

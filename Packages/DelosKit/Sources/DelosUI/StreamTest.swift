@@ -15,6 +15,7 @@ final class StreamTest {
     private(set) var armed = false
 
     func toggle() { armed.toggle() }
+    func arm() { armed = true }
 
     /// Whether the stream that starts now is the test; the one after it is not. A console's stream never is, and leaves the
     /// test armed for the next PC stream: it has none of the phases' reconnecting.

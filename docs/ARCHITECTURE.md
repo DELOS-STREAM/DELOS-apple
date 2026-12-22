@@ -3171,6 +3171,10 @@ Top Shelf's App Group (`DELOS_APP_GROUP`). The Top Shelf extension has its own `
 
 ## The interface test
 
+Debug info's first row, **Full test** (`InterfaceTest.startFull`), is what a tester is asked for: it runs this test and, when it finished, arms
+the [stream test](#stream-test) for the next PC stream, so one report holds both. Ended early, it arms nothing. The two tests' lines
+together can be longer than what else fits a report (128 KiB), so `ReportUploader.fit` leaves their lines out last.
+
 Testers report that the interface is slow on their Apple TV (DELOS-apple#93) and DELOS has none to measure on, so every build, Release
 too, can measure itself: Debug info → Diagnostics → **Interface test**. It walks through the real screens for about three minutes with
 the user's own library and settings and writes what every step cost into the diagnostic log; the tester then sends the log with Report a

@@ -1138,8 +1138,9 @@ final class MetalPipeline: @unchecked Sendable {
                 s.gpuTimes.add(0)
             }
         }
-        let confirmed = shown && drawingPresented(ticket: ticket, at: tick.presentation, onDisplay: true)
+        // Released first: a picture is only counted as presented once it is known as released
         abFrames.onReleased(sequence: numbered.sequence, decodedAt: numbered.arrival, releaseStart: now, releaseEnd: submitted)
+        let confirmed = shown && drawingPresented(ticket: ticket, at: tick.presentation, onDisplay: true)
         probe?.displayed(sourceTime: numbered.frame.sourceTime, at: submitted)
         state.withLock { s in
             guard numbered.sequence > s.clientSequence else { return }

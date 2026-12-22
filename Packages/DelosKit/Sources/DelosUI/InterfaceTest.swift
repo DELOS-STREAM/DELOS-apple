@@ -84,8 +84,24 @@ final class InterfaceTest {
         }
     }
 
-    /// Runs the whole test and returns once the screens are back as they were: what a test of everything awaits before it goes on to
-    /// the stream (`await actions.interfaceTest.run() == .finished`).
+    /// The full test (Debug info's first row): the interface first, then the next PC stream is a stream test ([stream]). Ended
+    /// early, it arms nothing.
+    func startFull(stream: StreamTest = .shared) {
+        guard let router else { return }
+        let toasts = router.toasts
+        Task {
+            switch await run() {
+            case .finished:
+                stream.arm()
+                toasts.show(L("full_test_stream_next"), icon: Symbols.checkCircle, durationMs: 15_000, maxLines: 4)
+            case .stopped: toasts.show(L("debug_interface_test_stopped"), icon: Symbols.info, durationMs: 6500, maxLines: 3)
+            case .refused: toasts.show(L("stream_test_needs_logs"), icon: Symbols.warning, durationMs: 6500, maxLines: 3)
+            }
+        }
+    }
+
+    /// Runs the whole test and returns once the screens are back as they were: what the full test awaits before it goes on to the
+    /// stream.
     func run() async -> Outcome {
         guard !running, let router else { return .refused("not ready") }
         guard write != nil || DiagLog.isEnabled else { return .refused("Keep diagnostic logs is off") }
@@ -347,7 +363,7 @@ final class InterfaceTest {
         context.layer = router.layers.isOpen
         context.page = streamMenu?.controller.menu.isOpen == true
         context.blocked = router.sideMenu != nil || router.actions.connection.isActive || router.problemCard() != nil || router.updateCard() != nil
-            || navigator.isEditingText || router.textEntry?.isOpen == true || router.toasts.current?.action != nil
+            || navigator.isEditingText || router.toasts.current?.action != nil
         return context
     }
 

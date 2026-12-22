@@ -130,6 +130,8 @@ struct DebugInfoScreen: View {
         let unavailable = L("debug_unavailable_tv")
         var rows = [
             // Above the log: a D-pad scrolls through the log's whole preview before it leaves that row
+            InterfaceTest.fullRow,
+            InterfaceTest.row,
             StreamTest.shared.row,
             DebugRow(id: "diag_log", section: .diagnostics, icon: Symbols.diagnosticLogs, label: L("debug_log_label"), value: .info(logValue),
                 description: L("debug_log_description"), details: report.map(preview) ?? L("debug_log_preview_reading")),
@@ -166,7 +168,6 @@ struct DebugInfoScreen: View {
                 description: L("stream_encryption_description")),
             rendererPreference.row,
         ]
-        rows.append(InterfaceTest.row)
         #if DEBUG
         // Debug builds only (never in a release build): the way to see the crash capture and the report card work
         rows.append(DebugRow(id: "diag_test_crash", section: .diagnostics, icon: Symbols.testCrash, label: "Trigger test crash", // l10n-ignore
@@ -225,6 +226,7 @@ struct DebugInfoScreen: View {
         case "diag_clear": clearLogs()
         case StreamTest.rowID: toggleStreamTest()
         case "osc_preview": go { navigator.push(.oscPreview) }
+        case InterfaceTest.fullRowID: actions.interfaceTest.startFull()
         case InterfaceTest.rowID: actions.interfaceTest.start()
         #if DEBUG
         case "diag_test_crash": fatalError("Test crash from Debug info") // l10n-ignore

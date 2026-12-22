@@ -48,6 +48,27 @@ struct VideoLayerSinkTests {
         }
     }
 
+    /// A picture handed to the layer as it was decoded has its "render and sync" time: until its refresh (1.7.2 lost it).
+    @Test @MainActor func aPictureTheLayerTakesAsItIsHasItsRenderAndSyncTime() throws {
+        let clock = VirtualClock()
+        guard let pipeline = MetalPipeline(pacing: .lowestLatency, fps: 60, clock: clock.reading, perf: nil, ab: .off) else { return }
+        defer { pipeline.invalidate() }
+        let drawer = try #require(MetalFrameDrawer())
+        let sink = try #require(VideoLayerSink(device: drawer.device, library: drawer.cache.library))
+        _ = pipeline.abFrames.drain(now: 0)
+        for i in 0..<3 {
+            let now = 1 + Double(i) / 60
+            clock.set(now)
+            let picture = try PixelBuffers.make(
+                width: 2, height: 2, format: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, luma: { _, _ in 100 }, chroma: { _, _ in (128, 128) })
+            #expect(pipeline.enqueue(decoded: picture, sourceTime: Double(i) / 60, decodeSeconds: 0.002, completeAt: now))
+            pipeline.tick(RefreshTick(presentation: now + 0.016, refresh: 1.0 / 60, drawable: nil, sink: sink))
+        }
+        let window = try #require(pipeline.abFrames.drain(now: 2))
+        #expect(window.released == 3 && window.presented == 3 && window.unshown == 0)
+        #expect(abs((window.renderSync?.averageMilliseconds ?? 0) - 16) < 0.5)
+    }
+
     /// The layer never goes back in time: a drawing handed over after a later one, or after a flush, is not shown.
     @Test @MainActor func picturesReachTheLayerInDrawingOrderAndNotAfterAFlush() throws {
         let drawer = try #require(MetalFrameDrawer())

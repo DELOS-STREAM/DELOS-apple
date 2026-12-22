@@ -37,6 +37,14 @@ extension RendererChoice {
 extension InterfaceTest {
     static let rowID = "interface_test"
 
+    static let fullRowID = "full_test"
+
+    /// The interface test and then the stream test, for one report of both.
+    static var fullRow: DebugRow {
+        DebugRow(id: fullRowID, section: .diagnostics, icon: Symbols.speed, label: L("full_test_label"), value: .action(label: nil),
+                 description: L("full_test_description"))
+    }
+
     static var row: DebugRow {
         DebugRow(id: rowID, section: .diagnostics, icon: Symbols.speed, label: L("debug_interface_test_label"), value: .action(label: nil),
                  description: L("debug_interface_test_description"))

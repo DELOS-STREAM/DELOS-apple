@@ -38548,6 +38548,201 @@
         }
       }
     },
+    "full_test_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS nejdřív asi tři minuty sám prochází svoje obrazovky: na nic nemačkej, jakýkoli stisk test ukončí. Potom spusť hru z PC a asi 5 minut se v ní pořád hýbej, DELOS mezitím vyzkouší několik nastavení. Na konci odejdi ze streamu a použij tady v Informacích pro ladění Nahlásit problém. Tvoje nastavení zůstane, jak je."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst geht DELOS etwa drei Minuten lang selbst durch seine Bildschirme: Fass nichts an, jeder Tastendruck beendet den Test. Starte danach ein Spiel von einem PC und bewege dich etwa 5 Minuten lang ständig darin, während DELOS mehrere Einstellungen ausprobiert. Verlasse am Ende den Stream und wähle hier in der Debug-Info „Problem melden“. Deine Einstellungen bleiben, wie sie sind."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First DELOS walks through its own screens for about three minutes: leave everything alone, any press ends it. Then start a game from a PC and keep moving in it for about 5 minutes while DELOS tries several settings. At the end leave the stream and use Report a problem here in Debug info. Your settings stay as they are."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero DELOS recorre solo sus pantallas durante unos tres minutos: no toques nada, cualquier pulsación lo termina. Después inicia un juego desde un PC y no dejes de moverte en él durante unos 5 minutos mientras DELOS prueba varios ajustes. Al final sal del stream y usa Informar de un problema aquí, en la información de depuración. Tus ajustes se quedan como están."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS parcourt d’abord ses écrans tout seul pendant environ trois minutes : ne touche à rien, la moindre pression y met fin. Lance ensuite un jeu depuis un PC et bouge sans arrêt pendant environ 5 minutes, le temps que DELOS essaie plusieurs réglages. À la fin, quitte le stream et utilise Signaler un problème ici, dans les infos de débogage. Tes réglages restent tels quels."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まず DELOS が約3分間、自分で画面を順に開いていきます。何か押すと終了するので、触らずに待ってください。次に PC のゲームを起動し、DELOS がいくつかの設定を試す約5分間、ゲーム内で動き続けてください。最後にストリームを終了し、このデバッグ情報の「問題を報告」を使ってください。設定は変わりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "먼저 DELOS가 약 3분 동안 스스로 화면을 돌아다녀요. 아무 버튼이나 누르면 끝나니 그대로 두세요. 그다음 PC 게임을 시작하고, DELOS가 여러 설정을 시험하는 약 5분 동안 게임에서 계속 움직이세요. 끝나면 스트림을 나와 여기 디버그 정보에서 문제 신고를 사용하세요. 설정은 그대로 유지돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro o DELOS percorre sozinho as próprias telas por cerca de três minutos: não mexa em nada, qualquer toque encerra o teste. Depois inicie um jogo de um PC e continue se movendo nele por cerca de 5 minutos enquanto o DELOS testa várias configurações. No fim, saia do stream e use Relatar um problema aqui nas informações de depuração. Suas configurações ficam como estão."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спочатку DELOS приблизно три хвилини сам проходить свої екрани: нічого не чіпай, будь-яке натискання завершить тест. Потім запусти гру з ПК і приблизно 5 хвилин постійно рухайся в ній, поки DELOS пробує кілька налаштувань. Наприкінці вийди зі стріму й обери тут, у «Налагодженні», «Повідомити про проблему». Твої налаштування залишаться без змін."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首先 DELOS 会用约三分钟自动浏览自己的界面：请不要操作，按任何键都会结束测试。然后从电脑启动一款游戏，在约 5 分钟内持续移动，DELOS 会依次尝试几种设置。最后退出串流，在此处的调试信息中使用“报告问题”。你的设置保持不变。"
+          }
+        }
+      }
+    },
+    "full_test_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celkový test"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesamttest"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full test"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba completa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test complet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "総合テスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 테스트"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teste completo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повний тест"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整测试"
+          }
+        }
+      }
+    },
+    "full_test_stream_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Část s rozhraním je hotová. Teď spusť hru z PC a pořád se v ní hýbej."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Teil mit der Oberfläche ist fertig. Starte jetzt ein Spiel von einem PC und bewege dich ständig darin."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The interface part is done. Now start a game from a PC and keep moving in it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La parte de la interfaz ha terminado. Ahora inicia un juego desde un PC y no dejes de moverte en él."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La partie interface est terminée. Lance maintenant un jeu depuis un PC et bouge sans arrêt."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面のテストが終わりました。次は PC のゲームを起動して、動き続けてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 테스트가 끝났어요. 이제 PC 게임을 시작하고 계속 움직이세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A parte da interface terminou. Agora inicie um jogo de um PC e continue se movendo nele."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частину з інтерфейсом завершено. Тепер запусти гру з ПК і постійно рухайся в ній."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面部分已完成。现在从电脑启动一款游戏，并持续移动。"
+          }
+        }
+      }
+    },
     "game_menu_send_keys_alt_b": {
       "extractionState": "manual",
       "localizations": {
