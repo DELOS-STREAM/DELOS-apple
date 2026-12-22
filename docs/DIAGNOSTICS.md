@@ -25,6 +25,7 @@ unless the user starts it**: there is no analytics, no automatic upload, no acco
 | Process start | `App` | version, build type, build, pid |
 | Streaming core | `Core` | the core's own log messages (connection stages, RTSP, errors), at most 60 a second |
 | Stream session | `Stream` | started, negotiated video (codec, chroma, HDR, size, rate, bitrate), encryption, start failed or cancelled, stopped, a stop that takes longer than 2 s (while it hangs and when it ends), each step of leaving a stream with its time (a console stream's stop steps under `PlayStation`), the result of a failed stream, the PC closing it |
+| Stream test | `Stream`, each line starting `[stream test]` | what a guided stream test measured ([ARCHITECTURE.md](ARCHITECTURE.md#stream-test)); only while one runs |
 | Toasts | `Toast` | every warning and error toast |
 | Displays | `Display` | each display at the start and whenever one connects, disconnects or changes mode: the system's name, role, size, scale, refresh rate |
 | Problems and reports | `Problem`, `Report`, `Crash` | an offer, its handling, an upload's outcome (never the link or the text), an uncaught exception |
@@ -71,7 +72,7 @@ compact stage) shows the focused row's description and its technical details.
 |---|---|
 | Device | the system and its build, the Darwin kernel (full version line in the details), the model (identifier, chip, system build), the vibration motor |
 | Displays | each display, main or external |
-| Diagnostics | **Diagnostic log** (size and line count of exactly what Share sends; the panel previews the header, the device block and the newest 40 lines of the scrubbed text); **Report a problem** and **Save the log … instead** (only with the report service); **Share diagnostic log**; **Copy diagnostic summary** (device block and last 100 lines); **Clear diagnostic logs** (both files and the shared copy); **Stream encryption** of the last stream; **Trigger test crash** (debug builds only) |
+| Diagnostics | **Stream test** (the next PC stream compares several settings, [ARCHITECTURE.md](ARCHITECTURE.md#stream-test)); **Diagnostic log** (size and line count of exactly what Share sends; the panel previews the header, the device block and the newest 40 lines of the scrubbed text); **Report a problem** and **Save the log … instead** (only with the report service); **Share diagnostic log**; **Copy diagnostic summary** (device block and last 100 lines); **Clear diagnostic logs** (both files and the shared copy); **Stream encryption** of the last stream; **Video renderer**; **Trigger test crash** (debug builds only) |
 | Device haptic capabilities, Vibration test, Rumble laboratory, Rumble patterns, Rumble advanced | the device's haptic engine and the rumble translation (`DelosUI/DebugRumbleLab.swift`); on a device without a motor (iPad, Apple TV, Mac) the patterns play on the first connected controller that vibrates, and with none the presets read **No device to vibrate**; advanced edits are stored as the profile's **Custom** rumble feel, which the stream then uses |
 | On-screen controls | the preview (iPhone and iPad) |
 | Controllers | each connected controller (vendor, product category, motion sensors, vibration test) and continuous vibration on all of them |

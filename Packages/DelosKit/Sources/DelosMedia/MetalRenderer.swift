@@ -54,10 +54,16 @@ public final class MetalRenderer: VideoRenderer {
 
     /// Nil when the device has no Metal GPU or the shader library is missing.
     @MainActor
-    public init?(
+    public convenience init?(
         pacing: FramePacing, fps: Int, options: VideoRenderOptions = VideoRenderOptions(), output: Output = .platformDefault
     ) {
-        guard let pipeline = MetalPipeline(pacing: pacing, fps: fps, options: options) else { return nil }
+        self.init(pacing: pacing, fps: fps, options: options, output: output, probe: nil)
+    }
+
+    /// `probe`: the stream test's records of this renderer's frames (nil: none).
+    @MainActor
+    init?(pacing: FramePacing, fps: Int, options: VideoRenderOptions, output: Output, probe: StreamTestProbe?) {
+        guard let pipeline = MetalPipeline(pacing: pacing, fps: fps, options: options, probe: probe) else { return nil }
         #if os(macOS)
         // The Mac keeps the Metal layer: the video layer's refreshes need a CADisplayLink of their own (VideoLayerTicker)
         sink = nil
@@ -140,6 +146,15 @@ public final class MetalRenderer: VideoRenderer {
     }
 
     public var abFrames: AbFrames? { pipeline.abFrames }
+
+    /// Only a Metal layer's drawables say when they were shown, and the simulator's do not.
+    public var reportsPresentation: Bool {
+        #if targetEnvironment(simulator)
+        false
+        #else
+        sink == nil
+        #endif
+    }
 
     public func setScaleMode(_ mode: VideoScaleMode) {
         pipeline.setScaleMode(mode)

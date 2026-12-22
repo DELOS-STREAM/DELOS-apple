@@ -561,6 +561,106 @@ simulator; a time under 1 ms after the hand-over is no presentation); `cpuPct` i
 the duration, `drops` (lost on the network, dropped before drawing, never presented) and `stalls` (windows that drew
 under half the stream's rate). `tools/bench/apple-ab-report.sh` prints the last summaries side by side.
 
+### Stream test
+
+A guided test for testers whose device we do not have (DELOS-apple#103), in every build: Debug info → Diagnostics →
+**Stream test** arms the next PC stream (`StreamTest`, in memory only; the row says Ready, a second activation takes it
+back; it needs Keep diagnostic logs). That stream then runs up to five phases of 40 s, each a connection of its own to the
+game that keeps running on the PC, and writes what it measured into the diagnostic log. A PlayStation stream is never a
+test and leaves it armed.
+
+| Phase (its name in the log) | Streams with |
+|---|---|
+| `own` | the player's settings |
+| `decoding` | asynchronous decoding the other way round |
+| `pacing` | Balanced, or Lowest latency when the player uses Balanced |
+| `system` | `RendererChoice.layer`: the system decodes and presents |
+| `again` | the player's settings once more: what differs from `own` is warm-up, heat or the game |
+
+`StreamTestPlan` leaves out a phase that would run like an earlier one (asynchronous decoding means nothing with the
+`layer` renderer or PyroWave; `system` equals `own` when Debug info's renderer row already says display layer).
+
+How it runs: frame pacing, asynchronous decoding and the renderer are fixed when a renderer is made, so `StreamScreen`
+gives a tested stream a `SwitchableVideoRenderer`, whose layer stays in the video view while the renderer inside it
+changes. The display's refresh rate request and a TV's mode therefore stay those of the first phase. `StreamController`
+closes the connection and makes it again between phases through the same code as the background and the return
+(`close()`, `resume()`); `prepareAttempt` swaps the renderer once the old connection has stopped. `StreamTestRun` lays the
+phase's choices over a copy of the settings; nothing stored changes, and what the player changes in the stream menu is
+carried over. The 40 s count from the end of the launch scene. A phase whose connection fails or is lost is logged and
+the next one tries, one connection each; a failure of `own` or `again` is shown as any stream's. Leaving, the PC closing
+the stream and the background end the test (Picture in Picture does not start during one), and the stream goes on, or
+comes back, with the player's own settings. Every other stream has no `StreamTestRun`, no switchable renderer and no
+`StreamTestProbe`: its threads only check that there is none.
+
+Every line starts with `[stream test]`:
+
+- `start:` the phases to come; `end:` why the test is over (`finished`, `the player left`, `the app went to the
+  background`, `the stream ended`, `the stream failed`); `failed 3/5 pacing:` a phase that did not connect or lost its
+  connection, with the reason.
+- `phase 2/5 decoding …`, the header: `pacing`, `async`, `choice` (the renderer row's value), `codec`, `hdr` (a 10-bit
+  stream), `size`, `fps`, `bitrate` asked for, `device`, `os`, `heat`, `lowpower`, `display` (the mode and its current
+  rate), `tvhdr` (the display can show HDR), `renderer` (what really runs), `upscaler`, `tide`.
+- `2/5 t=13 …`, one line per statistics window, about a second; `t` is seconds into the phase.
+- `dump 2/5 #1 t=12.3 …`, the frames around a stutter (below).
+- `summary 2/5 decoding …`: the same fields as `average(worst second)`, events as `total(worst second)`; `windows`
+  measured, `stalls` (seconds that drew under half the frame rate), `dumps`. The first 4 s are not in it: the arrival of
+  the picture draws on the GPU for about 3 s.
+- `result 2/5 decoding …`, one line per phase at the end, the main averages side by side.
+
+| Field | Value; a value that was not measured is left out, never 0 |
+|---|---|
+| `rx`, `mbps` | complete frames received per second, their megabits |
+| `loss` | frames lost on the network, percent |
+| `rtt` | round trip / its variance, ms |
+| `host` | the PC's processing time per frame, ms |
+| `dec` | pictures decoded per second |
+| `decms` | hand-over to the decoder until the picture came back: average / 95th percentile / longest, ms |
+| `wait` | frames waiting for the decoder's thread at a hand-over: average / most |
+| `busy` | frames handed to the decoder whose pictures have not come back, the new one included: average / most. With asynchronous decoding the backlog is here, not in `wait`. Frames refused while the decoder waits for a key frame count until the next picture |
+| `fail` | frames the decoder refused or dropped |
+| `draw` | new pictures handed to the display per second |
+| `show` | pictures the display really showed per second: the drawables' presented times with a Metal layer, the system's own count in `system`; left out with the video layer (Apple TV), which reports none |
+| `skip` | pictures replaced before they were drawn (`system`: the frames the system dropped) |
+| `late` | drawings the GPU finished after their refresh; Metal layer only |
+| `rep` | refreshes that showed the previous picture again |
+| `fw` | the picture came back until a refresh took it: average / 95th percentile, ms |
+| `gap` | the longest time between two complete frames / between two pictures handed to the display, ms |
+| `stut` | times between two pictures handed to the display of more than 2.5 frame times |
+| `gpu` | GPU time per drawing, ms; none for a picture the video layer shows as decoded |
+| `cpu` | the process's CPU time in percent of one core |
+| `heat` | `ProcessInfo.thermalState`: 0 nominal, 1 fair, 2 serious, 3 critical |
+| `mem` | the app's memory footprint, MB |
+| `au` | the sound's underruns / stale frames skipped / frames a full buffer dropped (48 frames are 1 ms) |
+| `lead` | the sound queued ahead of the output, ms |
+
+The `system` phase decodes out of sight: it has no `dec`, `decms`, `wait`, `busy`, `fail` or `fw`.
+
+A dump is written when a time between two pictures handed to the display exceeds 2.5 frame times (`gap=` ms) or a decode
+takes more than 50 ms (`decode=` ms): the frames handed over from 1 s before to 0.5 s after it, at most 60 and 30, from a
+ring of the last 3 s (`StreamTestProbe`). At most three per phase, 5 s apart, none in the first 4 s. `first` is the host's
+number of the first frame; then per frame, separated by `;`, whole milliseconds:
+`host,rx,hand,dec,show,KiB`. `host` and `rx` are the time since the frame before by the host's stamp and by its arrival,
+`hand` complete to handed to the decoder, `dec` from there until its picture came back, `show` from there until it was
+handed to the display, then its size. `-` did not happen (`show`: the picture was replaced), `K` a key frame, `*` the
+frame that triggered the dump, `!2` two frames lost before this one.
+
+How to read it:
+
+- `result` lines first: `own` against `again` tells how much heat and the game change by themselves; a smaller
+  difference between two phases says nothing.
+- `draw` under `rx` with `decms` low and `busy` about 1: decoding is not the limit; `skip` and `rep` high at once mean
+  pictures and refreshes miss each other (pacing).
+- `busy` growing over the seconds, `decms` with it: the decoder is slower than the stream. Both high but steady with `dec`
+  at `rx`: the decoder keeps up and holds a standing queue (9 frames at 60 fps are 150 ms).
+- In a dump, a gap in `rx` that `host` has too comes from the PC, one only in `rx` from the network, neither but a high
+  `dec` or `show` from this device.
+- `au` rising while `lead` falls: the sound runs dry; `au`'s second value rising: bursts.
+
+The uploaded report keeps the newest 128 KiB of the log, so the test's lines stay under 90 KiB with every field and all
+15 dumps (`aWholeTestFitsTheUploadedReport` writes such a test through the log's rotation, the scrubber and the cut); a
+long stream after the test pushes them out. Not verified on a device: the phases on a real stream, the reconnecting on an
+Apple TV, what the measuring itself costs there.
+
 ## Volume dial
 
 The hardware volume keys show one display-only dial on iPhone and iPad, over the shell and the stream (stream menu

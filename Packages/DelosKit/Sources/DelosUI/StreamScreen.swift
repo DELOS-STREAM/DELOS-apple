@@ -164,8 +164,19 @@ struct StreamScreen: View {
         GpuFitStore().apply(
             to: &options, display: GpuDisplay(width: screen.width, height: screen.height, refreshHz: Double(device.maxFramesPerSecond)),
             ignoreLimits: ignoreGpuFit)
-        let made = RendererChoice.current.makeRenderer(
-            pacing: settings.framePacing, fps: settings.streamFPS(refreshRate: device.maxFramesPerSecond), options: options)
+        // Debug info's Stream test: this PC stream runs its phases, each with a renderer of its own (StreamTestRun)
+        let test = StreamTest.shared.take(console: playStation != nil)
+            ? StreamTestRun(settings: settings, refreshRate: device.maxFramesPerSecond) : nil
+        func make(_ settings: StreamSettings, _ choice: RendererChoice, _ recorder: StreamTestRecorder?) -> any VideoRenderer {
+            var options = options
+            options.asyncDecode = settings.bool(.asyncDecode)
+            return choice.makeRenderer(
+                pacing: settings.framePacing, fps: settings.streamFPS(refreshRate: device.maxFramesPerSecond), options: options,
+                test: recorder)
+        }
+        let first = make(settings, .current, test?.recorder)
+        let switchable = test.map { _ in SwitchableVideoRenderer(first) }
+        let made: any VideoRenderer = switchable ?? first
         // Picture in Picture (`checkbox_enable_pip`) where the device has it: the renderer with the layer it shows
         let pictureInPicture = settings.bool(.enablePip) && DeviceHardware.pictureInPicture
         let renderer: any VideoRenderer = pictureInPicture ? PictureInPictureVideo(wrapping: made, options: options) : made
@@ -184,7 +195,7 @@ struct StreamScreen: View {
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
             onScreenControls: makeOnScreenControls(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
             frameGeneration: StreamFrameGeneration(renderer: renderer), stops: .shared
-        ) { [hosts, hostID, appID, settings, toasts, playStation, bridge] in
+        ) { [hosts, hostID, appID, settings, toasts, playStation, bridge, test] in
             if let ps = playStation {
                 let steps = PlayStationLiveStream(
                     host: ps.host, console: ps.console, name: ps.name, consoleID: ps.consoleID, names: ps.names, request: ps.request,
@@ -197,8 +208,21 @@ struct StreamScreen: View {
                 bridge.settings = PlayStationSettings(ps5: ps.console.target.isPS5)
                 return steps
             }
-            return LiveStream(hosts: hosts, hostID: hostID, appID: appID, settings: settings, renderer: renderer) { text, kind in
+            return LiveStream(
+                hosts: hosts, hostID: hostID, appID: appID, settings: test?.settings ?? settings, renderer: renderer, test: test?.recorder
+            ) { text, kind in
                 toasts?.show(text, durationMs: ToastTiming.streamShortMs, kind: kind)
+            }
+        }
+        if let test, let switchable {
+            controller.test = test
+            controller.prepareAttempt = {
+                test.prepareRenderer { switchable.replace(with: make($0, $1, $2)) }
+            }
+            test.facts = {
+                "display=\(switchable.displayText ?? "-") tvhdr=\(device.hdrDisplay ? "on" : "off") renderer=\"\(switchable.name)\" "
+                    + "upscaler=\(switchable.upscalerSettings.enabled ? "on" : "off") "
+                    + "tide=\(switchable.frameGenerationSettings.enabled ? "on" : "off")"
             }
         }
         // The stream menu does not turn on what this device's GPU does not fit (StreamMenu.android.kt:552-557)

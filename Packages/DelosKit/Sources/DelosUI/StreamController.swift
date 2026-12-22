@@ -95,6 +95,12 @@ final class StreamController {
             guard phase != .streaming else { return }
             systemKeyboardShown = false
             closeFullKeyboard()
+            switch phase {
+            case .leaving: test?.end(.left)
+            case .ended: test?.end(.closed)
+            case .failed: test?.end(.failed)
+            case .connecting, .streaming: break
+            }
         }
     }
     /// "Calling up <PC>" and the line of the current stage.
@@ -179,6 +185,11 @@ final class StreamController {
     @ObservationIgnored private var attemptID = 0
     /// Samples the reused renderer before each attempt connects, not after its first frame.
     @ObservationIgnored var presentedFrames: (@MainActor () async -> Int)?
+    /// The guided stream test this stream runs (``StreamTestRun``); nil for every other stream.
+    @ObservationIgnored var test: StreamTestRun?
+    /// Called before each attempt contacts the PC, once the connection before it has stopped: the test changes its renderer
+    /// then, when nothing draws with it.
+    @ObservationIgnored var prepareAttempt: (@MainActor () -> Void)?
     private(set) var firstFrameBaseline = 0
     /// The stop of the attempts that ended. The core runs one connection at a time, so the next attempt launches only
     /// once this is over.
@@ -364,6 +375,7 @@ final class StreamController {
                 DiagLog.i("Stream", "Waiting for the previous stream to stop")
                 guard await stops.awaitIdle(keepWaiting: { self?.isCurrent(id) == true }) else { return }
             }
+            self?.prepareAttempt?()
             let baseline = await self?.presentedFrames?() ?? 0
             guard self?.isCurrent(id) == true else { return }
             self?.firstFrameBaseline = baseline
@@ -472,7 +484,8 @@ final class StreamController {
             // Leave streaming immediately; the diagnostic may finish later (DelosStreamActivity.java:1700-1722).
             if let text = StreamText.termination(termination) { fail(text) }
             let ports = PortTest.ports(termination: termination)
-            guard ports != 0 else { return }
+            // The stream test may have started its next attempt already
+            guard ports != 0, isCurrent(id) else { return }
             let steps = self.steps
             Task { [weak self] in
                 let test = await steps.testPorts(ports)
@@ -549,7 +562,8 @@ final class StreamController {
             guard self.isCurrent(id), self.phase == .streaming, frames <= self.firstFrameBaseline else { return }
             DiagLog.e("Stream", "No video frame was shown \(StreamController.noFrameMs / 1000) s after the connection started")
             self.fail(StreamText.noVideoFrame())
-            self.endAttempt()
+            // The stream test may have started its next attempt already
+            if self.isCurrent(id) { self.endAttempt() }
         }
     }
 
@@ -626,6 +640,10 @@ final class StreamController {
     private func fail(_ text: ResultText) {
         // Once the player leaves or the app goes to the background, what the interrupted attempt throws is no failure
         guard !suspended, phase == .connecting || phase == .streaming else { return }
+        if let test, test.goesOn(afterFailure: text.details ?? text.title) {
+            reconnect()
+            return
+        }
         endPictureInPicture()
         stopPlaytime()
         stopStatistics()
@@ -1704,9 +1722,16 @@ final class StreamController {
         return endAttempt()
     }
 
-    /// Closes the stream for the background (``enteredBackground()``).
+    /// Closes the stream for the background (``enteredBackground()``), which also ends a stream test.
     @discardableResult
     private func suspend() -> Task<Void, Never>? {
+        test?.end(.background)
+        return close()
+    }
+
+    /// Closes the connection and shows the loader until ``resume()``; the game keeps running on the PC.
+    @discardableResult
+    private func close() -> Task<Void, Never>? {
         guard phase == .connecting || phase == .streaming, !suspended else { return nil }
         endPictureInPicture()
         stopStatistics()
@@ -1720,6 +1745,14 @@ final class StreamController {
         progress = 0
         negotiatedVideo = nil
         return endAttempt()
+    }
+
+    /// Resumes the same game on the PC with a new connection, launched once the closed one has stopped.
+    private func resume() {
+        suspended = false
+        if let brightnessChosen { brightness?.set(brightnessChosen) }
+        steps = makeSteps()
+        run()
     }
 
     /// The app is back: the same game is resumed on the PC with a new connection, launched once the closed one has
@@ -1739,10 +1772,33 @@ final class StreamController {
             focusGained()
             return
         }
-        suspended = false
-        if let brightnessChosen { brightness?.set(brightnessChosen) }
-        steps = makeSteps()
-        run()
+        resume()
+    }
+
+    // MARK: Stream test
+
+    /// The stream test's next phase: the connection is closed and made again, as the background and the return do.
+    private func reconnect() {
+        guard close() != nil else { return }
+        resume()
+    }
+
+    /// The picture is the player's: the test's phase begins, or the player hears that the test stopped meanwhile.
+    private func beginTestPhase() {
+        guard phase == .streaming, let test else { return }
+        if test.takeNotice() { toast?(L("stream_test_stopped"), .info, ToastTiming.streamLongMs) }
+        guard test.begin(video: negotiatedVideo, bitrateKbps: currentBitrateKbps, over: { [weak self] in self?.testPhaseOver() })
+        else { return }
+        toast?(L("stream_test_phase", Int32(test.index + 1), Int32(test.phases.count)), .info, ToastTiming.streamShortMs)
+    }
+
+    private func testPhaseOver() {
+        guard phase == .streaming, let test, test.active else { return }
+        if test.next() {
+            reconnect()
+        } else {
+            toast?(L("stream_test_finished"), .success, ToastTiming.streamLongMs)
+        }
     }
 
     // MARK: Console session park
@@ -1826,8 +1882,8 @@ final class StreamController {
     /// (``PictureInPictureVideo``); the screen sets it.
     var pictureInPictureEnabled = false
     /// The system may take the stream into its Picture in Picture window when the app leaves (AVKit's automatic start):
-    /// the stream runs (Android's `pipAutoEnter`: connected).
-    var pictureInPictureMayStart: Bool { pictureInPictureEnabled && phase == .streaming }
+    /// the stream runs (Android's `pipAutoEnter`: connected). Not during a stream test, whose phases cannot go on there.
+    var pictureInPictureMayStart: Bool { pictureInPictureEnabled && phase == .streaming && test?.active != true }
     /// The window shows the stream: Android's observer mode. Nothing reaches the PC, what was held came up there, the
     /// menu and the keyboards are closed, and the connection stays while the app is in the background.
     @ObservationIgnored private(set) var pictureInPictureShown = false
@@ -1991,6 +2047,7 @@ final class StreamController {
     func loaderEnded() {
         loader.ended()
         if phase == .streaming, !menuOpen, !pictureInPictureShown { input?.paused = false }
+        beginTestPhase()
     }
 
     /// One touch on the stream (``touches(_:_:area:time:)``).
