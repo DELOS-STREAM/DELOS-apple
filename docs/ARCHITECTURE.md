@@ -2177,7 +2177,9 @@ therefore runs outside SwiftUI, looking exactly as before:
 
 Aurora, Tide and Silk (a SwiftUI `Canvas`), the animated game background (`HeroLive`, whose frames tick anyway), reduced
 motion and a copy drawn inside a layer effect (the edge dissolve's mirror, the hint's lifted copy; a layer effect cannot
-draw a platform view) keep their `TimelineView`. With these three moved, the main thread in the library at rest went from
+draw a platform view and shows SwiftUI's yellow placeholder instead) keep their `TimelineView`. The welcome's shockwave is a layer effect
+over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which draws Contour and the shader backgrounds in SwiftUI
+(1.7.2 did not: its welcome was the placeholder). With these three moved, the main thread in the library at rest went from
 0 % to 76 % idle.
 
 ### The game background

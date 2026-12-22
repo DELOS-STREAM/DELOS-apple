@@ -11,11 +11,13 @@ struct ShellBackdrop: View {
     var animate = true
     /// What the interface test has switched off (``InterfaceTest/off``).
     var off: InterfaceTestEffect?
+    /// See ``Backdrop/inEffect``.
+    var inEffect = false
     @Environment(HomeArt.self) private var art
 
     var body: some View {
         Backdrop(appearance: appearance, hero: showsLibrary ? art.hero : nil, animate: animate && off != .artwork,
-                 stillHero: off == .artwork, stillAmbient: off == .ambient)
+                 stillHero: off == .artwork, stillAmbient: off == .ambient, inEffect: inEffect)
     }
 }
 
@@ -52,6 +54,9 @@ struct Backdrop: View {
     var animate = true
     /// The game background does not tilt, as with reduced motion; the animated background stands still.
     var stillHero = false, stillAmbient = false
+    /// The backdrop lies in a layer effect, which cannot draw a view of its own (it shows SwiftUI's yellow placeholder for it): every
+    /// background is then drawn in SwiftUI, as the Metal one would be.
+    var inEffect = false
     @Environment(\.delosColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(HomeArt.self) private var art
@@ -90,7 +95,7 @@ struct Backdrop: View {
 
     private func animated(gameColors: GameColors?, pending: Bool, heroActive: Bool) -> some View {
         let kind = appearance.background
-        if AmbientMetalBackground.draws(BackgroundStyle(kind)) {
+        if !inEffect, AmbientMetalBackground.draws(BackgroundStyle(kind)) {
             return AnyView(
                 AmbientMetalBackground(colors: colors, style: BackgroundStyle(kind), gameColors: gameColors, pending: pending,
                                        heroActive: heroActive, slow: systemReduceMotion, start: start, tints: tints,
@@ -131,9 +136,24 @@ struct Backdrop: View {
                 context.opacity = 1
                 CanvasBackgrounds.draw(kind, in: &context, p)
             }
-        case .contour, .shader:
-            // Drawn outside SwiftUI (``AmbientMetalBackground``)
-            EmptyView()
+        case .contour:
+            ZStack {
+                base(p).opacity(baseAlpha)
+                contour(p, unit: unit, size: size)
+            }
+        case let .shader(name):
+            let (c1, c2, c3) = p.lights
+            ZStack {
+                base(p).opacity(baseAlpha)
+                Rectangle()
+                    .colorEffect(
+                        ShaderLibrary.bundle(.module)[dynamicMember: name](
+                            .float(unit), .float2(p.w, p.h), .float(p.t),
+                            .color(c1.color), .color(c2.color), .color(c3.color), .float(p.glow)
+                        )
+                    )
+                    .blendMode(p.dark ? .plusLighter : .normal)
+            }
         }
     }
 
@@ -145,6 +165,31 @@ struct Backdrop: View {
 
     private func base(_ p: BackgroundParams) -> some View {
         LinearGradient(colors: baseColors(p), startPoint: .top, endPoint: .bottom)
+    }
+
+    private func contour(_ p: BackgroundParams, unit: Double, size: CGSize) -> some View {
+        let dark = p.dark
+        let lightness = dark ? 68.0 : 40.0
+        // The lowest level in the main color, the highest in the secondary one
+        let c1 = hsl(p.acc, 80 * p.s(p.acc), lightness)
+        let c2 = hsl(p.tint, 80 * p.s(p.tint), lightness)
+        let blend: BlendMode = dark ? .plusLighter : .normal
+        return ZStack {
+            // The glow under the lines
+            RadialGradient(
+                colors: [hsl(p.acc, 80 * p.sat1, dark ? 50 : 70, dark ? 0.14 : 0.2).color, hsl(p.acc, 80, 50, 0).color],
+                center: UnitPoint(x: 0.66, y: 0.5), startRadius: 0, endRadius: size.width * 0.55
+            )
+            .blendMode(blend)
+            Rectangle()
+                .colorEffect(
+                    ShaderLibrary.bundle(.module).delosContour(
+                        .float(unit), .float2(p.w, p.h), .float(p.t),
+                        .color(c1.color), .color(c2.color), .float(dark ? 1 : 0)
+                    )
+                )
+                .blendMode(blend)
+        }
     }
 }
 
