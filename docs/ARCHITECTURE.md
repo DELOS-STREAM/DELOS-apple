@@ -1368,7 +1368,11 @@ sound follows the system's output there.
 `VideoStatistics` has a separate mutex for scalar frame/byte/host-time counters read by the statistics sampler. The
 audio ring has no lock, so the audio render thread never waits for the decoder: one writer and one reader share
 preallocated storage, each moving its own atomic position (acquire/release), and the reader skips what is older than
-60 ms; a full ring (nothing reads) drops what does not fit.
+60 ms; a full ring (nothing reads) drops what does not fit. The 60 ms include the block the output is about to take, so the
+room for jitter is 60 ms less the output's block: `AudioJitterReplayTests` replay 5.1 packets with a 30 to 60 ms stall every
+4 s and hear nothing after the ring has filled with the 5 ms blocks the session asks for. An output that takes 11 ms or more at
+once hears gaps and drops at the stalls, and one that takes over 60 ms at once hears them in every block; which block an Apple
+TV's HDMI output takes is not measured (DELOS-apple#104).
 
 Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1 and Auto, as `PreferenceConfiguration` of DELOS for
 Android reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
@@ -1432,7 +1436,9 @@ whole lead. Blocks then follow one another; a block that would reach the rendere
 underrun) moves to the clock plus the lead, and a block more than the lead plus 60 ms ahead is dropped (a burst adds no
 lasting delay). More than two underruns within one second raise the lead by 20 ms, up to 400 ms (`System renderer lead
 raised to ...`). The renderer's own flush and output change notifications reset the clock so the lead fits the new
-output. The restarter's probe watches the clock instead of render callbacks; a failed or stalled renderer, or a media
+output. The engine has a line of its own every ten seconds while it renders, `Engine audio 10 s: ...` (`EngineAudioHealth`): the
+channels, the packets that arrived, the ring's underruns, stale and full drops, what it holds, the sound of one render
+callback (`block-ms`) and the session's I/O buffer. The restarter's probe watches the clock instead of render callbacks; a failed or stalled renderer, or a media
 services reset, builds a new one, and after three rebuilds in a stream the engine plays it instead. The statistics
 overlay shows the audio layout with "spatial" when the system spatializes it (Android `StatsMetric.AUDIO`), and an
 audio delay: the sound queued ahead of the output (the engine's ring plus the I/O buffer, or the system renderer's
