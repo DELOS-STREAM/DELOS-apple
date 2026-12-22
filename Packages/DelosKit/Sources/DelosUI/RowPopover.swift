@@ -27,11 +27,11 @@ struct PopoverGlass<S: CaretCard>: View {
             CaretCardGlass(shape: shape, tint: colors.surface3)
         }
         .overlay {
-            LinearGradient(stops: [
+            // Filled, not cut to the outline: a cut is a pass of its own at every frame
+            shape.fill(LinearGradient(stops: [
                 .init(color: colors.accent2.opacity(0.14).color, location: 0),
                 .init(color: .white.opacity(0), location: 0.52),
-            ], startPoint: .top, endPoint: .bottom)
-            .clipShape(shape)
+            ], startPoint: .top, endPoint: .bottom))
             .allowsHitTesting(false)
         }
         .overlay { shape.stroke(.white.opacity(0.11), lineWidth: stage.px(1)) }

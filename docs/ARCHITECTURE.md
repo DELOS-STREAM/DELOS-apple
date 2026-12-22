@@ -2126,8 +2126,41 @@ translucent fill stays only where glass is not wanted:
 The on-screen controls over the stream stay a flat tint: they are drawn in one `Canvas` that redraws with every touch over
 the live picture, and a glass pass per control there would cost frames while playing.
 
-Many glass surfaces side by side (the letter keys of the settings search) share one `GlassEffectContainer` (`GlassGroup`),
-so they sample the background once; glass is never animated by its blur, only by opacity, scale and offset.
+Many glass surfaces side by side (the letter keys of the settings search, the stream menu's tiles) share one
+`GlassEffectContainer` (`GlassGroup`), so they sample the background once; glass is never animated by its blur, only by opacity,
+scale and offset.
+
+### What the glass costs
+
+An interface test on an Apple TV 4K (2nd generation, A12, 4K output) drew the stream menu at 22.5 fps, and at 54.3 with glass and blur off
+(DELOS-apple#93). Its main thread was busy 85 % of the time at 47 % CPU: it mostly waited for a render server that was behind. At rest no
+glass view is evaluated again; the glass is drawn anew because the picture behind it moves, and each `glassEffect` captures and filters
+that picture on its own.
+
+- **One group, bare glass.** `GlassGroup` draws its glass over everything else in the container, scales no content with it and leaves out an
+  opacity inside it. So it holds only the glass: tints, icons and texts lie over it, shadows under it, and tiles fade through a mask on the
+  group (`DockPlates`, which follows the tiles' focus and press through a preference). The search's keys report their places
+  (`groupedGlass`, `glassGroupHost`). iPhone and iPad keep a glass per element (`GlassDetail.grouped`): theirs reacts to the touch on it.
+- **No `shadow` around glass, none over a moving picture.** The render server blurs such a shadow again at every frame. `StillShadow` is a
+  picture made once and shared by all tiles; `stillShadow(key:…)` does the same for a text whose color changes. A text that changes with
+  the focus (the dock's caption) keeps the plain shadow: drawing a texture anew waits on the main thread.
+- **Fill an outline, do not clip to it**: a gradient cut by `clipShape` to a card with a caret is a pass of its own at every frame.
+
+GPU time per rendered frame in the Apple TV simulator (4K, an M6 Mac shared with other work; only the relation says something):
+
+| Screen at rest, the picture moving | Glass passes | Before | Now | Plates |
+|---|---|---|---|---|
+| Stream menu | 9 → 1 | 5.9 ms | 2.6 ms | 2.2 ms |
+| Stream menu with a page open | 10 → 2 | 6.0 ms | 3.4 ms | 2.5 ms |
+
+The settings search went from 57 glass passes to 6.
+
+**Plates on an A12 or older.** The Apple TVs up to the A12 (Apple TV 4K 2nd generation, Apple TV 4K, Apple TV HD) draw every glass surface as a
+plate without blur: `GlassPlate`, the surface's tint and the light of the glass's edge. `GlassDetail.plates` decides it once from the chip's
+name; nothing else asks for the chip. A large plate is at least 84 % opaque so its text reads over a sharp picture, and over the stream's
+video plates are near the scrim's dark, as the glass is there. The blur of the stream behind its menu and of the screen under a dialog
+stay. Newer Apple TVs, iPhone, iPad and the Mac draw Liquid Glass. `-DelosGlass plate` shows the plates in any debug build. What this gives on
+an A12 itself has not been measured yet: the interface test's `look` line says `glass=plate` there.
 
 `tools/ui/check_glass.py` (run by `tools/test.sh`) flags every line of `DelosUI` that fills a shape or a background with a
 translucent color (`.opacity(…)`, an `opacity:` or `alpha:` component, a material, the `surface`, `surface2`, `surface3` and
@@ -3261,7 +3294,7 @@ into the log only, `GpuFitStore` keeps what it had.
 `grep "\[interface test\]"` finds all of it. A run stays under 25 KB with its times and tags (`InterfaceTestLog.limit`), so it fits into the
 128 KiB of a report beside a stream test's lines. First come `start` (version, build, model, system, chip), `output` (the screen's mode, the
 window, `drawn_at` the interface's scale, the interface's frame rate, Low Power Mode, heat), `look` (the profile's appearance, `glass=liquid` or
-`plate` before system 26, `lite_look`, the video renderer choice) and `library` (its size), then a line for every part of a step:
+`plate` before system 26 and on an Apple TV up to the A12, `lite_look`, the video renderer choice) and `library` (its size), then a line for every part of a step:
 
     step=settings.open | cold s=1.2 fps=26.7 low1=2.3 max=440ms hitch=9/671ms(553.6ms/s) app=4/310ms first=447ms end=1355ms busy=76% block=265ms cpu=89% mem=147MB bg_gpu=0.07ms long=2 at=462ms screen=home>settings main=401ms list(46rows) | warm s=2.4 ...
 

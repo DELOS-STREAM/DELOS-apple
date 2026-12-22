@@ -16,11 +16,13 @@ import UniformTypeIdentifiers
 ///                                       debuginfo (Debug info above Settings and the library),
 ///                                       pssettings (a PS5's settings, opened from the start screen as the console's menu does),
 ///                                       phonekey (Enter from phone: the SteamGridDB key by QR code),
-///                                       reportcode, reportcode:log (a report's draft, a sent log for the phone, with a made-up link)
+///                                       reportcode, reportcode:log (a report's draft, a sent log for the phone, with a made-up link),
+///                                       streampreview (the interface test's stream menu over its moving picture, ``StreamMenuPreview``)
 ///   -DelosStatsPreview compact|full     with the stats screen: offline warning/error figures, without a host connection
 ///   -DelosDemoCommands "w1 menu w1 down accept"   commands routed like a controller's: up down left right accept back menu options toast prevtab nexttab, w<seconds>;
 ///                                       over a stream: streammenu (opens or closes the stream menu, as a controller's Home tap; then
 ///                                       the directions, accept and back drive the dock, its pages and Quit game);
+///                                       over streampreview: streammenu too, and streampage (opens or closes the Statistics page);
 ///                                       every command waits until something can take it (the library loaded, no PC being woken);
 ///                                       input kinds: touch (a finger begins a touch, through the window's probe), click (the pointer's), pad (a controller's button);
 ///                                       rightclick (a secondary click at the middle of the focused item, through the router's pointer entry);
@@ -157,6 +159,11 @@ enum DemoHarness {
         case "home": navigator.openHome(hostID: hostID)
         // Home of the offline PC (its message; Android `preview_screen home --es preview_state offline`)
         case "homeoffline": navigator.openHome(hostID: "demo-pc-2")
+        // The interface test's stream menu, without a stream (commands streammenu, streampage)
+        case "streampreview":
+            navigator.openHome(hostID: hostID)
+            actions.interfaceTest.demoStreamMenu()
+            navigator.push(.streamMenuPreview)
         case "devices": navigator.openHome(hostID: hostID); navigator.openFromNavigation(.devices, focus: actions.devicesFocus())
         // The device benchmark (with -DelosBenchmarkCannot YES: the page of a device that cannot run it)
         case "benchmark": navigator.openHome(hostID: hostID); navigator.push(.deviceBenchmark)
@@ -318,6 +325,14 @@ enum DemoHarness {
     /// Remote's menu command does there, the same ``StreamController/openMenu()`` a controller's Home tap calls. True when
     /// [name] was one.
     @MainActor static func streamMenu(_ name: String, navigator: Navigator, router: ShellRouter) -> Bool {
+        if let preview = router.actions.interfaceTest.streamMenu, navigator.current == .streamMenuPreview {
+            switch name {
+            case "streammenu": preview.setOpen(!preview.open)
+            case "streampage": preview.setPage(!preview.controller.menu.isOpen)
+            default: return false
+            }
+            return true
+        }
         guard name == "streammenu" else { return false }
         if case .stream = navigator.current { router.route(.options, repeatCount: 0, fromRemote: true) }
         return true

@@ -492,6 +492,7 @@ struct SettingsSearchView: View {
             }
             if besideSpace && fit.spaceRow { wideSpaceKey(size: fit.key) }
         }
+        .glassGroupHost(Self.keyShape(stage))
     }
 
     private func wideSpaceKey(size: Double) -> some View {
@@ -554,6 +555,7 @@ struct SettingsSearchView: View {
                             }
                         }
                     }
+                    .glassGroupHost(Self.keyShape(stage))
                     .padding(.horizontal, stage.px(LetterPicker.compactEdge))
                     .padding(.vertical, stage.px(LetterPicker.compactRingRoom))
                 }
@@ -594,7 +596,8 @@ struct SettingsSearchView: View {
                 .foregroundStyle((focused ? colors.accent : colors.text).color)
                 .lineLimit(1)
                 .frame(width: stage.px(size), height: stage.px(size))
-                .background(keyFace(focused, ring: hosted ? LetterPicker.compactRing : LetterPicker.ring))
+                .groupedGlass(Self.keyShape(stage), tint: focused ? colors.surface2 : colors.surface)
+                .overlay(keyRing(focused, ring: hosted ? LetterPicker.compactRing : LetterPicker.ring))
         }
     }
 
@@ -605,18 +608,19 @@ struct SettingsSearchView: View {
             .lineLimit(1)
             .padding(.horizontal, stage.px(LetterPicker.widePadding))
             .frame(minWidth: stage.px(size), minHeight: stage.px(size), maxHeight: stage.px(size))
-            .background(keyFace(focused, ring: ring))
+            .groupedGlass(Self.keyShape(stage), tint: focused ? colors.surface2 : colors.surface)
+            .overlay(keyRing(focused, ring: ring))
     }
 
-    /// A key of the dense grid (``LetterPicker``): its plate, and when focused its ring in the main color inside its edge; it
-    /// neither grows nor glows, so nothing of the focus reaches the next key.
-    private func keyFace(_ focused: Bool, ring: Double) -> some View {
-        let shape = RoundedRectangle(cornerRadius: stage.px(18))
-        return GlassShape(shape, tint: focused ? colors.surface2 : colors.surface)
-            .overlay(
-                shape.strokeBorder(colors.accent.color, lineWidth: stage.px(ring))
-                    .opacity(focused ? 1 : 0)
-                    .animation(.focusRing(focused: focused), value: focused))
+    /// The plate of a key; the picker's keys share one ``GlassGroup`` (``View/glassGroupHost(_:)``).
+    private static func keyShape(_ stage: Stage) -> RoundedRectangle { RoundedRectangle(cornerRadius: stage.px(18)) }
+
+    /// A focused key of the dense grid (``LetterPicker``) has its ring in the main color inside its edge; it neither grows nor glows, so
+    /// nothing of the focus reaches the next key.
+    private func keyRing(_ focused: Bool, ring: Double) -> some View {
+        Self.keyShape(stage).strokeBorder(colors.accent.color, lineWidth: stage.px(ring))
+            .opacity(focused ? 1 : 0)
+            .animation(.focusRing(focused: focused), value: focused)
     }
 
     private func circle(_ icon: String, focused: Bool, size: Double) -> some View {
