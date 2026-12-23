@@ -1,5 +1,7 @@
+import CoreText
 import DelosData
 import SwiftUI
+import Synchronization
 #if os(iOS)
 import CoreHaptics
 import UIKit
@@ -43,6 +45,15 @@ struct OscStyle {
         g.fill(shape, with: .color(pressed ? Self.c(accent, Self.pressedAlpha(opacity)) : Self.c(Self.glass, Self.glassAlpha * opacity)))
         g.stroke(shape, with: .color(pressed ? Self.c(accent, Self.pressedAlpha(opacity)) : Self.c(Self.white, Self.lineAlpha * opacity)), lineWidth: s)
         guard let label, !label.isEmpty else { return }
+        if let glyph = Self.glyph(label) {
+            // The icon fitted inside: on a round button about the size of its letters, in a pill about half of its height
+            let target = round ? min(rect.width, rect.height) * 0.36 : rect.height * 0.56
+            let k = min(target / max(glyph.bounds.height, 0.001), (round ? target : rect.width * 0.7) / max(glyph.bounds.width, 0.001))
+            let place = CGAffineTransform(translationX: rect.midX, y: rect.midY).scaledBy(x: k, y: -k)
+                .translatedBy(x: -glyph.bounds.midX, y: -glyph.bounds.midY)
+            g.fill(glyph.path.applying(place), with: .color(pressed ? Self.c(onAccent, Self.pressedAlpha(opacity)) : Self.c(Self.white, 0.92 * opacity)))
+            return
+        }
         // Letters about a third of a circle; longer labels smaller, fitted to the pill's width
         var size = round || label.count <= 2 ? min(rect.width, rect.height) * 0.32 : rect.height * 0.26
         let color = pressed ? Self.c(onAccent, Self.pressedAlpha(opacity)) : Self.c(Self.white, 0.92 * opacity)
@@ -53,6 +64,38 @@ struct OscStyle {
         let fit = rect.width * 0.64
         if measured > fit { size *= fit / measured }
         g.draw(text(size), at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center)
+    }
+
+    /// The outline of [label] when it is one icon of the icon font (a private-use character), in a font of one point.
+    private static func glyph(_ label: String) -> (path: Path, bounds: CGRect)? {
+        guard label.count == 1, let scalar = label.unicodeScalars.first, (0xE000...0xF8FF).contains(scalar.value) else { return nil }
+        if let known = glyphs.withLock({ $0[label] }) { return known }
+        let font = CTFontCreateWithName("Phosphor" as CFString, 1, nil)
+        var character = UniChar(scalar.value), glyph = CGGlyph()
+        guard CTFontGetGlyphsForCharacters(font, &character, &glyph, 1), let outline = CTFontCreatePathForGlyph(font, glyph, nil) else { return nil }
+        let made = (path: Path(outline), bounds: outline.boundingBoxOfPath)
+        glyphs.withLock { $0[label] = made }
+        return made
+    }
+
+    private static let glyphs = Mutex<[String: (path: Path, bounds: CGRect)]>([:])
+
+    /// The arrow of a round direction button of [radius], pointing to ([dx], [dy]); the drawing starts at the button's corner.
+    func arrow(_ g: inout GraphicsContext, radius: CGFloat, dx: CGFloat, dy: CGFloat, pressed: Bool, opacity: Double) {
+        let tip = radius * 0.42, back = radius * 0.26
+        var path = Path()
+        path.move(to: CGPoint(x: radius + dx * tip, y: radius + dy * tip))
+        path.addLine(to: CGPoint(x: radius - dx * back - dy * tip, y: radius - dy * back - dx * tip))
+        path.addLine(to: CGPoint(x: radius - dx * back + dy * tip, y: radius - dy * back + dx * tip))
+        path.closeSubpath()
+        g.fill(path, with: .color(pressed ? Self.c(onAccent, Self.pressedAlpha(opacity)) : Self.c(Self.white, 0.85 * opacity)))
+    }
+
+    /// The ring around a round button that stays down by itself (DELOS Geranos).
+    func latch(_ g: inout GraphicsContext, center: CGPoint, radius: CGFloat, opacity: Double) {
+        let r = radius + stroke * 4
+        g.stroke(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)),
+                 with: .color(Self.c(accent, Self.pressedAlpha(opacity))), lineWidth: stroke * 2)
     }
 
     /// The D-pad: a cross of four arms, the pressed ones (one or two) filled with the main colour, a chevron in each arm.

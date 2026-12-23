@@ -332,6 +332,58 @@ enum SettingsCatalog {
                 id: "checkbox_enable_pip", tab: .display, category: "category_ui_settings", section: L("category_ui_settings"), icon: Symbols.pictureInPicture,
                 label: L("title_checkbox_enable_pip"), help: L("help_checkbox_enable_pip"), kind: .toggle),
             CatalogSpec(
+                id: "checkbox_geranos", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.delosGeranos,
+                label: L("title_checkbox_geranos"), help: L("help_checkbox_geranos"), kind: .toggle),
+            CatalogSpec(
+                id: "list_geranos_layout", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosLayout,
+                label: L("title_list_geranos_layout"), help: L("help_list_geranos_layout"), kind: .choice([
+                CatalogChoice(value: "clean", label: L("geranos_layout_clean"), help: L("help_list_geranos_layout_clean")),
+                CatalogChoice(value: "action", label: L("geranos_layout_action"), help: L("help_list_geranos_layout_action")),
+                CatalogChoice(value: "gamepad", label: L("geranos_layout_gamepad"), help: L("help_list_geranos_layout_gamepad")),
+            ])),
+            CatalogSpec(
+                id: "list_geranos_pins", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosPins,
+                label: L("title_list_geranos_pins"), help: L("help_list_geranos_pins"), kind: .choice([
+                CatalogChoice(value: "none", label: L("geranos_pins_none"), help: L("help_list_geranos_pins_none")),
+                CatalogChoice(value: "shoulders", label: L("geranos_pins_shoulders"), help: L("help_list_geranos_pins_shoulders")),
+                CatalogChoice(value: "dpad", label: L("geranos_pins_dpad"), help: L("help_list_geranos_pins_dpad")),
+                CatalogChoice(value: "both", label: L("geranos_pins_both"), help: L("help_list_geranos_pins_both")),
+            ])),
+            CatalogSpec(
+                id: "list_geranos_main", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosMain,
+                label: L("title_list_geranos_main"), help: L("help_list_geranos_main"), kind: .choice([
+                CatalogChoice(value: "a", label: L("geranos_main_a"), help: L("help_list_geranos_main_a")),
+                CatalogChoice(value: "x", label: L("geranos_main_x"), help: L("help_list_geranos_main_x")),
+                CatalogChoice(value: "rt", label: L("geranos_main_rt"), help: L("help_list_geranos_main_rt")),
+            ])),
+            CatalogSpec(
+                id: "list_geranos_camera", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosCamera,
+                label: L("title_list_geranos_camera"), help: L("help_list_geranos_camera"), kind: .choice([
+                CatalogChoice(value: "stick", label: L("geranos_camera_stick"), help: L("help_list_geranos_camera_stick")),
+                CatalogChoice(value: "mouse", label: L("geranos_camera_mouse"), help: L("help_list_geranos_camera_mouse")),
+            ])),
+            CatalogSpec(
+                id: "seekbar_geranos_sensitivity", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosSensitivity,
+                label: L("title_seekbar_geranos_sensitivity"), help: L("help_seekbar_geranos_sensitivity"), kind: .slider(range: 40...250, step: 10, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity")))),
+            CatalogSpec(
+                id: "checkbox_geranos_invert", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosInvert,
+                label: L("title_checkbox_geranos_invert"), help: L("help_checkbox_geranos_invert"), kind: .toggle),
+            CatalogSpec(
+                id: "seekbar_geranos_dead_zone", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosDeadZone,
+                label: L("title_seekbar_geranos_dead_zone"), help: L("help_seekbar_geranos_dead_zone"), kind: .slider(range: 0...40, step: 1, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity")))),
+            CatalogSpec(
+                id: "seekbar_geranos_size", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosSize,
+                label: L("title_seekbar_geranos_size"), help: L("help_seekbar_geranos_size"), kind: .slider(range: 80...130, step: 5, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity")))),
+            CatalogSpec(
+                id: "seekbar_geranos_opacity", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.opacity,
+                label: L("title_seekbar_geranos_opacity"), help: L("help_seekbar_geranos_opacity"), kind: .slider(range: 0...100, step: 5, divisor: 1, unit: CatalogSpec.unit(L("suffix_osc_opacity")))),
+            CatalogSpec(
+                id: "checkbox_geranos_toggle", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosToggles,
+                label: L("title_checkbox_geranos_toggle"), help: L("help_checkbox_geranos_toggle"), kind: .toggle),
+            CatalogSpec(
+                id: "checkbox_geranos_haptics", tab: .controls, category: "category_onscreen_controls", section: L("subtitle_geranos"), icon: Symbols.geranosHaptics,
+                label: L("title_checkbox_geranos_haptics"), help: L("help_checkbox_geranos_haptics"), kind: .toggle),
+            CatalogSpec(
                 id: "checkbox_show_onscreen_controls", tab: .controls, category: "category_onscreen_controls", section: L("category_on_screen_controls_settings"), icon: Symbols.joystick,
                 label: L("title_checkbox_show_onscreen_controls"), help: L("help_checkbox_show_onscreen_controls"), kind: .toggle),
             CatalogSpec(

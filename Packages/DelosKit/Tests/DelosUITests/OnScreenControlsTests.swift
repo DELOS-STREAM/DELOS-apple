@@ -2,6 +2,7 @@ import DelosCore
 import DelosData
 import DelosInput
 import Foundation
+import SwiftUI
 import Testing
 @testable import DelosUI
 
@@ -630,5 +631,62 @@ private final class OscSink: StreamInputSink, @unchecked Sendable {
         controller.touch(6, .began, at: CGPoint(x: 960, y: 300), area: .init(width: 1920, height: 1080), time: 1)
         controller.touch(6, .ended, at: CGPoint(x: 960, y: 300), area: .init(width: 1920, height: 1080), time: 1.05)
         #expect(steps.sink.touches == 2, "back in play the tap goes down and up")
+    }
+
+    /// A stream with DELOS Geranos on, one point of the surface a tenth of a millimetre.
+    private func geranos() async -> (StreamController, OscSteps, GeranosControls) {
+        var values = StreamSettings()
+        values.set(.geranos, .bool(true))
+        let geranos = GeranosControls(values: values)
+        geranos.layOut(size: CGSize(width: 1500, height: 700), insets: EdgeInsets(), mmPerPoint: 0.1)
+        let steps = OscSteps()
+        let controller = StreamController(
+            onScreenControls: OnScreenControls(options: OscOptions(), enabled: false, followsGamepad: false), geranos: geranos) { steps }
+        controller.start(display: DisplayInfo(pixelWidth: 1500, pixelHeight: 700, maxFramesPerSecond: 60))
+        for _ in 0..<500 where controller.phase != .streaming { try? await Task.sleep(for: .milliseconds(2)) }
+        controller.loaderEnded()
+        return (controller, steps, geranos)
+    }
+
+    @Test func geranosTakesEveryFingerAndTheMenusSwipeLetsItGo() async throws {
+        let (controller, steps, geranos) = await geranos()
+        let area = StreamController.TouchArea(width: 1500, height: 700)
+        // The stick appears under a finger on the left; nothing of it is a touch for the PC
+        controller.touch(1, .began, at: CGPoint(x: 300, y: 400), area: area, time: 0)
+        controller.touch(1, .moved, at: CGPoint(x: 300, y: 300), area: area, time: 0.01)
+        let last = try #require(steps.sink.controllers.last)
+        #expect(last.number == 0 && last.mask == 1 && last.state.leftStickY > 30000 && steps.sink.touches == 0)
+        // With a thumb on the stick a second finger's swipe up is the game's
+        func swipe(_ id: Int, x: Double, at time: Double) {
+            controller.touch(id, .began, at: CGPoint(x: x, y: 640), area: area, time: time)
+            for i in 1...10 { controller.touch(id, .moved, at: CGPoint(x: x, y: 640 - Double(i) * 12), area: area, time: time + Double(i) * 0.01) }
+        }
+        swipe(2, x: 800, at: 0.02)
+        #expect(!controller.menuOpen)
+        controller.touch(2, .ended, at: CGPoint(x: 800, y: 520), area: area, time: 0.2)
+        controller.touch(1, .ended, at: CGPoint(x: 300, y: 300), area: area, time: 0.2)
+        // One finger's swipe up from the band above the bottom edge opens the menu, and what it held comes to rest
+        swipe(3, x: 300, at: 1)
+        #expect(controller.menuOpen && geranos.state == ControllerState())
+        #expect(steps.sink.controllers.last?.state == ControllerState())
+    }
+
+    @Test func theTouchPageChangesGeranosAtOnceAndKeepsIt() async throws {
+        let (controller, steps, geranos) = await geranos()
+        var kept: [SettingKey: StoredSetting] = [:]
+        controller.saveMenuSettings = { kept.merge($0) { _, new in new } }
+        func row(_ key: SettingKey) -> StreamMenuRow? {
+            guard case let .rows(rows) = controller.menuContent(.touch) else { return nil }
+            return rows.first { $0.id == key.rawValue }
+        }
+        guard case let .rows(more) = controller.menuContent(.category(.input)) else { Issue.record("Input has rows"); return }
+        #expect(!more.contains { $0.id == MenuRowID.onScreenOpacity.rawValue }, "the free controls' rows are away")
+        try #require(row(.geranosLayout)).step?(-1)
+        #expect(geranos.settings.kind == .gamepad && kept[.geranosLayout] == .text("gamepad") && row(.geranosCamera) == nil)
+        try #require(row(.geranosSize)).set?(120)
+        #expect(geranos.settings.size == 1.2 && kept[.geranosSize] == .int(120))
+        try #require(row(.geranos)).activate()
+        #expect(!controller.touchControlsOn && kept[.geranos] == .bool(false) && row(.geranosLayout) == nil)
+        #expect(steps.sink.controllers.last?.mask == 0, "controller 0 left the PC's mask")
     }
 }

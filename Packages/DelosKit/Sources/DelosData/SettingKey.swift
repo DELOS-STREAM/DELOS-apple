@@ -91,6 +91,19 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
     case disableWarnings = "checkbox_disable_warnings"
     case rememberZoomPan = "checkbox_remember_zoom_pan"
     case enablePip = "checkbox_enable_pip"
+    /// DELOS Geranos, the touch controls (`GeranosPrefs` of DELOS for Android): the switch and its own rows.
+    case geranos = "checkbox_geranos"
+    case geranosLayout = "list_geranos_layout"
+    case geranosPins = "list_geranos_pins"
+    case geranosMain = "list_geranos_main"
+    case geranosCamera = "list_geranos_camera"
+    case geranosSensitivity = "seekbar_geranos_sensitivity"
+    case geranosInvert = "checkbox_geranos_invert"
+    case geranosDeadZone = "seekbar_geranos_dead_zone"
+    case geranosSize = "seekbar_geranos_size"
+    case geranosOpacity = "seekbar_geranos_opacity"
+    case geranosToggles = "checkbox_geranos_toggle"
+    case geranosHaptics = "checkbox_geranos_haptics"
     case showOnscreenControls = "checkbox_show_onscreen_controls"
     case hideOscWhenHasGamepad = "checkbox_hide_osc_when_has_gamepad"
     case vibrateOsc = "checkbox_vibrate_osc"
@@ -191,6 +204,15 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .disableWarnings: .bool(false)
         case .rememberZoomPan: .bool(false)
         case .enablePip: .bool(false)
+        case .geranos, .geranosInvert: .bool(false)
+        case .geranosToggles, .geranosHaptics: .bool(true)
+        case .geranosLayout: .text("clean")
+        case .geranosPins: .text("none")
+        case .geranosMain: .text("a")
+        case .geranosCamera: .text("stick")
+        case .geranosSensitivity, .geranosSize: .int(100)
+        case .geranosDeadZone: .int(25)
+        case .geranosOpacity: .int(75)
         case .showOnscreenControls: .bool(false)
         case .hideOscWhenHasGamepad: .bool(true)
         case .vibrateOsc: .bool(true)
@@ -236,6 +258,10 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .keyboardOpacity: 0...100
         case .onscreenKeyboardHeight: 150...400
         case .onscreenKeyboardWidth: 150...1000
+        case .geranosSensitivity: 40...250
+        case .geranosDeadZone: 0...40
+        case .geranosSize: 80...130
+        case .geranosOpacity: 0...100
         case .oscOpacity: 0...100
         case .statsSize: StatsSize.min...StatsSize.max
         case .freeAnalogStickOpacity: 0...100
@@ -264,6 +290,10 @@ public enum SettingKey: String, CaseIterable, Codable, Sendable {
         case .pyroWaveChroma: ["420", "444"]
         case .analogScrolling: ["none", "right", "left"]
         case .touchMode: ["0", "1", "2", "3", "4", "5"]
+        case .geranosLayout: ["clean", "action", "gamepad"]
+        case .geranosPins: ["none", "shoulders", "dpad", "both"]
+        case .geranosMain: ["a", "x", "rt"]
+        case .geranosCamera: ["stick", "mouse"]
         case .onscreenKeyboardAlignMode: ["left", "center", "right"]
         case .statsPosition: ["TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT"]
         case .ambientStyle: ["blur", "glow"]

@@ -13171,6 +13171,7 @@
       }
     },
     "debug_interface_test_description": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -13235,6 +13236,7 @@
       }
     },
     "debug_interface_test_finished": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -13299,6 +13301,7 @@
       }
     },
     "debug_interface_test_label": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -13363,6 +13366,7 @@
       }
     },
     "debug_interface_test_no_log": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -13427,6 +13431,7 @@
       }
     },
     "debug_interface_test_stopped": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -21795,6 +21800,7 @@
       }
     },
     "debug_video_renderer_automatic": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -21859,6 +21865,7 @@
       }
     },
     "debug_video_renderer_help": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -21923,6 +21930,7 @@
       }
     },
     "debug_video_renderer_label": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -21987,6 +21995,7 @@
       }
     },
     "debug_video_renderer_layer": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -22051,6 +22060,7 @@
       }
     },
     "debug_video_renderer_metal": {
+      "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
@@ -39718,6 +39728,786 @@
         }
       }
     },
+    "geranos_camera_mouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Myš"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouse"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ratón"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Souris"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マウス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마우스"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouse"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Миша"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鼠标"
+          }
+        }
+      }
+    },
+    "geranos_camera_stick": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pravý stick"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechter Stick"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right stick"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stick derecho"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stick droit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右スティック"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오른쪽 스틱"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analógico direito"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правий стік"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右摇杆"
+          }
+        }
+      }
+    },
+    "geranos_layout_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Všechna tlačítka"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Tasten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All buttons"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los botones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les boutons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのボタン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 버튼"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os botões"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усі кнопки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有按键"
+          }
+        }
+      }
+    },
+    "geranos_layout_clean": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Čisté"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clean"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Épuré"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すっきり"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "깔끔하게"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чисте"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简洁"
+          }
+        }
+      }
+    },
+    "geranos_layout_gamepad": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jako gamepad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie ein Gamepad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Like a gamepad"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como un mando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comme une manette"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントローラー風"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드처럼"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como um controle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як контролер"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "类似手柄"
+          }
+        }
+      }
+    },
+    "geranos_main_a": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A (skok)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A (Springen)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A (jump)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A (salto)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A (saut)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A（ジャンプ）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A (점프)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A (pulo)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A (стрибок)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A（跳跃）"
+          }
+        }
+      }
+    },
+    "geranos_main_rt": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT (střelba)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT (Feuern)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT (fire)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT (disparo)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT (tir)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT（射撃）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT (사격)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT (tiro)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT (стрільба)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT（射击）"
+          }
+        }
+      }
+    },
+    "geranos_main_x": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X (útok)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X (Angriff)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X (attack)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X (ataque)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X (attaque)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X（攻撃）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X (공격)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X (ataque)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X (атака)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X（攻击）"
+          }
+        }
+      }
+    },
+    "geranos_pins_both": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB a křížek"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB und Steuerkreuz"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB and D-pad"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB y cruceta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB et croix"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB、RB と十字キー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB 및 방향 패드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB e direcional"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB та хрестовина"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB、RB 和方向键"
+          }
+        }
+      }
+    },
+    "geranos_pins_dpad": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Křížek"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steuerkreuz"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D-pad"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cruceta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Croix"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "十字キー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방향 패드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direcional"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хрестовина"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方向键"
+          }
+        }
+      }
+    },
+    "geranos_pins_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Žádná"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguno"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "없음"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жодна"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无"
+          }
+        }
+      }
+    },
+    "geranos_pins_shoulders": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB a RB"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB und RB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB and RB"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB y RB"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB et RB"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB と RB"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB와 RB"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB e RB"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB та RB"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB 和 RB"
+          }
+        }
+      }
+    },
     "get_clipboard_failed": {
       "extractionState": "manual",
       "localizations": {
@@ -41859,6 +42649,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "始终将手柄触控板转换为电脑鼠标移动。关闭后，若电脑和游戏支持，将发送原生触控板输入。"
+          }
+        }
+      }
+    },
+    "help_checkbox_geranos": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nové dotykové ovládání pro hraní na telefonu nebo tabletu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Nahrazuje gamepad na obrazovce a schová se, když je připojený skutečný gamepad."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Touch-Steuerung zum Spielen auf dem Telefon oder Tablet. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Sie ersetzen die Bildschirmsteuerung und werden ausgeblendet, solange ein Controller angeschlossen ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New touch controls made for playing on a phone or a tablet. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. They replace the on-screen gamepad and hide while a controller is connected."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevos controles táctiles para jugar en el teléfono o en una tablet. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. Reemplazan al mando en pantalla y se ocultan mientras hay un mando conectado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelles commandes tactiles pour jouer sur un téléphone ou une tablette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Elles remplacent la manette à l’écran et se masquent tant qu’une manette est connectée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンやタブレットでのプレイ向けの新しいタッチコントロールです。スティックは左の親指の下に現れ、右側をスワイプするとカメラが回ります。ボタンの上をスワイプしてもボタンは押されません。画面上のコントローラーを置き換え、コントローラーを接続している間は隠れます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대폰이나 태블릿에서 플레이하기 위한 새로운 터치 컨트롤이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 화면 게임패드를 대신하며, 컨트롤러가 연결되어 있는 동안 숨겨져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novos controles por toque para jogar no celular ou em um tablet. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. Eles substituem o controle na tela e ficam ocultos enquanto um controle está conectado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нове сенсорне керування для гри на телефоні чи планшеті. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Воно замінює екранний контролер і ховається, доки підключено контролер."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专为在手机或平板上游玩打造的全新触摸控制。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。它们取代屏幕手柄，并在连接控制器时隐藏。"
+          }
+        }
+      }
+    },
+    "help_checkbox_geranos_haptics": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Krátké ťuknutí, když zmáčkneš tlačítko na obrazovce."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein kurzes Vibrieren, wenn du eine Taste auf dem Bildschirm drückst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A short tick when you press a button on the screen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una vibración corta cuando pulsas un botón en la pantalla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une brève vibration quand tu appuies sur un bouton à l’écran."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面のボタンを押すと短く振動します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면의 버튼을 누르면 짧게 진동해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma vibração curta quando você pressiona um botão na tela."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коротка вібрація, коли ти натискаєш кнопку на екрані."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下屏幕上的按键时会短促震动。"
+          }
+        }
+      }
+    },
+    "help_checkbox_geranos_invert": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tah nahoru se podívá dolů a tah dolů nahoru."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Wisch nach oben blickt nach unten und ein Wisch nach unten blickt nach oben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A swipe up looks down and a swipe down looks up."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un deslizamiento hacia arriba mira abajo y un deslizamiento hacia abajo mira arriba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un glissement vers le haut regarde en bas et un glissement vers le bas regarde en haut."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上にスワイプすると下を向き、下にスワイプすると上を向きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위로 스와이프하면 아래를 보고, 아래로 스와이프하면 위를 봐요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um deslize para cima olha para baixo e um deslize para baixo olha para cima."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свайп вгору дивиться вниз, а свайп униз дивиться вгору."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向上滑动看向下方，向下滑动看向上方。"
+          }
+        }
+      }
+    },
+    "help_checkbox_geranos_toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po klepnutí zůstane tlačítko zmáčknuté, dokud na něj neklepneš znovu, takže můžeš mířit a přitom otáčet kamerou. Podržení funguje jako obvykle. Platí v rozloženích Čisté a Všechna tlačítka."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Tippen hält die Taste so lange gedrückt, bis du erneut darauf tippst, sodass du zielen und dabei die Kamera drehen kannst. Halten funktioniert wie gewohnt. Gilt in den Layouts Schlicht und Alle Tasten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tap keeps the button down until you tap it again, so you can aim and still turn the camera. Holding it works as usual. In the Clean and All buttons layouts."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un toque mantiene el botón presionado hasta que lo tocas de nuevo, así puedes apuntar y girar la cámara a la vez. Mantenerlo funciona como siempre. En las distribuciones Limpio y Todos los botones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un appui maintient le bouton enfoncé jusqu’au prochain appui, tu peux donc viser tout en tournant la caméra. Le maintien fonctionne comme d’habitude. Dans les dispositions Épuré et Tous les boutons."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タップすると、もう一度タップするまでボタンが押されたままになり、照準を合わせながらカメラを回せます。長押しはいつものように動きます。すっきりとすべてのボタンのレイアウトで使えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "탭하면 다시 탭할 때까지 버튼이 눌린 상태로 유지되어, 조준하면서 카메라를 돌릴 수 있어요. 길게 누르기는 평소처럼 작동해요. 깔끔한 레이아웃과 모든 버튼 레이아웃에서 사용해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um toque mantém o botão pressionado até você tocar de novo, então dá para mirar e girar a câmera ao mesmo tempo. Segurar funciona como sempre. Nos layouts Limpo e Todos os botões."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дотик утримує кнопку натиснутою, доки ти не торкнешся її знову, тож можна прицілюватися й одночас повертати камеру. Утримання працює як завжди. У розташуваннях Чисте та Усі кнопки."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按后按键会保持按下状态，直到再次点按，因此你可以在瞄准的同时转动视角。按住则像往常一样工作。适用于简洁和所有按键布局。"
           }
         }
       }
@@ -45824,6 +46874,1046 @@
           "stringUnit": {
             "state": "translated",
             "value": "每个游戏帧三个中间帧：30 → 120 fps。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_camera": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co hra dostane, když táhneš prstem po pravé straně."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was ein Wisch auf der rechten Seite an das Spiel sendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What a swipe on the right side sends to the game."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que un deslizamiento en el lado derecho envía al juego."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qu’un glissement du côté droit envoie au jeu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右側をスワイプするとゲームに何が送られるか。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오른쪽을 스와이프하면 게임에 무엇이 보내지는지."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que um deslize no lado direito envia ao jogo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Що надсилає грі свайп у правій частині екрана."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在屏幕右侧滑动时发送给游戏的内容。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_camera_mouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejpřesnější kamera, ale hra musí zvládat myš a gamepad zároveň. Pokud se v ní pořád mění nápověda tlačítek, vyber Pravý stick. PlayStation používá pravý stick vždy."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die präziseste Kamera, aber das Spiel muss Maus und Controller gleichzeitig annehmen. Wenn sich die Tastenhinweise ständig ändern, wähle Rechter Stick. PlayStation verwendet immer den rechten Stick."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most precise camera, but the game must accept a mouse and a controller at the same time. If its button prompts keep changing, choose Right stick. PlayStation always uses the right stick."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara más precisa, pero el juego debe aceptar un ratón y un mando a la vez. Si sus indicaciones de botones siguen cambiando, elige Stick derecho. PlayStation siempre usa el stick derecho."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La caméra la plus précise, mais le jeu doit accepter une souris et une manette en même temps. Si ses invites de boutons changent sans cesse, choisis Stick droit. PlayStation utilise toujours le stick droit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最も正確なカメラですが、ゲームがマウスとコントローラーを同時に受け付ける必要があります。ボタン表示が変わり続ける場合は、右スティックを選んでください。PlayStation は常に右スティックを使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가장 정확한 카메라지만, 게임이 마우스와 컨트롤러를 동시에 받아들여야 해요. 버튼 표시가 계속 바뀌면 오른쪽 스틱을 선택하세요. PlayStation은 항상 오른쪽 스틱을 사용해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A câmera mais precisa, mas o jogo precisa aceitar mouse e controle ao mesmo tempo. Se as indicações de botões ficarem mudando, escolha Analógico direito. O PlayStation sempre usa o analógico direito."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найточніша камера, але гра має приймати мишу та контролер одночасно. Якщо її підказки кнопок постійно змінюються, вибери Правий стік. PlayStation завжди використовує правий стік."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最精确的视角，但游戏必须同时接受鼠标和控制器。如果它的按键提示不断变化，请选择右摇杆。PlayStation 始终使用右摇杆。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_camera_stick": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera se otočí podle toho, jak daleko prst přejede, a hra to dostane jako pravý stick. Funguje v každé hře i na PlayStation."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera dreht sich so weit, wie dein Finger wandert, und das wird als rechter Stick gesendet. Funktioniert in jedem Spiel und auf PlayStation."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera turns by how far your finger moves, sent as the right stick. Works in every game and on PlayStation."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara gira según lo que se mueva tu dedo, enviado como stick derecho. Funciona en todos los juegos y en PlayStation."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La caméra tourne selon la distance parcourue par ton doigt, envoyée comme stick droit. Fonctionne dans tous les jeux et sur PlayStation."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラは指の動いた距離だけ回り、右スティックとして送られます。すべてのゲームと PlayStation で動きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라는 손가락이 움직인 거리만큼 돌고, 오른쪽 스틱으로 보내져요. 모든 게임과 PlayStation에서 작동해요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A câmera gira conforme a distância que seu dedo percorre, enviada como analógico direito. Funciona em todo jogo e no PlayStation."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера повертається залежно від того, як далеко рухається палець, надсилається як правий стік. Працює в кожній грі та на PlayStation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视角按手指移动的距离转动，作为右摇杆发送。适用于所有游戏和 PlayStation。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_layout": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Která tlačítka jsou na obrazovce a kde."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welche Tasten auf dem Bildschirm sind und wo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which buttons are on the screen and where."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué botones hay en la pantalla y dónde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quels boutons sont à l’écran et où."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どのボタンを画面のどこに置くか。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어떤 버튼을 화면의 어디에 놓을지."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quais botões ficam na tela e onde."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Які кнопки на екрані й де."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕上有哪些按钮以及它们的位置。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_layout_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Všechna tlačítka gamepadu jsou pořád vidět kolem pravého palce. Pro hry, které potřebují hodně tlačítek. Na kameru zbývá míň místa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Taste eines Gamepads ist immer um den rechten Daumen sichtbar. Für Spiele, die viele Tasten brauchen; weniger Platz für die Kamera."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every button of a gamepad is always visible around the right thumb. For games that need many buttons; less room for the camera."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los botones de un mando están siempre visibles alrededor del pulgar derecho. Para juegos que necesitan muchos botones; menos espacio para la cámara."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les boutons d’une manette sont toujours visibles autour du pouce droit. Pour les jeux qui ont besoin de beaucoup de boutons ; moins de place pour la caméra."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲームパッドのすべてのボタンを右の親指のまわりに常に表示します。多くのボタンが必要なゲーム向けです。カメラのスペースは少なくなります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임패드의 모든 버튼을 오른쪽 엄지 주위에 항상 보여줘요. 버튼이 많이 필요한 게임용이에요. 카메라 공간은 더 적어져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os botões de um controle ficam sempre visíveis ao redor do polegar direito. Para jogos que precisam de muitos botões; menos espaço para a câmera."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кожна кнопка контролера завжди видна навколо правого великого пальця. Для ігор, які потребують багато кнопок; менше місця для камери."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手柄的每个按键都始终显示在右手拇指周围。适合需要许多按键的游戏；视角的空间会减少。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_layout_clean": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukazuje jen to, co používáš nejčastěji: stick, hlavní tlačítka a spouště. Tlačítko se třemi tečkami na pár sekund ukáže zbytek. Nechává nejvíc místa pro kameru."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt nur, was du am meisten brauchst: den Stick, die Fronttasten und die Trigger. Die Taste mit drei Punkten zeigt den Rest für ein paar Sekunden. Lässt am meisten Platz für die Kamera."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows only what you use most: the stick, the face buttons and the triggers. The button with three dots shows the rest for a few seconds. Leaves the most room for the camera."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra solo lo que más usas: el stick, los botones frontales y los gatillos. El botón con tres puntos muestra el resto durante unos segundos. Deja más espacio para la cámara."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "N’affiche que ce que tu utilises le plus : le stick, les boutons d’action et les gâchettes. Le bouton à trois points affiche le reste pendant quelques secondes. Laisse le plus de place pour la caméra."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もっとも使うものだけを表示します。スティック、フェイスボタン、トリガーです。三点ボタンを押すと、残りを数秒間表示します。カメラのために最も広い場所を確保します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가장 많이 쓰는 것만 보여줘요. 스틱, 페이스 버튼, 트리거예요. 점 세 개 버튼은 나머지를 몇 초간 보여줘요. 카메라를 위해 가장 넓은 공간을 남겨요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra só o que você mais usa: o analógico, os botões frontais e os gatilhos. O botão com três pontos mostra o resto por alguns segundos. Deixa mais espaço para a câmera."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показує лише те, чим ти користуєшся найчастіше: стік, кнопки A, B, X, Y та тригери. Кнопка з трьома крапками покаже решту на кілька секунд. Залишає найбільше місця для камери."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只显示你最常用的：摇杆、面键和扳机。带三个点的按钮会显示其余按键几秒钟。为视角留出最多的空间。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_layout_gamepad": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dva pevné sticky, křížek a tlačítka na obvyklých místech. Prst může přejet z jednoho hlavního tlačítka na druhé. Pro plošinovky, bojovky a nabídky."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwei feste Sticks, das Steuerkreuz und die Tasten an ihren gewohnten Plätzen. Ein Finger kann von einer Fronttaste zur anderen gleiten. Für Jump-and-Runs, Kampfspiele und Menüs."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two fixed sticks, the D-pad and the buttons in their usual places. A finger can slide from one face button to another. For platformers, fighting games and menus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dos sticks fijos, la cruceta y los botones en sus lugares de siempre. Un dedo puede deslizarse de un botón frontal a otro. Para plataformas, juegos de pelea y menús."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux sticks fixes, la croix et les boutons à leur place habituelle. Un doigt peut glisser d’un bouton d’action à un autre. Pour les jeux de plateforme, de combat et les menus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2本の固定スティック、十字キー、それぞれのボタンがいつもと同じ位置にあります。1つのフェイスボタンから別のフェイスボタンへ指を滑らせることもできます。プラットフォームゲーム、格闘ゲーム、メニューに向いています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 개의 고정 스틱, 방향 패드, 그리고 버튼이 늘 있던 위치에 있어요. 손가락을 한 페이스 버튼에서 다른 버튼으로 옮길 수 있어요. 플랫폼 게임, 격투 게임, 메뉴용이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dois analógicos fixos, o direcional e os botões em seus lugares de sempre. Um dedo pode deslizar de um botão frontal para outro. Para plataformas, jogos de luta e menus."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Два фіксовані стіки, хрестовина та кнопки на звичних місцях. Палець може прослизнути з однієї з кнопок A, B, X, Y на іншу. Для платформерів, файтингів і меню."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两个固定摇杆、方向键以及各按键在通常的位置。手指可以从一个面键滑到另一个。适合平台游戏、格斗游戏和菜单。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_main": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tlačítko, které je největší a nejblíž pravému palci."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Taste, die am größten ist und deinem rechten Daumen am nächsten liegt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The button that is the largest and closest to your right thumb."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El botón que es el más grande y está más cerca de tu pulgar derecho."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le bouton le plus grand et le plus proche de ton pouce droit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一番大きく、右の親指に一番近いボタン。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가장 크고 오른쪽 엄지에 가장 가까운 버튼."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O botão que é o maior e mais perto do seu polegar direito."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кнопка, яка є найбільшою й найближче до правого великого пальця."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最大且最靠近右手拇指的按键。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_main_a": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velké tlačítko je A: ve většině her skok nebo potvrzení. Při streamu z PlayStation je to křížek."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ist die große Taste: Springen oder Bestätigen in den meisten Spielen. Bei einem PlayStation-Stream ist es Kreuz."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A is the large button: jump or confirm in most games. Cross on a PlayStation stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A es el botón grande: salto o confirmar en la mayoría de los juegos. En un stream de PlayStation es Cruz."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A est le grand bouton : saut ou confirmation dans la plupart des jeux. Sur un stream PlayStation, c’est Croix."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A は大きなボタンです。ほとんどのゲームではジャンプや決定になります。PlayStation のストリームでは ×（バツ）です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A는 큰 버튼이에요. 대부분의 게임에서 점프나 확인이에요. PlayStation 스트림에서는 X(크로스)예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A é o botão grande: pulo ou confirmar na maioria dos jogos. Em um stream de PlayStation, é Cruz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A є великою кнопкою: стрибок або підтвердження в більшості ігор. У стрімі з PlayStation це хрест."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A 是大按键：在大多数游戏中是跳跃或确认。在 PlayStation 串流中是叉（×）。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_main_rt": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velké tlačítko je RT a střílí hned při dotyku, pro střílečky. Při streamu z PlayStation je to R2."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT ist die große Taste und feuert sofort beim Berühren, für Shooter. Bei einem PlayStation-Stream ist es R2."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT is the large button and fires the moment you touch it, for shooters. R2 on a PlayStation stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT es el botón grande y dispara en cuanto lo tocas, para juegos de disparos. En un stream de PlayStation es R2."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT est le grand bouton et tire dès que tu le touches, pour les jeux de tir. Sur un stream PlayStation, c’est R2."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT は大きなボタンで、触れた瞬間に射撃します。シューティングゲーム向けです。PlayStation のストリームでは R2 です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT는 큰 버튼이고, 닿는 즉시 사격해요. 슈팅 게임용이에요. PlayStation 스트림에서는 R2예요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT é o botão grande e atira no momento em que você toca, para jogos de tiro. Em um stream de PlayStation, é R2."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT є великою кнопкою й стріляє одразу від дотику, для шутерів. У стрімі з PlayStation це R2."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RT 是大按键，触碰瞬间即射击，适合射击游戏。在 PlayStation 串流中是 R2。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_main_x": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velké tlačítko je X: v mnoha akčních hrách útok. Při streamu z PlayStation je to čtvereček."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X ist die große Taste: Angriff in vielen Actionspielen. Bei einem PlayStation-Stream ist es Quadrat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X is the large button: attack in many action games. Square on a PlayStation stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X es el botón grande: ataque en muchos juegos de acción. En un stream de PlayStation es Cuadrado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X est le grand bouton : attaque dans de nombreux jeux d’action. Sur un stream PlayStation, c’est Carré."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X は大きなボタンです。多くのアクションゲームでは攻撃になります。PlayStation のストリームでは 四角ボタンです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X는 큰 버튼이에요. 많은 액션 게임에서 공격이에요. PlayStation 스트림에서는 사각형이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X é o botão grande: ataque em muitos jogos de ação. Em um stream de PlayStation, é Quadrado."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X є великою кнопкою: атака в багатьох екшн-іграх. У стрімі з PlayStation це квадрат."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X 是大按键：在许多动作游戏中是攻击。在 PlayStation 串流中是方块键。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_pins": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tlačítka, která v rozložení Čisté zůstanou na obrazovce."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasten, die im Layout Schlicht auf dem Bildschirm bleiben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buttons that stay on the screen in the Clean layout."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botones que se quedan en la pantalla en la distribución Limpio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boutons qui restent à l’écran dans la disposition Épuré."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すっきりレイアウトで画面に残るボタン。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "깔끔한 레이아웃에서 화면에 남는 버튼."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botões que ficam na tela no layout Limpo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кнопки, які залишаються на екрані в розташуванні Чисте."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在简洁布局中保留在屏幕上的按键。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_pins_both": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB a křížek zůstanou na obrazovce."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB und das Steuerkreuz bleiben auf dem Bildschirm."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB and the D-pad stay on the screen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB y la cruceta se quedan en la pantalla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB et la croix restent à l’écran."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB、RB、十字キーが画面に残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB 및 방향 패드가 화면에 남아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB e o direcional ficam na tela."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB та хрестовина залишаються на екрані."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB、RB 和方向键保留在屏幕上。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_pins_dpad": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Křížek zůstane na obrazovce."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Steuerkreuz bleibt auf dem Bildschirm."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The D-pad stays on the screen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cruceta se queda en la pantalla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La croix reste à l’écran."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "十字キーが画面に残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방향 패드가 화면에 남아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O direcional fica na tela."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хрестовина залишається на екрані."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方向键保留在屏幕上。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_pins_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB a křížek se ukážou až po klepnutí na tlačítko se třemi tečkami."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB und das Steuerkreuz werden erst nach einem Tippen auf die Taste mit drei Punkten angezeigt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB and the D-pad show only after you tap the button with three dots."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB y la cruceta solo se muestran después de tocar el botón con tres puntos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB et la croix ne s’affichent qu’après un appui sur le bouton à trois points."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB、RB、十字キーは、三点ボタンをタップした後にだけ表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB, 방향 패드는 점 세 개 버튼을 탭한 후에만 보여요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB e o direcional só aparecem depois que você toca no botão com três pontos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB, RB та хрестовина показуються лише після дотику до кнопки з трьома крапками."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB、RB 和方向键只在点按带三个点的按钮后显示。"
+          }
+        }
+      }
+    },
+    "help_list_geranos_pins_shoulders": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB a RB zůstanou na obrazovce. Při streamu z PlayStation jsou to L1 a R1."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB und RB bleiben auf dem Bildschirm. Bei einem PlayStation-Stream sind das L1 und R1."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB and RB stay on the screen. On a PlayStation stream these are L1 and R1."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB y RB se quedan en la pantalla. En un stream de PlayStation son L1 y R1."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB et RB restent à l’écran. Sur un stream PlayStation, ce sont L1 et R1."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB と RB が画面に残ります。PlayStation のストリームでは L1 と R1 です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB와 RB가 화면에 남아요. PlayStation 스트림에서는 L1과 R1이에요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB e RB ficam na tela. Em um stream de PlayStation, são L1 e R1."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB та RB залишаються на екрані. У стрімі з PlayStation це L1 та R1."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LB 和 RB 保留在屏幕上。在 PlayStation 串流中它们是 L1 和 R1。"
           }
         }
       }
@@ -50114,6 +52204,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "忽略摇杆在中心附近的小幅移动，避免漂移的摇杆自行操控游戏。值越大，需要更大的移动才会开始输入。负值可抵消手柄自带的死区。"
+          }
+        }
+      }
+    },
+    "help_seekbar_geranos_dead_zone": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak daleko se stick pohne, než na ni hra zareaguje. Zvyš ji, když malé tahy kamerou neotočí. Sniž ji, když kamera na začátku tahu poskočí."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie weit der Stick sich bewegt, bevor das Spiel reagiert. Erhöhe sie, wenn kleine Wischbewegungen die Kamera nicht drehen, verringere sie, wenn die Kamera zu Beginn eines Wisches springt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How far the game lets a stick move before it reacts. Raise it when small swipes do not turn the camera, lower it when the camera jumps at the start of a swipe."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuánto deja el juego mover un stick antes de reaccionar. Súbela cuando deslizamientos pequeños no giran la cámara, bájala cuando la cámara salta al empezar un deslizamiento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À quel point le jeu laisse bouger un stick avant de réagir. Augmente-la quand de petits glissements ne tournent pas la caméra, diminue-la quand la caméra saute au début d’un glissement."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スティックをどれだけ動かすとゲームが反応し始めるか。小さなスワイプでカメラが回らない場合は上げ、スワイプの始めにカメラが跳ねる場合は下げます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스틱을 얼마나 움직여야 게임이 반응하기 시작하는지예요. 작은 스와이프로 카메라가 돌지 않으면 올리고, 스와이프를 시작할 때 카메라가 튀면 내리세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto o jogo deixa o analógico se mover antes de reagir. Aumente quando deslizes pequenos não giram a câmera, diminua quando a câmera pula no início de um deslize."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як далеко гра дозволяє стіку рухатися, перш ніж відреагує. Підвищуй, коли маленькі свайпи не повертають камеру, знижуй, коли камера стрибає на початку свайпа."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏在反应前允许摇杆移动的距离。当小滑动无法转动视角时调高，当滑动开始时视角跳动则调低。"
+          }
+        }
+      }
+    },
+    "help_seekbar_geranos_opacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak moc jsou tlačítka vidět. Zmáčknuté tlačítko je vidět vždy. Stejný posuvník má i menu streamu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie sichtbar die Steuerung ist. Eine gedrückte Taste ist immer deutlich zu sehen. Das Stream-Menü hat den gleichen Regler."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How visible the controls are. A pressed button always shows clearly. The stream menu has the same slider."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué tan visibles son los controles. Un botón presionado siempre se ve claro. El menú del stream tiene la misma barra deslizante."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À quel point les commandes sont visibles. Un bouton appuyé s’affiche toujours clairement. Le menu du stream a le même curseur."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントロールがどれだけ見えるか。押されているボタンは常にはっきり見えます。ストリームメニューにも同じスライダーがあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨트롤이 얼마나 보이는지. 누른 버튼은 항상 선명하게 보여요. 스트림 메뉴에도 같은 슬라이더가 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quão visíveis são os controles. Um botão pressionado sempre aparece claramente. O menu do stream tem a mesma barra deslizante."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наскільки видимі елементи керування. Натиснута кнопка завжди чітко видна. У меню стріму є такий самий повзунок."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制的可见程度。按下的按键始终清晰可见。串流菜单也有相同的滑块。"
+          }
+        }
+      }
+    },
+    "help_seekbar_geranos_sensitivity": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak moc se kamera otočí při stejně dlouhém tahu. S pravým stickem nastav i rychlost kamery ve hře na nejvyšší hodnotu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie weit die Kamera sich bei demselben Wisch dreht. Stelle für den rechten Stick auch die Kamerageschwindigkeit im Spiel auf den höchsten Wert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How far the camera turns for the same swipe. For the right stick, also set the camera speed in the game to its highest value."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuánto gira la cámara con el mismo deslizamiento. Para el stick derecho, también ajusta la velocidad de la cámara en el juego a su valor máximo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À quel point la caméra tourne pour le même glissement. Pour le stick droit, règle aussi la vitesse de caméra dans le jeu sur sa valeur la plus élevée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じスワイプでカメラがどれだけ回るか。右スティックを使う場合は、ゲーム内のカメラ速度も最大に設定してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "같은 스와이프에 카메라가 얼마나 도는지. 오른쪽 스틱에서는 게임의 카메라 속도도 최대로 설정하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto a câmera gira para o mesmo deslize. Para o analógico direito, também ajuste a velocidade da câmera no jogo para o valor máximo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наскільки камера повертається при тому самому свайпі. Для правого стіка також установи швидкість камери в грі на максимальне значення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相同的滑动使视角转动多少。对于右摇杆，请将游戏中的视角速度也设为最高值。"
+          }
+        }
+      }
+    },
+    "help_seekbar_geranos_size": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velikost ovládání. Na každé obrazovce je ve skutečnosti stejně velké, jen na hodně malé se zmenší, aby se vešlo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Größe der Steuerung. Sie behalten auf jedem Bildschirm dieselbe reale Größe; auf einem sehr kleinen Bildschirm werden sie kleiner, damit sie passen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The size of the controls. They keep the same real size on every screen; on a very small one they get smaller to fit."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El tamaño de los controles. Mantienen el mismo tamaño real en cada pantalla; en una muy pequeña se hacen más pequeños para caber."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La taille des commandes. Elles gardent la même taille réelle sur chaque écran ; sur un très petit écran, elles réduisent pour tenir."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントロールのサイズです。すべての画面で同じ実際のサイズを保ちます。とても小さい画面では収まるように小さくなります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨트롤의 크기예요. 모든 화면에서 실제 크기는 같아요. 매우 작은 화면에는 들어가도록 작아져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O tamanho dos controles. Eles mantêm o mesmo tamanho real em cada tela; em uma tela muito pequena ficam menores para caber."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір керування. Воно має той самий реальний розмір на кожному екрані; на дуже маленькому стає меншим, щоб уміститися."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制的大小。它们在每个屏幕上保持相同的实际大小；在很小的屏幕上会变小以适应。"
           }
         }
       }
@@ -123666,6 +126016,71 @@
         }
       }
     },
+    "stream_help_touch_controls": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos (beta): stick a tlačítka pro hraní dotykem. Nastav rozložení, kameru a velikost. Platí hned a zůstane uložené."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos (Beta): Stick und Tasten zum Spielen per Touch. Stelle Layout, Kamera und Größe ein. Gilt sofort und bleibt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos (beta): a stick and buttons for touch play. Set the layout, the camera and the size. Applies at once and is kept."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos (beta): stick y botones para jugar con el tacto. Ajusta distribución, cámara y tamaño. Se aplica al momento y se guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos (bêta) : stick et boutons pour jouer au tactile. Règle disposition, caméra et taille. S’applique aussitôt et reste."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos（ベータ版）：タッチで遊ぶためのスティックとボタン。配置、カメラ、大きさを設定。すぐに反映され、保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos(베타): 터치 플레이용 스틱과 버튼이에요. 배치, 카메라, 크기를 설정해요. 바로 적용되고 저장돼요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos (beta): analógico e botões para jogar pelo toque. Ajuste layout, câmera e tamanho. Vale na hora e fica salvo."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos (бета): стік і кнопки для гри дотиком. Налаштуй розташування, камеру й розмір. Діє одразу й зберігається."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos（测试版）：用于触控游戏的摇杆和按键。可设置布局、视角和大小。立即生效并保存。"
+          }
+        }
+      }
+    },
     "stream_help_touch_sensitivity": {
       "extractionState": "manual",
       "localizations": {
@@ -132051,6 +134466,71 @@
         }
       }
     },
+    "stream_menu_tile_touch": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotyk"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Táctil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tactile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タッチ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터치"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дотик"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触控"
+          }
+        }
+      }
+    },
     "stream_menu_tile_upscaler": {
       "extractionState": "manual",
       "localizations": {
@@ -137316,6 +139796,71 @@
         }
       }
     },
+    "stream_tour_touch": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** dá na obrazovku stick a tlačítka: DELOS Geranos. Nastavíš si je tady přímo při hraní."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** bringt einen Stick und Tasten auf den Bildschirm: DELOS Geranos. Stell sie hier beim Spielen ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** puts a stick and buttons on the screen: DELOS Geranos. Set them up here while you play."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** pone un stick y botones en la pantalla: DELOS Geranos. Ajústalos aquí mientras juegas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** affiche un stick et des boutons à l’écran : DELOS Geranos. Règle-les ici pendant que tu joues."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**で、画面にスティックとボタンを表示します（ DELOS Geranos ）。プレイしながらここで調整できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**: 화면에 스틱과 버튼을 표시해요. DELOS Geranos 설정을 플레이하면서 여기에서 바꿀 수 있어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** coloca um analógico e botões na tela: DELOS Geranos. Ajuste-os aqui enquanto joga."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@** показує на екрані стік і кнопки: DELOS Geranos. Налаштуй їх тут просто під час гри."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@**会在屏幕上显示摇杆和按键：DELOS Geranos。边玩边在这里调整。"
+          }
+        }
+      }
+    },
     "stream_tour_try": {
       "extractionState": "manual",
       "localizations": {
@@ -137897,6 +140442,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "帧生成"
+          }
+        }
+      }
+    },
+    "subtitle_geranos": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotykové ovládání"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch-Steuerung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch controls"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controles táctiles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commandes tactiles"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タッチコントロール"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터치 컨트롤"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controles por toque"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сенсорне керування"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触摸控制"
           }
         }
       }
@@ -143361,6 +145971,266 @@
         }
       }
     },
+    "title_checkbox_geranos": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DELOS Geranos"
+          }
+        }
+      }
+    },
+    "title_checkbox_geranos_haptics": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrace při dotyku"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Touch vibrieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrate on touch"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrar al tocar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrer au toucher"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タッチで振動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터치할 때 진동"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrar ao tocar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вібрація при дотику"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触摸时震动"
+          }
+        }
+      }
+    },
+    "title_checkbox_geranos_invert": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obrátit kameru svisle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera vertikal umkehren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invert camera vertically"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invertir la cámara verticalmente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverser la caméra verticalement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを縦方向に反転"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라 세로 반전"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverter a câmera verticalmente"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інвертувати камеру по вертикалі"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "垂直反转视角"
+          }
+        }
+      }
+    },
+    "title_checkbox_geranos_toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klepnutím držet LT, LB a L3"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Tippen LT, LB und L3 halten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to hold LT, LB and L3"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener LT, LB y L3 al tocar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenir LT, LB et L3 avec un appui"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タップで LT、LB、L3 を保持"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "탭하면 LT, LB, L3 유지"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter LT, LB e L3 ao tocar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утримувати LT, LB і L3 дотиком"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按以保持 LT、LB 和 L3"
+          }
+        }
+      }
+    },
     "title_checkbox_host_audio": {
       "extractionState": "manual",
       "localizations": {
@@ -145961,6 +148831,266 @@
         }
       }
     },
+    "title_list_geranos_camera": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cámara"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caméra"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Câmera"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视角"
+          }
+        }
+      }
+    },
+    "title_list_geranos_layout": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozložení"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Layout"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Layout"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distribución"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disposition"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レイアウト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "레이아웃"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Layout"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розташування"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "布局"
+          }
+        }
+      }
+    },
+    "title_list_geranos_main": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velké tlačítko"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Große Taste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large button"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botón grande"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grand bouton"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大きなボタン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "큰 버튼"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botão grande"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Велика кнопка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大按键"
+          }
+        }
+      }
+    },
+    "title_list_geranos_pins": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vždy viditelná tlačítka"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immer sichtbare Tasten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always visible buttons"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botones siempre visibles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boutons toujours visibles"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常に表示するボタン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "항상 보이는 버튼"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botões sempre visíveis"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завжди видимі кнопки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终显示的按键"
+          }
+        }
+      }
+    },
     "title_manual_enter_bitrate": {
       "extractionState": "manual",
       "localizations": {
@@ -146867,6 +149997,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "摇杆死区"
+          }
+        }
+      }
+    },
+    "title_seekbar_geranos_dead_zone": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mrtvá zóna hry"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadzone des Spiels"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dead zone of the game"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zona muerta del juego"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zone morte du jeu"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲームのデッドゾーン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게임 데드존"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zona morta do jogo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мертва зона гри"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏死区"
+          }
+        }
+      }
+    },
+    "title_seekbar_geranos_opacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viditelnost"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deckkraft"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacity"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacidad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacité"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不透明度"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "불투명도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacidade"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Непрозорість"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不透明度"
+          }
+        }
+      }
+    },
+    "title_seekbar_geranos_sensitivity": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citlivost kamery"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kameraempfindlichkeit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera sensitivity"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensibilidad de la cámara"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensibilité de la caméra"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラ感度"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라 감도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensibilidade da câmera"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чутливість камери"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视角灵敏度"
+          }
+        }
+      }
+    },
+    "title_seekbar_geranos_size": {
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velikost tlačítek"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tastengröße"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Button size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño de los botones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille des boutons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボタンサイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버튼 크기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho dos botões"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір кнопок"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按键大小"
           }
         }
       }

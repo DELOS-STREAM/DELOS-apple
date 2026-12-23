@@ -463,7 +463,7 @@ struct StreamMenu: View {
     private func cue(_ item: BarItem) -> Cue {
         switch item {
         case .resume: .back
-        case .overlay, .brightness, .bitrate, .upscaler, .frameGeneration, .more: controller.menu.page == item.page ? .menuClose : .menuOpen
+        case .overlay, .brightness, .bitrate, .upscaler, .frameGeneration, .touch, .more: controller.menu.page == item.page ? .menuClose : .menuOpen
         default: .select
         }
     }
@@ -491,7 +491,7 @@ struct StreamMenu: View {
         case .resume: controller.closeMenu()
         case .keyboard: controller.toggleFullKeyboard()
         // The Statistics page: on or off, Full or Compact, and their size (owner, 2026-12-19; StreamMenuRoot.kt:399-402)
-        case .overlay, .brightness, .bitrate, .upscaler, .frameGeneration, .more:
+        case .overlay, .brightness, .bitrate, .upscaler, .frameGeneration, .touch, .more:
             if let page = item.page { controller.openMenuPage(page) }
         case .disconnect: Task { await controller.leaveFromMenu(quit: false) }
         case .quit:
@@ -521,6 +521,10 @@ struct StreamMenu: View {
                 icon: Symbols.delosTide, label: L("stream_menu_tile_frame_gen"),
                 on: controller.frameGeneration.settings.enabled,
                 state: controller.frameGeneration.pill)
+        case .touch:
+            DockTile.Spec(
+                icon: Symbols.delosGeranos, label: L("stream_menu_tile_touch"), on: controller.touchControlsOn,
+                state: L(controller.touchControlsOn ? "common_on" : "common_off"))
         case .more: DockTile.Spec(icon: Symbols.moreHoriz, label: L("stream_menu_tile_more"))
         case .disconnect: DockTile.Spec(icon: Symbols.logout, label: L("stream_menu_tile_disconnect"))
         case .quit: DockTile.Spec(icon: controller.menuVariant == .playStation ? Symbols.darkMode : Symbols.powerSettingsNew, label: L(controller.menuVariant == .playStation ? "ps_menu_rest" : "stream_menu_tile_quit"))

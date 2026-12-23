@@ -57,12 +57,13 @@ import Testing
     private func rows() -> [(String, [BarItem], Bool, Bool)] {
         var rows: [(String, [BarItem], Bool, Bool)] = []
         let capabilities = StreamMenuCapabilities.platform
+        let touch = StreamMenuCapabilities(systemKeyboard: true, brightness: true, touchscreen: true)
         for ps in [false, true] {
             for supersampling in [false, true] {
                 let variants: [[BarItem]] = ps
                     ? [[.resume, .overlay, .brightness, .upscaler, .frameGeneration, .more, .disconnect, .quit],
-                       [.resume, .overlay, .upscaler, .frameGeneration, .more, .disconnect, .quit]]
-                    : [capabilities.tiles]
+                       [.resume, .overlay, .upscaler, .frameGeneration, .more, .disconnect, .quit], touch.tiles(for: .playStation)]
+                    : [capabilities.tiles, touch.tiles]
                 for items in variants { rows.append(("\(ps ? "ps" : "pc") \(items.count) supersampling=\(supersampling)", items, ps, supersampling)) }
             }
         }

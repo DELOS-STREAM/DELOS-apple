@@ -258,6 +258,8 @@ final class StreamController {
     @ObservationIgnored private var brightnessChosen: Int?
     /// The on-screen controls (iPhone and iPad; nil where there is no touchscreen): controller 0 for the PC.
     let onScreen: OnScreenControls?
+    /// DELOS Geranos, the touch controls (iPhone and iPad), which take the place of ``onScreen`` while they are on.
+    let geranos: GeranosControls?
     /// Called with the opacity the More page's slider chose: the screen keeps it where its value comes from (MenuSaveRule).
     @ObservationIgnored var onScreenOpacityChosen: (@MainActor (Int) -> Void)?
     /// The upscaler of the stream's renderer (the Upscaler tile and page).
@@ -300,7 +302,7 @@ final class StreamController {
         capabilities: StreamMenuCapabilities = .platform, brightness: (any ScreenBrightness)? = nil,
         statisticsOverlay: StatisticsOverlay = .off, statisticsSize: Int = StatsSize.defaultPercent,
         playtime: PlaytimeTracker? = nil, playtimeFlushInterval: Duration = .seconds(30),
-        menuButtons: Set<ShortcutButton> = [], menuSwipe: Bool = true, onScreenControls: OnScreenControls? = nil,
+        menuButtons: Set<ShortcutButton> = [], menuSwipe: Bool = true, onScreenControls: OnScreenControls? = nil, geranos: GeranosControls? = nil,
         upscaler: (any UpscalerControl)? = nil, frameGeneration: StreamFrameGeneration = StreamFrameGeneration(),
         fullKeyboard: FullKeyboardState = FullKeyboardState(), stops: StreamStops = StreamStops(),
         makeSteps: @escaping @MainActor () -> any StreamSteps
@@ -320,11 +322,17 @@ final class StreamController {
         self.fullKeyboard = fullKeyboard
         if let brightness { brightnessPercent = Self.rounded(brightness.percent) }
         onScreen = onScreenControls
+        self.geranos = geranos
         self.upscaler = upscaler ?? NoUpscaler()
         self.frameGeneration = frameGeneration
         steps = makeSteps()
         greeting = L("stream_loader_greeting", steps.pcName)
         onScreen?.output.send = { [weak self] state in self?.onScreenSent(state) }
+        geranos?.output.send = { [weak self] state in
+            guard let self, self.geranos?.enabled == true else { return }
+            input?.setOnScreenControls(state)
+        }
+        geranos?.output.mouse = { [weak self] dx, dy in self?.input?.moveMouse(deltaX: dx, deltaY: dy) }
         fullKeyboard.host = self
     }
 
@@ -696,6 +704,7 @@ final class StreamController {
         menuOpened?()
         input?.paused = true
         onScreen?.releaseAll()
+        geranos?.release()
         fullKeyboard.releaseInput()
         // What the fingers and the pencil hold comes up at the PC
         touchScreen?.cancelAll(time: Self.milliseconds(ProcessInfo.processInfo.systemUptime))
@@ -861,6 +870,8 @@ final class StreamController {
             return .rows(upscalerRows)
         case .frameGeneration:
             return .rows(frameGenerationRows)
+        case .touch:
+            return .rows(touchControlRows)
         case .mouse:
             return .rows(mouseRows)
         case .rumble:
@@ -1385,7 +1396,8 @@ final class StreamController {
 
     /// The More page's on-screen controls rows (`StreamMenuRoot`): the toggle for this stream and the profile's opacity.
     private var onScreenRows: [StreamMenuRow] {
-        guard let onScreen else { return [] }
+        // With DELOS Geranos up they are its tile's (owner, 2026-12-22)
+        guard let onScreen, !touchControlsOn else { return [] }
         return [
             StreamMenuRow(
                 id: MenuRowID.onScreenControls.rawValue, icon: Symbols.joystick, label: L("stream_menu_row_onscreen_controls"),
@@ -1421,9 +1433,69 @@ final class StreamController {
 
     /// Tells the input whether the on-screen controls are controller 0 now, and whether its rumble plays on the device.
     private func syncOnScreen() {
-        guard let input, let onScreen else { return }
-        input.onScreenRumble = onScreen.rumblesDevice
-        input.setOnScreenControls(onScreen.enabled ? onScreen.state : nil)
+        guard let input else { return }
+        if let geranos, geranos.enabled {
+            input.onScreenRumble = geranos.values.bool(.vibrateOsc) && !geranos.values.bool(.onlyShowL3R3)
+            input.setOnScreenControls(geranos.state)
+        } else if let onScreen {
+            input.onScreenRumble = onScreen.rumblesDevice
+            input.setOnScreenControls(onScreen.enabled ? onScreen.state : nil)
+        }
+    }
+
+    // MARK: DELOS Geranos
+
+    /// The touch controls are over the stream now.
+    var touchControlsOn: Bool { geranos?.visible == true }
+
+    /// The Touch page (`MenuPage.TOUCH`): the rows of Settings → Controls → Touch controls, live.
+    private var touchControlRows: [StreamMenuRow] {
+        guard let geranos else { return [] }
+        var values = geranos.values
+        values.set(.geranos, .bool(touchControlsOn))
+        return GeranosPrefs.rows(values).compactMap { key in
+            guard let spec = SettingsCatalog.spec(key.rawValue) else { return nil }
+            @MainActor func set(_ value: StoredSetting) { setTouchControl(key, value) }
+            switch spec.kind {
+            case .toggle:
+                let on = values.bool(key), main = key == .geranos
+                return StreamMenuRow(
+                    id: spec.id, icon: spec.icon, label: main ? L("stream_menu_row_enabled") : spec.label, value: .toggle(on),
+                    help: main ? L("stream_help_touch_controls") : spec.help ?? "", activate: { set(.bool(!on)) })
+            case .choice(let choices):
+                let selected = choices.firstIndex { $0.value == values.text(key) } ?? 0
+                @MainActor func pick(_ index: Int) { set(.text(choices[(index % choices.count + choices.count) % choices.count].value)) }
+                return StreamMenuRow(
+                    id: spec.id, icon: spec.icon, label: spec.label,
+                    value: .choice(label: choices[selected].label, options: choices.map(\.label), selected: selected),
+                    help: choices[selected].help ?? spec.help ?? "", activate: { pick(selected + 1) }, set: { pick($0) }, step: { pick(selected + $0) })
+            case let .slider(range, step, _, unit):
+                return StreamMenuRow(
+                    id: spec.id, icon: spec.icon, label: spec.label, value: .slider(value: values.int(key), range: range, step: step, unit: unit),
+                    help: spec.help ?? "", activate: {}, set: { set(.int($0)) })
+            default: return nil
+            }
+        }
+    }
+
+    /// A row of the Touch page: the running controls take it at once, and it is kept for the game, or in the PlayStation settings on a
+    /// console. The switch takes the place of the free on-screen controls (`setTouchControl`).
+    func setTouchControl(_ key: SettingKey, _ value: StoredSetting) {
+        guard let geranos else { return }
+        geranos.set(key, value)
+        if key == .geranos {
+            if let onScreen, onScreen.visible { onScreen.toggle() }
+            syncOnScreen()
+        }
+        guard menuVariant == .playStation else {
+            saveMenuSettings?([key: value])
+            return
+        }
+        switch value {
+        case .bool(let on): playStationSettings.set(key.rawValue, on)
+        case .int(let number): playStationSettings.set(key.rawValue, number)
+        case .text(let text): playStationSettings.set(key.rawValue, text)
+        }
     }
 
     /// Apply of the Bitrate page (`applyBitrate`, StreamMenu.kt:308-331): asks the PC for [kbps] while the stream runs.
@@ -1906,6 +1978,7 @@ final class StreamController {
             restoreBrightness()
             input?.paused = true
             onScreen?.releaseAll()
+            geranos?.release()
             touchScreen?.cancelAll(time: Self.milliseconds(ProcessInfo.processInfo.systemUptime))
         case .failed:
             guard inBackground else { return leavePictureInPicture() }
@@ -2058,7 +2131,7 @@ final class StreamController {
     /// Touches on the stream that changed together, in pixels of [area]: the on-screen controls take the touches that land on
     /// them, the swipe up from the band above the bottom edge opens the menu (unless the profile turned it off), the other
     /// touches go to the touch screen in its mode (``TouchScreen``). While the controls are moved or resized, the stream
-    /// gets no touch.
+    /// gets no touch. DELOS Geranos takes every finger the menu's swipe leaves.
     func touches(_ touchPhase: TouchPhase, _ samples: [TouchSample], area: TouchArea, time: TimeInterval) {
         let screenPhase: TouchScreen.Phase = switch touchPhase {
         case .began: .began
@@ -2068,7 +2141,10 @@ final class StreamController {
         }
         // A touch that ends after the menu opened (its own swipe opened it) is forgotten all the same
         if touchPhase == .ended || touchPhase == .cancelled, phase != .streaming || menuOpen || loader.cancellable {
-            for sample in samples { _ = swipe.ended(sample.id) }
+            for sample in samples {
+                _ = swipe.ended(sample.id)
+                geranos?.touch(sample.id, .cancelled, at: .zero, time: time * 1000)
+            }
             touchScreen?.touches(.cancelled, samples, time: Self.milliseconds(time))
             return
         }
@@ -2097,7 +2173,18 @@ final class StreamController {
             case .ended, .cancelled: swipe.ended(id)
             }
             switch decision {
-            case .pass: rest.append(sample)
+            case .pass:
+                if let geranos, sample.tool == .finger, area.width > 0, area.height > 0 {
+                    let at = CGPoint(x: point.x / area.width * geranos.size.width, y: point.y / area.height * geranos.size.height)
+                    let phase: GeranosControls.Phase = switch touchPhase {
+                    case .began: .began
+                    case .moved: .moved
+                    case .ended: .ended
+                    case .cancelled: .cancelled
+                    }
+                    if geranos.touch(id, phase, at: at, time: time * 1000) { continue }
+                }
+                rest.append(sample)
             case .consume: continue
             case .capture:
                 // The menu opens; the touch is cancelled at the game with the others below

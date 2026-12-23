@@ -112,6 +112,7 @@ enum TutorialHardware {
         case .bitrate: "stream_tour_bitrate"
         case .upscaler: "stream_tour_upscaler"
         case .frameGeneration: "stream_tour_frame_gen"
+        case .touch: "stream_tour_touch"
         case .more: ps ? "stream_tour_more_ps" : "stream_tour_more"
         case .disconnect: ps ? "stream_tour_disconnect_ps" : "stream_tour_disconnect"
         case .quit: ps ? "stream_tour_rest" : "stream_tour_quit"

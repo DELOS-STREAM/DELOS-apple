@@ -44,6 +44,12 @@ enum SettingsSections {
             "list_audio_config", "checkbox_enable_audiofx", "checkbox_sound_on_device", "checkbox_host_audio",
         ]),
         Section(titleKey: "settings_native_section_interface", keys: ["ui_sounds"]),
+        // The first thing in Controls (owner, 2026-12-22): on a phone the touch controls are the gamepad
+        Section(titleKey: "subtitle_geranos", keys: [
+            "checkbox_geranos", "list_geranos_layout", "list_geranos_pins", "list_geranos_main", "list_geranos_camera",
+            "seekbar_geranos_sensitivity", "checkbox_geranos_invert", "seekbar_geranos_dead_zone", "seekbar_geranos_size",
+            "seekbar_geranos_opacity", "checkbox_geranos_toggle", "checkbox_geranos_haptics",
+        ]),
         Section(titleKey: "settings_section_controllers", keys: [
             "checkbox_multi_controller", "seekbar_deadzone", "checkbox_flip_face_buttons", "checkbox_usb_driver", "checkbox_usb_bind_all",
             "checkbox_dualsense_usb", "checkbox_enable_joyconfix", "checkbox_gamepad_enable_battery_report",

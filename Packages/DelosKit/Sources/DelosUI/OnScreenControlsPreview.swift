@@ -23,12 +23,14 @@ extension OscOutput {
 /// The on-screen controls without a stream (`OscPreviewScreen` of DELOS for Android, Settings → Controls → Preview on-screen
 /// controls; Android has it in Debug info): the profile's layout over a dark backdrop like a game, every button, the D-pad and
 /// the sticks reacting to touch, nothing sent anywhere. The gear in the corner edits the layout as in a stream (turn controls
-/// on or off, move, resize), and the layout is saved. B goes back; a finger, which has no B, has the back arrow beside the note.
+/// on or off, move, resize), and the layout is saved. With DELOS Geranos on it shows those controls instead. B goes back; a
+/// finger, which has no B, has the back arrow beside the note.
 struct OnScreenControlsPreview: View {
     let profileID: String
     let palette: Palette
     let onBack: @MainActor () -> Void
     @State private var controls: OnScreenControls?
+    @State private var geranos: GeranosControls?
     @Environment(Toasts.self) private var toasts: Toasts?
     @Environment(\.stage) private var stage
     @Environment(\.delosColors) private var colors
@@ -50,6 +52,13 @@ struct OnScreenControlsPreview: View {
                     .ignoresSafeArea()
                 #endif
             }
+            if let geranos {
+                GeranosCanvas(controls: geranos, palette: palette)
+                #if os(iOS)
+                GeranosTouchSurface(controls: geranos)
+                    .ignoresSafeArea()
+                #endif
+            }
             VStack {
                 HStack(spacing: stage.px(24)) {
                     #if os(iOS) || os(macOS)
@@ -68,23 +77,36 @@ struct OnScreenControlsPreview: View {
                         .foregroundStyle(Color.white.opacity(0.45))
                         .multilineTextAlignment(.center)
                 }
-                .padding(.top, stage.px(40))
+                // The top of DELOS Geranos has buttons of its own
+                .padding(.top, stage.px(geranos == nil ? 40 : 150))
                 Spacer()
             }
         }
         .onAppear(perform: start)
-        .onDisappear { controls?.releaseAll() }
+        .onDisappear {
+            controls?.releaseAll()
+            geranos?.stop()
+        }
     }
 
     private func start() {
-        guard controls == nil else { return }
+        guard controls == nil, geranos == nil else { return }
+        let settings = StreamSettingsStore().load(profile: profileID)
+        if settings.bool(.geranos) {
+            var output = GeranosOutput()
+            #if os(iOS)
+            let ticks = GeranosHaptics()
+            output.tick = { ticks.tick() }
+            #endif
+            geranos = GeranosControls(values: settings, output: output)
+            return
+        }
         var output = OscOutput()
         output.storing(profile: profileID)
         output.announce = { [toasts] text in toasts?.show(text, icon: Symbols.settings) }
         #if os(iOS)
         output.vibrate = { [haptics] in haptics.play($0) }
         #endif
-        let settings = StreamSettingsStore().load(profile: profileID)
         controls = OnScreenControls(options: OscOptions(settings), enabled: true, followsGamepad: false, output: output)
     }
 }

@@ -10,7 +10,14 @@ import SwiftUI
 struct PlayStationMenuDemo: View {
     let focus: FocusModel
     var variant = StreamMenuVariant.playStation
-    @State private var controller = StreamController(brightness: PlayStationDemoBrightness()) { PlayStationDemoSteps() }
+    @State private var controller = StreamController(brightness: PlayStationDemoBrightness(), geranos: PlayStationMenuDemo.geranos) { PlayStationDemoSteps() }
+    /// -DelosTidePage touch: the Touch page over DELOS Geranos (iPhone and iPad), -DelosGeranosLayout clean|action|gamepad its layout.
+    private static var geranos: GeranosControls {
+        var values = StreamSettings()
+        values.set(.geranos, .bool(UserDefaults.standard.string(forKey: "DelosTidePage") == "touch"))
+        if let layout = UserDefaults.standard.string(forKey: "DelosGeranosLayout") { values.set(.geranosLayout, .text(layout)) }
+        return GeranosControls(values: values)
+    }
     private var camera: Bool { UserDefaults.standard.bool(forKey: "DelosCameraDemo") }
     private let picture = CameraPreviewPicture.make()
     var body: some View {
@@ -24,6 +31,7 @@ struct PlayStationMenuDemo: View {
             } else {
                 LinearGradient(colors: [.indigo, .black, .blue.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
+            if let geranos = controller.geranos { GeranosCanvas(controls: geranos, palette: .delos) }
             StreamMenu(focus: focus, controller: controller, open: true)
         }
         .onAppear {
@@ -32,6 +40,8 @@ struct PlayStationMenuDemo: View {
                 let page = UserDefaults.standard.string(forKey: "DelosTidePage")
                 if page == "tide" {
                     controller.menu.open(.frameGeneration, focusing: StreamMenuState.rowID(MenuRowID.frameGenerationEnabled.rawValue))
+                } else if page == "touch" {
+                    controller.menu.open(.touch, focusing: StreamMenuState.rowID(SettingKey.geranos.rawValue))
                 } else if page == "upscaler" {
                     controller.menu.open(.upscaler, focusing: StreamMenuState.rowID(MenuRowID.upscalerEnabled.rawValue))
                 } else if page == "statistics" {

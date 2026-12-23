@@ -868,6 +868,12 @@ public final class GameInput {
         }
     }
 
+    /// Mouse movement of the touch controls' camera, in counts, as it is.
+    public func moveMouse(deltaX: Int16, deltaY: Int16) {
+        guard running, !paused else { return }
+        try? sink.sendMouseMove(deltaX: deltaX, deltaY: deltaY)
+    }
+
     private func perform(_ action: MouseEmulation.Action) {
         guard !paused else { return }
         switch action {

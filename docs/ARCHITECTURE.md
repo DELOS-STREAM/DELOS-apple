@@ -1720,7 +1720,7 @@ PC order is Display (Zoom, Screen brightness), Visuals (Ambient mode, style, opa
 Input (Mouse mode, Touch sensitivity, On-screen controls, opacity, system keyboard, Send keys),
 PC (Send clipboard, Get clipboard, Commands, Task manager). PlayStation order is Console (Create, Microphone),
 Display (Video scale mode, Zoom), Visuals (Ambient mode, style, opacity, blur, Remove letterboxing), Controller (Rumble feel, controller rumble intensity, Gyro aiming, left/right,
-up/down, Gyro smoothing), Input (Touch sensitivity, On-screen controls, opacity). Existing platform and session visibility
+up/down, Gyro smoothing), Input (Touch sensitivity, On-screen controls, opacity; the last two away while DELOS Geranos is on). Existing platform and session visibility
 conditions remain: empty categories are omitted. Category rows reuse ordinary action icons and chevrons; as in
 `StreamMenuRoot.kt:607-615`, their help is the first visible child's help. Categories use the existing morphing popover.
 Back restores focus to the category on More. Send keys and Mouse mode return to Input, Commands to PC, and
@@ -1881,6 +1881,29 @@ client id is no help). tvOS has no system clipboard; its closest equivalent is a
 
 The gamepad and keyboard handlers sit next to `MenuInput`'s (which sets the per-element and the keyboard-wide
 handlers), so both work; `commandCapture` decides who uses the commands.
+
+### DELOS Geranos, the touch controls
+
+A Beta beside the free on-screen controls, on iPhone and iPad, ported one for one from DELOS for Android, whose
+`docs/gui/GERANOS.md` is the specification (layouts, touch rules, the camera's owed turn, settings, the stream menu's page).
+
+| File | Android | What |
+|---|---|---|
+| `GeranosLayout.swift` | `GeranosLayout.kt` | The three layouts in millimetres along the thumb's arc |
+| `GeranosTouch.swift` | `GeranosTouch.kt` | One owner of every finger, the sticks, the camera (`OwedTurn`); no drawing |
+| `GeranosPrefs.swift` | `GeranosPrefs.kt` | The rows of Settings → Controls → Touch controls and when each shows |
+| `GeranosControls.swift` | `GeranosControls.kt` | The overlay: `CADisplayLink` frames while something moves, sending (with three repeats 25 ms apart), `GeranosCanvas` in the style of `OscStyle` |
+
+`StreamController.touches` gives it every finger that neither the free controls nor the menu's edge swipe took. While it is on,
+the free controls are off. Its size comes from the panel's millimetres per point (`PanelSize`). Differences from Android:
+
+- iOS reports the same safe area on both sides of a landscape iPhone, so the free band goes only to the side the interface
+  orientation puts the camera cutout on (`GeranosCanvas.cutout`).
+- An iPad has no Taptic Engine: Vibrate on touch is hidden there.
+- Settings → Controls → Preview on-screen controls shows it while it is on.
+
+Verified by `GeranosTests` (Android's tests ported) and `OnScreenControlsStreamTests`. How the camera feels in real games is not
+verified.
 
 ### Frame rate
 

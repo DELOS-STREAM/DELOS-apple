@@ -297,7 +297,7 @@ private struct TutorialDock: View {
     let onPick: @MainActor (BarItem) -> Void
     @Environment(\.stage) private var stage
 
-    private static let items = BarItem.allCases.filter { $0 != .brightness }
+    private static let items = BarItem.allCases.filter { $0 != .brightness && $0 != .touch }
     private typealias D = StreamDockLayout
 
     static func id(_ item: BarItem) -> String { "dock-\(item.rawValue)" }
@@ -342,6 +342,7 @@ private struct TutorialDock: View {
         case .bitrate: DockTile.Spec(icon: Symbols.networkCheck, label: L("stream_menu_tile_bitrate"))
         case .upscaler: DockTile.Spec(icon: Symbols.delosPearl, label: L("stream_menu_tile_upscaler"))
         case .frameGeneration: DockTile.Spec(icon: Symbols.delosTide, label: L("stream_menu_tile_frame_gen"))
+        case .touch: DockTile.Spec(icon: Symbols.delosGeranos, label: L("stream_menu_tile_touch"))
         case .more: DockTile.Spec(icon: Symbols.moreHoriz, label: L("stream_menu_tile_more"))
         case .disconnect: DockTile.Spec(icon: Symbols.logout, label: L("stream_menu_tile_disconnect"))
         case .quit: DockTile.Spec(icon: Symbols.powerSettingsNew, label: L("stream_menu_tile_quit"))

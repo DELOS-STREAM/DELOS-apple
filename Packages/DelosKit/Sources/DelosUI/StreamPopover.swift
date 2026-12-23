@@ -203,17 +203,19 @@ private struct PopoverContent: View {
         // DELOS Pearl in both cases; the subtitle says whether it upscales or supersamples (StreamMenuLayout.kt:816-817)
         case .upscaler: L("stream_menu_title_upscaler")
         case .frameGeneration: L("title_frame_generation")
+        case .touch: L("title_checkbox_geranos")
         case .mouse: L("stream_menu_title_mouse")
         case .rumble: L("stream_menu_title_rumble")
         case .main: ""
         }
     }
 
-    /// The product's icon before the title: DELOS Tide's and DELOS Pearl's pages (StreamMenuRoot.kt:549).
+    /// The product's icon before the title: DELOS Tide's, DELOS Pearl's and DELOS Geranos' pages (StreamMenuRoot.kt:717).
     private var titleIcon: String? {
         switch page {
         case .frameGeneration: Symbols.delosTide
         case .upscaler: Symbols.delosPearl
+        case .touch: Symbols.delosGeranos
         default: nil
         }
     }
@@ -223,6 +225,7 @@ private struct PopoverContent: View {
     private var subtitle: String? {
         switch page {
         case .frameGeneration: L("subtitle_frame_generation")
+        case .touch: L("subtitle_geranos")
         case .upscaler: L(controller.upscaler.supersamplingMode ? "stream_menu_tile_supersampling" : "subtitle_sgsr")
         default: nil
         }

@@ -338,6 +338,8 @@ enum SettingsSearch {
         // DELOS Pearl is still found by "upscaler" (SettingsSearchAliases.kt:134)
         case SettingKey.upscaler.rawValue:
             "upscaler upscaling " + L("subtitle_sgsr")
+        case SettingKey.geranos.rawValue:
+            "touch gamepad on-screen " + L("subtitle_geranos")
         default: ""
         }
     }

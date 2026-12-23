@@ -1135,7 +1135,7 @@ struct SettingRowView: View {
 
     /// Whether the notes show anything (``notes``).
     private var hasNotes: Bool {
-        row.id == "list_frame_generation" || row.id == "checkbox_sgsr" || row.customLine != nil || row.note != nil
+        row.isBeta || row.customLine != nil || row.note != nil
     }
 
     /// The impact chips of a cost-bearing row: over the name on one line, under the pill stacked.
@@ -1154,7 +1154,7 @@ struct SettingRowView: View {
     /// The badges and the line under the name: beta, a custom row's profile value or the row's note.
     private var notes: some View {
         VStack(alignment: .leading, spacing: stage.px(4)) {
-            if row.id == "list_frame_generation" || row.id == "checkbox_sgsr" {
+            if row.isBeta {
                 BetaBadge().padding(.top, stage.px(2))
             }
             if let line = row.customLine {
@@ -1290,20 +1290,24 @@ extension SettingValue {
 }
 
 extension SettingRow {
+    /// Rows with the Beta badge under their name (`isBetaSetting`): DELOS Tide, the upscaler and DELOS Geranos.
+    var isBeta: Bool { ["list_frame_generation", "checkbox_sgsr", "checkbox_geranos"].contains(id) }
+
     /// What VoiceOver reads as the row's name: the label, then the line under it (a custom row's badge and the profile's
     /// value).
     var accessibilityLabel: String {
         [label, productSubtitle,
-         (id == "list_frame_generation" || id == "checkbox_sgsr") ? L("setting_badge_beta") : nil,
+         isBeta ? L("setting_badge_beta") : nil,
          customLine.map { _ in L("row_badge_custom") }, customLine ?? note].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// The second line under the name of a row titled by a product name (`settingSubtitle` of DELOS for Android): DELOS Tide
-    /// is the frame generation, DELOS Pearl the upscaler.
+    /// is the frame generation, DELOS Pearl the upscaler, DELOS Geranos the touch controls.
     var productSubtitle: String? {
         switch id {
         case "list_frame_generation": L("subtitle_frame_generation")
         case "checkbox_sgsr": L("subtitle_sgsr")
+        case "checkbox_geranos": L("subtitle_geranos")
         default: nil
         }
     }

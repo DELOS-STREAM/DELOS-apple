@@ -68,7 +68,9 @@ import Testing
             let settings = (form.nativeRows(tab) + form.catalogRows(tab)).groupedBySection().map(\.id)
                 .filter { !GameSettingsModel.appWide.contains($0) }
             #expect(model.rows(tab).map(\.id) == settings, "\(tab)")
-            #expect(model.rows(tab).map(\.id) == GameSettingsModel.keys(tab).map(\.rawValue), "\(tab)")
+            // DELOS Geranos is off: its switch shows and its own rows do not
+            let keys = GameSettingsModel.keys(tab).map(\.rawValue).filter { GeranosPrefs.shows($0, StreamSettings()) }
+            #expect(model.rows(tab).map(\.id) == keys, "\(tab)")
         }
         #expect(GameSettingsModel.tabs == [.stream, .display, .audio, .controls])
         #expect(GameSettingsModel.step(.controls, by: 1) == .stream && GameSettingsModel.step(.stream, by: -1) == .controls)

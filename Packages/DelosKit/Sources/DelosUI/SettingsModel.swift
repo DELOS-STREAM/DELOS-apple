@@ -255,7 +255,7 @@ struct StreamDevice: Equatable, Sendable {
             return !touchscreen && !trackpad
         // Rumble intensity scales the controller's rumble, not the device's motor: shown everywhere (Android)
         case "checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_enable_device_rumble", "list_rumble_feel",
-             SettingKey.vibrateOsc.rawValue, SettingKey.vibrateKeyboard.rawValue:
+             SettingKey.vibrateOsc.rawValue, SettingKey.vibrateKeyboard.rawValue, SettingKey.geranosHaptics.rawValue:
             return !haptics
         default: return false
         }
@@ -377,7 +377,8 @@ struct StreamSettingsForm: Equatable {
     static func shown(_ id: String, mode: UpscalerMode) -> Bool { mode == .pearl || !pearlOnly.contains(id) }
 
     private func visible(_ spec: CatalogSpec) -> Bool {
-        guard !device.hides(spec), Self.shown(spec.id, mode: UpscalerMode(value: settings.text(.upscalerMode))) else { return false }
+        guard !device.hides(spec), Self.shown(spec.id, mode: UpscalerMode(value: settings.text(.upscalerMode))),
+              GeranosPrefs.shows(spec.id, settings) else { return false }
         if spec.id == SettingKey.pyroWaveChroma.rawValue { return listsPyroWaveChroma || settings.codec == .pyroWave }
         return spec.id != Self.hdr || showsHDRRow
     }
@@ -394,8 +395,8 @@ struct StreamSettingsForm: Equatable {
         switch tab {
         case .controls:
             // The other on-screen controls settings are phone-only; the opacity and the preview show wherever there is a
-            // touchscreen
-            streamMenuRows(tab) + (device.touchscreen ? [oscOpacityRow, oscPreviewRow] : [])
+            // touchscreen (DELOS Geranos has an opacity of its own)
+            streamMenuRows(tab) + (device.touchscreen ? (settings.bool(.geranos) ? [] : [oscOpacityRow]) + [oscPreviewRow] : [])
         case .display: [statsPositionRow]
         default: []
         }

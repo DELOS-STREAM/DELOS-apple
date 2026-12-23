@@ -336,16 +336,16 @@
     "zh-Hans": "使用其他应用时，在画中画小窗口中继续显示串流。小窗口仅供观看；要控制电脑，请返回完整串流。"
   },
   "help_checkbox_multi_touch_gestures": {
-    "en": "Adds shortcuts in Multi-touch mode: three fingers open the system keyboard, four open the full Delos keyboard and five open the stream menu. Disable it if these gestures interfere with game input.",
-    "cs": "Přidá zkratky v režimu Multi-touch: tři prsty otevřou systémovou klávesnici, čtyři celou klávesnici aplikace Delos a pět menu streamu. Vypni to, pokud gesta ruší ovládání hry.",
-    "de": "Fügt im Multi-Touch-Modus Kurzbefehle hinzu: Drei Finger öffnen die Systemtastatur, vier die vollständige Delos-Tastatur und fünf das Stream-Menü. Deaktiviere das, wenn diese Gesten Spieleingaben stören.",
-    "es": "Añade atajos en el modo Multitáctil: tres dedos abren el teclado del sistema, cuatro abren el teclado completo de Delos y cinco abren el menú del stream. Desactívalo si estos gestos interfieren con la entrada del juego.",
-    "fr": "Ajoute des raccourcis en mode Multitouch : trois doigts ouvrent le clavier du système, quatre le clavier complet de l'app Delos et cinq le menu du stream. Désactive-le si ces gestes gênent les entrées du jeu.",
-    "ja": "マルチタッチモードにショートカットを追加します。3本指でシステムキーボード、4本指で Delos のフルキーボード、5本指でストリームメニューが開きます。これらのジェスチャーがゲーム入力の妨げになる場合は無効にしてください。",
-    "ko": "멀티 터치 모드에 단축 동작을 추가해요: 세 손가락은 시스템 키보드, 네 손가락은 전체 Delos 키보드, 다섯 손가락은 스트림 메뉴를 열어요. 이 제스처가 게임 입력을 방해한다면 끄세요.",
-    "pt-BR": "Adiciona atalhos no modo Multitoque: três dedos abrem o teclado do sistema, quatro abrem o teclado completo do app Delos e cinco abrem o menu do stream. Desative se esses gestos atrapalharem a entrada do jogo.",
-    "uk": "Додає жести в режимі мультитач: три пальці відкривають системну клавіатуру, чотири — повну клавіатуру Delos, п’ять — меню стріму. Вимкни, якщо ці жести заважають ігровому введенню.",
-    "zh-Hans": "在多点触控模式下添加快捷手势：三指打开系统键盘，四指打开完整的 Delos 键盘，五指打开串流菜单。如果这些手势干扰游戏输入，请关闭。"
+    "en": "Adds shortcuts in Multi-touch mode: three fingers open the system keyboard, four open the full DELOS keyboard and five open the stream menu. Disable it if these gestures interfere with game input.",
+    "cs": "Přidá zkratky v režimu Multi-touch: tři prsty otevřou systémovou klávesnici, čtyři celou klávesnici aplikace DELOS a pět menu streamu. Vypni to, pokud gesta ruší ovládání hry.",
+    "de": "Fügt im Multi-Touch-Modus Kurzbefehle hinzu: Drei Finger öffnen die Systemtastatur, vier die vollständige DELOS-Tastatur und fünf das Stream-Menü. Deaktiviere das, wenn diese Gesten Spieleingaben stören.",
+    "es": "Añade atajos en el modo Multitáctil: tres dedos abren el teclado del sistema, cuatro abren el teclado completo de DELOS y cinco abren el menú del stream. Desactívalo si estos gestos interfieren con la entrada del juego.",
+    "fr": "Ajoute des raccourcis en mode Multitouch : trois doigts ouvrent le clavier du système, quatre le clavier complet de l'app DELOS et cinq le menu du stream. Désactive-le si ces gestes gênent les entrées du jeu.",
+    "ja": "マルチタッチモードにショートカットを追加します。3本指でシステムキーボード、4本指で DELOS のフルキーボード、5本指でストリームメニューが開きます。これらのジェスチャーがゲーム入力の妨げになる場合は無効にしてください。",
+    "ko": "멀티 터치 모드에 단축 동작을 추가해요: 세 손가락은 시스템 키보드, 네 손가락은 전체 DELOS 키보드, 다섯 손가락은 스트림 메뉴를 열어요. 이 제스처가 게임 입력을 방해한다면 끄세요.",
+    "pt-BR": "Adiciona atalhos no modo Multitoque: três dedos abrem o teclado do sistema, quatro abrem o teclado completo do app DELOS e cinco abrem o menu do stream. Desative se esses gestos atrapalharem a entrada do jogo.",
+    "uk": "Додає жести в режимі мультитач: три пальці відкривають системну клавіатуру, чотири — повну клавіатуру DELOS, п’ять — меню стріму. Вимкни, якщо ці жести заважають ігровому введенню.",
+    "zh-Hans": "在多点触控模式下添加快捷手势：三指打开系统键盘，四指打开完整的 DELOS 键盘，五指打开串流菜单。如果这些手势干扰游戏输入，请关闭。"
   },
   "help_list_vrr_auto": {
     "en": "Uses adaptive refresh only when the screen reports support, following the stream FPS. Requires a compatible display. Leave this selected for automatic detection.",
@@ -384,16 +384,16 @@
     "zh-Hans": "为系统标记为按流量计费的网络（如移动数据或部分热点）单独设置视频码率。数值越低，用的流量越少，但画面细节会降低。设为0时使用常规视频码率的1/4。"
   },
   "settings_native_material_you_description": {
-    "en": "Uses the system colors for the interface instead of a Delos palette. Turn it off to choose colors manually.",
-    "cs": "Pro rozhraní použije systémové barvy místo palety aplikace Delos. Vypni to, pokud chceš barvy vybrat ručně.",
-    "de": "Verwendet für die Oberfläche die Systemfarben statt einer Delos-Palette. Schalte es aus, um Farben selbst zu wählen.",
-    "es": "Usa los colores del sistema para la interfaz en lugar de una paleta de Delos. Desactívalo para elegir los colores manualmente.",
-    "fr": "Utilise les couleurs du système pour l'interface au lieu d'une palette Delos. Désactive-le pour choisir les couleurs manuellement.",
-    "ja": "Delos のパレットの代わりに、システムの色をインターフェースに使用します。色を手動で選ぶにはオフにしてください。",
-    "ko": "Delos 팔레트 대신 시스템 색상을 인터페이스에 사용해요. 색상을 직접 고르려면 꺼 주세요.",
-    "pt-BR": "Usa as cores do sistema na interface em vez de uma paleta do app Delos. Desative para escolher as cores manualmente.",
-    "uk": "Використовує системні кольори для інтерфейсу замість палітри Delos. Вимкни, щоб вибрати кольори вручну.",
-    "zh-Hans": "界面使用系统颜色，而不是 Delos 配色。关闭后可手动选择颜色。"
+    "en": "Uses the system colors for the interface instead of a DELOS palette. Turn it off to choose colors manually.",
+    "cs": "Pro rozhraní použije systémové barvy místo palety aplikace DELOS. Vypni to, pokud chceš barvy vybrat ručně.",
+    "de": "Verwendet für die Oberfläche die Systemfarben statt einer DELOS-Palette. Schalte es aus, um Farben selbst zu wählen.",
+    "es": "Usa los colores del sistema para la interfaz en lugar de una paleta de DELOS. Desactívalo para elegir los colores manualmente.",
+    "fr": "Utilise les couleurs du système pour l'interface au lieu d'une palette DELOS. Désactive-le pour choisir les couleurs manuellement.",
+    "ja": "DELOS のパレットの代わりに、システムの色をインターフェースに使用します。色を手動で選ぶにはオフにしてください。",
+    "ko": "DELOS 팔레트 대신 시스템 색상을 인터페이스에 사용해요. 색상을 직접 고르려면 꺼 주세요.",
+    "pt-BR": "Usa as cores do sistema na interface em vez de uma paleta do app DELOS. Desative para escolher as cores manualmente.",
+    "uk": "Використовує системні кольори для інтерфейсу замість палітри DELOS. Вимкни, щоб вибрати кольори вручну.",
+    "zh-Hans": "界面使用系统颜色，而不是 DELOS 配色。关闭后可手动选择颜色。"
   },
   "settings_native_material_you_fallback_description": {
     "en": "The system does not provide colors on this device, so the interface uses the %1$@ palette instead. Turn system colors off to choose another palette.",

@@ -34,6 +34,8 @@ import Testing
         seekbar_onscreen_keyboard_height seekbar_onscreen_keyboard_width list_onscreen_keyboard_align_mode \
         checkbox_enable_sticky_modifier_key_virtual_keyboard checkbox_disable_warnings checkbox_ambient_mode list_ambient_style seekbar_ambient_opacity \
         seekbar_ambient_blur checkbox_ambient_remove_letterbox checkbox_remember_zoom_pan checkbox_enable_pip \
+        checkbox_geranos list_geranos_layout list_geranos_pins list_geranos_main list_geranos_camera seekbar_geranos_sensitivity \
+        checkbox_geranos_invert seekbar_geranos_dead_zone seekbar_geranos_size seekbar_geranos_opacity checkbox_geranos_toggle checkbox_geranos_haptics \
         checkbox_show_onscreen_controls checkbox_hide_osc_when_has_gamepad checkbox_vibrate_osc checkbox_only_show_L3R3 \
         checkbox_show_guide_button seekbar_osc_opacity checkbox_enable_analog_stick_new seekbar_osc_free_analog_stick_opacity \
         option_reset_osc_preference checkbox_enable_keyboard checkbox_enable_clear_default_special_button checkbox_vibrate_keyboard \

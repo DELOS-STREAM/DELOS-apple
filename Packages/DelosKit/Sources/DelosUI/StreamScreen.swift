@@ -193,7 +193,7 @@ struct StreamScreen: View {
             brightness: Self.deviceBrightness, statisticsOverlay: settings.statisticsOverlay, statisticsSize: settings.int(.statsSize),
             playtime: playtime,
             menuButtons: ShortcutButton.parse(settings.streamMenuButtons), menuSwipe: settings.streamMenuSwipe,
-            onScreenControls: makeOnScreenControls(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
+            onScreenControls: makeOnScreenControls(), geranos: makeGeranos(), upscaler: RendererUpscaler(renderer: renderer, sizePlan: sizePlan),
             frameGeneration: StreamFrameGeneration(renderer: renderer), stops: .shared
         ) { [hosts, hostID, appID, settings, toasts, playStation, bridge, test] in
             if let ps = playStation {
@@ -494,8 +494,20 @@ struct StreamScreen: View {
         let haptics = OscPressHaptics()
         output.vibrate = { haptics.play($0) }
         return OnScreenControls(
-            options: OscOptions(settings), enabled: settings.bool(.showOnscreenControls),
+            options: OscOptions(settings), enabled: settings.bool(.showOnscreenControls) && !settings.bool(.geranos),
             followsGamepad: settings.bool(.hideOscWhenHasGamepad), output: output)
+        #else
+        nil
+        #endif
+    }
+}
+
+extension StreamScreen {
+    /// DELOS Geranos on iPhone and iPad: up when the settings turn it on, or from the stream menu's Touch tile.
+    private func makeGeranos() -> GeranosControls? {
+        #if os(iOS)
+        let haptics = GeranosHaptics()
+        return GeranosControls(values: settings, playStation: playStation != nil, output: GeranosOutput(tick: { haptics.tick() }))
         #else
         nil
         #endif
@@ -599,6 +611,11 @@ struct StreamContent: View {
                     .ignoresSafeArea()
                     .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
             }
+            if let geranos = controller.geranos, controller.phase == .streaming {
+                GeranosCanvas(controls: geranos, palette: palette, besideCutout: controller.besideCutout)
+                    .blur(radius: controller.menuOpen && !controller.menu.page.showsVideoSharp ? stage.px(StreamDockLayout.videoBlur) : 0)
+                    .onDisappear { geranos.stop() }
+            }
             #endif
             // The Delos full keyboard over the picture and the on-screen controls, under the launch scene and the menu
             if controller.fullKeyboard.present, controller.phase == .streaming {
@@ -673,6 +690,8 @@ struct StreamContent: View {
         .task(id: controller.phase == .streaming) { await watchFirstFrame() }
         // The on-screen controls hide while a controller is the input in use (`checkbox_hide_osc_when_has_gamepad`)
         .onChange(of: ControllerGlyphs.shared.kind, initial: true) { _, kind in controller.onScreen?.setGamepadInUse(kind == .controller) }
+        // DELOS Geranos hides while a gamepad is connected
+        .onChange(of: ControllerGlyphs.shared.hasGamepad, initial: true) { _, connected in controller.geranos?.setGamepadInUse(connected) }
         .onChange(of: controller.line) { _, line in
             if !line.isEmpty { director?.stage(line) }
         }

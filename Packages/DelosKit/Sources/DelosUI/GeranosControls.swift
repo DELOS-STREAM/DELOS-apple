@@ -1,0 +1,469 @@
+import DelosCore
+import DelosData
+import Combine
+import Foundation
+import Observation
+import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
+
+/// What DELOS Geranos sends and plays: the stream gives the PC and the device's haptics, the preview gives nothing.
+@MainActor
+struct GeranosOutput {
+    var send: @MainActor (ControllerState) -> Void = { _ in }
+    /// The camera's mouse movement, in counts.
+    var mouse: @MainActor (Int16, Int16) -> Void = { _, _ in }
+    /// A press on the screen.
+    var tick: @MainActor () -> Void = {}
+}
+
+/// DELOS Geranos over a stream (`GeranosControls` of DELOS for Android; docs/gui/GERANOS.md there): it owns every finger that no one
+/// else took (``GeranosTouch``) and holds what ``GeranosCanvas`` draws. Touches come in points of the view it is laid out on.
+@MainActor
+@Observable
+final class GeranosControls {
+    private(set) var settings: GeranosSettings
+    /// Every row of its page as the stream has them now (``GeranosPrefs/keys``).
+    private(set) var values: StreamSettings
+    /// The player wants them up (the stream menu's switch).
+    private(set) var enabled: Bool
+    /// They hide while a controller is connected, until the stream menu's switch brings them up.
+    private(set) var followsGamepad = true
+    private(set) var gamepadInUse = false
+    /// Counts what changed the picture: the canvas draws again.
+    private(set) var frame = 0
+    @ObservationIgnored var output: GeranosOutput
+    @ObservationIgnored let playStation: Bool
+
+    @ObservationIgnored private(set) var touch: GeranosTouch?
+    /// How visible each control is, 0 to 1: a hidden button grows out of its place.
+    @ObservationIgnored private(set) var shown: [Float] = []
+    @ObservationIgnored private(set) var pointsPerMm: CGFloat = 1
+    @ObservationIgnored private(set) var insetLeft: CGFloat = 0
+    /// The view they are laid out on, points: the touches come in its coordinates.
+    @ObservationIgnored private(set) var size = CGSize.zero
+    @ObservationIgnored private var insets = EdgeInsets()
+    /// The state the controls hold, as the PC gets it.
+    @ObservationIgnored private(set) var state = ControllerState()
+    @ObservationIgnored private var retransmit: Task<Void, Never>?
+    #if os(iOS)
+    @ObservationIgnored private var link: GeranosLink?
+    #endif
+    @ObservationIgnored private var lastFrame: Double?
+
+    private static let resends = 3
+    private static let resendMs = 25
+    private static let firstFrame: Float = 0.008
+    /// A frame that took longer turns the camera no farther than this.
+    private static let longestFrame: Float = 0.05
+    /// How fast a control appears: about 200 ms.
+    private static let reveal: Float = 18
+    /// The mouse's way for one mm of swipe.
+    private static let countsPerMm: Float = 12
+
+    init(values: StreamSettings, playStation: Bool = false, output: GeranosOutput = GeranosOutput()) {
+        self.values = values
+        self.playStation = playStation
+        self.output = output
+        enabled = values.bool(.geranos)
+        settings = Self.settings(values, playStation: playStation)
+    }
+
+    /// PlayStation has no mouse and a touchpad to click.
+    private static func settings(_ values: StreamSettings, playStation: Bool) -> GeranosSettings {
+        var settings = GeranosPrefs.read(values)
+        if playStation {
+            settings.camera = .stick
+            settings.touchpad = true
+        }
+        return settings
+    }
+
+    var visible: Bool { enabled && !(followsGamepad && gamepadInUse) }
+
+    var opacity: Double { Double(min(max(values.int(.geranosOpacity), 0), 100)) / 100 }
+
+    // MARK: Showing
+
+    func setGamepadInUse(_ inUse: Bool) {
+        guard inUse != gamepadInUse else { return }
+        let was = visible
+        gamepadInUse = inUse
+        if was, !visible { release() }
+    }
+
+    /// The stream menu's page: a row's new [value], at once. Its switch puts the controls over the stream, also with a gamepad
+    /// connected, or takes them away; another row lays them out again (`setTouchControl`).
+    func set(_ key: SettingKey, _ value: StoredSetting) {
+        values.set(key, value)
+        if key == .geranos {
+            enabled = values.bool(.geranos)
+            followsGamepad = false
+        }
+        settings = Self.settings(values, playStation: playStation)
+        layOut()
+    }
+
+    // MARK: Layout
+
+    /// The view's [size] in points, the band of a camera cutout or rounded corner [insets], and the panel's millimetres per point.
+    func layOut(size: CGSize, insets: EdgeInsets, mmPerPoint: Double?) {
+        let points = CGFloat(1 / (mmPerPoint ?? 25.4 / 160))
+        guard size != self.size || insets != self.insets || points != pointsPerMm || touch == nil else { return }
+        self.size = size
+        self.insets = insets
+        pointsPerMm = points
+        layOut()
+    }
+
+    private func layOut() {
+        release()
+        guard size.width > 0, size.height > 0 else { return }
+        insetLeft = insets.leading
+        let layout = GeranosLayout(
+            width: Float((size.width - insets.leading - insets.trailing) / pointsPerMm), height: Float((size.height - insets.bottom) / pointsPerMm),
+            settings: settings)
+        let next = GeranosTouch(layout) { [weak self] _ in
+            guard let self, values.bool(.geranosHaptics) else { return }
+            output.tick()
+        }
+        touch = next
+        shown = layout.controls.map { next.shown($0) ? 1 : 0 }
+        frame &+= 1
+    }
+
+    // MARK: Touches
+
+    enum Phase: Sendable { case began, moved, ended, cancelled }
+
+    /// A finger [id] at [point] (points of the view) at [time] (ms). True when it is this layer's: every finger that begins while
+    /// the controls are up.
+    @discardableResult
+    func touch(_ id: Int, _ phase: Phase, at point: CGPoint, time: Double) -> Bool {
+        guard let touch else { return false }
+        let x = Float((point.x - insetLeft) / pointsPerMm), y = Float(point.y / pointsPerMm), now = Int(time)
+        switch phase {
+        case .began:
+            guard visible else { return false }
+            touch.down(id, x, y, now: now)
+        case .moved, .ended, .cancelled:
+            guard touch.owns(id) else { return false }
+            if phase == .moved { touch.move(id, x, y, now: now) } else { touch.up(id, now: now, canceled: phase == .cancelled) }
+        }
+        // A press goes out with its touch, not with the next frame
+        send()
+        frame &+= 1
+        wake()
+        return true
+    }
+
+    /// Lets every finger and button go (the stream menu, Picture in Picture, the controls went away).
+    func release() {
+        touch?.reset()
+        send()
+        frame &+= 1
+    }
+
+    /// The stream or the preview is over.
+    func stop() {
+        release()
+        retransmit?.cancel()
+        #if os(iOS)
+        link?.stop()
+        link = nil
+        #endif
+    }
+
+    // MARK: Frames
+
+    private func wake() {
+        #if os(iOS)
+        guard link == nil else { return }
+        lastFrame = nil
+        link = GeranosLink { [weak self] timestamp in
+            guard let self else { return false }
+            let more = step(at: timestamp)
+            if !more { link = nil }
+            return more
+        }
+        #endif
+    }
+
+    /// One display frame at [timestamp] (seconds of the touches' clock): true while something still moves.
+    func step(at timestamp: Double) -> Bool {
+        guard let touch else { return false }
+        let seconds = lastFrame.map { min(max(Float(timestamp - $0), 0), Self.longestFrame) } ?? Self.firstFrame
+        lastFrame = timestamp
+        touch.tick(seconds, now: Int(timestamp * 1000))
+        send()
+        var moving = false
+        for (i, control) in touch.layout.controls.enumerated() {
+            let goal: Float = touch.shown(control) ? 1 : 0
+            guard shown[i] != goal else { continue }
+            moving = true
+            shown[i] += (goal - shown[i]) * min(seconds * Self.reveal, 1)
+            if abs(goal - shown[i]) < 0.01 { shown[i] = goal }
+        }
+        frame &+= 1
+        return touch.busy || moving
+    }
+
+    // MARK: Sending
+
+    private func send() {
+        guard let touch else { return }
+        let dx = (touch.mouseX * Self.countsPerMm).rounded(.towardZero), dy = (touch.mouseY * Self.countsPerMm).rounded(.towardZero)
+        if dx != 0 || dy != 0 {
+            output.mouse(Int16(clamping: Int(dx)), Int16(clamping: Int(dy)))
+            touch.takeMouse(dx / Self.countsPerMm, dy / Self.countsPerMm)
+        }
+        let next = Self.state(touch, playStation: playStation)
+        guard next != state else { return }
+        state = next
+        output.send(next)
+        // A lost packet must not leave a stick or a button held: the last state goes out three more times
+        retransmit?.cancel()
+        retransmit = Task { [weak self] in
+            for _ in 0..<Self.resends {
+                do { try await Task.sleep(for: .milliseconds(Self.resendMs)) } catch { return }
+                self?.output.send(next)
+            }
+        }
+    }
+
+    /// The controls as the PC gets them.
+    static func state(_ touch: GeranosTouch, playStation: Bool) -> ControllerState {
+        var state = ControllerState()
+        for button in GeranosButton.allCases where touch.isDown(button) {
+            if let flag = flag(button, playStation: playStation) { state.buttons.insert(flag) }
+        }
+        state.leftStickX = axis(touch.left.x)
+        state.leftStickY = axis(-touch.left.y)
+        state.rightStickX = axis(touch.rightX)
+        state.rightStickY = axis(-touch.rightY)
+        state.leftTrigger = touch.isDown(.lt) ? 0xFF : 0
+        state.rightTrigger = touch.isDown(.rt) ? 0xFF : 0
+        return state
+    }
+
+    /// The PC's flag of [button]; the triggers are analog and the drawer's button is ours.
+    static func flag(_ button: GeranosButton, playStation: Bool) -> ControllerButtons? {
+        switch button {
+        case .a: .a
+        case .b: .b
+        case .x: .x
+        case .y: .y
+        case .lb: .leftShoulder
+        case .rb: .rightShoulder
+        case .l3: .leftStick
+        case .r3: .rightStick
+        case .up: .up
+        case .down: .down
+        case .left: .left
+        case .right: .right
+        // Create is the misc button of a PlayStation stream
+        case .back: playStation ? .misc : .back
+        case .start: .play
+        case .guide: .special
+        case .touchpad: .touchpad
+        case .lt, .rt, .more: nil
+        }
+    }
+
+    private static func axis(_ value: Float) -> Int16 { Int16(min(max(value, -1), 1) * 0x7FFE) }
+
+    /// What a button says; nil for the cross, which gets an arrow. An icon of the icon font is one private-use character.
+    static func label(_ button: GeranosButton, playStation: Bool) -> String? {
+        switch button {
+        case .a: playStation ? Symbols.faceCross : "A"
+        case .b: playStation ? Symbols.faceCircle : "B"
+        case .x: playStation ? Symbols.faceSquare : "X"
+        case .y: playStation ? Symbols.faceTriangle : "Y"
+        case .lb: playStation ? "L1" : "LB"
+        case .rb: playStation ? "R1" : "RB"
+        case .lt: playStation ? "L2" : "LT"
+        case .rt: playStation ? "R2" : "RT"
+        case .l3: "L3"
+        case .r3: "R3"
+        case .up, .down, .left, .right: nil
+        case .back: playStation ? Symbols.padDualsenseCreate : Symbols.filterNone
+        case .guide: playStation ? Symbols.padDualsensePs : Symbols.home
+        case .start: playStation ? Symbols.padDualsenseOptions : Symbols.menu
+        case .touchpad: Symbols.touchpad
+        case .more: Symbols.moreHoriz
+        }
+    }
+}
+
+/// DELOS Geranos drawn in the on-screen controls' style (``OscStyle``), over the whole view. Draws only: the touches reach
+/// ``GeranosControls`` from the stream's video surface or ``GeranosTouchSurface``.
+struct GeranosCanvas: View {
+    let controls: GeranosControls
+    let palette: Palette
+    /// The picture (and so its touches) keeps beside the camera cutout: the controls lie on the picture alone.
+    var besideCutout = false
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        GeometryReader { geometry in
+            Canvas { g, _ in
+                _ = controls.frame
+                draw(&g)
+            }
+            .onAppear { layOut(geometry) }
+            .onChange(of: geometry.size) { _, _ in layOut(geometry) }
+            #if os(iOS)
+            // Turned around, the cutout changes its side and nothing else does
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification).delay(for: .milliseconds(500), scheduler: RunLoop.main)) { _ in
+                layOut(geometry)
+            }
+            #endif
+        }
+        .ignoresSafeArea(edges: besideCutout ? .vertical : .all)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func layOut(_ geometry: GeometryProxy) {
+        var insets = EdgeInsets()
+        #if os(iOS)
+        // The window's own safe area: a container of this view may have ignored it already
+        let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first
+        if let scene, let window = scene.keyWindow ?? scene.windows.first {
+            let safe = window.safeAreaInsets
+            insets = Self.cutout(
+                EdgeInsets(top: safe.top, leading: safe.left, bottom: safe.bottom, trailing: safe.right),
+                islandLeft: scene.effectiveGeometry.interfaceOrientation == .landscapeRight,
+                islandRight: scene.effectiveGeometry.interfaceOrientation == .landscapeLeft,
+                frame: geometry.frame(in: .global), window: window.bounds.width)
+        }
+        #endif
+        controls.layOut(size: geometry.size, insets: insets, mmPerPoint: PanelSize.current(displayScale: displayScale))
+    }
+
+    /// The part of the view at [frame] in a [window] wide window that a camera cutout takes, on the side it is on (Android's display cutout
+    /// insets; iOS reports the same [safe] area on both sides of a landscape iPhone).
+    static func cutout(_ safe: EdgeInsets, islandLeft: Bool, islandRight: Bool, frame: CGRect, window: CGFloat) -> EdgeInsets {
+        EdgeInsets(
+            top: 0, leading: islandLeft ? max(0, safe.leading - frame.minX) : 0, bottom: 0,
+            trailing: islandRight ? max(0, safe.trailing - (window - frame.maxX)) : 0)
+    }
+
+    private func draw(_ g: inout GraphicsContext) {
+        guard controls.visible, let touch = controls.touch else { return }
+        let style = OscStyle(palette: palette, stroke: 1)
+        let mm = controls.pointsPerMm
+        let opacity = controls.opacity
+        g.translateBy(x: controls.insetLeft, y: 0)
+        for (i, control) in touch.layout.controls.enumerated() {
+            let shown = CGFloat(controls.shown[i])
+            guard shown > 0 else { continue }
+            let on = touch.isDown(control.button) || (control.button == .more && touch.open)
+            let radius = CGFloat(control.radius) * mm * (0.7 + 0.3 * shown) * (on ? 0.94 : 1)
+            let center = CGPoint(x: CGFloat(control.x) * mm, y: CGFloat(control.y) * mm)
+            var layer = g
+            layer.translateBy(x: center.x - radius, y: center.y - radius)
+            style.button(&layer, width: radius * 2, height: radius * 2,
+                         label: GeranosControls.label(control.button, playStation: controls.playStation), pressed: on, opacity: opacity * Double(shown))
+            switch control.button {
+            case .up: style.arrow(&layer, radius: radius, dx: 0, dy: -1, pressed: on, opacity: opacity * Double(shown))
+            case .down: style.arrow(&layer, radius: radius, dx: 0, dy: 1, pressed: on, opacity: opacity * Double(shown))
+            case .left: style.arrow(&layer, radius: radius, dx: -1, dy: 0, pressed: on, opacity: opacity * Double(shown))
+            case .right: style.arrow(&layer, radius: radius, dx: 1, dy: 0, pressed: on, opacity: opacity * Double(shown))
+            default: break
+            }
+            if touch.isLatched(control.button) { style.latch(&g, center: center, radius: radius, opacity: opacity) }
+        }
+        stick(&g, touch.left, scale: CGFloat(touch.layout.scale), style: style, opacity: opacity)
+        if let right = touch.right { stick(&g, right, scale: CGFloat(touch.layout.scale), style: style, opacity: opacity) }
+    }
+
+    private func stick(_ g: inout GraphicsContext, _ stick: GeranosStick, scale: CGFloat, style: OscStyle, opacity: Double) {
+        let mm = controls.pointsPerMm
+        let reach = hypot(stick.x, stick.y)
+        let k = CGFloat(reach > 1 ? 1 / reach : 1)
+        let center = CGPoint(x: CGFloat(stick.baseX) * mm, y: CGFloat(stick.baseY) * mm)
+        let travel = CGFloat(GeranosStick.travel) * mm
+        style.stick(
+            &g, center: center, outer: 10 * scale * mm, deadZone: 0,
+            knob: CGPoint(x: center.x + CGFloat(stick.x) * k * travel, y: center.y + CGFloat(stick.y) * k * travel), knobRadius: 5 * scale * mm,
+            active: stick.held, clicked: false, opacity: opacity)
+    }
+}
+
+#if os(iOS)
+/// The display's frames while the controls move, at the display's full rate.
+@MainActor
+private final class GeranosLink: NSObject {
+    private var link: CADisplayLink?
+    private let frame: (Double) -> Bool
+
+    init(_ frame: @escaping (Double) -> Bool) {
+        self.frame = frame
+        super.init()
+        let link = CADisplayLink(target: self, selector: #selector(step))
+        let most = Float(UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen.maximumFramesPerSecond }.first ?? 60)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, most), maximum: most, preferred: most)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        if !frame(link.timestamp) { stop() }
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+}
+
+/// The tick of a press on the screen (Android's `HapticFeedbackConstants.VIRTUAL_KEY`); nothing on a device without a Taptic Engine.
+@MainActor
+final class GeranosHaptics {
+    private let generator = UIImpactFeedbackGenerator(style: .light)
+
+    func tick() {
+        generator.impactOccurred()
+        generator.prepare()
+    }
+}
+
+/// The touches of DELOS Geranos where nothing else takes them (the preview).
+struct GeranosTouchSurface: UIViewRepresentable {
+    let controls: GeranosControls
+
+    func makeUIView(context: Context) -> GeranosTouchView {
+        let view = GeranosTouchView()
+        view.controls = controls
+        return view
+    }
+
+    func updateUIView(_ view: GeranosTouchView, context: Context) { view.controls = controls }
+
+    final class GeranosTouchView: UIView {
+        var controls: GeranosControls?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isMultipleTouchEnabled = true
+            backgroundColor = .clear
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { report(touches, .began) }
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { report(touches, .moved) }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { report(touches, .ended) }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { report(touches, .cancelled) }
+
+        private func report(_ touches: Set<UITouch>, _ phase: GeranosControls.Phase) {
+            for touch in touches {
+                controls?.touch(ObjectIdentifier(touch).hashValue, phase, at: touch.location(in: self), time: touch.timestamp * 1000)
+            }
+        }
+    }
+}
+#endif

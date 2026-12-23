@@ -6,7 +6,7 @@ import Foundation
 
 /// The tiles of the dock. Brightness stays a tile for console streams and moves to More for PC streams.
 enum BarItem: Int, CaseIterable, Sendable {
-    case resume, keyboard, overlay, brightness, bitrate, upscaler, frameGeneration, more, disconnect, quit
+    case resume, keyboard, overlay, brightness, bitrate, upscaler, frameGeneration, touch, more, disconnect, quit
 
     /// The tile's focus id.
     var id: String {
@@ -18,6 +18,7 @@ enum BarItem: Int, CaseIterable, Sendable {
         case .bitrate: "stream-bitrate"
         case .upscaler: "stream-upscaler"
         case .frameGeneration: "stream-frame-generation"
+        case .touch: "stream-touch"
         case .more: "stream-more"
         case .disconnect: "stream-disconnect"
         case .quit: "stream-quit"
@@ -37,6 +38,7 @@ enum BarItem: Int, CaseIterable, Sendable {
         case .bitrate: .bitrate
         case .upscaler: .upscaler
         case .frameGeneration: .frameGeneration
+        case .touch: .touch
         case .more: .more
         default: nil
         }
@@ -50,7 +52,7 @@ struct StreamMenuCapabilities: Equatable, Sendable {
     var systemKeyboard: Bool
     /// The screen's brightness can be changed (iPhone and iPad).
     var brightness: Bool
-    /// The stream has a touchscreen (iPhone and iPad): More offers Zoom and Touch sensitivity.
+    /// The stream has a touchscreen (iPhone and iPad): the Touch tile, and More offers Zoom and Touch sensitivity.
     var touchscreen = false
 
     static let platform: StreamMenuCapabilities = {
@@ -63,13 +65,13 @@ struct StreamMenuCapabilities: Equatable, Sendable {
 
     /// The tiles of the dock for these capabilities, in Android's order.
     var tiles: [BarItem] {
-        BarItem.allCases.filter { $0 != .brightness }
+        BarItem.allCases.filter { $0 != .brightness && ($0 != .touch || touchscreen) }
     }
 }
 
 /// What the popover above the dock shows; ``main`` is no popover (the dock alone). `MenuPage` of StreamMenuLayout.kt:26.
 enum MenuPage: Equatable, Sendable {
-    case main, more, keys, commands, overlay, brightness, bitrate, upscaler, frameGeneration, mouse, rumble
+    case main, more, keys, commands, overlay, brightness, bitrate, upscaler, frameGeneration, touch, mouse, rumble
     case category(StreamMoreSection)
 
     /// The page B goes back to: the dock for the pages of a tile, More for the pages that More opens.
@@ -80,7 +82,7 @@ enum MenuPage: Equatable, Sendable {
         case .commands: .category(.pc)
         case .rumble: .category(.controller)
         case .category: .more
-        case .more, .overlay, .brightness, .bitrate, .upscaler, .frameGeneration: .main
+        case .more, .overlay, .brightness, .bitrate, .upscaler, .frameGeneration, .touch: .main
         }
     }
 
@@ -94,12 +96,14 @@ enum MenuPage: Equatable, Sendable {
         case .bitrate: .bitrate
         case .upscaler: .upscaler
         case .frameGeneration: .frameGeneration
+        case .touch: .touch
         }
     }
 
     /// The stream behind the menu is sharp while this page is open, so its changes to the picture can be judged
-    /// (StreamMenuRoot.kt:186-191,329-331): the Upscaler page and More → Visuals, whose rows are only Ambient mode's.
-    var showsVideoSharp: Bool { self == .upscaler || self == .category(.visuals) }
+    /// (StreamMenuRoot.kt:186-191,329-331): the Upscaler page, More → Visuals, whose rows are only Ambient mode's, and the
+    /// touch controls' page.
+    var showsVideoSharp: Bool { self == .upscaler || self == .category(.visuals) || self == .touch }
 
     /// The row of the parent page that opened this page (the focus returns to it), or nil when the dock's tile did.
     var openedByRow: MenuRowID? {
@@ -295,7 +299,7 @@ enum StreamMenuLayout {
         case .bitrate: 860.0
         case .upscaler: 980.0
         case .frameGeneration: 920.0
-        case .more, .category, .keys, .commands, .mouse, .rumble: 920.0
+        case .more, .category, .keys, .commands, .mouse, .rumble, .touch: 920.0
         }
         // A stage narrower than the card keeps its margins and the card gets what is left
         return min(natural, stageWidth - 2 * margin)
@@ -499,6 +503,7 @@ enum DockLabels {
         case .bitrate: "stream_menu_tile_bitrate"
         case .upscaler: supersampling ? "stream_menu_tile_supersampling" : "stream_menu_tile_upscaler"
         case .frameGeneration: "stream_menu_tile_frame_gen"
+        case .touch: "stream_menu_tile_touch"
         case .more: "stream_menu_tile_more"
         case .disconnect: "stream_menu_tile_disconnect"
         case .quit: playStation ? "ps_menu_rest" : "stream_menu_tile_quit"
