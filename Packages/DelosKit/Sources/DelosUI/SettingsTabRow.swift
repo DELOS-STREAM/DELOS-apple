@@ -155,6 +155,14 @@ struct TabRow<ID: Hashable>: View {
             }
             .anchoredRow(anchor, position: position)
             .scrollEdgeFade(.horizontal, .tabs, growth: .row)
+            #if os(tvOS)
+            // As the list changes, the focus engine passes over a tab beside the selected one and scrolls the row to that tab: once it
+            // is done, the selected one goes back to its slot, unless the player is on the tabs
+            .onScrollPhaseChange { _, phase in
+                guard phase == .idle, !tabs.contains(where: { focus.focused == AnyHashable(focusID($0.id)) }) else { return }
+                anchorSelected()
+            }
+            #endif
             .frame(width: max(width - badges.previous - badges.next, 0))
             ShoulderLabel(role: buttons.next)
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { badges.next = $0 }

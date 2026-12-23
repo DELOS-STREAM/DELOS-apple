@@ -20,6 +20,22 @@ import Testing
         #expect(model.focused == AnyHashable("card-3"))
     }
 
+    @Test func theFocusWaitsForTheSystemsToReachANewRowButNotForever() {
+        let model = FocusModel(initial: AnyHashable("old-row"))
+        model.register("old-row", frame: CGRect(x: 0, y: 100, width: 100, height: 50)) {}
+        #expect(!model.awaitsSystemFocus())
+        model.focus("new-row")
+        #expect(!model.awaitsSystemFocus(now: .now + FocusModel.arrival))
+        model.register("new-row", frame: CGRect(x: 0, y: 100, width: 100, height: 50)) {}
+        model.systemFocusArrived(at: "tab")
+        #expect(model.awaitsSystemFocus())
+        model.systemFocusArrived(at: "new-row")
+        #expect(!model.awaitsSystemFocus())
+        model.focus("another-row")
+        model.focus("old-row")
+        #expect(!model.awaitsSystemFocus())
+    }
+
     @Test func aRememberedItemOutsideTheReachedRowIsNotRestored() {
         let model = FocusModel(initial: AnyHashable("pill-2"))
         screen(model)
