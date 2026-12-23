@@ -125,7 +125,7 @@ final class StreamTestRun {
         let process = ProcessInfo.processInfo
         recorder.begin(facts: stream + "fps=\(settings.streamFPS(refreshRate: refreshRate)) bitrate=\(bitrateKbps)kbps "
             + "device=\(DeviceFacts.model) os=\"\(DeviceFacts.system)\" heat=\(process.thermalState.rawValue) "
-            + "lowpower=\(process.isLowPowerModeEnabled ? "on" : "off") \(facts())")
+            + "lowpower=\(process.isLowPowerModeEnabled ? "on" : "off") \(facts())", bitrateKbps: bitrateKbps)
         let duration = duration
         timer = Task {
             try? await Task.sleep(for: duration)

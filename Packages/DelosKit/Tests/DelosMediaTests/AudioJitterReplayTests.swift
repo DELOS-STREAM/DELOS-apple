@@ -109,3 +109,45 @@ import Testing
             == "Engine audio 10 s: channels=6 packets=2000 underruns=1 dropped-stale-ms=0 dropped-full-ms=0 queued-ms=20.0 block-ms=40.0")
     }
 }
+
+/// The longer I/O buffer of an output that misses cycles (``AudioIOWatch``, DELOS-apple#104).
+@Suite struct AudioIOWatchTests {
+    /// The checks a second apart in which [shares] of the sound were asked for that call for a longer buffer.
+    private func raised(_ shares: [Double]) -> [Int] {
+        var watch = AudioIOWatch()
+        var frames = 0
+        _ = watch.misses(at: 1_000_000_000, askedFrames: 1, sampleRate: 48_000)
+        return shares.enumerated().compactMap { index, share in
+            frames += Int(share * 48_000)
+            return watch.misses(at: UInt64(index + 2) * 1_000_000_000, askedFrames: frames + 1, sampleRate: 48_000) ? index : nil
+        }
+    }
+
+    @Test func aQuarterOfTheCyclesMissedForTwoSecondsRaisesTheBuffer() {
+        #expect(raised([0.77, 0.77]) == [1])
+        #expect(raised([0.77, 0.77, 0.77, 0.77]) == [1, 3])
+    }
+
+    @Test func aSteadyOutputOneBadSecondAndAPauseDoNot() {
+        #expect(raised([1, 1, 0.99, 1.01]).isEmpty)
+        #expect(raised([1, 0.6, 1, 0.6, 1]).isEmpty)
+        #expect(raised([0.6, 0, 0.6, 1]).isEmpty)
+    }
+
+    @Test func aLongerBufferKeepsTheRoomForJitter() {
+        #expect(AudioIOBuffer.short.longer == .medium && AudioIOBuffer.medium.longer == .long && AudioIOBuffer.long.longer == nil)
+        #expect(AudioIOBuffer.short.ringFrames(sampleRate: 48_000) == 2_880)
+        for buffer in [AudioIOBuffer.short, .medium, .long] {
+            #expect(buffer.ringFrames(sampleRate: 48_000) - buffer.rawValue * 48 == 55 * 48)
+        }
+    }
+
+    @Test func aRingToldToKeepMoreSkipsOnlyWhatIsBeyondIt() {
+        let ring = AudioRing(channels: 1, capacityFrames: 100, maxFrames: 10)
+        ring.keep(frames: 20)
+        [Float](repeating: 1, count: 25).withUnsafeBufferPointer { ring.write($0) }
+        var out = [Float](repeating: 0, count: 5)
+        _ = out.withUnsafeMutableBufferPointer { ring.read(into: $0) }
+        #expect(ring.health.staleFrames == 5 && ring.queuedFrames == 15)
+    }
+}

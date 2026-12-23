@@ -49,11 +49,8 @@ struct TopNav: View {
     @State private var frames: [String: CGRect] = [:]
     @State private var handover: Task<Void, Never>?
 
-    /// The focused button, nil while the focus is elsewhere.
-    private var focusedID: String? {
-        guard let id = focus.focused as? String, buttons.contains(where: { $0.id == id }) else { return nil }
-        return id
-    }
+    /// The button that has the focus, nil while the focus is elsewhere (``onFocusChange(_:perform:)``: a step elsewhere draws no button).
+    @State private var focusedID: String?
 
     var body: some View {
         HStack(spacing: stage.px(StatusBarLayout.navGap)) {
@@ -76,7 +73,12 @@ struct TopNav: View {
         }
         .padding(stage.px(StatusBarLayout.navPadding))
         .background { ChromeGlass(Capsule()) }
-        .onChange(of: focusedID) { old, new in move(from: old, to: new) }
+        .onFocusChange(focus) { now in
+            let new = (now as? String).flatMap { id in buttons.contains { $0.id == id } ? id : nil }, old = focusedID
+            guard new != old else { return }
+            focusedID = new
+            move(from: old, to: new)
+        }
     }
 
     private nonisolated static let space = "topnav"

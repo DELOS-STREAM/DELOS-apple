@@ -43,7 +43,12 @@ extension EnvironmentValues {
 /// and later. Before 26 the tint token is a plain fill, as Android's look without blur.
 ///
 /// Not glass: primary buttons (solid main color, as on Android), focus rings, progress bars, cover art.
+///
+/// An Apple TV with an A12 or older draws a plate in its place (``GlassPlate``, ``GlassDetail/plates``).
 struct GlassShape<S: Shape>: View {
+    /// What of the surface is drawn: in a ``GlassGroup`` the glass lies under all plates' tints and contents.
+    enum Part { case whole, glass, tint }
+
     let shape: S
     let tint: RGBA
     let role: GlassRole
@@ -51,12 +56,14 @@ struct GlassShape<S: Shape>: View {
     /// the surface tint (an accent wash, the dark navy over cover art): 1 keeps that colour's own alpha. Never for the surface
     /// tokens, whose share is the one for all glass (owner, 2026-12-19).
     let share: Double?
+    let part: Part
     @Environment(\.glassOverMedia) private var overMedia
     @Environment(\.glassFlat) private var flat
     @Environment(\.delosColors) private var colors
 
-    init(_ shape: S, tint: RGBA, role: GlassRole = .control, share: Double? = nil) {
+    init(_ shape: S, tint: RGBA, role: GlassRole = .control, share: Double? = nil, part: Part = .whole) {
         self.shape = shape
+        self.part = part
         self.share = share
         self.tint = tint
         self.role = role
@@ -64,13 +71,17 @@ struct GlassShape<S: Shape>: View {
 
     var body: some View {
         ZStack {
-            if #available(iOS 26, tvOS 26, macOS 26, *), !flat {
-                Color.clear.glassEffect(look.glass, in: shape)
+            if #available(iOS 26, tvOS 26, macOS 26, *), !flat, !GlassDetail.plates {
+                if part != .tint { Color.clear.glassEffect(look.glass, in: shape) }
                 // The tint lies over the glass as a plain translucent fill. As the glass's own tint (`Glass.tint`) it turned the
                 // glass into a solid grey plate that showed nothing of the background (owner, 2026-12-15)
-                if let fill = look.fill { shape.fill(fill.color) }
-            } else {
-                shape.fill(tint.color)
+                if part != .glass, let fill = look.fill { shape.fill(fill.color) }
+            } else if part != .glass {
+                if flat || !GlassDetail.plates {
+                    shape.fill(tint.color)
+                } else {
+                    GlassPlate(shape: shape, fill: GlassDetail.plate(tint, role: role, scrim: overMedia ? colors.scrim : nil))
+                }
             }
         }
     }
@@ -112,13 +123,82 @@ enum GlassShare {
     static let tint = 0.5
 }
 
+/// How much of the glass this device draws, decided here alone.
+enum GlassDetail {
+    /// Every glass surface is a ``GlassPlate``: the Apple TVs with an A12 or older (Apple TV 4K 2nd generation, Apple TV 4K, Apple TV HD).
+    /// An A12 at 4K drew the stream menu at 22 fps with Liquid Glass and at 54 without (DELOS-apple#93; docs/ARCHITECTURE.md, "Glass").
+    /// -DelosGlass plate or glass forces either look in debug builds.
+    static let plates: Bool = {
+        #if DEBUG
+        if let look = UserDefaults.standard.string(forKey: "DelosGlass") { return look == "plate" }
+        #endif
+        #if os(tvOS)
+        return plates(appleTVChip: DeviceFacts.chip)
+        #else
+        return false
+        #endif
+    }()
+
+    /// Neighbouring glass is drawn in one pass (``GlassGroup``). Not on iPhone and iPad, where each small glass reacts to the touch on it
+    /// (`interactive`), which a glass drawn away from its element does not get; not where there is no glass.
+    static let grouped: Bool = {
+        #if os(iOS)
+        return false
+        #else
+        if #available(tvOS 26, macOS 26, *) { return !plates } else { return false }
+        #endif
+    }()
+
+    /// Whether an Apple TV with this [chip] ("Apple A12") draws plates; a chip it does not know draws glass.
+    static func plates(appleTVChip chip: String) -> Bool {
+        guard let name = chip.firstMatch(of: /^Apple A(\d+)/), let generation = Int(name.1) else { return false }
+        return generation <= 12
+    }
+
+    /// The fill of a plate for a surface with this [tint]. The tokens' alphas are meant for a flat fill, so a small plate has its own; a
+    /// large one has a text to read over a picture nothing blurs, so it is at least ``readable``. Over the stream's video ([scrim]) both are
+    /// near the scrim's dark, as the glass is there, and a small one lets the picture's colours through.
+    static func plate(_ tint: RGBA, role: GlassRole, scrim: RGBA?) -> RGBA {
+        guard let scrim else { return role.large ? tint.opacity(max(tint.alpha, readable)) : tint }
+        func mix(_ dark: Double, _ surface: Double) -> Double { dark + (surface - dark) * lift }
+        return RGBA(red: mix(scrim.red, tint.red), green: mix(scrim.green, tint.green), blue: mix(scrim.blue, tint.blue),
+                    alpha: role.large ? tint.alpha : tint.alpha * overMedia)
+    }
+
+    static let readable = 0.84
+    static let overMedia = 0.7
+    /// How far the plate over the video stands off the scrim's black toward its surface.
+    static let lift = 0.3
+}
+
+/// Glass without its blur (``GlassDetail/plates``): the surface's tint (``GlassDetail/plate(_:role:scrim:)``) and the light the glass has
+/// on its edge.
+private struct GlassPlate<S: Shape>: View {
+    let shape: S
+    let fill: RGBA
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        shape.fill(fill.color)
+            .overlay {
+                shape.stroke(LinearGradient(stops: [
+                    .init(color: .white.opacity(0.24), location: 0), .init(color: .white.opacity(0.05), location: 0.35),
+                    .init(color: .white.opacity(0.05), location: 0.65), .init(color: .white.opacity(0.14), location: 1),
+                ], startPoint: .top, endPoint: .bottom), lineWidth: stage.px(1.5))
+            }
+    }
+}
+
 extension RGBA {
     /// The dark navy of the glass pills and bands over cover art and over the hero (Android's `Color(0x..050A14)`), at [alpha].
     static func overArt(_ alpha: Double) -> RGBA { RGBA(red: 5 / 255, green: 10 / 255, blue: 20 / 255, alpha: alpha) }
 }
 
-/// Many glass surfaces side by side (a grid of keys, a row of chips): one `GlassEffectContainer`, so they share one pass that
-/// samples the background instead of one each. Before 26 the content as it is.
+/// Many glass surfaces side by side (a grid of keys, the stream menu's tiles): one `GlassEffectContainer`, so they share one pass that
+/// samples the background instead of one each (DELOS-apple#93: nine tiles over a moving picture cost half of the GPU's frame).
+/// The container draws its glass over everything else in it and leaves out an opacity inside it, so [content] holds the bare glass only:
+/// tints, texts and icons lie over the group, shadows under it, and a fade is a mask on it. Only where ``GlassDetail/grouped`` says so;
+/// elsewhere every element draws its whole ``GlassShape``.
 struct GlassGroup<Content: View>: View {
     var spacing: Double = 0
     @ViewBuilder let content: () -> Content
@@ -128,6 +208,59 @@ struct GlassGroup<Content: View>: View {
             GlassEffectContainer(spacing: spacing) { content() }
         } else {
             content()
+        }
+    }
+}
+
+/// A surface of a ``GlassGroup`` that finds its members by itself (``View/glassGroupHost(_:)``).
+private struct GlassGroupMember {
+    let bounds: Anchor<CGRect>
+    let tint: RGBA
+    let pressed: Bool
+}
+
+private struct GlassGroupMembers: PreferenceKey {
+    static var defaultValue: [GlassGroupMember] { [] }
+    static func reduce(value: inout [GlassGroupMember], nextValue: () -> [GlassGroupMember]) { value += nextValue() }
+}
+
+private struct GlassGroupTint<S: Shape>: ViewModifier {
+    let shape: S
+    let tint: RGBA
+    @Environment(\.pressed) private var pressed
+
+    func body(content: Content) -> some View {
+        content
+            .background(GlassShape(shape, tint: tint, part: GlassDetail.grouped ? .tint : .whole))
+            .anchorPreference(key: GlassGroupMembers.self, value: .bounds) {
+                GlassDetail.grouped ? [GlassGroupMember(bounds: $0, tint: tint, pressed: pressed)] : []
+            }
+    }
+}
+
+extension View {
+    /// Small pressable glass (``GlassRole/control``) behind this view: here its tint, the glass with its neighbours' in the one group of
+    /// the ``glassGroupHost(_:)`` around them.
+    func groupedGlass<S: Shape>(_ shape: S, tint: RGBA) -> some View { modifier(GlassGroupTint(shape: shape, tint: tint)) }
+
+    /// Draws the glass of every ``groupedGlass(_:tint:)`` in here behind them, in one ``GlassGroup``; all have this [shape].
+    func glassGroupHost<S: Shape>(_ shape: S) -> some View {
+        backgroundPreferenceValue(GlassGroupMembers.self) { members in
+            if !members.isEmpty {
+                GeometryReader { proxy in
+                    GlassGroup {
+                        ZStack(alignment: .topLeading) {
+                            ForEach(members.indices, id: \.self) { index in
+                                let frame = proxy[members[index].bounds]
+                                GlassShape(shape, tint: members[index].tint, part: .glass)
+                                    .frame(width: frame.width, height: frame.height)
+                                    .pressLook(members[index].pressed)
+                                    .offset(x: frame.minX, y: frame.minY)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

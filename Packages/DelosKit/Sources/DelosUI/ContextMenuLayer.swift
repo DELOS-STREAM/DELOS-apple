@@ -95,11 +95,11 @@ private struct CardGlass: View {
         let shape = MenuCardShape(side: side, caret: stage.px(caret), unit: stage.px(1))
         CaretCardGlass(shape: shape, tint: colors.surface3)
             .overlay {
-                LinearGradient(stops: [
+                // Filled, not cut to the outline: a cut is a pass of its own at every frame
+                shape.fill(LinearGradient(stops: [
                     .init(color: .white.opacity(0.13), location: 0),
                     .init(color: .white.opacity(0), location: 0.52),
-                ], startPoint: .top, endPoint: .bottom)
-                .clipShape(shape)
+                ], startPoint: .top, endPoint: .bottom))
                 .allowsHitTesting(false)
             }
             // The rim is the inside half of a double-width stroke (the outline clips it) and the card's top edge is lit: what the

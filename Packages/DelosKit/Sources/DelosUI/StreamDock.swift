@@ -403,9 +403,14 @@ struct StreamMenu: View {
                 .opacity(focus.focused == AnyHashable(StreamScreenshot.focusID) ? 0 : 1)
             // One line where the neighbours' labels leave room; else two, at the width the row's fit gave it (DockLabels)
             let fits = DockLabels.fits(tiles.map { spec($0).label }, stage: stage)
-            ForEach(Array(tiles.enumerated()), id: \.element) { index, item in
-                tile(item, index: index, t: t, exitT: exitT, cameraShows: cameraShows, labelFit: fits[index])
-                    .offset(x: stage.px(D.tileLeft(index)))
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(tiles.enumerated()), id: \.element) { index, item in
+                    tile(item, index: index, t: t, exitT: exitT, cameraShows: cameraShows, labelFit: fits[index])
+                        .offset(x: stage.px(D.tileLeft(index)))
+                }
+            }
+            .backgroundPreferenceValue(DockTileStates.self, alignment: .topLeading) { states in
+                if GlassDetail.grouped { DockPlates(states: states, count: tiles.count, t: t, exitT: exitT, dims: popOpen) }
             }
         }
         .frame(width: stage.px(D.rowWidth(count: tiles.count)), height: stage.px(D.tile), alignment: .topLeading)
@@ -447,7 +452,7 @@ struct StreamMenu: View {
             HintLift(.streamMenu, enabled: open && controller.firstUse.tourStep?.item == item, id: item.id) {
                 DockTile(
                     spec: spec(item), labelFit: labelFit, focused: focused, index: index, count: tiles.count, t: t, exitT: exitT,
-                    dimmed: popOpen && !focused, labelsHidden: popOpen && stage.compact && stage.height < 800)
+                    dimmed: popOpen && !focused, labelsHidden: popOpen && stage.compact && stage.height < 800, platesBehind: GlassDetail.grouped)
             }
         }
         .onGeometryChange(for: Double.self) { $0.frame(in: .named(Self.space)).midX } action: { x in
@@ -600,8 +605,8 @@ private struct DockHead: View {
             Text(label)
                 .font(DelosFonts.figtree(stage.tpx(M.hintSize), .medium))
                 .foregroundStyle(colors.text2.color)
-                .shadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
                 .lineLimit(1)
+                .stillShadow(color: .black.opacity(0.55), radius: stage.px(8), y: stage.px(2))
         }
     }
 }
@@ -635,6 +640,7 @@ private struct DockCaption: View {
                 .lineSpacing(stage.tpx(M.captionSize) * (M.captionLineHeight - 1.2))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(colors.text.color)
+                // A new text at every step of the focus: no still texture
                 .shadow(color: .black.opacity(0.65), radius: stage.px(7), y: stage.px(2))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .id(text)
@@ -697,6 +703,9 @@ struct DockTile: View {
     let dimmed: Bool
     /// A low compact stage's sunk dock has no room for the labels: they fade out while a popover is open.
     let labelsHidden: Bool
+    /// The dock draws this tile's glass with the others' (``DockPlates``); else, and in the hint's lifted copy, the tile has its own.
+    var platesBehind = false
+    @Environment(\.hintLiftCopy) private var liftCopy
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reducedMotion
@@ -711,8 +720,14 @@ struct DockTile: View {
         let label = Motion.progress(t, delay: D.labelDelay(index), duration: D.labelDuration, Motion.ease)
         let shape = RoundedRectangle(cornerRadius: stage.px(D.tileRadius), style: .continuous)
         ZStack {
-            tile(shape: shape, on: on)
+            lights(shape: shape, on: on)
                 .frame(width: stage.px(D.tile), height: stage.px(D.tile))
+                .background {
+                    if !platesBehind || liftCopy {
+                        DockPlateBase(focused: focused)
+                        GlassShape(shape, tint: colors.surface2)
+                    }
+                }
                 .overlay {
                     ZStack(alignment: .topTrailing) {
                         SymbolView(symbol: spec.icon, size: D.icon, color: on ? colors.accent : colors.text, filled: focused)
@@ -725,24 +740,23 @@ struct DockTile: View {
                         }
                     }
                 }
-                .scaleEffect(focusScale(focused: focused, pressed: pressed, focus: D.focusScale))
-                .animation(.focusScale(pressed: pressed, reduced: reducedMotion), value: TilePress(focused: focused, pressed: pressed))
-                .animation(Motion.spring(Motion.focus), value: focused)
-                .scaleEffect(entrance.scale)
-                .offset(y: stage.px(entrance.rise))
-                .opacity(entrance.opacity * (dimmed ? M.tileDimmed : 1))
-                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
+                .modifier(DockTileMotion(state: DockTileState(focused: focused, pressed: pressed), entrance: entrance))
+                .modifier(DockTileFade(opacity: entrance.opacity, dimmed: dimmed))
+                .preference(key: DockTileStates.self, value: [index: DockTileState(focused: focused, pressed: pressed)])
             // A label narrower than its longest word is laid out with a hyphen at a hyphenation point (DockLabels.hyphenated)
-            Text(labelFit.broken ? brokenLabel : spec.label)
+            let words = labelFit.broken ? brokenLabel : spec.label
+            Text(words)
                 .font(DelosFonts.figtree(stage.tpx(D.labelSize), .semibold))
                 .foregroundStyle((focused ? colors.accent : colors.text2).color)
-                .shadow(color: .black.opacity(0.6), radius: stage.px(6), y: stage.px(2))
                 .multilineTextAlignment(.center)
                 .lineLimit(labelFit.lines)
                 .truncationMode(.tail)
                 // A wrapped label's box: its fitted width and a pixel for rounding
                 .frame(width: labelFit.lines == 1 ? nil : stage.px(labelFit.width + 1))
                 .fixedSize(horizontal: labelFit.lines == 1, vertical: true)
+                // The label fades to gold and back; its shadow stays the same
+                .stillShadow(key: LabelKey(text: words, size: stage.tpx(D.labelSize), fit: labelFit), color: .black.opacity(0.6),
+                             radius: stage.px(6), y: stage.px(2))
                 // Centred on its lines' middle, the first line where a one-line label stands
                 .offset(y: stage.px(D.tile / 2 + D.labelGap + 18
                     + Double(labelFit.lines - 1) * D.labelSize * M.labelLineHeight / 2))
@@ -760,11 +774,9 @@ struct DockTile: View {
         .accessibilityAddTraits(spec.on == nil ? [] : .isToggle)
     }
 
-    private func tile(shape: RoundedRectangle, on: Bool) -> some View {
+    /// The light over the glass: `--tile-fill-focus`, and the accent glass of a tile that is on.
+    private func lights(shape: RoundedRectangle, on: Bool) -> some View {
         ZStack {
-            shape.fill(RGBA(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28).color)
-            GlassShape(shape, tint: colors.surface2)
-            // `--tile-fill-focus`, and the accent glass of a tile that is on
             shape.fill(LinearGradient(
                 stops: [.init(color: .white.opacity(0.40), location: 0), .init(color: .white.opacity(0.16), location: 0.6),
                         .init(color: .white.opacity(0.22), location: 1)],
@@ -778,11 +790,13 @@ struct DockTile: View {
         }
         .animation(.easeOut(duration: Motion.fade / 1000), value: focused)
         .animation(.easeOut(duration: Motion.fade / 1000), value: on)
-        // 0 18 40 −14 black at rest; focused 0 26 56 −14 and the accent glow; half the prototype's opacity (owner, 2026-12-19:
-        // the full shadow was far too heavy under glass, G1)
-        .shadow(color: .black.opacity(focused ? 0.30 : 0.28), radius: stage.px(focused ? 28 : 20), y: stage.px(focused ? 26 : 18))
-        .shadow(color: focused ? colors.accent.opacity(0.22).color : .clear, radius: stage.px(30))
-        .animation(Motion.out(Motion.focus), value: focused)
+    }
+
+    /// What the shape of a label comes from.
+    private struct LabelKey: Equatable {
+        let text: String
+        let size: Double
+        let fit: DockLabelFit
     }
 
     private func pill(on: Bool, text: String?) -> some View {
@@ -795,9 +809,11 @@ struct DockTile: View {
             .padding(.horizontal, stage.px(D.pillPaddingX))
             .frame(height: stage.px(D.pillHeight))
             .background {
+                // Off, the shadow is as faint as its translucent pill makes it
+                StillShadow(corner: stage.px(D.pillHeight / 2), color: on ? colors.glow : RGBA(red: 0, green: 0, blue: 0, alpha: 0.55 * 0.78),
+                            radius: stage.px(10), y: stage.px(8), under: 1)
                 Capsule()
                     .fill(on ? colors.accent.color : RGBA(red: 22 / 255, green: 28 / 255, blue: 48 / 255, alpha: 0.78).color)
-                    .shadow(color: on ? colors.glow.color : .black.opacity(0.55), radius: stage.px(10), y: stage.px(8))
             }
             // A new text pops in from 0.6
             .id(word)
@@ -806,11 +822,140 @@ struct DockTile: View {
     }
 }
 
-private struct TilePress: Equatable {
-    let focused: Bool
-    let pressed: Bool
+/// A tile's focus and press, which its plate under it follows in the same update (``DockTileStates``).
+struct DockTileState: Equatable {
+    var focused = false
+    var pressed = false
 }
 
+private struct DockTileStates: PreferenceKey {
+    static var defaultValue: [Int: DockTileState] { [:] }
+    static func reduce(value: inout [Int: DockTileState], nextValue: () -> [Int: DockTileState]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+/// Where a tile stands: its focus, its press and the dock's entrance and exit. The tile and its plate (``DockPlates``) take the same.
+private struct DockTileMotion: ViewModifier {
+    let state: DockTileState
+    let entrance: DockTileEntrance
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reducedMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(focusScale(focused: state.focused, pressed: state.pressed, focus: StreamDockLayout.focusScale))
+            .animation(.focusScale(pressed: state.pressed, reduced: reducedMotion), value: state)
+            .animation(Motion.spring(Motion.focus), value: state.focused)
+            .scaleEffect(entrance.scale)
+            .offset(y: stage.px(entrance.rise))
+    }
+}
+
+/// How much of a tile shows: the entrance and exit, and less of it while another tile's page is open.
+private struct DockTileFade: ViewModifier {
+    let opacity: Double
+    let dimmed: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(opacity * (dimmed ? StreamMenuLayout.tileDimmed : 1))
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: Motion.fade / 1000), value: dimmed)
+    }
+}
+
+/// Under a tile's glass: a dark fill and the tile's shadow, at rest and in the focus.
+private struct DockPlateBase: View {
+    let focused: Bool
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    private static let black = RGBA(red: 0, green: 0, blue: 0)
+
+    var body: some View {
+        let corner = stage.px(StreamDockLayout.tileRadius)
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        // 0 18 40 −14 black at rest; focused 0 26 56 −14 and the accent glow; half the prototype's opacity (owner, 2026-12-19:
+        // the full shadow was far too heavy under glass, G1)
+        ZStack {
+            StillShadow(corner: corner, color: Self.black.opacity(0.34), radius: stage.px(20), y: stage.px(18), under: 0.24)
+                .opacity(focused ? 0 : 1)
+            ZStack {
+                StillShadow(corner: corner, color: colors.accent.opacity(0.22), radius: stage.px(30), y: 0)
+                StillShadow(corner: corner, color: Self.black.opacity(0.36), radius: stage.px(28), y: stage.px(26), under: 0.4)
+            }
+            .opacity(focused ? 1 : 0)
+            shape.fill(RGBA(red: 5 / 255, green: 7 / 255, blue: 15 / 255).opacity(0.28).color)
+        }
+        .animation(Motion.out(Motion.focus), value: focused)
+    }
+}
+
+/// The plates of the dock's tiles, under all of them: the glass of the whole row is one ``GlassGroup``, so the moving picture behind it
+/// is sampled once a frame, not once a tile. The group leaves out an opacity inside it, so the tiles fade by the mask's columns.
+private struct DockPlates: View {
+    let states: [Int: DockTileState]
+    let count: Int
+    let t: Double
+    let exitT: Double
+    /// A page is open: every tile but the focused one is dimmed.
+    let dims: Bool
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+    @Environment(\.reducedMotion) private var reducedMotion
+
+    private typealias D = StreamDockLayout
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            plates { index, state in DockPlateBase(focused: state.focused).modifier(fade(index, state)) }
+            glass
+        }
+        .frame(width: stage.px(D.rowWidth(count: count)), height: stage.px(D.tile), alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var glass: some View {
+        let shape = RoundedRectangle(cornerRadius: stage.px(D.tileRadius), style: .continuous)
+        return GlassGroup { plates { _, _ in GlassShape(shape, tint: colors.surface2) } }
+            .mask(alignment: .topLeading) {
+                // A column for each tile, wide enough for its lift and tall enough for its way in and out
+                ZStack(alignment: .topLeading) {
+                    ForEach(0..<count, id: \.self) { index in
+                        Rectangle()
+                            .frame(width: stage.px(D.tile + D.gap), height: stage.px(D.tile + 2 * Self.reach))
+                            .modifier(fade(index, states[index] ?? DockTileState()))
+                            .offset(x: stage.px(D.tileLeft(index) - D.gap / 2), y: -stage.px(Self.reach))
+                    }
+                }
+            }
+    }
+
+    /// How far above and below the row a tile comes from.
+    private static let reach = 110.0
+
+    private func entrance(_ index: Int) -> DockTileEntrance {
+        DockTileEntrance(t: t, exitT: exitT, index: index, count: count, reduced: reducedMotion)
+    }
+
+    private func fade(_ index: Int, _ state: DockTileState) -> DockTileFade {
+        DockTileFade(opacity: entrance(index).opacity, dimmed: dims && !state.focused)
+    }
+
+    private func plates<Plate: View>(@ViewBuilder _ plate: @escaping (Int, DockTileState) -> Plate) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<count, id: \.self) { index in
+                let state = states[index] ?? DockTileState()
+                plate(index, state)
+                    .frame(width: stage.px(D.tile), height: stage.px(D.tile))
+                    .modifier(DockTileMotion(state: state, entrance: entrance(index)))
+                    .pressLook(state.pressed)
+                    .offset(x: stage.px(D.tileLeft(index)))
+            }
+        }
+    }
+}
 
 /// The dock's one ring: a gold 186 box that glides to the focused tile (560 ms, overshooting) and breathes (2.6 s),
 /// behind the tiles. It shares the focused tile's entrance, including its delay, opacity, scale and rise.

@@ -27,12 +27,13 @@ final class PacedRows {
     @ObservationIgnored private let display = DisplayFrames()
 
     /// How many of the [total] rows of the list [key] are built now: at least the first ``first`` and the rows through the
-    /// focused one at [through].
-    func built(_ key: AnyHashable, total: Int, through: Int?) -> Int {
+    /// focused one at [through], asked for only while rows are missing: the finished list does not follow the focus.
+    func built(_ key: AnyHashable, total: Int, through: () -> Int?) -> Int {
         #if os(macOS)
-        total
+        return total
         #else
-        min(total, max(self.key == key ? count : Self.first, (through ?? -1) + 1))
+        let now = self.key == key ? count : Self.first
+        return now >= total ? total : min(total, max(now, (through() ?? -1) + 1))
         #endif
     }
 
@@ -107,13 +108,19 @@ struct SettingsListScroll: ViewModifier {
     @Binding var reveal: String?
     @State private var position = ScrollPosition(y: 0)
     @State private var glide = ScrollGlide()
-    @State private var metrics = SettingsScrollMetrics()
-    /// Where the list is scrolling to (nil: at rest): a new focus is judged against it, not against where the spring is now.
-    @State private var goal: Double?
+    @State private var state = ScrollState()
     @State private var frames = SettingsRowFrames()
     @State private var rowStack = RowStack()
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+
+    /// Not observed: it changes at every frame of a scroll and only the next move of the focus reads it. As the view's state it had the
+    /// interface updated a second time in each of those frames.
+    private final class ScrollState {
+        var metrics = SettingsScrollMetrics()
+        /// Where the list is scrolling to (nil: at rest): a new focus is judged against it, not against where the spring is now.
+        var goal: Double?
+    }
 
     func body(content: Content) -> some View {
         // A row this list drew but no longer shows (another tab's, fading out or never reporting its leaving) is out of the
@@ -126,9 +133,9 @@ struct SettingsListScroll: ViewModifier {
             .scrollGlide(glide, axis: .vertical, position: $position)
             .onScrollGeometryChange(for: SettingsScrollMetrics.self) { geometry in
                 SettingsScrollMetrics(offset: geometry.contentOffset.y + geometry.contentInsets.top, viewport: geometry.containerSize.height, content: geometry.contentSize.height)
-            } action: { _, now in
-                metrics = now
-                if let goal, abs(goal - now.offset) < 1 { self.goal = nil }
+            } action: { [state] _, now in
+                state.metrics = now
+                if let goal = state.goal, abs(goal - now.offset) < 1 { state.goal = nil }
             }
             .leavesFocusToItems()
             .scrollClipDisabled()
@@ -139,15 +146,15 @@ struct SettingsListScroll: ViewModifier {
             // The list stacks as a whole (``RowStack``; Android `SettingRowList`)
             .environment(\.rowStack, rowStack)
             .onDisappear { focus.setUnreachable(nil) }
-            .onChange(of: focus.focused) { _, now in
+            .onFocusChange(focus) { now in
                 // The pointer's move leaves the list where it is (``FocusModel/pointerMoved``)
                 guard let id = now as? String, contains(id), !focus.pointerMoved else { return }
                 bringIntoView(id)
             }
             // The player scrolls (a finger, the trackpad, a wheel): a later focus is judged from where the list is then
-            .onScrollPhaseChange { _, phase in if ScrollGlide.isPlayers(phase) { goal = nil } }
+            .onScrollPhaseChange { [state] _, phase in if ScrollGlide.isPlayers(phase) { state.goal = nil } }
             .onChange(of: resetKey) { _, _ in
-                goal = nil
+                state.goal = nil
                 glide.jump(to: 0)
             }
             .task(id: reveal) {
@@ -161,14 +168,15 @@ struct SettingsListScroll: ViewModifier {
 
     /// Keeps the focused row inside the list with room for the faded edges, only when it would leave it.
     private func bringIntoView(_ id: String) {
+        let metrics = state.metrics
         guard let frame = frames.frames[id], metrics.viewport > 0 else { return }
         let scale = stage.scale
-        let current = goal ?? metrics.offset
+        let current = state.goal ?? metrics.offset
         guard let next = SettingsScrollMotion.target(
             rowTop: frame.minY, rowBottom: frame.maxY, current: current, viewport: metrics.viewport, maxOffset: metrics.maxOffset,
             before: SettingsLayout.listRoom(compact) * scale, after: SettingsLayout.listRoom(compact) * scale)
         else { return }
-        goal = next
+        state.goal = next
         if reduced {
             glide.jump(to: next)
         } else {

@@ -93,7 +93,7 @@ struct GameSettingsScreen: View {
             SettingsHeader(
                 tabs: GameSettingsModel.tabs.enumerated().map { index, tab in TabSpec(id: tab, icon: tab.icon, label: tab.label, badge: counts[index]) },
                 selected: tab, focus: focus, focusID: { "game-tab-\($0)" }, height: GameSettingsLayout.headHeight(stage),
-                titleKeeps: GameSettingsLayout.titleMin, buttonLit: focus.focused == AnyHashable(Self.resetAllID),
+                titleKeeps: GameSettingsLayout.titleMin, buttonID: Self.resetAllID,
                 // Choosing a tab moves the focus silently into its rows, as in Settings (Android `selectTab`)
                 onSelect: { next in select(next, sound: .select, intoRows: true) },
                 title: { title }, button: { resetCircle(count: count, size: SettingsLayout.searchSize(stage)) })

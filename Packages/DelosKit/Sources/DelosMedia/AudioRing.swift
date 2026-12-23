@@ -11,8 +11,10 @@ import Synchronization
 /// silence.
 public final class AudioRing: @unchecked Sendable {
     public let channels: Int
-    /// The most frames kept; more are skipped from the oldest end.
-    public let maxFrames: Int
+    /// The most frames kept; more are skipped from the oldest end. The block the output is about to take counts too, so a longer
+    /// I/O buffer raises it by as much (``keep(frames:)``) and the room for the network's jitter stays the same.
+    public var maxFrames: Int { limit.load(ordering: .relaxed) }
+    private let limit: Atomic<Int>
 
     /// Written only by the writer in front of `written`, read only by the reader between `read` and `written`.
     private let storage: UnsafeMutableBufferPointer<Float>
@@ -22,13 +24,20 @@ public final class AudioRing: @unchecked Sendable {
     private let read = Atomic<Int>(0)
     private let submitted = Atomic<Int>(0)
     private let callbacks = Atomic<Int>(0)
+    private let asked = Atomic<Int>(0)
     private let units = Atomic<Int>(0)
     private let underruns = Atomic<Int>(0)
     private let staleFrames = Atomic<Int>(0)
     private let overflowFrames = Atomic<Int>(0)
 
     func receiveUnit() { units.wrappingAdd(1, ordering: .relaxed) }
-    func renderCallback() { callbacks.wrappingAdd(1, ordering: .relaxed) }
+    func renderCallback(frames: Int = 0) {
+        callbacks.wrappingAdd(1, ordering: .relaxed)
+        asked.wrappingAdd(frames, ordering: .relaxed)
+    }
+
+    /// Frames the output has asked for so far (``AudioIOBuffer``).
+    var askedFrames: Int { asked.load(ordering: .relaxed) }
 
     var activity: (units: Int, submitted: Int, written: Int, callbacks: Int) {
         (units.load(ordering: .relaxed), submitted.load(ordering: .relaxed),
@@ -44,10 +53,13 @@ public final class AudioRing: @unchecked Sendable {
     public init(channels: Int, capacityFrames: Int, maxFrames: Int) {
         precondition(channels > 0 && capacityFrames >= maxFrames && maxFrames > 0)
         self.channels = channels
-        self.maxFrames = maxFrames
+        limit = Atomic(maxFrames)
         storage = .allocate(capacity: capacityFrames * channels)
         storage.initialize(repeating: 0)
     }
+
+    /// Keeps up to [frames] from now on, at most what the ring holds.
+    func keep(frames: Int) { limit.store(max(1, min(frames, storage.count / channels)), ordering: .relaxed) }
 
     deinit {
         storage.deallocate()

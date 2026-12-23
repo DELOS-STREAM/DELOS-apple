@@ -603,7 +603,8 @@ Every line starts with `[stream test]`:
 - `2/5 t=13 …`, one line per statistics window, about a second; `t` is seconds into the phase.
 - `dump 2/5 #1 t=12.3 …`, the frames around a stutter (below).
 - `summary 2/5 decoding …`: the same fields as `average(worst second)`, events as `total(worst second)`; `windows`
-  measured, `stalls` (seconds that drew under half the frame rate), `dumps`. The first 4 s are not in it: the arrival of
+  measured, `stalls` (seconds that drew under half the frame rate), `still` (seconds under a fifth of the bitrate: a menu or a loading
+  screen, not to be compared with a phase in which the game moves), `dumps`. The first 4 s are not in it: the arrival of
   the picture draws on the GPU for about 3 s.
 - `result 2/5 decoding …`, one line per phase at the end, the main averages side by side.
 
@@ -1471,8 +1472,11 @@ preallocated storage, each moving its own atomic position (acquire/release), and
 60 ms; a full ring (nothing reads) drops what does not fit. The 60 ms include the block the output is about to take, so the
 room for jitter is 60 ms less the output's block: `AudioJitterReplayTests` replay 5.1 packets with a 30 to 60 ms stall every
 4 s and hear nothing after the ring has filled with the 5 ms blocks the session asks for. An output that takes 11 ms or more at
-once hears gaps and drops at the stalls, and one that takes over 60 ms at once hears them in every block; which block an Apple
-TV's HDMI output takes is not measured (DELOS-apple#104).
+once hears gaps and drops at the stalls, and one that takes over 60 ms at once hears them in every block. An output can also miss
+cycles: an Apple TV 4K (2nd generation) with 5.1 over HDMI rendered only about 77 % of its 5 ms cycles during a 4K stream, so the
+ring threw the rest away, 2.5 s in every 11 s, heard as crackling (DELOS-apple#104). So an Apple TV asks for 10 ms (`AudioIOBuffer`;
+HDMI adds about 80 ms by itself), every device goes on to 10 and 20 ms while less than 95 % of the sound is asked for two seconds in
+a row (`AudioIOWatch`, `The output misses cycles`), and the ring keeps as much more as the block is longer.
 
 Surround (Settings → Audio, `list_audio_config`: stereo, 5.1, 7.1 and Auto, as `PreferenceConfiguration` of DELOS for
 Android reads it, anything unknown is stereo) is asked of the host by `StreamPlan` in both the launch request
@@ -1974,7 +1978,7 @@ One code base; the differences are in `FocusItem`, the root's commands, the stag
 | Part | On tvOS |
 |---|---|
 | Focus | The system focus engine moves the focus (D-pad, Siri Remote swipes, controllers). `FocusItem` is `.focusable()` with `@FocusState` kept in step with its `FocusModel`, and registers its frame, action and menu in the model as elsewhere, so a context menu is placed beside its item. Select is the item's action. `tvFocusSection()` (full-width focus sections) lets Up and Down reach the top navigation, the profile chip, the tabs and the name field from an item beside them: the engine only moves to views that overlap along the other axis. A scroll view that holds items carries `leavesFocusToItems()` (ScrollOwner.swift), never `.focusable(false)`: on tvOS a scroll view that is not focusable shuts its items off from the engine, so no direction enters it from outside, while the focus a screen sets itself still lands there and moves between its items work. Home's games were lost that way once the top navigation had the focus, until Settings and back set it again (DELOS-apple#105); Settings' rows, the artwork grid, a scrolling row of circles and a dialog's field had the same. Checked by `tools/tv-focus.sh` |
-| Layers | A layer or the side menu is `modalFocus`: every other item becomes unfocusable, and the root asks the engine to look again (`resetFocus` in a focus scope, items marking their model's focused item `prefersDefaultFocus`) 150 ms after the owner changes, because the engine otherwise keeps its focus on the item that went away until the next press. The element a layer belongs to keeps its focus look |
+| Layers | A layer or the side menu is `modalFocus`: every other item becomes unfocusable, and the root asks the engine to look again (`resetFocus` in a focus scope, items marking their model's focused item `prefersDefaultFocus`) 150 ms after the owner changes, because the engine otherwise keeps its focus on the item that went away until the next press. Not when that item has the system focus by then (`FocusModel.needsSystemFocus`): asked anyway, the engine moved it to the list's first row. The element a layer belongs to keeps its focus look |
 | Commands | Menu is back (`onExitCommand`; at the first screen the system's Home), Play/Pause or a long press of select is the context menu, a controller's X too. `MenuInput(only: tvCommands)` brings the buttons the system has no event for: the left menu button (side menu), X, Y (toast action), L1 and R1. The system reports a controller's X as Play/Pause as well, and SwiftUI's Play/Pause command does not say which device sent it (a technical limit: DELOS for Android maps only a TV remote's keys, `ShellActivity.android.kt:283`), so `MenuInput.playPause` drops a Play/Pause while a controller's X is down or within 300 ms of its press or release, and an X within 300 ms after a Play/Pause it let through; with a controller connected it decides 50 ms after the Play/Pause, when the controller's own report of the same press has arrived. One press of X is one `.options` (issue #54). Left and right reach a screen that captures them (`onMoveCommand`: a Settings row's value). Settings tabs are focus items on tvOS (no L1 and R1 on the remote). The profile menu has Profile and Settings rows, as on touch, because the remote has no left menu button |
 | Text fields | The `TextField` itself takes the focus and select opens the system keyboard; a `FocusItem` around it would take the select. `Navigator.textEditing` does nothing on tvOS: the keyboard is a screen of its own that ends itself, Menu closes it |
 | Stream | Menu and Play/Pause reach the app only through a focused view, so the loader and the running stream hold the focus on an invisible item. Play/Pause opens the stream menu; so does Menu when no game controller is connected (a controller's Menu is Start for the PC); either closes it. A controller's X that the system also reports as Play/Pause goes to the PC only (`MenuInput.playPause`). `GameInput` is unchanged |
@@ -2123,8 +2127,41 @@ translucent fill stays only where glass is not wanted:
 The on-screen controls over the stream stay a flat tint: they are drawn in one `Canvas` that redraws with every touch over
 the live picture, and a glass pass per control there would cost frames while playing.
 
-Many glass surfaces side by side (the letter keys of the settings search) share one `GlassEffectContainer` (`GlassGroup`),
-so they sample the background once; glass is never animated by its blur, only by opacity, scale and offset.
+Many glass surfaces side by side (the letter keys of the settings search, the stream menu's tiles) share one
+`GlassEffectContainer` (`GlassGroup`), so they sample the background once; glass is never animated by its blur, only by opacity,
+scale and offset.
+
+### What the glass costs
+
+An interface test on an Apple TV 4K (2nd generation, A12, 4K output) drew the stream menu at 22.5 fps, and at 54.3 with glass and blur off
+(DELOS-apple#93). Its main thread was busy 85 % of the time at 47 % CPU: it mostly waited for a render server that was behind. At rest no
+glass view is evaluated again; the glass is drawn anew because the picture behind it moves, and each `glassEffect` captures and filters
+that picture on its own.
+
+- **One group, bare glass.** `GlassGroup` draws its glass over everything else in the container, scales no content with it and leaves out an
+  opacity inside it. So it holds only the glass: tints, icons and texts lie over it, shadows under it, and tiles fade through a mask on the
+  group (`DockPlates`, which follows the tiles' focus and press through a preference). The search's keys report their places
+  (`groupedGlass`, `glassGroupHost`). iPhone and iPad keep a glass per element (`GlassDetail.grouped`): theirs reacts to the touch on it.
+- **No `shadow` around glass, none over a moving picture.** The render server blurs such a shadow again at every frame. `StillShadow` is a
+  picture made once and shared by all tiles; `stillShadow(key:…)` does the same for a text whose color changes. A text that changes with
+  the focus (the dock's caption) keeps the plain shadow: drawing a texture anew waits on the main thread.
+- **Fill an outline, do not clip to it**: a gradient cut by `clipShape` to a card with a caret is a pass of its own at every frame.
+
+GPU time per rendered frame in the Apple TV simulator (4K, an M6 Mac shared with other work; only the relation says something):
+
+| Screen at rest, the picture moving | Glass passes | Before | Now | Plates |
+|---|---|---|---|---|
+| Stream menu | 9 → 1 | 5.9 ms | 2.6 ms | 2.2 ms |
+| Stream menu with a page open | 10 → 2 | 6.0 ms | 3.4 ms | 2.5 ms |
+
+The settings search went from 57 glass passes to 6.
+
+**Plates on an A12 or older.** The Apple TVs up to the A12 (Apple TV 4K 2nd generation, Apple TV 4K, Apple TV HD) draw every glass surface as a
+plate without blur: `GlassPlate`, the surface's tint and the light of the glass's edge. `GlassDetail.plates` decides it once from the chip's
+name; nothing else asks for the chip. A large plate is at least 84 % opaque so its text reads over a sharp picture, and over the stream's
+video plates are near the scrim's dark, as the glass is there. The blur of the stream behind its menu and of the screen under a dialog
+stay. Newer Apple TVs, iPhone, iPad and the Mac draw Liquid Glass. `-DelosGlass plate` shows the plates in any debug build. What this gives on
+an A12 itself has not been measured yet: the interface test's `look` line says `glass=plate` there.
 
 `tools/ui/check_glass.py` (run by `tools/test.sh`) flags every line of `DelosUI` that fills a shape or a background with a
 translucent color (`.opacity(…)`, an `opacity:` or `alpha:` component, a material, the `surface`, `surface2`, `surface3` and
@@ -2150,7 +2187,7 @@ leaves the background's pace alone, as on Android). `BackgroundParams` is Androi
 
 | Kind | Android | Apple |
 |---|---|---|
-| Aurora, Tide, Silk | `drawAurora`, `drawTide`, `drawSilk` on the Compose canvas | `CanvasBackgrounds` on a SwiftUI `Canvas`, same shapes, colors and alphas; plus-lighter (Android: Plus) in the dark theme |
+| Aurora, Tide, Silk | `drawAurora`, `drawTide`, `drawSilk` on the Compose canvas | The shapes' values from `CanvasBackgrounds`, drawn by `AmbientCanvas.metal` ([Motion outside SwiftUI](#motion-outside-swiftui)): same shapes, colors and alphas; plus-lighter (Android: Plus) in the dark theme |
 | Contour | AGSL `CONTOUR` and the radial glow in `drawContour` | `Contour.metal`: the lines and the radial glow in `delosAmbientContour` ([Motion outside SwiftUI](#motion-outside-swiftui)) |
 | Nebula, Plasma, Lava, Caustics, Bokeh, Orbit | AGSL with the shared `PRELUDE` (`hash`, `noise`, `fbm`, `tri`, `pick`, `emit`) | `Backgrounds.metal`, `[[stitchable]]` functions drawn by `delosAmbientLights`; glow 0.62 dark / 0.5 light, plus-lighter dark / normal light |
 | Still | the base gradient | the base gradient |
@@ -2174,15 +2211,20 @@ therefore runs outside SwiftUI, looking exactly as before:
 | Motion | Drawn by | How it stays identical |
 |---|---|---|
 | Contour and the shader backgrounds | `AmbientMetalBackground`: its own `CAMetalLayer` and display link at the ambient clock's rate | The fragment functions `delosAmbientContour` and `delosAmbientLights` call the same `[[stitchable]]` functions (linked into the pipeline) with the same uniforms and composite as the SwiftUI layers did (base gradient at its opacity, then the glow and the lines or the lights plus-lighter dark / source-over light); the view is blended with "screen" in the dark theme as before. Measured against the SwiftUI path at a fixed clock: 0.03 % of the pixels differ by more than 2 levels (the glow's gradient rounding) |
+| Aurora, Tide and Silk | `AmbientMetalBackground` too | `delosAmbientAurora`, `delosAmbientTide` and `delosAmbientSilk` (AmbientCanvas.metal) draw the shapes `CanvasBackgrounds` works out, waves and ribbons sampled as its paths are. `CanvasBackgroundMetalTests` renders both at one instant: under 0.04 % of the values differ by more than 4 levels, 9 at most (the edges' antialiasing) |
 | The game background's tilt (still hero) | `HeroTiltLayer`: a layer with the render and a Core Animation keyframe animation of `HeroTiltEffect`'s matrix, 40 samples a second, in phase with the shared clock | Same matrix (`HeroTiltLayer.transform`); compared at the same phase: no visible difference |
 | The online pulse (start screen's PC, the focused cover) | `PulseOutline`: a shape layer with keyframes of the same SwiftUI shape at 160 phases per 2.4 s, in phase with the shared clock | Same shapes, easing and opacity |
 
-Aurora, Tide and Silk (a SwiftUI `Canvas`), the animated game background (`HeroLive`, whose frames tick anyway), reduced
+The background never waits for the GPU: `CAMetalLayer.nextDrawable()` holds the main thread while all three drawables are on their
+way, so a tick with two drawings under way is left out (`AmbientQueue`).
+
+The animated game background (`HeroLive`, whose frames tick anyway), reduced
 motion and a copy drawn inside a layer effect (the edge dissolve's mirror, the hint's lifted copy; a layer effect cannot
 draw a platform view and shows SwiftUI's yellow placeholder instead) keep their `TimelineView`. The welcome's shockwave is a layer effect
-over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which draws Contour and the shader backgrounds in SwiftUI
-(1.7.2 did not: its welcome was the placeholder). With these three moved, the main thread in the library at rest went from
-0 % to 76 % idle.
+over the whole backdrop, so it asks for `ShellBackdrop(inEffect: true)`, which draws the animated backgrounds in SwiftUI
+(1.7.2 did not: its welcome was the placeholder). With Contour and the shaders, the tilt and the pulse moved, the main thread in the
+library at rest went from 0 % to 76 % idle on that Mac. Aurora followed after a tester's Apple TV 4K (2nd generation) was 77 % busy
+in the library at rest (DELOS-apple#93); in the Apple TV simulator that went from 11 % to 2 %.
 
 ### The game background
 
@@ -2261,7 +2303,8 @@ switch never makes and lays out a whole list in one frame (the Controls tab took
 their entrance times however late they are made (`entranceScope(anchored:)`), and a row (`SettingsListRow`) is drawn again
 only when it changes, not at every drawing of the screen. Y, or the Search button (a glass circle on a compact stage),
 opens the search (`SettingsSearchView`): a letter picker and a field share one query, and every row of every tab that
-contains all its words is listed (kana, Hangul initials and pinyin initials for Japanese, Korean and Chinese). The Devices tab
+contains all its words is listed (kana, Hangul initials and pinyin initials for Japanese, Korean and Chinese). What a step costs
+is under [Settings: what a step draws](#settings-what-a-step-draws). The Devices tab
 has Manage devices, Pair a new PC and Startup (the default PC and Skip the start screen, `SettingsModel.swift`). About has the
 Version row, Diagnostics (Keep diagnostic logs) and, on the Mac only, the update rows ("In-app update (Mac)"; the App Store and
 TestFlight update the others). Centered screens (Create, Profile) are a `CenterColumn`: on a compact
@@ -2271,6 +2314,32 @@ from the settings and the device (`StreamDevice`: the screen's native pixels and
 applies every change, so the view only draws; the help is `SettingsHelp.details` (the chosen value and its line, a
 blank line, `help_<key>`). Where Android's help names something not ported (Warp modes for the frame rate, the stream
 menu's bitrate), the summary of the catalog or no value line is used instead.
+
+#### Settings: what a step draws
+
+An Apple TV 4K (2nd generation) held the main thread for up to 233 ms at a step of a settings list and for 1.4 s as the search opened
+(DELOS-apple#93). Every step drew the whole interface, every row and the list of every setting; the search made all its results at once,
+each twice, and folded and measured every text on the main thread, again at every letter. The rules since then:
+
+- **The screen does not read the focus.** What shows the focused row reads it in a view of its own: `FocusedRow` around the help (as on
+  Android, docs/gui/PERFORMANCE.md there), `FocusedPlate`, `FocusBreathingTop`, `onFocusChange` for what only acts. A `FocusItem` asks for its
+  own flag on every platform. The hint bar follows the focus, so the root holds it in `OwnReads` and reads `Navigator.chrome` (what is open on
+  the screen), never `screenHints`. A step draws the row that loses the focus, the row that gains it and the help.
+- **Rows are made once per change.** `SettingsRowSource` is everything they are made from, as one value; `SettingsRowCache` keeps each tab's
+  rows while it is the same. A list that is still growing (`PacedRows`) draws itself, not the header and the help.
+- **What changes at every frame of a scroll is not view state**: the rows' frames, the scroll metrics. The glide itself still sets the
+  SwiftUI `ScrollPosition`: moving the platform scroll view (`ScrollGlide.native`) took a third off the main thread's work in a held
+  scroll, but on tvOS the system's focus engine scrolls that view too, and the list could come to rest with the focused row out of view.
+- **The search's index is made off the main thread** (`SettingsSearchIndex`): every row's texts folded once, the widest result measured. It
+  is made ahead once the settings have rested for 0.7 s and again after a change; a search opened before that shows its picker when the index
+  is there, in its final arrangement. A letter then only looks for bytes.
+- **Only the results around the view exist** (`RowWindow`): those in view and three more on each side, up to six that just left, and three
+  around the focused one, since a held arrow runs ahead of the scroll and the controller reaches only rows that are there. `WindowedColumn`
+  puts each where it would stand among all of them.
+
+`SettingsFocusCostTests` counts what is drawn (`BodyCount`, debug builds); in a simulator the demo command `bodies` logs it. In the Apple TV
+simulator, two interface tests one after the other, the longest frame went from 585 ms to 166 as the search opened, from 160 to 104 as it
+closed and from 93 to 60 in a held scroll. The device's own numbers are still to be measured.
 
 Every row does something on Apple. Rows Android has with no meaning here are removed, not hidden: auto orientation and
 its resolution swap (the app is landscape only), the trackpad's
@@ -3305,7 +3374,7 @@ into the log only, `GpuFitStore` keeps what it had.
 `grep "\[interface test\]"` finds all of it. A run stays under 25 KB with its times and tags (`InterfaceTestLog.limit`), so it fits into the
 128 KiB of a report beside a stream test's lines. First come `start` (version, build, model, system, chip), `output` (the screen's mode, the
 window, `drawn_at` the interface's scale, the interface's frame rate, Low Power Mode, heat), `look` (the profile's appearance, `glass=liquid` or
-`plate` before system 26, `lite_look`, the video renderer choice) and `library` (its size), then a line for every part of a step:
+`plate` before system 26 and on an Apple TV up to the A12, `lite_look`, the video renderer choice) and `library` (its size), then a line for every part of a step:
 
     step=settings.open | cold s=1.2 fps=26.7 low1=2.3 max=440ms hitch=9/671ms(553.6ms/s) app=4/310ms first=447ms end=1355ms busy=76% block=265ms cpu=89% mem=147MB bg_gpu=0.07ms long=2 at=462ms screen=home>settings main=401ms list(46rows) | warm s=2.4 ...
 

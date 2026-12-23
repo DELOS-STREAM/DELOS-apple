@@ -68,6 +68,9 @@ client identity, none of the app's own data. `-DelosScreen <name>` then opens `s
 `-DelosDemoApps <n>` sets the number of games (0: an empty library);
 `-DelosDemoInput controller|touch|keyboard` sets the kind of input the hints and the back arrow start with (`controller` also
 counts a pad as connected, which the simulator lacks); `-DelosDemoProblem YES` shows the offer to report a crash of the last run;
+`-DelosScreen streampreview` is the interface test's stream menu over its moving picture, without a stream: the command `streammenu` opens
+and closes it, `streampage` its Statistics page; `-DelosGlass plate` draws the plates of an Apple TV with an A12 instead of Liquid Glass,
+`-DelosGlass glass` the glass on such an Apple TV (with or without the demo, [ARCHITECTURE.md](ARCHITECTURE.md#glass));
 `-DelosMuteMedia YES` starts every trailer of the overview muted, so a simulator stays silent (`tools/sim-walkthrough.sh` always
 passes it; pass it whenever a simulator may play a video);
 `-DelosDemoCommands "w3 menu w1 down accept"` routes commands through the real router like a controller would (`up down left right

@@ -67,11 +67,60 @@ enum SettingsSearchText {
     /// Whether [word] (one word of the query) is found in a row: [text] is everything the row is searched by, [titles] the short
     /// names that readings and initials are made of, [language] the language of the texts (`ja`, `zh`, ...).
     static func matches(word: String, text: String, titles: String, language: String) -> Bool {
-        if text.lowercased().contains(word) { return true }
-        let folded = fold(text) + " " + (language == "ja" ? fold(japaneseReading(titles)) : "")
-        if folded.contains(fold(word)) { return true }
-        guard word.allSatisfy({ $0.isLetter || $0.isNumber }) else { return false }
-        return initials(titles, pinyin: language == "zh")?.contains(String(word.map(plainJamo))) == true
+        Folded(text: text, titles: titles, language: language).contains(Word(word))
+    }
+
+    /// A text as bytes that can be searched for a part of it, composed alike.
+    private static func bytes(_ text: String) -> ContiguousArray<UInt8> { ContiguousArray(text.precomposedStringWithCanonicalMapping.utf8) }
+
+    /// One word of a query in the forms ``Folded`` is searched for.
+    struct Word: Sendable {
+        fileprivate let lower: ContiguousArray<UInt8>
+        /// As kana skeleton; nil: the word has none.
+        fileprivate let kana: ContiguousArray<UInt8>?
+        /// As initials; nil: the word has more than letters and digits.
+        fileprivate let initials: ContiguousArray<UInt8>?
+
+        init(_ word: String) {
+            let folded = fold(word)
+            lower = bytes(word)
+            kana = folded == word ? nil : bytes(folded)
+            initials = word.allSatisfy { $0.isLetter || $0.isNumber } ? bytes(String(word.map(plainJamo))) : nil
+        }
+    }
+
+    /// Everything a row is searched by, folded once: a letter typed only looks for bytes.
+    struct Folded: Sendable {
+        private let lower: ContiguousArray<UInt8>
+        /// The kana skeleton with the kanji's readings; nil: the same as ``lower``.
+        private let kana: ContiguousArray<UInt8>?
+        private let initials: ContiguousArray<UInt8>?
+
+        /// [text], [titles] and [language]: as ``SettingsSearchText/matches(word:text:titles:language:)`` takes them.
+        init(text: String, titles: String, language: String) {
+            let lowered = text.lowercased()
+            let folded = language == "ja" ? fold(text) + " " + fold(japaneseReading(titles)) : fold(text)
+            lower = bytes(lowered)
+            kana = folded == lowered ? nil : bytes(folded)
+            initials = SettingsSearchText.initials(titles, pinyin: language == "zh").map(bytes)
+        }
+
+        func contains(_ word: Word) -> Bool {
+            if Self.holds(lower, word.lower) { return true }
+            if kana != nil || word.kana != nil, Self.holds(kana ?? lower, word.kana ?? word.lower) { return true }
+            guard let initials, let wanted = word.initials else { return false }
+            return Self.holds(initials, wanted)
+        }
+
+        private static func holds(_ text: ContiguousArray<UInt8>, _ part: ContiguousArray<UInt8>) -> Bool {
+            text.withUnsafeBytes { text in
+                part.withUnsafeBytes { part in
+                    guard let start = part.baseAddress, part.count > 0 else { return true }
+                    guard let base = text.baseAddress else { return false }
+                    return memmem(base, text.count, start, part.count) != nil
+                }
+            }
+        }
     }
 
     private static let noInitial: Character = "\u{FFFF}"
@@ -293,19 +342,13 @@ enum SettingsSearch {
         }
     }
 
-    /// The rows whose texts contain every word of [query], in any order and case (`searchSettings`); [place] names a row's tab (the
-    /// PlayStation settings' own tabs, `SettingsSearchEntry.place`).
-    static func results(_ rows: [SettingRow], query: String, language: String, place: (SettingRow) -> String = { $0.tab.label }) -> [SettingRow] {
-        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
-        return rows.filter { row in
-            let tab = place(row)
-            let options: String
-            if case .choice(_, let all, _) = row.value { options = all.joined(separator: " ") } else { options = "" }
-            let terms = [options, aliases(row.id)].filter { !$0.isEmpty }.joined(separator: " ")
-            let text = "\(row.label) \(row.note ?? "") \(row.help) \(terms) \(row.section) \(tab)"
-            let titles = "\(row.label) \(row.section) \(tab)"
-            return words.allSatisfy { SettingsSearchText.matches(word: $0, text: text, titles: titles, language: language) }
-        }
+    /// What [row] is found by: its texts, its options, its other words, its section and [place], the name of its tab.
+    static func folded(_ row: SettingRow, place: String, language: String) -> SettingsSearchText.Folded {
+        let options: String
+        if case .choice(_, let all, _) = row.value { options = all.joined(separator: " ") } else { options = "" }
+        let terms = [options, aliases(row.id)].filter { !$0.isEmpty }.joined(separator: " ")
+        return SettingsSearchText.Folded(text: "\(row.label) \(row.note ?? "") \(row.help) \(terms) \(row.section) \(place)",
+                                         titles: "\(row.label) \(row.section) \(place)", language: language)
     }
 
     /// The language the texts are in (`ja`, `ko`, `zh`, ...), for the readings and initials.
@@ -318,24 +361,22 @@ enum SettingsSearch {
 /// The search of Settings (`SettingsSearch` of DELOS for Android): a letter picker and a field share one query, and the rows of
 /// every tab that match it are listed; a result opens its tab on that row. Controller: the letters, Space, Delete and Clear are
 /// items of the screen's focus; the field takes a tap or A to type with the keyboard.
+///
+/// The picker's body reads neither the query nor the results, and the focus only through the parts that change with it: a letter
+/// typed redraws the field, the count and the results, a move of the focus the two items it concerns.
 struct SettingsSearchView: View {
-    let rows: [SettingRow]
+    @Bindable var model: SettingsSearchModel
     let focus: FocusModel
     let navigator: Navigator
-    @Binding var query: String
-    /// The name of a row's tab, shown and searched (the PlayStation settings name their own tabs).
-    var place: (SettingRow) -> String = { $0.tab.label }
     let onOpen: (SettingRow) -> Void
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
-    @Environment(\.reducedMotion) private var reduceMotion
     @FocusState private var editing: Bool
     @State private var fieldActivation = 0
     @State private var typing = false
     /// The height the wide picker's row leaves its column (stage px), for ``LetterPicker/fit(keys:height:space:)``.
     @State private var pickerHeight = 0.0
-    /// The widest result name or place as drawn (stage px), for ``LetterPicker/beside(content:widestText:)``.
-    @State private var widestResult = 0.0
+    @State private var resultAction = SettingsResultAction()
 
     static let fieldID = "search-field"
     static let spaceID = "search-space"
@@ -353,45 +394,42 @@ struct SettingsSearchView: View {
     }
     static func resultID(_ id: String) -> String { "search-result-\(id)" }
 
-    private var results: [SettingRow] { SettingsSearch.results(rows, query: query, language: SettingsSearch.language, place: place) }
     private var letters: [Character] { Array(L("settings_screen_search_letters")) }
 
-    private func type(_ text: String) { query = String((query + text.lowercased()).prefix(SettingsSearch.maxLength)) }
-    private func delete() { query = String(query.dropLast()) }
-    private func clear() { query = "" }
-
     /// The search takes the compact arrangement: on a compact stage, and on a full-size one whose results' column would cut them
-    /// (``LetterPicker/beside(content:widestText:)``).
-    private var stacked: Bool {
-        stage.compact || !LetterPicker.beside(content: stage.width - sideLeft - sideRight, widestText: widestResult)
+    /// (``LetterPicker/beside(content:widestText:)``). Nil until the results' widths are known (``SettingsSearchModel/index``): the
+    /// picker is drawn once, in its arrangement.
+    private var stacked: Bool? {
+        if stage.compact { return true }
+        return model.index.map { !LetterPicker.beside(content: stage.width - sideLeft - sideRight, widestText: $0.widest / stage.scale) }
+    }
+
+    /// The type sizes the results are measured in on [stage] (28 px SemiBold and 21 px); nil on a compact stage, which stacks anyway.
+    static func sizes(_ stage: Stage) -> SettingsSearchIndex.Sizes? {
+        stage.compact ? nil : SettingsSearchIndex.Sizes(name: stage.tpx(28), place: stage.tpx(21))
     }
     private var sideLeft: Double { SettingsLayout.margin(stage) + (stage.compact ? 0 : stage.safe.leading) }
     private var sideRight: Double { SettingsLayout.margin(stage) + (stage.compact ? 0 : stage.safe.trailing) }
 
-    /// The widest result name (28 px SemiBold) or place (21 px), stage px; none on a compact stage, which stacks anyway.
-    private func measureWidest() -> Double {
-        guard !stage.compact else { return 0 }
-        let name = DelosFonts.figtreeFont(stage.tpx(28), weight: 600), note = DelosFonts.figtreeFont(stage.tpx(21), weight: 400)
-        let widest = rows.map { row in
-            max(DelosFonts.width(row.label, name), DelosFonts.width(L("settings_screen_dot_join", place(row), row.section), note))
-        }.max() ?? 0
-        return Double(widest) / stage.scale
-    }
-
     var body: some View {
+        let _ = BodyCount.note("search", of: focus)
         let stacked = stacked
+        let _ = resultAction.open = onOpen
         Group {
-            if stacked { compactBody } else { wideBody }
+            if let stacked {
+                if stacked { compactBody } else { wideBody }
+            } else {
+                Color.clear
+            }
         }
         .padding(.leading, stage.px(sideLeft))
         .padding(.trailing, stage.px(sideRight))
         .padding(.top, stage.px(SettingsLayout.top(stage)))
         .padding(.bottom, stage.px(SettingsLayout.bottom(stage)))
-        .onChange(of: [stage.width, Double(stage.tpx(28)), Double(rows.count)], initial: true) { widestResult = measureWidest() }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: typing) { _, now in navigator.textEditing(now) }
         // The letters are a 2-D grid (with the compact layout's Space key in it): Up and Down keep the column
-        .onChange(of: [letters.count, stacked || pickerFit.mode == .beside ? 1 : 0], initial: true) { _, now in
+        .onChange(of: [letters.count, stacked == true || pickerFit.mode == .beside ? 1 : 0], initial: true) { _, now in
             let keys = (0..<now[0]).map { AnyHashable(Self.letterID($0)) }
             focus.keepColumn(in: "search-letters", items: now[1] == 1 ? keys + [AnyHashable(Self.spaceID)] : keys)
         }
@@ -435,12 +473,12 @@ struct SettingsSearchView: View {
                     HStack(spacing: 0) {
                         field(width: fit.mode == .beside ? LetterPicker.besideField : 790)
                         if fit.mode == .beside {
-                            FocusItem(id: Self.deleteID, model: focus, action: delete) { focused in
+                            FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
                                 circle(Symbols.backspace, focused: focused, size: LetterPicker.circle)
                             }
                             .accessibilityLabel(L("settings_screen_search_delete"))
                             .padding(.leading, stage.px(LetterPicker.circleToField))
-                            FocusItem(id: Self.clearID, model: focus, action: clear) { focused in
+                            FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
                                 circle(Symbols.clear, focused: focused, size: LetterPicker.circle)
                             }
                             .accessibilityLabel(L("settings_screen_search_clear"))
@@ -466,8 +504,9 @@ struct SettingsSearchView: View {
                 .frame(maxHeight: .infinity, alignment: .top)
                 .onGeometryChange(for: Double.self) { [scale = stage.scale] in Double($0.size.height) / scale } action: { pickerHeight = $0 }
                 VStack(alignment: .leading, spacing: 0) {
-                    count.padding(.bottom, stage.px(16))
-                    resultsList
+                    SettingsSearchCount(model: model).padding(.bottom, stage.px(16))
+                    // Under the title, the hint and the count
+                    results(stacked: false, room: stage.height - SettingsLayout.top(stage) - SettingsLayout.bottom(stage) - 170)
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
@@ -493,34 +532,34 @@ struct SettingsSearchView: View {
             }
             if besideSpace && fit.spaceRow { wideSpaceKey(size: fit.key) }
         }
+        .glassGroupHost(KeyFace.shape(stage))
     }
 
     private func wideSpaceKey(size: Double) -> some View {
-        FocusItem(id: Self.spaceID, model: focus, action: { type(" ") }) { focused in
+        FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
             spaceKey(focused: focused, size: size, ring: LetterPicker.ring)
         }
     }
 
     /// The gap under the field breathes: the keys move down while the field has the focus (Android SettingsScreen.kt `keysTop`).
-    private var keysTop: BreathingTop {
-        BreathingTop(pair: LetterPicker.fieldToKeys, beforeLit: focus.focused == AnyHashable(Self.fieldID), afterLit: false)
+    private var keysTop: FocusBreathingTop {
+        FocusBreathingTop(pair: LetterPicker.fieldToKeys, focus: focus, before: [Self.fieldID])
     }
 
     /// The pills breathe apart around the focused one and move down over it (Android SettingsScreen.kt `pills`).
     private var pills: some View {
         FocusRow(gap: LetterPicker.pillGap, anchor: .start) {
-            FocusItem(id: Self.spaceID, model: focus, action: { type(" ") }) { focused in
+            FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
                 PillButton(label: L("settings_screen_search_space"), focused: focused)
             }
-            FocusItem(id: Self.deleteID, model: focus, action: delete) { focused in
+            FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
                 PillButton(label: L("settings_screen_search_delete"), icon: Symbols.backspace, focused: focused)
             }
-            FocusItem(id: Self.clearID, model: focus, action: clear) { focused in
+            FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
                 PillButton(label: L("settings_screen_search_clear"), icon: Symbols.clear, focused: focused)
             }
         }
-        .modifier(BreathingTop(pair: LetterPicker.keysToPills, beforeLit: false,
-                               afterLit: [Self.spaceID, Self.deleteID, Self.clearID].contains { focus.focused == AnyHashable($0) }))
+        .modifier(FocusBreathingTop(pair: LetterPicker.keysToPills, focus: focus, after: [Self.spaceID, Self.deleteID, Self.clearID]))
     }
 
     // MARK: Compact
@@ -537,7 +576,7 @@ struct SettingsSearchView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 field(width: stage.width - sideLeft - sideRight - SettingsLayout.searchCountRoom)
-                count.frame(maxWidth: .infinity, alignment: .trailing)
+                SettingsSearchCount(model: model).frame(maxWidth: .infinity, alignment: .trailing)
             }
             HStack(spacing: stage.px(gap)) {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -548,13 +587,14 @@ struct SettingsSearchView: View {
                                     letterKey(String(keys[index]), index: index, size: key, hosted: true)
                                 }
                                 if row == rowsOfKeys.count - 1 {
-                                    FocusItem(id: Self.spaceID, model: focus, action: { type(" ") }) { focused in
+                                    FocusItem(id: Self.spaceID, model: focus, action: { [model] in model.type(" ") }) { focused in
                                         spaceKey(focused: focused, size: key)
                                     }
                                 }
                             }
                         }
                     }
+                    .glassGroupHost(KeyFace.shape(stage))
                     .padding(.horizontal, stage.px(LetterPicker.compactEdge))
                     .padding(.vertical, stage.px(LetterPicker.compactRingRoom))
                 }
@@ -563,40 +603,34 @@ struct SettingsSearchView: View {
                 // Both ends of the scrolling layer always fade, as Android's `fadeMask` does
                 .scrollEdgeFade(.horizontal, FadeEdges(LetterPicker.compactEdge), growth: .always)
                 FocusColumn(gap: LetterPicker.compactCircles.gap) {
-                    FocusItem(id: Self.deleteID, model: focus, action: delete) { focused in
+                    FocusItem(id: Self.deleteID, model: focus, action: model.delete) { focused in
                         circle(Symbols.backspace, focused: focused, size: key)
                     }
                     .accessibilityLabel(L("settings_screen_search_delete"))
-                    FocusItem(id: Self.clearID, model: focus, action: clear) { focused in
+                    FocusItem(id: Self.clearID, model: focus, action: model.clear) { focused in
                         circle(Symbols.clear, focused: focused, size: key)
                     }
                     .accessibilityLabel(L("settings_screen_search_clear"))
                 }
             }
-            .modifier(BreathingTop(pair: LetterPicker.compactFieldToKeys, beforeLit: focus.focused == AnyHashable(Self.fieldID), afterLit: false))
+            .modifier(FocusBreathingTop(pair: LetterPicker.compactFieldToKeys, focus: focus, before: [Self.fieldID]))
             Spacer().frame(height: stage.px(10))
-            resultsList.frame(maxHeight: .infinity)
+            // Under the field and the two rows of keys
+            results(stacked: true, room: stage.height - SettingsLayout.top(stage) - SettingsLayout.bottom(stage) - LetterPicker.fieldHeight
+                - LetterPicker.compactFieldToKeys.rest - Double(LetterPicker.compactRows) * key - gap - 2 * LetterPicker.compactRingRoom - 10)
+                .frame(maxHeight: .infinity)
         }
     }
 
     // MARK: Parts
 
-    private var count: some View {
-        Text(LPlural("settings_screen_search_count", results.count))
-            .font(DelosFonts.figtree(stage.tpx(22)))
-            .foregroundStyle(colors.text3.color)
-            .lineLimit(1)
+    private func results(stacked: Bool, room: Double) -> some View {
+        SettingsSearchResults(model: model, focus: focus, action: resultAction, room: room, fade: SettingsLayout.listFade(stacked), margin: SettingsLayout.listRoom(stacked))
     }
 
     private func letterKey(_ letter: String, index: Int, size: Double, hosted: Bool = false) -> some View {
-        FocusItem(id: Self.letterID(index), model: focus, action: { type(letter) }) { focused in
-            Text(letter)
-                .font(DelosFonts.figtree(stage.tpx(28), .semibold))
-                .foregroundStyle((focused ? colors.accent : colors.text).color)
-                .lineLimit(1)
-                .frame(width: stage.px(size), height: stage.px(size))
-                .background(keyFace(focused, ring: hosted ? LetterPicker.compactRing : LetterPicker.ring))
-        }
+        LetterKey(letter: letter, index: index, size: size, ring: hosted ? LetterPicker.compactRing : LetterPicker.ring, model: model, focus: focus)
+            .equatable()
     }
 
     private func spaceKey(focused: Bool, size: Double, ring: Double = LetterPicker.compactRing) -> some View {
@@ -606,18 +640,7 @@ struct SettingsSearchView: View {
             .lineLimit(1)
             .padding(.horizontal, stage.px(LetterPicker.widePadding))
             .frame(minWidth: stage.px(size), minHeight: stage.px(size), maxHeight: stage.px(size))
-            .background(keyFace(focused, ring: ring))
-    }
-
-    /// A key of the dense grid (``LetterPicker``): its plate, and when focused its ring in the main color inside its edge; it
-    /// neither grows nor glows, so nothing of the focus reaches the next key.
-    private func keyFace(_ focused: Bool, ring: Double) -> some View {
-        let shape = RoundedRectangle(cornerRadius: stage.px(18))
-        return GlassShape(shape, tint: focused ? colors.surface2 : colors.surface)
-            .overlay(
-                shape.strokeBorder(colors.accent.color, lineWidth: stage.px(ring))
-                    .opacity(focused ? 1 : 0)
-                    .animation(.focusRing(focused: focused), value: focused))
+            .modifier(KeyFace(focused: focused, ring: ring))
     }
 
     private func circle(_ icon: String, focused: Bool, size: Double) -> some View {
@@ -639,18 +662,17 @@ struct SettingsSearchView: View {
     #if os(tvOS)
     private func remoteField(width: Double) -> some View {
         TextPill(
-            label: nil, icon: Symbols.search, placeholder: L("settings_screen_search_placeholder"), text: $query, editing: $editing,
+            label: nil, icon: Symbols.search, placeholder: L("settings_screen_search_placeholder"), text: $model.query, editing: $editing,
             focused: false, width: width, maxLength: SettingsSearch.maxLength)
             .multilineTextAlignment(.leading)
             .onChange(of: editing) { _, now in if now { focus.focus(AnyHashable(Self.fieldID)) } }
-            .onChange(of: query) { _, now in if now.count > SettingsSearch.maxLength { query = String(now.prefix(SettingsSearch.maxLength)) } }
     }
     #endif
 
     private func shellField(width: Double) -> some View {
         FocusItem(id: Self.fieldID, model: focus, action: { fieldActivation += 1 }) { focused in
             TextPill(
-                label: nil, icon: Symbols.search, placeholder: L("settings_screen_search_placeholder"), text: $query, editing: $editing,
+                label: nil, icon: Symbols.search, placeholder: L("settings_screen_search_placeholder"), text: $model.query, editing: $editing,
                 focused: focused, width: width, maxLength: SettingsSearch.maxLength, activation: fieldActivation)
                 .multilineTextAlignment(.leading)
         }
@@ -664,44 +686,54 @@ struct SettingsSearchView: View {
                 typing = false
             }
         }
-        .onChange(of: query) { _, now in if now.count > SettingsSearch.maxLength { query = String(now.prefix(SettingsSearch.maxLength)) } }
+    }
+}
+
+/// One letter of the picker. Equal while its letter and place are: the picker's drawings (the screen's, the field's) leave it alone.
+private struct LetterKey: View, Equatable {
+    let letter: String
+    let index: Int
+    let size: Double
+    let ring: Double
+    let model: SettingsSearchModel
+    let focus: FocusModel
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.letter == b.letter && a.index == b.index && a.size == b.size && a.ring == b.ring && a.model === b.model && a.focus === b.focus
     }
 
-    /// The results, one action row each; no results: a line saying so.
-    private var resultsList: some View {
-        let found = results
-        return ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: stage.px(SettingsLayout.rowGap)) {
-                    if found.isEmpty {
-                        Text(L("settings_screen_search_none"))
-                            .font(DelosFonts.figtree(stage.tpx(26)))
-                            .foregroundStyle(colors.text2.color)
-                    }
-                    ForEach(found) { item in
-                        let result = SettingRow(
-                            id: item.id, tab: item.tab, section: item.section, icon: item.icon, label: item.label,
-                            value: .action(label: nil), help: "", note: L("settings_screen_dot_join", place(item), item.section))
-                        FocusItem(id: Self.resultID(item.id), model: focus, clickCue: .open, action: { onOpen(item) }) { focused in
-                            SettingRowView(row: result, focused: focused)
-                        }
-                        .id(Self.resultID(item.id))
-                    }
-                }
-                .padding(.horizontal, stage.px(18))
-                .padding(.top, stage.px(14))
-                .padding(.bottom, stage.px(48))
-                .focusDrivenScroll()
-            }
-            .leavesFocusToItems()
-            .scrollClipDisabled()
-            // Alike at the top and the bottom (SettingsLayout.listFade)
-            .scrollEdgeFade(.vertical, FadeEdges(SettingsLayout.listFade(stacked)))
-            .onChange(of: focus.focused) { _, now in
-                guard let id = now as? String, id.hasPrefix("search-result-"), !focus.pointerMoved else { return }
-                withAnimation(reduceMotion ? nil : SettingsScrollMotion.animation(distance: 0)) { proxy.scrollTo(id) }
-            }
+    var body: some View {
+        FocusItem(id: SettingsSearchView.letterID(index), model: focus, action: { [model, letter] in model.type(letter) }) { focused in
+            Text(letter)
+                .font(DelosFonts.figtree(stage.tpx(28), .semibold))
+                .foregroundStyle((focused ? colors.accent : colors.text).color)
+                .lineLimit(1)
+                .frame(width: stage.px(size), height: stage.px(size))
+                .modifier(KeyFace(focused: focused, ring: ring))
         }
+    }
+}
+
+/// A key of the dense grid (``LetterPicker``): its plate, and when focused its ring in the main color inside its edge; it
+/// neither grows nor glows, so nothing of the focus reaches the next key.
+private struct KeyFace: ViewModifier {
+    let focused: Bool
+    let ring: Double
+    @Environment(\.delosColors) private var colors
+    @Environment(\.stage) private var stage
+
+    /// The plate of a key; the picker's keys share one ``GlassGroup`` (``View/glassGroupHost(_:)``).
+    static func shape(_ stage: Stage) -> RoundedRectangle { RoundedRectangle(cornerRadius: stage.px(18)) }
+
+    func body(content: Content) -> some View {
+        content
+            .groupedGlass(Self.shape(stage), tint: focused ? colors.surface2 : colors.surface)
+            .overlay(
+                Self.shape(stage).strokeBorder(colors.accent.color, lineWidth: stage.px(ring))
+                    .opacity(focused ? 1 : 0)
+                    .animation(.focusRing(focused: focused), value: focused))
     }
 }
 
@@ -739,4 +771,19 @@ struct BreathingTop: ViewModifier {
             .padding(.top, stage.px(pair.rest))
             .breathingSpace(pair, beforeLit: beforeLit, afterLit: afterLit, edge: .top)
     }
+}
+
+/// ``BreathingTop`` lit by [focus] itself: open while one of the items [before] it, or [after] it, has the focus. Only this modifier
+/// follows them, not the screen around it.
+struct FocusBreathingTop: ViewModifier {
+    let pair: BreathingPair
+    let focus: FocusModel
+    var before: [String] = []
+    var after: [String] = []
+
+    func body(content: Content) -> some View {
+        content.modifier(BreathingTop(pair: pair, beforeLit: lit(before), afterLit: lit(after)))
+    }
+
+    private func lit(_ ids: [String]) -> Bool { ids.contains { focus.isFocused(AnyHashable($0)) } }
 }

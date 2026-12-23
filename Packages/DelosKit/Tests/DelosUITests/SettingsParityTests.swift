@@ -158,9 +158,10 @@ import Testing
             SettingRow(id: "a", tab: .stream, section: "Video", icon: "", label: "Resolution", value: .toggle(false), help: "How sharp the picture is"),
             SettingRow(id: "b", tab: .stream, section: "Video", icon: "", label: "Bitrate", value: .toggle(false), help: "How much the picture can take"),
         ]
-        #expect(SettingsSearch.results(rows, query: "", language: "en").count == 2)
-        #expect(SettingsSearch.results(rows, query: "PICTURE sharp", language: "en").map(\.id) == ["a"])
-        #expect(SettingsSearch.results(rows, query: "picture", language: "en").count == 2)
-        #expect(SettingsSearch.results(rows, query: "nothing here", language: "en").isEmpty)
+        let index = SettingsSearchIndex(rows.map { .init(row: $0, place: $0.tab.label) }, language: "en")
+        #expect(index.results("").count == 2)
+        #expect(index.results("PICTURE sharp").map(\.id) == ["a"])
+        #expect(index.results("picture").count == 2)
+        #expect(index.results("nothing here").isEmpty)
     }
 }

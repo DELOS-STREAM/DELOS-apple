@@ -1,5 +1,6 @@
 import AVFAudio
 import DelosCore
+import DelosMedia
 import Foundation
 
 /// Decisions use only route descriptions, so the USB escape policy is covered without an audio device.
@@ -69,7 +70,7 @@ struct PlayStationAudioRoutePolicy {
                 #else
                 try session.setCategory(.playback, mode: .moviePlayback)
                 #endif
-                try session.setPreferredIOBufferDuration(0.005)
+                try session.setPreferredIOBufferDuration(AudioIOBuffer.initial.seconds)
                 try session.setActive(true)
                 #if os(iOS)
                 try recoverRoute(reason: "stream start")

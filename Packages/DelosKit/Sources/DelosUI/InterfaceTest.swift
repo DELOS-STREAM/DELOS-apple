@@ -382,6 +382,11 @@ final class InterfaceTest {
             .first { id in paired.contains(id) && actions.hosts.apps[id]?.isEmpty == false }
     }
 
+    #if DEBUG
+    /// The stream menu's preview without a test (-DelosScreen streampreview, ``DemoHarness``).
+    func demoStreamMenu() { streamMenu = StreamMenuPreviewModel() }
+    #endif
+
     /// Opens [place] as its button in the interface does, from the place before it.
     private func show(_ place: InterfaceTestPlace, _ router: ShellRouter) {
         let navigator = router.navigator, actions = router.actions
@@ -494,7 +499,7 @@ final class InterfaceTest {
         log.line("output screen=\(DeviceFacts.screen) window=\(Int(size.width))x\(Int(size.height))pt drawn_at=\(InterfaceTestLog.number(drawn, 1))x"
             + " interface_rate=\(InterfaceTestLog.number(1 / InterfaceTestMeter.period, 0))fps interface_size=\(look.interfaceSize)%"
             + " low_power=\(word(ProcessInfo.processInfo.isLowPowerModeEnabled)) heat=\(InterfaceTestLog.heat(ProcessInfo.processInfo.thermalState.rawValue))")
-        let glass = if #available(iOS 26, tvOS 26, macOS 26, *) { "liquid" } else { "plate" }
+        let glass = if #available(iOS 26, tvOS 26, macOS 26, *), !GlassDetail.plates { "liquid" } else { "plate" }
         log.line("look background=\(look.background.rawValue) game_background=\(word(look.heroBackground)) blur=\(look.heroBlur) opacity=\(look.heroOpacity)%"
             + " edge_blur=\(look.edgeBlur.rawValue) glass=\(glass) lite_look=\(word(LiteLook.on)) reduced_motion=\(word(reducedMotion)) theme=\(look.dark ? "dark" : "light")"
             + " video_renderer=\(RendererChoice.read().rawValue)")

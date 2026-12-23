@@ -162,6 +162,9 @@ struct AutoScrollingHelp<Content: View>: View {
     /// (``SettingsHelpPanel``) fades its edges like the dock and keeps the 3 s (Android `AutoScrollingHelp.firstPause`).
     var firstPause: Double?
     var dpad: DpadScroll?
+    /// The content marks its own parts as ``EdgeDissolve`` items: the dissolve draws an item as one picture, and a long text (the log's
+    /// preview) is taller than the GPU's largest one, so it stayed blank (DELOS-apple#106).
+    var ownItems = false
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -188,10 +191,9 @@ struct AutoScrollingHelp<Content: View>: View {
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            content()
-                .padding(.vertical, stage.px(edgeFade == nil ? inset : 0))
-                // The help text dissolves in the faded edges (``EdgeDissolve``)
-                .edgeDissolveItem()
+            let padded = content().padding(.vertical, stage.px(edgeFade == nil ? inset : 0))
+            // The help text dissolves in the faded edges (``EdgeDissolve``)
+            if ownItems { padded } else { padded.edgeDissolveItem() }
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: Double.self) { max(0, $0.contentOffset.y) } action: { _, value in offset = value }

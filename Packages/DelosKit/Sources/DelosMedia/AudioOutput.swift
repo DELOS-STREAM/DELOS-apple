@@ -7,8 +7,8 @@ import UIKit
 #endif
 
 /// Plays the stream's audio: the core's Opus packets are decoded on the core's audio thread into an ``AudioRing``,
-/// and an `AVAudioEngine` source node pulls them on its render thread. The ring holds at most 60 ms, so a burst from
-/// the network cannot build up delay. A surround stream takes the path its route needs (``AudioRendererPath``): every
+/// and an `AVAudioEngine` source node pulls them on its render thread. The ring holds at most 60 ms (more with a
+/// longer ``AudioIOBuffer``), so a burst from the network cannot build up delay. A surround stream takes the path its route needs (``AudioRendererPath``): every
 /// channel through the engine, the engine's spatial mixer on the built-in speakers, or the system's renderer on
 /// spatial headphones and on the Mac, which keeps every channel so the system can spatialize it; the path follows the
 /// route, and the engine takes over if the system renderer keeps failing.
@@ -58,6 +58,9 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
 
     private let managesAudioSession: Bool
     private let outputGate: AudioOutputGate?
+    /// The I/O buffer asked of the session, raised while the output misses cycles.
+    private let ioBuffer = Atomic<AudioIOBuffer>(.initial)
+    private var ioWatch = AudioIOWatch()
 
     /// PlayStation rejects the USB DualSense audio endpoint while its session moves sound back to the iPad.
     public init(managesAudioSession: Bool = true, avoidsDualSenseOutput: Bool = false) {
@@ -74,7 +77,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
     public func setup(configuration: AudioConfiguration, opus: OpusMultistreamConfiguration) -> Bool {
         guard let decoder = try? OpusMultistreamDecoder(configuration: opus) else { return false }
         let channels = opus.channelCount
-        let ring = AudioRing(channels: channels, capacityFrames: opus.sampleRate / 4, maxFrames: opus.sampleRate * 60 / 1000)
+        let ring = AudioRing(channels: channels, capacityFrames: opus.sampleRate / 4, maxFrames: ioBuffer.load(ordering: .relaxed).ringFrames(sampleRate: opus.sampleRate))
         self.ring = ring
         decoding = Decoding(decoder: decoder, pcm: [Float](repeating: 0, count: opus.samplesPerFrame * channels * 2))
 
@@ -84,7 +87,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             do {
                 try AudioSessionChanges.during {
                     try session.setCategory(.playback, mode: .moviePlayback)
-                    try session.setPreferredIOBufferDuration(0.005)
+                    try session.setPreferredIOBufferDuration(ioBuffer.load(ordering: .relaxed).seconds)
                     try session.setActive(true)
                 }
             } catch {
@@ -304,7 +307,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                         try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
                     }
                     #endif
-                    try session.setPreferredIOBufferDuration(0.005)
+                    try session.setPreferredIOBufferDuration(self.ioBuffer.load(ordering: .relaxed).seconds)
                     try session.setActive(true)
                 }
                 #endif
@@ -412,6 +415,18 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
                     restarter.handle(.probe(samples: activity.submitted, callbacks: activity.progress))
                 } else {
                     let activity = ring.activity
+                    #if !os(macOS)
+                    if let self {
+                        let buffer = self.ioBuffer.load(ordering: .relaxed)
+                        if self.ioWatch.misses(at: DispatchTime.now().uptimeNanoseconds, askedFrames: ring.askedFrames, sampleRate: self.sampleRate),
+                           let longer = buffer.longer {
+                            self.ioBuffer.store(longer, ordering: .relaxed)
+                            ring.keep(frames: longer.ringFrames(sampleRate: self.sampleRate))
+                            AudioSessionChanges.during { try? session.setPreferredIOBufferDuration(longer.seconds) }
+                            DiagLog.w("Audio", "The output misses cycles; I/O buffer \(buffer.rawValue) ms -> \(longer.rawValue) ms")
+                        }
+                    }
+                    #endif
                     if let self, let line = self.engineHealth.line(
                         at: DispatchTime.now().uptimeNanoseconds, channels: ring.channels, sampleRate: self.sampleRate,
                         activity: activity, health: ring.health, queuedFrames: ring.queuedFrames) {
@@ -450,7 +465,7 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
         let scratch = UnsafeMutableBufferPointer<Float>.allocate(capacity: maxFrames * channels)
         let holder = ScratchHolder(scratch)
         return { _, _, frameCount, buffers -> OSStatus in
-            ring.renderCallback()
+            ring.renderCallback(frames: Int(frameCount))
             let list = UnsafeMutableAudioBufferListPointer(buffers)
             let frames = min(Int(frameCount), maxFrames)
             let interleaved = UnsafeMutableBufferPointer(rebasing: holder.buffer[0..<(frames * channels)])
@@ -568,6 +583,55 @@ public final class AudioOutput: AudioSampleSink, @unchecked Sendable {
             return
         }
         decoding.pcm.withUnsafeBufferPointer { ring.write(UnsafeBufferPointer(rebasing: $0.prefix(frames * ring.channels))) }
+    }
+}
+
+/// How much sound the output takes at once, in milliseconds. A short buffer keeps the latency low, but every cycle must be rendered
+/// in time: an Apple TV 4K (2nd generation) with 5.1 over HDMI missed about a quarter of its 5 ms cycles during a 4K stream, so the
+/// sound crackled and the ring threw the rest away (DELOS-apple#104). HDMI adds about 80 ms by itself, so an Apple TV starts longer.
+public enum AudioIOBuffer: Int, AtomicRepresentable, Sendable {
+    case short = 5, medium = 10, long = 20
+
+    #if os(tvOS)
+    public static let initial = medium
+    #else
+    public static let initial = short
+    #endif
+
+    public var seconds: Double { Double(rawValue) / 1000 }
+    /// What the ring keeps with it: 60 ms with 5 ms blocks, and as much more as the block is longer.
+    func ringFrames(sampleRate: Int) -> Int { sampleRate * (55 + rawValue) / 1000 }
+    /// The next longer one.
+    var longer: AudioIOBuffer? {
+        switch self {
+        case .short: .medium
+        case .medium: .long
+        case .long: nil
+        }
+    }
+}
+
+/// Tells when the output misses cycles: it asks for clearly less sound than the time holds, two checks (about a second apart) in a row.
+struct AudioIOWatch {
+    /// The share of the sound that has to be asked for; a clock that runs a little slow stays far above it.
+    static let healthy = 0.95
+    private var last: (time: UInt64, frames: Int)?
+    private var short = 0
+
+    /// Whether to take a longer buffer now. A check in which nothing was asked for (stopped, interrupted) counts as a new start, and so
+    /// does the one after a change.
+    mutating func misses(at time: UInt64, askedFrames: Int, sampleRate: Int) -> Bool {
+        defer { last = (time, askedFrames) }
+        guard let last, time > last.time, askedFrames > last.frames, sampleRate > 0 else {
+            self.last = nil
+            short = 0
+            return false
+        }
+        let share = Double(askedFrames - last.frames) / (Double(time - last.time) / 1_000_000_000 * Double(sampleRate))
+        short = share < Self.healthy ? short + 1 : 0
+        guard short >= 2 else { return false }
+        short = 0
+        return true
     }
 }
 

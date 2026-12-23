@@ -184,13 +184,20 @@ public final class Navigator {
     }
 
     /// What the screen shown says about its buttons for the hint bar (adjust, reset), and who said it.
-    var screenHints = ScreenHints()
+    var screenHints = ScreenHints() {
+        didSet {
+            let next = ScreenChrome(screenHints)
+            if next != chrome { chrome = next }
+        }
+    }
+    /// What of ``screenHints`` the shell around the screen depends on: the root reads this, not the hints, which change with the focus.
+    private(set) var chrome = ScreenChrome(ScreenHints())
     @ObservationIgnored private weak var hintsOwner: AnyObject?
 
     /// The screen [owner] says what its buttons do now.
     func setHints(_ hints: ScreenHints, from owner: AnyObject) {
         hintsOwner = owner
-        screenHints = hints
+        if hints != screenHints { screenHints = hints }
     }
 
     /// The screen [owner] is gone: its hints go with it, unless the next screen has already said its own (a screen that is
