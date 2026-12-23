@@ -108,7 +108,7 @@ final class HomeArt {
         let key = sgdbKey(hostID: hostID, appID: appID, kind: kind)
         if let image = images[key] { return image }
         guard let data = await artwork.image(hostID: hostID, appID: appID, kind: kind),
-              let image = await Self.decode(data, maxPixels: kind == .logo ? 1200 : kind == .hero ? heroPixels : 1500) else { return nil }
+              let image = await Self.decode(data, maxPixels: kind == .logo ? 1200 : kind == .hero ? Self.heroPixels : 1500) else { return nil }
         images[key] = image
         return image
     }
@@ -119,7 +119,7 @@ final class HomeArt {
         guard let bundled = BundledArtwork.kind(app) else { return await image(hostID: hostID, appID: app.id, kind: kind) }
         let key = "bundled/\(bundled.rawValue)/\(kind.rawValue)"
         if let image = images[key] { return image }
-        guard let image = await BundledArtwork.image(bundled, kind, maxPixels: kind == .hero ? heroPixels : 1500) else { return nil }
+        guard let image = await BundledArtwork.image(bundled, kind, maxPixels: kind == .hero ? Self.heroPixels : 1500) else { return nil }
         images[key] = image
         return image
     }
