@@ -150,4 +150,23 @@ final class TvFocusTests: XCTestCase {
         
         XCTAssertFalse(log.contains("WRONG"), log)
     }
+
+    /// The tabs stand still while the focus walks over those in sight, and choosing one does not move the row either.
+    func testTheTabRowStandsStill() {
+        launch("-DelosScreen", "settings:stream", "-DelosGlass", "plate", "-DelosBackground", "still")
+        expectFocus("Aspect ratio", "Settings opened")
+        func x(_ tab: String) -> Double { app.buttons[tab].firstMatch.frame.midX }
+        func press(_ button: XCUIRemote.Button) { XCUIRemote.shared.press(button); RunLoop.current.run(until: .now + 1) }
+        let display = x("Display"), controls = x("Controls")
+        press(.up)
+        press(.right)
+        XCTAssertEqual(x("Controls"), controls, accuracy: 1, "Controls moved as Display took the focus")
+        press(.right)
+        XCTAssertEqual(x("Controls"), controls, accuracy: 1, "Controls moved as Audio took the focus")
+        XCTAssertEqual(x("Display"), display, accuracy: 1, "Display moved as it lost the focus")
+        XCUIRemote.shared.press(.select)
+        expectFocus("Surround sound", "Audio chosen")
+        RunLoop.current.run(until: .now + 1)
+        XCTAssertEqual(x("Controls"), controls, accuracy: 1, "the row moved as Audio was chosen")
+    }
 }
