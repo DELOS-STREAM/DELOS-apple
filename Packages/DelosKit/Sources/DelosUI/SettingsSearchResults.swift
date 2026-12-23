@@ -158,6 +158,8 @@ struct SettingsSearchResults: View {
     let room: Double
     /// The fade at both ends, stage px.
     let fade: Double
+    /// The room the focused result keeps to both ends, stage px (``SettingsLayout/listRoom(_:)``); less in a list too low for it.
+    let margin: Double
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduceMotion
@@ -165,6 +167,8 @@ struct SettingsSearchResults: View {
     @State private var heights = RowHeights()
     /// Where the list is scrolled to and its height, points.
     @State private var view = ScrolledTo()
+    @State private var position = ScrollPosition(y: 0)
+    @State private var glide = ScrollGlide()
 
     /// The room above the first row and under the last, stage px.
     private static let top = 14.0, bottom = 48.0
@@ -173,68 +177,83 @@ struct SettingsSearchResults: View {
 
     /// Not observed: it changes at every frame of a scroll, the rows only with the ``RowWindow``.
     private final class ScrolledTo {
-        var now = Visible(offset: 0, viewport: 0)
+        var now = Visible(offset: 0, viewport: 0, content: 0)
+        /// Where the list is scrolling to (nil: at rest): a new focus is judged against it.
+        var goal: Double?
     }
 
     private struct Visible: Equatable {
         var offset: Double
         var viewport: Double
+        var content: Double
     }
 
     var body: some View {
         let _ = BodyCount.note("results", of: focus)
         let found = model.found
         let rows = rows(of: found)
-        ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                Group {
-                    if found.isEmpty {
-                        if model.index != nil {
-                            Text(L("settings_screen_search_none"))
-                                .font(DelosFonts.figtree(stage.tpx(26)))
-                                .foregroundStyle(colors.text2.color)
-                        }
-                    } else {
-                        WindowedColumn(ids: found.map(\.id), heights: heights, gap: stage.px(SettingsLayout.rowGap),
-                                       estimate: stage.targetPx(Self.rowHeight), text: stage.tpx(28)) {
-                            ForEach(rows.map { Result(index: $0, row: found[$0]) }) { result in
-                                SettingsResultRow(row: result.row, focus: focus, action: action)
-                                    .equatable()
-                                    .id(SettingsSearchView.resultID(result.id))
-                                    .layoutValue(key: WindowedColumn.Row.self, value: result.index)
-                            }
+        ScrollView(.vertical, showsIndicators: false) {
+            Group {
+                if found.isEmpty {
+                    if model.index != nil {
+                        Text(L("settings_screen_search_none"))
+                            .font(DelosFonts.figtree(stage.tpx(26)))
+                            .foregroundStyle(colors.text2.color)
+                    }
+                } else {
+                    WindowedColumn(ids: found.map(\.id), heights: heights, gap: stage.px(SettingsLayout.rowGap),
+                                   estimate: stage.targetPx(Self.rowHeight), text: stage.tpx(28)) {
+                        ForEach(rows.map { Result(index: $0, row: found[$0]) }) { result in
+                            SettingsResultRow(row: result.row, focus: focus, action: action)
+                                .equatable()
+                                .id(SettingsSearchView.resultID(result.id))
+                                .layoutValue(key: WindowedColumn.Row.self, value: result.index)
                         }
                     }
                 }
-                .padding(.horizontal, stage.px(18))
-                .padding(.top, stage.px(Self.top))
-                .padding(.bottom, stage.px(Self.bottom))
-                .focusDrivenScroll()
             }
-            .leavesFocusToItems()
-            .scrollClipDisabled()
-            // Alike at the top and the bottom (SettingsLayout.listFade)
-            .scrollEdgeFade(.vertical, FadeEdges(fade))
-            .onScrollGeometryChange(for: Visible.self) { geometry in
-                Visible(offset: geometry.contentOffset.y + geometry.contentInsets.top, viewport: geometry.containerSize.height)
-            } action: { _, now in
-                view.now = now
-                follow(model.found)
+            .padding(.horizontal, stage.px(18))
+            .padding(.top, stage.px(Self.top))
+            .padding(.bottom, stage.px(Self.bottom))
+            .focusDrivenScroll()
+        }
+        .scrollGlide(glide, axis: .vertical, position: $position)
+        // The player scrolls: a later focus is judged from where the list is then
+        .onScrollPhaseChange { [view] _, phase in
+            if ScrollGlide.isPlayers(phase) { view.goal = nil }
+            #if os(tvOS)
+            // The focus engine scrolls to the focused result too and ends the glide, but only just into the list, under its fade:
+            // the glide goes the rest of the way
+            if phase == .idle, let id = focus.focused as? String { bringIntoView(id) }
+            #endif
+        }
+        .leavesFocusToItems()
+        .scrollClipDisabled()
+        // Alike at the top and the bottom (SettingsLayout.listFade)
+        .scrollEdgeFade(.vertical, FadeEdges(fade))
+        .onScrollGeometryChange(for: Visible.self) { geometry in
+            Visible(offset: geometry.contentOffset.y + geometry.contentInsets.top, viewport: geometry.containerSize.height, content: geometry.contentSize.height)
+        } action: { _, now in
+            view.now = now
+            if let goal = view.goal, abs(goal - now.offset) < 1 { view.goal = nil }
+            follow(model.found)
+        }
+        .onChange(of: found) { _, now in
+            view.goal = nil
+            follow(now)
+        }
+        .onAppear {
+            focus.nextRow = { [model] item, direction in
+                guard direction == .up || direction == .down, let id = item as? String,
+                      let index = model.found.firstIndex(where: { SettingsSearchView.resultID($0.id) == id }) else { return nil }
+                let next = index + (direction == .down ? 1 : -1)
+                return model.found.indices.contains(next) ? AnyHashable(SettingsSearchView.resultID(model.found[next].id)) : nil
             }
-            .onChange(of: found) { _, now in follow(now) }
-            .onAppear {
-                focus.nextRow = { [model] item, direction in
-                    guard direction == .up || direction == .down, let id = item as? String,
-                          let index = model.found.firstIndex(where: { SettingsSearchView.resultID($0.id) == id }) else { return nil }
-                    let next = index + (direction == .down ? 1 : -1)
-                    return model.found.indices.contains(next) ? AnyHashable(SettingsSearchView.resultID(model.found[next].id)) : nil
-                }
-            }
-            .onFocusChange(focus) { now in
-                follow(model.found)
-                guard let id = now as? String, id.hasPrefix(SettingsSearchView.resultID("")), !focus.pointerMoved else { return }
-                withAnimation(reduceMotion ? nil : SettingsScrollMotion.animation(distance: 0)) { proxy.scrollTo(id) }
-            }
+        }
+        .onFocusChange(focus) { now in
+            follow(model.found)
+            guard let id = now as? String, id.hasPrefix(SettingsSearchView.resultID("")), !focus.pointerMoved else { return }
+            bringIntoView(id)
         }
     }
 
@@ -256,6 +275,21 @@ struct SettingsSearchResults: View {
 
     private func tops(_ found: [SettingRow]) -> [Double] {
         heights.tops(found.map(\.id), gap: stage.px(SettingsLayout.rowGap), estimate: stage.targetPx(Self.rowHeight))
+    }
+
+    /// Keeps the focused result clear of the faded ends, as ``SettingsListScroll`` does a row of the tabs.
+    private func bringIntoView(_ id: String) {
+        let found = model.found, now = view.now
+        guard let index = found.firstIndex(where: { SettingsSearchView.resultID($0.id) == id }), now.viewport > 0 else { return }
+        let tops = tops(found), inset = Double(stage.px(Self.top))
+        let top = tops[index] + inset, bottom = tops[index + 1] - Double(stage.px(SettingsLayout.rowGap)) + inset
+        let room = max(min(Double(stage.px(margin)), (now.viewport - (bottom - top)) / 2), 0)
+        guard let next = SettingsScrollMotion.target(
+            rowTop: top, rowBottom: bottom, current: view.goal ?? now.offset, viewport: now.viewport, maxOffset: max(now.content - now.viewport, 0),
+            before: room, after: room)
+        else { return }
+        view.goal = next
+        if reduceMotion { glide.jump(to: next) } else { glide.glide(to: next, unit: stage.scale) }
     }
 
     /// The window follows the scroll and the focus.

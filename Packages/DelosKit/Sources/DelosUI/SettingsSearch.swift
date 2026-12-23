@@ -624,7 +624,7 @@ struct SettingsSearchView: View {
     // MARK: Parts
 
     private func results(stacked: Bool, room: Double) -> some View {
-        SettingsSearchResults(model: model, focus: focus, action: resultAction, room: room, fade: SettingsLayout.listFade(stacked))
+        SettingsSearchResults(model: model, focus: focus, action: resultAction, room: room, fade: SettingsLayout.listFade(stacked), margin: SettingsLayout.listRoom(stacked))
     }
 
     private func letterKey(_ letter: String, index: Int, size: Double, hosted: Bool = false) -> some View {
