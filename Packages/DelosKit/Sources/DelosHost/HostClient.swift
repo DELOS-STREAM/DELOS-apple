@@ -104,7 +104,10 @@ public struct LaunchRequest: Equatable, Sendable {
             query += "&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0"
                 + "&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0"
         }
-        query += "&virtualDisplay=\(virtualDisplay ? 1 : 0)"
+        // Only a request for a virtual display is sent (NvHTTP.java:932-934). Vibepollo and Vibeshine read a literal virtualDisplay=0 as
+        // "this client wants the physical display" and override the host's own virtual display mode, and with it their automatic frame
+        // limit; Apollo treats a missing value as 0 anyway
+        if virtualDisplay { query += "&virtualDisplay=1" }
         query += "&localAudioPlayMode=\(playAudioOnHost ? 1 : 0)"
         query += "&surroundAudioInfo=\(surroundAudioInfo)"
         query += "&remoteControllersBitmap=\(gamepadMask)&gcmap=\(gamepadMask)"
