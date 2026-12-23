@@ -212,7 +212,24 @@ public final class FocusModel {
 
     public func focus(_ id: AnyHashable) {
         watchingForFirst = false
+        awaitedSince = frames[id] == nil ? .now : nil
         move(to: id)
+    }
+
+    /// When the focus was given to an item that was not on screen yet (another tab's first row); nil once the system's focus is on it.
+    @ObservationIgnored private var awaitedSince: ContinuousClock.Instant?
+    /// How long the focus waits for the system's to come to that item before it follows the system's.
+    static let arrival: Duration = .seconds(1)
+
+    /// Whether the system's focus is still on its way to the focused item. tvOS moves it as soon as the item that had it leaves, to a tab
+    /// above the list, and once more shortly after the new item appeared: neither is a press of the player's (DELOS-apple#107).
+    func awaitsSystemFocus(now: ContinuousClock.Instant = .now) -> Bool {
+        awaitedSince.map { now - $0 < Self.arrival } ?? false
+    }
+
+    /// The system's focus came to [id].
+    func systemFocusArrived(at id: AnyHashable) {
+        if id == focused { awaitedSince = nil }
     }
 
     /// The pointer moved over [id] or clicked it: it takes the focus where it is, and nothing scrolls for that move
@@ -829,6 +846,7 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
     #if os(tvOS)
     @FocusState private var systemFocused: Bool
     @Environment(\.focusNamespace) private var scope
+    @Environment(\.resetFocus) private var resetFocus
 
     /// Asks the focus engine for the focus on this item, and again a moment later: it ignores a request made while the
     /// item has just appeared or the item that had the focus is going away (a layer opened), and then keeps the old
@@ -838,7 +856,13 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
         systemFocused = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
-            if model.focused == AnyHashable(id), !blocked { systemFocused = true }
+            guard model.focused == AnyHashable(id), !blocked else { return }
+            systemFocused = true
+            // A row of another tab is refused both times while the list changes: the engine looks for the preferred item itself, as at
+            // the root when another screen shows
+            try? await Task.sleep(for: .milliseconds(50))
+            guard model.focused == AnyHashable(id), !blocked, model.awaitsSystemFocus(), let scope else { return }
+            resetFocus(in: scope)
         }
     }
 
@@ -866,6 +890,16 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             .onChange(of: systemFocused) { _, now in
                 if now { model.systemFocused = AnyHashable(id) } else if model.systemFocused == AnyHashable(id) { model.systemFocused = nil }
                 guard now else { return }
+                model.systemFocusArrived(at: AnyHashable(id))
+                if model.awaitsSystemFocus() {
+                    // Should it never get to the awaited item, the focus is where the system has it. Another item may be awaited
+                    // meanwhile (quick presses of R1): each gets its own time
+                    Task { @MainActor in
+                        while model.awaitsSystemFocus() { try? await Task.sleep(for: .milliseconds(100)) }
+                        if systemFocused, model.systemFocused == AnyHashable(id) { model.focus(AnyHashable(id)) }
+                    }
+                    return
+                }
                 // The focus engine moved the focus (the model did not ask for it): the move cue. Into a restoring group from
                 // outside, the group's last focused item takes it instead (``FocusModel/restored(_:from:)``)
                 let target = model.restored(AnyHashable(id), from: model.focused)

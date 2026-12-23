@@ -168,7 +168,7 @@ final class PyroWaveStream: @unchecked Sendable {
         packets.markDecoded()
         decoded += 1
         if decoded % 60 == 0 { CVMetalTextureCacheFlush(textureCache, 0) }
-        nonisolated(unsafe) let held = (pixelBuffer, luma, chroma)
+        let held = HeldTextures([luma, chroma], of: pixelBuffer, cache: textureCache)
         let renderer = renderer
         let semaphore = inFlight
         commands.addCompletedHandler { buffer in
@@ -177,7 +177,7 @@ final class PyroWaveStream: @unchecked Sendable {
             guard buffer.status == .completed else { return }
             let seconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
             withExtendedLifetime(held) {
-                _ = renderer.enqueue(decoded: held.0, sourceTime: sourceTime, decodeSeconds: seconds, completeAt: completeAt)
+                _ = renderer.enqueue(decoded: held.pixelBuffer, sourceTime: sourceTime, decodeSeconds: seconds, completeAt: completeAt)
             }
         }
         commands.commit()

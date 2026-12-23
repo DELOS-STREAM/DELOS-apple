@@ -226,7 +226,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
                     guard let plane = planeTexture(pixelBuffer, plane: 0, format: wide ? .r16Unorm : .r8Unorm),
                           let texture = CVMetalTextureGetTexture(plane)
                     else { return nil }
-                    nonisolated(unsafe) let held = (plane, pixelBuffer)
+                    let held = HeldTextures([plane], of: pixelBuffer, cache: textureCache)
                     commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
                     let range = conversion.uniforms.range
                     return AmbientLuma(texture: texture, range: SIMD2(range.x, range.y))
@@ -252,7 +252,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
                                 commandBuffer: commandBuffer)
                 else { return false }
                 tideGenerated = tide.generated
-                nonisolated(unsafe) let held = (luma, pixelBuffer)
+                let held = HeldTextures([luma], of: pixelBuffer, cache: textureCache)
                 commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
             } else {
                 guard tide.showNewest(into: output, commandBuffer: commandBuffer) else { return false }
@@ -435,7 +435,7 @@ final class MetalFrameDrawer: @unchecked Sendable {
             viewport: viewport, crop: crop, clear: true, pass: pass, commandBuffer: commandBuffer)
         else { return false }
         // The textures must outlive the GPU's reading of them
-        nonisolated(unsafe) let held = (luma, chroma, pixelBuffer)
+        let held = HeldTextures([luma, chroma], of: pixelBuffer, cache: textureCache)
         commandBuffer.addCompletedHandler { _ in withExtendedLifetime(held) {} }
         return true
     }
