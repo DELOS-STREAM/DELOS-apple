@@ -165,6 +165,9 @@ enum GlassDetail {
                     alpha: role.large ? tint.alpha : tint.alpha * overMedia)
     }
 
+    /// The light on a plate's edge, from its top to its bottom: white at these opacities.
+    static let edge: [(location: Double, opacity: Double)] = [(0, 0.24), (0.35, 0.05), (0.65, 0.05), (1, 0.14)]
+
     static let readable = 0.84
     static let overMedia = 0.7
     /// How far the plate over the video stands off the scrim's black toward its surface.
@@ -181,10 +184,8 @@ private struct GlassPlate<S: Shape>: View {
     var body: some View {
         shape.fill(fill.color)
             .overlay {
-                shape.stroke(LinearGradient(stops: [
-                    .init(color: .white.opacity(0.24), location: 0), .init(color: .white.opacity(0.05), location: 0.35),
-                    .init(color: .white.opacity(0.05), location: 0.65), .init(color: .white.opacity(0.14), location: 1),
-                ], startPoint: .top, endPoint: .bottom), lineWidth: stage.px(1.5))
+                shape.stroke(LinearGradient(stops: GlassDetail.edge.map { .init(color: .white.opacity($0.opacity), location: $0.location) },
+                                            startPoint: .top, endPoint: .bottom), lineWidth: stage.px(1.5))
             }
     }
 }

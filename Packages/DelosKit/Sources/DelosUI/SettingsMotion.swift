@@ -100,6 +100,9 @@ struct SettingsFocusPlate: View {
     let pressed: Bool
     let tint: RGBA?
     @State private var previous: CGRect?
+    /// On its way to another row, and what ends it (``GlidingGlass``).
+    @State private var gliding = false
+    @State private var arrival: Task<Void, Never>?
     @Environment(\.delosColors) private var colors
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
@@ -115,7 +118,7 @@ struct SettingsFocusPlate: View {
     var body: some View {
         Group {
             if let frame = target ?? previous {
-                GlassShape(RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2, role: .panel)
+                GlidingGlass(shape: RoundedRectangle(cornerRadius: stage.px(24)), tint: colors.surface2)
                     .overlay(RoundedRectangle(cornerRadius: stage.px(24)).strokeBorder((tint ?? colors.accent).color, lineWidth: stage.px(3)))
                     .background { PlateGlow(size: frame.size, tint: tint) }
                     .frame(width: frame.width, height: frame.height)
@@ -135,9 +138,67 @@ struct SettingsFocusPlate: View {
             }
         }
         .opacity(entrance?.active == true ? 0 : 1)
-        .onChange(of: target, initial: true) { _, frame in if let frame { previous = frame } }
+        .transformEnvironment(\.gliding) { [gliding] in $0 = $0 || gliding }
+        .onChange(of: target, initial: true) { _, frame in
+            guard let frame else { return }
+            if previous != nil { glides() }
+            previous = frame
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func glides() {
+        guard GlassDetail.plates, !reduced else { return }
+        if !gliding { gliding = true }
+        arrival?.cancel()
+        arrival = Task {
+            try? await Task.sleep(for: .seconds(SettingsPlateGeometry.duration))
+            if !Task.isCancelled { gliding = false }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The surfaces here glide now (``GlidingGlass``).
+    @Entry var gliding = false
+}
+
+/// The panel glass of a surface that glides at times (``EnvironmentValues/gliding``): the settings' focus plate, whose size changes at
+/// every frame between rows of unlike height, and their help panel, which slides with a tab's turn. At rest a ``GlassShape``. An Apple
+/// TV's ``GlassPlate`` strokes its edge with a gradient, which Core Graphics draws on the main thread, anew at every size and place
+/// (DELOS-apple#93): while it glides the same edge is a plain stroke under a gradient mask, which the render server sizes and places by
+/// itself.
+struct GlidingGlass<S: InsettableShape>: View {
+    let shape: S
+    let tint: RGBA
+    @Environment(\.gliding) private var gliding
+    @Environment(\.glassFlat) private var flat
+    @Environment(\.glassOverMedia) private var overMedia
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        if gliding, GlassDetail.plates, !flat, !overMedia {
+            let line = Double(stage.px(1.5))
+            // How far the mask reaches past the shape: half of the line lies outside it, and the mask's own soft ends stay off the line
+            let past = line / 2 + 2
+            shape.fill(GlassDetail.plate(tint, role: .panel, scrim: nil).color)
+                .overlay {
+                    shape.stroke(.white, lineWidth: line).mask {
+                        // As ``GlassPlate``'s edge, whose gradient spans the shape
+                        GeometryReader { proxy in
+                            let whole = max(proxy.size.height, 1)
+                            LinearGradient(stops: GlassDetail.edge.map {
+                                .init(color: .black.opacity($0.opacity), location: ($0.location * (whole - 2 * past) + past) / whole)
+                            }, startPoint: .top, endPoint: .bottom)
+                        }
+                        .padding(-past)
+                    }
+                }
+                .transition(.identity)
+        } else {
+            GlassShape(shape, tint: tint, role: .panel).transition(.identity)
+        }
     }
 }
 

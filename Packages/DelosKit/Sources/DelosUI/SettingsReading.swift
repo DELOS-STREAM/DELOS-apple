@@ -45,12 +45,17 @@ struct MarqueeLabel: View {
     var bounce = false
 
     var body: some View {
-        Text(text)
-            .lineLimit(1)
-            .hidden()
-            .overlay(alignment: .leading) { MarqueeTrack(key: text, active: active, bounce: bounce) { Text(text) } }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(text)
+        // A fitting label is a text and nothing else. With the track under it every label of a settings list had a clock, a mask, an
+        // effect layer and three geometry readers, all worked out again at every frame the list scrolled (DELOS-apple#93)
+        ViewThatFits(in: .horizontal) {
+            Text(text).lineLimit(1).fixedSize()
+            Text(text)
+                .lineLimit(1)
+                .hidden()
+                .overlay(alignment: .leading) { MarqueeTrack(key: text, active: active, bounce: bounce) { Text(text) } }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
     }
 }
 
@@ -168,6 +173,7 @@ struct AutoScrollingHelp<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.stage) private var stage
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.covered) private var covered
     @State private var position = ScrollPosition(y: 0)
     @State private var extent = Extent()
     @State private var offset = 0.0
@@ -187,6 +193,13 @@ struct AutoScrollingHelp<Content: View>: View {
         let reduced: Bool
         let interacting: Bool
         let touched: Bool
+        let covered: Bool
+    }
+
+    /// What starts the reading over: another text, and the screen shown again (``EnvironmentValues/covered``).
+    private struct Reading: Equatable {
+        let identity: String
+        let covered: Bool
     }
 
     var body: some View {
@@ -224,7 +237,7 @@ struct AutoScrollingHelp<Content: View>: View {
         // Each edge fades as far as the text continues behind it: over [inset] (which is padding at rest), or in the dock over
         // [edgeFade]
         .scrollEdgeFade(.vertical, FadeEdges(edgeFade ?? inset), outset: 0)
-        .onChange(of: identity) { _, _ in
+        .onChange(of: Reading(identity: identity, covered: covered)) { _, _ in
             dpad?.reset(limit: extent.overflow)
             touched = false
             interacting = false
@@ -240,8 +253,8 @@ struct AutoScrollingHelp<Content: View>: View {
                 withTransaction(reset) { position.scrollTo(y: offset) }
             }
         }
-        .task(id: Run(identity: identity, extent: extent, scale: stage.scale, reduced: reduced, interacting: interacting, touched: touched)) {
-            guard dpad == nil, extent.overflow > 0, !interacting else { return }
+        .task(id: Run(identity: identity, extent: extent, scale: stage.scale, reduced: reduced, interacting: interacting, touched: touched, covered: covered)) {
+            guard dpad == nil, !covered, extent.overflow > 0, !interacting else { return }
             var pause = touched ? SettingsReadingMotion.helpTouchPause
                 : firstPause ?? (edgeFade == nil ? SettingsReadingMotion.helpFirstPause : SettingsReadingMotion.dockFirstPause)
             if reduced {
@@ -284,6 +297,12 @@ struct AutoScrollingHelp<Content: View>: View {
             }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// The content here stays while something of its own screen covers it (Settings under its search): it is not seen, so a help rests at
+    /// its start and is read from there once it shows again.
+    @Entry var covered = false
 }
 
 /// The tallest of [count] help areas at the width it is given, laid out hidden (``fixedSize`` vertically) and reported to [height]: the

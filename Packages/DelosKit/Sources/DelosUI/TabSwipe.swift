@@ -96,6 +96,8 @@ enum TabSwipe {
     var drag = 0.0
     var slide = 0.0
     var fade = 1.0
+    /// A turn is under way: its content slides (``EnvironmentValues/gliding``).
+    private(set) var turning = false
     /// The way the swipe let go turns (±1, ``TabSwipe/travel(from:to:count:wraps:hint:)``); 0 for L1 / R1 and a tap.
     @ObservationIgnored var hint = 0
     @ObservationIgnored private var generation = 0
@@ -113,6 +115,12 @@ enum TabSwipe {
         }
     }
 
+    /// The content is [tab]'s at once, without a turn: a result of the search opened it, and the content was not there to turn.
+    func show(_ tab: Tab) {
+        generation += 1
+        (shown, drag, slide, fade, turning) = (tab, 0, 0, 1, false)
+    }
+
     /// The selected tab is [tab] now: the content turns to it, the way from [travel] (``TabSwipe/travel``), [distance] points.
     func select(_ tab: Tab, travel: Int, look: TabSwipe.Look, distance: Double) {
         generation += 1
@@ -120,9 +128,10 @@ enum TabSwipe {
         if tab == shown {
             // Back to the tab that is still leaving (L1 then R1 at once): it comes back where it is
             withAnimation(InfoFade.ease(look.inMs)) { fade = 1 }
-            withAnimation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.titleIn / 1000)) { slide = 0; drag = 0 }
+            comeIn(turn) { self.slide = 0; self.drag = 0 }
             return
         }
+        turning = true
         let way = look.slides ? distance * Double(travel) : 0
         // The old content leaves on from where it stands (where the finger let it go), against the travel
         withAnimation(InfoFade.ease(look.outMs), completionCriteria: .logicallyComplete) {
@@ -141,8 +150,15 @@ enum TabSwipe {
             DispatchQueue.main.async {
                 guard self.generation == turn else { return }
                 withAnimation(InfoFade.ease(look.inMs)) { self.fade = 1 }
-                if way != 0 { withAnimation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.titleIn / 1000)) { self.slide = 0 } }
+                if way != 0 { self.comeIn(turn) { self.slide = 0 } } else { self.turning = false }
             }
+        }
+    }
+
+    /// The content slides in to its place, which ends the [turn].
+    private func comeIn(_ turn: Int, _ slide: () -> Void) {
+        withAnimation(.timingCurve(0.3, 0, 0.2, 1, duration: Motion.titleIn / 1000), slide) { [weak self] in
+            if let self, generation == turn { turning = false }
         }
     }
 }
@@ -180,6 +196,7 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: selected) { _, next in
+                guard next != turn.shown || turn.fade < 1 else { return }
                 let travel = TabSwipe.travel(from: place(turn.shown), to: place(next), count: count, wraps: wraps, hint: turn.hint)
                 turn.hint = 0
                 turn.select(next, travel: travel, look: TabSwipe.look(reducedMotion: reduceMotion), distance: stage.px(Motion.infoSlide))
@@ -220,6 +237,7 @@ private struct TabSwipeModifier<Tab: Hashable>: ViewModifier {
             #endif
             // The leaving content is drawn only: no tap or click reaches its rows (their focus: the list's reach, ``SettingsListScroll``)
             .allowsHitTesting(turn.shown == selected)
+            .environment(\.gliding, turn.turning)
             .offset(x: turn.drag + turn.slide)
             .opacity(TabSwipe.alpha(offset: turn.drag + turn.slide, width: width) * turn.fade)
     }
