@@ -858,11 +858,17 @@ public struct FocusItem<ID: Hashable, Content: View>: View {
             try? await Task.sleep(for: .milliseconds(150))
             guard model.focused == AnyHashable(id), !blocked else { return }
             systemFocused = true
-            // A row of another tab is refused both times while the list changes: the engine looks for the preferred item itself, as at
-            // the root when another screen shows
-            try? await Task.sleep(for: .milliseconds(50))
-            guard model.focused == AnyHashable(id), !blocked, model.awaitsSystemFocus(), let scope else { return }
-            resetFocus(in: scope)
+            // A row of another tab is refused while the list changes and the tabs scroll: asked again until the engine gives in, by turns
+            // for this item and for the preferred one, as at the root when another screen shows
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard model.focused == AnyHashable(id), !blocked, model.awaitsSystemFocus(), let scope else { return }
+                resetFocus(in: scope)
+                try? await Task.sleep(for: .milliseconds(100))
+                guard model.focused == AnyHashable(id), !blocked, model.awaitsSystemFocus() else { return }
+                systemFocused = false
+                systemFocused = true
+            }
         }
     }
 

@@ -111,4 +111,35 @@ final class TvFocusTests: XCTestCase {
         press(.up)
         expectFocus("•", "Up to the field")
     }
+
+    private var focusedNow: String {
+        let element = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        return element.exists ? element.label : "nothing"
+    }
+
+    /// Select on a tab of Settings gives the focus to that tab's first row, wherever the tab stands in the scrolling row, and Up from
+    /// there leads back to that tab.
+    func testSelectingATabFocusesItsFirstRow() {
+        launch("-DelosScreen", "settings:stream", "-DelosGlass", "plate")
+        expectFocus("Aspect ratio", "Settings opened")
+        let tabs = ["Stream", "Display", "Audio", "Controls", "Appearance", "Covers", "Devices", "About"]
+        var at = 0
+        var log = ""
+        for tab in ["Display", "Appearance", "Audio", "Covers", "Controls", "Stream", "About", "Appearance", "Devices", "Audio", "About", "Stream", "Appearance", "Display"] {
+            press(.up)
+            let up = focusedNow
+            let target = tabs.firstIndex(of: tab)!
+            for _ in 0..<abs(target - at) { press(target > at ? .right : .left) }
+            let on = focusedNow
+            XCUIRemote.shared.press(.select)
+            RunLoop.current.run(until: .now + 1.6)
+            let landed = focusedNow
+            log += "\(tab): up=\(up) on=\(on) => \(landed)\n"
+            
+            if tabs.contains(landed) || on != tab || up != tabs[at] { log += "  WRONG\n" }
+            at = target
+        }
+        
+        XCTAssertFalse(log.contains("WRONG"), log)
+    }
 }
