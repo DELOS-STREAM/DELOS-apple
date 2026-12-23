@@ -397,6 +397,9 @@ of the frame, `AV1.sequenceHeader` the sequence header), and writes it once, int
 
 ### Stream screenshots
 
+A screenshot made with an iPhone's buttons is the system's. iOS 27.2 mirrored an HDR stream in it top to bottom, so in HDR an
+iPhone's drawables are not `framebufferOnly` (`LayerRetagger.framebufferOnly`, DELOS-apple#111).
+
 `VideoRenderer.screenshotBuffer()` retains the current decoded game buffer, not a screenshot of the window. Metal uses
 its existing retained frame; the display-layer renderer uses `copyDisplayedPixelBuffer()`. Picture in Picture and the
 watchdog forward to the active renderer. No copy or conversion runs in the frame loop.

@@ -3,6 +3,9 @@ import Foundation
 import Metal
 import QuartzCore
 import Synchronization
+#if os(iOS)
+import UIKit
+#endif
 
 /// Decodes with VideoToolbox and presents from the display's own clock: decoded pictures wait in a bounded queue,
 /// and `CAMetalDisplayLink` supplies a drawable, CPU submission deadline and estimated presentation time.
@@ -353,10 +356,24 @@ final class LayerRetagger: @unchecked Sendable {
         conversion.isHDR ? .bgr10a2Unorm : .bgra8Unorm
     }
 
+    /// Not on an iPhone in HDR: iOS 27.2 mirrors a layer with HDR10 metadata top to bottom in a screenshot made with the buttons when its
+    /// drawables are framebuffer only, and leaves it right when they are not (DELOS-apple#111, a probe app on an iPhone 14 Pro Max).
+    static func framebufferOnly(isHDR: Bool, phone: Bool) -> Bool { !(isHDR && phone) }
+
+    @MainActor
+    private static func framebufferOnly(isHDR: Bool) -> Bool {
+        #if os(iOS)
+        framebufferOnly(isHDR: isHDR, phone: UIDevice.current.userInterfaceIdiom == .phone)
+        #else
+        framebufferOnly(isHDR: isHDR, phone: false)
+        #endif
+    }
+
     /// PQ/HLG stay encoded in the shader; Core Animation interprets the matching color-space tag exactly once.
     @MainActor
     static func configure(_ layer: CAMetalLayer, conversion: ColorConversion, hdr: HDRPictureInfo? = nil) {
         layer.pixelFormat = drawableFormat(conversion)
+        layer.framebufferOnly = framebufferOnly(isHDR: conversion.isHDR)
         #if !os(tvOS)
         // tvOS has no such switch: its output is HDR when the TV is in an HDR mode
         layer.wantsExtendedDynamicRangeContent = conversion.isHDR
