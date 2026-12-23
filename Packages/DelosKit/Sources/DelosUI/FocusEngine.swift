@@ -306,6 +306,10 @@ public final class FocusModel {
     /// way would be outside the list.
     @ObservationIgnored var nextRow: ((_ item: AnyHashable, _ direction: FocusDirection) -> AnyHashable?)?
 
+    /// Asked before an item's own move takes the focus from [item] to [target]: true when the screen takes it there itself, later (the
+    /// library brings its row round to the other end first, ``GameLibrary``).
+    @ObservationIgnored var carry: ((_ item: AnyHashable, _ target: AnyHashable) -> Bool)?
+
     /// While set, the focus is on the first item in reading order of those registered so far (``focusFirstItem()``).
     @ObservationIgnored private var watchingForFirst = false
 
@@ -502,6 +506,7 @@ public final class FocusModel {
         let row = nextRow?(focused, direction)
         if let row, placed[row] == nil { return true }
         if let target = links[focused]?[direction] ?? moves[focused]?[direction] ?? row, placed[target] != nil, unreachable?(target) != true {
+            if carry?(focused, target) == true { return true }
             move(to: target)
             if direction == .up || direction == .down {
                 remembered = (focused, direction == .up ? .down : .up)

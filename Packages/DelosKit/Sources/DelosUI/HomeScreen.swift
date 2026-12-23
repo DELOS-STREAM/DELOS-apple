@@ -898,6 +898,9 @@ enum LibraryWrap {
     /// glide does not have to cross every cover.
     static let glideItems = 12
 
+    /// The glide round the row: it does not slow down before the end (Android's `CubicBezierEasing(.45f, .05f, .8f, .65f)`).
+    static let curve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.45, y: 0.05), endControlPoint: UnitPoint(x: 0.8, y: 0.65))
+
     /// How far the row overshoots the end it arrives at before it settles back, stage pixels, for a glide of [distance]
     /// (`rowBounce` of `HomeScreen.kt`: a spring kicked with the glide's speed, at most 4200 px/s).
     static func bounce(distance: Double) -> Double {
@@ -969,7 +972,7 @@ struct GameLibrary: View {
     @Environment(\.overviewLauncher) private var launcher
     /// The row's scroll position, read only by the row's own host (``RowPosition``).
     @State private var position = RowPosition(ScrollPosition(edge: .leading))
-    /// The glide of the focus steps (the wrap is an animation of its own).
+    /// The glide of the focus steps and of the wrap.
     @State private var follow = RowAnchor()
     /// Where the focused game stood, for the one that takes its place when it disappears.
     @State private var lastIndex = 0
@@ -989,6 +992,8 @@ struct GameLibrary: View {
     /// The overshoot at the end of a wrap, stage pixels.
     @State private var rowBounce = 0.0
     @State private var wrap: Task<Void, Never>?
+    /// The cover the row goes round to; the focus follows once the row is there.
+    @State private var wrapTarget: Int?
     /// Home's first-use hint (owner, 2026-12-16; HomeScreen.kt:537): beside the focused cover, which is lifted above its scrim (``Cover``'s
     /// ``HintLift``); Game info or the game's options end it.
     @State private var firstUse = FirstUseHintState(.home)
@@ -1014,6 +1019,7 @@ struct GameLibrary: View {
         let last = actions.lastPlayed(hostID: hostID)
         let start = metrics.rowStart(safeLeading: stage.safe.leading)
         let end = metrics.rowEnd
+        let _ = focus.carry = { goRound(from: $0, to: $1) }
         ZStack(alignment: .topLeading) {
             GameInfo(hostID: hostID, app: shown, pcName: host?.name ?? "", running: running == shown.id,
                      virtualDisplay: VirtualDisplayChip.shows(app: shown, support: host?.virtualDisplay),
@@ -1086,13 +1092,18 @@ struct GameLibrary: View {
             .onMoveCommand { direction in
                 guard let focusedIndex else { return }
                 for (move, target) in LibraryWrap.moves(index: focusedIndex, ids: apps.map { AnyHashable(Self.id($0)) })
-                    where move.matches(direction) {
+                    where move.matches(direction) && !goRound(from: AnyHashable(Self.id(apps[focusedIndex])), to: target) {
                     focus.focus(target)
                 }
             }
             #endif
             .onChange(of: focusedIndex) { old, now in
-                guard let now else { return }
+                guard let now else {
+                    // The focus left the row on its way round: back to where it was
+                    if wrapTarget != nil { endWrap(at: lastIndex) }
+                    return
+                }
+                let arrived = wrapTarget == now
                 followInfo(from: old, to: now)
                 lastIndex = now
                 actions.rememberHomeGame(hostID: hostID, appID: apps[now].id)
@@ -1102,21 +1113,15 @@ struct GameLibrary: View {
                 case .stay:
                     break
                 case .place(let index):
-                    wrap?.cancel()
-                    rowAlpha = 1
-                    rowBounce = 0
-                    scroll(to: index, animation: nil)
+                    cancelWrap()
+                    scroll(to: index)
+                case .wrap where arrived:
+                    // The row is there already
+                    wrapTarget = nil
                 case .wrap:
-                    glide(to: now, from: old ?? now)
+                    endWrap(at: now)
                 case .follow(let index):
-                    wrap?.cancel()
-                    rowAlpha = 1
-                    rowBounce = 0
-                    if reduceMotion {
-                        scroll(to: index, animation: nil)
-                    } else {
-                        follow.anchor(at: stage.px(HomeMetrics(stage: stage).covers.itemStart(index)), unit: stage.scale, reduced: false)
-                    }
+                    endWrap(at: index)
                 }
             }
             // The focused game disappeared (hidden, removed): its neighbour takes the focus. Only a game's focus: with the focus
@@ -1130,7 +1135,11 @@ struct GameLibrary: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .firstUseHint(firstUse, host: actions.hints, ready: !apps.isEmpty, content: FirstUseHintTexts.home(),
                       place: descent.active || layers.isOpen || actions.connection.isActive ? nil : .aboveEnd)
-        .onChange(of: descent.active || menuOpen) { _, now in if now { firstUse.finish() } }
+        .onChange(of: descent.active || menuOpen) { _, now in
+            guard now else { return }
+            firstUse.finish()
+            if wrapTarget != nil { endWrap(at: lastIndex) }
+        }
         // The covers register after the screen shows, and the model would take whichever comes first: the game that had
         // the focus when the library was left (or was remembered from the last time), else the first one, takes it,
         // and the row opens scrolled to it
@@ -1140,10 +1149,11 @@ struct GameLibrary: View {
             lastIndex = index
             actions.rememberHomeGame(hostID: hostID, appID: apps[index].id)
             focus.focus(Self.id(apps[index]))
-            scroll(to: index, animation: nil)
+            scroll(to: index)
         }
         .onDisappear {
-            wrap?.cancel()
+            focus.carry = nil
+            cancelWrap()
             infoRelease?.cancel()
         }
         // The focused game's information is looked up (the store decides from its cache whether it is due)
@@ -1199,44 +1209,66 @@ struct GameLibrary: View {
         }
     }
 
-    /// Scrolls the row so cover [index] stands at its start on [animation] (the wrap's), or at once with reduced motion or no
-    /// [animation]; a glide of the focus steps stops.
-    private func scroll(to index: Int, animation: Animation?) {
+    private func place(_ index: Int) -> Double { stage.px(HomeMetrics(stage: stage).covers.itemStart(index)) }
+
+    /// Puts cover [index] at the row's start at once; a glide stops.
+    private func scroll(to index: Int) {
         follow.glide.stop()
-        let x = stage.px(HomeMetrics(stage: stage).covers.itemStart(index))
-        if let animation, !reduceMotion {
-            withAnimation(animation) { position.scrollTo(x: x) }
-        } else {
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { position.scrollTo(x: x) }
-        }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { position.scrollTo(x: place(index)) }
     }
 
-    /// The wrap round the row (`GameLibrary`'s key handler of Android): far away, the row fades out, jumps near the other
-    /// end and fades in; then it glides there without slowing down and, arriving, overshoots the end a little and settles
-    /// back. With reduced motion it jumps.
-    private func glide(to target: Int, from source: Int) {
+    private func cancelWrap() {
         wrap?.cancel()
-        if reduceMotion {
-            scroll(to: target, animation: nil)
-            return
-        }
+        wrapTarget = nil
+        rowAlpha = 1
+        rowBounce = 0
+    }
+
+    /// The row follows a focus step to cover [index], from wherever a trip round it has come to.
+    private func endWrap(at index: Int) {
+        cancelWrap()
+        if reduceMotion { scroll(to: index) } else { follow.anchor(at: place(index), unit: stage.scale, reduced: false) }
+    }
+
+    /// A step past an end of the row (`GameLibrary`'s key handler of Android): the row glides round first and the focus moves when it is
+    /// there, so quick presses never leave the focus on a cover off the screen (#97); further presses meanwhile wait with it. False with
+    /// reduced motion and for a move that is not the row's: the focus moves at once.
+    private func goRound(from item: AnyHashable, to target: AnyHashable) -> Bool {
+        let ids = apps.map { AnyHashable(Self.id($0)) }
+        guard !reduceMotion, let source = ids.firstIndex(of: item), let index = ids.firstIndex(of: target),
+              LibraryWrap.isWrap(from: source, to: index, count: ids.count) else { return false }
+        if wrapTarget != index { glide(to: index, from: source) }
+        return true
+    }
+
+    /// Far away the row fades out, jumps near the other end and fades in; then it glides there without slowing down, the focus moves to
+    /// cover [target] and the row overshoots the end a little and settles back.
+    private func glide(to target: Int, from source: Int) {
+        cancelWrap()
+        wrapTarget = target
+        let from = AnyHashable(Self.id(apps[source])), to = AnyHashable(Self.id(apps[target]))
         wrap = Task { @MainActor in
             if abs(target - source) > LibraryWrap.glideItems {
                 withAnimation(.easeOut(duration: 0.11)) { rowAlpha = LibraryWrap.hidden }
                 try? await Task.sleep(for: .milliseconds(110))
                 guard !Task.isCancelled else { return }
-                scroll(to: target == 0 ? LibraryWrap.glideItems : max(target - LibraryWrap.glideItems, 0), animation: nil)
+                scroll(to: target == 0 ? LibraryWrap.glideItems : max(target - LibraryWrap.glideItems, 0))
                 try? await Task.sleep(for: .milliseconds(40))
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.26)) { rowAlpha = 1 }
             }
             let covers = HomeMetrics(stage: stage).covers
-            let distance = abs(covers.itemStart(target) - covers.itemStart(min(source, apps.count - 1)))
-            scroll(to: target, animation: .timingCurve(0.45, 0.05, 0.8, 0.65, duration: 0.36))
-            try? await Task.sleep(for: .milliseconds(360))
-            guard !Task.isCancelled else { return }
+            let distance = abs(covers.itemStart(target) - covers.itemStart(source))
+            follow.glide.run(to: place(target), duration: 0.36, curve: LibraryWrap.curve)
+            while follow.glide.isGliding {
+                try? await Task.sleep(for: .milliseconds(8))
+                guard !Task.isCancelled else { return }
+            }
+            // Something else took the focus or a game starts: the row goes back to the cover it left
+            guard focus.focused == from, !actions.connection.isActive else { return endWrap(at: lastIndex) }
+            focus.focus(to)
             // Arriving at the last cover the content moves left, at the first one right
             let overshoot = LibraryWrap.bounce(distance: distance) * (target == 0 ? 1 : -1)
             withAnimation(.easeOut(duration: 0.09)) { rowBounce = overshoot }
